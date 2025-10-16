@@ -53,14 +53,6 @@ class HeterogeneousModelExecutor {
   /// @return SUCCESS success / others failure
   Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
 
-/// @ingroup ge
-  /// @brief Execute model
-  /// @param [in]  graph_id   graph_id
-  /// @param [in]  inputs     inputs
-  /// @param [out] outputs    outputs
-  /// @return SUCCESS success / others failure
-  Status Execute(uint32_t graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
-
   /// @ingroup ge
   /// @brief Execute distributed model
   /// @param [in]  graph_id   graph_id
@@ -86,8 +78,6 @@ class HeterogeneousModelExecutor {
   /// @param [out] callback   callback function
   /// @return SUCCESS success / others failure
   Status ExecuteAsync(uint32_t graph_id, const std::vector<Tensor> &inputs, const RunAsyncCallback &callback);
-
-  Status ExecuteAsync(uint32_t graph_id, const ContinuousTensorList &inputs, const RunAsyncCallback &callback);
 
   /// @ingroup ge
   /// @brief create model std::thread,
@@ -121,16 +111,6 @@ class HeterogeneousModelExecutor {
                      const DataFlowInfo &info, int32_t timeout);
 
   FlowModelPtr GetFlowModel() const { return flow_model_; }
-
-  virtual Status ExecuteGraphAsync(const uint32_t graph_id,
-                                   const GeRootModelPtr &ge_root_model,
-                                   const std::vector<Tensor> &input_tensor,
-                                   const RunAsyncCallback &callback) const;
-
-  virtual Status ExecuteGraph(const uint32_t graph_id,
-                              const GeRootModelPtr &ge_root_model,
-                              const std::vector<GeTensor> &input_tensor,
-                              std::vector<GeTensor> &output_tensor) const;
 
   static inline uint64_t Now() {
     static auto zero = std::chrono::system_clock::now();
@@ -181,7 +161,6 @@ class HeterogeneousModelExecutor {
                        ExchangeService::ControlInfo &control_info, const size_t output_index);
   Status DoDequeueOnce(FlowMsgBasePtr &flow_msg, ExchangeService::ControlInfo &control_info, size_t output_index);
   Status ValidateInputTensors(const vector<GeTensor> &inputs);
-  Status ValidateInputOfMultiBatch(const vector<GeTensor> &inputs) const;
   void Run();
   Status StatusRun();
   Status SchedRun(uint32_t index);
@@ -216,21 +195,6 @@ class HeterogeneousModelExecutor {
   void DynamicSchedInfoClear();
   Status FeedEmptyEosData(ExchangeService::ControlInfo &control_info) const;
 
-  template<typename T>
-  Status PrepareSubmodelInputs(const std::vector<T> &inputs,
-                               const std::vector<int32_t> &input_indices,
-                               std::vector<T> &submodel_inputs) const;
-  template<typename T>
-  Status PrepareModelOutputs(const std::vector<T> &submodel_outputs,
-                             const std::vector<int32_t> &output_indices,
-                             std::vector<T> &outputs) const;
-  Status BuildSubmodelIndices();
-  Status CheckModelIndicesSupported() const;
-
-  bool CheckIsExecSubmodel(std::string &deploy_logic_device_id, const std::string &device_id_list_str) const;
-
-  Status ExecuteModelWithoutInputAndOutput(const uint32_t graph_id, const RunAsyncCallback &callback);
-
   Status BuildFusionInputTensorMapping();
 
   Status FillFusionInput(const std::vector<GeTensor> &fusion_inputs, void *const buffer, const size_t size) const;
@@ -240,11 +204,6 @@ class HeterogeneousModelExecutor {
 
   static Status WaitInputTensorsUnbuild(const void *const inputs_buffer);
 
-  RunAsyncCallback GetSubmodelCallback(const ModelIndices &submodel_indices,
-                                       const size_t output_size,
-                                       const RunAsyncCallback &callback,
-                                       const FlowModelCallbackPtr &flow_model_callback,
-                                       const bool is_single_submodel = true) const;
   static Status GetIndicesToTensorDesc(const ComputeGraphPtr &compute_graph,
                                        std::map<int64_t, GeTensorDescPtr> &indices_to_tensor_descs);
   bool IsRedeployStart(const uint32_t abnormal_status_operation_type) const;
@@ -257,23 +216,6 @@ class HeterogeneousModelExecutor {
   Status GetRedeployStatus();
   void ModelIndexInfoUpdate();
   void ModelIndexGroupInfoUpdate(DeployPlan::DstGroupInfo &group_info);
-
-  Status DoExecute(const int32_t device_id, uint32_t graph_id, const GeRootModelPtr &input_root_model,
-                   const std::vector<Tensor> &inputs, const ModelIndices &submodel_indices,
-                   ThreadPool &thread_pool, std::vector<std::future<Status>> &fut_rets, std::vector<Tensor> &outputs);
-
-  Status PrepareSubmodelInputsDistribute(const std::vector<Tensor> &inputs,
-                                         const ModelIndices &submodel_indices,
-                                         std::vector<GeTensor> &submodel_inputs,
-                                         std::vector<void *> &dev_addrs);
-  Status PrepareSubmodelOutputsDistribute(const uint32_t model_id,
-                                         std::vector<GeTensor> &submodel_outputs,
-                                         std::vector<void *> &dev_addrs);
-
-  Status PrepareModelOutputsDistribute(std::vector<GeTensor> &submodel_outputs,
-                                       const std::vector<int32_t> &output_indices,
-                                       std::vector<Tensor> &outputs);
-  Status FreeDeviceDataDistribute();
 
   Status AlignFetchData(const std::vector<uint32_t> &fetch_indexes, std::vector<GeTensor> &outputs, DataFlowInfo &info,
                         const int32_t timeout);
@@ -313,7 +255,6 @@ class HeterogeneousModelExecutor {
   std::string input_model_name_;
   std::map<std::string, ModelIndices> model_indices_;
   std::mutex output_mutex_;
-  bool deploy_with_flow_ = false;
   std::map<int32_t, DeployQueueAttr> datagw_rqt_to_rsp_; // datagw input indice to sched app output queueid
   std::map<int32_t, std::pair<QueueStatus, uint64_t>> queue_status_info_; // key:logic_queue_id;data:QueueStatus, 决策时间点
   // cache dynamic route trans id and route label, key=trans id, value route labels
@@ -345,10 +286,6 @@ class HeterogeneousModelExecutor {
   DeployPlan::AbnormalStatusCallbackInfo *abnormal_status_callback_info_ = nullptr;
   // 内层集合是同一个device上裁边场景具有连接关系的模型集合
   std::vector<std::unordered_set<std::string>> model_trimming_edges_model_instances_;
-  std::unordered_map<std::string, std::vector<void *>> dev_model_id_to_input_addrs_{};
-  std::unordered_map<std::string, std::vector<void *>> dev_model_id_to_output_addrs_{};
-  std::mutex input_addrs_mu_;
-  std::mutex output_addrs_mu_;
   BlockingQueue<domi::SubmodelStatus> status_messages_queue_;
 
   InnerProcessMsgForwarding process_forwarding_;

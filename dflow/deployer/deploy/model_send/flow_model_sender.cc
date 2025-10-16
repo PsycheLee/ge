@@ -837,7 +837,6 @@ Status FlowModelSender::BuildUpdateDeployPlanRequest(
   update_deploy_plan_request->set_device_type(target_device.GetType());
   update_deploy_plan_request->set_session_id(deploy_state.GetSessionId());
   update_deploy_plan_request->set_root_model_id(deploy_state.GetRootModelId());
-  update_deploy_plan_request->set_deploy_with_flow(deploy_state.DeployWithFlow());
   auto device_info = ResourceManager::GetInstance().GetDeviceInfo(target_device.GetNodeId(),
                                                                   target_device.GetDeviceId(), target_device.GetType());
   if (device_info != nullptr) {

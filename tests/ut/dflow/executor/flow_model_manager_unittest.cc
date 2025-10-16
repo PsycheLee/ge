@@ -196,7 +196,7 @@ TEST_F(UtestFlowModelManager, TestUnloadHeterogeneousModel) {
 TEST_F(UtestFlowModelManager, TestExecuteHeterogeneousModel_InvalidModelId) {
   FlowModelManager model_manager;
   std::vector<GeTensor> output_tensors;
-  ASSERT_EQ(model_manager.ExecuteFlowModel(0, 555, {}, output_tensors), PARAM_INVALID);
+  ASSERT_EQ(model_manager.ExecuteFlowModel(555, {}, output_tensors), PARAM_INVALID);
 }
 
 TEST_F(UtestFlowModelManager, GetRootGraphAndFlowModelNullptr) {

@@ -314,25 +314,11 @@ Status MasterModelDeployer::GetReplicaNum(const DeployState &state, size_t &repl
   return SUCCESS;
 }
 
-bool MasterModelDeployer::DeployWithFlow(const FlowModelPtr &flow_model) {
-  if (ExecutionRuntime::IsHeterogeneousHost()) {
-    return true;
-  }
-  bool is_parallel_partitioned = false;
-  if (AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, is_parallel_partitioned) &&
-      is_parallel_partitioned) {
-    GELOGD("Root graph is parallel partitioned: %s", flow_model->GetRootGraph()->GetName().c_str());
-    return false;
-  }
-  return true;
-}
-
 Status MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id,
-                                              const FlowModelPtr &flow_model, bool deploy_with_flow) {
+                                              const FlowModelPtr &flow_model) {
   deploy_state.SetRootModelId(root_model_id);
   deploy_state.SetGraphId(flow_model->GetRootGraph()->GetGraphID());
   deploy_state.SetSessionId(GetContext().SessionId());
-  deploy_state.SetDeployWithFlow(deploy_with_flow);
   deploy_state.SetDeviceSoc(Configurations::GetInstance().GetLocalNode().is_device_soc);
   bool is_dynamic_sched = false;
   (void)AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG, is_dynamic_sched);
@@ -367,18 +353,14 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model, DeployRe
     GELOGE(FAILED, "Model can not be deploy by fake device info. Perhaps there is chip_count in resource json.");
     return FAILED;
   }
-
-  auto deploy_with_flow = DeployWithFlow(flow_model);
-  if (deploy_with_flow) {
-    GE_CHK_STATUS_RET(InitFlowGwInfo());
-  }
+  GE_CHK_STATUS_RET(InitFlowGwInfo());
 
   // register device status callback
   auto root_model_id = ++model_id_gen_;
 
   GE_CHECK_NOTNULL(flow_model->GetRootGraph());
   DeployState deploy_state(flow_model);
-  GE_CHK_STATUS_RET(DeployStateUpdate(deploy_state, root_model_id, flow_model, deploy_with_flow));
+  GE_CHK_STATUS_RET(DeployStateUpdate(deploy_state, root_model_id, flow_model));
 
   auto &local_context = DeployContext::LocalContext();
   GE_TIMESTAMP_START(MasterDeployModel);
@@ -562,21 +544,15 @@ Status MasterModelDeployer::SetDeployResult(const DeployState &state, DeployResu
       NotifyException(model_id, user_exception_notify);
     };
   }
-  if (state.DeployWithFlow()) {
-    auto *route = DeployContext::LocalContext().QueryFlowRoute(state.GetRootModelId());
-    GE_CHECK_NOTNULL(route);
-    GE_CHK_BOOL_RET_STATUS(GetModelIoQueueAttrs(state.GetDeployPlan(), *route, deploy_result) == SUCCESS, FAILED,
-                           "Failed to get model queues");
-    GE_CHK_BOOL_RET_STATUS(GetDynamicSchedModelIoQueueIds(state.GetDeployPlan(), *route, deploy_result) == SUCCESS,
-                           FAILED, "Failed to get model queues");
-    GE_CHK_STATUS_RET(GetReplicaNum(state, deploy_result.replica_num), "Failed to get model replica num.");
-    deploy_result.deploy_with_flow = true;
-    SetTrimmingModelInstanceNames(state.GetDeployPlan().GetTrimmingEdgesModelInstances(),
-        deploy_result.model_trimming_edges_model_instances);
-  } else {
-    deploy_result.input_model_name = state.GetInputModelName();
-    deploy_result.deploy_with_flow = false;
-  }
+  auto *route = DeployContext::LocalContext().QueryFlowRoute(state.GetRootModelId());
+  GE_CHECK_NOTNULL(route);
+  GE_CHK_BOOL_RET_STATUS(GetModelIoQueueAttrs(state.GetDeployPlan(), *route, deploy_result) == SUCCESS, FAILED,
+                         "Failed to get model queues");
+  GE_CHK_BOOL_RET_STATUS(GetDynamicSchedModelIoQueueIds(state.GetDeployPlan(), *route, deploy_result) == SUCCESS,
+                         FAILED, "Failed to get model queues");
+  GE_CHK_STATUS_RET(GetReplicaNum(state, deploy_result.replica_num), "Failed to get model replica num.");
+  SetTrimmingModelInstanceNames(state.GetDeployPlan().GetTrimmingEdgesModelInstances(),
+      deploy_result.model_trimming_edges_model_instances);
   return SUCCESS;
 }
 

@@ -363,9 +363,6 @@ Status DeployContext::GetFlowRoute(const DeployState &deploy_state,
 
 Status DeployContext::VarManagersPreAlloc(DeployState &deploy_state) {
   GE_TIMESTAMP_START(VarManagersPreAlloc);
-  if (!deploy_state.DeployWithFlow()) {
-    return SUCCESS;
-  }
   std::set<DeployerVarManager *> alloc_var_managers;
   for (const auto &it : deploy_state.local_submodel_descs_) {
     const auto &executor_key = it.first;
@@ -1251,7 +1248,7 @@ Status DeployContext::SyncVarManagers(PneExecutorClient &executor_client, const 
     return SUCCESS;
   }
 
-  if ((!deploy_state.DeployWithFlow()) || (!executor_client.SupportSyncVarManager())) {
+  if (!executor_client.SupportSyncVarManager()) {
     GELOGI("No need to sync var manager.");
     return SUCCESS;
   }

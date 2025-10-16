@@ -47,7 +47,6 @@ struct DeployResult {
   std::function<void(const UserExceptionNotify&)> exception_notify_callback;
   size_t replica_num = 1U;
   std::string input_model_name;
-  bool deploy_with_flow = true;
   std::vector<DeployQueueAttr> status_output_queue_attrs;
   std::vector<DeployQueueAttr> sched_input_queue_attrs;
   std::vector<DeployQueueAttr> sched_output_queue_attrs;

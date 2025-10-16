@@ -290,7 +290,6 @@ message UpdateDeployPlanRequest {
   uint32 root_model_id = 3;
   string hcom_rank_table = 5;
   repeated SubmodelDesc submodel_descs = 6;
-  bool deploy_with_flow = 7;
   repeated HcomCommGroup comm_groups = 8;
   string hcom_role_table = 9;
   string cluster_spec = 10;

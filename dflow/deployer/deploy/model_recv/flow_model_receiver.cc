@@ -34,7 +34,6 @@ Status FlowModelReceiver::UpdateDeployPlan(const deployer::UpdateDeployPlanReque
   deploy_state.SetGraphId(graph_id);
   deploy_state.SetSessionId(request.session_id());
   deploy_state.SetHcomRankTable(request.hcom_rank_table());
-  deploy_state.SetDeployWithFlow(request.deploy_with_flow());
   deploy_state.SetHcomRoleTable(request.hcom_role_table());
   deploy_state.SetOptions(request.options());
   const auto &node_config = Configurations::GetInstance().GetLocalNode();
