@@ -2896,7 +2896,6 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   FlowModelPtr flow_root_model1;
   GeModelPtr ge_model1;
   (void)BuildGraphNode(graph_id1, graph_node1, flow_root_model1, ge_model1);
-  AttrUtils::SetBool(flow_root_model1->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, false);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model1, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
   ModelExecutor model_executor;
   const uint64_t session_id = flow_root_model1->GetRootGraph()->GetSessionID();
@@ -2915,7 +2914,6 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   // VarManagerPool::Instance().RemoveVarManager(session_id);
 
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
-  AttrUtils::SetBool(flow_root_model2->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, false);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model2, graph_node2), SUCCESS);
   auto &model_mgr = ModelManager::GetInstance();
@@ -2935,7 +2933,6 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   VarManager::Instance(session_id)->SetMemManager(&MemManager::Instance());
   EXPECT_EQ(VarManager::Instance(session_id)->GetVarMemoryAddr(0, RT_MEMORY_HBM, 0), nullptr);
   (void)BuildGraphNode(graph_id3, graph_node3, flow_root_model3, ge_model3);
-  AttrUtils::SetBool(flow_root_model3->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, false);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model3, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
   int64_t mem_offset = 0;
   AttrUtils::GetInt(ge_model3, ATTR_MODEL_MEMORY_SIZE, mem_offset);

@@ -132,54 +132,8 @@ void HeterogeneousModelDeployer::BuildModelAttrs(const FlowModelPtr &flow_model,
   }
 }
 
-Status HeterogeneousModelDeployer::DoDeployModelWithData(DeployContext &deploy_context, DeployState &deploy_state) {
-  auto model_id = deploy_state.GetRootModelId();
-  GELOGI("Start to deploy model, model_id = %u.", model_id);
-  // 1. build deploy plan
-  GE_CHK_BOOL_RET_STATUS(BuildDeployPlan(deploy_state) == SUCCESS, FAILED, "Failed to build deploy plan");
-  GELOGI("Deploy plan resolved successfully");
-
-  GE_CHK_STATUS_RET(ModelLoadPlanner::ResolveLoadPlans(deploy_state), "Failed to resolve load plan");
-  GELOGI("Load plan resolved successfully");
-
-  GE_TIMESTAMP_START(DeployDevMaintenanceCfg);
-  GE_CHK_STATUS_RET(FlowModelSender::DeployDevMaintenanceCfg(deploy_state), "Failed to deploy dev cfg");
-  GE_TIMESTAMP_EVENT_END(DeployDevMaintenanceCfg, "deploying in DeployDevMaintenanceCfg stage");
-
-  // 2. distribute models and metadata to each device
-  // 2_1. distribute deploy plan
-  GE_CHK_BOOL_RET_STATUS(FlowModelSender::TransferDeployPlan(deploy_state) == SUCCESS,
-                         FAILED, "Failed to dispatched deploy plan");
-  GELOGI("Deploy plan distributed successfully");
-
-  // 3. distribute submodels
-  GE_TIMESTAMP_START(TransferSubmodels);
-  GE_CHK_BOOL_RET_STATUS(FlowModelSender::TransferSubmodels(deploy_state) == SUCCESS,
-                         FAILED, "Failed to transfer Submodels");
-  GE_TIMESTAMP_EVENT_END(TransferSubmodels, "deploying in TransferSubmodels stage");
-  // 4. distribute var manager
-  GE_TIMESTAMP_START(DeployRemoteVarManager);
-  GE_CHK_BOOL_RET_STATUS(FlowModelSender().DeployRemoteVarManager(deploy_state) == SUCCESS, FAILED,
-                         "Failed to sync remote VarManager");
-  GE_TIMESTAMP_EVENT_END(DeployRemoteVarManager, "deploying in DeployRemoteVarManager stage");
-  GELOGI("DeployRemoteVarManager successfully.");
-
-  // 5. start to load models in each device
-  GELOGI("LoadSubmodels start");
-  GE_TIMESTAMP_START(LoadSubmodels);
-  GE_CHK_BOOL_RET_STATUS(LoadSubmodels(deploy_context, deploy_state) == SUCCESS, FAILED, "Failed to load submodels");
-  GE_TIMESTAMP_EVENT_END(LoadSubmodels, "deploying in LoadSubmodels stage");
-  GELOGI("Load submodels successfully");
-  GELOGI("Deploy model successfully, model_id = %u", deploy_state.GetRootModelId());
-  return SUCCESS;
-}
-
 Status HeterogeneousModelDeployer::DoDeployModel(DeployContext &deploy_context, DeployState &deploy_state) {
-  if (deploy_state.DeployWithFlow()) {
-    GE_CHK_STATUS_RET_NOLOG(DoDeployModelWithFlow(deploy_context, deploy_state));
-  } else {
-    GE_CHK_STATUS_RET_NOLOG(DoDeployModelWithData(deploy_context, deploy_state));
-  }
+  GE_CHK_STATUS_RET_NOLOG(DoDeployModelWithFlow(deploy_context, deploy_state));
   return SUCCESS;
 }
 

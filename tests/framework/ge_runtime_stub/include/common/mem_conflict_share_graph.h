@@ -209,6 +209,11 @@ struct MemConflictShareGraph {
   static void SetOutReuseInput(ComputeGraphPtr &root_graph, const std::string &node_name);
   static void SetSizeForAllNodes(ComputeGraphPtr &graph);
   static void SetShapeForAllNodes(ComputeGraphPtr &graph, const std::vector<int64_t> &shape);
+  static void SetShapeForNodesInputs(ComputeGraphPtr &graph, const std::vector<int64_t> &shape,
+                                     const std::vector<std::string> &names);
+  static void SetShapeForNodesOutputs(ComputeGraphPtr &graph, const std::vector<int64_t> &shape,
+                                     const std::vector<std::string> &names);
+  static void SetStreamForNodes(ComputeGraphPtr &graph, int64_t stream_id, const std::vector<std::string> &names);
 
   /*
    * 按照node_names中的顺序进行拓扑排序，得完全指定

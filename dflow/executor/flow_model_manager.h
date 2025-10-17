@@ -22,11 +22,7 @@ class FlowModelManager {
 
   Status LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model);
 
-  Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,
-                          std::vector<GeTensor> &outputs);
-  Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id,
-                          const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                          std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
+  Status ExecuteFlowModel(uint32_t model_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
   FlowModelPtr GetFlowModelByModelId(uint32_t model_id);
 
   bool IsLoadedByFlowModel(uint32_t model_id);

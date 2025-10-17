@@ -87,9 +87,6 @@ class DeployState {
 
   std::string GetRelativeWorkingDir() const;
 
-  void SetDeployWithFlow(bool deploy_with_flow);
-  bool DeployWithFlow() const;
-
   void SetDeviceSoc(bool is_device_soc);
   bool IsDeviceSoc() const {
     return is_device_soc_;
@@ -133,7 +130,6 @@ class DeployState {
   std::string hcom_role_table_;
   mutable std::map<std::string, uint32_t> submodel_ids_;
   std::map<std::pair<int32_t, int32_t>, std::vector<HcomCommGroup>> local_comm_groups_;
-  bool deploy_with_flow_;
   bool is_device_soc_ = true;
   std::map<std::string, std::string> global_options_;
   std::map<std::string, std::string> session_options_;

@@ -82,6 +82,5 @@ REGISTER_OP_CREATOR(RefMerge, GeDeletedOp);
 REGISTER_OP_CREATOR(RefSwitch, GeDeletedOp);
 REGISTER_OP_CREATOR(TransShape, GeDeletedOp);
 REGISTER_OP_CREATOR(GatherShapes, GeDeletedOp);
-REGISTER_OP_CREATOR(FlattenV2, GeDeletedOp);
 }  // namespace ge_local
 }  // namespace ge

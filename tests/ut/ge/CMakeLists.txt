@@ -2145,7 +2145,6 @@ set(LLM_ENGINE_TEST_FILES
         "graph/passes/graph_builder_utils.cc"
         "runtime/llm_datadist/llm_utils_unittest.cc"
         "runtime/llm_datadist/llm_datadist_v1_api_unittest.cc"
-        "runtime/llm_datadist/flow_graph_manager_unittest.cc"
 )
 
 # ut_llm_engine_utest

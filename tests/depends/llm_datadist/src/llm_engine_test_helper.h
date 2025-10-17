@@ -54,48 +54,6 @@ class LlmEngineOptionBuilder {
   std::vector<int64_t> default_batch_dim_indices_ = {0, 0, 0, 0};
 };
 
-class LlmEngineRequestBuilder {
- public:
-  static std::vector<Tensor> BuildInputTensors(const std::vector<std::vector<int64_t>> &input_shapes,
-                                               const std::vector<DataType> &input_dtypes) {
-
-    std::vector<Tensor> inputs;
-    for (size_t i = 0U; i < input_shapes.size(); ++i) {
-      ge::Tensor input_tensor;
-      llm::LLMTestUtils::BuildInput(input_tensor,
-                                input_shapes[i],
-                                GeShape(input_shapes[i]).GetShapeSize() * GetSizeByDataType(input_dtypes[i]));
-      TensorDesc tensor_desc = input_tensor.GetTensorDesc();
-      tensor_desc.SetDataType(input_dtypes[i]);
-      input_tensor.SetTensorDesc(tensor_desc);
-      inputs.emplace_back(std::move(input_tensor));
-    }
-    return inputs;
-  }
-
-  static llm::LLMReq BuildLlmReq(uint64_t req_id, uint64_t seq_len) {
-    llm::LLMReq req;
-    req.SetReqId(req_id);
-    req.SetPromptLength(seq_len);
-    req.SetPromptClusterId(1);
-    req.SetSequenceLen(seq_len);
-    return req;
-  }
-
-  static std::vector<llm::LLMReq> BuildLlmReqs(const std::vector<uint64_t> &req_ids,
-                                               const std::vector<uint64_t> &seq_lens) {
-    std::vector<llm::LLMReq> llm_reqs;
-    auto lengths = seq_lens;
-    if (lengths.empty()) {
-      lengths.resize(req_ids.size(), 4096);
-    }
-    for (size_t i = 0; i < req_ids.size(); ++i) {
-      llm_reqs.emplace_back(BuildLlmReq(req_ids[i], seq_lens[i]));
-    }
-    return llm_reqs;
-  }
-};
-
 class DefaultGeApiStub : public llm::GeApi {
  public:
   DefaultGeApiStub(int64_t session_id = 0);

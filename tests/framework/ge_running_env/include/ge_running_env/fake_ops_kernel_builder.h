@@ -20,6 +20,10 @@ struct FakeOpsKernelBuilder : OpsKernelBuilder, InfoStoreHolder {
   FakeOpsKernelBuilder(const std::string &kernel_lib_name);
   FakeOpsKernelBuilder();
 
+private:
+  using CalcOpParamCall = std::function<graphStatus(const Node &node)>;
+  static std::map<std::string, CalcOpParamCall> calc_op_param_call;
+
  protected:
   Status Initialize(const map<std::string, std::string> &options) override;
   Status Finalize() override;

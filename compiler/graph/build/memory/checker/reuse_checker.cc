@@ -177,6 +177,7 @@ Status ReuseChecker::CheckReuseNodes(OffsetReuseNodes &offset_reuse_nodes_map) {
     while (iter_next != offset_reuse_nodes.second.end()) {
       if (IsRef(*iter, *iter_next)) {
         ++iter_next;
+        ++iter;
         continue;
       }
       if (!deps_analyzer_.CanAReuseB(iter_next->node, iter_next->out_index, iter->node, iter->out_index) &&
@@ -200,6 +201,7 @@ Status ReuseChecker::CheckReuseNodes(OffsetReuseNodes &offset_reuse_nodes_map) {
         }
       }
       ++iter_next;
+      ++iter;
     }
     if (print_count > kPrintErrorReuseMaxNum) {
       break;

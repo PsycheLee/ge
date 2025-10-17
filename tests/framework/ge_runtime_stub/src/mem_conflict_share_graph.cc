@@ -145,6 +145,48 @@ void MemConflictShareGraph::SetShapeForAllNodes(ComputeGraphPtr &graph, const st
   }
 }
 
+void MemConflictShareGraph::SetShapeForNodesInputs(ComputeGraphPtr &graph, const std::vector<int64_t> &shape,
+                                                   const std::vector<std::string> &names) {
+  for (auto &node : graph->GetAllNodes()) {
+    const auto node_name = node->GetName();
+    const auto iter = std::find(names.begin(), names.end(), node_name);
+    if (iter == names.end()) {
+      continue;
+    }
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      in_tensor->SetShape(GeShape{shape});
+    }
+  }
+}
+
+void MemConflictShareGraph::SetShapeForNodesOutputs(ComputeGraphPtr &graph, const std::vector<int64_t> &shape,
+                                                   const std::vector<std::string> &names) {
+  for (auto &node : graph->GetAllNodes()) {
+    const auto node_name = node->GetName();
+    const auto iter = std::find(names.begin(), names.end(), node_name);
+    if (iter == names.end()) {
+      continue;
+    }
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      out_tensor->SetShape(GeShape{shape});
+    }
+  }
+}
+
+void MemConflictShareGraph::SetStreamForNodes(ComputeGraphPtr &graph, int64_t stream_id,
+                                              const std::vector<std::string> &names) {
+  for (auto &node : graph->GetAllNodes()) {
+    const auto node_name = node->GetName();
+    const auto iter = std::find(names.begin(), names.end(), node_name);
+    if (iter == names.end()) {
+      continue;
+    }
+    node->GetOpDescBarePtr()->SetStreamId(stream_id);
+  }
+}
+
 Status EnsureOrder(std::vector<NodePtr> &origin_nodes, NodePtr &a, NodePtr &b) {
   auto a_iter = std::find(origin_nodes.begin(), origin_nodes.end(), a);
   auto b_iter = std::find(origin_nodes.begin(), origin_nodes.end(), b);
@@ -1204,6 +1246,9 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   SetRefSrcVarName(graph, "transdata1", "refdata2"); // data pass will modify node name.
   SetRefSrcVarName(graph, "transdata2", "var");
+  graph->TopologicalSorting();
+  SetShapeForNodesOutputs(graph, {1, 1, 224, 224}, {"if"});
+  SetSizeForAllNodes(graph);
   return graph;
 }
 
