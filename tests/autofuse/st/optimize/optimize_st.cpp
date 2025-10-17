@@ -2000,8 +2000,8 @@ TEST_F(OptimizerSt, DoTilingOk) {
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
 
-  std::vector<ge::AscGraph> impl_graphs;
-  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  std::vector<autoschedule::AutoScheduleOutput> schedule_outputs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, schedule_outputs);
   autoschedule.axes_group_.x_group = {z0.id};
   autoschedule.axes_group_.y_group = {z4.id};
   autoschedule.axes_group_.r_group = {z1.id, z3.id};
@@ -3911,7 +3911,7 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
   EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);
   EXPECT_EQ(impl_graph2_rpd->outputs[0].attr.buf.id, 1);
-  EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 2);
   EXPECT_EQ(impl_graph2_add0->outputs[0].attr.buf.id, 0);
 }
 
@@ -4181,7 +4181,7 @@ TEST_F(OptimizerSt, concat_last1dim) {
   auto load_node = impl_graph.FindNode("load");
   ASSERT_NE(nullptr, load_node);
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "4");
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "0");
   auto concat_node = impl_graph.FindNode("concat");
   ASSERT_NE(nullptr, concat_node);
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "4");
@@ -4290,7 +4290,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   auto load_node = impl_graph.FindNode("load");
   ASSERT_NE(nullptr, load_node);
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "0");
   auto concat_node = impl_graph.FindNode("concat");
   ASSERT_NE(nullptr, concat_node);
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "2");
@@ -5377,10 +5377,10 @@ TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
     if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
     if (node->GetOpDesc()->GetId() == 5) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
@@ -5710,8 +5710,8 @@ TEST_F(OptimizerSt, transpose_fp32) {
   auto stode_node = graph.FindNode("store");
   ASSERT_NE(stode_node, nullptr);
 
-  std::vector<Expression> golden_strides = {Symbol(16), Symbol(1)};
-  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(1)};
+  std::vector<Expression> golden_strides = {Symbol(16), Symbol(0)};
+  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(0)};
   EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides);
   EXPECT_EQ(stode_node->outputs[0].attr.vectorized_strides, golden_strides);
 }

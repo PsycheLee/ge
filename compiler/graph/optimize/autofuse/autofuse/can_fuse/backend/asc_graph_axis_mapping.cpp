@@ -944,8 +944,7 @@ Status AscGraphAxisMapping::ProcessSubGraphHorizontalMapInfo(const NodePtr &node
         GELOGD_IF(open_log_, "node1 and node2 input all view op, broadcast infos are different, can fuse false.");
         return FAILED;
       }
-      GELOGD_IF(open_log_, "node1 and node2 input all view op, broadcast infos are same, can fuse.");
-      return SUCCESS;
+      GELOGD_IF(open_log_, "node1 and node2 input all view op, broadcast infos are same.");
     }
     GELOGD_IF(open_log_, "node %s(%s) axis map info=%s and node %s(%s) axis map info=%s.", node1->GetNamePtr(),
               node1->GetType().c_str(), AutofuseUtils::VectorPairToStr(node1_map_).c_str(), node2->GetNamePtr(),
@@ -1007,9 +1006,35 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
           return FAILED;
         }
       } else {
+        //        node1                         node1                        node1
+        //         /\                            /\                            |
+        //        /  \                          /  \                           |
+        // 原图 node2 node3   -> 场景1：        node2  \             场景2：  FusedAscBackend
+        //       \    /                          \   \
+        //       concat                     FusedAscendBackend
+        // 上面原图里node1的输出多引用，连接了node2和node3，此时有两种融合场景：
+        // 场景1：node3和concat融合，然后node2不能和concat融合，此时需要判断node1和Fused节点是否能融合。如果node1的输出是多引用，同时Fused
+        // 节点中与node1连接的节点中包含view op，那么node1和Fused节点不能融合。
+        // 场景2：node3和node2与concat节点融合了，最后会判断node1和Fused节点是否能融合，这个时候node1和Fused节点只有一条边，fuse_info中没有
+        // 多引用的信息。这个时候不能只用fuse_info.HasMulReference()来判断，还需要判断Fused节点中与node1连接的data节点后面是否有多个节点。
+        // 如果后面有多个节点（> 1U），同时对应节点中也包含view op，那么node1和Fused节点不能融合。
+        bool has_mul_reference = fuse_info.HasMulReference();
+        auto asc_node = node2;
+        auto index = subgraph_link.second;
+        if (node2->GetType() == kFusedAscBackendType) {
+          ComputeGraphPtr graph;
+          GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph));
+          const auto subgraph_input_nodes = graph->GetInputNodes();
+          GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(subgraph_link.second));
+          auto data_node = subgraph_input_nodes.at(subgraph_link.second);
+          GE_ASSERT_NOTNULL(data_node);
+          has_mul_reference = has_mul_reference || (data_node->GetOutNodesSize() > 1U);
+          int32_t in_anchor_idx;
+          asc_node = BackendUtils::GetFusedAscBackendInputNode(node2, subgraph_link.second, in_anchor_idx);
+          index = in_anchor_idx;
+        }
         // 能循环合并时，如果输入node多引用输出、后续子图有view，不能融合
-        if ((!BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos) && fuse_info.HasMulReference() &&
-             (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
+        if ((!BackendUtils::CurNodeInputIsSimplestLoad(asc_node, index, attr_infos) && has_mul_reference)) {
           GELOGD_IF(open_log_, "pre node not single reference and cur node not simplest load, can't fuse.");
           return FAILED;
         }

@@ -13,7 +13,18 @@ graphengine:
       - compiler/analyzer/
       - compiler/engines/manager/engine_manager/
       - compiler/generator/
-      - compiler/graph/
+      - compiler/graph/build/
+      - compiler/graph/common/
+      - compiler/graph/eager_style_graph_builder/
+      - compiler/graph/fusion/
+      - compiler/graph/fuzz_compile/
+      - compiler/graph/label/
+      - compiler/graph/manager/
+      - compiler/graph/partition/
+      - compiler/graph/passes/
+      - compiler/graph/preprocess/
+      - compiler/graph/optimize/mem_layout_conflict_optimize/
+      - compiler/graph/optimize/symbolic/
       - compiler/host_kernels/
       - compiler/inc/
       - compiler/init/
@@ -55,7 +66,6 @@ graphengine:
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
-      - tests/autofuse
       - tests/benchmark
       - tests/bin
       - tests/depends
@@ -81,7 +91,6 @@ graphengine:
       - cmake
       - scripts/build_fwk.sh
       - base/CMakeLists.txt
-      - compiler/graph/optimize/autofuse
       - base/parser
       - dflow/deployer/daemon/deployer_daemon.cc
       - dflow/deployer/common/utils/process_utils.cc
@@ -169,6 +178,18 @@ dvpp:
     unrelease:
       - tests/engines/dvppeng
       - compiler/engines/dvpp_engine/ascend910b/dvpp_optimizer_910b.cc
+  llt:
+    ut_check:true
+    st_check:true
+ge_autofuse:
+  commiter:
+    "xxx"
+  team: "ge_autofuse"
+  src:
+    release:
+      - compiler/graph/optimize/autofuse
+    unrelease:
+      - tests/autofuse
   llt:
     ut_check:true
     st_check:true

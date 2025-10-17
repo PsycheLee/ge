@@ -28,11 +28,15 @@
 #include "utils/auto_fuse_config.h"
 #include "compliant_op_desc_builder.h"
 
+#include "depends/runtime/src/runtime_stub.h"
+#include "platform/v2/platformv2.h"
+
 using namespace std;
 using namespace testing;
 namespace ge {
 using namespace autofuse;
 const static bool _ = []() {
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_slice = true;
@@ -153,6 +157,29 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
   }
   void TearDown() override {
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  }
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+class LoopGraphLoweringStrategyUTV2 : public testing::Test {
+public:
+protected:
+  void SetUp() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+    RuntimeStub::SetInstance(stub_v2);
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
+    RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+    RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+  }
+  void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+    RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v1 = std::make_shared<RuntimeStub>();
+    RuntimeStub::SetInstance(stub_v1);
   }
   std::unique_ptr<es::Graph> es_graph_;
 };
@@ -374,6 +401,32 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopGraphLoweringStrategyUTV2, SkipSplitAsDisabled) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data", nullptr);
+    data.SetSymbolShape({"6", "s1", "s2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto outputs = es::Split(split_dim,data, 2,2);
+    outputs[0].SetSymbolShape({"3", "s1", "s2"});
+    outputs[1].SetSymbolShape({"3", "s1", "s2"});
+    es_graph_->SetOutput(outputs[0], 0);
+    es_graph_->SetOutput(outputs[1], 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto split = cg->FindNode("Split_1");
+  ASSERT_NE(split, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().experimental_lowering_split;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = origin; });
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(split->GetOutDataAnchor(0));
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
@@ -1065,6 +1118,69 @@ tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
 tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp1], [autofuse_pointwise_0_Abs])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase1) {
+[this]() {
+auto data = es_graph_->CreateInput(0, "data0", nullptr);
+data.SetSymbolShape({"s0", "s1", "s2"});
+auto abs1 = es::Abs(data);  // 3 inputs
+abs1.SetSymbolShape({"s0", "s1", "s2"});
+
+auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+auto reduce = es::ReduceSum(abs1, axis, false);
+reduce.SetSymbolShape({"s0", "s2"});
+
+auto abs2 = es::Abs(reduce);  // 5 inputs after lowering fuse
+abs2.SetSymbolShape({"s0", "s2"});
+es_graph_->SetOutput(abs2, 0);
+}();
+
+auto graph = es_graph_->Build();
+auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+auto cons1 = cg->FindNode("FileConstant_1");
+ASSERT_NE(cons1, nullptr);
+(void) AttrUtils::SetBool(cons1->GetOpDesc(), "_is_from_constant_folding", true);
+
+GraphUtils::AddEdge(cg->FindNode("Abs_0")->GetOutControlAnchor(), cg->FindNode("FileConstant_1")->GetInControlAnchor());
+GraphUtils::AddEdge(cg->FindNode("FileConstant_1")->GetOutControlAnchor(), cg->FindNode("Abs_3")->GetInControlAnchor());
+LoweringConfig config;
+ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase2) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce = es::ReduceSum(abs1, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+
+    auto axis1 = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce1 = es::ReduceSum(data, axis1, true);
+    reduce1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+    es_graph_->SetOutput(reduce1, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto cons1 = cg->FindNode("FileConstant_1");
+  ASSERT_NE(cons1, nullptr);
+  auto reduce2 = cg->FindNode("ReduceSum_4");
+  ASSERT_NE(reduce2, nullptr);
+  (void) AttrUtils::SetBool(cons1->GetOpDesc(), "_is_from_constant_folding", true);
+
+  GraphUtils::AddEdge(reduce2->GetOutControlAnchor(), cg->FindNode("FileConstant_1")->GetInControlAnchor());
+  LoweringConfig config;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsHeavyOps) {

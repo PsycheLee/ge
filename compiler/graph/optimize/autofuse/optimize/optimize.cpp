@@ -220,7 +220,7 @@ Status SearchNodesNeedForward(const ge::AscGraph &impl_graph, std::map<int64_t, 
       num_of_load_need_adjust++;
       continue;
     }
-    // 记录需要调序的data和load节点：1. 非首load 2. 未被共复用 3. 和首load有公共计算节点
+    // 记录需要调序的data和load节点：1. 非首load 2. 未被共复用 3. 和首load有公共计算节点 4. 输出节点为非多输入节点
     if (first_load_id != kInvalidNodeId && ge::ops::IsOps<Load>(node) && node->GetOpDesc()->GetId() > first_load_id &&
         loads_with_same_queid[node->outputs[0].attr.que.id].size() == 1UL &&
         HasSameComputeNode(dir_father_nodes, node->GetOpDesc()->GetId(), first_load_id)) {
@@ -231,6 +231,9 @@ Status SearchNodesNeedForward(const ge::AscGraph &impl_graph, std::map<int64_t, 
           GELOGD("Data node %s is after first load, needs to be advanced.", in_node->GetNamePtr());
           need_forward_nodes_id.insert(std::make_pair(in_node->GetOpDesc()->GetId(), index_data_and_load++));
         }
+      }
+      if (ScheduleUtils::IsOutNodeWithMultiInputs(node)) {
+        continue;
       }
       GELOGD("Node %s needs to be advanced.", node->GetNamePtr());
       need_forward_nodes_id.insert(std::make_pair(node->GetOpDesc()->GetId(), index_data_and_load++));
@@ -268,18 +271,18 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
   return ge::SUCCESS;
 }
 
-ge::Status CopyAndReNameImplGraphs(const std::vector<ge::AscGraph> &impl_graphs,
+ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
                                    std::vector<ascir::ScheduledResult> &scheduled_results_cur) {
   for (size_t i = 0UL; i < scheduled_results_cur.size(); ++i) {
     auto &cur_result = scheduled_results_cur[i];
     ScheduleGroup cur_group;
-    cur_group.impl_graphs.reserve(impl_graphs.size());
-    for (const auto &ig : impl_graphs) {
-      ascir::ImplGraph copied_graph(ig.GetName().c_str());
-      GE_ASSERT_TRUE(copied_graph.CopyFrom(ig));
+    cur_group.impl_graphs.reserve(schedule_outputs.size());
+    for (const auto &result : schedule_outputs) {
+      ascir::ImplGraph copied_graph(result.scheduled_graph.GetName().c_str());
+      GE_ASSERT_TRUE(copied_graph.CopyFrom(result.scheduled_graph));
       auto cur_owner = ge::AscGraphUtils::GetComputeGraph(copied_graph);
       GE_ASSERT_NOTNULL(cur_owner);
-      cur_owner->SetName(ig.GetName() + "_" + std::to_string(i));
+      cur_owner->SetName(result.scheduled_graph.GetName() + "_" + std::to_string(i));
       cur_group.impl_graphs.push_back(std::move(copied_graph));
     }
     cur_result.schedule_groups.emplace_back(std::move(cur_group));
@@ -431,7 +434,7 @@ Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
                                                         std::set<std::pair<int64_t, int64_t>> &non_continuous_pair) {
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsConcat(node)) {
+    if (ScheduleUtils::IsConcat(node) || (ScheduleUtils::IsSplit(node))) {
       const std::vector<ge::Expression> &input_repeats = node->inputs[0].attr.repeats;
       const std::vector<ge::Expression> &output_repeats = node->outputs[0].attr.repeats;
       GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
@@ -728,7 +731,7 @@ Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused
 }
 
 // Reduce 多核切R轴场景，是否第一阶段
-bool Optimizer::IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) const {
+bool Optimizer::IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) {
   if (schedule_task.reduce_type != ReduceTemplateType::kRCore) {
     return false;
   }
@@ -767,20 +770,20 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoSchedule");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
-    std::vector<ge::AscGraph> impl_graphs;
-    auto scheduler = autoschedule::AutoSchedule(grouped_graph, impl_graphs, is_reduce_first_stage, schedule_task.reduce_type);
+    std::vector<autoschedule::AutoScheduleOutput> schedule_outputs;
+    auto scheduler =
+        autoschedule::AutoSchedule(grouped_graph, schedule_outputs, is_reduce_first_stage, schedule_task.reduce_type);
     GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
                       grouped_graph.GetName().c_str());
     GELOGI("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),
-           impl_graphs.size());
-
+           schedule_outputs.size());
     if (is_reduce_first_stage) {
       std::vector<ascir::ScheduledResult> scheduled_results_tmp;
-      for (size_t i = 0; i < impl_graphs.size(); i++) {
-        ScheduleGroup schedule_group{{impl_graphs[i]}};
+      for (auto &schedule_output : schedule_outputs) {
+        ScheduleGroup schedule_group{{schedule_output.scheduled_graph}};
         for (auto &d : scheduled_results_cur) {
           d.schedule_groups.emplace_back(schedule_group);
-          RefreshGroupRelation(index, scheduler.var_relations_[i], schedule_task, d);
+          RefreshGroupRelation(index, schedule_output.var_relations_, schedule_task, d);
           scheduled_results_tmp.emplace_back(d);
           d.schedule_groups.pop_back();
         }
@@ -788,12 +791,16 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
       scheduled_results_tmp.swap(scheduled_results_cur);
     } else {
       if (schedule_task.reduce_type == ReduceTemplateType::kRCore) {
-        GE_ASSERT_SUCCESS(CopyAndReNameImplGraphs(impl_graphs, scheduled_results_cur));
+        GE_ASSERT_SUCCESS(CopyAndReNameImplGraphs(schedule_outputs, scheduled_results_cur));
       } else {
-        ScheduleGroup schedule_group{impl_graphs};
-        std::for_each(
-            scheduled_results_cur.begin(), scheduled_results_cur.end(),
-            [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+        ScheduleGroup schedule_group;
+        schedule_group.impl_graphs.reserve(schedule_outputs.size());
+        for (const auto &schedule_output : schedule_outputs) {
+          schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
+        }
+        for (auto &res : scheduled_results_cur) {
+          res.schedule_groups.emplace_back(schedule_group);
+        }
       }
     }
     index++;

@@ -16,6 +16,7 @@
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 #include "graph/utils/tensor_utils.h"
 #include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
+#include "ops_kernel_builder/task_builder/superkernel_args_format_utils.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "register/op_ext_gentask_registry.h"
@@ -308,4 +309,369 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_reuse_binary_not_tiling_sink_f
   }
   ge::GetThreadLocalContext().SetGraphOption(options_bk);
 }
+TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case4) {
+  auto options_bk = ge::GetThreadLocalContext().GetAllGraphOptions();
+  std::map<std::string, std::string> option_tmp;
+  option_tmp["ge.buildMode"] = "tuning";
+  ge::GetThreadLocalContext().SetGraphOption(option_tmp);
+  ge::ComputeGraphPtr graph_ptr = CreateGraphWithType(2);
+  shared_ptr<SuperkernelTaskBuilder> super_kernel_builder = make_shared<SuperkernelTaskBuilder>();
+  uint8_t base = 128;
+  ge::RunContext context;
+  context.dataMemBase = &base;
+  context.weightMemBase = &base;
+  std::vector<domi::TaskDef> tasks;
+  FillGraphNodeParaType(graph_ptr);
+  ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
+  FillGraphNodeParaType(sub_graph_ptr);
+  for (const ge::NodePtr &node : sub_graph_ptr->GetDirectNode()) {
+    if (node->GetType() == "PlaceHolder" || node->GetType() == "Const") {
+      continue;
+    }
+    ge::AttrUtils::SetInt(node->GetOpDesc(), "_op_dfx_buffer_size", 1);
+    if (node->GetType() == "SoftmaxV2") {
+      std::vector<int64_t> workspace = {1};
+      node->GetOpDesc()->SetWorkspaceBytes(workspace);
+      node->GetOpDesc()->SetWorkspace(workspace);
+    }
+  }
+  OpExtGenTaskRegistry::GetInstance().RegisterSKFunc("Conv2D", StubFunc);
+  for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    ge::AttrUtils::SetInt(node->GetOpDesc(), "_op_dfx_buffer_size", 1);
+    if (node->GetOpDesc()->GetType() == "Conv2D") {
+      node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
+      Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
+      EXPECT_EQ(ret, SUCCESS);
+    }
+  }
+  EXPECT_EQ(tasks.size(), 1);
+  ge::GetThreadLocalContext().SetGraphOption(options_bk);
+}
+TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case5) {
+  auto options_bk = ge::GetThreadLocalContext().GetAllGraphOptions();
+  std::map<std::string, std::string> option_tmp;
+  option_tmp["ge.buildMode"] = "tuning";
+  ge::GetThreadLocalContext().SetGraphOption(option_tmp);
+  ge::ComputeGraphPtr graph_ptr = CreateGraphWithType(2);
+  shared_ptr<SuperkernelTaskBuilder> super_kernel_builder = make_shared<SuperkernelTaskBuilder>();
+  uint8_t base = 128;
+  ge::RunContext context;
+  context.dataMemBase = &base;
+  context.weightMemBase = &base;
+  std::vector<domi::TaskDef> tasks;
+  FillGraphNodeParaType(graph_ptr);
+  ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
+  FillGraphNodeParaType(sub_graph_ptr);
+  for (const ge::NodePtr &node : sub_graph_ptr->GetDirectNode()) {
+    if (node->GetType() == "PlaceHolder" || node->GetType() == "Const") {
+      continue;
+    }
+    if (node->GetType() == "SoftmaxV2") {
+      std::vector<int64_t> workspace = {1};
+      node->GetOpDesc()->SetWorkspaceBytes(workspace);
+      node->GetOpDesc()->SetWorkspace(workspace);
+    }
+  }
+  OpExtGenTaskRegistry::GetInstance().RegisterSKFunc("Conv2D", StubFunc);
+  for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    if (node->GetOpDesc()->GetType() == "Conv2D") {
+      node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
+      Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
+      EXPECT_EQ(ret, SUCCESS);
+    }
+  }
+  EXPECT_EQ(tasks.size(), 1);
+  ge::GetThreadLocalContext().SetGraphOption(options_bk);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_arg_format_v2_null) {
+    domi::TaskDef task_def = {};
+    std::string arg_format = "";
+    ge::Status status = fe::GetArgFormatV2(task_def, arg_format);
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_arg_format_v2) {
+    domi::TaskDef task_def{};
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    std::string args_format;
+
+    ge::Status status = fe::GetArgFormatV2(task_def, args_format);
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, is_aicpu_task_def_fail) {
+    domi::TaskDef task_def = {};
+    domi::KernelDef *kernel_def = task_def.mutable_kernel();
+    auto kernel_context = kernel_def->mutable_context();
+    ge::Status status = fe::IsAICpuTaskDef(task_def, kernel_context);
+    EXPECT_EQ(status, false);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_unique_graph_id_for_node_fail) {
+    ge::OpDescPtr super_kernel_op_desc = std::make_shared<ge::OpDesc>("A", "A");
+    std::string str_id = fe::GetUniqueGraphIdForNode(super_kernel_op_desc);
+    EXPECT_NE(str_id, " ");
+}
+
+TEST_F(SuperkernelTaskBuilderUT, kernel_launch_fail_1) {
+    std::string stub_func = "test_kernel";
+    domi::TaskDef task_def = {};
+    domi::KernelDef *kernel_def = task_def.mutable_kernel();
+    kernel_def = nullptr;
+    
+    void *args = (void *)malloc(16);
+    bool status = fe::KernelLaunch(stub_func, 8, args, 16, nullptr, task_def);
+    EXPECT_EQ(status, true);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, kernel_launch_fail_2) {
+    std::string stub_func = "test_kernel";
+    domi::TaskDef task_def = {};
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_stream_id(1);
+    domi::KernelDef *kernel_def = task_def.mutable_kernel();
+    kernel_def->set_kernel_name("A"); 
+    
+    void *args = (void *)malloc(16);
+    bool status = fe::KernelLaunch(stub_func, 8, args, 16, nullptr, task_def);
+    EXPECT_EQ(status, true);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, check_dfx) {
+    uint32_t args_size_workspace = 0;
+    std::string super_kernel_args_format;
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    uint32_t buffer_size = 32;
+
+    ge::AttrUtils::SetInt(node->GetOpDesc(), "_op_dfx_buffer_size", buffer_size);
+
+    ge::Status status1 = fe::GetWorkspacePattern(*node, super_kernel_args_format, 0);
+    EXPECT_EQ(status1, ge::SUCCESS);
+
+    ge::Status status = fe::GetWorkspacePattern(*node, super_kernel_args_format, 64);
+    EXPECT_EQ(status, ge::SUCCESS);
+
+    fe::CheckDFXOpen(args_size_workspace, *node, super_kernel_args_format, 0);
+    EXPECT_EQ(args_size_workspace, 8);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_spk_workspace) {
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    std::vector<int64_t> super_ws = {32, 32};
+    std::vector<int64_t> super_ws_bytes = {256, 256};
+    node->GetOpDesc()->SetWorkspace(super_ws);
+    node->GetOpDesc()->SetWorkspaceBytes(super_ws_bytes);
+
+    int64_t ws = fe::GetSuperKernelWorkspace(*node);
+    EXPECT_EQ(ws, 256);
+
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_spk_workspace_null) {
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    std::vector<int64_t> super_ws = {32, 32};
+    super_ws.clear();
+    std::vector<int64_t> super_ws_bytes = {256, 256};
+    node->GetOpDesc()->SetWorkspace(super_ws);
+    node->GetOpDesc()->SetWorkspaceBytes(super_ws_bytes);
+
+    int64_t ws = fe::GetSuperKernelWorkspace(*node);
+    EXPECT_EQ(ws, 256);
+
+}
+
+TEST_F(SuperkernelTaskBuilderUT, set_taskdef_value) {
+    domi::TaskDef task_def{};
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    std::string args_format;
+    ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("A", "A");
+
+    ge::Status status = fe::FillTaskDefAfterGenTask(op_desc, task_def, args_format);
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_arg_format) {
+    domi::TaskDef task_def{};
+    task_def.set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+    auto kernel_def = task_def.mutable_kernel();
+    kernel_def->set_block_dim(24);
+    auto kernel_context = kernel_def->mutable_context();
+    kernel_context->set_args_count(1);
+    kernel_context->set_args_format("{ws0}");
+    kernel_context->set_kernel_type(6); // KernelType对应为:ge::ccKernelType::AI_CPU
+
+    std::string args_format;
+    ge::OpDescPtr super_kernel_op_desc = std::make_shared<ge::OpDesc>("A", "A");
+
+    std::string super_kernel_args_format;
+    uint32_t args_size_total = 8;
+
+    std::vector<domi::TaskDef> tasks;
+    tasks.emplace_back(task_def);
+    std::vector<std::vector<domi::TaskDef>> sub_tasks;
+    sub_tasks.emplace_back(tasks);
+
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    const std::string subOpType = "SubKernel";
+
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    nodeOpDescPtr->SetId(0U);
+
+    ge::OpDescPtr subNodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, subOpType);
+    ge::Node * subNode = node.get();
+    subNodeOpDescPtr->SetId(0U);
+    std::vector<ge::Node *> sub_nodes;
+    sub_nodes.push_back(subNode);
+
+
+    ge::Status status = fe::GetArgFormat(sub_nodes, args_size_total, sub_tasks,
+                     super_kernel_op_desc, tasks, node, super_kernel_args_format);
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_arg_format_2) {
+    domi::TaskDef task_def{};
+    task_def.set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+    auto kernel_def = task_def.mutable_kernel();
+    kernel_def->set_block_dim(24);
+    auto kernel_context = kernel_def->mutable_context();
+    kernel_context->set_args_count(1);
+    kernel_context->set_args_format("{ws0}");
+
+    std::string args_format;
+    ge::OpDescPtr super_kernel_op_desc = std::make_shared<ge::OpDesc>("A", "A");
+
+    std::string super_kernel_args_format;
+    uint32_t args_size_total = 8;
+
+    std::vector<domi::TaskDef> tasks;
+    tasks.emplace_back(task_def);
+    std::vector<std::vector<domi::TaskDef>> sub_tasks;
+    sub_tasks.emplace_back(tasks);
+
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    const std::string subOpType = "SubKernel";
+
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    nodeOpDescPtr->SetId(0U);
+
+    ge::OpDescPtr subNodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, subOpType);
+    ge::Node * subNode = node.get();
+    subNodeOpDescPtr->SetId(0U);
+    std::vector<ge::Node *> sub_nodes;
+    sub_nodes.push_back(subNode);
+
+    ge::Status status = fe::GetArgFormat(sub_nodes, args_size_total, sub_tasks,
+                     super_kernel_op_desc, tasks, node, super_kernel_args_format);
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, get_arg_format_3) {
+    domi::TaskDef task_def{};
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_def = task_def.mutable_kernel();
+    kernel_def->set_block_dim(24);
+    auto kernel_context = kernel_def->mutable_context();
+    kernel_context->set_args_count(1);
+    kernel_context->set_args_format("{ws0}");
+
+    std::string args_format;
+    ge::OpDescPtr super_kernel_op_desc = std::make_shared<ge::OpDesc>("A", "A");
+
+    std::string super_kernel_args_format;
+    uint32_t args_size_total = 8;
+
+    std::vector<domi::TaskDef> tasks;
+    tasks.emplace_back(task_def);
+    std::vector<std::vector<domi::TaskDef>> sub_tasks;
+    sub_tasks.emplace_back(tasks);
+
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    const std::string subOpType = "SubKernel";
+
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    nodeOpDescPtr->SetId(0U);
+
+    ge::OpDescPtr subNodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, subOpType);
+    ge::Node * subNode = node.get();
+    subNodeOpDescPtr->SetId(0U);
+    std::vector<ge::Node *> sub_nodes;
+    sub_nodes.push_back(subNode);
+
+
+    ge::Status status = fe::GetArgFormat(sub_nodes, args_size_total, sub_tasks,
+                     super_kernel_op_desc, tasks, node, super_kernel_args_format);
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, set_arg_format_value) {
+    domi::TaskDef task_def{};
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_def = task_def.mutable_kernel();
+    kernel_def->set_block_dim(24);
+    auto kernel_context = kernel_def->mutable_context();
+    kernel_context->set_args_count(1);
+    kernel_context->set_args_format("{ws0}");
+
+    std::vector<domi::TaskDef> tasks;
+    tasks.emplace_back(task_def);
+    std::vector<std::vector<domi::TaskDef>> sub_tasks;
+    sub_tasks.emplace_back(tasks);
+
+    uint32_t args_size_total = 512;
+
+    const std::string graphName = "testSuperkernelGentaskProtoGraph";
+    const std::string opDescName = "testSuperkernelGentaskProtoOpDesc";
+    const std::string opType = "SuperKernel";
+    const std::string subOpType = "SubKernel";
+
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(graphName);
+    ge::OpDescPtr nodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, opType);
+    ge::NodePtr node = graph->AddNode(nodeOpDescPtr);
+    nodeOpDescPtr->SetId(0U);
+
+    ge::OpDescPtr subNodeOpDescPtr = std::make_shared<ge::OpDesc>(opDescName, subOpType);
+    ge::Node * subNode = node.get();
+    subNodeOpDescPtr->SetId(0U);
+    std::vector<ge::Node *> sub_nodes;
+    sub_nodes.push_back(subNode);
+
+    uint32_t args_size_workspace = 8;
+
+    void *all_args_buff_total = (void *)malloc(args_size_total);
+
+    ge::Status status = fe::SetArgFormatValue(args_size_workspace, sub_tasks,
+                         sub_nodes, all_args_buff_total, args_size_total);
+
+    EXPECT_EQ(status, ge::SUCCESS);
+}
+
 }

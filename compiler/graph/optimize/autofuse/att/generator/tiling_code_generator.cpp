@@ -129,6 +129,30 @@ inline std::unordered_map<std::string, std::string> GetCacheReuseInfo(
   return cache_reuse_info;
 }
 
+inline void SaveVarRelationsInfo(VarRelations &var_relations, size_t asc_graph_id, size_t impl_graph_id,
+                                 const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &schedule_result_var_relations) {
+  for (auto schedule_result_var_relation = schedule_result_var_relations.begin();
+         schedule_result_var_relation != schedule_result_var_relations.end(); ++schedule_result_var_relation) {
+    size_t dst_schedule_group_id = schedule_result_var_relation->first;
+    const auto& dst_var_relations_from_src = schedule_result_var_relation->second;
+    for (auto dst_var_relation_from_src = dst_var_relations_from_src.begin();
+         dst_var_relation_from_src != dst_var_relations_from_src.end(); ++dst_var_relation_from_src) {
+      size_t src_schedule_group_id = dst_var_relation_from_src->first;
+      const auto& relations = dst_var_relation_from_src->second;
+      if (!relations.empty()) {
+        GELOGD("[VAR_RELATIONS] graph_id = [%u], result_id = [%u], dst_group_id = [%u], src_group_id = [%u]:",
+               asc_graph_id, impl_graph_id, dst_schedule_group_id,
+               src_schedule_group_id);
+      }
+      for (auto relation = relations.begin(); relation != relations.end(); ++relation) {
+        GELOGD("[VAR_RELATIONS]     dst_var_name is [%s], src_var_expression_string is [%s]",
+               relation->first.c_str(), ge::SymbolicUtils::ToString(relation->second).c_str());
+      }
+    }
+  }
+  var_relations[asc_graph_id][impl_graph_id] = schedule_result_var_relations;
+}
+
 ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
                                               const FusedParsedScheduleResult &fused_parsed_schedule_result,
                                               const TilingCodeGenConfig &config,
@@ -147,7 +171,8 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
       }
       schedule_result_score_func[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][asc_graph_models.first]
                                 [impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.score_func;
-      var_relations[impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.var_relations;
+      SaveVarRelationsInfo(var_relations, impl_graph_groups.second.asc_graph_id, impl_graph_groups.second.impl_graph_id,
+                           impl_graph_groups.second.var_relations);
       enable_group_parallels[asc_graph_models.first][impl_graph_groups.second.impl_graph_id] =
           impl_graph_groups.second.enable_group_parallel;
     }

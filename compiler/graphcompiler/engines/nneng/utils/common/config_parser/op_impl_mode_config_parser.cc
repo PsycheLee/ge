@@ -211,7 +211,7 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByPrecisionMode(const std::str
   std::string file_path = GetRealPath(op_precision_mode);
   if (file_path.empty()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-                               {op_precision_mode, ge::OP_PRECISION_MODE, "File is not existed"});
+                               {op_precision_mode, ge::OP_PRECISION_MODE, "File does not exist"});
     ReportErrorMessage(err_msg);
     REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] The op precision mode configuration file [%s] does not exist.",
                     op_precision_mode.c_str());
@@ -230,7 +230,7 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByImplModeAll(const std::strin
   std::string file_path = ascend_opp_path_ + kOpImplModeRelativePath + op_select_impl_mode_all + kConfigFileSuffix;
   std::string real_file_path = GetRealPath(file_path);
   if (real_file_path.empty()) {
-    FE_LOGW("[%s] file [%s] is not existed.", op_select_impl_mode_all.c_str(), file_path.c_str());
+    FE_LOGW("[%s] file [%s] does not exist.", op_select_impl_mode_all.c_str(), file_path.c_str());
     return SUCCESS;
   }
   Status ret = GetOpPrecisonModeStrFromConfigFile(real_file_path);
@@ -254,7 +254,7 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByImplMode(const std::string &
     string file_path = ascend_opp_path_ + kOpImplModeRelativePath + op_select_impl_mode + kConfigFileSuffix;
     std::string real_file_path = GetRealPath(file_path);
     if (real_file_path.empty()) {
-      FE_LOGW("[%s] file [%s] is not existed.", op_select_impl_mode.c_str(), file_path.c_str());
+      FE_LOGW("[%s] file [%s] does not exist.", op_select_impl_mode.c_str(), file_path.c_str());
       return SUCCESS;
     }
     Status status = GetOpPrecisonModeStrFromConfigFile(real_file_path);

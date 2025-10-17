@@ -20,7 +20,43 @@
 #include "expr_gen/generate_tiling_expr.h"
 #include "parser/ascend_graph_parser.h"
 #undef private
+#include "tests/autofuse/ut/att/utils/graph_construct_utils.h"
 
+namespace ge {
+namespace ascir {
+namespace cg {
+Status BuildGatherAscendGraphND(AscGraph &graph) {
+  // create default axis
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 1);
+      auto gather = Gather("gather1", load1, load2, 0);
+      auto store1 = Store("store1", gather);
+      GE_ASSERT_SUCCESS(att::GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                         {load1, load2, gather, store1}, 2));
+      auto output1 = Output("output1", store1);
+    }
+  }
+  att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
+  return ge::SUCCESS;
+}
+}  // namespace cg
+}  // namespace ascir
+}  // namespace ge
 namespace att {
 class TestAscendGraphParser : public ::testing::Test {
  public:
@@ -53,6 +89,18 @@ TEST_F(TestAscendGraphParser, case1)
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), ge::SUCCESS);
+}
+
+TEST_F(TestAscendGraphParser, test_gather_graph_parse)
+{
+  ge::AscGraph graph1("gather_graph");
+  ASSERT_EQ(ge::ascir::cg::BuildGatherAscendGraphND(graph1), ge::SUCCESS);
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), ge::SUCCESS);
+  EXPECT_TRUE(tuning_space->reserve_ub.find("simt_dcache") != tuning_space->reserve_ub.cend());
+  EXPECT_EQ(tuning_space->reserve_ub.size(), 2);
 }
 
 extern AxisPosition ConvertAxisType(const ge::Axis::Type &type);
@@ -444,26 +492,6 @@ TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_symbol_zero)
   ModelInfo model_info;
   tiling_expr.UpdateNeedUBMCTradeoff(model_info);
   EXPECT_EQ(model_info.enable_ub_mc_tradeoff, false);
-}
-
-TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_where)
-{
-  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
-  NodeInfo node;
-  node.node_type = "Where";
-  tuning_space->node_infos.emplace_back(node);
-  EXPECT_NE(tuning_space, nullptr);
-  TensorPtr tensor = std::make_shared<att::Tensor>();
-  tensor->loc = HardwareDef::GM;
-  Expr dim1 = CreateExpr("s0");
-  Expr dim2 = CreateExpr("s1");
-  Expr dim3 = CreateExpr("s2");
-  tensor->repeat = {dim1, dim2, dim3};
-  tensor->gm_stride = {dim2 * dim3, dim3 * dim2, ge::sym::kSymbolOne};
-  att::GenerateTilingExpr tiling_expr(tuning_space);
-  ModelInfo model_info;
-  tiling_expr.UpdateNeedUBMCTradeoff(model_info);
-  EXPECT_EQ(model_info.contains_heavy_op, true);
 }
 
 }

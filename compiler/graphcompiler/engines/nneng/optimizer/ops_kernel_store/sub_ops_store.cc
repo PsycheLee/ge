@@ -951,7 +951,7 @@ bool SubOpsStore::CheckAllTensorsSupportedAccurateMode(const ge::NodePtr &node, 
     }
     return true;
   }
-  info.reason = "The format and dtype is not precisely equivalent to format and dtype in op information library";
+  info.reason = "The format and dtype is not precisely equivalent to format and dtype in op information library.";
   return false;
 }
 

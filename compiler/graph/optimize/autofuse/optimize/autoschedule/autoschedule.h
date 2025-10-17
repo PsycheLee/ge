@@ -14,25 +14,23 @@
 #include "tiling_group.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "schedule.h"
+#include "autoschedule_defs.h"
 #include "ascgen_log.h"
 #include "optimize.h"
 
 namespace optimize::autoschedule {
-
 class AutoSchedule {
  public:
   AutoSchedule() = delete;
-  explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<ascir::ImplGraph> &sch_graphs,
+  explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<AutoScheduleOutput> &schd_outputs,
                         bool is_reduce_first_stage = false,
                         optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault)
       : graph_(graph),
-        sch_graphs_(sch_graphs),
+        schd_outputs_(schd_outputs),
         is_reduce_first_stage_(is_reduce_first_stage),
         reduce_template_(reduce_template) {};
 
   Status DoAutoSchedule();
-  // <graph_id, <dst_var_name, src_var>>
-  std::map<size_t, std::map<std::string, ge::Expression>> var_relations_;
 
  private:
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
@@ -40,7 +38,7 @@ class AutoSchedule {
   Status SelectLoopAxis(ascir::ImplGraph &impl_graph) const;
 
   ascir::ImplGraph &graph_;
-  std::vector<ascir::ImplGraph> &sch_graphs_;
+  std::vector<AutoScheduleOutput> &schd_outputs_;
   AxisGroup axes_group_;
   bool is_reduce_first_stage_;
   optimize::ReduceTemplateType reduce_template_;

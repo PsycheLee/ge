@@ -54,7 +54,9 @@ struct KernelBoxMeta {
         type = FuseType::kReduction;
       } else if (var.Op()->Type() == "ops.StoreConcat") {
         type = FuseType::kConcat;
-      } else if (var.Op()->Type() == "ops.StoreStridedSlice") {
+      } else if (var.Op()->Type() == "ops.StoreSplit") {
+        type = FuseType::kSplit;
+      }else if (var.Op()->Type() == "ops.StoreStridedSlice") {
         type = FuseType::kSliceSplit;
       } else {
         type = FuseType::kPointwise;

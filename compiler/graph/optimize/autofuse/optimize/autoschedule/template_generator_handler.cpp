@@ -12,7 +12,8 @@
 #include "platform/common/base_template_generator.h"
 
 namespace optimize::autoschedule {
-ge::Status TemplateGeneratorHandler::GenerateTemplates(const ge::AscGraph &origin_graph, std::vector<ge::AscGraph> &tiling_cases) {
+ge::Status TemplateGeneratorHandler::GenerateTemplates(const ge::AscGraph &origin_graph,
+                                                       std::vector<AutoScheduleOutput> &tiling_cases) {
   const auto &platform = PlatformFactory::GetInstance().GetPlatform();
   GE_CHECK_NOTNULL(platform, "Platform is not found.");
   const auto &generator = platform->GetTemplateGenerator();

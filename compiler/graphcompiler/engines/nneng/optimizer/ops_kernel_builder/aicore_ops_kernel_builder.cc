@@ -262,7 +262,7 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
     return SUCCESS;
   }
   const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                  .GetDefaultSpaceRegistry(node.GetOpDesc()->GetOppImplVersion());
+                                  .GetDefaultSpaceRegistry(ge::OppImplVersion::kOpp);
   if (space_registry != nullptr) {
     auto funcs_ptr = space_registry->GetOpCtImpl(node.GetType());
     if (funcs_ptr != nullptr && funcs_ptr->calc_op_param != nullptr) {

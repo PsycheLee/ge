@@ -80,6 +80,19 @@ Status GetCseKeyScalarValue(const NodePtr &node, std::stringstream &ss) {
   return SUCCESS;
 }
 
+Status GetCseKeySplitIndex(const NodePtr &node, std::stringstream &ss) {
+  const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  const auto split_attr = dynamic_cast<ascir_op::Split::AscSplitIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(split_attr);
+  int64_t value;
+  if (split_attr->GetIndex(value) != SUCCESS) {
+    value = 0;
+  }
+  ss << "-split-index-" << to_string(value);
+  return SUCCESS;
+}
+
 Status GetCseKey(const NodePtr &node, std::string &key) {
   std::stringstream ss;
   ss << node->GetType();
@@ -117,6 +130,8 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
     GE_ASSERT_SUCCESS(GetCseKeyGatherAxis(node, ss));
   } else if (node->GetType() == kScalarType) {
     GE_ASSERT_SUCCESS(GetCseKeyScalarValue(node, ss));
+  } else if (node->GetType() == kSplitType) {
+    GE_ASSERT_SUCCESS(GetCseKeySplitIndex(node, ss));
   }
 
   GELOGD("Generating partial CSE key(%s) for node(%s)", ss.str().c_str(), node->GetName().c_str());

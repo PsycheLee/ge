@@ -633,6 +633,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
 }
 
 graphStatus LowerSplit(const NodePtr &node) {
+  GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
   const int32_t input_idx = node->GetType() == "Split" ? 1 : 0;
   const auto x_anchor = node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(x_anchor);
@@ -647,34 +648,50 @@ graphStatus LowerSplit(const NodePtr &node) {
   GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
-  vector<Expression> start;
-  vector<Expression> stride;
-  vector<Expression> size_splits;
-  for (size_t i = 0; i < x_dims.size(); ++i) {
-    stride.push_back(Symbol(1));
-    start.push_back(Symbol(0));
-  }
-  if (split_dim < 0) {
-    split_dim += static_cast<int64_t>(x_dims.size());
-  }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (!backend_spec->lowering_split) {
+    vector<Expression> start;
+    vector<Expression> stride;
+    vector<Expression> size_splits;
+    GELOGI("A2/A3 environment is detected, lowering Split as StridedSlices");
+    for (size_t i = 0; i < x_dims.size(); ++i) {
+      stride.push_back(Symbol(1));
+      start.push_back(Symbol(0));
+    }
+    if (split_dim < 0) {
+      split_dim += static_cast<int64_t>(x_dims.size());
+    }
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
 
-  if (CheckEndDimHasOne(node)) {
-    return GRAPH_FAILED;
-  }
-  Expression offset = Symbol(0);
-  int32_t index = 0;
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    start[split_dim] = offset;
+    if (CheckEndDimHasOne(node)) {
+      return GRAPH_FAILED;
+    }
+    Expression offset = Symbol(0);
+    int32_t index = 0;
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      start[split_dim] = offset;
+      string not_lowering_reason;
+      auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+      if (!not_lowering_reason.empty()) {
+        GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+        loop::StoreExtern(out_anchor);
+        continue;
+      }
+      loop::Store(out_anchor, split_lowering);
+      offset = offset + size_splits[index++];
+    }
+  } else {
+    vector<OutDataAnchorPtr> outputs;
+    GELOGI("A5 environment is detected, do normal Split lowering ");
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      outputs.emplace_back(out_anchor);
+    }
     string not_lowering_reason;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+    auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
     if (!not_lowering_reason.empty()) {
       GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-      loop::StoreExtern(out_anchor);
-      continue;
+      loop::StoreExtern(node->GetOutDataAnchor(0));
     }
-    loop::Store(out_anchor, split_lowering);
-    offset = offset + size_splits[index++];
   }
   return GRAPH_SUCCESS;
 }
@@ -730,14 +747,11 @@ graphStatus LowerGather(const NodePtr &node) {
         loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   }
-
   return GRAPH_SUCCESS;
 }
 
-bool IsPermSupported(const Permutation &perm) {
-  // 通过环境变量隔离a3 a5支持的场景
-  const char* hw_support_env = std::getenv("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5");
-  if (hw_support_env != nullptr && (std::string(hw_support_env) == "true")) {
+bool IsPermSupported(const Permutation &perm, uint32_t transpose_mode) {
+  if (transpose_mode == static_cast<uint32_t>(optimize::TransposeMode::TRANSPOSE_MODE_UNNORMAL)) { // 1:非normal模式
     // 先直接判断是否小于等于5维，后续添加合轴后的维度判断
     return perm.size() <= transpose_five_perms;
   }
@@ -811,7 +825,11 @@ graphStatus LowerTranspose(const NodePtr &node) {
   if (ret != GRAPH_SUCCESS) {
     return ret;
   }
-  auto transpose_can_lower = IsPermSupported(perm);
+
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
+  uint32_t transpose_mode = backend_spec->transpose_mode;
+  auto transpose_can_lower = IsPermSupported(perm, transpose_mode);
   if (transpose_can_lower != true) {
     GELOGI("dims or perm is not supported, not lowering.");
     return GRAPH_FAILED;
@@ -890,6 +908,8 @@ REGISTER_LOWERING_WITH_EXISTED(StridedSlice, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitV, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(Transpose, LowerTranspose);
 REGISTER_LOWERING_WITH_EXISTED(TransposeD, LowerTranspose);
 
@@ -2088,6 +2108,7 @@ REGISTER_LOWERING(Axpy) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors.emplace_back(in_anchor);
   }
+
   GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
   GE_WARN_ASSERT(indices.size() == 2,
                  "Skip lowering node %s, as: Input size is not 2.", node->GetNamePtr());

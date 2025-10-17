@@ -16,6 +16,7 @@ target_include_directories(optimize_ut PRIVATE
         ${CODE_ROOT_DIR}
         ${CODE_ROOT_DIR}/../../../../
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/ut/optimize
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
         ${CODE_ROOT_DIR}/autofuse
 )
 

@@ -36,6 +36,7 @@
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
 #include "runtime_stub.h"
+#include "easy_graph/easy_asc_graph.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -5773,7 +5774,7 @@ TEST_F(TestOptimizer, ReducePartition) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2);
@@ -6009,7 +6010,7 @@ TEST_F(TestOptimizer, ReducePartition3) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2);
 
@@ -6107,7 +6108,7 @@ TEST_F(TestOptimizer, ReducePartition4) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
 
@@ -6193,7 +6194,7 @@ TEST_F(TestOptimizer, ReduceRMulticore) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2);
 
@@ -6288,7 +6289,7 @@ TEST_F(TestOptimizer, ReducePartitionScalar) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
 
@@ -6509,10 +6510,10 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase1) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
     if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
     // broadcast应该被schedule优化掉了
     if (node->GetOpDesc()->GetId() == 5) {
@@ -6654,16 +6655,16 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase2) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
-    }
-    if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
-    if (node->GetOpDesc()->GetId() == 5) {
+    if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Scalar");
     }
-    if (node->GetOpDesc()->GetId() == 6) {
+    if (node->GetOpDesc()->GetId() == 5) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+    }
+    if (node->GetOpDesc()->GetId() == 6) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
     if (node->GetOpDesc()->GetId() == 7) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Mul");
@@ -6688,4 +6689,166 @@ TEST_F(TestOptimizer, BackendSpec) {
   auto spec = optimize::BackendSpec::GetInstance();
   ASSERT_TRUE(spec != nullptr);
   ASSERT_EQ(spec->concat_max_input_num, 63);
+}
+
+TEST_F(TestOptimizer, BrcCacheReuseOtherMem) {
+  ge::AscGraph graph("BrcCacheReuseOtherMem");
+  const Expression s0 = ge::Symbol(12);
+  const Expression s1 = ge::Symbol(32);
+  const Expression s2 = ge::Symbol(64);
+  const Expression s3 = ge::Symbol(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data x0("x", graph);
+  x0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load0.y.repeats = {s0, s1, One, s3};
+  *load0.y.strides = {s1 * s3, s3, Zero, One};
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs0.y.repeats = {s0, s1, One, s3};
+  *abs0.y.strides = {s1 * s3, s3, Zero, One};
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = abs0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc0.y.repeats = {s0, s1, s2, s3};
+  *brc0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load1.y.repeats = {s0, s1, s2, One};
+  *load1.y.strides = {s1 * s2, s2, One, Zero};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = load1.y;
+  abs1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs1.y.repeats = {s0, s1, s2, One};
+  *abs1.y.strides = {s1 * s2, s2, One, Zero};
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = abs1.y;
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc1.y.repeats = {s0, s1, s2, s3};
+  *brc1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = brc0.y;
+  add0.x2 = brc1.y;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add0.y.repeats = {s0, s1, s2, s3};
+  *add0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Data x2("x2", graph);
+  x2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load2.y.repeats = {One, One, s2, s3};
+  *load2.y.strides = {Zero, Zero, s3, One};
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = load2.y;
+  abs2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs2.y.repeats = {One, One, s2, s3};
+  *abs2.y.strides = {Zero, Zero, s3, One};
+
+  ge::ascir_op::Exp exp2("exp2");
+  exp2.x = abs2.y;
+  exp2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp2.y.repeats = {One, One, s2, s3};
+  *exp2.y.strides = {Zero, Zero, s3, One};
+
+  ge::ascir_op::Broadcast brc3("brc3");
+  brc3.x = exp2.y;
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc3.y.repeats = {s0, s1, s2, s3};
+  *brc3.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Data x3("x3", graph);
+  x3.ir_attr.SetIndex(3);
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = x3.y;
+  load3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load3.y.repeats = {s0, s1, s2, s3};
+  *load3.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = load3.y;
+  abs3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs3.y.repeats = {s0, s1, s2, s3};
+  *abs3.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Exp exp3("exp3");
+  exp3.x = abs3.y;
+  exp3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp3.y.repeats = {s0, s1, s2, s3};
+  *exp3.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Add add1("add1");
+  add1.x1 = brc3.y;
+  add1.x2 = exp3.y;
+  add1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add1.y.repeats = {s0, s1, s2, s3};
+  *add1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Add add2("add2");
+  add2.x1 = add0.y;
+  add2.x2 = add1.y;
+  add2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add2.y.repeats = {s0, s1, s2, s3};
+  *add2.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Store store("store");
+  store.x = add2.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, s2, s3};
+  *store.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Output y("y");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 3);
+  const auto &impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+  const auto &impl_graph = impl_graphs[2];
+  auto abs2_result = impl_graph.FindNode("abs2");
+  auto exp2_result = impl_graph.FindNode("exp2");
+  EXPECT_NE(abs2_result->outputs[0].attr.buf.id, exp2_result->outputs[0].attr.buf.id);
 }

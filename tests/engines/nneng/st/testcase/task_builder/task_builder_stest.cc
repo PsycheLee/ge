@@ -1494,7 +1494,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_oppkernel_path_fail){
   src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
   ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
   ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
-  ge::AttrUtils::SetInt(src_op, ge::ATTR_NAME_BINARY_SOURCE, 1);
+  ge::AttrUtils::SetInt(src_op, ge::ATTR_NAME_BINARY_SOURCE, 0);
   src_op->AddOutputDesc(src_tensor_desc);
   src_op->AddOutputDesc(src_tensor_desc);
   src_op->SetWorkspace({1});
@@ -1515,7 +1515,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_oppkernel_path_fail){
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry,
-                                                                     gert::OppImplVersionTag::kOppKernel);
+                                                                     gert::OppImplVersionTag::kOpp);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1564,7 +1564,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_oppkernel_path){
   src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
   ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
   ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
-  ge::AttrUtils::SetInt(src_op, ge::ATTR_NAME_BINARY_SOURCE, 1);
+  ge::AttrUtils::SetInt(src_op, ge::ATTR_NAME_BINARY_SOURCE, 0);
   const char_t *const kAscendHomePath = "ASCEND_HOME_PATH";
   std::string home_path = __FILE__;
   home_path = home_path.substr(0, home_path.rfind("/") + 1);
@@ -1593,7 +1593,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_oppkernel_path){
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry,
-                                                                     gert::OppImplVersionTag::kOppKernel);
+                                                                     gert::OppImplVersionTag::kOpp);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();

@@ -187,8 +187,8 @@ TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B64) {
 
     std::string expected = "const concat::ConcatTiling<2> concat_tiling {\n"
                            "  .num_rows = static_cast<uint32_t>(z0t_actual_size), \n"
-                           "  .num_dst_cols = (ConvertToUint32((4 * t.s1))), \n"
-                           "  .num_srcs_cols = {(ConvertToUint32((2 * t.s1))), (ConvertToUint32((2 * t.s1))), }\n"
+                           "  .num_dst_cols = (ConvertToUint32((4 * t->s1))), \n"
+                           "  .num_srcs_cols = {(ConvertToUint32((2 * t->s1))), (ConvertToUint32((2 * t->s1))), }\n"
                            "};\n";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
     expected = "concat::ConcatExtend<uint32_t, 2>((uint32_t *)";
@@ -224,8 +224,8 @@ TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B8) {
     const auto &kernel = result.kernel;
     std::string expected = "const concat::ConcatTiling<2> concat_tiling {\n"
                            "  .num_rows = static_cast<uint32_t>(z0t_actual_size), \n"
-                           "  .num_dst_cols = (ConvertToUint32((2 * t.s1))), \n"
-                           "  .num_srcs_cols = {(ConvertToUint32(t.s1)), (ConvertToUint32(t.s1)), }\n"
+                           "  .num_dst_cols = (ConvertToUint32((2 * t->s1))), \n"
+                           "  .num_srcs_cols = {(ConvertToUint32(t->s1)), (ConvertToUint32(t->s1)), }\n"
                            "};\n";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
     expected = "concat::ConcatExtend<int8_t, 2>((int8_t *)";

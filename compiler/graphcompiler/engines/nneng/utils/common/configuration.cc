@@ -1808,7 +1808,7 @@ bool Configuration::GetConfigValueByKey(const std::map<string, string> &options,
   FE_LOGI("The real path for the config is %s.", real_path.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, file_key, "File or path is not existed"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, file_key, "File or path does not exist"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[Configuration][GetConfigValueByKey] Config file: [%s] did not exist.", file_path.c_str());
     return false;

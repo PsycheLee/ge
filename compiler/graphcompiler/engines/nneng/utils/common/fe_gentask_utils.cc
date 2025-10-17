@@ -118,7 +118,7 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
       FE_LOGD("The versions of CANN and OPPKernel are different.");
     } else {
       if (!GetOppSoFilePath(op_desc, opp_path, so_path)) {
-        FE_LOGE("Node[%s, %s] So path:%s is not exists", op_desc->GetNamePtr(),
+        FE_LOGE("Node[%s, %s]'s So path:%s does not exist", op_desc->GetNamePtr(),
                 op_desc->GetTypePtr(), so_path.c_str());
         return FAILED;
       }
@@ -126,7 +126,7 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
   }
   std::ifstream fin(so_path);
   if (!fin) {
-    FE_LOGE("Node[%s, %s] So path:%s is not exists", op_desc->GetNamePtr(), op_desc->GetTypePtr(), so_path.c_str());
+    FE_LOGE("Node[%s, %s]'s So path:%s does not exist", op_desc->GetNamePtr(), op_desc->GetTypePtr(), so_path.c_str());
     return FAILED;
   } else {
     if (fin.is_open()) {
@@ -584,7 +584,7 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
     return GenerateTaskForTilingSink(node, op_exe_res_ctx, task_defs);
   }
   const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                  .GetDefaultSpaceRegistry(node.GetOpDesc()->GetOppImplVersion());
+                                  .GetDefaultSpaceRegistry(ge::OppImplVersion::kOpp);
   if (space_registry == nullptr) {
     FE_LOGW("Node [%s, %s]: Failed to get default space registry", node.GetNamePtr(), node.GetTypePtr());
     return SUCCESS;

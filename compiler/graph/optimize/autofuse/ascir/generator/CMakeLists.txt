@@ -30,6 +30,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/v1/default_reg_func.cpp
         ../reg_func/v1/erf.cpp
         ../reg_func/v2/reduce_v2.cpp
+	../reg_func/v1/split.cpp
         )
 
 target_link_options(ascir_builtin_ops PRIVATE
@@ -55,7 +56,7 @@ target_include_directories(ascir_builtin_ops PRIVATE
 set(ops_header_dir ${CMAKE_BINARY_DIR}/ascir_builtin_ops)
 set_target_properties(ascir_ops_header_generator PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ops_header_dir})
 message("ops_header_dir is " ${ops_header_dir}/ascir_ops.h)
-ascir_generate(ascir_builtin_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/compiler/graph/optimize/autofuse/ascir/generator/libascir_builtin_ops.so ${ops_header_dir}/ascir_ops.h)
+ascir_generate(ascir_builtin_ops ${ops_header_dir} ${CMAKE_CURRENT_BINARY_DIR}/libascir_builtin_ops.so ${ops_header_dir}/ascir_ops.h)
 
 add_custom_target(ascir_builtin_ops_header ALL DEPENDS ${ops_header_dir}/ascir_ops.h)
 add_library(ascir_ops_headers INTERFACE)
@@ -93,6 +94,7 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/v1/default_reg_func.cpp
     ../reg_func/v1/erf.cpp
     ../reg_func/v2/reduce_v2.cpp
+    ../reg_func/v1/split.cpp
 )
 
 target_include_directories(aihac_codegen PRIVATE

@@ -651,7 +651,7 @@ TEST_F(VfPartition, skip_fuse_for_io_num) {
 
   VectorFuncPartitioner partitioner(graph);
   ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
-
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
   EXPECT_EQ(sub_graphs.size(), 2UL);
@@ -1144,6 +1144,98 @@ TEST_F(VfPartition, test_vf_no_cache) {
       EXPECT_EQ(node->attr.sched.exec_condition, ge::ExecuteCondition::kNoCache);
     }
   }
+}
+
+TEST_F(VfPartition, VFWithCycleDetectBug) {
+  ge::AscGraph graph("cycle_test");
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Cast cast0("cast0");
+  cast0.x = load.y;
+  cast0.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  ge::ascir_op::Load load1("load1");
+  load1.x = data1.y;
+  load1.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Cast cast1("cast1");
+  cast1.x = load1.y;
+  cast1.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = cast0.y;
+  add0.x2 = cast1.y;
+  add0.y.dtype = ge::DT_FLOAT;
+  ge::ascir_op::Add add1("add1");
+  add1.x1 = cast0.y;
+  add1.x2 = cast1.y;
+  add1.y.dtype = ge::DT_FLOAT;
+  ge::ascir_op::Add add2("add2");
+  add2.x1 = cast0.y;
+  add2.x2 = cast1.y;
+  add2.y.dtype = ge::DT_FLOAT;
+  ge::ascir_op::Add add3("add3");
+  add3.x1 = cast0.y;
+  add3.x2 = cast1.y;
+  add3.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Cast cast3_0("cast3_0");
+  cast3_0.x = add0.y;
+  cast3_0.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Store store0("store0");
+  store0.x = cast3_0.y;
+  store0.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Output out0("out0");
+  out0.x = store0.y;
+  out0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Cast cast3_1("cast3_1");
+  cast3_1.x = add1.y;
+  cast3_1.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Store store1("store1");
+  store1.x = cast3_1.y;
+  store1.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Output out1("out1");
+  out1.x = store1.y;
+  out1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Cast cast3_2("cast3_2");
+  cast3_2.x = add2.y;
+  cast3_2.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Store store2("store2");
+  store2.x = cast3_2.y;
+  store2.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Output out2("out2");
+  out2.x = store2.y;
+  out2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Cast cast3_3("cast3_3");
+  cast3_3.x = add3.y;
+  cast3_3.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Store store3("store3");
+  store3.x = cast3_3.y;
+  store3.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Output out3("out3");
+  out3.x = store3.y;
+  out3.ir_attr.SetIndex(3);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(1)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 4UL);
 }
 
 TEST_F(VfPartition, test_vf_cache) {

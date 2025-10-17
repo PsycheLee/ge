@@ -355,7 +355,7 @@ TEST_F(VectorizedAlignmentUT, brc_111_to_abc_no_need_align) {
   auto brc_node = graph.FindNode("brc");
   ASSERT_NE(brc_node, nullptr);
 
-  std::vector<Expression> golden_strides_load0 = {One, One, One};
+  std::vector<Expression> golden_strides_load0 = {Zero, Zero, Zero};
   std::vector<Expression> golden_strides_brc = {Symbol(160), Symbol(16), One};
 
   EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides_load0);
@@ -598,8 +598,8 @@ TEST_F(VectorizedAlignmentUT, transpose_fp32_need_64b_align) {
   auto stode_node = graph.FindNode("store");
   ASSERT_NE(stode_node, nullptr);
 
-  std::vector<Expression> golden_strides = {Symbol(16), Symbol(1)};
-  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(1)};
+  std::vector<Expression> golden_strides = {Symbol(16), Symbol(0)};
+  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(0)};
   EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides);
   EXPECT_EQ(stode_node->outputs[0].attr.vectorized_strides, golden_strides);
 }

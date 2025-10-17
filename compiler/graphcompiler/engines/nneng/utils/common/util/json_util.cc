@@ -49,7 +49,7 @@ std::string RealPath(const std::string &path) {
   if (realpath(path.c_str(), resoved_path) != nullptr) {
     res = resoved_path;
   } else {
-    FE_LOGI("Path %s is not exist.", path.c_str());
+    FE_LOGI("Path %s does not exist.", path.c_str());
   }
 
   delete[] resoved_path;

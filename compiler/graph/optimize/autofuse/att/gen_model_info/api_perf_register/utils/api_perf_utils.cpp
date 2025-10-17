@@ -73,6 +73,19 @@ ge::Status LoadStoreStrideFunc(const std::map<std::string, float> &param_map, co
   return ge::SUCCESS;
 }
 
+ge::Status LoadStoreStrideV2Func(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
+                                 const Expr &stride, Expr &res) {
+  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+  GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
+  Expr k = CreateExpr(param_map.at("k"));
+  Expr block_count = accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  Expr op1 = ge::sym::Mul(k, block_count);
+  res = ge::sym::Mul(op1, stride);
+  GELOGD("stride[%s], k[%s], block_count[%s], perf_res[%s]", Str(stride).c_str(), Str(k).c_str(),
+         Str(block_count).c_str(), Str(res).c_str());
+  return ge::SUCCESS;
+}
+
 ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
                          const Expr &stride, Expr &res, bool expand_data) {
   (void)stride;
@@ -144,6 +157,7 @@ const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"LoadUbStride", LoadUbStride},
     {"LoadStoreFunc", LoadStoreFunc},
     {"LoadStoreStrideFunc", LoadStoreStrideFunc},
+    {"LoadStoreStrideV2Func", LoadStoreStrideV2Func},
     {"StoreFunc", StoreFunc},
 };
 

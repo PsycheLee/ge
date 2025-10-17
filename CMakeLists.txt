@@ -159,7 +159,7 @@ else ()
     set(PARSER_DIR ${TOP_DIR}/parser)
     set(METADEF_DIR ${TOP_DIR}/metadef)
     set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
-    set(ASCGEN_DIR ${TOP_DIR}/asl/devtools/ascgen)
+    set(ASCGEN_DIR ${TOP_DIR}/air/compiler/graph/optimize/autofuse)
 
     # 兼容处理
     if(NOT IS_SYMLINK ${METADEF_DIR}/proto)

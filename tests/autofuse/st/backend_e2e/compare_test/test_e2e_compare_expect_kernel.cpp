@@ -67,8 +67,8 @@ TEST_P(E2E_BackendCompare_Code, CalculateCorrect) {
     }
   }
 
-  // TODO 这里暂时注释，待精度问题解决后放开
-  //EXPECT_EQ(diff_count, 0) << " of " << test_size;
+  // CPU仿真结果与NPU上板测试结果不一致，暂时注释掉该测试用例
+  // EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
   AscendC::GmFree(x1);
   AscendC::GmFree(x2);

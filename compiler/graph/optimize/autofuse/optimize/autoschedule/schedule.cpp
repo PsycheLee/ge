@@ -159,7 +159,7 @@ Status Scheduler::ReduceBlockTiling(std::vector<ascir::AxisId> &tile_out_axes,
     tiling_case_.reduce_block_tiling_id = reduce_outer_axes[0UL];
   }
 
-  ascir::AxisId non_reduce_axis = kDefaultAxisId;
+  ascir::AxisId non_reduce_axis;
   if (non_reduce_outer_axes.size() > 1UL) {
     non_reduce_axis = graph_.MergeAxis(non_reduce_outer_axes)->id;
     tiling_case_.merge_no_reduce_id = non_reduce_axis;

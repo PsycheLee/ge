@@ -192,7 +192,7 @@ using GroupsTilingModelInfo = std::map<size_t, TilingModelInfo>;
 // score_funcs: {level, {asc_graph_id, {impl_graph_id, score_func}}
 using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::map<size_t, std::string>>>;
 using EnableGroupParallels = std::map<size_t, std::map<size_t, bool>>;
-using VarRelations = std::map<size_t, std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>>>;
+using VarRelations = std::map<size_t, std::map<size_t, std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>>>>;
 // schedule result id->{score_func, group_model_infos}
 struct ParsedScheduleResult {
   size_t asc_graph_id{0UL};

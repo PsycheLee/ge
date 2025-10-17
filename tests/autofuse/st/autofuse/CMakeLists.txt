@@ -36,9 +36,9 @@ target_compile_options(autofusion_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 target_include_directories(autofusion_st PUBLIC
         ${AUTOFUSION_ROOT_DIR}
         ${CODE_ROOT_DIR}/../../../../
-        ${CODE_ROOT_DIR}/tests/autofuse/framework/easy_graph/include
-        ${CODE_ROOT_DIR}/tests/autofuse/framework/ge_graph_dsl/include
-        ${CODE_ROOT_DIR}/tests/autofuse/framework/eager_style_graph_builder
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_graph/include
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/ge_graph_dsl/include
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/eager_style_graph_builder
         )
 
 target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}

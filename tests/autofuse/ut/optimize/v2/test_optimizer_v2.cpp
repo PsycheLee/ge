@@ -108,6 +108,9 @@ class TestOptimizerV2 : public ::testing::Test {
     RuntimeStub::Reset();
     ge::PlatformContext::GetInstance().Reset();
   }
+  optimize::Optimizer optimizer;
+
+  TestOptimizerV2() : optimizer(optimize::OptimizerOptions{}) {}
 
   static std::stringstream &SizeExprListStr(std::stringstream &ss, const ge::AscGraph &graph,
                                             const std::vector<ge::Expression> &size_expr_list) {
@@ -283,11 +286,11 @@ TEST_F(TestOptimizerV2, NotRemovePad) {
   *y1.y.repeats = {s0, s1, s2};
   *y1.y.strides = {s1 * s2, s2, One};
   EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 3);
-  EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_0_nil");
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_0_nil");
 }
 
 /**
@@ -852,12 +855,12 @@ TEST_F(TestOptimizerV2, NddmaCaseBrcOutputWithSingleRef) {
   output_op.ir_attr.SetIndex(8);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 2);
-  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_0_nil");
-  EXPECT_EQ(impl_graphs[1].GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_nil_0_nil");
+  EXPECT_EQ(impl_graphs[1].scheduled_graph.GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
 }
 
 TEST_F(TestOptimizerV2, NddmaCaseTranspose10OutputWithSingleRef) {
@@ -902,11 +905,11 @@ TEST_F(TestOptimizerV2, NddmaCaseTranspose10OutputWithSingleRef) {
   output_op.ir_attr.SetIndex(8);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 1);
-  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_1_0_nil_nddma");
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_1_0_nil_nddma");
 }
 
 TEST_F(TestOptimizerV2, NddmaCaseTranspose021OutputWithSingleRef) {
@@ -953,12 +956,12 @@ TEST_F(TestOptimizerV2, NddmaCaseTranspose021OutputWithSingleRef) {
   output_op.ir_attr.SetIndex(8);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 2);
-  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_2_0_nil_nddma");
-  EXPECT_EQ(impl_graphs[1].GetName(), "gen_nddma_general_0_2_1_nil_nddma");
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_2_0_nil_nddma");
+  EXPECT_EQ(impl_graphs[1].scheduled_graph.GetName(), "gen_nddma_general_0_2_1_nil_nddma");
 }
 
 TEST_F(TestOptimizerV2, LoadCastBrcCase) {
@@ -1034,12 +1037,12 @@ TEST_F(TestOptimizerV2, LoadCastBrcCase) {
   output_op.ir_attr.SetIndex(8);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   EXPECT_EQ(autoschedule.DoAutoSchedule(), ge::SUCCESS);
   EXPECT_EQ(impl_graphs.size(), 4);
-  EXPECT_EQ(impl_graphs[2].GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
-  EXPECT_EQ(impl_graphs[3].GetName(), "gen_nddma_general_0_nil_1_nil_nddma");
+  EXPECT_EQ(impl_graphs[2].scheduled_graph.GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
+  EXPECT_EQ(impl_graphs[3].scheduled_graph.GetName(), "gen_nddma_general_0_nil_1_nil_nddma");
 }
 
 TEST_F(TestOptimizerV2, LoadToNddmaCase) {
@@ -1118,15 +1121,15 @@ TEST_F(TestOptimizerV2, LoadToNddmaCase) {
   output_op.ir_attr.SetIndex(8);
 
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   bool ret = false;
   for (long unsigned int i = 0; i < impl_graphs.size(); i++) {
-    size_t pos = impl_graphs[i].GetName().find("load_to_nddma");
+    size_t pos = impl_graphs[i].scheduled_graph.GetName().find("load_to_nddma");
     if (pos != std::string::npos) {
       ret = true;
-      std::cout << impl_graphs[i].GetName() << std::endl;
+      std::cout << impl_graphs[i].scheduled_graph.GetName() << std::endl;
     }
   }
   EXPECT_EQ(ret, true);
@@ -1198,15 +1201,287 @@ TEST_F(TestOptimizerV2, LoadCastStoreCase) {
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   ASSERT_EQ(autoschedule.DoAutoSchedule(), ge::SUCCESS);
   EXPECT_EQ(impl_graphs.size(), 1);
-  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_0_nil");
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_nil_0_nil");
+}
+
+TEST_F(TestOptimizerV2, LoadOpSequenceAdjustCase1) {
+  ge::AscGraph graph("reorder_load_op");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  ge::ascir_op::Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = load0.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s1};
+  *abs.y.strides = {s1, One};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(3);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.strides = {ge::ops::One ,ge::ops::One};
+  *load1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Broadcast broadcast("broadcast");
+  broadcast.x = load1.y;
+  broadcast.attr.sched.axis = {z0.id, z1.id};
+  *broadcast.y.axis = {z0.id, z1.id};
+  broadcast.y.dtype = ge::DT_FLOAT;
+  *broadcast.y.strides = {s1 ,ge::ops::One};
+  *broadcast.y.repeats = {s0, s1};
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  add_op.x1 = abs.y;
+  add_op.x2 = broadcast.y;
+  add_op.y.dtype = ge::DT_FLOAT16;
+  *add_op.y.axis = {z0.id, z1.id};
+  *add_op.y.strides = {s1, ge::ops::One};
+  *add_op.y.repeats = {s0, s1};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = add_op.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 3) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
+    }
+  }
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 2) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
+    }
+    if (node->GetOpDesc()->GetId() == 3) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
+    }
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
+    }
+    if (node->GetOpDesc()->GetId() == 5) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "VectorFunc");
+    }
+  }
+}
+
+TEST_F(TestOptimizerV2, ReduceFuseWithBrc) {
+  ge::AscGraph graph("test");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(112);
+  auto s2 = graph.CreateSizeVar(256);
+  auto s3 = graph.CreateSizeVar(3);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT16;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.repeats = {s0, s1, s2, s3};
+  *load0.y.strides = {s1 * s2 * s3, s2 * s3, s3, ge::ops::One};
+
+  Cast cast0("cast0");
+  cast0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast0.x = load0.y;
+  *cast0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast0.y.dtype = ge::DT_FLOAT;
+  *cast0.y.repeats = {s0, s1, s2, s3};
+  *cast0.y.strides = {s1 * s2 * s3, s2 * s3, s3, ge::ops::One};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.repeats = {s0, s1, s2, One};
+  *load1.y.strides = {s1 * s2, s2, One, Zero};
+
+  Cast cast1("cast1");
+  cast1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast1.x = load1.y;
+  *cast1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.repeats = {s0, s1, s2, One};
+  *cast1.y.strides = {s1 * s2, s2, One, Zero};
+
+  Broadcast brc("brc");
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc.x = cast1.y;
+  *brc.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.repeats = {s0, s1, s2, s3};
+  *brc.y.strides = {s1 * s2 * s3, s2 * s3, s3, ge::ops::One};
+
+  TrueDiv div("div");
+  div.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  div.x1 = cast0.y;
+  div.x2 = brc.y;
+  *div.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  div.y.dtype = ge::DT_FLOAT;
+  *div.y.repeats = {s0, s1, s2, s3};
+  *div.y.strides = {s1 * s2 * s3, s2 * s3, s3, ge::ops::One};
+
+  Max max("max");
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  max.x = div.y;
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  max.y.dtype = ge::DT_FLOAT;
+  *max.y.repeats = {One, One, s2, One};
+  *max.y.strides = {Zero, Zero, One, Zero};
+
+  Cast cast2("cast2");
+  cast2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast2.x = max.y;
+  *cast2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast2.y.dtype = ge::DT_FLOAT16;
+  *cast2.y.repeats = {One, One, s2, One};
+  *cast2.y.strides = {Zero, Zero, One, Zero};
+
+  Store store("store");
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.x = cast2.y;
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.repeats = {One, One, s2, One};
+  *store.y.strides = {Zero, Zero, One, Zero};
+
+  ge::ascir_op::Output out1("out1");
+  out1.x = store.y;
+  out1.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
 }
 
 TEST_F(TestOptimizerV2, BackendSpec) {
   auto spec = optimize::BackendSpec::GetInstance();
   ASSERT_TRUE(spec != nullptr);
   ASSERT_EQ(spec->concat_max_input_num, 512);
+}
+
+TEST_F(TestOptimizerV2, LoadSliceCase) {
+  AscGraph graph("gen_nddma_slice");
+  auto s0 = graph.CreateSizeVar(256);
+  auto s1 = graph.CreateSizeVar(50);
+  auto s2 = graph.CreateSizeVar(16);
+  auto s1_orign = graph.CreateSizeVar(100);  
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_UINT8;
+  data1.ir_attr.SetIndex(1);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s0, s1, s2};
+  *load0.y.strides = {s1_orign * s2, s2, One};
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  load1.y.dtype = ge::DT_UINT8;
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, One};
+
+  Cast cast1("cast1");
+  cast1.x = load1.y;
+  cast1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *cast1.y.axis = {z0.id, z1.id, z2.id};
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.repeats = {s0, s1, s2};
+  *cast1.y.strides = {s1 * s2, s2, One};
+
+  Mul mul0("mul0");
+  mul0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul0.x1 = load0.y;
+  mul0.x2 = cast1.y;
+  mul0.y.dtype = ge::DT_FLOAT;
+  *mul0.y.axis = {z0.id, z1.id, z2.id};
+  *mul0.y.repeats = {s0, s1, s2};
+  *mul0.y.strides = {s1 * s2, s2, One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = mul0.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s0, s1, s2};
+  *store_op.y.strides = {s1 * s2, s2, One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_slice_general_0_nil_0_nil"); 
 }

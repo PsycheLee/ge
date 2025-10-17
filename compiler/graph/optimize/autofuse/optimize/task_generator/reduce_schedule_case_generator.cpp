@@ -25,7 +25,7 @@
 namespace optimize {
 namespace {
 size_t TWO = 2;
-size_t THREE = 3;
+size_t kMaxFullLoadAxisSize = 3UL;
 std::string GetNewNodeName(const ge::AscNodePtr &src_node, const ge::AscNodePtr &dst_node, const std::string& type) {
   return src_node->GetName() + "_to_" + dst_node->GetName() + "_" + type;
 }
@@ -528,36 +528,25 @@ bool ReducePartitionCaseGenerator::HasReduce(const ascir::ImplGraph &impl_graph)
   return false;
 }
 
-//只支持reduce AR RA ARA RAR的后融合
+// 全载模板只支持reduce AR ARA
 bool ReducePartitionCaseGenerator::CanReduceFuse(const ascir::ImplGraph &impl_graph) {
   std::vector<ascir::SizeExpr> temp_strides;
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsReduce(node)) {
-      std::vector<ascir::SizeExpr> dst_strides = node->outputs[0].attr.strides;
-      if (temp_strides.empty()) {
-        temp_strides = dst_strides;
-      } else {
-        if (temp_strides != dst_strides) {
-          return false;
-        }
-      }
-      if (dst_strides.size() != TWO && dst_strides.size() != THREE) {
-        return false;
-      }
-      if (dst_strides.size() == THREE) {
-        bool is_can_fuse =
-            (ge::SymbolicUtils::StaticCheckEq(dst_strides[0], ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(dst_strides[TWO], ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(dst_strides[1], ge::sym::kSymbolZero) != ge::TriBool::kTrue) ||
-            (ge::SymbolicUtils::StaticCheckEq(dst_strides[0], ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(dst_strides[TWO], ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(dst_strides[1], ge::sym::kSymbolZero) == ge::TriBool::kTrue);
-        if (!is_can_fuse) {
-          return false;
-        }
-      }
+    if (!ScheduleUtils::IsReduce(node)) {
+      continue;
+    }
+    std::vector<ascir::SizeExpr> input_repeats = node->inputs[0].attr.repeats;
+    std::vector<ascir::SizeExpr> output_repeats = node->outputs[0].attr.repeats;
+    GE_ASSERT_TRUE(input_repeats.size() == output_repeats.size());
+    if (output_repeats.empty() || (output_repeats.size() > kMaxFullLoadAxisSize)) {
+      return false;
+    }
+
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[0], output_repeats[0]) != ge::TriBool::kTrue) {
+      return false;
     }
   }
+
   return true;
 }
 

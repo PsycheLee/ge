@@ -94,3 +94,4 @@ TEST(CodegenKernel, UnaryApiTmpV2Call) {
       "Tanh(local_1[0], local_0[0], tmp_buf, local_0_actual_size);\n"
   });
 }
+

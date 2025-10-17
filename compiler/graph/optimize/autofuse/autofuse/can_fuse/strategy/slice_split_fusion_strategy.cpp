@@ -28,7 +28,7 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
                  node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
         } else {
           GELOGI(
-              "node1 %s(%s), node2 %s(%s), can not fuse, the reason is [%s][In slice/split fusion occasion, node1 and "
+              "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In slice/split fusion occasion, node1 and "
               "node2 is horizontal, but has no vertical link]", node1->GetNamePtr(), node1->GetType().c_str(),
               node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kSliceHasOnlyHorizontalLink));
           return false;
@@ -75,8 +75,11 @@ bool SliceSplitFusionStrategy::CanNotMergeSlice(const NodePtr &node1, const Node
     }
     for (const auto &attr_info : attr_infos) {
       if (attr_info.slice_info.two_slice_node_flag) {
-        GELOGD("node %s(%s) input index(%d) is slice/split, can not fuse.", node2->GetName().c_str(),
-               node2->GetType().c_str(), subgraph_link.second);
+        GELOGI(
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In slice/split fusion occasion, "
+            "node2 %s(%s) input index(%d) is slice/split]", node1->GetNamePtr(), node1->GetType().c_str(),
+            node2->GetName().c_str(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kNodeInputHasSplit),
+            node2->GetNamePtr(), node2->GetType().c_str(), subgraph_link.second);
         return false;
       }
     }

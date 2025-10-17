@@ -56,6 +56,10 @@ class ScheduleUtils {
     return node->attr.api.compute_type == ge::ComputeType::kComputeConcat;
   }
 
+  static bool IsSplit(const ge::AscNodePtr &node) {
+    return node->attr.api.compute_type == ge::ComputeType::kComputeSplit;
+  }
+
   static bool IsGather(const ge::AscNodePtr &node) {
     return node->attr.api.compute_type == ge::ComputeType::kComputeGather;
   }
@@ -311,6 +315,7 @@ class ScheduleUtils {
   static Status RemoveNodeDst(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
     const ge::InDataAnchorPtr &next_in_anchor);
   static bool FindContinuesBroadcastNode(const ascir::NodeView &node, vector<ge::AscNodePtr> &continues_brc_nodes);
+  static bool IsOutNodeWithMultiInputs(const ge::AscNodePtr &node);
 };
 bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 }  // namespace optimize

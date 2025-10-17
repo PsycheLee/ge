@@ -27,7 +27,7 @@ using namespace ge::sym;
 using namespace ge::ascir;
 class UTestAscirPerfV2 : public ::testing::Test {
 public:
- static ge::RuntimeStubV2 stub_v_2;
+ static ge::RuntimeStubV2Common stub_v_2;
  static void TearDownTestCase()
  {
    ge::RuntimeStub::UnInstall(&stub_v_2);
@@ -47,7 +47,7 @@ public:
  {
  }
 };
-ge::RuntimeStubV2 UTestAscirPerfV2::stub_v_2;
+ge::RuntimeStubV2Common UTestAscirPerfV2::stub_v_2;
 
 // 测试 LoadApi API 边界条件
 TEST_F(UTestAscirPerfV2, TestLoadApiEmptyInput) {
@@ -178,7 +178,7 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(Str(res.Replace(ret)), "TenaryOp(((7 * z4t_size) + -256) < 0, ((13328 * z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 15.0100002288818), ((13328 * z0z1t_size * z4t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0))");
+  EXPECT_EQ(Str(res.Replace(ret)), "TenaryOp(((7 * z4t_size) + -256) < 0, ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 15.0100002288818), ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0))");
 }
 
 TEST_F(UTestAscirPerfV2, TestStoreApiForType) {
@@ -212,7 +212,7 @@ TEST_F(UTestAscirPerfV2, TestStoreApiForType) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(Str(res.Replace(ret)), "((1904 * z0z1t_size * z6t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0)");
+  EXPECT_EQ(Str(res.Replace(ret)), "((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + (63.8714996539056 * z0z1t_size * z6t_size) + 160.0)");
 }
 
 TEST_F(UTestAscirPerfV2, TestMicroApiPerfTableSize) {

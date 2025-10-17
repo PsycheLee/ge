@@ -918,6 +918,22 @@ ge::Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
+ge::Status AscendGraphParser::CalculateReservedUbSize(const ge::AscGraph &graph) {
+  constexpr int32_t kAscendCKernelInitBufferSize = 8 * 1024;
+  constexpr int32_t kSimtDcacheSize = 32 * 1024;
+  tuning_space_->reserve_ub["ascendc"] = kAscendCKernelInitBufferSize;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == kGather) {
+      tuning_space_->reserve_ub["simt_dcache"] = kSimtDcacheSize;
+      break;
+    }
+  }
+  for (const auto &reserve_ub : tuning_space_->reserve_ub) {
+    GELOGD("Got calculate reserved ub size[%s:%u]", reserve_ub.first.c_str(), reserve_ub.second);
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   for (auto &node_order : topo_order_node_) {
     auto &node = node_order.second;
@@ -928,7 +944,8 @@ ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
     const auto &sched_attrs = node_iter->second;
     GE_ASSERT_SUCCESS(ConvertNodeInfos(node, sched_attrs, graph), "Parse node info failed.");
   }
-
+  GE_ASSERT_SUCCESS(CalculateReservedUbSize(graph), "Calculate reserved ub size failed, graph:%s",
+                    graph.GetName().c_str());
   GE_ASSERT_SUCCESS(ParserBlockDimInfo(), "Parse block dim info failed.");
   AssembleTensorInfos();
   SetAxisPriority(graph);

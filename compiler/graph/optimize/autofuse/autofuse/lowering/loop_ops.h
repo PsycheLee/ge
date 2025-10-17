@@ -831,6 +831,89 @@ private:
   std::vector<Expression> dims_;
   const ge::OutDataAnchor *dst_;
 };
+
+class StoreSplitOp : public LoopOp {
+public:
+  explicit StoreSplitOp(const std::vector<ge::OutDataAnchorPtr> &outputs, LoopOpPtr src,
+                               std::vector<std::vector<Expression>> output_dims, std::vector<Expression> input_dims, size_t split_dim)
+      : LoopOp(std::move(src)),
+        input_dims_(std::move(input_dims)),
+        dims_(std::move(output_dims)),
+        outputs_(outputs),
+        split_dim_(split_dim){}
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    CseVar split_input = ctx.Get(inputs_[0]);
+    std::vector<std::string> targets(outputs_.size());
+    std::vector<TensorLoopDesc> output_descs;
+    for (size_t i = 0U; i < outputs_.size(); i++) {
+      targets[i] = BufferName(outputs_[i]);
+      Ops()->SetBufferSrc(targets[i], outputs_[i].get());
+      output_descs.emplace_back(dims_[i],ContiguousStrides(dims_[i]));
+    }
+    Ops()->StoreSplit(targets,split_input, output_descs,Symbol(0),idx_);
+    return ctx.Get(inputs_[0]);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.StoreSplit";
+    return kType;
+  }
+
+  [[nodiscard]] graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex=index;
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreSplitOp>(*this);
+  };
+  graphStatus RealizeImpl() override;
+  void SetIndex(uint32_t index) {
+    idx_ = index;
+  }
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    std::vector<std::string> wrapped_outputs;
+    ss << Type() << "(" ;
+    for (const auto& output : outputs_) {
+      std::ostringstream oss;
+      oss << "\"" << output->GetOwnerNode()->GetName()
+          << ":" << output->GetIdx() << "\"";
+      wrapped_outputs.push_back(oss.str());
+    }
+    ss << loop::StrJoin(wrapped_outputs) <<", " ;
+    ss << loop::StrJoin(var_names) << ", split_dim=" << split_dim_ << ")";
+    return ss.str();
+  }
+
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
+    return outputs_.empty() ? nullptr : outputs_[0]->GetOwnerNode();
+  }
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override {
+    if (!input_dtypes.empty()) {
+      constexpr uint32_t ref_index=0;
+      expect_output_dtypes.emplace_back(input_dtypes[ref_index]);
+    }
+    return true;
+  }
+
+private:
+  [[nodiscard]] std::string Buffer() const {
+    auto dst_=outputs_[0];
+    return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
+  }
+
+  std::vector<Expression> input_dims_;
+  std::vector<std::vector<Expression>> dims_;
+  const std::vector<ge::OutDataAnchorPtr> outputs_;
+  size_t split_dim_;
+  size_t idx_;
+  mutable std::vector<CseVar> vars_;
+};
+
 }  // namespace loop
 }  // namespace ge
 

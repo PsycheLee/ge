@@ -375,9 +375,9 @@ std::string Tiler::Offset(const std::vector<ascir::AxisId> &current_axis, const 
     if (stride == 0) {
       ss << "0";
     } else if (stride == 1) {
-      ss << this->GetAxis(*iter);
+      ss << "(int64_t)" << this->GetAxis(*iter);
     } else {
-      ss << this->GetAxis(*iter) << " * " << this->Size(stride);
+      ss << "(int64_t)" << this->GetAxis(*iter) << " * " << "(int64_t)" << this->Size(stride);
     }
   }
 
@@ -2336,7 +2336,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
     current_loop->AddCall(call);
     call->exec_condition = node->attr.sched.exec_condition;
-    call->enable_cache = this->is_graph_has_reduce_node 
+    call->enable_cache = this->is_graph_has_reduce_node
                               ? IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar)
                               : IsValidCacheCondition(call->exec_condition);
     call->axis = current_loop->axis_id;
@@ -3103,18 +3103,21 @@ bool Kernel::CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::Da
     output_dtypes.emplace_back(node->inputs()[0]->attr.dtype);
     return true;
   }
+  std::set<ge::DataType> unique_dtypes;
   for (auto output : node->outputs()) {
     if (output->attr.dtype == ge::DT_UNDEFINED) {
       return true;
     }
-    output_dtypes.emplace_back(output->attr.dtype);
+    unique_dtypes.insert(output->attr.dtype);
   }
+  GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
+  output_dtypes.push_back(*unique_dtypes.begin());  
   return true;
 }
 
 Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
   std::set<string> ignore_node_type = {"Ge", "Eq", "Ne", "Gt", "Le", "Broadcast", "Nop", "Sign", "LogicalNot",
-                                       "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd"};
+                                       "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd", "Split"};
   for (const auto &node : graph.GetAllNodes()) {
     // 对于动态输入和动态输出的节点，不进行类型检测
     const auto &ir_inputs = node->GetOpDescBarePtr()->GetIrInputs();
@@ -3882,7 +3885,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   };
   const string kAscendcAxpyStr = {
     #include "axpy_str.h"
-  };  
+  };
   const string kAscendcReciprocalStr = {
     #include "reciprocal_str.h"
   };
@@ -3919,6 +3922,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcWhereStr = {
     #include "where_str.h"
   };
+  const string kAscendcWhereRegBaseStr = {
+    #include "where_reg_base.h"
+  };
   const string kAscendcGatherStr = {
     #include "gather_str.h"
   };
@@ -3949,7 +3955,16 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcLogicalRegBaseStr = {
     #include "logical_reg_base.h"
   };
+  const string kAscendcPowRegBaseStr = {
+    #include "pow_reg_base.h"
+  };
+  const string kAscendcErfRegBaseStr = {
+    #include "erf_reg_base.h"
+  };
 
+  const string kAscendcSplitRegBaseStr = {
+    #include "split_reg_base.h"
+  };
   std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
       {"duplicate.h", kAscendcDuplicateStr},
@@ -3968,6 +3983,8 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"logical_not.h", kAscendcLogical_notStr},
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
+      {"pow_reg_base.h", kAscendcPowRegBaseStr},
+      {"erf_reg_base.h", kAscendcErfRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},
@@ -3981,6 +3998,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"sigmoid.h", kAscendcSigmoidStr},
       {"sign.h", kAscendcSignStr},
       {"where.h", kAscendcWhereStr},
+      {"where_reg_base.h", kAscendcWhereRegBaseStr},
       {"gather.h", kAscendcGatherStr},
       {"gather_reg_base.h", kAscendcGatherRegBaseStr},
       {"subs.h", kAscendcSubsStr},
@@ -3990,7 +4008,8 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
       {"logical_not_reg_base.h", kAscendcLogicalNotStr},
       {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
-      {"logical_reg_base.h", kAscendcLogicalRegBaseStr}};
+      {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
+      {"split_reg_base.h", kAscendcSplitRegBaseStr}};
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());

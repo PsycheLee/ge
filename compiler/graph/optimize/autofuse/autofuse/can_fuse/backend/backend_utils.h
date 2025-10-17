@@ -25,6 +25,7 @@ const std::string kCastType = "Cast";
 const std::string kBroadcastType = "Broadcast";
 const std::string kTransposeType = "Transpose";
 const std::string kSliceType = "Slice";
+const std::string kSplitType = "Split";
 const std::string kOutputType = "Output";
 const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";

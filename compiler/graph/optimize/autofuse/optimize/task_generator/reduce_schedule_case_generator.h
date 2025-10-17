@@ -58,7 +58,7 @@ private:
   Status PartitionScalar(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
   bool HasReduce(const ascir::ImplGraph &impl_graph);
   bool IsGroupGraphLegal(const ascir::ImplGraph &impl_graph);
-  bool CanReduceFuse(const ascir::ImplGraph &impl_graph);
+  static bool CanReduceFuse(const ascir::ImplGraph &impl_graph);
   Status ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph);
   bool FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node);
 

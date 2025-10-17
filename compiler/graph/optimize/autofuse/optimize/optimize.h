@@ -89,7 +89,7 @@ class Optimizer {
   // 一些算子再内存是连续的，但是合轴时需要当成非连续去处理
   static Status GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
                                                       std::set<std::pair<int64_t, int64_t>> &non_continuous_pair);
-  bool IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) const;
+  static bool IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) ;
   void RefreshGroupRelation(size_t index, std::map<std::string, ge::Expression> &var_relations,
                             ScheduleTask &schedule_task, ascir::ScheduledResult &schedule_result) const;
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,

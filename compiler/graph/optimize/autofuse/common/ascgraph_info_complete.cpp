@@ -74,6 +74,12 @@ void CompleteConcatApiInfo(ge::AscNodePtr &node) {
   node->attr.api.unit = ge::ComputeUnit::kUnitVector;
 }
 
+void CompleteSplitApiInfo(ge::AscNodePtr &node) {
+  node->attr.api.compute_type = ge::ComputeType::kComputeSplit;
+  node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+}
+
 void CompleteGatherApiInfo(ge::AscNodePtr &node) {
   node->attr.api.compute_type = ge::ComputeType::kComputeGather;
   node->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -135,6 +141,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {BitwiseAnd::Type, {&CompleteElewiseApiInfo}},  {LeakyRelu::Type, {&CompleteElewiseApiInfo}},
     {FloorDiv::Type, {&CompleteElewiseApiInfo}},    {Gelu::Type, {&CompleteElewiseApiInfo}},
     {Axpy::Type, {&CompleteElewiseApiInfo}},
+    {Split::Type, {&CompleteSplitApiInfo}},
 };
 
 Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {

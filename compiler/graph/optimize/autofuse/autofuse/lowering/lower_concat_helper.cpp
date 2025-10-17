@@ -12,7 +12,7 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "loop_common.h"
 #include "graph/debug/ge_op_types.h"
- #include "symbolizer/symbolic_utils.h"
+#include "symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace {

@@ -626,12 +626,17 @@ build_backend() {
                     load_brc_test_e2e_v2 \
                     cast_abs_test_e2e_v2 \
                     cast_nan_test_e2e_v2 \
+                    split_test_e2e_v2 \
                     load_leaky_relu_store_test_e2e_v2 \
                     cast_abs_float16_float_test_e2e_v2 \
                     add_abs_int8_scalar_test_e2e_v2 \
                     add_abs_half_scalar_test_e2e_v2 \
                     add_abs_float_scalar_test_e2e_v2 \
+                    abs_brc_add_test_e2e_v2 \
+                    ub_scalar_brc_abs_add_test_e2e_v2 \
+                    floordiv_mul_le_select_test_e2e_v2 \
                     load_bitwise_and_store_test_e2e_v2 \
+                    tail_brc_tail_reduce_test_e2e_v2 \
                     axpy_abs_half_test_e2e \
                     pgo_add_abs_test_e2e \
                     axpy_abs_test_e2e \
@@ -645,7 +650,8 @@ build_backend() {
                     load_logicaland_store_test_e2e_v2 \
                     load_gather_split_b_t_abs_store_test_e2e_v2 \
                     load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
-                    load_gather_one_axis_split_b_t_abs_store_test_e2e_v2  "
+                    load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
+                    load_where_x2_x3_is_ubscalar_store_test_e2e_v2  "
 
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
