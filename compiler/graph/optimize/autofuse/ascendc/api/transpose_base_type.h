@@ -28,7 +28,7 @@ struct PermuteParam {
   std::vector<std::vector<uint32_t>> potential_axis_idx;
 };
 // permutation类型转换表
-const std::map<Permutation, PermuteParam> PERMUTATION_TABLE = {
+const std::map<Permutation, PermuteParam> kPermutationTable = {
     {{1, 0}, {AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY, {}}},
     {{0, 2, 1}, {AutoFuseTransposeType::TRANSPOSE_ND2ND_021, {}}},
     {{1, 0, 2}, {AutoFuseTransposeType::TRANSPOSE_ND2ND_102, {}}},

@@ -793,6 +793,23 @@ TEST_F(TestGenModelInfo, ModelInfoParserForTranspose210ApiTiling) {
   EXPECT_TRUE(!got_api_code.head_files.empty());
 }
 
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose201ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {2, 0, 1}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
 TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose0213ApiTiling) {
   std::string json_info;
   std::vector<ge::AscGraph> graphs;

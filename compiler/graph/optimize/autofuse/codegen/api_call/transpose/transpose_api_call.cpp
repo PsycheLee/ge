@@ -93,8 +93,8 @@ Status TransposeApiCall::CodeGenGetTransposeType(const Tensor &inputs, const Ten
 
   /* 将permute Tensor转化为TransposeType */
   PermuteParam permute_param;
-  auto it = PERMUTATION_TABLE.find(output_vectorized_axis);
-  if (it != PERMUTATION_TABLE.end()) {
+  auto it = kPermutationTable.find(output_vectorized_axis);
+  if (it != kPermutationTable.end()) {
     permute_param = it->second;
     transpose_type = permute_param.true_transpose_type;
   } else {
