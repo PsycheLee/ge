@@ -6553,7 +6553,7 @@ TEST_F(UtestDavinciModel, LaunchEventForKfcStreamFailed) {
   EXPECT_NE(model.LaunchEventForHcclGroupOrderedStream((void*)1), SUCCESS);
 
   RTS_STUB_RETURN_VALUE(rtEventRecord, rtError_t, RT_ERROR_NONE);
-  RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, 0x78000001);
+  RTS_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, 0x78000001);
   EXPECT_NE(model.LaunchEventForHcclGroupOrderedStream((void*)1), SUCCESS);
 
   model.hccl_group_ordered_event_list_.clear();
