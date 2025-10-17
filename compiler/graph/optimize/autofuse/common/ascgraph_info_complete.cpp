@@ -85,6 +85,12 @@ void CompleteGatherApiInfo(ge::AscNodePtr &node) {
   node->attr.api.type = ge::ApiType::kAPITypeCompute;
   node->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
 }
+
+void CompleteCubeApiInfo(ge::AscNodePtr &node) {
+  node->attr.api.compute_type = ge::ComputeType::kComputeCube;
+  node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  node->attr.api.unit = ge::ComputeUnit::kUnitCube;
+}
 }  // namespace
 
 using CompleteApiInfoFunc = std::function<void(ge::AscNodePtr &)>;
@@ -142,6 +148,11 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {FloorDiv::Type, {&CompleteElewiseApiInfo}},    {Gelu::Type, {&CompleteElewiseApiInfo}},
     {Axpy::Type, {&CompleteElewiseApiInfo}},
     {Split::Type, {&CompleteSplitApiInfo}},
+    {MatMul::Type, {&CompleteCubeApiInfo}},         {MatMulBias::Type, {&CompleteCubeApiInfo}},
+    {MatMulOffset::Type, {&CompleteCubeApiInfo}},   {MatMulOffsetBias::Type, {&CompleteCubeApiInfo}},
+    {BatchMatMul::Type, {&CompleteCubeApiInfo}},    {BatchMatMulBias::Type, {&CompleteCubeApiInfo}},
+    {BatchMatMulOffset::Type, {&CompleteCubeApiInfo}},
+    {BatchMatMulOffsetBias::Type, {&CompleteCubeApiInfo}},
 };
 
 Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {

@@ -242,6 +242,10 @@ inline Status UpdateAscGraphWithAppliedLoopAxis(AscGraph &asc_graph, std::vector
 }
 
 inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  if (BackendUtils::IsCubeAscNode(asc_node)) {
+    GELOGI("graph %s fuse type is cube, don't need to optimize transpose count.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
   // 1、删除原本的transpose节点,便于对比轴id获取最优循环轴;删除原本的broadcast节点，在反推后重新插入，可以不用因为transpose删除而刷broadcast的轴信息
   GE_ASSERT_SUCCESS(DelAllBackSteppingViewNodes(asc_graph));
   std::vector<int64_t> graph_axis;

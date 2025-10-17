@@ -349,6 +349,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/elewise/remove_pad_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_tmp_api_call.cpp
+    ${CODEGEN_DIR}/cube_api_call/matmul/matmul_api_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vec_func_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vf_loop.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp
@@ -368,6 +369,7 @@ target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}/reg_api_call
     ${CODEGEN_DIR}/micro_api_call
     ${CODEGEN_DIR}/vec_func_call
+    ${CODEGEN_DIR}/cube_api_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     ${CODE_ROOT_DIR}/common
@@ -386,6 +388,7 @@ if (ENABLE_OPEN_SRC)
         json
         ascendc_api_extend
         ascendc_api_regbase_extend
+        ascendc_api_cube_extend
     )
 else ()
     target_link_libraries(codegen PUBLIC
@@ -403,6 +406,7 @@ else ()
         json
         ascendc_api_extend
         ascendc_api_regbase_extend
+        ascendc_api_cube_extend
     )
 endif ()
 

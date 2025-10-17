@@ -174,6 +174,28 @@ void RegisterAllOpCreator() {
   RegisterOpCreatorV2("ReduceMinD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("ReduceProdD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("Axpy", {"x1", "x2"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+  RegisterVecInputTypeOpCreatorV2("MatMul", {"x1", "x2", "bias"},
+                                  {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional}, {"y"},
+                                  kIrOutputRequired, {"transpose_x1", "transpose_x2"});
+  RegisterVecInputTypeOpCreatorV2(
+      "MatMulV2", {"x1", "x2", "bias", "offset_w"},
+      {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
+      kIrOutputRequired, {"transpose_x1", "transpose_x2"});
+  RegisterVecInputTypeOpCreatorV2(
+      "MatMulV3", {"x1", "x2", "bias", "offset_w"},
+      {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
+      kIrOutputRequired, {"transpose_x1", "transpose_x2"});
+  RegisterVecInputTypeOpCreatorV2("BatchMatMul", {"x1", "x2", "bias"},
+                                  {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional}, {"y"},
+                                  kIrOutputRequired, {"adj_x1", "adj_x2"});
+  RegisterVecInputTypeOpCreatorV2(
+      "BatchMatMulV2", {"x1", "x2", "bias", "offset_w"},
+      {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
+      kIrOutputRequired, {"adj_x1", "adj_x2"});
+  RegisterVecInputTypeOpCreatorV2(
+      "BatchMatMulV3", {"x1", "x2", "bias", "offset_w"},
+      {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
+      kIrOutputRequired, {"adj_x1", "adj_x2"});
   RegisterVecInputTypeOpCreatorV2(
       "BNInferenceD", {"x1", "x2", "x3", "x4", "x5"},
       {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional},

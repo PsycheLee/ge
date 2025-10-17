@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "lowering_impl.h"
 #include "common/checker.h"
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
@@ -23,7 +24,7 @@
 #include "lowering/stridedslice.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "backend/backend_spec.h"
-#include "lowering_impl.h"
+#include "lowering/cube.h"
 
 namespace ge {
 using namespace autofuse;
@@ -843,6 +844,186 @@ graphStatus LowerTranspose(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus TryLowerBatchMatMulToVector(const NodePtr &node, const MatMulAttr &matmul_attr) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 3U, "Skip lowering node %s, as: BatchMatMulV2 input x must be 3D",
+                 node->GetName().c_str());
+  std::vector<ge::Expression> y_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 3U, "Skip lowering node %s, as: BatchMatMulV2 input y must be 3D",
+                 node->GetName().c_str());
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U,
+                 "Skip lowering node %s, as: Has optional inputs",
+                 node->GetName().c_str());
+
+  bool transpose_a = matmul_attr.adj_x1 || matmul_attr.transpose_x1;
+  bool transpose_b = matmul_attr.adj_x2 || matmul_attr.transpose_x2;
+  GE_WARN_ASSERT(!transpose_a, "Skip lowering node %s, as: Input x1 transposed", node->GetName().c_str());
+  int32_t offset = static_cast<int32_t>(matmul_attr.offset_x);
+  GE_WARN_ASSERT(offset == 0, "Skip lowering node %s, as: Offset %d not 0", node->GetName().c_str(), offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
+  const auto &batch_size = x_dims[0];
+  const auto &m_size = x_dims[1];
+  const auto &k_size = y_dims[1];
+  const auto &n_size = y_dims[2];
+  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
+                 node->GetName().c_str(), n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
+                 node->GetName().c_str(), k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip lowering node %s, as: k %ld > %ld",
+                 node->GetName().c_str(), const_k, max_k);
+
+  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
+  auto x = loop::Load(x_anchor);
+  auto y = loop::Load(y_anchor);
+  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
+  // [BS, 1, K] -> [BS, M, K]
+  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
+  if (k_size == Symbol(1)) {
+    loop::Store(node->GetOutDataAnchor(0), z);
+    return GRAPH_SUCCESS;
+  }
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
+                       {2});  // [BS, M, K] -> [BS, M, 1]
+  return GRAPH_SUCCESS;
+}
+
+graphStatus TryLowerMatMulToVector(const NodePtr &node, const MatMulAttr &matmul_attr) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 2U, "Skip lowering node %s, as: BatchMatMulV2 input x must be 3D",
+                 node->GetName().c_str());
+  std::vector<ge::Expression> y_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 2U, "Skip lowering node %s, as: BatchMatMulV2 input y must be 3D",
+                 node->GetName().c_str());
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U,
+                 "Skip lowering node %s, as: Has optional inputs",
+                 node->GetName().c_str());
+
+  bool transpose_a = matmul_attr.adj_x1 || matmul_attr.transpose_x1;
+  bool transpose_b = matmul_attr.adj_x2 || matmul_attr.transpose_x2;
+  GE_WARN_ASSERT(!transpose_a, "Skip lowering node %s, as: Input x1 transposed", node->GetName().c_str());
+  int32_t offset = static_cast<int32_t>(matmul_attr.offset_x);
+  GE_WARN_ASSERT(offset == 0, "Skip lowering node %s, as: Offset %d not 0", node->GetName().c_str(), offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[1], y_dims[0]} : y_dims;
+  const auto &m_size = x_dims[0];
+  const auto &k_size = y_dims[0];
+  const auto &n_size = y_dims[1];
+  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
+                 node->GetName().c_str(), n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
+                 node->GetName().c_str(), k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip lowering node %s, as: k %ld > %ld",
+                 node->GetName().c_str(), const_k, max_k);
+
+  // [M, K] * [K, 1] -> [M, 1]
+  auto x = loop::Load(x_anchor);
+  auto y = loop::Load(y_anchor);
+  y = transpose_b ? y : loop::Permute(y, {1, 0});  // [K, 1] -> [1, K]
+  // [1, K] -> [M, K]
+  y = loop::Broadcast(y, {Symbol(1), k_size}, {m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [M, K] * [M, K] -> [M, K]
+  if (k_size == Symbol(1)) {
+    loop::Store(node->GetOutDataAnchor(0), z);
+    return GRAPH_SUCCESS;
+  }
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {m_size, k_size},
+                       {1});  // [M, K] -> [M, 1]
+  return GRAPH_SUCCESS;
+}
+
+graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
+  // 暂时添加环境变量控制是否启用
+  if (!std::getenv("ENABLE_LOWER_MATMUL")) {
+    return GRAPH_FAILED;
+  }
+  MatMulAttr matmul_attr;
+  matmul_attr.is_batch = is_batch;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x1", matmul_attr.transpose_x1);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x2", matmul_attr.transpose_x2);
+  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", matmul_attr.offset_x);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "enable_hf32", matmul_attr.enable_hf32);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", matmul_attr.adj_x1);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", matmul_attr.adj_x2);
+
+  if (is_batch) {
+    if (TryLowerBatchMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
+      GELOGI("batch matmul lowrring to elemwise.");
+      return GRAPH_SUCCESS;
+    }
+  } else {
+    if (TryLowerMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
+      GELOGI("matmul lowrring to elemwise.");
+      return GRAPH_SUCCESS;
+    }
+  }
+
+  auto desc = node->GetOpDesc()->GetOutputDescPtr(0);
+  GE_ASSERT_NOTNULL(desc);
+  matmul_attr.output_dtype = desc->GetDataType();
+
+  ge::Tensor bias_tensor;
+  ge::Tensor offset_w_tensor;
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  auto bias_index = node->GetOpDesc()->GetInputIndexByName("bias");
+  if (bias_index >= 0) {
+    const auto bias_anchor = node->GetInDataAnchor(bias_index);
+    GE_ASSERT_NOTNULL(bias_anchor);
+    if (bias_anchor->GetPeerOutAnchor() != nullptr) {
+      matmul_attr.has_bias = true;
+    }
+  }
+  auto offset_w_index = node->GetOpDesc()->GetInputIndexByName("offset_w");
+  if (offset_w_index >= 0) {
+    const auto offset_w_anchor = node->GetInDataAnchor(offset_w_index);
+    GE_ASSERT_NOTNULL(offset_w_anchor);
+    if (offset_w_anchor->GetPeerOutAnchor() != nullptr) {
+      matmul_attr.has_offset_w = true;
+    }
+  }
+
+  std::vector<ge::InDataAnchorPtr> inputs;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    if (in_anchor->GetPeerOutAnchor() == nullptr) {
+      continue;
+    }
+    inputs.emplace_back(in_anchor);
+  }
+  GELOGI(
+      "matmul input info, is_batch=%d, transpose_x1=%d, transpose_x2=%d, offset_x=%ld, enable_hf32=%d, adj_x1=%d, "
+      "adj_x2=%d, input num=%zu, has_bias=%d, "
+      "has_offset_w=%d.",
+      matmul_attr.is_batch, matmul_attr.transpose_x1, matmul_attr.transpose_x2, matmul_attr.offset_x,
+      matmul_attr.enable_hf32, matmul_attr.adj_x1, matmul_attr.adj_x2, inputs.size(), matmul_attr.has_bias,
+      matmul_attr.has_offset_w);
+  loop::StoreMatMul(node->GetOutDataAnchor(0), inputs, matmul_attr);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerMatMul(const NodePtr &node) {
+  return InnerLowerMatMul(node, false);
+}
+
+graphStatus BatchLowerMatMul(const NodePtr &node) {
+  return InnerLowerMatMul(node, true);
+}
+
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
@@ -912,6 +1093,13 @@ REGISTER_LOWERING_WITH_EXISTED(SplitV, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(Transpose, LowerTranspose);
 REGISTER_LOWERING_WITH_EXISTED(TransposeD, LowerTranspose);
+
+REGISTER_LOWERING_WITH_EXISTED(MatMul, LowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(MatMulV2, LowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(MatMulV3, LowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(BatchMatMul, BatchLowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
@@ -1041,61 +1229,6 @@ REGISTER_LOWERING(Cast) {
   GE_WARN_ASSERT(static_cast<ge::DataType>(data_type) != ge::DT_BOOL,
                  "Skip lowering node %s, as: Dst type no support bool.", node->GetName().c_str());
   loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
-  return GRAPH_SUCCESS;
-}
-
-REGISTER_LOWERING(BatchMatMulV2) {
-  const auto x_anchor = node->GetInDataAnchor(0);
-  const auto y_anchor = node->GetInDataAnchor(1);
-  GE_ASSERT_NOTNULL(x_anchor);
-  GE_ASSERT_NOTNULL(y_anchor);
-  std::vector<ge::Expression> x_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
-  GE_WARN_ASSERT(x_dims.size() == 3, "Skip lowering node %s, as: BatchMatMulV2 input x must be 3D",
-                 node->GetName().c_str());
-  std::vector<ge::Expression> y_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
-  GE_WARN_ASSERT(y_dims.size() == 3, "Skip lowering node %s, as: BatchMatMulV2 input y must be 3D",
-                 node->GetName().c_str());
-  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U,
-                 "Skip lowering node %s, as: Has optional inputs",
-                 node->GetName().c_str());
-
-  bool transpose_a = false;
-  bool transpose_b = false;
-  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", transpose_a);
-  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", transpose_b);
-  GE_WARN_ASSERT(!transpose_a, "Skip lowering node %s, as: Input x1 transposed", node->GetName().c_str());
-  int32_t offset = 0;
-  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", offset);
-  GE_WARN_ASSERT(offset == 0, "Skip lowering node %s, as: Offset %d not 0", node->GetName().c_str(), offset);
-  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
-  const auto &batch_size = x_dims[0];
-  const auto &m_size = x_dims[1];
-  const auto &k_size = y_dims[1];
-  const auto &n_size = y_dims[2];
-  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
-                 node->GetName().c_str(), n_size.Str().get());
-  int64_t const_k = 0U;
-  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
-                 node->GetName().c_str(), k_size.Str().get());
-  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
-  GE_WARN_ASSERT(const_k <= max_k, "Skip lowering node %s, as: k %ld > %ld",
-                 node->GetName().c_str(), const_k, max_k);
-
-  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
-  auto x = loop::Load(x_anchor);
-  auto y = loop::Load(y_anchor);
-  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
-  // [BS, 1, K] -> [BS, M, K]
-  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
-  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
-  if (k_size == Symbol(1)) {
-    loop::Store(node->GetOutDataAnchor(0), z);
-    return GRAPH_SUCCESS;
-  }
-  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
-                       {2});  // [BS, M, K] -> [BS, M, 1]
   return GRAPH_SUCCESS;
 }
 

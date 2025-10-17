@@ -1146,8 +1146,8 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node
     if ((load_node->GetType() != kLoadType) && (load_node->GetType() != kGatherType)) {
       continue;
     }
-    // 如果load包含了view操作，我们不能删除load节点
-    if (!IsSimplestLoad(node2, load_node, data_node, attr_infos)) {
+    // 如果load包含了view操作，我们不能删除load节点;cube不需要去merge load
+    if (!IsSimplestLoad(node2, load_node, data_node, attr_infos) && !IsCubeAscNode(node1)) {
       if (is_reduction) {
         GELOGD(
             "data node: %s(%s) is view and pre graph have view node, transfer data output tensor to store peer node.",
@@ -2788,5 +2788,32 @@ Status BackendUtils::DumpGraphAndSubgraphs(const std::vector<std::string> &targe
   // dump图
   GE_ASSERT_SUCCESS(manager.DumpGraphAndSubgraphs(target_graphs, path));
   return SUCCESS;
+}
+
+bool BackendUtils::IsCubeNodeType(const NodePtr &node) {
+  static const std::unordered_map<std::string, std::string> kCubeTypeList = {
+      {kMatMul, kMatMul},
+      {kMatMulBias, kMatMulBias},
+      {kMatMulOffset, kMatMulOffset},
+      {kMatMulOffsetBias, kMatMulOffsetBias},
+      {kBatchMatMul, kBatchMatMul},
+      {kBatchMatMulBias, kBatchMatMulBias},
+      {kBatchMatMulOffset, kBatchMatMulOffset},
+      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias}};
+
+  auto node_type = node->GetType();
+  auto it = kCubeTypeList.find(node_type);
+  return (it != kCubeTypeList.end());
+}
+
+bool BackendUtils::IsCubeAscNode(const NodePtr &asc_node) {
+  const auto &op_desc = asc_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(attr);
+  if (attr->HasFuseType(loop::FuseType::kCube)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace ge

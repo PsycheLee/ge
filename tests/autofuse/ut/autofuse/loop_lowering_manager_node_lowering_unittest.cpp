@@ -20,11 +20,10 @@
 #include "lowering/lowerings.h"
 #include "lowering/lowering_impl/lowering_impl.h"
 #include "utils/auto_fuse_config.h"
-
 #include "depends/runtime/src/runtime_stub.h"
 #include "backend/backend_spec.h"
 #include "platform/v2/platformv2.h"
-
+#include "ascgen_log.h"
 #include <gtest/gtest.h>
 
 #include <utility>
@@ -87,6 +86,32 @@ TEST_F(LoopNodeLoweringUT, In2Out1Lowering) {
             "tmp1 = ops.Load(\"data1:0\")\n"
             "tmp2 = ops.Add(tmp0, tmp1)\n"
             "tmp3 = ops.Store(\"Add_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, MatMulLowering1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(mm), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsCube());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.StoreMatMul(\"MatMul_0:0\", [tmp0, tmp1], transpose_x1=0, transpose_x2=0, offset_x=0, "
+            "enable_hf32=0, has_bias=0, has_offset_w=0)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase1Lowering) {

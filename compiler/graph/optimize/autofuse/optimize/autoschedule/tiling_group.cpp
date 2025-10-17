@@ -579,6 +579,7 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
       {ge::ComputeType::kComputeConcat, TilingGroup::GenConcatTilingGroup},
       {ge::ComputeType::kComputeTranspose, TilingGroup::GenTransposeTilingGroup},
       {ge::ComputeType::kComputeSplit, TilingGroup::GenSplitTilingGroup},
+      {ge::ComputeType::kComputeCube, TilingGroup::GenElewiseTilingGroup},
   };
 
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce && is_reduce_ar_fullLoad) {

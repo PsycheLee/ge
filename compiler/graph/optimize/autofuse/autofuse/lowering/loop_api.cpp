@@ -378,6 +378,52 @@ LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
   return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
 }
 
+KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                      const MatMulAttr &matmul_attr) {
+  if ((inputs.size() <= 1U) || (inputs.size() > 4U)) {
+    GELOGI("Drop lower result of %s as it has err inputs num=%zu", BufferName(dst).c_str(), inputs.size());
+    return StoreExtern(dst);
+  }
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  std::vector<LoopOpPtr> input_buffers;
+  std::vector<std::vector<Expression>> input_dims;
+  input_dims.resize(inputs.size());
+  size_t max_dim = 0U;
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+      return StoreExtern(dst);
+    }
+    if (input_dims[i].size() > max_dim) {
+      max_dim = input_dims[i].size();
+    }
+  }
+
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (input_dims[i].size() < max_dim) {
+      size_t diff = max_dim - input_dims[i].size();
+      for (size_t j = 0U; j < diff; j++) {
+        input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
+      }
+    }
+  }
+
+  auto loop_var = LoopVar(std::make_shared<StoreMatMulOp>(dst.get(), input_buffers, matmul_attr, dims, input_dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
 LoopVar Squeeze(const LoopVar &op, int64_t dim) {
   GE_WARN_ASSERT(op.IsValid());
   return LoopVar(std::make_shared<SqueezeOp>(op.Op(), dim));

@@ -19,8 +19,12 @@ constexpr size_t kKernelMaxIoNum = 190U;
 
 const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
 const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
+const std::string kKernelTaskTypeAICOnly = "KERNEL_TYPE_AIC_ONLY";
 
 std::string GetKernelTaskType(const ascir::FusedScheduledResult &schedule_results) {
+  if (ascgen_utils::IsJustCubeFixpip(schedule_results)) {
+    return kKernelTaskTypeAICOnly;
+  }
   return schedule_results.workspace_nodes.size() != 0 ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly;
 }
 

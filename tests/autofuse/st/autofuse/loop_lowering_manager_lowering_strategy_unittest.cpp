@@ -1626,4 +1626,118 @@ tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_ReduceSumD, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
+
+TEST_F(LoopGraphLoweringStrategyST, MatMul) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s1", "s2"});
+    auto mm = es::MatMulV2(abs, data1, nullptr, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    auto abs1 = es::Abs(mm);
+    abs1.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMulV2_1");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  LoweringConfig config;
+  config.max_buffer_readers = 3U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(offset_w, [])
+tmp3 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp4 = ge.AscBackend(autofuse_cube_1_MatMulV2, [tmp3, tmp1, tmp2])
+tmp5 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp4])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyST, BatchMatMul) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s1", "s2"});
+    auto mm = es::BatchMatMulV2(abs, data1, nullptr, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    auto abs1 = es::Abs(mm);
+    abs1.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("BatchMatMulV2_1");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  LoweringConfig config;
+  config.max_buffer_readers = 3U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(offset_w, [])
+tmp3 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp4 = ge.AscBackend(autofuse_cube_1_BatchMatMulV2, [tmp3, tmp1, tmp2])
+tmp5 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp4])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
+)");
+}
 }  // namespace ge

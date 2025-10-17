@@ -32,8 +32,53 @@ namespace ascgen_utils {
   const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
   const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
 
-  std::string CamelToLowerSneak(const std::string& str);
-  std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
+  const std::string kMatMul = "MatMul";
+  const std::string kMatMulBias = "MatMulBias";
+  const std::string kMatMulOffset = "MatMulOffset";
+  const std::string kMatMulOffsetBias = "MatMulOffsetBias";
+  const std::string kBatchMatMul = "BatchMatMul";
+  const std::string kBatchMatMulBias = "BatchMatMulBias";
+  const std::string kBatchMatMulOffset = "BatchMatMulOffset";
+  const std::string kBatchMatMulOffsetBias = "BatchMatMulOffsetBias";
+
+  struct MatMulAttr {
+    int64_t transpose_x1{0};
+    int64_t transpose_x2{0};
+    int64_t offset_x{0};
+    int64_t enable_hf32{0};
+    int64_t adj_x1{0};
+    int64_t adj_x2{0};
+    int64_t has_relu{0};
+    bool is_batch{false};
+    bool is_bias{false};
+    std::string output_dtype;
+    std::string input_dtype;
+    std::string m;
+    std::string n;
+    std::string k;
+  };
+
+#define GET_MATMUL_ATTRS(AttrType, AttrData) \
+    auto mm_attr = node->attr.ir_attr->DownCastTo<ge::ascir_op::AttrType::Asc##AttrType##IrAttrDef>(); \
+    GE_ASSERT_NOTNULL(mm_attr); \
+    GE_ASSERT_SUCCESS(mm_attr->GetHas_relu(AttrData.has_relu)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetEnable_hf32(AttrData.enable_hf32)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetOffset_x(AttrData.offset_x)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetTranspose_x1(AttrData.transpose_x1)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetTranspose_x2(AttrData.transpose_x2));
+
+#define GET_BATCH_MATMUL_ATTRS(AttrType, AttrData) \
+    auto mm_attr = node->attr.ir_attr->DownCastTo<ge::ascir_op::AttrType::Asc##AttrType##IrAttrDef>(); \
+    GE_ASSERT_NOTNULL(mm_attr); \
+    GE_ASSERT_SUCCESS(mm_attr->GetHas_relu(AttrData.has_relu)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetEnable_hf32(AttrData.enable_hf32)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetOffset_x(AttrData.offset_x)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetAdj_x1(AttrData.adj_x1)); \
+    GE_ASSERT_SUCCESS(mm_attr->GetAdj_x2(AttrData.adj_x2));
+
+
+  std::string CamelToLowerSneak(const std::string &str);
+  std::string SubStringReplace(std::string &ori, const std::string &from, const std::string &to);
   std::string GenValidName(const std::string& t_name);
   bool GetRealPath(const std::string& file_path, std::string& real_file_path);
   bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result);
@@ -112,6 +157,10 @@ namespace ascgen_utils {
   bool IsNodeCacheable(const ge::NodePtr &node);
   bool IsSingleGroup(const ascir::FusedScheduledResult &fused_schedule_result);
   bool CanUseTilingKey(const ascir::FusedScheduledResult &fused_schedule_result);
-}  // ascgen_utils
+  bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result);
+  bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
+  bool IsCubeType(const ascir::ImplGraph &impl_graph);
+  ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
+}  // namespace ascgen_utils
 
 #endif

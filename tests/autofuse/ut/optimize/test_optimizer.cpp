@@ -6852,3 +6852,1343 @@ TEST_F(TestOptimizer, BrcCacheReuseOtherMem) {
   auto exp2_result = impl_graph.FindNode("exp2");
   EXPECT_NE(abs2_result->outputs[0].attr.buf.id, exp2_result->outputs[0].attr.buf.id);
 }
+
+TEST_F(TestOptimizer, JustMutmul) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  MatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetTranspose_x1(1);
+  matmul.ir_attr.SetTranspose_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMul");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, MutmulAndAdd) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT;
+  data2.attr.sched.axis = {z0.id, z1.id};
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.repeats = {One, One};
+  *data2.y.strides = {Zero, Zero};
+  data2.ir_attr.SetIndex(1);
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.strides = {s1, ge::ops::One};
+  *load2.y.repeats = {s0, s1};
+
+  MatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  add_op.x1 = matmul.y;
+  add_op.x2 = load2.y;
+  add_op.y.dtype = ge::DT_FLOAT;
+  *add_op.y.axis = {z0.id, z1.id};
+  *add_op.y.strides = {s1, ge::ops::One};
+  *add_op.y.repeats = {s0, s1};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = add_op.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMul");
+    }
+  }
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+    }
+  }
+}
+
+TEST_F(TestOptimizer, MutmulAndBroadcastAdd) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto s2 = graph.CreateSizeVar(64);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT;
+  data2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *data2.y.axis = {z0.id, z1.id, z2.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.repeats = {One, One, One};
+  *data2.y.strides = {Zero, Zero, Zero};
+  data2.ir_attr.SetIndex(1);
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  *load2.y.strides = {s1*s2, s2, ge::ops::One};
+  *load2.y.repeats = {s0, s1, s2};
+
+  MatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = matmul.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.axis = {z0.id, z1.id, z2.id};
+  *brc.y.repeats = {s0, s1, s2};
+  *brc.y.strides = {s1*s2, s2, ge::ops::One};
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add_op.x1 = brc.y;
+  add_op.x2 = load2.y;
+  add_op.y.dtype = ge::DT_FLOAT;
+  *add_op.y.axis = {z0.id, z1.id, z2.id};
+  *add_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *add_op.y.repeats = {s0, s1, s2};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = add_op.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *store_op.y.repeats = {s0, s1, s2};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMul");
+    }
+  }
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 5) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+    }
+  }
+}
+
+TEST_F(TestOptimizer, JustMutmulBias) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_FLOAT;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data2.y.repeats = {ge::ops::One, s1};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load2.y.repeats = {ge::ops::One, s1};
+
+  MatMulBias matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.bias = load2.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetTranspose_x1(1);
+  matmul.ir_attr.SetTranspose_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 6) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMulBias");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, JustMutmulOffset) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_INT8;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data2.y.repeats = {ge::ops::One, s1};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_INT8;
+  *load2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load2.y.repeats = {ge::ops::One, s1};
+
+  MatMulOffset matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.offset_w = load2.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetTranspose_x1(1);
+  matmul.ir_attr.SetTranspose_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 6) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMulOffset");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, JustMutmulBaisOffset) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_FLOAT;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data2.y.repeats = {ge::ops::One, s1};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load2.y.repeats = {ge::ops::One, s1};
+
+  Data data3("data3", graph);
+  data3.attr.sched.axis = {z0.id, z1.id};
+  data3.y.dtype = ge::DT_INT8;
+  *data3.y.axis = {z0.id, z1.id};
+  data3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data3.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data3.y.repeats = {ge::ops::One, s1};
+  data3.ir_attr.SetIndex(2);
+
+  Load load3("load3");
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.x = data3.y;
+  *load3.y.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_INT8;
+  *load3.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load3.y.repeats = {ge::ops::One, s1};
+
+  MatMulOffsetBias matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.offset_w = load3.y;
+  matmul.bias = load2.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetTranspose_x1(1);
+  matmul.ir_attr.SetTranspose_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 8) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMulOffsetBias");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, JustBatchMutmul) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  BatchMatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetAdj_x1(1);
+  matmul.ir_attr.SetAdj_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMul");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, BatchMutmulAndAdd) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT;
+  data2.attr.sched.axis = {z0.id, z1.id};
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.repeats = {One, One};
+  *data2.y.strides = {Zero, Zero};
+  data2.ir_attr.SetIndex(1);
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.strides = {s1, ge::ops::One};
+  *load2.y.repeats = {s0, s1};
+
+  BatchMatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  add_op.x1 = matmul.y;
+  add_op.x2 = load2.y;
+  add_op.y.dtype = ge::DT_FLOAT;
+  *add_op.y.axis = {z0.id, z1.id};
+  *add_op.y.strides = {s1, ge::ops::One};
+  *add_op.y.repeats = {s0, s1};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = add_op.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMul");
+    }
+  }
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+    }
+  }
+}
+
+TEST_F(TestOptimizer, BatchMutmulAndBroadcastAdd) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto s2 = graph.CreateSizeVar(64);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT;
+  data2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *data2.y.axis = {z0.id, z1.id, z2.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.repeats = {One, One, One};
+  *data2.y.strides = {Zero, Zero, Zero};
+  data2.ir_attr.SetIndex(1);
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  *load2.y.strides = {s1*s2, s2, ge::ops::One};
+  *load2.y.repeats = {s0, s1, s2};
+
+  BatchMatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = matmul.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.axis = {z0.id, z1.id, z2.id};
+  *brc.y.repeats = {s0, s1, s2};
+  *brc.y.strides = {s1*s2, s2, ge::ops::One};
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add_op.x1 = brc.y;
+  add_op.x2 = load2.y;
+  add_op.y.dtype = ge::DT_FLOAT;
+  *add_op.y.axis = {z0.id, z1.id, z2.id};
+  *add_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *add_op.y.repeats = {s0, s1, s2};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = add_op.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *store_op.y.repeats = {s0, s1, s2};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 4) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMul");
+    }
+  }
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 5) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+    }
+  }
+}
+
+TEST_F(TestOptimizer, JustBatchMutmulBias) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_FLOAT;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data2.y.repeats = {ge::ops::One, s1};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load2.y.repeats = {ge::ops::One, s1};
+
+  BatchMatMulBias matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.bias = load2.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetAdj_x1(1);
+  matmul.ir_attr.SetAdj_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 6) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMulBias");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, JustBatchMutmulOffset) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_INT8;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data2.y.repeats = {ge::ops::One, s1};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_INT8;
+  *load2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load2.y.repeats = {ge::ops::One, s1};
+
+  BatchMatMulOffset matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.offset_w = load2.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetAdj_x1(1);
+  matmul.ir_attr.SetAdj_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 6) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMulOffset");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}
+
+TEST_F(TestOptimizer, JustBatchMutmulBaisOffset) {
+  ge::AscGraph graph("mutmul");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_FLOAT;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data2.y.repeats = {ge::ops::One, s1};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load2.y.repeats = {ge::ops::One, s1};
+
+  Data data3("data3", graph);
+  data3.attr.sched.axis = {z0.id, z1.id};
+  data3.y.dtype = ge::DT_INT8;
+  *data3.y.axis = {z0.id, z1.id};
+  data3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data3.y.strides = {ge::ops::Zero, ge::ops::One};
+  *data3.y.repeats = {ge::ops::One, s1};
+  data3.ir_attr.SetIndex(2);
+
+  Load load3("load3");
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.x = data3.y;
+  *load3.y.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_INT8;
+  *load3.y.strides = {ge::ops::Zero, ge::ops::One};
+  *load3.y.repeats = {ge::ops::One, s1};
+
+  BatchMatMulOffsetBias matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.offset_w = load3.y;
+  matmul.bias = load2.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetAdj_x1(1);
+  matmul.ir_attr.SetAdj_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = matmul.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+  store_op.ir_attr.SetOffset(ge::ops::One);
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 8) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMulOffsetBias");
+    }
+  }
+
+  auto codegen = codegen::Codegen(
+      codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("JustMutmul_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("JustMutmul_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("JustMutmul_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
+}

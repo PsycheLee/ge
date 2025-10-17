@@ -472,6 +472,11 @@ inline Status TransposePlaceUpdateForDtype(AscGraph &asc_graph) {
 }
 
 inline Status TransposeBackward(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  if (BackendUtils::IsCubeAscNode(asc_node)) {
+    GELOGI("graph %s fuse type is cube, don't transpose backward.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+
   bool has_only_one_transpose = false;
   std::unordered_map<NodePtr, std::vector<std::pair<int64_t, int64_t>>> fallback_node_to_transpose_info;
   GE_ASSERT_SUCCESS(

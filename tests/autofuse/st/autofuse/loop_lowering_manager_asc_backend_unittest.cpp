@@ -1529,7 +1529,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsSymbolicK) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
@@ -1552,7 +1552,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
@@ -1575,7 +1575,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
@@ -1598,7 +1598,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
@@ -1621,7 +1621,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffset) {
@@ -1644,7 +1644,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffset) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleCast) {

@@ -374,9 +374,11 @@ class ApiCall {
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &input,
                           const std::vector<std::reference_wrapper<const Tensor>> &output, std::string &result) const;
-  Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
-  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
+  virtual Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                             const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                             std::string &result) const;
+  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                          std::string &result) const;
 
   bool FreeInputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
@@ -507,11 +509,12 @@ class Kernel {
 
   static std::string IncludeAndDefines(const std::string &kernel_task_type, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
-  std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
-                                uint32_t index, bool enable_group_parallel = false, bool need_sync_all = false) const;
+  std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
+                                bool enable_group_parallel = false, bool need_sync_all = false) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
-  static std::string KernelFuncDeclare(const std::string& graph_name,
-                                       const ascir::FusedScheduledResult& fused_schedule_result,
+  std::string GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
+  static std::string KernelFuncDeclare(const std::string &graph_name,
+                                       const ascir::FusedScheduledResult &fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);
   Status GlobalTensorInit(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
@@ -523,8 +526,8 @@ class Kernel {
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
   Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView &node, Tensor& t, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
-  Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream& ss,
-                              std::unordered_set<const std::string*>& kernel_file_ptr);
+  Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream &ss,
+                              std::unordered_set<const std::string *> &kernel_file_ptr);
   Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
@@ -541,7 +544,7 @@ class Kernel {
                              std::vector<std::vector<std::string>>::const_iterator begin,
                              std::vector<std::vector<std::string>>::const_iterator end);
   static void AppendFuncCall(std::stringstream &ss,std::vector<std::vector<TilingFuncCall>> &per_group_func_calls,
-                             std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key);
+                             std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key, bool is_cube = false);
   static std::vector<Variable> PackingFuncArgs(const std::string &tiling_data_type,
                                                const ::ascir::FusedScheduledResult& fused_schedule_result,
                                                bool use_list_tensor);

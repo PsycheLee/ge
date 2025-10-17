@@ -468,6 +468,11 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
     GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
     return SUCCESS;
   }
+  if (BackendUtils::IsCubeAscNode(asc_node)) {
+    GELOGI("graph %s fuse type is cube, don't improve precision.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+
   bool is_in_blacklist = true;
   GE_ASSERT_SUCCESS(IsAllNodesInBlacklist(asc_graph, is_in_blacklist));
   if(is_in_blacklist) {

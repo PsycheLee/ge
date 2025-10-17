@@ -481,6 +481,10 @@ Status Scheduler::TileSplit() {
 }
 
 Status Scheduler::DoScheduler() {
+  if (cube_template_ != optimize::CubeTemplateType::kDefault) {
+    ascir::utils::DumpGraph(graph_, "AfterDoTiling");
+    return ge::SUCCESS;
+  }
   RemoveDuplicatedAxisFromGroup();
   // Tile Split
   TileSplit();

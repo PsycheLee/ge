@@ -24,6 +24,7 @@
 #include "graph/utils/type_utils.h"
 #include "loop_common.h"
 #include "loop_op_overrides.h"
+#include "cube.h"
 
 namespace ge {
 namespace loop {
@@ -914,6 +915,75 @@ private:
   mutable std::vector<CseVar> vars_;
 };
 
+class StoreMatMulOp : public LoopOp {
+ public:
+  explicit StoreMatMulOp(const ge::OutDataAnchor *dst, std::vector<LoopOpPtr> inputs, MatMulAttr matmul_attr,
+                         std::vector<Expression> dims, std::vector<std::vector<Expression>> input_dims)
+      : LoopOp(std::move(inputs)),
+        attrs_(std::move(matmul_attr)),
+        dims_(std::move(dims)),
+        dst_(dst),
+        input_dims_(input_dims) {}
+
+  [[nodiscard]] graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    std::vector<CseVar> mm_inputs;
+    mm_inputs.reserve(inputs_.size());
+    for (const auto &input : inputs_) {
+      mm_inputs.push_back(ctx.Get(input));
+    }
+    const std::string target = BufferName(dst_);
+    Ops()->SetBufferSrc(target, dst_);
+    return Ops()->StoreMatMul(target, mm_inputs, TensorLoopDesc(dims_, ContiguousStrides(dims_)), attrs_,
+                              {attrs_.output_dtype});
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.StoreMatMul";
+    return kType;
+  }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreMatMulOp>(*this);
+  };
+
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
+    return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(\"";
+    ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
+    ss << loop::StrJoin(var_names) << ", transpose_x1=" << attrs_.transpose_x1
+       << ", transpose_x2=" << attrs_.transpose_x2 << ", offset_x=" << attrs_.offset_x
+       << ", enable_hf32=" << attrs_.enable_hf32 << ", has_bias=" << attrs_.has_bias
+       << ", has_offset_w=" << attrs_.has_offset_w << ")";
+    return ss.str();
+  }
+
+  graphStatus RealizeImpl() override;
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                   std::vector<DataType> &expect_output_dtypes) const override {
+    expect_output_dtypes.emplace_back(attrs_.output_dtype);
+    return true;
+  }
+
+ private:
+  [[nodiscard]] std::string Buffer() const {
+    return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
+  }
+
+  MatMulAttr attrs_;
+  std::vector<Expression> dims_;
+  const ge::OutDataAnchor *dst_;
+  std::vector<std::vector<Expression>> input_dims_;
+};
 }  // namespace loop
 }  // namespace ge
 

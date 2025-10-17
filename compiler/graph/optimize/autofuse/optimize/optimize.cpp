@@ -675,7 +675,10 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   utils::DumpGraph(optimize_graph, "AfterGraphPass");
   // 这里concat已经打破了一套轴的约束
   GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(optimize_graph), "Remove All zero stride axis failed.");
-  GE_ASSERT_SUCCESS(MergeContinuousAxis(optimize_graph), "Merge continuous axes failed.");
+  // cube拆分后再做合轴
+  if (!ScheduleUtils::HasComputeType(optimize_graph, ge::ComputeType::kComputeCube)) {
+    GE_ASSERT_SUCCESS(MergeContinuousAxis(optimize_graph), "Merge continuous axes failed.");
+  }
   ascir::utils::DumpGraph(optimize_graph, "AfterMergeAxis");
 
   std::vector<ScheduleTask> schedule_tasks;
@@ -760,6 +763,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
   ::ascir::ScheduledResult schedule_result;
   schedule_result.score_func = schedule_task.score_func.c_str();
   schedule_result.is_reduce_mem_reuse = schedule_task.reduce_type == ReduceTemplateType::kAllLoad;
+  schedule_result.is_cube = schedule_task.cube_type != CubeTemplateType::kDefault;
   scheduled_results_cur.emplace_back(schedule_result);
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
@@ -769,6 +773,14 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     }
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoSchedule");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
+    if (ScheduleUtils::HasComputeType(grouped_graph, ge::ComputeType::kComputeCube)) {
+      ascir::Graph optimize_graph(ascgen_utils::GenValidName(grouped_graph.GetName()).c_str());
+      GE_ASSERT_TRUE(optimize_graph.CopyFrom(grouped_graph));
+      ScheduleGroup schedule_group{{optimize_graph}};
+      std::for_each(scheduled_results_cur.begin(), scheduled_results_cur.end(),
+          [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+      continue;
+    }
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
     std::vector<autoschedule::AutoScheduleOutput> schedule_outputs;
     auto scheduler =

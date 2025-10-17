@@ -1250,7 +1250,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsSymbolicK) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
@@ -1273,7 +1273,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
@@ -1296,7 +1296,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
@@ -1319,7 +1319,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
@@ -1342,7 +1342,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffset) {
@@ -1365,7 +1365,7 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffset) {
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
-  ASSERT_TRUE(asc_kernel.IsExternKernel());
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleUnsqueeze) {
@@ -2863,5 +2863,751 @@ tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
+}
+
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s1", "s0"});
+    data1.SetSymbolShape({"s0", "s2"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
+  ASSERT_NE(asc_node, nullptr);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:s1, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s1, s0], strides = [s0, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s1, s0], strides = [s0, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp4 = ascir.MatMul(MatMul_0, [tmp1, tmp3])
+tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulBias) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    bias.SetSymbolShape({"s1", "s2"});
+    auto mm = es::MatMul(data0, data1, bias);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
+  ASSERT_NE(asc_node, nullptr);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:s1, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6 = ascir.MatMulBias(MatMulBias_0, [tmp1, tmp3, tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7 = ascir.Store(Store_0, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp8 = ascir.Output(Output_0, [tmp7])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulOffset) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto mm = es::MatMulV2(data0, data1, nullptr, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMulV2_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
+  ASSERT_NE(asc_node, nullptr);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMulV2_0_out0_graph, axis=[0:s1, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6 = ascir.MatMulOffset(MatMulOffset_0, [tmp1, tmp3, tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7 = ascir.Store(Store_0, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp8 = ascir.Output(Output_0, [tmp7])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulBiasOffset) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
+    auto offset_w = es_graph_->CreateInput(3, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    bias.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto mm = es::MatMulV2(data0, data1, bias, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMulV2_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+
+  auto data2 = cg->FindNode("bias");
+  auto tmp_desc2 = data2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_FLOAT);
+  tmp_desc2->SetOriginDataType(DT_FLOAT);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
+  ASSERT_NE(asc_node, nullptr);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMulV2_0_out0_graph, axis=[0:s1, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6 = ascir.Data(Data_3, [])
+tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7 = ascir.Load(Load_3, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp8 = ascir.MatMulOffsetBias(MatMulOffsetBias_0, [tmp1, tmp3, tmp5, tmp7])
+tmp8.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringBatchMatmulBiasOffset) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
+    auto offset_w = es_graph_->CreateInput(3, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    bias.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto mm = es::BatchMatMulV2(data0, data1, bias, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("BatchMatMulV2_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+
+  auto data2 = cg->FindNode("bias");
+  auto tmp_desc2 = data2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_FLOAT);
+  tmp_desc2->SetOriginDataType(DT_FLOAT);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
+  ASSERT_NE(asc_node, nullptr);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(BatchMatMulV2_0_out0_graph, axis=[0:s1, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6 = ascir.Data(Data_3, [])
+tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7 = ascir.Load(Load_3, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp8 = ascir.BatchMatMulOffsetBias(BatchMatMulOffsetBias_0, [tmp1, tmp3, tmp5, tmp7])
+tmp8.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulAxisNotAlign) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0"});
+    data1.SetSymbolShape({"s0", "s2"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
+  ASSERT_NE(asc_node, nullptr);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:s1, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [1, s0], strides = [0, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [1, s0], strides = [0, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp4 = ascir.MatMul(MatMul_0, [tmp1, tmp3])
+tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, VectorizeMMV2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMulV2(data0, data1);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.Permute(tmp1, "[d0, d1]->[d1, d0]")
+tmp3 = ops.Broadcast(tmp2, "[1, d1]->[d0, d1]")
+tmp4 = ops.Mul(tmp0, tmp3)
+tmp5 = ops.StoreReduction("MatMulV2_0:0", ops.Sum(tmp4, "[d0, d1]->[d0, 1]"))
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:m, 1:128])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [1, 128], strides = [0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Sum(Sum_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp6 = ascir.Store(Store_0, [tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp7 = ascir.Output(Output_0, [tmp6])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, VectorizeMMV2TransposeB) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "128"});
+    auto mm = es::MatMulV2(data0, data1, nullptr, nullptr, false, true);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.Broadcast(tmp1, "[1, d1]->[d0, d1]")
+tmp3 = ops.Mul(tmp0, tmp2)
+tmp4 = ops.StoreReduction("MatMulV2_0:0", ops.Sum(tmp3, "[d0, d1]->[d0, 1]"))
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:m, 1:128])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [1, 128], strides = [0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Sum(Sum_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp6 = ascir.Store(Store_0, [tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp7 = ascir.Output(Output_0, [tmp6])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, VectorizeMMV2K1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "1"});
+    auto mm = es::MatMulV2(data0, data1, nullptr, nullptr, false, true);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(!asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.Broadcast(tmp1, "[1, d1]->[d0, d1]")
+tmp3 = ops.Mul(tmp0, tmp2)
+tmp4 = ops.Store("MatMulV2_0:0", tmp3)
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:m, 1:1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [1, 1], strides = [0, 0]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, VectorizeMMV2AndFuseWithBefore) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto abs1 = es::Abs(data0);
+    abs1.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto abs2 = es::Abs(data1);
+    abs2.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMulV2(abs1, abs2);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_2");
+  ASSERT_NE(mm, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Abs(tmp0)
+tmp2 = ops.Store("Abs_0:0", tmp1)
+tmp3 = ops.Load("data1:0")
+tmp4 = ops.Abs(tmp3)
+tmp5 = ops.Store("Abs_1:0", tmp4)
+tmp6 = ops.Permute(tmp5, "[d0, d1]->[d1, d0]")
+tmp7 = ops.Broadcast(tmp6, "[1, d1]->[d0, d1]")
+tmp8 = ops.Mul(tmp2, tmp7)
+tmp9 = ops.StoreReduction("MatMulV2_2:0", ops.Sum(tmp8, "[d0, d1]->[d0, 1]"))
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:m, 1:128])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp2 = ascir.Abs(Abs_0, [tmp1])
+tmp3 = ascir.Data(Data_1, [])
+tmp3.attr = {axis = [0, 1], repeats = [1, 128], strides = [0, 1]}
+tmp4 = ascir.Load(Load_1, [tmp3])
+tmp4.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp5 = ascir.Abs(Abs_1, [tmp4])
+tmp6 = ascir.Mul(Mul_0, [tmp2, tmp5])
+tmp7 = ascir.Sum(Sum_0, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp9 = ascir.Output(Output_0, [tmp8])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsSymbolicK) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "k"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"k", "1"});
+    auto mm = es::MatMulV2(data0, data1);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsOversizeK) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "1024"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1024", "1"});
+    auto mm = es::MatMulV2(data0, data1);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsTransposeA) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMulV2(data0, data1, nullptr, nullptr, true, false);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithBias) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMulV2(data0, data1, data0);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithOffsetW) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMulV2(data0, data1, nullptr, data0);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithOffset) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMulV2(data0, data1, nullptr, nullptr, false, false, 2);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 }  // namespace ge

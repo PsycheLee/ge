@@ -850,6 +850,23 @@ PyObject *FusedScheduledResult::GetOutputNum(PyObject *self_pyobject) {
   return PyLong_FromLong(output_num);
 }
 
+PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
+  if (self == nullptr) {
+    return Py_False;
+  }
+  int64_t output_num = self->fused_schedule_result.output_nodes.size();
+  for (auto scheduled_results : self->fused_schedule_result.node_idx_to_scheduled_results) {
+    for (auto scheduled_result : scheduled_results) {
+      if (scheduled_result.is_cube) {
+        return Py_True;
+      }
+    }
+  }
+  return Py_False;
+}
+
+
 PyMemberDef FusedScheduledResult::members[] = {{nullptr}};
 PyMethodDef FusedScheduledResult::methods[] = {
     {"get_input_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetInputNum), METH_NOARGS,
@@ -857,6 +874,8 @@ PyMethodDef FusedScheduledResult::methods[] = {
     {"get_output_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetOutputNum), METH_NOARGS,
      "Get graph output num"},
     {"get_name", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetName), METH_NOARGS, "Get graph name"},
+    {"is_cube_type", reinterpret_cast<PyCFunction>(FusedScheduledResult::IsCubeType), METH_NOARGS,
+     "Check cube type"},
     {nullptr}};
 
 PyTypeObject FusedScheduledResult::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
