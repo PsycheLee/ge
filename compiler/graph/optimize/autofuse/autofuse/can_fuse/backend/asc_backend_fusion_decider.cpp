@@ -492,6 +492,7 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
                                                              node_fuse_info.GetNode2OutputMap()));
   GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeOutputMappingRelation(new_node, node1, node2, node_fuse_info));
   GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeInputMappingRelation(new_node, node1, node2, node_fuse_info));
+  GE_ASSERT_SUCCESS(SetReduceFusedElementwiseNodeNum(new_node, node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node2, node1));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node1, new_node));
@@ -1156,6 +1157,22 @@ Status AscBackendFusionDecider::GetNodeOriginInfo(const NodePtr &node,
     }
     auto origin_output_name = node_origin_info.at(old_index);
     new_output_names.emplace_back(origin_output_name.first, origin_output_name.second);
+  }
+  return SUCCESS;
+}
+
+Status AscBackendFusionDecider::SetReduceFusedElementwiseNodeNum(const NodePtr &new_node, const NodePtr &node1,
+                                                                 const NodePtr &node2) {
+  const auto attr = BackendUtils::GetNodeAutoFuseAttr(new_node);
+  GE_ASSERT_NOTNULL(attr);
+  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr2);
+  uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
+  if (attr1->HasFuseType(loop::FuseType::kReduction) && (attr2->GetAllFuseType() == supported_type)) {
+    const auto new_reduce_node_fused_elementwise_num = attr1->GetReduceFusedElementwiseNodeNum() + 1U;
+    attr->SetReduceFusedElementwiseNodeNum(new_reduce_node_fused_elementwise_num);
   }
   return SUCCESS;
 }

@@ -199,6 +199,8 @@ class AscBackendFusionDecider : public FusionDecider {
                                   const vector<int32_t> &node_input_or_output_map,
                                   std::vector<std::pair<std::string, int32_t>> &new_output_names, bool is_output);
 
+  static Status SetReduceFusedElementwiseNodeNum(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2);
+
  private:
   /**
    * 判断两个节点是否可以融合

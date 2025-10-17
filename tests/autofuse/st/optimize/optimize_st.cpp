@@ -1487,15 +1487,15 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
 
   auto max_phase1_workspace = impl_graph_max_phase1.FindNode("SoftmaxGraph_0_r_multicore_phase_2_graph_workspace");
   auto max_phase2_workspace_pre = impl_graph_max_phase2.FindNode("SoftmaxGraph_0_r_multicore_phase_2_graph_workspace");
-  auto max_phase2_workspace_post = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace");
+  auto max_phase2_workspace_post = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace_0");
   ASSERT_NE(max_phase1_workspace, nullptr);
   ASSERT_NE(max_phase2_workspace_pre, nullptr);
   ASSERT_NE(max_phase2_workspace_post, nullptr);
 
-  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace");
+  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace_0");
   auto sum_phase1_copy_data = impl_graph_sum_phase1.FindNode("copy_from_arg4_1");
   auto sum_phase1_copy_load = impl_graph_sum_phase1.FindNode("copy_from_b0_load");
-  auto sum_phase1_workspace2 = impl_graph_sum_phase1.FindNode("b1_exp_to_b3_div_Workspace");
+  auto sum_phase1_workspace2 = impl_graph_sum_phase1.FindNode("b1_exp_to_b3_div_Workspace_0");
   auto sum_phase1_workspace3 = impl_graph_sum_phase1.FindNode("SoftmaxGraph_1_r_multicore_phase_2_graph_workspace");
   ASSERT_NE(sum_phase1_workspace1, nullptr);
   ASSERT_NE(sum_phase1_copy_data, nullptr);
@@ -1504,12 +1504,12 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   ASSERT_NE(sum_phase1_workspace3, nullptr);
 
   auto sum_phase2_workspace1 = impl_graph_sum_phase2.FindNode("SoftmaxGraph_1_r_multicore_phase_2_graph_workspace");
-  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace");
+  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace_0");
   ASSERT_NE(sum_phase2_workspace1, nullptr);
   ASSERT_NE(sum_phase2_workspace2, nullptr);
 
-  auto div_workspace1 = impl_graph_div.FindNode("b1_exp_to_b3_div_Workspace");
-  auto div_workspace2 = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace");
+  auto div_workspace1 = impl_graph_div.FindNode("b1_exp_to_b3_div_Workspace_0");
+  auto div_workspace2 = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace_0");
   ASSERT_NE(div_workspace1, nullptr);
   ASSERT_NE(div_workspace2, nullptr);
 

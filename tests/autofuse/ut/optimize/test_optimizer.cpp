@@ -5787,8 +5787,8 @@ TEST_F(TestOptimizer, ReducePartition) {
 
   auto phase1_workspace = impl_graph_sum_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
   auto phase2_workspace1 = impl_graph_sum_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
-  auto phase2_workspace2 = impl_graph_sum_phase2.FindNode("sum_to_broadcast_Workspace");
-  auto sub_workspace = impl_graph_sub.FindNode("sum_to_broadcast_Workspace");
+  auto phase2_workspace2 = impl_graph_sum_phase2.FindNode("sum_to_broadcast_Workspace_0");
+  auto sub_workspace = impl_graph_sub.FindNode("sum_to_broadcast_Workspace_0");
   ASSERT_NE(phase1_workspace, nullptr);
   ASSERT_NE(phase2_workspace1, nullptr);
   ASSERT_NE(phase2_workspace2, nullptr);
@@ -5915,12 +5915,12 @@ TEST_F(TestOptimizer, ReducePartitionLoad) {
 
   auto max_phase1_workspace = impl_graph_max_phase1.FindNode("Reduce_partition_load_0_r_multicore_phase_2_graph_workspace");
   auto max_phase2_workspace1 = impl_graph_max_phase2.FindNode("Reduce_partition_load_0_r_multicore_phase_2_graph_workspace");
-  auto max_phase2_workspace2 = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace");
-  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace");
+  auto max_phase2_workspace2 = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace_0");
+  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace_0");
   auto sum_phase1_workspace2 = impl_graph_sum_phase1.FindNode("Reduce_partition_load_1_r_multicore_phase_2_graph_workspace");
   auto sum_phase2_workspace1 = impl_graph_sum_phase2.FindNode("Reduce_partition_load_1_r_multicore_phase_2_graph_workspace");
-  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace");
-  auto div_workspace = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace");
+  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace_0");
+  auto div_workspace = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace_0");
 
   ASSERT_NE(max_phase1_workspace, nullptr);
   ASSERT_NE(max_phase2_workspace1, nullptr);
@@ -6117,8 +6117,8 @@ TEST_F(TestOptimizer, ReducePartition4) {
   auto impl_graph_brc = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
   auto phase1_workspace = impl_graph_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
   auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
-  auto phase2_workspace2 = impl_graph_phase2.FindNode("b2_sum_to_cast_Workspace");
-  auto brc_workspace = impl_graph_brc.FindNode("b2_sum_to_cast_Workspace");
+  auto phase2_workspace2 = impl_graph_phase2.FindNode("b2_sum_to_cast_Workspace_0");
+  auto brc_workspace = impl_graph_brc.FindNode("b2_sum_to_cast_Workspace_0");
   ASSERT_NE(phase1_workspace, nullptr);
   ASSERT_NE(phase2_workspace1, nullptr);
   ASSERT_NE(phase2_workspace2, nullptr);

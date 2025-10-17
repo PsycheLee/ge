@@ -772,6 +772,12 @@ class BackendUtils {
 
   static bool IsCubeAscNode(const NodePtr &asc_node);
 
+  // 获取AscBackend节点对应Ascgraph中除data, load, store, output节点之外的节点数
+  static size_t GetComputeNodeNumInAscgraph(const NodePtr &node);
+
+  // 当pointwise节点有多个输入的时候判断这些输入是否都来自于同一个节点
+  static bool IsAllInputFromSameNode(const NodePtr &node);
+
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);

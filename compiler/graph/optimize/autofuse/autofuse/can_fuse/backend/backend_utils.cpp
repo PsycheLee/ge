@@ -2816,4 +2816,33 @@ bool BackendUtils::IsCubeAscNode(const NodePtr &asc_node) {
   }
   return false;
 }
+
+size_t BackendUtils::GetComputeNodeNumInAscgraph(const NodePtr &node) {
+  const auto asc_graph = GetNodeFusedAscGraph(node);
+  GE_ASSERT_NOTNULL(asc_graph);
+  size_t compute_node_num = 0UL;
+  for (const auto &sub_node : asc_graph->GetAllNodes()) {
+    const auto node_type = sub_node->GetType();
+    if (node_type == kDataType || node_type == kLoadType || node_type == kStoreType || node_type == kOutputType) {
+      continue;
+    }
+    compute_node_num += 1UL;
+  }
+  return compute_node_num;
+}
+
+bool BackendUtils::IsAllInputFromSameNode(const NodePtr &node) {
+  const auto in_anchor_size = node->GetAllInDataAnchorsSize();
+  const auto target_node = node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+  GE_ASSERT_NOTNULL(target_node);
+  for (auto i = 1U; i < in_anchor_size; ++i) {
+    const auto parent_node = node->GetInDataAnchor(i)->GetPeerOutAnchor()->GetOwnerNode();
+    if (parent_node != target_node) {
+      GELOGD("node %s(%s) inputs(0, %d) come from different nodes", node->GetNamePtr(), node->GetType().c_str(), i);
+      return false;
+    }
+  }
+  GELOGD("node %s(%s) inputs come from same node", node->GetNamePtr(), node->GetType().c_str());
+  return true;
+}
 }  // namespace ge
