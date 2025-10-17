@@ -50,6 +50,8 @@ bool GetSplitNodeSplitDim(const NodePtr &split_node, int64_t &node_split_dim_val
     return false;
   }
   auto input_dim_num = static_cast<int64_t>(input_desc_ptr->GetShape().GetDimNum());
+  GELOGD("shape dim num of node:%s(%s) is [%ld]", split_node->GetName().c_str(), split_node->GetType().c_str(),
+         input_dim_num);
   if ((SPLIT == split_node->GetType()) || (SPLITV2 == split_node->GetType())) {
     int32_t index = op_desc->GetInputIndexByName("split_dim");
     auto op = ge::OpDescUtils::CreateOperatorFromNode(split_node);
@@ -57,7 +59,7 @@ bool GetSplitNodeSplitDim(const NodePtr &split_node, int64_t &node_split_dim_val
     GE_WARN_ASSERT(perm_tensor != nullptr, "split dim input is not const data");
 
     const auto &tensor_desc = perm_tensor->GetTensorDesc();
-    GE_ASSERT_TRUE(tensor_desc.GetShape().GetShapeSize() == 1);
+    GE_ASSERT_TRUE((tensor_desc.GetShape().GetShapeSize() == 1) || (tensor_desc.GetShape().IsScalar()));
 
     if (tensor_desc.GetDataType() == DT_INT32) {
       const auto *perm_data = reinterpret_cast<const int32_t *>(perm_tensor->GetData().data());
@@ -96,6 +98,9 @@ uint32_t SplitPeerInNodeFuseParaCal(const NodePtr &split_node, const NodePtr &pe
       split_node_flag = static_cast<uint32_t>(1);
       (void)ge::AttrUtils::GetInt(peer_in_node->GetOpDesc(), "N", peer_in_node_split_num);
     }
+    GELOGD("fuse node %s(%s) info: split dim can get flag[%d], final split flag[%d]",
+           split_node->GetName().c_str(), split_node->GetType().c_str(),
+           split_dim_can_get_flag, split_node_flag);
   }
   split_node_flagvec.push_back(split_node_flag);
   return static_cast<uint32_t>(peer_in_node_split_num);
@@ -231,6 +236,8 @@ Status SplitNodeCombine(const ComputeGraphPtr &graph, NodePtr &split_node) {
   cycle_nodes_lists.push_back(split_node);
   const CycleDetectorSharedPtr cycle_detector = GraphUtils::CreateSharedCycleDetector(graph);
   bool has_cycle_flag = cycle_detector->HasDetectedCycle({cycle_nodes_lists});
+  GELOGD("Cycle flag of node %s(%s), Graph %s is : %d;", split_node->GetName().c_str(), split_node->GetType().c_str(),
+         graph->GetName().c_str(), has_cycle_flag);
   if (has_cycle_flag == true) {
     return SUCCESS;
   }
