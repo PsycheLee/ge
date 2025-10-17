@@ -599,7 +599,12 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
   FE_TIMECOST_START(SetFallbackAttr);
   fe::PrecisionMode precision_mode = fe::PrecisionMode::ENUM_UNDEFINED;
   (void)FEContextUtils::GetPrecisionMode(precision_mode);
-  op_setter_ptr_->SetFallbackAttr(graph, precision_mode);
+  bool need_update_stream_core_limit = false;
+  op_setter_ptr_->SetFallbackAttr(graph, precision_mode, need_update_stream_core_limit);
+  if (need_update_stream_core_limit) {
+    FE_LOGI("Graph attribute need_set_stream_core_limits is set true.");
+    ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
+  }
   FE_TIMECOST_END(SetFallbackAttr, "OriginalGraphJudgeFormatInsert.SetFallbackAttr");
   ret = GraphFusionBeforeTransnodesInsertion(graph);
   if (ret != SUCCESS) {

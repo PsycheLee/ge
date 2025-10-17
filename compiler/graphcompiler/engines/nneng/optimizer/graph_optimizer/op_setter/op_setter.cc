@@ -372,7 +372,8 @@ bool OpSetter::FallbackConfigured(const ge::NodePtr &node_ptr, const OpKernelInf
   return !fallback_flags.empty();
 }
 
-void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::PrecisionMode &precision_mode) const {
+void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::PrecisionMode &precision_mode,
+  bool &need_update_stream_core_limit) const {
   for (const auto &node : graph.GetAllNodes()) {
     OpKernelInfoPtr op_kernel_info_ptr = nullptr;
     GetOpKernelInfoByImplType(node->GetOpDesc(), engine_name_, op_kernel_info_ptr);
@@ -385,16 +386,18 @@ void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::Precisio
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), "judge_match_idx", matched_index);
     FE_LOGD("Got judge_match_idx from node [%s, %s]: [%ld]",
             node->GetNamePtr(), node->GetTypePtr(), matched_index);
-    if (matched_index != -1 && !SetAclnnAttr(node, matched_index, op_kernel_info_ptr, precision_mode)) {
+    bool is_aclnn_fallback = SetAclnnAttr(node, matched_index, op_kernel_info_ptr, precision_mode);
+    if (matched_index != -1 && !is_aclnn_fallback) {
       FE_LOGD("Node[%s, %s] will not do fallback.",
               node->GetNamePtr(), node->GetTypePtr());
     }
+    need_update_stream_core_limit = need_update_stream_core_limit || is_aclnn_fallback;
   }
 }
 
 bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched_index,
                             const OpKernelInfoPtr &op_kernel_info_ptr, const fe::PrecisionMode &precision_mode) const {
-  FE_LOGD("[JudgeInsert][SetAclnnAttr] Ready to check fallback info for node[%s, %s]",
+  FE_LOGD("[JudgeInsert][SetAclnnAttr] Ready to check fallback info for node[%s, %s].",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   std::vector<bool> fallback_info;
   if (FallbackConfigured(node_ptr, op_kernel_info_ptr, fallback_info)) {
