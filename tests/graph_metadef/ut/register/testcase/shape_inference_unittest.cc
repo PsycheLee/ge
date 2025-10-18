@@ -24,7 +24,7 @@
 #include "graph/op_desc.h"
 #include "graph/normal_graph/op_desc_impl.h"
 
-#include <slog.h>
+#include <toolchain/dlog_pub.h>
 #include <ge_common/debug/ge_log.h>
 #include "mmpa/mmpa_api.h"
 #include "graph/debug/ge_attr_define.h"

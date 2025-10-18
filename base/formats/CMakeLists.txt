@@ -73,7 +73,7 @@ target_link_libraries(formats PRIVATE
     graph_base
     c_sec
     error_manager
-    slog
+    unified_dlog
     -Wl,--as-needed
     ascend_protobuf
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

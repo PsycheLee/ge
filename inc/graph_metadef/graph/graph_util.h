@@ -25,7 +25,7 @@ static const char OP_TYPE_ANN_DATA[] = "AnnData";
 }  // namespace ge
 
 #if !defined(__ANDROID__) && !defined(ANDROID)
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 const char levelStr[4][8] = {"ERROR", "WARN", "INFO", "DEBUG"};
 #else
 #include <syslog.h>

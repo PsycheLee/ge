@@ -13,7 +13,7 @@
 #include <string>
 #include <map>
 #include <stdarg.h>
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 namespace ge {
 class SlogStub {
  public:
@@ -77,8 +77,7 @@ class SlogStub {
       {DLOG_WARN, "[WARNING]"},
       {DLOG_ERROR, "[ERROR]"},
       {DLOG_DEBUG, "[TRACE]"},
-      {DLOG_NULL, "[NULL]"},
-      {DLOG_EVENT, "[EVENT]"}
+      {DLOG_NULL, "[NULL]"}
   };
   std::map<int, std::string> module_id_str = {
       {GE, "GE"},

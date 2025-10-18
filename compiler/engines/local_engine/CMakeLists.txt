@@ -71,7 +71,7 @@ target_link_libraries(ge_local_engine PRIVATE
     graph_base
     ascend_protobuf
     c_sec
-    slog
+    unified_dlog
     -Wl,--as-needed
 )
 
@@ -120,7 +120,7 @@ target_link_libraries(atc_ge_local_engine PRIVATE
     graph_base
     ascend_protobuf
     c_sec
-    slog
+    unified_dlog
     -Wl,--as-needed
 )
 
@@ -172,7 +172,7 @@ target_link_libraries(ge_local_opskernel_builder PRIVATE
     -Wl,--no-as-needed
     ascend_protobuf
     c_sec
-    slog
+    unified_dlog
     register
     graph
     graph_base
@@ -223,7 +223,7 @@ target_link_libraries(atc_ge_local_opskernel_builder PRIVATE
     -Wl,--no-as-needed
     ascend_protobuf
     c_sec
-    slog
+    unified_dlog
     register
     graph
     graph_base

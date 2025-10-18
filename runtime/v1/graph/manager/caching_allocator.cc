@@ -402,7 +402,7 @@ void CachingAllocator::TryFreeBlocks() {
   GELOGI("Try free blocks.");
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   (void)FreeCachedBlocks();
-  PrintStatics(DLOG_EVENT);
+  PrintStatics(DLOG_INFO);
 }
 
 Status CachingAllocator::FreeBlocksAfterSynchronize(rtStream_t const stream) {
@@ -410,7 +410,7 @@ Status CachingAllocator::FreeBlocksAfterSynchronize(rtStream_t const stream) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   (void)FreeCachedBlocks();
-  PrintStatics(DLOG_EVENT);
+  PrintStatics(DLOG_INFO);
   return SUCCESS;
 }
 

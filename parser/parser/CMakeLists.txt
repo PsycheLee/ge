@@ -95,7 +95,7 @@ target_link_libraries(fmk_parser
         register
         _caffe_parser
         c_sec
-        slog
+        unified_dlog
         -Wl,--as-needed
         -lrt
         -ldl

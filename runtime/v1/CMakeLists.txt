@@ -214,7 +214,6 @@ target_compile_definitions(ge_executor PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-    LOG_CPP
 )
 
 target_include_directories(ge_executor PRIVATE
@@ -309,7 +308,7 @@ target_link_libraries(ge_executor_shared
         ascend_dump
         davinci_executor
         hybrid_executor
-        slog
+        unified_dlog
         platform
         graph_base
         error_manager
@@ -382,7 +381,7 @@ target_link_libraries(davinci_executor
     error_manager
     ascend_protobuf
     c_sec
-    slog
+    unified_dlog
     json
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -396,8 +395,6 @@ if ("${PRODUCT}" STREQUAL "ascend031")
     target_clone(davinci_executor davinci_executor_static STATIC)
 
     add_dependencies(davinci_executor_static graphengine_protos)
-
-    target_compile_definitions(davinci_executor_static PRIVATE LOG_CPP)
 
     target_compile_options(davinci_executor_static PRIVATE
         -Os
@@ -474,7 +471,7 @@ target_link_libraries(hybrid_executor
     error_manager
     qos_manager
     ascend_protobuf
-    slog
+    unified_dlog
     platform
     json
     c_sec
