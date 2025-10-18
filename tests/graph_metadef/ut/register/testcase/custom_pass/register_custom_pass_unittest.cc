@@ -11,7 +11,7 @@
 #include <climits>
 #include <fstream>
 
-#include "inc/external/register/register_custom_pass.h"
+#include "external/register/register_custom_pass.h"
 #include "register/custom_pass_context_impl.h"
 #include "graph/debug/ge_log.h"
 #include "register/custom_pass_helper.h"

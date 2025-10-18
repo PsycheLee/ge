@@ -41,5 +41,6 @@ target_link_libraries(test_ascir_st
     ascir
     aihac_ir_register
     ascir_builtin_ops
+    metadef
     #ge_compiler
     GTest::gtest)

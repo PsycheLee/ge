@@ -3656,9 +3656,14 @@ TEST_F(UtestGraphUtils, InsertNodeBeforeOpdesc) {
   identity_op_desc->AddInputDesc(ge::GeTensorDesc());
   identity_op_desc->AddOutputDesc(ge::GeTensorDesc());
 
+  std::string expect_super_kernel_scope = "_test";
+  (void)AttrUtils::SetStr(allreduce->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_SCOPE, expect_super_kernel_scope);
   // insert identity before allreduce
   auto identity_node = GraphUtils::InsertNodeBefore(allreduce->GetInDataAnchor(0), identity_op_desc, 0, 0);
   ASSERT_NE(identity_node, nullptr);
+  std::string super_kernel_scope;
+  (void)AttrUtils::GetStr(identity_node->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_SCOPE, super_kernel_scope);
+  EXPECT_EQ(super_kernel_scope, expect_super_kernel_scope);
   // check assign control-in on identity
   ASSERT_EQ(identity_node->GetInControlNodes().at(0)->GetName(), "assign");
   ASSERT_EQ(identity_node->GetInDataNodes().at(0)->GetName(), "var");
@@ -3679,8 +3684,13 @@ TEST_F(UtestGraphUtils, InsertNodeAfterTypeIsSwitchOpDesc) {
   ASSERT_NE(identity_op_desc, nullptr);
   identity_op_desc->AddInputDesc(ge::GeTensorDesc());
   identity_op_desc->AddOutputDesc(ge::GeTensorDesc());
+  std::string expect_usr_stream_label = "_test";
+  (void)AttrUtils::SetStr(node0->GetOpDesc(), public_attr::USER_STREAM_LABEL, expect_usr_stream_label);
   auto identity_node = GraphUtils::InsertNodeAfter(node0->GetOutDataAnchor(0), dsts, identity_op_desc, 0, 0);
   ASSERT_NE(identity_node, nullptr);
+  std::string usr_stream_label;
+  (void)AttrUtils::GetStr(identity_node->GetOpDesc(), public_attr::USER_STREAM_LABEL, usr_stream_label);
+  EXPECT_EQ(usr_stream_label, expect_usr_stream_label);
   ASSERT_EQ(node1->GetInDataNodes().at(0)->GetName(), "temp");
   ASSERT_EQ(identity_node->GetInDataNodes().at(0)->GetName(), "data0");
 }

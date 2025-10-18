@@ -80,6 +80,7 @@ target_include_directories(tiling_func PRIVATE
 target_link_libraries(tiling_func PRIVATE
         graph_base
         graph
+        metadef
         exe_graph
         lowering
         register

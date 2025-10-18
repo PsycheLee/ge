@@ -18,6 +18,8 @@ if (GE_DT)
     set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
     if (NOT BUILD_METADEF)
         find_package(metadef MODULE REQUIRED)
+        set(GE_METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../graph_metadef)
+        set(GE_METADEF_INC_DIR ${CMAKE_CURRENT_LIST_DIR}/../inc/graph_metadef)
         target_include_directories(metadef_headers INTERFACE
             ${METADEF_DIR}
             ${METADEF_DIR}/inc
@@ -25,19 +27,20 @@ if (GE_DT)
             ${METADEF_DIR}/inc/common
             ${METADEF_DIR}/inc/exe_graph
             ${METADEF_DIR}/inc/external
+            ${METADEF_DIR}/inc/external/exe_graph/runtime
             ${METADEF_DIR}/inc/graph
             ${METADEF_DIR}/inc/graph/utils
             ${METADEF_DIR}/inc/register
-            ${METADEF_DIR}/third_party/transformer
-            ${METADEF_DIR}/third_party/transformer/inc
-            ${METADEF_DIR}/third_party/transformer/src
-            ${METADEF_DIR}/exe_graph
-            ${METADEF_DIR}/graph
-            ${METADEF_DIR}/register
-            ${METADEF_DIR}/register/op_tiling
-            ${METADEF_DIR}/inc/graph/ascendc_ir/
-            ${METADEF_DIR}/inc/graph/ascendc_ir/ascendc_ir_core
-            ${METADEF_DIR}/inc/external/graph/
+            ${GE_METADEF_DIR}/third_party/transformer
+            ${GE_METADEF_DIR}/third_party/transformer/inc
+            ${GE_METADEF_DIR}/third_party/transformer/src
+            ${GE_METADEF_DIR}/exe_graph
+            ${GE_METADEF_DIR}/graph
+            ${GE_METADEF_DIR}/register
+            ${GE_METADEF_DIR}/register/op_tiling
+            ${GE_METADEF_INC_DIR}/graph/ascendc_ir
+            ${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core
+            ${GE_METADEF_INC_DIR}/external/graph
         )
     endif ()
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)

@@ -35,6 +35,7 @@ graphengine:
       - compiler/opt_info/
       - compiler/plugin/
       - compiler/pne/
+      - graph_metadef/
       - inc/external/
       - inc/framework/common/
       - inc/framework/engine/
@@ -44,6 +45,7 @@ graphengine:
       - inc/framework/omg/
       - inc/framework/pne/
       - inc/framework/runtime/
+      - inc/graph_metadef/
       - runner/
       - dflow/
       - runtime/llm_datadist
@@ -73,6 +75,7 @@ graphengine:
       - tests/framework
       - tests/parser
       - tests/python_tests
+      - tests/graph_metadef
       - tests/st
       - tests/ut
       - tests/CMakeLists.txt

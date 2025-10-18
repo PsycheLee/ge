@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "inc/register/infer_data_slice_registry.h"
+#include "register/infer_data_slice_registry.h"
 #include "graph/operator_factory_impl.h"
 namespace ge {
   class UtestInferDataSliceRegister : public testing::Test {

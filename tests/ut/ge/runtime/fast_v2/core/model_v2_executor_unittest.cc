@@ -9,7 +9,7 @@
 
 #include "model_v2_executor_unittest.h"
 #include <gtest/gtest.h>
-#include "inc/graph/operator_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 #include "graph/types.h"
 #include "core/execution_data.h"
 #include "register/kernel_registry.h"

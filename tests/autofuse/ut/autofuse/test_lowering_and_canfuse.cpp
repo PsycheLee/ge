@@ -28,10 +28,10 @@
 #include "runtime_stub.h"
 #include "platform/v2/platformv2.h"
 #include "utils/auto_fuse_config.h"
-#include "inc/graph/attribute_group/attr_group_shape_env.h"
-#include "inc/common/util/mem_utils.h"
+#include "graph/attribute_group/attr_group_shape_env.h"
+#include "common/util/mem_utils.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "ascgen_log.h"
 #include "post_process/asc_backend_post_processor.h"
 using namespace std;

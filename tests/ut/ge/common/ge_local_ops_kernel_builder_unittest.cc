@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <vector>
-#include "inc/common/ge_common/ge_inner_error_codes.h"
+#include "common/ge_common/ge_inner_error_codes.h"
 #include "common/checker.h"
 #include "framework/common/types.h"
 #include "macro_utils/dt_public_scope.h"

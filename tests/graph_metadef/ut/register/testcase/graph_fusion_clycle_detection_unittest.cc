@@ -12,7 +12,7 @@
 #include "graph/graph.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/graph_utils.h"
-#include "inc/graph/operator_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph_builder_utils.h"
 #include "register/graph_optimizer/fusion_common/pattern_fusion_base_pass.h"

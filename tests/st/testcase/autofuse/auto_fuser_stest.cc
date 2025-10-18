@@ -17,7 +17,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
-#include "inc/graph/ge_local_context.h"
+#include "graph/ge_local_context.h"
 #include "toolchain/slog.h"
 #include "framework/ge_runtime_stub/include/common/env_path.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"

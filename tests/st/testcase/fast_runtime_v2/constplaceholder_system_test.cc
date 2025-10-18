@@ -14,9 +14,9 @@
 #include "faker/ge_model_builder.h"
 #include "faker/fake_value.h"
 #include "stub/gert_runtime_stub.h"
-#include "inc/external/graph/types.h"
+#include "external/graph/types.h"
 #include "lowering/model_converter.h"
-#include "inc/graph/any_value.h"
+#include "graph/any_value.h"
 #include "graph/operator_reg.h"
 namespace ge {
 REG_OP(ConstPlaceHolder)

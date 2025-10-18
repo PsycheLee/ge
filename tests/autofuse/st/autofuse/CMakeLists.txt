@@ -50,6 +50,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         atrace
         graph_base
         graph
+        metadef
         aihac_symbolizer
         autofuse
         error_manager

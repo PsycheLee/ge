@@ -8,9 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "inc/register/infer_axis_slice_registry.h"
+#include "register/infer_axis_slice_registry.h"
 #include "graph/operator_factory_impl.h"
-#include "inc/external/graph/operator_reg.h"
+#include "external/graph/operator_reg.h"
 
 namespace ge {
 REG_OP(test)

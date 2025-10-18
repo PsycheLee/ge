@@ -12,8 +12,8 @@
 #include <queue>
 #include "ascir_ops.h"
 #include "ascendc_ir_def.h"
-#include "inc/graph/symbolizer/symbolic.h"
-#include "inc/graph/attribute_group/attr_group_shape_env.h"
+#include "graph/symbolizer/symbolic.h"
+#include "graph/attribute_group/attr_group_shape_env.h"
 #include "ascir_ops_utils.h"
 
 using namespace ge::ascir_op;

@@ -308,6 +308,7 @@ class GraphUtils {
    * 接口行为是在数据`src`锚点所属的`src_node`节点和数据`dsts`锚点所属的`dst_node`节点们之间插入一个`insert_node`节点,
    * 默认是`insert_node`的`0`号数据输入锚点和`0`号输出数据锚点参与连边，`insert_node`插入之后, `src_node`和`insert_node`
    * 作为一个整体与原来的`src_node`具备等价的控制和数据关系
+   * `insert_node`继承`src_node`的用户属性
    * @param src 源数据输出锚点
    * @param dsts 源数据输出锚点连接的目的数据输入锚点，使用vector的原因是存在一个源锚点给到多个目的锚点的情况
    * @param insert_node 表示要插入的节点
@@ -325,6 +326,7 @@ class GraphUtils {
    * 默认是`insert_node`的`0`号数据输入锚点和`0`号输出数据锚点参与连边
    * `insert_node`插入之后, `src_node`和`insert_node`
    * 作为一个整体与原来的`src_node`具备等价的控制和数据关系
+   * `insert_node`继承`src_node`的用户属性
    * @param src 源数据输出锚点
    * @param dsts 源数据输出锚点连接的目的数据输入锚点，使用vector的原因是存在一个源锚点给到多个目的锚点的情况
    * @param insert_op 表示要插入的opDesc，需要用其在src_node的图上生成一个node
@@ -340,6 +342,7 @@ class GraphUtils {
    * 接口行为是在数据`dst`锚点所属的`dst_node`节点和其对端`src_node`节点之间插入一个`insert_node`节点,
    * 默认是`insert_node`的`0`号数据输入锚点和`0`号数据输出数据锚点参与连边，`insert_node`插入之后,
    * `dst_node`和`insert_node`作为一个整体与原来的`dst_node`具备等价的控制和数据关系
+   * `insert_node`继承`dst_node`的用户属性
    * @param dst 目的数据输入锚点
    * @param insert_node 表示要插入的节点
    * @param input_index 表示插入节点的哪个数据输入锚点要跟dst的对端src锚点相连，如果不传递，默认取0
@@ -354,6 +357,7 @@ class GraphUtils {
    * 在数据`dst`锚点所属的`dst_node`节点和其对端`src_node`节点之间插入一个`insert_node`节点,
    * 默认是`insert_node`的`0`号数据输入锚点和`0`号数据输出数据锚点参与连边，`insert_node`插入之后,
    * `dst_node`和`insert_node`作为一个整体与原来的`dst_node`具备等价的控制和数据关系
+   * `insert_node`继承`dst_node`的用户属性
    * @param dst 目的数据输入锚点
    * @param insert_op 表示要插入的opDesc，需要用其在src_node的图上生成一个node
    * @param input_index 表示插入节点的哪个数据输入锚点要跟dst的对端src锚点相连，如果不传递，默认取0

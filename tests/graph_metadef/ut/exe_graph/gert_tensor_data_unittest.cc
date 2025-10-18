@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "inc/exe_graph/runtime/gert_tensor_data.h"
+#include "exe_graph/runtime/gert_tensor_data.h"
 
 namespace gert {
 class GertTensorDataUT : public testing::Test {};

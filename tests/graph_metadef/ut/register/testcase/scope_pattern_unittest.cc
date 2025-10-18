@@ -15,7 +15,7 @@
 #include "register/scope/scope_graph_impl.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "graph/types.h"
-#include "inc/external/register/scope/scope_fusion_pass_register.h"
+#include "external/register/scope/scope_fusion_pass_register.h"
 
 using namespace std;
 using namespace testing;

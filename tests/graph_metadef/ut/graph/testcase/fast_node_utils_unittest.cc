@@ -10,9 +10,9 @@
 #include <gtest/gtest.h>
 #include <unordered_map>
 #include "graph/fast_graph/execute_graph.h"
-#include "inc/graph/utils/fast_node_utils.h"
-#include "inc/graph/utils/execute_graph_utils.h"
-#include "inc/graph/fast_graph/edge.h"
+#include "graph/utils/fast_node_utils.h"
+#include "graph/utils/execute_graph_utils.h"
+#include "graph/fast_graph/edge.h"
 #include "graph_builder_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"

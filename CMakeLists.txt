@@ -154,6 +154,13 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (BUILD_METADEF AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
         add_subdirectory(${METADEF_DIR})
     endif ()
+
+    if (NOT EXISTS ${AIR_CODE_DIR}/inc/graph_metadef/external/graph/operator.h)
+        message(STATUS "copy head files from ${METADEF_DIR}/inc to ${AIR_CODE_DIR}/inc/graph_metadef")
+        # 兼容以./方式包含其他头文件，如#include "./operator.h"
+        file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
+        file(COPY ${METADEF_HEAD_FILES} DESTINATION ${AIR_CODE_DIR}/inc/graph_metadef/external/graph)
+    endif ()
 else ()
     # 黄区编译
     set(PARSER_DIR ${TOP_DIR}/parser)
@@ -186,7 +193,7 @@ if (TARGET metadef_headers AND (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
     add_subdirectory(${AIR_CODE_DIR}/inc/graph_metadef)
 endif()
 
-if ((BUILD_METADEF OR ENABLE_GE_UT) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
+if ((BUILD_METADEF) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
     add_subdirectory(${GE_METADEF_DIR})
 endif()
 
@@ -328,7 +335,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_sc_check)
         endif()
     elseif(ENABLE_RT2_UT)
-        add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir
+        add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir ut_expression
                                         ut_libge_distinct_load_utest
                                         ut_libge_kernel_utest
                                         ut_libgraph

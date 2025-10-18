@@ -23,10 +23,10 @@
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
 #include "compliant_op_desc_builder.h"
-#include "inc/graph/attribute_group/attr_group_shape_env.h"
-#include "inc/common/util/mem_utils.h"
+#include "graph/attribute_group/attr_group_shape_env.h"
+#include "common/util/mem_utils.h"
 #include "post_process/scheduler_adapter/torch_adaption_fallback_load.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 
 #include "backend/backend_spec.h"

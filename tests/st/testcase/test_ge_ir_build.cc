@@ -50,7 +50,7 @@
 #include "tests/depends/mmpa/src/mmpa_stub.h"
 #include "faker/space_registry_faker.h"
 #include "init_ge.h"
-#include "inc/framework/common/host_resource_center/tiling_resource_manager.h"
+#include "framework/common/host_resource_center/tiling_resource_manager.h"
 #include "init/gelib.h"
 #include "utils/mock_ops_kernel_builder.h"
 #include "framework/common/taskdown_common.h"
