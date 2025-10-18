@@ -66,6 +66,7 @@ class PotentialFoldingPass : public FoldingPass {
                                   const std::vector<GeTensorPtr> &outputs);
 
   Status UpdatePeerShapeIfChanged(const NodePtr &node, const std::vector<GeTensorPtr> &outputs) const;
+  Status IsAnyOutputShapeUnknown(const NodePtr &node, const std::vector<GeTensorPtr> &outputs, bool &is_unknown) const;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_PASSES_POTENTIAL_FOLDING_PASS_H_

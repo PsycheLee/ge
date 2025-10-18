@@ -32,7 +32,7 @@ bool ConstantFoldingPass::NeedIgnorePass(const NodePtr &node) {
     return true;
   }
   if (AreAllOutputsEmptyShape(node->GetOpDesc())) {
-    GELOGI("Cur node %s is potential empty const, ignore pass.", node->GetName().c_str());
+    GELOGI("Current node %s is potential empty const, ignore pass.", node->GetName().c_str());
     return true;
   }
   return false;
@@ -44,8 +44,8 @@ bool ConstantFoldingPass::NeedFold() const {
 
 Status ConstantFoldingPass::ComputePotentialWeight(NodePtr &node, std::vector<GeTensorPtr> &outputs) {
   need_fold_ = true;
-  GELOGD("Begin to run constant folding compute on node %s.", node->GetName().c_str());
-  OpDescPtr node_desc = node->GetOpDesc();
+  GELOGD("Begin to perform constant folding computation on node %s.", node->GetName().c_str());
+  const OpDescPtr &node_desc = node->GetOpDesc();
   auto input_nodes_2_out_anchors = OpDescUtils::GetConstInputNodeAndAnchor(*node);
   if (input_nodes_2_out_anchors.empty() || input_nodes_2_out_anchors.size() != node_desc->GetInputsSize()) {
     GELOGD("Node:%s, const input nodes size is %zu, and nodeDesc inputsSize is %zu.", node->GetName().c_str(),
@@ -86,11 +86,11 @@ Status ConstantFoldingPass::ComputePotentialWeight(NodePtr &node, std::vector<Ge
   if (compute_ret == SUCCESS) {
     CollectCostTimeOfOpConstantFolding(node, start_time);
   } else {
-    // if can't compute on aicpu, try run host kernel inside ge
-    GELOGD("Try compute weight of %s with built in kernel.", node->GetName().c_str());
+    // If computation on AICPU is not possible, try running the host kernel within GE.
+    GELOGD("Try to compute weight of %s with built-in kernel.", node->GetName().c_str());
     compute_ret = ComputeWithBuiltInKernel(node, inputs, outputs);
   }
-  GELOGD("Node %s type %s, constant folding compute finish, compute ret is %u.", node->GetName().c_str(),
+  GELOGD("Constant folding computation for node %s (type: %s) finished, return code: %u.", node->GetName().c_str(),
          node->GetType().c_str(), compute_ret);
   return compute_ret;
 }
