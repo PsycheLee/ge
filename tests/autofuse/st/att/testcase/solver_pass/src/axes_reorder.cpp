@@ -7,15 +7,15 @@ enum class ConstraintType {
 struct Variable;
 struct TilingVariable;
 struct Constraint;
-using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int32_t rel_hw_spec);
+using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int64_t rel_hw_spec);
 using GetUpperBoundFuncPtr = int64_t (*)(Variable **rel_ori_dims);
 
 struct Variable {
-  int32_t value = -1;
+  int64_t value = -1;
 };
 
 struct Constraint {
-  int32_t rel_hw_spec = 0;
+  int64_t rel_hw_spec = 0;
   uint32_t rel_tiling_vars_size = 0u;
   uint32_t rel_in_shapes_size = 0u;
   TilingVariable **rel_tiling_vars = nullptr;
@@ -25,7 +25,7 @@ struct Constraint {
 };
 
 struct TilingVariable : public Variable {
-  int32_t align = 1;
+  int64_t align = 1;
   uint32_t rel_cons_size = 0u;
   uint32_t upper_bound_vars_size = 0u;
   bool notail = false;
@@ -33,7 +33,7 @@ struct TilingVariable : public Variable {
   Variable **upper_bound_vars = nullptr;
   Constraint **rel_cons = nullptr;
   GetUpperBoundFuncPtr upper_bound = nullptr;
-  bool SetValue(int32_t val) {
+  bool SetValue(int64_t val) {
     if (val <= 0) {
       return false;
     }
@@ -82,7 +82,7 @@ private:
 bool AxesReorderSolver::MulticoreTunable() {
   int32_t used_core_num;
   bool load_balance;
-  int32_t max_core_num = input_.core_num;
+  int64_t max_core_num = input_.core_num;
   CalUsedCoreNum(used_core_num, load_balance);
   return used_core_num < static_cast<int32_t>(input_.THRESHOLD * max_core_num);
 }
@@ -105,12 +105,12 @@ bool AxesReorderSolver::TuneMulticore() {
   if (!MulticoreTunable()) {
     return true;
   }
-  for (int32_t i = input_.local_buffer_vars_size - 1; i >= 0; --i) {
+  for (uint32_t i = input_.local_buffer_vars_size - 1; i >= 0; --i) {
     auto &var = input_.local_buffer_vars[i];
     if (LBVarTunable(var)) {
-      int32_t boundary = var->align;
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t boundary = var->align;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value) && var->value != var->align) {
         last_boundary = boundary;
         last_val = var->value;
@@ -149,7 +149,7 @@ bool AxesReorderSolver::InitLocalBufferVars() {
 }
 
 bool AxesReorderSolver::InitMulticoreVars() {
-  for (int32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {
+  for (uint32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {
     auto &var = input_.pure_mc_vars[i];
     auto upper_bound_val = var->upper_bound(var->upper_bound_vars);
     if (upper_bound_val == -1) {
@@ -193,7 +193,7 @@ bool AxesReorderSolver::SatisfyMCCons() {
   int32_t used_core_num = 0;
   bool load_balance = false;
   CalUsedCoreNum(used_core_num, load_balance);
-  return used_core_num <= static_cast<int32_t>(input_.core_num); 
+  return used_core_num <= static_cast<int64_t>(input_.core_num);
 }
 
 bool AxesReorderSolver::TuneNotailVar(TilingVariable *var) {
@@ -223,13 +223,13 @@ bool AxesReorderSolver::MulticoreTiling() {
   }
   for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {
     auto &var = input_.pure_mc_vars[i];
-    int32_t boundary = var->align;
+    int64_t boundary = var->align;
     auto init_val = var->value;
     var->SetValue(boundary);
     if (!SatisfyMCCons()) {
       var->SetValue(init_val);
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value)) {
         last_boundary = boundary;
         last_val = var->value;
@@ -266,13 +266,13 @@ bool AxesReorderSolver::LocalBufTiling() {
   for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {
     auto &var = input_.local_buffer_vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
-    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
-    int32_t init_val = var->value;
+    int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    int64_t init_val = var->value;
     var->SetValue(boundary);
     if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
       var->SetValue(init_val);
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value)) {
         last_boundary = boundary;
         last_val = var->value;

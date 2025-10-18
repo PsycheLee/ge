@@ -433,7 +433,7 @@ TEST_F(TestAxesReorderSolverGen, GenUBThresholdFunc_WithUBAndVariables) {
   solver.hardware_use_map_ = hardware_use_map_;
   solver.enable_multicore_ub_tradeoff_ = true;
   std::string actual = solver.GenUBThresholdFunc();
-  EXPECT_TRUE(actual.find("return ub_size > static_cast<int32_t>(input_.ub_threshold * input_.ub_size);") != std::string::npos);
+  EXPECT_TRUE(actual.find("return ub_size > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);") != std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, GenUBThresholdFunc_WithUBAndVariablesNotFound) {
@@ -461,7 +461,7 @@ TEST_F(TestAxesReorderSolverGen, GenUBThresholdFunc_WithUBAndVariablesNotFound) 
   solver.hardware_use_map_ = hardware_use_map_;
   solver.enable_multicore_ub_tradeoff_ = true;
   std::string actual = solver.GenUBThresholdFunc();
-  EXPECT_TRUE(actual.find("return ub_size > static_cast<int32_t>(input_.ub_threshold * input_.ub_size);") == std::string::npos);
+  EXPECT_TRUE(actual.find("return ub_size > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);") == std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, GenSolverFuncImpl_WithUBAndVariables) {

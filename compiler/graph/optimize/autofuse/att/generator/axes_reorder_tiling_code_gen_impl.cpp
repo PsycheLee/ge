@@ -74,9 +74,9 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
 
 ge::Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenToolFuncs(), "GenToolFuncs failed!");
-  tiling_func_.AddLine("inline int32_t CeilDiv(int32_t a, int32_t b)");
+  tiling_func_.AddLine("inline int64_t CeilDiv(int64_t a, int64_t b)");
   tiling_func_.AddLine("{");
-  tiling_func_.AddLine("    int32_t res = a / b;");
+  tiling_func_.AddLine("    int64_t res = a / b;");
   tiling_func_.AddLine("    return (res * b == a) ? res : (res + 1);");
   tiling_func_.AddLine("}");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");

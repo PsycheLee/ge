@@ -402,14 +402,14 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
     std::string tmp_def = tmp_func_pair.first;
     std::string func_return_expr = tmp_func_pair.second;
     codes += tmp_def;
-    codes += "  int32_t ub_size = " + func_return_expr + ";\n";
+    codes += "  uint32_t ub_size = " + func_return_expr + ";\n";
     ub_exist = true; 
     break;
   }
   if (!ub_exist) {
     codes += "    return false;\n";
   } else {
-    codes += "    return ub_size > static_cast<int32_t>(input_.ub_threshold * input_.ub_size);\n";
+    codes += "    return ub_size > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);\n";
   }
   codes += "  }\n";
   codes += "\n";
@@ -426,7 +426,7 @@ std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& class
   codes += " std::vector<std::vector<uint32_t>> GetTilingDataList();\n";
   codes += " std::vector<AutofuseTilingData> tiling_data_list;\n";
   codes += " bool CalUsedCoreNum(double &used_core_num) override;\n";
-  codes += " bool CalRealUsedCoreNum(int32_t &used_core_num) override;\n";
+  codes += " bool CalRealUsedCoreNum(int64_t &used_core_num) override;\n";
   codes += " double GetPerf() override; \n";
   codes += "private:\n";
   codes += " void PgoSolverGenerateAllTilingData();\n";
@@ -449,7 +449,7 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   codes += "  explicit AxesReorderSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}\n";
   codes += "  ~AxesReorderSolver" + tiling_case_id_ + "() = default;\n";
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
-  codes += "  bool CalRealUsedCoreNum(int32_t &used_corenum) override;\n";
+  codes += "  bool CalRealUsedCoreNum(int64_t &used_corenum) override;\n";
   codes += "  bool SatisfyThresholdUBSize() override;\n";
   codes += "  double GetPerf() override;\n";
   codes += "};\n";
@@ -464,7 +464,7 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   }
   codes += "  return true;\n";
   codes += "}\n";
-  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int32_t &used_core_num) {\n";
+  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int64_t &used_core_num) {\n";
   if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
     codes += ObtainRelatedVars(corenum_cons);
@@ -485,7 +485,7 @@ std::string AxesReorderSolverGen::GenPGOSolverClassImpl() {
   codes += "  explicit PGOSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}\n";
   codes += "  ~PGOSolver" + tiling_case_id_ + "() = default;\n";
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
-  codes += "  bool CalRealUsedCoreNum(int32_t &used_corenum) override;\n";
+  codes += "  bool CalRealUsedCoreNum(int64_t &used_corenum) override;\n";
   codes += "  bool SatisfyThresholdUBSize() override {return false;};\n";
   codes += "  double GetPerf() override {return 0;};\n";
   codes += "};\n";
@@ -498,7 +498,7 @@ std::string AxesReorderSolverGen::GenPGOSolverClassImpl() {
   }
   codes += "  return true;\n";
   codes += "}\n";
-  codes += "bool PGOSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int32_t &used_core_num) {\n";
+  codes += "bool PGOSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int64_t &used_core_num) {\n";
   if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
     codes += ObtainRelatedVars(corenum_cons);
@@ -535,7 +535,7 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
                                               const std::vector<Expr> &rel_cons_vars) const {
   std::string strs = "";
   strs += "    auto cons" + std::to_string(cons_idx) + "Eval = [](TilingVariable **rel_tiling_vars, "
-        "Variable **rel_in_shapes, int32_t rel_hw_spec) {\n";
+        "Variable **rel_in_shapes, int64_t rel_hw_spec) {\n";
   strs += SetRelatedVars(rel_tiling_vars, rel_cons_vars);
   
   if (cons_type == ConsType::BUFFER) {
