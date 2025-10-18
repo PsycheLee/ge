@@ -24,11 +24,13 @@ class AutoSchedule {
   AutoSchedule() = delete;
   explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<AutoScheduleOutput> &schd_outputs,
                         bool is_reduce_first_stage = false,
-                        optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault)
+                        optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault,
+                        optimize::CubeTemplateType cube_template = optimize::CubeTemplateType::kDefault)
       : graph_(graph),
         schd_outputs_(schd_outputs),
         is_reduce_first_stage_(is_reduce_first_stage),
-        reduce_template_(reduce_template) {};
+        reduce_template_(reduce_template),
+        cube_template_(cube_template) {};
 
   Status DoAutoSchedule();
 
@@ -42,6 +44,7 @@ class AutoSchedule {
   AxisGroup axes_group_;
   bool is_reduce_first_stage_;
   optimize::ReduceTemplateType reduce_template_;
+  optimize::CubeTemplateType cube_template_;
 };
 }  // namespace optimize::autoschedule
 

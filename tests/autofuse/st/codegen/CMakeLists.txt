@@ -20,4 +20,5 @@ target_link_libraries(codegen_st
     json
     ascendc_api_extend
     ascendc_api_regbase_extend
+    ascendc_api_cube_extend
     GTest::gtest)

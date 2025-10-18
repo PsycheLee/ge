@@ -136,9 +136,6 @@ static bool MergeYAndR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
 }
 
 static bool MergeRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
-  if (is_ge_call && is_canfuse_call) {
-    return false;
-  }
   return CheckYAndR(rhs_group.y_group, lhs_group.r_group, is_canfuse_call);
 }
 
@@ -172,9 +169,6 @@ static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
 }
 
 static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
-  if (is_ge_call && is_canfuse_call) {
-    return false;
-  }
   return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order, is_canfuse_call);
 }
 
@@ -579,6 +573,7 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
       {ge::ComputeType::kComputeConcat, TilingGroup::GenConcatTilingGroup},
       {ge::ComputeType::kComputeTranspose, TilingGroup::GenTransposeTilingGroup},
       {ge::ComputeType::kComputeSplit, TilingGroup::GenSplitTilingGroup},
+      {ge::ComputeType::kComputeCube, TilingGroup::GenElewiseTilingGroup},
   };
 
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce && is_reduce_ar_fullLoad) {

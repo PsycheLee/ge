@@ -212,6 +212,7 @@ enum class FuseType : int32_t {
   kSliceSplit,
   kGather,
   kTranspose,
+  kCube,
   kExtern
 };
 
@@ -233,6 +234,8 @@ inline std::string FuseTypeToString(FuseType type) {
       return "gather";
     case FuseType::kTranspose:
       return "transpose";
+    case FuseType::kCube:
+      return "cube";
     default:
       return "extern";
   }

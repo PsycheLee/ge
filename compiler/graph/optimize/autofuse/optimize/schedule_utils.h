@@ -72,6 +72,10 @@ class ScheduleUtils {
     return node->attr.api.type == ge::ApiType::kAPITypeCompute;
   }
 
+  static bool IsCube(const ge::AscNodePtr &node) {
+    return node->attr.api.compute_type == ge::ComputeType::kComputeCube;
+  }
+
   static bool HasComputeType(const ascir::ImplGraph &impl_graph, const ge::ComputeType compute_type);
 
   static bool IsIOBuffer(const ge::NodePtr &node) {

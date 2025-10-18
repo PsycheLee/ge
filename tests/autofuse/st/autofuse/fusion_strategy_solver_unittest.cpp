@@ -28,6 +28,9 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "lowering/lower_concat_helper.h"
 #include "can_fuse/graph_manager.h"
+#include "op_creator_register.h"
+#include "all_ops_cpp.h"
+#include "esb_graph.h"
 
 using namespace std;
 using namespace testing;
@@ -1017,9 +1020,9 @@ class UtestFusionStrategySolver : public testing::Test {
 
     ge::AscGraph add_graph(node->GetName().c_str());
     if (node->GetName() == "D" || node->GetName() == "A" || node->GetName() == "R" || node->GetName() == "R1" || node->GetName() == "E1") {
-      attr->SetAscGraph(CreatAbsAscGraph(add_graph));
+      attr->SetAscGraph(CreatAbsAscGraph(add_graph), loop::FuseType::kPointwise);
     } else if (node->GetName() == "E" || node->GetName() == "C") {
-      attr->SetAscGraph(CreatAdd2InputsAscGraph(add_graph));
+      attr->SetAscGraph(CreatAdd2InputsAscGraph(add_graph), loop::FuseType::kPointwise);
     } else if ((node->GetName() == "F2") || (node->GetName() == "G2") || (node->GetName() == "H2")) {
       attr->SetAscGraph(CreatAddAscGraph(add_graph, 1U, 2U));
     } else if (node->GetName().find("Concat") != std::string::npos) {
@@ -1061,7 +1064,7 @@ class UtestFusionStrategySolver : public testing::Test {
     } else if (node->GetName().find("Broadcast") != std::string::npos) {
       attr->SetAscGraph(CreatBroadcastAscGraph(add_graph), loop::FuseType::kPointwise);
     } else {
-      attr->SetAscGraph(CreatAddAscGraph(add_graph));
+      attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kPointwise);
     }
 
     for (const auto out_anchor : node->GetAllOutDataAnchorsPtr()) {
@@ -1200,7 +1203,9 @@ class UtestFusionStrategySolver : public testing::Test {
 
  protected:
   void SetUp() {
+    RegisterAllOpCreator();
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    setenv("ENABLE_LOWER_MATMUL", "true", 1);
   }
   void TearDown() {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -2581,7 +2586,7 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
   FusionStrategySolver  fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
 
   printf("预期融合结果\n");
   // gather、abs1和add融合在一起
@@ -3453,6 +3458,666 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_and_mulreference_node_2) {
   auto post_nodes_size = graph->GetAllNodesSize();
   // E，Broadcast，G2，Concat融合在一起
   EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
+}
+
+std::string ReadableComputeGraph(const ComputeGraphPtr &graph) {
+  std::stringstream ss;
+  std::map<OutDataAnchorPtr, std::string> anchor_name;
+  ss << "ComputeGraph(" << graph->GetName() << ")" << std::endl;
+  std::set<NodePtr> can_reached;
+  std::stack<NodePtr> stack;
+  auto sink = graph->FindFirstNodeMatchType("NetOutput");
+  can_reached.insert(sink);
+  if (sink != nullptr) {
+    stack.push(sink);
+    while (!stack.empty()) {
+      auto current = stack.top();
+      stack.pop();
+      for (auto &in_node : current->GetInAllNodes()) {
+        if (can_reached.insert(in_node).second) {
+          stack.push(in_node);
+        }
+      }
+    }
+  }
+  for (const auto &node : graph->GetAllNodes()) {
+    if (can_reached.find(node) == can_reached.end()) {
+      continue;
+    }
+    std::vector<std::string> input_names;
+    std::vector<std::string> control_names;
+    for (auto &anchor : node->GetAllInDataAnchors()) {
+      auto peer = anchor->GetPeerOutAnchor();
+      if (peer == nullptr) {
+        continue;
+      }
+      input_names.emplace_back(anchor_name[peer]);
+    }
+    for (auto &in_control : node->GetInControlNodes()) {
+      control_names.emplace_back(in_control->GetName());
+    }
+    std::vector<std::string> output_names;
+    for (auto &anchor : node->GetAllOutDataAnchors()) {
+      output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
+      anchor_name[anchor] = output_names.back();
+    }
+    if (output_names.size() > 1U) {
+      ss << loop::StrJoin(output_names) << " = ";
+    } else if (!output_names.empty()) {
+      ss << output_names[0] << " = ";
+    }
+    if (control_names.empty()) {
+      ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ")"
+         << std::endl;
+    } else {
+      ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ", "
+         << loop::StrJoin(control_names) << ")" << std::endl;
+    }
+  }
+  return ss.str();
+}
+
+TEST_F(UtestFusionStrategySolver, FuseMatmul) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::MatMulV3(abs, data1, nullptr, nullptr);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto abs1 = es::Abs(mm);
+  abs1.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(abs1, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("MatMulV3_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseMatmulOffsetRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto offset_w = es_graph->CreateInput(2, "offset_w", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  offset_w.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::MatMulV2(abs, data1, nullptr, offset_w);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("MatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseMatmulBaisOffsetRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph1"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto bais = es_graph->CreateInput(2, "bais", nullptr);
+  auto offset_w = es_graph->CreateInput(3, "offset_w", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s2", "s3"});
+  offset_w.SetSymbolShape({"s3", "s4"});
+  bais.SetSymbolShape({"s4", "s5"});
+  auto mm = es::MatMulV3(data0, data1, bais, offset_w);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("MatMulV3_0");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("bais");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_FLOAT);
+  tmp_desc3->SetOriginDataType(DT_FLOAT);
+  auto data4_node = cg->FindNode("offset_w");
+  auto tmp_desc4 = data4_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_INT8);
+  tmp_desc4->SetOriginDataType(DT_INT8);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseMatmulBaisRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto bais = es_graph->CreateInput(2, "bais", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  bais.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::MatMulV2(abs, data1, bais, nullptr);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("MatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("bais");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_FLOAT);
+  tmp_desc3->SetOriginDataType(DT_FLOAT);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc5 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc5->SetDataType(DT_FLOAT16);
+  tmp_desc5->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseBatchMatmul) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto offset_w = es_graph->CreateInput(2, "offset_w", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  offset_w.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::BatchMatMulV3(abs, data1, nullptr, offset_w);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto abs1 = es::Abs(mm);
+  abs1.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(abs1, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("BatchMatMulV3_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseBatchMatmulOffsetRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto offset_w = es_graph->CreateInput(2, "offset_w", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  offset_w.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::BatchMatMulV2(abs, data1, nullptr, offset_w);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("BatchMatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseBatchMatmulBaisOffsetRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto bais = es_graph->CreateInput(2, "bais", nullptr);
+  auto offset_w = es_graph->CreateInput(3, "offset_w", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  offset_w.SetSymbolShape({"s1", "s2"});
+  bais.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::BatchMatMulV2(abs, data1, bais, offset_w);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("BatchMatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("bais");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_FLOAT);
+  tmp_desc3->SetOriginDataType(DT_FLOAT);
+  auto data4_node = cg->FindNode("offset_w");
+  auto tmp_desc4 = data4_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_INT8);
+  tmp_desc4->SetOriginDataType(DT_INT8);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc5 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc5->SetDataType(DT_FLOAT16);
+  tmp_desc5->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseBatchMatmulBaisRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto bais = es_graph->CreateInput(2, "bais", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  bais.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::BatchMatMulV2(abs, data1, bais, nullptr);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("BatchMatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("bais");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_FLOAT);
+  tmp_desc3->SetOriginDataType(DT_FLOAT);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc5 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc5->SetDataType(DT_FLOAT16);
+  tmp_desc5->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseBatchMatmulBaisMulRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto bais = es_graph->CreateInput(2, "bais", nullptr);
+  data0.SetSymbolShape({"s1", "s2"});
+  data1.SetSymbolShape({"s1", "s2"});
+  bais.SetSymbolShape({"s1", "s2"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s2"});
+  auto mm = es::BatchMatMulV2(abs, data1, bais, nullptr);
+  mm.SetSymbolShape({"s1", "s2"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu, 0);
+  auto relu1 = es::Relu(mm);
+  relu1.SetSymbolShape({"s1", "s2"});
+  es_graph->SetOutput(relu1, 1);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("BatchMatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("bais");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_FLOAT);
+  tmp_desc3->SetOriginDataType(DT_FLOAT);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc5 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc5->SetDataType(DT_FLOAT16);
+  tmp_desc5->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+TEST_F(UtestFusionStrategySolver, Reduce_Can_Only_Fuse_At_Most_3_Elementwise) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Gather");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("D");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("A");
+  auto r = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("R");
+  auto r1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("R1");
+  auto e1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("E1");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+    CHAIN(NODE(gather)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(r));
+    CHAIN(NODE(r)->EDGE(0, 0)->NODE(r1)->EDGE(0, 0)->NODE(e1)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  // Reduce, D, A, R, R1融合在一起
+  EXPECT_EQ(pre_nodes_size - 4U, post_nodes_size);
+}
+
+TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Which_Has_More_Than_3_Compute_Nodes) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Gather");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+    CHAIN(NODE(gather)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  size_t old_max_compute_nodes_num_in_elementwise_ascgraph =
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_compute_nodes_num_in_elementwise_ascgraph;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_compute_nodes_num_in_elementwise_ascgraph = 0U;
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_compute_nodes_num_in_elementwise_ascgraph =
+      old_max_compute_nodes_num_in_elementwise_ascgraph;
+}
+
+TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Has_More_Than_One_Input) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Gather");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("C");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+    CHAIN(NODE(gather)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(c));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(c)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_INFO, 0);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
 }
 
 } // namespace ge

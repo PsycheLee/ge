@@ -31,9 +31,9 @@ inline T ceiling(T a)
     return (IsEqual(value, a)) ? value : (value + 1);
 }
 
-inline int32_t CeilDiv(int32_t a, int32_t b)
+inline int64_t CeilDiv(int64_t a, int64_t b)
 {
-    int32_t res = a / b;
+    int64_t res = a / b;
     return (res * b == a) ? res : (res + 1);
 }
 class TilingCaseImpl {
@@ -76,15 +76,15 @@ enum class ConstraintType {
 struct Variable;
 struct TilingVariable;
 struct Constraint;
-using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int32_t rel_hw_spec);
+using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int64_t rel_hw_spec);
 using GetUpperBoundFuncPtr = int64_t (*)(Variable **rel_ori_dims);
 
 struct Variable {
-  int32_t value = -1;
+  int64_t value = -1;
 };
 
 struct Constraint {
-  int32_t rel_hw_spec = 0;
+  int64_t rel_hw_spec = 0;
   uint32_t rel_tiling_vars_size = 0u;
   uint32_t rel_in_shapes_size = 0u;
   TilingVariable **rel_tiling_vars = nullptr;
@@ -94,7 +94,7 @@ struct Constraint {
 };
 
 struct TilingVariable : public Variable {
-  int32_t align = 1;
+  int64_t align = 1;
   uint32_t rel_cons_size = 0u;
   uint32_t upper_bound_vars_size = 0u;
   bool notail = false;
@@ -102,7 +102,7 @@ struct TilingVariable : public Variable {
   Variable **upper_bound_vars = nullptr;
   Constraint **rel_cons = nullptr;
   GetUpperBoundFuncPtr upper_bound = nullptr;
-  bool SetValue(int32_t val) {
+  bool SetValue(int64_t val) {
     if (val <= 0) {
       return false;
     }
@@ -156,7 +156,7 @@ bool AxesReorderSolver::InitLocalBufferVars() {
 }
 
 bool AxesReorderSolver::InitMulticoreVars() {
-  for (int32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {
+  for (uint32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {
     auto &var = input_.pure_mc_vars[i];
     auto upper_bound_val = var->upper_bound(var->upper_bound_vars);
     if (upper_bound_val == -1) {
@@ -230,13 +230,13 @@ bool AxesReorderSolver::MulticoreTiling() {
   }
   for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {
     auto &var = input_.pure_mc_vars[i];
-    int32_t boundary = var->align;
+    int64_t boundary = var->align;
     auto init_val = var->value;
     var->SetValue(boundary);
     if (!SatisfyMCCons()) {
       var->SetValue(init_val);
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value)) {
         last_boundary = boundary;
         last_val = var->value;
@@ -273,13 +273,13 @@ bool AxesReorderSolver::LocalBufTiling() {
   for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {
     auto &var = input_.local_buffer_vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
-    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
-    int32_t init_val = var->value;
+    int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    int64_t init_val = var->value;
     var->SetValue(boundary);
     if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
       var->SetValue(init_val);
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value)) {
         last_boundary = boundary;
         last_val = var->value;
@@ -367,7 +367,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     TilingVariable s1tt2_size;
     int64_t hbm_size = tiling_data.get_hbm_size();
     Constraint cons0;
-    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t s1tt2_size = rel_tiling_vars[0]->value;
       int64_t s1t_size = rel_tiling_vars[1]->value;
       int64_t s2t_size = rel_tiling_vars[2]->value;
@@ -392,7 +392,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     cons0.eval = cons0Eval;
     int64_t ub_size = tiling_data.get_ub_size();
     Constraint cons1;
-    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t s1t_size = rel_tiling_vars[0]->value;
       int64_t s1tt2_size = rel_tiling_vars[1]->value;
       int64_t s1tt_size = rel_tiling_vars[2]->value;
@@ -414,7 +414,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     cons1.type = ConstraintType::LOCAL_BUFFER;
     cons1.eval = cons1Eval;
     Constraint cons2;
-    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t s1t_size = rel_tiling_vars[0]->value;
       int64_t S1 = rel_in_shapes[0]->value;
       int64_t value = (s1t_size - S1);
@@ -429,14 +429,14 @@ class TilingCase0Impl : public TilingCaseImpl {
     cons2.type = ConstraintType::LB_MIXED;
     cons2.eval = cons2Eval;
     Constraint cons3;
-    auto cons3Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons3Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t value = 0;
       return value;
     };
     cons3.type = ConstraintType::LB_MIXED;
     cons3.eval = cons3Eval;
     Constraint cons4;
-    auto cons4Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons4Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t s1t_size = rel_tiling_vars[0]->value;
       int64_t bngs1Tb_size = rel_in_shapes[0]->value;
       int64_t B = rel_in_shapes[1]->value;
@@ -459,7 +459,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     cons4.type = ConstraintType::MC_MIXED;
     cons4.eval = cons4Eval;
     Constraint cons5;
-    auto cons5Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons5Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t s1tt_size = rel_tiling_vars[0]->value;
       int64_t s1t_size = rel_tiling_vars[1]->value;
       int64_t value = (s1tt_size - s1t_size);
@@ -472,7 +472,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     cons5.type = ConstraintType::LB_MIXED;
     cons5.eval = cons5Eval;
     Constraint cons6;
-    auto cons6Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons6Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       int64_t s1tt2_size = rel_tiling_vars[0]->value;
       int64_t s1t_size = rel_tiling_vars[1]->value;
       int64_t value = (s1tt2_size - s1t_size);

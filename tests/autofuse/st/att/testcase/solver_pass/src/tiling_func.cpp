@@ -282,7 +282,7 @@ private:
   /**
    * 最大核心数
    */
-  int32_t max_corenum_{-1};
+  int64_t max_corenum_{-1};
   /**
    * 最大 MAC 使用量
    */
@@ -346,7 +346,7 @@ int32_t L0TileSolver::MaxCoreNum(const L0Var *l0_vars,
             : 1;
     total_block_size *= block_num;
   }
-  int32_t max_core_num =
+  int64_t max_core_num =
       total_block_size > core_num ? core_num : total_block_size;
   return max_core_num;
 }

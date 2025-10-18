@@ -169,6 +169,8 @@ LoopVar StoreStridedSlice(const ge::OutDataAnchorPtr &dst, const InDataAnchorPtr
 std::vector<LoopVar> StoreSplit(const std::vector<OutDataAnchorPtr> &outputs,
                                 const InDataAnchorPtr &src, size_t split_dim,
                                 string &not_lowering_reason);
+KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                      const MatMulAttr &matmul_attr);
 
 MAKE_POINTWISE_INST1(Abs);
 MAKE_POINTWISE_UNIMPLEMENT_INST1(Acos);

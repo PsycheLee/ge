@@ -122,6 +122,7 @@ class LoopAscIrLowerPrunerUT : public testing::Test {
     dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
+    setenv("ENABLE_LOWER_MATMUL", "true", 1);
   }
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;

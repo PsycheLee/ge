@@ -569,7 +569,9 @@ class TestGenModelInfo : public ::testing::Test {
   static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override {}
+  void SetUp() override {
+    att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
+  }
   void TearDown() override {
     ApiTilingMgr::Instance().Reset();
   }
@@ -782,6 +784,23 @@ TEST_F(TestGenModelInfo, ModelInfoParserForTranspose210ApiTiling) {
   TilingModelInfo model_info_list;
   ge::AscGraph graph("graph");
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {2, 1, 0}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose201ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {2, 0, 1}), ge::SUCCESS);
   graphs.emplace_back(graph);
   const auto &tiling_data_name = graph.GetName() + "TilingData";
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
@@ -1016,7 +1035,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
 
 TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
 {
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=0_R;--force_schedule_result=0", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--force_tiling_case=0_R;--force_schedule_result=0", 1);
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);

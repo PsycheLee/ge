@@ -164,6 +164,10 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
       GELOGI("torch node %s(%s) not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
+    if (IsCubeRelatedAscNode(node)) {
+      GELOGI("cube related node %s(%s) not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
+      continue;
+    }
     if (IsGatherData(node)) {
     // data 节点后接 gather，不走标准补轴，直接跳过,在无效轴删除前刷新一把
       GELOGI("gather node %s(%s) not complete node attr.", node->GetName().c_str(), node->GetType().c_str());

@@ -161,7 +161,7 @@ void Construct_Reduce_RR(ge::AscGraph &graph) {
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -307,7 +307,7 @@ void ConstructNormStruct(AscGraph &graph) {
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -361,6 +361,775 @@ void ConstructNormStruct(AscGraph &graph) {
   store_op1.y.dtype = ge::DT_FLOAT;
   *store_op1.y.strides = {s1 ,ge::ops::One};
   *store_op1.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct3Elewise(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Abs abs("abs");
+  abs.x = sum.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Exp exp("exp");
+  exp.x = abs.y;
+  exp.attr.sched.axis = {z0.id, z1.id};
+  *exp.y.axis = {z0.id, z1.id};
+  exp.y.dtype = ge::DT_FLOAT;
+  *exp.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *exp.y.repeats = {ge::ops::One, ge::ops::One};
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = exp.y;
+  b0_relu.attr.sched.axis = {z0.id, z1.id};
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT;
+  *b0_relu.y.axis = {z0.id, z1.id};
+  *b0_relu.y.repeats = {ge::ops::One, ge::ops::One};
+  *b0_relu.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = b0_relu.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct1Elewise(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Abs abs("abs");
+  abs.x = sum.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = abs.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct4Elewise(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Abs abs("abs");
+  abs.x = sum.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Tanh tanh("tanh");
+  tanh.x = abs.y;
+  tanh.attr.sched.axis = {z0.id, z1.id};
+  *tanh.y.axis = {z0.id, z1.id};
+  tanh.y.dtype = ge::DT_FLOAT;
+  *tanh.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *tanh.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Exp exp("exp");
+  exp.x = tanh.y;
+  exp.attr.sched.axis = {z0.id, z1.id};
+  *exp.y.axis = {z0.id, z1.id};
+  exp.y.dtype = ge::DT_FLOAT;
+  *exp.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *exp.y.repeats = {ge::ops::One, ge::ops::One};
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = exp.y;
+  b0_relu.attr.sched.axis = {z0.id, z1.id};
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT;
+  *b0_relu.y.axis = {z0.id, z1.id};
+  *b0_relu.y.repeats = {ge::ops::One, ge::ops::One};
+  *b0_relu.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = b0_relu.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct4Elewise4ReduceMultipleCitations(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Abs abs("abs");
+  abs.x = sum.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Tanh tanh("tanh");
+  tanh.x = sum.y;
+  tanh.attr.sched.axis = {z0.id, z1.id};
+  *tanh.y.axis = {z0.id, z1.id};
+  tanh.y.dtype = ge::DT_FLOAT;
+  *tanh.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *tanh.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Add add("add");
+  add.x1 = abs.y;
+  add.x2 = tanh.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *add.y.repeats = {ge::ops::One, ge::ops::One};
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = add.y;
+  b0_relu.attr.sched.axis = {z0.id, z1.id};
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT;
+  *b0_relu.y.axis = {z0.id, z1.id};
+  *b0_relu.y.repeats = {ge::ops::One, ge::ops::One};
+  *b0_relu.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = b0_relu.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct4Elewise3ReduceMultipleCitations(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Abs abs("abs");
+  abs.x = sum.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Tanh tanh("tanh");
+  tanh.x = sum.y;
+  tanh.attr.sched.axis = {z0.id, z1.id};
+  *tanh.y.axis = {z0.id, z1.id};
+  tanh.y.dtype = ge::DT_FLOAT;
+  *tanh.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *tanh.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Add add("add");
+  add.x1 = abs.y;
+  add.x2 = tanh.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *add.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = add.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct4Elewise3(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.strides = {s1 ,ge::ops::One};
+  *load1.y.repeats = {s0, s1};
+
+  Mul mul("mul");
+  mul.attr.sched.axis = {z0.id, z1.id};
+  mul.x1 = load0.y;
+  mul.x2 = load1.y;
+  *mul.y.axis = {z0.id, z1.id};
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.strides = {s1 ,ge::ops::One};
+  *mul.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = mul.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = sum.y;
+  b0_relu.attr.sched.axis = {z0.id, z1.id};
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT;
+  *b0_relu.y.axis = {z0.id, z1.id};
+  *b0_relu.y.repeats = {ge::ops::One, ge::ops::One};
+  *b0_relu.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Tanh tanh("tanh");
+  tanh.x = b0_relu.y;
+  tanh.attr.sched.axis = {z0.id, z1.id};
+  *tanh.y.axis = {z0.id, z1.id};
+  tanh.y.dtype = ge::DT_FLOAT;
+  *tanh.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *tanh.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Add add("add");
+  add.x1 = tanh.y;
+  add.x2 = b0_relu.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *add.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Abs abs("abs");
+  abs.x = add.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = abs.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void Construct_Reduce_Cast_RR(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1, ge::ops::One};
+  *load.y.repeats = {s1, s0};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Cast cast("cast");
+  cast.attr.sched.axis = {z0.id, z1.id};
+  cast.x = sum.y;
+  *cast.y.axis = {z0.id, z1.id};
+  cast.y.dtype = ge::DT_FLOAT16;
+  *cast.y.axis = {z0.id, z1.id};
+  *cast.y.strides = {ge::ops::One, ge::ops::One};
+  *cast.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = cast.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT16;
+  *store_op1.y.axis = {z0.id, z1.id};
+  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
+  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT16;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct4MulReduce(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(256);
+  auto s1 = graph.CreateSizeVar(39);
+  auto s2 = graph.CreateSizeVar(80);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data0.y.dtype = ge::DT_FLOAT;
+  *data0.y.axis = {z0.id, z1.id, z2.id};
+  *data0.y.repeats = {s0, s1, One};
+  *data0.y.strides = {s1, One, Zero};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1, One, Zero};
+  *load0.y.repeats = {s0, s1 ,ge::ops::One};
+
+  Broadcast brc("brc");
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc.x = load0.y;
+  *brc.y.axis = {z0.id, z1.id, z2.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.strides = {s1 * s2, s2, One};
+  *brc.y.repeats = {s0, s1 ,s2};
+
+  Data data1("data1", graph);
+  data1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data1.y.dtype = ge::DT_FLOAT;
+  *data1.y.axis = {z0.id, z1.id, z2.id};
+  *data1.y.repeats = {s0, s1 ,s2};
+  *data1.y.strides = {s1 * s2, s2, One};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.x = data1.y;
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1 ,s2};
+  *load1.y.strides = {s1 * s2, s2, One};
+
+  Mul mul("mul");
+  mul.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul.x1 = brc.y;
+  mul.x2 = load1.y;
+  *mul.y.axis = {z0.id, z1.id, z2.id};
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.strides = {s1 * s2, s2, One};
+  *mul.y.repeats = {s0, s1 ,s2};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op1.x = mul.y;
+  *store_op1.y.axis = {z0.id, z1.id, z2.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {s1 * s2, s2, One};
+  *store_op1.y.repeats = {s0, s1 ,s2};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id, z2.id};
+  sum.x = mul.y;
+  *sum.y.axis = {z0.id, z1.id, z2.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {s0, ge::ops::One, s2};
+  *sum.y.strides = {s2, ge::ops::Zero, One};
+
+  Store store_op2("store2");
+  store_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op2.x = sum.y;
+  *store_op2.y.axis = {z0.id, z1.id, z2.id};
+  store_op2.y.dtype = ge::DT_FLOAT;
+  *store_op2.y.strides = {s2, ge::ops::Zero, One};
+  *store_op2.y.repeats = {s0, ge::ops::One, s2};
+
+  Output output_op2("output2");
+  output_op2.x = store_op2.y;
+  output_op2.y.dtype = ge::DT_FLOAT;
+  output_op2.ir_attr.SetIndex(1);
+
+  Mul mul1("mul1");
+  mul1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul1.x1 = mul.y;
+  mul1.x2 = mul.y;
+  *mul1.y.axis = {z0.id, z1.id, z2.id};
+  mul1.y.dtype = ge::DT_FLOAT;
+  *mul1.y.strides = {s1 * s2, s2, One};
+  *mul1.y.repeats = {s0, s1 ,s2};
+
+
+  Sum sum1("sum1");
+  sum1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  sum1.x = mul1.y;
+  *sum1.y.axis = {z0.id, z1.id, z2.id};
+  sum1.y.dtype = ge::DT_FLOAT;
+  *sum1.y.repeats = {s0, ge::ops::One, s2};
+  *sum1.y.strides = {s2, ge::ops::Zero, One};
+
+
+  Store store_op3("store3");
+  store_op3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op3.x = sum1.y;
+  *store_op3.y.axis = {z0.id, z1.id, z2.id};
+  store_op3.y.dtype = ge::DT_FLOAT;
+  *store_op3.y.strides = {s2, ge::ops::Zero, One};
+  *store_op3.y.repeats = {s0, ge::ops::One, s2};
+
+  Output output_op3("output3");
+  output_op3.x = store_op3.y;
+  output_op3.y.dtype = ge::DT_FLOAT;
+  output_op3.ir_attr.SetIndex(2);
+}
+
+void ConstructNormStruct3ElemwiseReducePostMulInput(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.strides = {s1 ,ge::ops::One};
+  *load1.y.repeats = {s0, s1};
+
+  Mul mul("mul");
+  mul.attr.sched.axis = {z0.id, z1.id};
+  mul.x1 = load0.y;
+  mul.x2 = load1.y;
+  *mul.y.axis = {z0.id, z1.id};
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.strides = {s1 ,ge::ops::One};
+  *mul.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = mul.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = sum.y;
+  b0_relu.attr.sched.axis = {z0.id, z1.id};
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT;
+  *b0_relu.y.axis = {z0.id, z1.id};
+  *b0_relu.y.repeats = {ge::ops::One, ge::ops::One};
+  *b0_relu.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Tanh tanh("tanh");
+  tanh.x = b0_relu.y;
+  tanh.attr.sched.axis = {z0.id, z1.id};
+  *tanh.y.axis = {z0.id, z1.id};
+  tanh.y.dtype = ge::DT_FLOAT;
+  *tanh.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *tanh.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Add add("add");
+  add.x1 = tanh.y;
+  add.x2 = b0_relu.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *add.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = add.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+void ConstructNormStruct3ElemwiseReducePostMulInputV2(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.strides = {s1 ,ge::ops::One};
+  *load1.y.repeats = {s0, s1};
+
+  Mul mul("mul");
+  mul.attr.sched.axis = {z0.id, z1.id};
+  mul.x1 = load0.y;
+  mul.x2 = load1.y;
+  *mul.y.axis = {z0.id, z1.id};
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.strides = {s1 ,ge::ops::One};
+  *mul.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = mul.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = sum.y;
+  b0_relu.attr.sched.axis = {z0.id, z1.id};
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT;
+  *b0_relu.y.axis = {z0.id, z1.id};
+  *b0_relu.y.repeats = {ge::ops::One, ge::ops::One};
+  *b0_relu.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Tanh tanh("tanh");
+  tanh.x = b0_relu.y;
+  tanh.attr.sched.axis = {z0.id, z1.id};
+  *tanh.y.axis = {z0.id, z1.id};
+  tanh.y.dtype = ge::DT_FLOAT;
+  *tanh.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *tanh.y.repeats =  {ge::ops::One, ge::ops::One};
+
+  Add add("add");
+  add.x1 = tanh.y;
+  add.x2 = mul.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *add.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = add.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
 
   Output output_op("output");
   output_op.x = store_op1.y;
@@ -468,6 +1237,16 @@ TEST_F(OptimizerReduceSt, TestReduce_RR) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
 }
 
+TEST_F(OptimizerReduceSt, TestReduce_Cast_RR) {
+  ge::AscGraph graph("REDUCE_Cast_RR");
+  Construct_Reduce_Cast_RR(graph);
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
+}
+
 TEST_F(OptimizerReduceSt, TestReduce_PatitionNorm) {
   ge::AscGraph graph("reduce_patition_norm");
   ConstructNormStruct(graph);
@@ -478,4 +1257,122 @@ TEST_F(OptimizerReduceSt, TestReduce_PatitionNorm) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
 }
 
+TEST_F(OptimizerReduceSt, TestReduce_Three_Elewise_Store) {
+  ge::AscGraph graph("reduce_three_elewise_store");
+  ConstructNormStruct3Elewise(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_One_Elewise_Store) {
+  ge::AscGraph graph("reduce_one_elewise_store");
+  ConstructNormStruct1Elewise(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Four_Elewise_Store) {
+  ge::AscGraph graph("reduce_four_elewise_store");
+  ConstructNormStruct4Elewise(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Four_Elewise_Store_V2) {
+  ge::AscGraph graph("reduce_four_elewise_store");
+  ConstructNormStruct4Elewise4ReduceMultipleCitations(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Three_Elewise_Store_Multi_Citation) {
+  ge::AscGraph graph("reduce_three_elewise_store");
+  ConstructNormStruct4Elewise3ReduceMultipleCitations(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Four_Elewise_Store_V3) {
+  ge::AscGraph graph("reduce_four_elewise_store");
+  ConstructNormStruct4Elewise3(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Elewise_Store_MulReduce) {
+  ge::AscGraph graph("reduce_four_elewise_store");
+  ConstructNormStruct4MulReduce(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 6UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][3UL].schedule_groups.size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][4UL].schedule_groups.size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][5UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Three_Elewise_Reduce_Post_Node_Multi_Input_V1) {
+  ge::AscGraph graph("reduce_three_elewise_store");
+  ConstructNormStruct3ElemwiseReducePostMulInput(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_Three_Elewise_Reduce_Post_Node_Multi_Input_V2) {
+  ge::AscGraph graph("reduce_three_elewise_store");
+  ConstructNormStruct3ElemwiseReducePostMulInputV2(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][1UL].schedule_groups.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][2UL].schedule_groups.size(), 1UL);
+}
 }  // namespace optimize

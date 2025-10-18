@@ -525,9 +525,11 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-  GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
-                 "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
-                 kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
+  if (!kernel_box.IsCube()) {
+    GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
+                   "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
+                   kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
+  }
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   Operator asc_op;
@@ -1033,9 +1035,68 @@ bool IsSpecificConditionSkipLifting(const NodePtr &node) {
   return false;
 }
 
+bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, const AutoFuseAttrs *fuse_attrs) {
+  auto origin_nodes = fuse_attrs->GetOriginNodes();
+  vector<const Node *> compute_ops = GetComputeOps(origin_nodes);
+  if (compute_ops.size() < min_compute_nodes) {
+    return false;
+  }
+  const auto &sub_graph = ComGraphMakeShared<ComputeGraph>("matmul_subgraph" + node->GetName());
+  GE_ASSERT_NOTNULL(sub_graph);
+  for (auto *org_node : compute_ops) {
+    if ((org_node->GetType() == "MatMulV3") || (org_node->GetType() == "BatchMatMulV3")) {
+      const auto &op_desc = GraphUtils::CopyOpDesc(org_node->GetOpDesc(), nullptr);
+      GE_ASSERT_NOTNULL(op_desc);
+      op_desc->SetName(org_node->GetName());
+      auto mm_node = sub_graph->AddNode(op_desc);
+      GE_ASSERT_NOTNULL(mm_node);
+      for (auto i = 0U; i < node->GetAllInDataAnchors().size(); i++) {
+        const auto &src_anchor = node->GetInDataAnchor(i);
+        GE_ASSERT_NOTNULL(src_anchor);
+        auto peer_anchor = src_anchor->GetPeerOutAnchor();
+        GE_ASSERT_NOTNULL(peer_anchor);
+        auto peer_node = peer_anchor->GetOwnerNode();
+        GE_ASSERT_NOTNULL(peer_node);
+        const auto &op_desc = GraphUtils::CopyOpDesc(peer_node->GetOpDesc(), nullptr);
+        GE_ASSERT_NOTNULL(op_desc);
+        op_desc->SetName(peer_node->GetName());
+        auto mm_peer_node = sub_graph->AddNode(op_desc);
+        GE_ASSERT_NOTNULL(mm_peer_node);
+        const auto &peer_node_out_anchor = mm_peer_node->GetOutDataAnchor(peer_anchor->GetIdx());
+        GE_ASSERT_NOTNULL(peer_node_out_anchor);
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(peer_node_out_anchor, mm_node->GetInDataAnchor(i)));
+      }
+
+      const auto &src_out_anchor = node->GetOutDataAnchor(0);
+      GE_ASSERT_NOTNULL(src_out_anchor);
+      auto peer_anchor = src_out_anchor->GetPeerAnchors().at(0);
+      GE_ASSERT_NOTNULL(peer_anchor);
+      auto mm_ori_next_node = peer_anchor->GetOwnerNode();
+
+      const auto &next_op_desc = GraphUtils::CopyOpDesc(mm_ori_next_node->GetOpDesc(), nullptr);
+      GE_ASSERT_NOTNULL(next_op_desc);
+      next_op_desc->SetName(mm_ori_next_node->GetName());
+      auto new_next_node = sub_graph->AddNode(next_op_desc);
+      GE_ASSERT_NOTNULL(new_next_node);
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0),
+                                                  new_next_node->GetInDataAnchor(peer_anchor->GetIdx())));
+      break;
+    }
+  }
+
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  GE_ASSERT_TRUE(op_desc->SetExtAttr("matmul_subgraph", sub_graph));
+  GELOGD("Skip lifting cube node %s", node->GetName().c_str());
+  return true;
+}
+
 bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
+  if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
+    return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs);
+  }
   auto origin_nodes = fuse_attrs->GetOriginNodes();
   vector<const Node*> compute_ops = GetComputeOps(origin_nodes);
   if (compute_ops.size() >= min_compute_nodes) {

@@ -177,6 +177,7 @@ target_link_libraries(aihac_codegen PUBLIC
     $<BUILD_INTERFACE:ge_log_utils>
     $<BUILD_INTERFACE:ascendc_api_extend>
     $<BUILD_INTERFACE:ascendc_api_regbase_extend>
+    $<BUILD_INTERFACE:ascendc_api_cube_extend>
     error_manager
     c_sec
     slog

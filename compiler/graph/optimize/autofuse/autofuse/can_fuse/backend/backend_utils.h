@@ -33,6 +33,15 @@ const std::string kAscBackendNoKernelType = "AscBackendNoKernelOp";
 const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "Concat";
 const std::string kGatherType = "Gather";
+const std::string kReluType = "Relu";
+const std::string kMatMul = "MatMul";
+const std::string kMatMulBias = "MatMulBias";
+const std::string kMatMulOffset = "MatMulOffset";
+const std::string kMatMulOffsetBias = "MatMulOffsetBias";
+const std::string kBatchMatMul = "BatchMatMul";
+const std::string kBatchMatMulBias = "BatchMatMulBias";
+const std::string kBatchMatMulOffset = "BatchMatMulOffset";
+const std::string kBatchMatMulOffsetBias = "BatchMatMulOffsetBias";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
 
@@ -758,6 +767,16 @@ class BackendUtils {
 
   // Dump当前图及子图
   static Status DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs, const std::string &path);
+
+  static bool IsCubeNodeType(const NodePtr &node);
+
+  static bool IsCubeAscNode(const NodePtr &asc_node);
+
+  // 获取AscBackend节点对应Ascgraph中除data, load, store, output节点之外的节点数
+  static size_t GetComputeNodeNumInAscgraph(const NodePtr &node);
+
+  // 当pointwise节点有多个输入的时候判断这些输入是否都来自于同一个节点
+  static bool IsAllInputFromSameNode(const NodePtr &node);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,

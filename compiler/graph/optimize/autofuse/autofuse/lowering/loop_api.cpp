@@ -244,7 +244,7 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
   }
   const bool is_keep_dim = reduced_dims.size() == src_dims.size();
   const bool all_one = std::all_of(reduced_axis.begin(), reduced_axis.end(), [src_dims](const size_t &dim) {
-    return src_dims[dim] == Symbol(1);
+    return (SymbolicUtils::StaticCheckEq(src_dims[dim], Symbol(1)) == TriBool::kTrue);
   });
   // reduce的所有轴都为1，可由squeeze进行减轴
   if (all_one) {
@@ -378,6 +378,52 @@ LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
   return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
 }
 
+KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                      const MatMulAttr &matmul_attr) {
+  if ((inputs.size() <= 1U) || (inputs.size() > 4U)) {
+    GELOGI("Drop lower result of %s as it has err inputs num=%zu", BufferName(dst).c_str(), inputs.size());
+    return StoreExtern(dst);
+  }
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  std::vector<LoopOpPtr> input_buffers;
+  std::vector<std::vector<Expression>> input_dims;
+  input_dims.resize(inputs.size());
+  size_t max_dim = 0U;
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+      return StoreExtern(dst);
+    }
+    if (input_dims[i].size() > max_dim) {
+      max_dim = input_dims[i].size();
+    }
+  }
+
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (input_dims[i].size() < max_dim) {
+      size_t diff = max_dim - input_dims[i].size();
+      for (size_t j = 0U; j < diff; j++) {
+        input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
+      }
+    }
+  }
+
+  auto loop_var = LoopVar(std::make_shared<StoreMatMulOp>(dst.get(), input_buffers, matmul_attr, dims, input_dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
 LoopVar Squeeze(const LoopVar &op, int64_t dim) {
   GE_WARN_ASSERT(op.IsValid());
   return LoopVar(std::make_shared<SqueezeOp>(op.Op(), dim));
@@ -486,7 +532,7 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
   }
   if (!output_dims.empty()) {
     auto index = output_dims.size() - 1;
-    if (output_dims[index] == Symbol(1)) {
+    if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
       not_lowering_reason = "output end dim is 1, not lowering";
       return LoopVar(nullptr);
     }

@@ -28,8 +28,6 @@ class NddmaTemplate : public BaseTemplate {
       ge::AscGraph &new_case);
   bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                          const ge::AscGraph &new_case) override;
-  Status GenSliceNddmaNode(const ge::AscNodePtr &node_load);
-
   NddmaTemplate(const NddmaTemplate &) = delete;
   NddmaTemplate &operator=(const NddmaTemplate &) = delete;
   NddmaTemplate(NddmaTemplate &&) = delete;

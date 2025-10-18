@@ -124,6 +124,14 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
   };
 
+  if (cube_template_ != optimize::CubeTemplateType::kDefault) {
+    for (const auto &y_id : axes_group_.y_group) {
+      TilingCase tiling_case;
+      set_tiling_id(tiling_case.ub_tiling_id_y, y_id);
+      tiling_cases.push_back(tiling_case);
+    }
+    return;
+  }
   auto append_reduce_case = [&tiling_cases](const TilingCase &base_case, auto reduce_id) {
     auto reduce_case = base_case;
     reduce_case.block_tiling_id = 1;

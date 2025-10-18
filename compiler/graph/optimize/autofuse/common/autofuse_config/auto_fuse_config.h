@@ -108,6 +108,7 @@ class AttStrategyConfig : AutoFuseConfigBase {
   ~AttStrategyConfig() override = default;
   Status SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs);
   Status Init() override;
+  Status Reset();
   std::string tiling_algorithm{};  // ATT tiling选择算法(范围：AxesReorder|HighPerf|Golden)
   int64_t max_iter_num{1000};       // tiling求解最大迭代次数(过低可能会导致求不出解，过高可能求解时间过长，范围：1-2000)
   int64_t solution_accuracy_level{1L};  // 求解的精度，级别越高表示求解精度越高(Kernel性能越好)，当前范围仅有0-1，默认为1
@@ -131,6 +132,9 @@ class AttStrategyConfig : AutoFuseConfigBase {
   bool set_force_tiling_case{false};
   bool set_force_schedule_result{false};
   bool set_force_template_op_name{false};
+
+ private:
+  bool initialized_ = false;
 };
 
 class PgoStrategyConfig : AutoFuseConfigBase {

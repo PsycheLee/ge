@@ -23,6 +23,7 @@ namespace att
 class AutoFuseConfigTest: public testing::Test {
  public:
   void SetUp() override {
+    att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
   }
   void TearDown() override {
   }

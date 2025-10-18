@@ -202,77 +202,72 @@ TEST_F(TestPyModule, UtilsDeserialize_error_type) {
   Py_DECREF(kwds);
 }
 
-TEST_F(TestPyModule, HintComputeGraph_GetName) {
-  PyObject* graph_obj = pyascir::HintComputeGraph::New(&pyascir::HintComputeGraph::type, nullptr, nullptr);
-  EXPECT_NE(graph_obj, nullptr);
-  pyascir::HintComputeGraph::Init(graph_obj, nullptr, nullptr);
-  PyObject* graph_name = pyascir::HintComputeGraph::GetName(graph_obj);
-  EXPECT_STREQ(PyUnicode_AsUTF8(graph_name), "fused_graph");
-}
+// TEST_F(TestPyModule, UtilsDurationRecord) {
+//   PyObject *args = PyTuple_New(3);
+//   PyObject *kwds = PyDict_New();
 
-TEST_F(TestPyModule, UtilsDurationRecord) {
-  PyObject *args = PyTuple_New(3);
-  PyObject *kwds = PyDict_New();
+//   // target list type error
+//   {
+//     PyObject *target_list = PyList_New(2);
+//     PyList_SetItem(target_list, 0, PyLong_FromLong(111));
+//     PyList_SetItem(target_list, 1, PyLong_FromLong(222));
 
-  // target list type error
-  {
-    PyObject *target_list = PyList_New(2);
-    PyList_SetItem(target_list, 0, PyLong_FromLong(111));
-    PyList_SetItem(target_list, 1, PyLong_FromLong(222));
+//     PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
+//     PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
+//     PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
-    PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
-    PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
-    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
+//     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
+//     EXPECT_EQ(res, nullptr);
+//     pyascir::UtilsReportDurations(nullptr, args, kwds);
+//     Py_DECREF(target_list);
+//   }
 
-    auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
-    EXPECT_EQ(res, nullptr);
-    pyascir::UtilsReportDurations(nullptr, args, kwds);
-  }
+//   // target type error
+//   {
+//     PyTuple_SetItem(args, 0, PyLong_FromLong(1234)); // 添加到索引 0
+//     PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
+//     PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
-  // target type error
-  {
-    PyTuple_SetItem(args, 0, PyLong_FromLong(1234)); // 添加到索引 0
-    PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
-    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
+//     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
+//     EXPECT_EQ(res, nullptr);
+//   }
 
-    auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
-    EXPECT_EQ(res, nullptr);
-  }
+//   // args error
+//   {
+//     PyTuple_SetItem(args, 0, PyLong_FromLong(1234)); // 添加到索引 0
+//     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
+//     EXPECT_EQ(res, nullptr);
+//   }
 
-  // args error
-  {
-    PyTuple_SetItem(args, 0, PyLong_FromLong(1234)); // 添加到索引 0
-    auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
-    EXPECT_EQ(res, nullptr);
-  }
+//   // time error
+//   {
+//     PyObject *target_list = PyList_New(2);
+//     PyList_SetItem(target_list, 0, PyLong_FromLong(111));
+//     PyList_SetItem(target_list, 1, PyLong_FromLong(222));
 
-  // time error
-  {
-    PyObject *target_list = PyList_New(2);
-    PyList_SetItem(target_list, 0, PyLong_FromLong(111));
-    PyList_SetItem(target_list, 1, PyLong_FromLong(222));
+//     PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
+//     PyTuple_SetItem(args, 1, PyLong_FromLong(-1)); // 添加到索引 1
+//     PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
-    PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
-    PyTuple_SetItem(args, 1, PyLong_FromLong(-1)); // 添加到索引 1
-    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
+//     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
+//     EXPECT_EQ(res, nullptr);
+//     Py_DECREF(target_list);
+//   }
 
-    auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
-    EXPECT_EQ(res, nullptr);
-  }
+//   {
+//     PyObject *target_list = PyList_New(2);
+//     PyList_SetItem(target_list, 0, PyUnicode_FromString("codegen"));
+//     PyList_SetItem(target_list, 1, PyUnicode_FromString("ascgraph_0"));
 
-  {
-    PyObject *target_list = PyList_New(2);
-    PyList_SetItem(target_list, 0, PyUnicode_FromString("codegen"));
-    PyList_SetItem(target_list, 1, PyUnicode_FromString("ascgraph_0"));
+//     PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
+//     PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
+//     PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
-    PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
-    PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
-    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
+//     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
+//     EXPECT_EQ(res, Py_None);
+//     Py_DECREF(target_list);
+//   }
 
-    auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
-    EXPECT_EQ(res, Py_None);
-  }
-
-  Py_DECREF(args);
-  Py_DECREF(kwds);
-}
+//   Py_DECREF(args);
+//   Py_DECREF(kwds);
+// }

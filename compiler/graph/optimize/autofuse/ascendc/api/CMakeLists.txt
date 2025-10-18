@@ -36,7 +36,8 @@ set(ascendc_api_extend_src
 set(generated_files)
 
 foreach(header ${ascendc_api_extend_src})
-    string(REGEX REPLACE "\\.h$" "_str.h" str_header ${header})
+    get_filename_component(name_part ${header} NAME_WLE)
+    set(str_header "${name_part}_str.h")
     add_custom_command(
         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${str_header}
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}

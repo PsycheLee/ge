@@ -15,6 +15,7 @@
 #include "graph/anchor.h"
 #include "graph/node.h"
 #include "loop_common.h"
+#include "cube.h"
 
 namespace ge {
 namespace loop {
@@ -42,6 +43,9 @@ class OpOverrides {
   virtual CseVar ToDtypeBitcast(const CseVar &x, ge::DataType dst_type, ge::DataType src_type) = 0;
   virtual CseVar LeakyRelu(const CseVar &x, float32_t negative_slope) = 0;
   virtual CseVar Axpy(const CseVar &x1, const CseVar &x2, float32_t alpha) = 0;
+  virtual CseVar StoreMatMul(const std::string &buffer, const std::vector<CseVar> &inputs,
+                             const TensorLoopDesc &loop_desc, const MatMulAttr &matmul_attr,
+                             const std::vector<DataType> &explicit_output_dtypes) = 0;
 
   virtual CseVar Abs(const CseVar &x) = 0;
   virtual CseVar Acos(const CseVar &x) = 0;

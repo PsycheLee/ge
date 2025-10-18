@@ -58,6 +58,8 @@ struct KernelBoxMeta {
         type = FuseType::kSplit;
       }else if (var.Op()->Type() == "ops.StoreStridedSlice") {
         type = FuseType::kSliceSplit;
+      } else if (var.Op()->Type() == "ops.StoreMatMul") {
+        type = FuseType::kCube;
       } else {
         type = FuseType::kPointwise;
         LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
@@ -206,6 +208,10 @@ class KernelBox {
 
   bool IsPointwise() const {
     return meta_ != nullptr && meta_->type == FuseType::kPointwise;
+  }
+
+  bool IsCube() const {
+    return (meta_ != nullptr) && (meta_->type == FuseType::kCube);
   }
 
   bool IsSupport() const {
