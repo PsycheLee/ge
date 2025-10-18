@@ -569,7 +569,9 @@ class TestGenModelInfo : public ::testing::Test {
   static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override {}
+  void SetUp() override {
+    att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
+  }
   void TearDown() override {
     ApiTilingMgr::Instance().Reset();
   }
@@ -1033,7 +1035,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
 
 TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
 {
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=0_R;--force_schedule_result=0", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--force_tiling_case=0_R;--force_schedule_result=0", 1);
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);

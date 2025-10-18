@@ -111,6 +111,9 @@ Status AttStrategyConfig::Init() {
                                              kExperimentalAutofusionAttTilingCase,     // 用于强制模板选择，不对外开放
                                              kExperimentalAutofusionAttForceOpName    // 用于强制模板选择，不对外开放
                                              });
+  if (initialized_) {
+    return ge::SUCCESS;
+  }
   auto env_configs = env_config_parser.Parse();
   if (env_configs.empty()) {
     GELOGI("No configs found, use default configs");
@@ -129,6 +132,12 @@ Status AttStrategyConfig::Init() {
          kExperimentalAutofusionAttProfiling, att_profiling.c_str(), kExperimentalAutofusionAttScheduleResult,
          force_schedule_result, kExperimentalAutofusionAttTilingCase, force_tiling_case.c_str(),
          kExperimentalAutofusionAttForceOpName, force_template_op_name.c_str());
+  initialized_ = true;
+  return ge::SUCCESS;
+}
+
+Status AttStrategyConfig::Reset() {
+  initialized_ = false;
   return ge::SUCCESS;
 }
 
