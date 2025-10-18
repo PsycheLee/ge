@@ -20,6 +20,7 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "loop_common.h"
 #include "loop_op_overrides.h"
 #include "ascir_ops.h"
@@ -196,8 +197,10 @@ class AscOverrides final : public OpOverrides {
 
   [[nodiscard]] bool IsScalarGraph() const {
     return asc_axis_.empty() ||
-           (!asc_axis_.empty() && std::all_of(asc_axis_repeats_.begin(), asc_axis_repeats_.end(),
-                                              [](const Expression &exp) -> bool { return exp == sym::kSymbolOne; }));
+           (!asc_axis_.empty() &&
+            std::all_of(asc_axis_repeats_.begin(), asc_axis_repeats_.end(), [](const Expression &exp) -> bool {
+              return (SymbolicUtils::StaticCheckEq(exp, sym::kSymbolOne) == TriBool::kTrue);
+            }));
   }
 
   [[nodiscard]] std::vector<const ge::OutDataAnchor *> GetInputs() const override {

@@ -244,7 +244,7 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
   }
   const bool is_keep_dim = reduced_dims.size() == src_dims.size();
   const bool all_one = std::all_of(reduced_axis.begin(), reduced_axis.end(), [src_dims](const size_t &dim) {
-    return src_dims[dim] == Symbol(1);
+    return (SymbolicUtils::StaticCheckEq(src_dims[dim], Symbol(1)) == TriBool::kTrue);
   });
   // reduce的所有轴都为1，可由squeeze进行减轴
   if (all_one) {
@@ -532,7 +532,7 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
   }
   if (!output_dims.empty()) {
     auto index = output_dims.size() - 1;
-    if (output_dims[index] == Symbol(1)) {
+    if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
       not_lowering_reason = "output end dim is 1, not lowering";
       return LoopVar(nullptr);
     }

@@ -208,7 +208,7 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
 
   std::vector<Expression> axis_repeats = loop_axis.repeats;
   for (size_t i = 0U; i < axis_strides.size(); ++i) {
-    if (axis_strides[i] == Symbol(0)) {
+    if (SymbolicUtils::StaticCheckEq(axis_strides[i], Symbol(0)) == TriBool::kTrue) {
       axis_repeats[i] = Symbol(1);
     }
   }

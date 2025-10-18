@@ -170,7 +170,8 @@ bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &mu
                    multiples.size());
     if (multiples[m_index] != 1) {
       concat_dims.emplace_front(i);
-      can_lowering_to_brc = can_lowering_to_brc && (in_dims[i] == Symbol(1));
+      can_lowering_to_brc =
+          can_lowering_to_brc && (SymbolicUtils::StaticCheckEq(in_dims[i], Symbol(1)) == TriBool::kTrue);
     }
     if (can_lowering_to_brc) {
       brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::NORMAL
@@ -604,7 +605,7 @@ bool CheckEndDimHasOne(const NodePtr &node) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, output_dims));
     if (!output_dims.empty()) {
       auto index = output_dims.size() - 1;
-      if (output_dims[index] == Symbol(1)) {
+      if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
         GELOGI("output end dim has 1, not lowering.");
         return true;
       }
@@ -887,7 +888,7 @@ graphStatus TryLowerBatchMatMulToVector(const NodePtr &node, const MatMulAttr &m
   // [BS, 1, K] -> [BS, M, K]
   y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
   const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
-  if (k_size == Symbol(1)) {
+  if (SymbolicUtils::StaticCheckEq(k_size, Symbol(1)) == TriBool::kTrue) {
     loop::Store(node->GetOutDataAnchor(0), z);
     return GRAPH_SUCCESS;
   }
@@ -938,7 +939,7 @@ graphStatus TryLowerMatMulToVector(const NodePtr &node, const MatMulAttr &matmul
   // [1, K] -> [M, K]
   y = loop::Broadcast(y, {Symbol(1), k_size}, {m_size, k_size});
   const auto z = loop::Mul(x, y);  // [M, K] * [M, K] -> [M, K]
-  if (k_size == Symbol(1)) {
+  if (SymbolicUtils::StaticCheckEq(k_size, Symbol(1)) == TriBool::kTrue) {
     loop::Store(node->GetOutDataAnchor(0), z);
     return GRAPH_SUCCESS;
   }
@@ -1530,42 +1531,39 @@ REGISTER_LOWERING(LeakyRelu) {
 
 REGISTER_LOWERING(LeakyReluGrad) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  auto gradients = loop::Load(node->GetInDataAnchor(0));
-  auto features = loop::Load(node->GetInDataAnchor(1));
+
+  loop::Index broadcasted_var;
+  std::vector<loop::Index> indices_var;
+  vector<InDataAnchorPtr> indata_anchors_var;
+  GE_WARN_ASSERT(node->GetAllInDataAnchorsSize() == 2U,
+               "Skip lowering node %s, as: Input size is not 2.", node->GetNamePtr());
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors_var.emplace_back(in_anchor);
+  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+  auto gradients = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices_var[0], broadcasted_var);
+  auto features = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices_var[1], broadcasted_var);;
 
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
-  GE_ASSERT_NOTNULL(src->GetOwnerNode());
-  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  GE_WARN_ASSERT(src != nullptr,
+                 "Skip lowering node %s, as: Input anchor is nullptr.", node->GetNamePtr());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
+  GE_WARN_ASSERT(desc != nullptr,
+                 "Skip lowering node %s, as: Input opdesc is nullptr.", node->GetNamePtr());
   auto dtype = desc->GetDataType();
-  vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
-
-  float32_t negative_slope = 0.0;
+  auto zero = ScalarBroadcast2Size("0.0", dtype, broadcasted_var.size());
+  float32_t negative_slope = 0.0f;
   GE_ASSERT_TRUE(ge::AttrUtils::GetFloat(node->GetOpDesc(), "negative_slope", negative_slope));
-
   std::ostringstream oss;
-  oss.precision(7);                     // 设置小数点后位数
-  oss << std::fixed << negative_slope;  // 固定小数格式
-  std::string slope_str = oss.str();
+  oss.precision(7);
+  oss << std::fixed << negative_slope;
+  std::string slop_str = oss.str();
+  auto negative_slop_var = ScalarBroadcast2Size(slop_str, dtype, broadcasted_var.size());
 
-  loop::LoopVar scalar_slopevar = loop::Scalar(slope_str, dtype);
-  loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto scalar_broslope = loop::Broadcast(scalar_slopevar, status);
-
-  auto mask_pos = loop::Gt(features, scalar_zerovar);
-  auto mask_neg = loop::Le(features, scalar_zerovar);
-  auto mask_pos_float = loop::Cast(mask_pos, dtype);
-  auto mask_neg_float = loop::Cast(mask_neg, dtype);
-  auto grad_pos = loop::Mul(gradients, mask_pos_float);
-  auto grad_neg = loop::Mul(loop::Mul(gradients, mask_neg_float), scalar_broslope);
-  auto result = loop::Add(grad_pos, grad_neg);
-  loop::Store(node->GetOutDataAnchor(0), result);
+  auto mul_zero = loop::Mul(gradients, negative_slop_var);
+  auto gt = loop::Gt(features, zero);
+  auto select = loop::Where(gt, gradients, mul_zero);
+  loop::Store(node->GetOutDataAnchor(0), select);
   return GRAPH_SUCCESS;
 }
 

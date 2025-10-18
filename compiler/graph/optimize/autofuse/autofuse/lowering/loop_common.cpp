@@ -15,6 +15,7 @@
 
 #include "graph/node.h"
 #include "graph/symbolizer/symbolic.h"
+#include "symbolizer/symbolic_utils.h"
 #include "loop_common.h"
 
 namespace ge {
@@ -114,7 +115,8 @@ std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims) {
     strides[i - 1] = strides[i] * dims[i];
   }
   for (size_t i = 0U; i < dims.size(); ++i) {
-    if (dims[i] == Symbol(1) || dims[i] == Symbol(0)) {
+    if (SymbolicUtils::StaticCheckEq(dims[i], Symbol(1)) == TriBool::kTrue ||
+        SymbolicUtils::StaticCheckEq(dims[i], Symbol(0)) == TriBool::kTrue) {
       strides[i] = Symbol(0);  // 保证dim size为0或1时，stride必定为0，简化stride判定规则，
     }
     strides[i] = strides[i].Simplify();

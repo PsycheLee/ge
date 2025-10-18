@@ -882,11 +882,11 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
 TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "6", "s1"});
+    data0.SetSymbolShape({"s0", "s1", "s2"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"s0", "3", "0"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
     auto leakyrelu = es::LeakyReluGrad(data0, data1,0.0);
-    leakyrelu.SetSymbolShape({"1", "2", "0"});
+    leakyrelu.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(leakyrelu, 0);
   }();
 
@@ -898,24 +898,17 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(leakyrelugrad->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Load(\"data0:0\")\n"
-            "tmp2 = ops.Load(\"data1:0\")\n"
-            "tmp3 = ops.Load(\"data1:0\")\n"
-            "tmp4 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-            "tmp5 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp6 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp7 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-            "tmp8 = ops.Gt(tmp3, tmp6)\n"
-            "tmp9 = ops.Le(tmp3, tmp6)\n"
-            "tmp10 = ops.Cast(tmp8, DT_FLOAT)\n"
-            "tmp11 = ops.Cast(tmp9, DT_FLOAT)\n"
-            "tmp12 = ops.Mul(tmp1, tmp10)\n"
-            "tmp13 = ops.Mul(tmp1, tmp11)\n"
-            "tmp14 = ops.Mul(tmp13, tmp7)\n"
-            "tmp15 = ops.Add(tmp12, tmp14)\n"
-            "tmp16 = ops.Store(\"LeakyReluGrad_0:0\", tmp15)\n");
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"data0:0\")\n"
+"tmp1 = ops.Load(\"data0:0\")\n"
+"tmp2 = ops.Load(\"data1:0\")\n"
+"tmp3 = ops.Scalar(\"DT_FLOAT(0.0)\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Mul(tmp1, tmp6)\n"
+"tmp8 = ops.Gt(tmp2, tmp4)\n"
+"tmp9 = ops.Where(tmp8, tmp1, tmp7)\n"
+"tmp10 = ops.Store(\"LeakyReluGrad_0:0\", tmp9)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringPackLastDim_Fuse) {
