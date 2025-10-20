@@ -8,6 +8,8 @@
  * ===================================================================================================================*/
 
 #include "concat_fusion_strategy.h"
+
+#include "backend/backend_spec.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
@@ -16,6 +18,9 @@
 #include "utils/not_fuse_reason_code.h"
 
 namespace ge {
+namespace {
+constexpr int32_t kConcatAlgTranspose = 0;
+}  // namespace
 using namespace autofuse;;
 bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // 1.concat不能后融合，只处理垂直融合
@@ -66,6 +71,18 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
         ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotFuseWithConcat));
     return false;
   }
+
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  const auto is_fuse_split_or_slice =
+      (backend_spec->concat_alg != kConcatAlgTranspose) && BackendUtils::IsVertical(node1, node2) &&
+      (attr1->HasFuseType(loop::FuseType::kSliceSplit) || attr1->HasFuseType(loop::FuseType::kSplit) ||
+       attr1->HasFuseType(loop::FuseType::kGather));
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(is_fuse_split_or_slice, false,
+                                 "node1 %s(%s) and node2 %s(%s) can not fuse, "
+                                 "the reason is [Concat can not vertical fuse with Split or Slice or Gather]",
+                                 node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+                                 node2->GetType().c_str());
 
   // 5.调度轴个数不同不能融合，不区分垂直融合还是水平融合
   ComputeGraphPtr graph1;
