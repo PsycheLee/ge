@@ -25,7 +25,7 @@
 #include "utils/inference_rule.h"
 #include "register/op_impl_space_registry.h"
 #include "register/op_impl_registry_base.h"
-#include "tests/depends/faker/kernel_run_context_faker.h"
+#include "graph_metadef/depends/faker/kernel_run_context_faker.h"
 
 using Json = nlohmann::json;
 using namespace gert;
@@ -293,7 +293,6 @@ class InferenceRuleUtest : public testing::Test {
   }
 };
 
-#if 0
 TEST_F(InferenceRuleUtest, BasicDimSymbol) {
   CtxMaker ctx_maker;
   ctx_maker.Input({"s0"}, {32}).Output({"s0"}).Build();
@@ -952,4 +951,3 @@ TEST_F(InferenceRuleUtest, JustForCoverage) {
 
   ASSERT_TRUE(ge::ShapeInferenceRule::GetInferenceRule(nullptr).empty());
 }
-#endif

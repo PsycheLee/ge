@@ -298,43 +298,19 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_ST)
         add_dependencies(select_targets graphtuner_executor st_parser)
-    elseif(ENABLE_GE_UT)
-        if(ENABLE_RT2_UT)
-            add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir
-                                            ut_libgraph
-                                            ut_libge_multiparts_utest
-                                            ut_libge_symbol_infer_utest
-                                            ut_libge_others_utest
-                                            ut_libge_distinct_load_utest
-                                            ut_libge_kernel_utest
-                                            ut_libge_label_maker_utest
-                                            ut_libge_common_utest
-                                            graphtuner_executor
-                                            ut_libge_helper_utest
-                                            ut_flow_graph
-                                            metadef_wrapper
-                                            llm_wrapper
-                                            llm_datadist_wrapper
-                                            ut_llm_engine_utest
-                                            ut_llm_datadist_utest
-                                            ut_fast_runtime2_test
-                                            ut_parser
-                                            ut_jit_execution
-                                            ut_eager_style_builder)
-        else()
-            add_dependencies(select_targets ut_libgraph ut_graph
-                                            ut_libge_multiparts_utest
-                                            ut_libge_symbol_infer_utest
-                                            ut_libge_others_utest
-                                            ut_libge_distinct_load_utest
-                                            ut_libge_kernel_utest
-                                            ut_libge_label_maker_utest
-                                            ut_libge_common_utest
-                                            ut_jit_execution
-                                            ut_eager_style_builder
-                                            graphtuner_executor
-                                            ut_sc_check)
-        endif()
+    elseif(ENABLE_GE_UT AND NOT ENABLE_RT2_UT)
+        add_dependencies(select_targets ut_libgraph
+                ut_libge_multiparts_utest
+                ut_libge_symbol_infer_utest
+                ut_libge_others_utest
+                ut_libge_distinct_load_utest
+                ut_libge_kernel_utest
+                ut_libge_label_maker_utest
+                ut_libge_common_utest
+                ut_jit_execution
+                ut_eager_style_builder
+                graphtuner_executor
+                ut_sc_check)
     elseif(ENABLE_RT2_UT)
         add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir ut_expression
                                         ut_libge_distinct_load_utest
@@ -352,7 +328,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         llm_datadist_wrapper
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_UT)
-        add_dependencies(select_targets ut_libgraph ut_parser)
+        add_dependencies(select_targets ut_libgraph ut_parser ut_graph)
     elseif(ENABLE_GE_DT)
         add_dependencies(select_targets ge_manual_test)
     elseif(ENABLE_GE_C_LLT)
