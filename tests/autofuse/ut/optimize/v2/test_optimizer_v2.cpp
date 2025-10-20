@@ -410,6 +410,75 @@ TEST_F(TestOptimizerV2, ContinuesBroadcastOptimization_3Brc) {
             compute_graph->FindNode("load0")->GetOutDataAnchor(0));
 }
 
+
+TEST_F(TestOptimizerV2, GatherReduceFuse) {
+  ge::AscGraph graph("gather_reduce");
+
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  const Expression s2 = graph.CreateSizeVar("s2");
+  const Expression s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *data0.y.axis = {z0.id, z1.id, z2.id};
+  *data0.y.repeats = {s0, s1, s2};
+  *data0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data1.ir_attr.SetIndex(1);
+  data1.attr.sched.axis = {z3.id};
+  *data1.y.axis = {z3.id};
+  *data1.y.repeats = {s3};
+  *data1.y.strides = {One};
+
+  ge::ascir_op::Gather gather("gather");
+  gather.attr.api.compute_type = ComputeType::kComputeGather;
+  gather.x1 = data0.y;
+  gather.x2 = data1.y;
+  gather.ir_attr.SetAxis(2);
+  gather.attr.sched.axis = {z0.id, z1.id, z3.id};
+  gather.y.dtype = ge::DT_FLOAT;
+  *gather.y.axis = {z0.id, z1.id, z3.id};
+  *gather.y.repeats = {s0, s1, s3};
+  *gather.y.strides = {s1 * s3, s3, One};
+
+  ge::ascir_op::Sum sum("sum");
+  sum.attr.api.compute_type = ComputeType::kComputeReduce;
+  sum.x = gather.y;
+  sum.attr.sched.axis = {z0.id, z1.id, z3.id};
+  sum.y.dtype = ge::DT_FLOAT16;
+  *sum.y.axis = {z0.id, z1.id, z3.id};
+  *sum.y.repeats = {s0, s1, One};
+  *sum.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.x = sum.y;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  Status res = optimize::autoschedule::PassRunnerHandler().RunPasses(graph);
+  EXPECT_EQ(res, ge::SUCCESS);
+
+  auto gather_node = graph.FindNode("gather");
+  EXPECT_EQ(gather_node->attr.api.compute_type, ComputeType::kComputeLoad);
+}
+
 /**
  *       load0
  *         |

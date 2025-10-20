@@ -16,6 +16,7 @@ namespace optimize {
 
 struct GatherSpec {
   bool enable_non_tail_gather;
+  bool enable_reduce_gather_fusion;
 };
 
 enum class TransposeMode : uint32_t {
