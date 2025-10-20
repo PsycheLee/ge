@@ -1186,8 +1186,6 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
     GELOGE(ret, "[Set][OptInfo] Set optional information failed.");
     return ret;
   }
-  auto &graph_preparer = GetCompilerStages(graph_id).preparer;
-  flow_model_builder_.Initialize(&graph_preparer);
   if (ExecutionRuntime::IsHeterogeneous()) {
     GE_TRACE_START(BuildModel);
     GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),

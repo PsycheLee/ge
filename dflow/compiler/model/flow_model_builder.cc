@@ -31,6 +31,12 @@
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
 
+// need ge add interface
+#include "inc/pass_manager.h"
+#include "graph/passes/standard_optimize/save_pass.h"
+#include "graph/passes/feature/net_output_pass.h"
+#include "graph/passes/control_flow_and_stream/data_pass.h"
+
 namespace {
 constexpr int64_t kHighestPriority = 0;
 constexpr int64_t kLowestPriority = 2;
@@ -51,10 +57,6 @@ std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
 }  // namespace
 
 namespace ge {
-void FlowModelBuilder::Initialize(GraphPrepare *graph_prepare) {
-  graph_prepare_ = graph_prepare;
-}
-
 Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                                             const ComputeGraphPtr &added_graph) const{
   GE_CHECK_NOTNULL(cached_graph);
@@ -72,6 +74,8 @@ Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraph
       return FAILED;
     }
   }
+  GE_CHK_STATUS_RET(ModifyDataIndex(added_graph), "[ModifyDataIndex] failed, graph_name = %s",
+                    added_graph->GetName().c_str());
   GE_CHK_BOOL_RET_STATUS(cached_graph->GetOutputNodes().size() == added_graph->GetOutputNodes().size(), FAILED,
       "Cache output num[%zu] is not equal to add output num[%zu].", cached_graph->GetOutputNodes().size(),
       added_graph->GetOutputNodes().size());
@@ -356,23 +360,10 @@ Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::ve
 }
 
 Status FlowModelBuilder::BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
-                                    const map<std::string, std::string> &options, bool is_need_add_graph,
+                                    const map<std::string, std::string> &options, bool is_sub_graph,
                                     const FlowModelPtr &flow_model) {
-  if (is_need_add_graph) {
-    // dflow subgraph use temp graph prepare to Normalize graph
-    GE_CHK_STATUS_RET(GraphPrepare().NormalizeGraph(graph, options, input_tensors),
-                      "[Normalize] failed, graph_name = %s", graph->GetName().c_str());
-  } else {
-    // Normalize graph
-    GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(graph, options, input_tensors),
-                      "[Normalize] failed, graph_name = %s", graph->GetName().c_str());
-  }
-  // Infer shape
-  GE_CHK_STATUS_RET(InferShapeUtils::InferShapeBeforePartition(graph),
-                    "Failed to InferShapeBeforePartition, graph[%s].", graph->GetName().c_str());
-
-  GELOGD("Graph[%s] was NOT partitioned according to engines.", graph->GetName().c_str());
-  GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_need_add_graph, flow_model),
+  GE_CHK_STATUS_RET(ProcessNetOutput(graph), "Failed to process net out put");
+  GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_sub_graph, flow_model),
                     "Failed to build graph, graph[%s].", graph->GetName().c_str());
   GE_CHK_STATUS_RET(FlowModelHelper::EnsureWithModelRelation(flow_model),
                     "Graph[%s] ensure with model relation failed.", graph->GetName().c_str());
@@ -656,8 +647,10 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                     "Update data flow graph[%s]'s deploy info failed.", data_flow_graph.GetName().c_str());
 
   // Normalize graph
-  GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, {}),
-                    "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(ModifyDataIndex(root_graph), "[ModifyDataIndex] failed, graph_name = %s",
+                    root_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(ProcessNetOutput(root_graph), "[ProcessNetOutput] failed, graph_name = %s",
+                    root_graph->GetName().c_str());
 
   std::unique_ptr<ModelRelation> model_relation;
   GE_CHK_STATUS_RET(DataFlowGraphModelRelationBuilder().BuildFromDataFlowGraph(data_flow_graph, model_relation),
@@ -771,7 +764,7 @@ void FlowModelBuilder::Finalize() {
 Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
                                       const std::map<std::string, std::string> &options,
                                       const std::vector<GeTensor> &input_tensors,
-                                      bool is_need_add_graph,
+                                      bool is_sub_graph,
                                       const FlowModelPtr &flow_model) {
   std::string pne_id;
   GE_CHK_STATUS_RET(GetOrAssignDefaultEngine(compute_graph, pne_id), "assign default engine failed.");
@@ -783,7 +776,7 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
     UpdateThreadLocalOptions(pne_id);
   }
   PneModelBuilder model_builder(*process_node_engine, compute_graph, options);
-  model_builder.SetIsNeedAddGraph(is_need_add_graph);
+  model_builder.SetIsNeedResetGraphId(is_sub_graph);
   PneModelPtr pne_model = nullptr;
   GE_CHK_STATUS_RET_NOLOG(model_builder.BuildModel(input_tensors, pne_model));
   if (pne_model != nullptr) {
@@ -849,13 +842,52 @@ Status FlowModelBuilder::UpdateDeployInfo(const ComputeGraphPtr &graph, const Fl
   return SUCCESS;
 }
 
-Status InferShapeUtils::InferShapeBeforePartition(ComputeGraphPtr &root_graph) {
-  GE_CHK_STATUS_RET(GraphUtilsEx::InferOriginFormat(root_graph), "Failed to invoke InferOriginFormat");
-  GraphRebuildStateCtrl graph_rebuild_state_ctrl;
-  ResourceContextMgr resource_context_mgr;
-  GE_CHK_STATUS_RET(GraphPrepare::InferShapeForPreprocess(root_graph, &graph_rebuild_state_ctrl, &resource_context_mgr),
-                    "[InferShape] failed, graph_name = %s", root_graph->GetName().c_str());
-  GELOGD("[InferShape] succeeded, graph_name = %s", root_graph->GetName().c_str());
+Status FlowModelBuilder::ProcessNetOutput(ComputeGraphPtr &compute_graph) {
+  PassManager graph_passes;
+  GE_CHK_STATUS_RET(graph_passes.AddPass("ProcessNetOutput::SavePass", new (std::nothrow) SavePass),
+                    "add SavePass failed");
+  GE_CHK_STATUS_RET(graph_passes.AddPass("ProcessNetOutput::NetOutputPass", new (std::nothrow) NetOutputPass),
+                    "add NetOutputPass failed");
+  GE_CHK_STATUS_RET(graph_passes.AddPass("ProcessNetOutput::DataPass", new (std::nothrow) DataPass),
+                    "add DataPass failed");  // Add NetOutput first.
+
+  auto ret = graph_passes.Run(compute_graph);
+  if ((ret != SUCCESS) && (ret != NOT_CHANGED)) {
+    GELOGE(ret, "[Run][GraphPasses] process net output pass failed, ret:%u.", ret);
+    return ret;
+  }
+  return SUCCESS;
+}
+
+Status FlowModelBuilder::ModifyDataIndex(const ComputeGraphPtr &compute_graph) {
+  std::vector<OpDescPtr> data_desc;
+  std::set<int64_t> indexes;
+  GE_CHECK_NOTNULL(compute_graph);
+  for (auto &input_node : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(input_node);
+    auto op_desc = input_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
+      int64_t index = std::numeric_limits<int64_t>::max();
+      (void)AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, index);
+      (void)indexes.insert(index);
+      data_desc.emplace_back(op_desc);
+    }
+  }
+  if (!indexes.empty()) {
+    auto first_iter = indexes.begin();
+    auto end_iter = indexes.end();
+    --end_iter;
+    auto data_num = static_cast<int64_t>(data_desc.size());
+    // The valid index starts with 0 and increases by 1, and num is equal to data_node.
+    if (indexes.size() != data_desc.size() || *first_iter != 0 || *end_iter != data_num - 1) {
+      GELOGI("Graph[%s] input data index is invalid, set data index by topo order.", compute_graph->GetName().c_str());
+      int64_t index = 0;
+      for (auto &op : data_desc) {
+        (void)AttrUtils::SetInt(op, ATTR_NAME_INDEX, index++);
+      }
+    }
+  }
   return SUCCESS;
 }
 }  // namespace ge

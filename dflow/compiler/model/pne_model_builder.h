@@ -23,10 +23,10 @@ class PneModelBuilder {
                   const std::map<std::string, std::string> &options);
   ~PneModelBuilder();
   Status BuildModel(const std::vector<GeTensor> &inputs, PneModelPtr &pne_model);
-  void SetIsNeedAddGraph(bool is_need_add_graph);
+  void SetIsNeedResetGraphId(bool is_need_reset_graph_id);
 
  private:
-  Status PreBuildModel();
+  Status AddGraph();
   Status OptimizeGraph(const std::vector<GeTensor> &inputs);
   Status BuildGraph(PneModelPtr &pne_model);
 
@@ -34,7 +34,7 @@ class PneModelBuilder {
 
   ProcessNodeEngine *engine_;
   ComputeGraphPtr pne_graph_;
-  bool is_need_add_graph_ = false;
+  bool is_need_reset_graph_id_ = false;
   const std::map<std::string, std::string> *options_;
   std::string engine_name_;
   std::vector<uint32_t> added_graph_ids_;

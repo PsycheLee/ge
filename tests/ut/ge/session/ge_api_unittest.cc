@@ -1382,7 +1382,6 @@ TEST_F(UtestGeApi, run_graph_with_stream_with_multi_batch) {
   ge_env.Install(FakeOp("GetShape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
   ge_env.Install(FakeOp(CONCAT).InfoStoreAndBuilder("AiCoreLib"));
   ge_env.Install(FakeOp(CONCATV2).InfoStoreAndBuilder("AiCoreLib"));
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
 
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session.CompileGraph(graph_id), SUCCESS);
@@ -1488,6 +1487,57 @@ TEST_F(UtestGeApi, feed_graph_without_run) {
   std::vector<Tensor> outputs;
   DataFlowInfo info;
   EXPECT_NE(session.FetchDataFlowGraph(graph_id, {0}, outputs, info, 0), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("RESOURCE_CONFIG_PATH");
+  MmpaStub::GetInstance().Reset();
+}
+
+TEST_F(UtestGeApi, Run_graph) {
+  gert::GertRuntimeStub rtstub;
+  rtstub.GetRtsRuntimeStub().Clear();
+  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa1>());
+  rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
+  rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
+  ge::ProcessNodeEngineRegisterar ps_engine_register __attribute__((unused)) (
+      "UDF", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
+  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
+  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
+  vector<Tensor> inputs;
+  ge::Tensor tensor1;
+  TensorDesc tensor_desc1(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor1.SetTensorDesc(tensor_desc1);
+  std::vector<uint8_t> data({1, 2, 3, 4});
+  tensor1.SetData(data);
+  inputs.emplace_back(tensor1);
+
+  ge::Tensor tensor2;
+  TensorDesc tensor_desc2(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor2.SetTensorDesc(tensor_desc2);
+  std::vector<uint8_t> data2({1, 2, 3, 4});
+  tensor2.SetData(data2);
+  inputs.emplace_back(tensor2);
+
+  std::map<std::string, std::string> options;
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  auto graph = BuildFlowGraph();
+
+  GraphId graph_id = 1;
+  EXPECT_EQ(session.AddGraph(graph_id, graph.ToGeGraph(), options), SUCCESS);
+  std::vector<Tensor> outputs;
+  // without deployer
+  EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
+
+  std::map<std::string, std::string> options_no_run;
+  options_no_run[ge::OPTION_GRAPH_RUN_MODE] = "0";
+  options_no_run["ge.runFlag"] = "0";
+  Session session_not_run(options_no_run);
+  EXPECT_EQ(session_not_run.AddGraph(graph_id, graph.ToGeGraph(), options), SUCCESS);
+  EXPECT_EQ(session_not_run.RunGraph(graph_id, inputs, outputs), SUCCESS);
+
   EXPECT_EQ(GEFinalize(), SUCCESS);
   unsetenv("RESOURCE_CONFIG_PATH");
   MmpaStub::GetInstance().Reset();

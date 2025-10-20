@@ -149,7 +149,6 @@ TEST_F(UtestFlowModelManager, TestLoadFlowModel) {
   ASSERT_EQ(model_manager.Unload(model_id), SUCCESS);
   ASSERT_EQ(model_manager.LoadFlowModel(model_id, flow_root_model), SUCCESS);
   ASSERT_NE(model_manager.GetHeterogeneousModelExecutor(model_id), nullptr);
-  ASSERT_EQ(model_manager.Start(model_id), SUCCESS);
 
   ASSERT_EQ(model_manager.Unload(model_id), SUCCESS);
   ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) == nullptr);

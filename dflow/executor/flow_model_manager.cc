@@ -22,13 +22,19 @@ Status FlowModelManager::DoLoadFlowModel(uint32_t model_id, const FlowModelPtr &
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   GE_CHECK_NOTNULL(execution_runtime);
   auto &model_deployer = execution_runtime->GetModelDeployer();
-  DeployResult deploy_result;
-  GE_CHK_STATUS_RET_NOLOG(model_deployer.DeployModel(flow_model, deploy_result));
+  DeployResult deploy_result{};
+  GE_CHK_STATUS_RET(model_deployer.DeployModel(flow_model, deploy_result), "deploy model failed, model_id:%u.",
+                    model_id);
   auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
+
+  ScopeGuard load_guard([this, executor, &deploy_result]() { StopAndUnloadModel(executor, deploy_result.model_id); });
+
   GE_CHECK_NOTNULL(executor);
   executor->SetModelId(model_id);
-  GE_CHK_STATUS_RET_NOLOG(executor->Initialize());
-
+  GE_CHK_STATUS_RET(executor->Initialize(), "executor init failed, model_id:%u.", model_id);
+  GE_CHK_STATUS_RET(executor->ModelRunStart(), "[Start][Model] failed, model_id:%u.", model_id);
+  load_guard.Dismiss();
+  flow_model->SetModelId(model_id);
   const std::lock_guard<std::mutex> lk(map_mutex_);
   (void)heterogeneous_model_map_.emplace(model_id, std::move(executor));
   return SUCCESS;
@@ -40,6 +46,7 @@ Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &f
 
   domi::GetContext().is_online_model = true;
   GE_CHK_STATUS_RET(DoLoadFlowModel(model_id, flow_model), "load flow model failed, model_id=%u.", model_id);
+  GELOGI("load flow model success, model_id:%u", model_id);
   return SUCCESS;
 }
 
@@ -65,12 +72,14 @@ bool FlowModelManager::IsLoadedByFlowModel(uint32_t model_id) {
   return heterogeneous_model_map_.find(model_id) != heterogeneous_model_map_.cend();
 }
 
-Status FlowModelManager::Start(uint32_t model_id) {
-  const auto &heterogeneous_model = GetHeterogeneousModelExecutor(model_id);
-  GE_ASSERT_NOTNULL(heterogeneous_model, "heterogeneous model %u is not loaded.", model_id);
-
-  GE_CHK_STATUS_RET_NOLOG(heterogeneous_model->ModelRunStart());
-  GELOGI("Start heterogeneous model %u success.", model_id);
+Status FlowModelManager::StopAndUnloadModel(const std::shared_ptr<HeterogeneousModelExecutor> &executor,
+                                            uint32_t deployed_model_id) const {
+  if (executor != nullptr) {
+    (void)executor->ModelRunStop();
+  }
+  auto *execution_runtime = ExecutionRuntime::GetInstance();
+  GE_ASSERT_NOTNULL(execution_runtime);
+  (void)execution_runtime->GetModelDeployer().Undeploy(deployed_model_id);
   return SUCCESS;
 }
 
@@ -80,18 +89,10 @@ Status FlowModelManager::Unload(uint32_t model_id) {
     GELOGW("heterogeneous model %u is not loaded, no need unload.", model_id);
     return SUCCESS;
   }
-  GE_CHK_STATUS_RET_NOLOG(executor->ModelRunStop());
-  auto *const execution_runtime = ExecutionRuntime::GetInstance();
-  GE_ASSERT_NOTNULL(execution_runtime);
+  GE_CHK_STATUS_RET(StopAndUnloadModel(executor, executor->GetDeployedModelId()), "Unload model executor failed.");
 
-  const auto deployed_model_id = executor->GetDeployedModelId();
-  {
-    // minimize lock time
-    const std::lock_guard<std::mutex> lk(map_mutex_);
-    (void)heterogeneous_model_map_.erase(model_id);
-  }
-
-  (void)execution_runtime->GetModelDeployer().Undeploy(deployed_model_id);
+  const std::lock_guard<std::mutex> lk(map_mutex_);
+  (void)heterogeneous_model_map_.erase(model_id);
   return SUCCESS;
 }
 

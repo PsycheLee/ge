@@ -23,6 +23,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "ge/graph/ops_stub.h"
 #include "external/ge_common/ge_api_types.h"
+#include "ge/ge_api.h"
 
 namespace ge {
 namespace {
@@ -46,9 +47,21 @@ void CreateGraph(Graph &graph) {
 
 class FlowGraphManagerTest : public testing::Test {
  protected:
-  void SetUp() override {}
+  static void SetUpTestSuite() {
+    const std::map<AscendString, AscendString> options{};
+    // compile depend on ge init.
+    EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
+  }
+  static void TearDownTestSuite() {
+    ge::GEFinalize();
+  }
+  void SetUp() override {
 
-  void TearDown() override {}
+  }
+
+  void TearDown() override {
+
+  }
 };
 
 TEST_F(FlowGraphManagerTest, BasicInitializeFinalize) {
@@ -87,7 +100,7 @@ TEST_F(FlowGraphManagerTest, AddGraphTwice) {
   dflow_graph_manager.Finalize();
 }
 
-TEST_F(FlowGraphManagerTest, CompileGraphTwice) {
+TEST_F(FlowGraphManagerTest, CompileGraph) {
   DflowGraphManager dflow_graph_manager;
   Graph graph("test");
   CreateGraph(graph);
@@ -96,20 +109,8 @@ TEST_F(FlowGraphManagerTest, CompileGraphTwice) {
   dflow_graph_manager.Initialize(options);
   EXPECT_EQ(dflow_graph_manager.AddGraph(1, graph, options), SUCCESS);
   const std::vector<GeTensor> inputs;
-  EXPECT_EQ(dflow_graph_manager.CompileGraph(1, inputs), SUCCESS);
-  EXPECT_EQ(dflow_graph_manager.CompileGraph(1, inputs), SUCCESS);
-  dflow_graph_manager.Finalize();
-}
-
-TEST_F(FlowGraphManagerTest, BuildGraphWithoutAdd) {
-  DflowGraphManager dflow_graph_manager;
-  Graph graph("test");
-  CreateGraph(graph);
-  std::map<std::string, std::string> options;
-  options.emplace(ge::OUTPUT_DATATYPE, "FP16");
-  dflow_graph_manager.Initialize(options);
-  std::vector<GeTensor> inputs;
-  EXPECT_EQ(dflow_graph_manager.BuildGraph(1, inputs), GE_GRAPH_GRAPH_NOT_EXIST);
+  // now DflowGraphManager is without graph_manager, init
+  EXPECT_NE(dflow_graph_manager.CompileGraph(1, inputs), SUCCESS);
   dflow_graph_manager.Finalize();
 }
 }

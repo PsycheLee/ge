@@ -34,10 +34,6 @@ class FlowModelManager {
   /// @author
   Status Unload(uint32_t model_id);
 
-  /// @ingroup domi_ome
-  /// @brief model start to run
-  Status Start(uint32_t model_id);
-
   std::shared_ptr<HeterogeneousModelExecutor> GetHeterogeneousModelExecutor(uint32_t model_id);
 
  private:
@@ -52,6 +48,8 @@ class FlowModelManager {
   void GenModelId(uint32_t &id);
 
   Status DoLoadFlowModel(uint32_t model_id, const FlowModelPtr &flow_model);
+  Status StopAndUnloadModel(const std::shared_ptr<HeterogeneousModelExecutor> &executor,
+                            uint32_t deployed_model_id) const;
 
   std::mutex map_mutex_;
   std::map<uint32_t, std::shared_ptr<HeterogeneousModelExecutor>> heterogeneous_model_map_;

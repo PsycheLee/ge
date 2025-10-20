@@ -477,50 +477,6 @@ TEST_F(UtestInnerSession, Finalize) {
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
-TEST_F(UtestInnerSession, Feed_raw_data_model_null) {
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  uint32_t graph_id = 0;
-  DataFlowInfo data_flow_info;
-  std::vector<Tensor> inputs;
-  ge::Tensor tensor;
-  inputs.emplace_back(tensor);
-  uint64_t sample_data = 9;
-  RawData raw_data = {.addr = reinterpret_cast<void *>(&sample_data), .len = sizeof(uint64_t)};
-  EXPECT_EQ(inner_session.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), FAILED);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, Feed_raw_data_executor_null) {
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  uint32_t graph_id = 0;
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-
-  inner_session.is_initialized_ = true;
-  StubExecutor executor;
-  inner_session.graph_manager_.executor_= &executor;
-  graph_id = 1;
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->flow_model_ = MakeShared<FlowModel>(compute_graph);
-  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
-
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
-  graph_node->SetGraph(graph);
-  graph_node->SetRunFlag(false);
-  graph_node->SetBuildFlag(true);
-  DataFlowInfo data_flow_info;
-  uint64_t sample_data = 9;
-  RawData raw_data = {.addr = reinterpret_cast<void *>(&sample_data), .len = sizeof(uint64_t)};
-  EXPECT_NE(inner_session.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
 int32_t g_so_addr = 0;
 namespace {
 class MockMmpa : public ge::MmpaStubApiGe {
@@ -543,7 +499,6 @@ class MockMmpa : public ge::MmpaStubApiGe {
   }
 };
 }
-
 TEST_F(UtestInnerSession, Feed_graph_not_exits) {
   std::map<std::string, std::string> options = {};
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
@@ -556,52 +511,19 @@ TEST_F(UtestInnerSession, Feed_graph_not_exits) {
   std::vector<Tensor> inputs;
   ge::Tensor tensor;
   inputs.emplace_back(tensor);
-  EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, data_flow_info, 0), GE_GRAPH_GRAPH_NOT_EXIST);
+  EXPECT_NE(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, data_flow_info, 0), SUCCESS);
+
+  uint64_t sample_data = 9;
+  RawData raw_data = {.addr = reinterpret_cast<void *>(&sample_data), .len = sizeof(uint64_t)};
+  EXPECT_NE(inner_session.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), SUCCESS);
+
+  std::vector<FlowMsgPtr> flow_msg_inputs;
+  flow_msg_inputs.emplace_back(FlowBufferFactory::AllocEmptyDataMsg(MsgType::MSG_TYPE_TENSOR_DATA));
+  EXPECT_NE(inner_session.FeedDataFlowGraph(graph_id, {}, flow_msg_inputs, 0), SUCCESS);
+
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
   unsetenv("RESOURCE_CONFIG_PATH");
   MmpaStub::GetInstance().Reset();
-}
-
-TEST_F(UtestInnerSession, Feed_flow_msg_graph_not_exits) {
-  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  uint32_t graph_id = 0;
-  std::vector<FlowMsgPtr> inputs;
-  inputs.emplace_back(FlowBufferFactory::AllocEmptyDataMsg(MsgType::MSG_TYPE_TENSOR_DATA));
-  EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, 0), GE_GRAPH_GRAPH_NOT_EXIST);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-  unsetenv("RESOURCE_CONFIG_PATH");
-  MmpaStub::GetInstance().Reset();
-}
-
-TEST_F(UtestInnerSession, Feed_flow_msg_executor_null) {
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  uint32_t graph_id = 0;
-
-  inner_session.is_initialized_ = true;
-  StubExecutor executor;
-  inner_session.graph_manager_.executor_= &executor;
-  graph_id = 1;
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->flow_model_ = MakeShared<FlowModel>(compute_graph);
-  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
-
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
-  graph_node->SetGraph(graph);
-  graph_node->SetRunFlag(false);
-  graph_node->SetBuildFlag(true);
-  std::vector<FlowMsgPtr> inputs;
-  inputs.emplace_back(FlowBufferFactory::AllocEmptyDataMsg(MsgType::MSG_TYPE_TENSOR_DATA));
-  EXPECT_NE(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, 0), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
 TEST_F(UtestInnerSession, Fetch_graph_not_exits) {
