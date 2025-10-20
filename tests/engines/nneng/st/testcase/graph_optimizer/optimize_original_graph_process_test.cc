@@ -40,6 +40,62 @@ class OptimizeOriginalGraphProcessTest : public testing::Test {
     Finalize();
   }
 
+  ge::ComputeGraphPtr CreateGraphForUserSemanticInfer() {
+    std::vector<int64_t> dim_nd = {8, 1, 4096};
+    std::vector<int64_t> dim_nz = {8, 32, 448, 16, 16};
+    std::vector<int64_t> dim_nz_ed = {8, 64, 448, 16, 64};
+    std::vector<int64_t> dim_nd_out = {384, 4096};
+    ge::GeShape shape_nd(dim_nd);
+    ge::GeShape shape_nz(dim_nz);
+    ge::GeShape shape_nz_ed(dim_nz_ed);
+    ge::GeShape shape_nd_out(dim_nd_out);
+
+    ge::GeTensorDesc tensor_desc_nd(shape_nd, ge::FORMAT_ND, ge::DT_INT32);
+    tensor_desc_nd.SetOriginShape(shape_nd);
+    tensor_desc_nd.SetOriginDataType(ge::DT_INT32);
+    tensor_desc_nd.SetOriginFormat(ge::FORMAT_ND);
+
+    ge::GeTensorDesc tensor_desc_nz(shape_nz, ge::FORMAT_FRACTAL_NZ, ge::DT_INT32);
+    tensor_desc_nd.SetOriginShape(shape_nz);
+    tensor_desc_nd.SetOriginDataType(ge::DT_INT32);
+    tensor_desc_nd.SetOriginFormat(ge::FORMAT_FRACTAL_NZ);
+
+    ge::GeTensorDesc tensor_desc_nz_ed(shape_nz_ed, ge::FORMAT_FRACTAL_NZ, ge::DT_INT4);
+    tensor_desc_nz_ed.SetOriginShape(shape_nz_ed);
+    tensor_desc_nz_ed.SetOriginDataType(ge::DT_INT4);
+    tensor_desc_nz_ed.SetOriginFormat(ge::FORMAT_FRACTAL_NZ);
+
+    ge::GeTensorDesc tensor_desc_nd_out(shape_nd_out, ge::FORMAT_ND, ge::DT_BF16);
+    tensor_desc_nd_out.SetOriginShape(shape_nd_out);
+    tensor_desc_nd_out.SetOriginDataType(ge::DT_BF16);
+    tensor_desc_nd_out.SetOriginFormat(ge::FORMAT_ND);
+
+    OpDescPtr data_op = std::make_shared<OpDesc>("data", "Data");
+    OpDescPtr bitcast_op = std::make_shared<OpDesc>("bitcast", "Bitcast");
+    OpDescPtr GMM_op = std::make_shared<OpDesc>("groupedmatmul", "GroupedMatmul");
+    OpDescPtr net_output_op = std::make_shared<OpDesc>("net_output", "NetOutput");
+
+    data_op->AddOutputDesc(tensor_desc_nz);
+    bitcast_op->AddInputDesc(tensor_desc_nz);
+    bitcast_op->AddOutputDesc(tensor_desc_nz_ed);
+    GMM_op->AddInputDesc("weight", tensor_desc_nd);
+    GMM_op->AddOutputDesc(tensor_desc_nd_out);
+    net_output_op->AddInputDesc(tensor_desc_nd_out);
+
+    AttrUtils::SetBool(data_op, "_enable_storage_format_spread", true);
+
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    NodePtr data_node = graph->AddNode(data_op);
+    NodePtr bitcast_node = graph->AddNode(bitcast_op);
+    NodePtr GMM_node = graph->AddNode(GMM_op);
+    NodePtr net_output_node = graph->AddNode(net_output_op);
+
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), bitcast_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(bitcast_node->GetOutDataAnchor(0), GMM_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(GMM_node->GetOutDataAnchor(0), net_output_node->GetInDataAnchor(0));
+    return graph;
+  }
+
   ge::ComputeGraphPtr CreateGraphWithType(const int32_t type = 0) {
     std::vector<int64_t> dim_nchw = {4, 20, 10, 10};
     std::vector<int64_t> dim_5hd = {4, 2, 10, 10, 16};
@@ -537,6 +593,19 @@ class OptimizeOriginalGraphProcessTest : public testing::Test {
     return graph;
   }
 };
+
+TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_user_semantic) {
+  FEGraphOptimizerPtr graph_optimizer_ptr = FusionManager::Instance(AI_CORE_NAME).graph_opt_;
+  ComputeGraphPtr graph = CreateGraphForUserSemanticInfer();
+  Status ret = graph_optimizer_ptr->OptimizeGraphInit(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeGraphPrepare(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+}
 
 TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_case1) {
   FEGraphOptimizerPtr graph_optimizer_ptr = FusionManager::Instance(AI_CORE_NAME).graph_opt_;
