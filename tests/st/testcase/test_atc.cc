@@ -23,6 +23,7 @@
 #include "init_ge.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
+#include "common/env_path.h"
 DECLARE_bool(help);
 DECLARE_int32(virtual_type);
 DECLARE_string(model);
@@ -633,6 +634,35 @@ TEST_F(AtcCommonSTest, pb_model_with_weight_invalid) {
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_EQ(ret, -1);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+}
+
+TEST_F(AtcCommonSTest, pb_model_generate_om_model_autofuse) {
+  mmSetEnv("ASCEND_OPP_PATH", (EnvPath().GetAscendInstallPath() + "/opp").c_str(), 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  ReInitGe();
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output="+om_path;
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3", // FrameworkType
+                  "--out_nodes=add_test_1:0",
+                  "--soc_version=Ascend910B2",
+                  "--output_type=FP32",
+                  "--input_shape=Placeholder_1:1,256,256,3",
+                  "--sparsity=1",
+                  "--allow_hf32=true",
+                  "--status_check=0"
+  };
+  DUMP_GRAPH_WHEN("PreRunBegin")
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("ASCEND_OPP_PATH");
 }
 
 TEST_F(AtcCommonSTest, pb_model_sparse_weight) {

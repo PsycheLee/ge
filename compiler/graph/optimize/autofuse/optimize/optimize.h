@@ -32,12 +32,21 @@ enum class ReduceTemplateType : int32_t {
   kRCore,          // R轴切多核模板
 };
 
+enum class CubeTemplateType : int32_t {
+  kDefault = -1,   // no cube
+  kFixpip,         // fixpip模板
+  kCommon,         // 兜底模板
+  kUBFuse,         // ub复用模板
+  kL2Fuse,         // L2复用模板
+};
+
 struct ScheduleTask {
   ::ascir::ImplGraph optimize_graph;
   std::vector<::ascir::ImplGraph> grouped_graphs;
   std::string score_func;
   std::map<size_t, std::vector<size_t>> groups_relations_in{};
   ReduceTemplateType reduce_type{ReduceTemplateType::kDefault};
+  CubeTemplateType cube_type{CubeTemplateType::kDefault};
 };
 
 class Optimizer {

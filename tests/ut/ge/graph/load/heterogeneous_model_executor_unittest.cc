@@ -122,47 +122,6 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     MockExchangeService exchange_service_;
   };
 
-  class HeterogeneousModelExecutorMock : public HeterogeneousModelExecutor {
-   public:
-    HeterogeneousModelExecutorMock(const FlowModelPtr &flow_model, const DeployResult &deploy_result, const uint32_t outputs_num = 1U)
-        : HeterogeneousModelExecutor(flow_model, deploy_result) {
-      outputs_num_ = outputs_num;
-    }
-
-    ~HeterogeneousModelExecutorMock() = default;
-
-    Status ExecuteGraphAsync(const uint32_t graph_id,
-                             const GeRootModelPtr &ge_root_model,
-                             const std::vector<Tensor> &input_tensor,
-                             const RunAsyncCallback &callback) const override{
-      (void) graph_id;
-      (void) ge_root_model;
-      (void) input_tensor;
-      std::vector<Tensor> model_outputs(outputs_num_);
-      callback(SUCCESS, model_outputs);
-      return SUCCESS;
-    }
-
-    Status ExecuteGraph(const uint32_t graph_id,
-                        const GeRootModelPtr &ge_root_model,
-                        const std::vector<GeTensor> &input_tensor,
-                        std::vector<GeTensor> &output_tensor) const override {
-      (void) graph_id;
-      (void) ge_root_model;
-      std::vector<GeTensor> ouput(outputs_num_);
-      if (!input_tensor.empty()) {
-        for (uint32_t i = 0; i < outputs_num_; i++) {
-          ouput[i].MutableTensorDesc().SetPlacement(input_tensor[0].GetTensorDesc().GetPlacement());
-        }
-      }
-      output_tensor = std::move(ouput);
-      return SUCCESS;
-    }
-
-   private:
-    uint32_t outputs_num_{0U};
-  };
-
   void SetUp() override {
     default_root_model_ = StubModels::BuildRootModel(StubModels::BuildGraphWithoutNeedForBindingQueues());
     default_executor_ = DefaultExecutor();
@@ -183,7 +142,6 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     deploy_result.control_input_queue_attrs = {{6, 0, 0}};
     deploy_result.input_model_name = default_root_model_->GetModelName();
     deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
-    deploy_result.deploy_with_flow = true;
     auto flow_model = std::make_shared<FlowModel>();
     flow_model->AddSubModel(default_root_model_);
     return unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
@@ -252,25 +210,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestInitializeSuccess) {
   ASSERT_EQ(default_executor_->output_tensor_desc_.size(), 1);
   ASSERT_EQ(default_executor_->input_tensor_sizes_.size(), 2);
   ASSERT_EQ(default_executor_->output_tensor_sizes_.size(), 1);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, TestWithoutFlowInitializeSuccess) {
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<GeTensor> input_tensors;
-  input_tensors.resize(default_executor_->input_queue_attrs_.size());
-  std::vector<GeTensor> new_input_tensors;
-  std::vector<int32_t> input_indices;
-  for (size_t i = 0U; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    input_indices.emplace_back(i);
-  }
-  std::vector<int32_t> output_indices;
-  for (size_t i = 0U; i < default_executor_->output_queue_attrs_.size(); ++i) {
-    output_indices.emplace_back(i);
-  }
-  ASSERT_EQ(default_executor_->PrepareSubmodelInputs(input_tensors, input_indices, new_input_tensors), SUCCESS);
-  std::vector<GeTensor> output_tensors(default_executor_->output_queue_attrs_.size());
-  std::vector<GeTensor> new_output_tensors(output_indices.size());
-  ASSERT_EQ(default_executor_->PrepareModelOutputs(output_tensors, output_indices, new_output_tensors), SUCCESS);
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestInitializeWithSingleModel) {
@@ -452,31 +391,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestRunAsync) {
   cb.wait_for(lk, std::chrono::seconds(5));
   ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
   ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
-}
-
-TEST_F(HeterogeneousModelExecutorTest, TestRunAsyncWithData) {
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildSinglePartitionedCallGraph());
-
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
-  deploy_result.output_queue_attrs = {{5, 0, 0}};
-  deploy_result.input_model_name = root_model->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  executor->model_indices_.clear();
-  executor->SetModelId(666);
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors(executor->input_queue_attrs_.size());
-
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-  std::vector<ge::GeTensor> input_ge_tensors(executor->input_queue_attrs_.size());
-  std::vector<ge::GeTensor> output_ge_tensors;
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelWithEOS) {
@@ -801,93 +715,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestNotSharedMbufEnqueueSuccess) {
   }
 }
 
-TEST_F(HeterogeneousModelExecutorTest, TestTensorListRunAsyncNoFusion) {
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-
-  std::vector<TensorDesc> input_tensor_desc_list;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto ge_tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
-    input_tensor_desc_list.emplace_back(tensor_desc);
-  }
-
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  ContinuousTensorList tensor_list(input_tensor_desc_list);
-  ASSERT_EQ(tensor_list.Initialize(), GRAPH_SUCCESS);
-  ASSERT_EQ(tensor_list.GetTensorDescList().size(), 2);
-  ASSERT_EQ(tensor_list.GetTensorList().size(), 2);
-  ASSERT_EQ(tensor_list.GetDataList().size(), 2);
-  ASSERT_EQ(tensor_list.GetSizeList().size(), 2);
-
-  auto ret = default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, FAILED);  // not started
-
-  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  void *data = nullptr;
-  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
-      .WillRepeatedly(Return(SUCCESS));
-  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
-
-  std::mutex mu;
-  std::unique_lock<std::mutex> lk(mu);
-  condition_variable cb;
-  ret = FAILED;
-  default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
-    cb.notify_all();
-    ret = status;
-  });
-
-  cb.wait_for(lk, std::chrono::seconds(5));
-  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
-  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
-  tensor_list.Finalize();
-}
-
-TEST_F(HeterogeneousModelExecutorTest, TestTensorListRunAsyncFusion) {
-  default_executor_->input_queue_attrs_ = {{1, 0, 0}, {1, 0, 0}}; // queue ids are same;
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-
-  std::vector<TensorDesc> input_tensor_desc_list;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto ge_tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
-    input_tensor_desc_list.emplace_back(tensor_desc);
-  }
-
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  ContinuousTensorList tensor_list(input_tensor_desc_list);
-  ASSERT_EQ(tensor_list.Initialize(), GRAPH_SUCCESS);
-
-  auto ret = default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, FAILED);  // not started
-
-  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  void *data = nullptr;
-  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
-      .WillRepeatedly(Return(SUCCESS));
-  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
-
-  std::mutex mu;
-  std::unique_lock<std::mutex> lk(mu);
-  condition_variable cb;
-  ret = FAILED;
-  default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
-    cb.notify_all();
-    ret = status;
-  });
-
-  cb.wait_for(lk, std::chrono::seconds(5));
-  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
-  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
-  tensor_list.Finalize();
-}
-
 TEST_F(HeterogeneousModelExecutorTest, TestTensorsExecuteFusion) {
   default_executor_->input_queue_attrs_ = {{1, 0, 0}, {1, 0, 0}}; // queue ids are same;
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
@@ -928,135 +755,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestTensorListExecute) {
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   std::vector<GeTensor> output_tensors;
   ASSERT_EQ(default_executor_->Execute(0, tensor_list, output_tensors), SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncParallelSubmodelWithData) {
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
-
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-  deploy_result.output_queue_attrs = {{2, 0, 0}};
-  deploy_result.input_model_name = root_model->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  executor->model_indices_.clear();
-  executor->SetModelId(666);
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors(executor->input_queue_attrs_.size());
-
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, ExecuteParallelSubmodelWithData) {
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
-
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-  deploy_result.output_queue_attrs = {{2, 0, 0}};
-  deploy_result.input_model_name = root_model->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-  uint32_t device_id = 0U;
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetDeviceId(device_id);
-    ++device_id;
-  }
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  executor->model_indices_.clear();
-  executor->SetModelId(666);
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::GeTensor> input_ge_tensors(executor->input_queue_attrs_.size());
-  std::vector<ge::GeTensor> output_ge_tensors;
-  auto ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType("PS");
-  }
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, ExecuteParallelSubmodelWithMultiOuputs) {
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraphWithMultiOutputs());
-
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-  deploy_result.output_queue_attrs = {{2, 0, 0}};
-  deploy_result.input_model_name = root_model->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-  uint32_t device_id = 0U;
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetDeviceId(device_id);
-    ++device_id;
-  }
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result, 2U));
-  executor->model_indices_.clear();
-  executor->SetModelId(666);
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors(executor->input_queue_attrs_.size());
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-
-  std::vector<ge::GeTensor> input_ge_tensors(executor->input_queue_attrs_.size());
-  std::vector<ge::GeTensor> output_ge_tensors;
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, ExecuteTensor) {
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-  deploy_result.output_queue_attrs = {{2, 0, 0}};
-  deploy_result.input_model_name = root_model->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-
-  std::vector<Tensor> input_tensors;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_size = default_executor_->input_tensor_sizes_[i];
-    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
-    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
-  }
-
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  uint32_t device_id = 0U;
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetDeviceId(device_id);
-    device_to_inputs[device_id] = input_tensors;
-    ++device_id;
-  }
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  executor->model_indices_.clear();
-  executor->SetModelId(666);
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  
-
-  std::map<int32_t, std::vector<Tensor>> output_tensors;
-  auto ret = executor->Execute(0, device_to_inputs, output_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, CheckIsExecute) {
-  std::string deploy_device_id = "0:0:0:0";
-  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, ""), false);
-  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "error"), false);
-  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), true);
-  deploy_device_id = "0:0:1:0";
-  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), true);
-  deploy_device_id = "0:0:2:0";
-  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), false);
 }
 
 TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataCtrLinkToOut) {
@@ -2086,111 +1784,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestFillFusionInput) {
   EXPECT_EQ(executor.FillFusionInput(inputs, reinterpret_cast<void*>(buff.get()), 2048), SUCCESS);
 }
 
-TEST_F(HeterogeneousModelExecutorTest, ExecuteTensorDistribute) {
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-  deploy_result.output_queue_attrs = {{2, 0, 0}};
-  deploy_result.input_model_name = root_model->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<Tensor> input_tensors;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_size = default_executor_->input_tensor_sizes_[i];
-    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
-    tensor.MutableTensorDesc().SetPlacement(kPlacementDevice);
-    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
-  }
-
-  uint32_t model_id = 666U;
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  uint32_t device_id = 0U;
-  for (auto submodel : flow_model->GetSubmodels()) {
-    for (auto model : submodel.second->GetSubmodels()) {
-      model.second->SetModelId(model_id);
-    }
-    shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, nullptr);
-    davinci_model->SetId(model_id);
-    InputOutputDescInfo output;
-    output.data_type = 0;
-    output.shape_info.num = 1;
-    output.shape_info.channel = 1;
-    output.shape_info.height = 224;
-    output.shape_info.width = 224;
-    davinci_model->output_descs_.emplace_back(output);
-    ModelManager::GetInstance().InsertModel(model_id, davinci_model);
-    submodel.second->SetDeviceId(device_id);
-    submodel.second->SetModelId(model_id);
-    device_to_inputs[device_id] = input_tensors;
-    ++device_id;
-    ++model_id;
-  }
-
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  executor->model_indices_.clear();
-  executor->SetModelId(666);
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-
-  std::map<int32_t, std::vector<Tensor>> output_tensors;
-  auto ret = executor->Execute(0, device_to_inputs, output_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-
-  // Enabel DynamicShape
-  model_id = 666U;
-  for (auto submodel : flow_model->GetSubmodels()) {
-    EXPECT_EQ(ModelManager::GetInstance().DeleteModel(model_id), SUCCESS);
-    ++model_id;
-  }
-
-  model_id = 666U;
-  for (auto submodel : flow_model->GetSubmodels()) {
-    auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
-    ModelManager::GetInstance().InsertModel(model_id, hybrid_model);
-    ++model_id;
-  }
-  auto executor3 = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  executor3->model_indices_.clear();
-  executor3->SetModelId(666);
-  ASSERT_EQ(executor3->Initialize(), SUCCESS);
-
-  output_tensors.clear();
-  ret = executor3->Execute(0, device_to_inputs, output_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  model_id = 666U;
-  for (auto submodel : flow_model->GetSubmodels()) {
-    EXPECT_EQ(ModelManager::GetInstance().DeleteModel(model_id), SUCCESS);
-    ++model_id;
-  }
-}
-
-TEST_F(HeterogeneousModelExecutorTest, PrepareModelOutputsDistributeTest) {
-  DeployResult deploy_result = {};
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-  deploy_result.output_queue_attrs = {{2, 0, 0}};
-  auto flow_model = std::make_shared<FlowModel>();
-  HeterogeneousModelExecutor executor(flow_model, deploy_result);
-
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<GeTensor> submodel_outputs;
-  std::vector<Tensor> outputs;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_size = default_executor_->input_tensor_sizes_[i];
-    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
-    tensor.MutableTensorDesc().SetPlacement(kPlacementHost);
-    submodel_outputs.emplace_back(tensor);
-    outputs.emplace_back(TensorAdapter::AsTensor(tensor));
-  }
-
-  std::vector<int32_t> output_indices{0,1};
-  EXPECT_EQ(executor.PrepareModelOutputsDistribute(submodel_outputs, output_indices, outputs), SUCCESS);
-}
-
 TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataSuccess) {
   default_executor_->align_attrs_.align_max_cache_num = 10;
   default_executor_->align_attrs_.drop_when_not_align = false;
@@ -2273,7 +1866,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataOverLimit) {
   deploy_result.control_input_queue_attrs = {{6, 0, 0}};
   deploy_result.input_model_name = default_root_model_->GetModelName();
   deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
-  deploy_result.deploy_with_flow = true;
   deploy_result.input_align_attrs.align_timeout = -1;
   deploy_result.input_align_attrs.drop_when_not_align = false;
   deploy_result.input_align_attrs.align_max_cache_num = 2;
@@ -2344,7 +1936,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataWithException) {
   deploy_result.control_input_queue_attrs = {{6, 0, 0}};
   deploy_result.input_model_name = default_root_model_->GetModelName();
   deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
-  deploy_result.deploy_with_flow = true;
   deploy_result.input_align_attrs.align_timeout = -1;
   deploy_result.input_align_attrs.drop_when_not_align = false;
   deploy_result.input_align_attrs.align_max_cache_num = 10;

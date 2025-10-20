@@ -39,6 +39,7 @@ function(do_backend_e2e_st_test)
                           aihac_symbolizer
                           asc_slog_stub
                           error_manager
+                          metadef
                           json
                           GTest::gtest
                           GTest::gtest_main)
@@ -64,7 +65,7 @@ function(do_backend_e2e_st_test)
     add_executable(${E2E_ST2_EXE_KERNEL_EXE_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
     add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} call_${E2E_ST1_GENERATOR_EXE_NAME})
     target_include_directories(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE ${ARG_WORKDIR})
-    target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} -Wl,--start-group dl platform register optiling graph_base tiling_api tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main -Wl,--end-group)
+    target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} -Wl,--start-group dl platform register optiling graph_base metadef tiling_api tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main -Wl,--end-group)
     target_compile_options(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE -DAUTO_FUSE_DEVICE=1 -DTILING_KEY_VAR=${ARG_TILING_KEY})
     #gtest_discover_tests(${E2E_ST2_EXE_KERNEL_EXE_NAME})
 endfunction()

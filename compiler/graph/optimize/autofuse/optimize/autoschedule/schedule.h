@@ -43,12 +43,14 @@ class Scheduler {
   Scheduler() = delete;
   explicit Scheduler(ascir::ImplGraph &graph, AxisGroup axes_group, TilingCase &tiling_case,
                      bool is_last_axis_reduce = false,
-                     optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault)
+                     optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault,
+                     optimize::CubeTemplateType cube_template = optimize::CubeTemplateType::kDefault)
       : graph_(graph),
         axes_group_(std::move(axes_group)),
         tiling_case_(tiling_case),
         is_last_axis_reduce_(is_last_axis_reduce),
-        reduce_template_(reduce_template) {};
+        reduce_template_(reduce_template),
+        cube_template_(cube_template) {};
 
   Status DoScheduler();
   Status ReduceBlockTiling(std::vector<ascir::AxisId> &tile_out_axes,
@@ -96,6 +98,7 @@ class Scheduler {
   TilingCase &tiling_case_;
   bool is_last_axis_reduce_;
   optimize::ReduceTemplateType reduce_template_;
+  optimize::CubeTemplateType cube_template_;
 };
 }  // namespace optimize::autoschedule
 

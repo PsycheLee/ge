@@ -250,6 +250,10 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
  *   1. 遍历StartNodesSet，若其子节点输入个数为1，且未被标记缓存，则标记为可缓存。
  */
 ge::Status NodeCacheMarker::MarkIfNodeNeedsCache() {
+  // 若子图里有Transpose节点，则不缓存，否则后续transpose双切分会有精度问题
+  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose)) {
+    return ge::SUCCESS;
+  }
   // Stage1，step1: 倒序查找，先收集所有的Store节点，因为Output只有1个输入且必定是Store
   std::vector<ge::NodePtr> store_nodes;
   for (const auto &node : graph_.GetAllNodes()) {

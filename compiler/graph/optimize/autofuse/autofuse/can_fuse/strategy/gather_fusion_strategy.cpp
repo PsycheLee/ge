@@ -13,6 +13,7 @@
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/auto_fuse_config.h"
 #include "utils/not_fuse_reason_code.h"
+#include "backend/backend_spec.h"
 
 namespace ge {
 
@@ -30,8 +31,13 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     return false;
   }
 
-  // 2.gather不能和reduce融合
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
+  // 2.gather和reduce融合,需要根据平台信息判断
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kReduction)){
+    if (backend_spec->gather_spec.enable_reduce_gather_fusion) {
+      return true;
+    }
     GELOGI(
         "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse with Reduce]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),

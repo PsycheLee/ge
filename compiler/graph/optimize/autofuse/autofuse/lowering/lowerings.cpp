@@ -31,10 +31,10 @@
 namespace ge {
 using namespace autofuse;
 const std::string aiv_cnt_key = "_op_vectorcore_num";
-const std::string CONST_TYPE = "Const";
-const std::string CONSTANT_TYPE = "Constant";
-const std::string DATA_TYPE = "Data";
 namespace {
+static std::map<std::string, std::vector<NodePtr>> node_in_control_to_const;
+static std::map<std::string, std::vector<NodePtr>> node_out_control_to_const;
+
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
@@ -60,8 +60,83 @@ graphStatus RealizeInputsAndLowering(const NodePtr &node) {
   return LoweringManager::Lowering(node);
 }
 
+graphStatus RecordControlEdgeRelation(std::map<std::string, std::vector<NodePtr>> &node_to_const,
+                                      const std::string &node_name, const NodePtr &control_node) {
+  auto it = node_to_const.find(node_name);
+  if (it == node_to_const.end()) {
+    node_to_const.insert(std::pair<std::string, std::vector<NodePtr>>(node_name, {control_node}));
+  } else {
+    it->second.emplace_back(control_node);
+  }
+  return GRAPH_SUCCESS;
+}
+
+bool IsNodeInControlValid(const NodePtr &node) {
+  for (auto &in_control_node : node->GetInControlNodes()) {
+    GE_CHECK_NOTNULL(in_control_node);
+    if (OpTypeUtils::IsConstNode(in_control_node->GetType())) {
+      bool is_from_constant_folding = false;
+      (void)ge::AttrUtils::GetBool(
+          in_control_node->GetOpDesc(), "_is_from_constant_folding", is_from_constant_folding);
+      if (is_from_constant_folding) {
+        GELOGD("node:%s has input control edge const/constant nodes:%s, is from constant folding.",
+               node->GetName().c_str(), in_control_node->GetName().c_str());
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::RemoveEdge(in_control_node->GetOutControlAnchor(),
+                                                           node->GetInControlAnchor()),
+                                "[Remove][ControlEdge] between %s and %s failed",
+                                in_control_node->GetName().c_str(), node->GetName().c_str());
+        GE_ASSERT_GRAPH_SUCCESS(
+            RecordControlEdgeRelation(node_in_control_to_const, node->GetName(), in_control_node));
+      } else {
+        return true;
+      }
+    } else {
+      return true;
+    }
+  }
+  GELOGI("node:%s all input control edges is from constant/const node which is from constant folding",
+         node->GetName().c_str());
+  return false;
+}
+
+bool IsNodeOutControlValid(const NodePtr &node) {
+  for (auto &out_control_node : node->GetOutControlNodes()) {
+    GE_CHECK_NOTNULL(out_control_node);
+    if (OpTypeUtils::IsConstNode(out_control_node->GetType())) {
+      bool is_from_constant_folding = false;
+      (void)ge::AttrUtils::GetBool(
+          out_control_node->GetOpDesc(), "_is_from_constant_folding", is_from_constant_folding);
+      if (is_from_constant_folding) {
+        GELOGD("node:%s has output control edge const/constant nodes:%s, is from constant folding.",
+               node->GetName().c_str(), out_control_node->GetName().c_str());
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::RemoveEdge(node->GetOutControlAnchor(),
+                                                           out_control_node->GetInControlAnchor()),
+                                "[Remove][ControlEdge] between %s and %s failed",
+                                node->GetName().c_str(), out_control_node->GetName().c_str());
+        GE_ASSERT_GRAPH_SUCCESS(
+            RecordControlEdgeRelation(node_out_control_to_const, node->GetName(), out_control_node));
+      } else {
+        return true;
+      }
+    } else {
+      return true;
+    }
+  }
+  GELOGI("node:%s all out control edges is to constant/const node which is from constant folding",
+         node->GetName().c_str());
+  return false;
+}
+
 bool IsNodeHasControlEdges(const NodePtr &node) {
-  return !node->GetOutControlNodes().empty() || !node->GetInControlNodes().empty();
+  /*
+   * if node has input/output control edge, which is from/to const/constant node.
+   * and const/constant node is from constant folding, consider removing control edge for more fuse chance.
+   */
+  if (node->GetOutControlNodes().empty() && node->GetInControlNodes().empty()) {
+    return false;
+  }
+  bool is_control_edge_unignored = (IsNodeInControlValid(node) || IsNodeOutControlValid(node));
+  return is_control_edge_unignored;
 }
 
 std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
@@ -215,6 +290,30 @@ graphStatus MoveControlEdges(const NodePtr &src, const NodePtr &dst) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus RecoverInitControlEdge(std::vector<const ge::Node *> &origin_nodes) {
+  for (const auto &node : origin_nodes) {
+    auto it = node_in_control_to_const.find(node->GetName());
+    if (it != node_in_control_to_const.end()) {
+      for (const auto &const_node : it->second) {
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::AddEdge(const_node->GetOutControlAnchor(),
+                                                        node->GetInControlAnchor()),
+                                "[Add][ControlEdge] between %s and %s failed",
+                                const_node->GetName().c_str(), node->GetName().c_str());
+      }
+    }
+    it = node_out_control_to_const.find(node->GetName());
+    if (it != node_out_control_to_const.end()) {
+      for (const auto &const_node : it->second) {
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::AddEdge(node->GetOutControlAnchor(),
+                                                        const_node->GetInControlAnchor()),
+                                "[Add][ControlEdge] between %s and %s failed",
+                                node->GetName().c_str(), const_node->GetName().c_str());
+      }
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const ge::Node *> &used_in_nodes,
                              std::set<NodePtr> &unused_in_nodes) {
   GELOGD("Start get unused in nodes for kernel box %s", kernel_box.Name().c_str());
@@ -245,6 +344,7 @@ graphStatus LiftingAscBackendOp(const NodePtr &node) {
   GE_ASSERT_NOTNULL(asc_output);
   const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_WARN_ASSERT(fuse_attr != nullptr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
+  std::vector<const ge::Node *> origin_nodes = fuse_attr->GetOriginNodes();
 
   const std::map<size_t, std::set<const ge::InDataAnchor *>> &concrete_edges = fuse_attr->GetConcreteEdges();
   for (auto &edges : concrete_edges) {
@@ -277,6 +377,7 @@ graphStatus LiftingAscBackendOp(const NodePtr &node) {
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_control, peer));
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_control, peer));
   }
+  GE_ASSERT_GRAPH_SUCCESS(RecoverInitControlEdge(origin_nodes));
   return GRAPH_SUCCESS;
 }
 
@@ -424,9 +525,11 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-  GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
-                 "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
-                 kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
+  if (!kernel_box.IsCube()) {
+    GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
+                   "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
+                   kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
+  }
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   Operator asc_op;
@@ -672,8 +775,7 @@ bool IsNodeCoreNumDif(const NodePtr &node) {
       OutDataAnchorPtr peer_out_anchor = anchor->GetPeerOutAnchor();
       NodePtr input_node = peer_out_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(input_node);
-      if ((input_node->GetType() == CONST_TYPE) || (input_node->GetType() == CONSTANT_TYPE) ||
-          (input_node->GetType() == DATA_TYPE)) {
+      if (OpTypeUtils::IsConstNode(input_node->GetType()) || OpTypeUtils::IsDataNode(input_node->GetType())) {
         continue;
       }
 
@@ -933,9 +1035,68 @@ bool IsSpecificConditionSkipLifting(const NodePtr &node) {
   return false;
 }
 
+bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, const AutoFuseAttrs *fuse_attrs) {
+  auto origin_nodes = fuse_attrs->GetOriginNodes();
+  vector<const Node *> compute_ops = GetComputeOps(origin_nodes);
+  if (compute_ops.size() < min_compute_nodes) {
+    return false;
+  }
+  const auto &sub_graph = ComGraphMakeShared<ComputeGraph>("matmul_subgraph" + node->GetName());
+  GE_ASSERT_NOTNULL(sub_graph);
+  for (auto *org_node : compute_ops) {
+    if ((org_node->GetType() == "MatMulV3") || (org_node->GetType() == "BatchMatMulV3")) {
+      const auto &op_desc = GraphUtils::CopyOpDesc(org_node->GetOpDesc(), nullptr);
+      GE_ASSERT_NOTNULL(op_desc);
+      op_desc->SetName(org_node->GetName());
+      auto mm_node = sub_graph->AddNode(op_desc);
+      GE_ASSERT_NOTNULL(mm_node);
+      for (auto i = 0U; i < node->GetAllInDataAnchors().size(); i++) {
+        const auto &src_anchor = node->GetInDataAnchor(i);
+        GE_ASSERT_NOTNULL(src_anchor);
+        auto peer_anchor = src_anchor->GetPeerOutAnchor();
+        GE_ASSERT_NOTNULL(peer_anchor);
+        auto peer_node = peer_anchor->GetOwnerNode();
+        GE_ASSERT_NOTNULL(peer_node);
+        const auto &op_desc = GraphUtils::CopyOpDesc(peer_node->GetOpDesc(), nullptr);
+        GE_ASSERT_NOTNULL(op_desc);
+        op_desc->SetName(peer_node->GetName());
+        auto mm_peer_node = sub_graph->AddNode(op_desc);
+        GE_ASSERT_NOTNULL(mm_peer_node);
+        const auto &peer_node_out_anchor = mm_peer_node->GetOutDataAnchor(peer_anchor->GetIdx());
+        GE_ASSERT_NOTNULL(peer_node_out_anchor);
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(peer_node_out_anchor, mm_node->GetInDataAnchor(i)));
+      }
+
+      const auto &src_out_anchor = node->GetOutDataAnchor(0);
+      GE_ASSERT_NOTNULL(src_out_anchor);
+      auto peer_anchor = src_out_anchor->GetPeerAnchors().at(0);
+      GE_ASSERT_NOTNULL(peer_anchor);
+      auto mm_ori_next_node = peer_anchor->GetOwnerNode();
+
+      const auto &next_op_desc = GraphUtils::CopyOpDesc(mm_ori_next_node->GetOpDesc(), nullptr);
+      GE_ASSERT_NOTNULL(next_op_desc);
+      next_op_desc->SetName(mm_ori_next_node->GetName());
+      auto new_next_node = sub_graph->AddNode(next_op_desc);
+      GE_ASSERT_NOTNULL(new_next_node);
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0),
+                                                  new_next_node->GetInDataAnchor(peer_anchor->GetIdx())));
+      break;
+    }
+  }
+
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  GE_ASSERT_TRUE(op_desc->SetExtAttr("matmul_subgraph", sub_graph));
+  GELOGD("Skip lifting cube node %s", node->GetName().c_str());
+  return true;
+}
+
 bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
+  if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
+    return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs);
+  }
   auto origin_nodes = fuse_attrs->GetOriginNodes();
   vector<const Node*> compute_ops = GetComputeOps(origin_nodes);
   if (compute_ops.size() >= min_compute_nodes) {
@@ -979,7 +1140,7 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   // AscIR只包含Transpose类型节点时跳过lifting
   if ((origin_nodes.size() == 1U) && (IsSpecificConditionSkipLifting(node))) {
     GELOGI("Skip lifting node %s as Origin Node is Non-tail axis Transpose with Tail axis exceeding 512B",
-            node->GetName().c_str());
+           node->GetName().c_str());
     return true;
   }
   return false;

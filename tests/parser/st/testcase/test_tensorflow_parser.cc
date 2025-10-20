@@ -63,7 +63,7 @@
 #include "parser/common/op_registration_tbe.h"
 #include "parser/common/pass_manager.h"
 #include "parser/tensorflow/parser_graph_optimizer.h"
-#include "inc/register/scope/scope_pass_registry_impl.h"
+#include "register/scope/scope_pass_registry_impl.h"
 #include "register/scope/scope_fusion_pass_register.h"
 #include "proto/ge_ir.pb.h"
 

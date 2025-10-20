@@ -23,7 +23,7 @@
 #include "types.h"
 #include "init_ge.h"
 #include "graph/preprocess/insert_op/insert_aipp_op_util.h"
-#include "inc/graph/operator_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 
 namespace ge {
 class AippSTest : public AtcTest {

@@ -15,7 +15,7 @@
 #include "st/stubs/utils/mock_execution_runtime.h"
 
 #include "dflow/compiler/session/dflow_api.h"
-#include "inc/graph/operator_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 #include "depends/slog/src/slog_stub.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/ge_local_context.h"

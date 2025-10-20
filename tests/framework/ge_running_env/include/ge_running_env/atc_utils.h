@@ -51,7 +51,7 @@ DECLARE_string(weight);
 DECLARE_string(log);
 DECLARE_string(op_select_implmode);
 DECLARE_string(optypelist_for_implmode);
-
+DECLARE_string(allow_hf32);
 
 // Atc基类，涉及atc入口的可以继承此类
 class AtcTest : public testing::Test {
@@ -96,6 +96,7 @@ class AtcTest : public testing::Test {
     FLAGS_log = "null";
     FLAGS_op_select_implmode = "";
     FLAGS_optypelist_for_implmode = "";
+    FLAGS_allow_hf32 = "";
   }
 };
 #endif  // AIR_CXX_TESTS_FRAMEWORK_GE_RUNNING_ENV_INCLUDE_GE_RUNNING_ENV_ATC_UTILS_H_

@@ -36,6 +36,8 @@ set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 if (ENABLE_OPEN_SRC)
     set(METADEF_DIR ${CODE_ROOT_DIR}/../../../../base/metadef)
+    set(GE_METADEF_DIR ${CODE_ROOT_DIR}/../../../../graph_metadef)
+    set(GE_METADEF_INC_DIR ${CODE_ROOT_DIR}/../../../../inc/graph_metadef)
 
     if (NOT DEFINED ASCEND_3RD_LIB_PATH)
         set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)
@@ -47,6 +49,8 @@ if (ENABLE_OPEN_SRC)
     endif ()
 else ()
     set(METADEF_DIR ${TOP_DIR}/metadef)
+    set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
+    set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
 endif ()
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
@@ -78,15 +82,16 @@ endif()
 
 
 link_directories(${ASCEND_ROOT}/lib64)
-include_directories(${METADEF_DIR}/inc/external)
-include_directories(${METADEF_DIR}/inc/external/graph)
-include_directories(${METADEF_DIR}/inc/graph)
-include_directories(${METADEF_DIR}/inc/graph/ascendc_ir)
-include_directories(${METADEF_DIR}/inc/graph/ascendc_ir/ascendc_ir_core)
-include_directories(${METADEF_DIR}/inc/graph/ascendc_ir/utils)
+include_directories(${GE_METADEF_INC_DIR}/external)
+include_directories(${GE_METADEF_INC_DIR}/external/graph)
+include_directories(${GE_METADEF_INC_DIR}/graph)
+include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir)
+include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core)
+include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/utils)
 include_directories(${METADEF_DIR}/inc)
-include_directories(${METADEF_DIR}/inc/graph/utils)
-include_directories(${METADEF_DIR}/graph)
+include_directories(${METADEF_DIR}/inc/external/exe_graph/runtime)
+include_directories(${GE_METADEF_INC_DIR}/graph/utils)
+include_directories(${GE_METADEF_DIR}/graph)
 include_directories(${METADEF_DIR})
 include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascendc/api)
@@ -177,6 +182,7 @@ target_link_libraries(aihac_codegen PUBLIC
     $<BUILD_INTERFACE:ge_log_utils>
     $<BUILD_INTERFACE:ascendc_api_extend>
     $<BUILD_INTERFACE:ascendc_api_regbase_extend>
+    $<BUILD_INTERFACE:ascendc_api_cube_extend>
     error_manager
     c_sec
     slog

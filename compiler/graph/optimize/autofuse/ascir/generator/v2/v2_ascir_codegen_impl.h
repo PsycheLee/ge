@@ -1016,7 +1016,7 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegen {
     return "Where";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"duplicate.h", "where.h"};
+    return {"duplicate.h", "where_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -1132,6 +1132,23 @@ class ConcatAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
+class SplitAscIrCodegenImplV2 : public AscIrCodegen {
+public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcSplitTmpSizeV2(node);
+  }
+
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "SplitRegApiCall";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Split";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"split_reg_base.h"};
+  }
+};
+/*********************************************************************************/
 class GatherAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
@@ -1177,7 +1194,10 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegen {
     return "UnaryApiTmpV2Call";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Erf";
+    return "ErfExtend";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"erf_reg_base.h"};
   }
 };
 
@@ -1348,6 +1368,47 @@ class AxpyAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
+class MatMulAscIrCodegenImplV2 : public AscIrCodegen {
+ public:
+  virtual std::string GetApiCallName() const {
+    return "MatmulApiCall";
+  }
+  virtual std::string GetApiName() const {
+    return "MatMul";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"mat_mul_v3_common.h",
+            "mat_mul_tiling_data.h",
+            "mat_mul_asw_block.h",
+            "mat_mul_dasw_block.h",
+            "mat_mul_asw_kernel.h",
+            "mat_mul_stream_k_block.h",
+            "mat_mul_stream_k_kernel.h",
+            "mat_mul_v3_full_load_kernel_helper.h",
+            "mat_mul_full_load.h",
+            "mm_copy_cube_out.h",
+            "mm_custom_mm_policy.h",
+            "mat_mul_fixpipe_opti.h",
+            "block_scheduler_aswt.h",
+            "block_scheduler_streamk.h",
+            "mat_mul_pingpong_basic_act.h",
+            "mat_mul_streamk_basic_act.h",
+            "matmul.h"};
+  }
+};
+
+class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegen {
+ public:
+  virtual std::string GetApiCallName() const {
+    return "MatmulApiCall";
+  }
+  virtual std::string GetApiName() const {
+    return "BatchMatMul";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"batch_matmul.h"};
+  }
+};
 }  // namespace ascir
 }  // namespace ge
 

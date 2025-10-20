@@ -27,7 +27,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
-#include "inc/external/graph/graph.h"
+#include "external/graph/graph.h"
 #include "external/graph/operator_reg.h"
 #include "checker/summary_checker.h"
 #include "checker/topo_checker.h"

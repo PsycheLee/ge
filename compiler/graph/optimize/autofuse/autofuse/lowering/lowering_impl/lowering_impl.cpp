@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "lowering_impl.h"
 #include "common/checker.h"
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
@@ -23,7 +24,7 @@
 #include "lowering/stridedslice.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "backend/backend_spec.h"
-#include "lowering_impl.h"
+#include "lowering/cube.h"
 
 namespace ge {
 using namespace autofuse;
@@ -169,7 +170,8 @@ bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &mu
                    multiples.size());
     if (multiples[m_index] != 1) {
       concat_dims.emplace_front(i);
-      can_lowering_to_brc = can_lowering_to_brc && (in_dims[i] == Symbol(1));
+      can_lowering_to_brc =
+          can_lowering_to_brc && (SymbolicUtils::StaticCheckEq(in_dims[i], Symbol(1)) == TriBool::kTrue);
     }
     if (can_lowering_to_brc) {
       brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::NORMAL
@@ -603,7 +605,7 @@ bool CheckEndDimHasOne(const NodePtr &node) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, output_dims));
     if (!output_dims.empty()) {
       auto index = output_dims.size() - 1;
-      if (output_dims[index] == Symbol(1)) {
+      if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
         GELOGI("output end dim has 1, not lowering.");
         return true;
       }
@@ -633,6 +635,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
 }
 
 graphStatus LowerSplit(const NodePtr &node) {
+  GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
   const int32_t input_idx = node->GetType() == "Split" ? 1 : 0;
   const auto x_anchor = node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(x_anchor);
@@ -647,34 +650,50 @@ graphStatus LowerSplit(const NodePtr &node) {
   GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
-  vector<Expression> start;
-  vector<Expression> stride;
-  vector<Expression> size_splits;
-  for (size_t i = 0; i < x_dims.size(); ++i) {
-    stride.push_back(Symbol(1));
-    start.push_back(Symbol(0));
-  }
-  if (split_dim < 0) {
-    split_dim += static_cast<int64_t>(x_dims.size());
-  }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (!backend_spec->lowering_split) {
+    vector<Expression> start;
+    vector<Expression> stride;
+    vector<Expression> size_splits;
+    GELOGI("A2/A3 environment is detected, lowering Split as StridedSlices");
+    for (size_t i = 0; i < x_dims.size(); ++i) {
+      stride.push_back(Symbol(1));
+      start.push_back(Symbol(0));
+    }
+    if (split_dim < 0) {
+      split_dim += static_cast<int64_t>(x_dims.size());
+    }
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
 
-  if (CheckEndDimHasOne(node)) {
-    return GRAPH_FAILED;
-  }
-  Expression offset = Symbol(0);
-  int32_t index = 0;
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    start[split_dim] = offset;
+    if (CheckEndDimHasOne(node)) {
+      return GRAPH_FAILED;
+    }
+    Expression offset = Symbol(0);
+    int32_t index = 0;
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      start[split_dim] = offset;
+      string not_lowering_reason;
+      auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+      if (!not_lowering_reason.empty()) {
+        GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+        loop::StoreExtern(out_anchor);
+        continue;
+      }
+      loop::Store(out_anchor, split_lowering);
+      offset = offset + size_splits[index++];
+    }
+  } else {
+    vector<OutDataAnchorPtr> outputs;
+    GELOGI("A5 environment is detected, do normal Split lowering ");
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      outputs.emplace_back(out_anchor);
+    }
     string not_lowering_reason;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+    auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
     if (!not_lowering_reason.empty()) {
       GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-      loop::StoreExtern(out_anchor);
-      continue;
+      loop::StoreExtern(node->GetOutDataAnchor(0));
     }
-    loop::Store(out_anchor, split_lowering);
-    offset = offset + size_splits[index++];
   }
   return GRAPH_SUCCESS;
 }
@@ -730,14 +749,11 @@ graphStatus LowerGather(const NodePtr &node) {
         loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   }
-
   return GRAPH_SUCCESS;
 }
 
-bool IsPermSupported(const Permutation &perm) {
-  // 通过环境变量隔离a3 a5支持的场景
-  const char* hw_support_env = std::getenv("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5");
-  if (hw_support_env != nullptr && (std::string(hw_support_env) == "true")) {
+bool IsPermSupported(const Permutation &perm, uint32_t transpose_mode) {
+  if (transpose_mode == static_cast<uint32_t>(optimize::TransposeMode::TRANSPOSE_MODE_UNNORMAL)) { // 1:非normal模式
     // 先直接判断是否小于等于5维，后续添加合轴后的维度判断
     return perm.size() <= transpose_five_perms;
   }
@@ -811,7 +827,11 @@ graphStatus LowerTranspose(const NodePtr &node) {
   if (ret != GRAPH_SUCCESS) {
     return ret;
   }
-  auto transpose_can_lower = IsPermSupported(perm);
+
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
+  uint32_t transpose_mode = backend_spec->transpose_mode;
+  auto transpose_can_lower = IsPermSupported(perm, transpose_mode);
   if (transpose_can_lower != true) {
     GELOGI("dims or perm is not supported, not lowering.");
     return GRAPH_FAILED;
@@ -823,6 +843,186 @@ graphStatus LowerTranspose(const NodePtr &node) {
   x = loop::Permute(x, perm_tmp);
   loop::Store(node->GetOutDataAnchor(0), x).Realize();
   return GRAPH_SUCCESS;
+}
+
+graphStatus TryLowerBatchMatMulToVector(const NodePtr &node, const MatMulAttr &matmul_attr) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 3U, "Skip lowering node %s, as: BatchMatMulV2 input x must be 3D",
+                 node->GetName().c_str());
+  std::vector<ge::Expression> y_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 3U, "Skip lowering node %s, as: BatchMatMulV2 input y must be 3D",
+                 node->GetName().c_str());
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U,
+                 "Skip lowering node %s, as: Has optional inputs",
+                 node->GetName().c_str());
+
+  bool transpose_a = matmul_attr.adj_x1 || matmul_attr.transpose_x1;
+  bool transpose_b = matmul_attr.adj_x2 || matmul_attr.transpose_x2;
+  GE_WARN_ASSERT(!transpose_a, "Skip lowering node %s, as: Input x1 transposed", node->GetName().c_str());
+  int32_t offset = static_cast<int32_t>(matmul_attr.offset_x);
+  GE_WARN_ASSERT(offset == 0, "Skip lowering node %s, as: Offset %d not 0", node->GetName().c_str(), offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
+  const auto &batch_size = x_dims[0];
+  const auto &m_size = x_dims[1];
+  const auto &k_size = y_dims[1];
+  const auto &n_size = y_dims[2];
+  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
+                 node->GetName().c_str(), n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
+                 node->GetName().c_str(), k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip lowering node %s, as: k %ld > %ld",
+                 node->GetName().c_str(), const_k, max_k);
+
+  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
+  auto x = loop::Load(x_anchor);
+  auto y = loop::Load(y_anchor);
+  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
+  // [BS, 1, K] -> [BS, M, K]
+  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
+  if (SymbolicUtils::StaticCheckEq(k_size, Symbol(1)) == TriBool::kTrue) {
+    loop::Store(node->GetOutDataAnchor(0), z);
+    return GRAPH_SUCCESS;
+  }
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
+                       {2});  // [BS, M, K] -> [BS, M, 1]
+  return GRAPH_SUCCESS;
+}
+
+graphStatus TryLowerMatMulToVector(const NodePtr &node, const MatMulAttr &matmul_attr) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 2U, "Skip lowering node %s, as: BatchMatMulV2 input x must be 3D",
+                 node->GetName().c_str());
+  std::vector<ge::Expression> y_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 2U, "Skip lowering node %s, as: BatchMatMulV2 input y must be 3D",
+                 node->GetName().c_str());
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U,
+                 "Skip lowering node %s, as: Has optional inputs",
+                 node->GetName().c_str());
+
+  bool transpose_a = matmul_attr.adj_x1 || matmul_attr.transpose_x1;
+  bool transpose_b = matmul_attr.adj_x2 || matmul_attr.transpose_x2;
+  GE_WARN_ASSERT(!transpose_a, "Skip lowering node %s, as: Input x1 transposed", node->GetName().c_str());
+  int32_t offset = static_cast<int32_t>(matmul_attr.offset_x);
+  GE_WARN_ASSERT(offset == 0, "Skip lowering node %s, as: Offset %d not 0", node->GetName().c_str(), offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[1], y_dims[0]} : y_dims;
+  const auto &m_size = x_dims[0];
+  const auto &k_size = y_dims[0];
+  const auto &n_size = y_dims[1];
+  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
+                 node->GetName().c_str(), n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
+                 node->GetName().c_str(), k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip lowering node %s, as: k %ld > %ld",
+                 node->GetName().c_str(), const_k, max_k);
+
+  // [M, K] * [K, 1] -> [M, 1]
+  auto x = loop::Load(x_anchor);
+  auto y = loop::Load(y_anchor);
+  y = transpose_b ? y : loop::Permute(y, {1, 0});  // [K, 1] -> [1, K]
+  // [1, K] -> [M, K]
+  y = loop::Broadcast(y, {Symbol(1), k_size}, {m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [M, K] * [M, K] -> [M, K]
+  if (SymbolicUtils::StaticCheckEq(k_size, Symbol(1)) == TriBool::kTrue) {
+    loop::Store(node->GetOutDataAnchor(0), z);
+    return GRAPH_SUCCESS;
+  }
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {m_size, k_size},
+                       {1});  // [M, K] -> [M, 1]
+  return GRAPH_SUCCESS;
+}
+
+graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
+  // 暂时添加环境变量控制是否启用
+  if (!std::getenv("ENABLE_LOWER_MATMUL")) {
+    return GRAPH_FAILED;
+  }
+  MatMulAttr matmul_attr;
+  matmul_attr.is_batch = is_batch;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x1", matmul_attr.transpose_x1);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x2", matmul_attr.transpose_x2);
+  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", matmul_attr.offset_x);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "enable_hf32", matmul_attr.enable_hf32);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", matmul_attr.adj_x1);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", matmul_attr.adj_x2);
+
+  if (is_batch) {
+    if (TryLowerBatchMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
+      GELOGI("batch matmul lowrring to elemwise.");
+      return GRAPH_SUCCESS;
+    }
+  } else {
+    if (TryLowerMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
+      GELOGI("matmul lowrring to elemwise.");
+      return GRAPH_SUCCESS;
+    }
+  }
+
+  auto desc = node->GetOpDesc()->GetOutputDescPtr(0);
+  GE_ASSERT_NOTNULL(desc);
+  matmul_attr.output_dtype = desc->GetDataType();
+
+  ge::Tensor bias_tensor;
+  ge::Tensor offset_w_tensor;
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  auto bias_index = node->GetOpDesc()->GetInputIndexByName("bias");
+  if (bias_index >= 0) {
+    const auto bias_anchor = node->GetInDataAnchor(bias_index);
+    GE_ASSERT_NOTNULL(bias_anchor);
+    if (bias_anchor->GetPeerOutAnchor() != nullptr) {
+      matmul_attr.has_bias = true;
+    }
+  }
+  auto offset_w_index = node->GetOpDesc()->GetInputIndexByName("offset_w");
+  if (offset_w_index >= 0) {
+    const auto offset_w_anchor = node->GetInDataAnchor(offset_w_index);
+    GE_ASSERT_NOTNULL(offset_w_anchor);
+    if (offset_w_anchor->GetPeerOutAnchor() != nullptr) {
+      matmul_attr.has_offset_w = true;
+    }
+  }
+
+  std::vector<ge::InDataAnchorPtr> inputs;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    if (in_anchor->GetPeerOutAnchor() == nullptr) {
+      continue;
+    }
+    inputs.emplace_back(in_anchor);
+  }
+  GELOGI(
+      "matmul input info, is_batch=%d, transpose_x1=%d, transpose_x2=%d, offset_x=%ld, enable_hf32=%d, adj_x1=%d, "
+      "adj_x2=%d, input num=%zu, has_bias=%d, "
+      "has_offset_w=%d.",
+      matmul_attr.is_batch, matmul_attr.transpose_x1, matmul_attr.transpose_x2, matmul_attr.offset_x,
+      matmul_attr.enable_hf32, matmul_attr.adj_x1, matmul_attr.adj_x2, inputs.size(), matmul_attr.has_bias,
+      matmul_attr.has_offset_w);
+  loop::StoreMatMul(node->GetOutDataAnchor(0), inputs, matmul_attr);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerMatMul(const NodePtr &node) {
+  return InnerLowerMatMul(node, false);
+}
+
+graphStatus BatchLowerMatMul(const NodePtr &node) {
+  return InnerLowerMatMul(node, true);
 }
 
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
@@ -890,8 +1090,17 @@ REGISTER_LOWERING_WITH_EXISTED(StridedSlice, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitV, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(Transpose, LowerTranspose);
 REGISTER_LOWERING_WITH_EXISTED(TransposeD, LowerTranspose);
+
+REGISTER_LOWERING_WITH_EXISTED(MatMul, LowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(MatMulV2, LowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(MatMulV3, LowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(BatchMatMul, BatchLowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
+REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
@@ -1021,61 +1230,6 @@ REGISTER_LOWERING(Cast) {
   GE_WARN_ASSERT(static_cast<ge::DataType>(data_type) != ge::DT_BOOL,
                  "Skip lowering node %s, as: Dst type no support bool.", node->GetName().c_str());
   loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
-  return GRAPH_SUCCESS;
-}
-
-REGISTER_LOWERING(BatchMatMulV2) {
-  const auto x_anchor = node->GetInDataAnchor(0);
-  const auto y_anchor = node->GetInDataAnchor(1);
-  GE_ASSERT_NOTNULL(x_anchor);
-  GE_ASSERT_NOTNULL(y_anchor);
-  std::vector<ge::Expression> x_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
-  GE_WARN_ASSERT(x_dims.size() == 3, "Skip lowering node %s, as: BatchMatMulV2 input x must be 3D",
-                 node->GetName().c_str());
-  std::vector<ge::Expression> y_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
-  GE_WARN_ASSERT(y_dims.size() == 3, "Skip lowering node %s, as: BatchMatMulV2 input y must be 3D",
-                 node->GetName().c_str());
-  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U,
-                 "Skip lowering node %s, as: Has optional inputs",
-                 node->GetName().c_str());
-
-  bool transpose_a = false;
-  bool transpose_b = false;
-  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", transpose_a);
-  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", transpose_b);
-  GE_WARN_ASSERT(!transpose_a, "Skip lowering node %s, as: Input x1 transposed", node->GetName().c_str());
-  int32_t offset = 0;
-  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", offset);
-  GE_WARN_ASSERT(offset == 0, "Skip lowering node %s, as: Offset %d not 0", node->GetName().c_str(), offset);
-  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
-  const auto &batch_size = x_dims[0];
-  const auto &m_size = x_dims[1];
-  const auto &k_size = y_dims[1];
-  const auto &n_size = y_dims[2];
-  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
-                 node->GetName().c_str(), n_size.Str().get());
-  int64_t const_k = 0U;
-  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
-                 node->GetName().c_str(), k_size.Str().get());
-  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
-  GE_WARN_ASSERT(const_k <= max_k, "Skip lowering node %s, as: k %ld > %ld",
-                 node->GetName().c_str(), const_k, max_k);
-
-  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
-  auto x = loop::Load(x_anchor);
-  auto y = loop::Load(y_anchor);
-  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
-  // [BS, 1, K] -> [BS, M, K]
-  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
-  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
-  if (k_size == Symbol(1)) {
-    loop::Store(node->GetOutDataAnchor(0), z);
-    return GRAPH_SUCCESS;
-  }
-  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
-                       {2});  // [BS, M, K] -> [BS, M, 1]
   return GRAPH_SUCCESS;
 }
 
@@ -1377,42 +1531,39 @@ REGISTER_LOWERING(LeakyRelu) {
 
 REGISTER_LOWERING(LeakyReluGrad) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  auto gradients = loop::Load(node->GetInDataAnchor(0));
-  auto features = loop::Load(node->GetInDataAnchor(1));
+
+  loop::Index broadcasted_var;
+  std::vector<loop::Index> indices_var;
+  vector<InDataAnchorPtr> indata_anchors_var;
+  GE_WARN_ASSERT(node->GetAllInDataAnchorsSize() == 2U,
+               "Skip lowering node %s, as: Input size is not 2.", node->GetNamePtr());
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors_var.emplace_back(in_anchor);
+  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+  auto gradients = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices_var[0], broadcasted_var);
+  auto features = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices_var[1], broadcasted_var);;
 
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
-  GE_ASSERT_NOTNULL(src->GetOwnerNode());
-  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  GE_WARN_ASSERT(src != nullptr,
+                 "Skip lowering node %s, as: Input anchor is nullptr.", node->GetNamePtr());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
+  GE_WARN_ASSERT(desc != nullptr,
+                 "Skip lowering node %s, as: Input opdesc is nullptr.", node->GetNamePtr());
   auto dtype = desc->GetDataType();
-  vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
-
-  float32_t negative_slope = 0.0;
+  auto zero = ScalarBroadcast2Size("0.0", dtype, broadcasted_var.size());
+  float32_t negative_slope = 0.0f;
   GE_ASSERT_TRUE(ge::AttrUtils::GetFloat(node->GetOpDesc(), "negative_slope", negative_slope));
-
   std::ostringstream oss;
-  oss.precision(7);                     // 设置小数点后位数
-  oss << std::fixed << negative_slope;  // 固定小数格式
-  std::string slope_str = oss.str();
+  oss.precision(7);
+  oss << std::fixed << negative_slope;
+  std::string slop_str = oss.str();
+  auto negative_slop_var = ScalarBroadcast2Size(slop_str, dtype, broadcasted_var.size());
 
-  loop::LoopVar scalar_slopevar = loop::Scalar(slope_str, dtype);
-  loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto scalar_broslope = loop::Broadcast(scalar_slopevar, status);
-
-  auto mask_pos = loop::Gt(features, scalar_zerovar);
-  auto mask_neg = loop::Le(features, scalar_zerovar);
-  auto mask_pos_float = loop::Cast(mask_pos, dtype);
-  auto mask_neg_float = loop::Cast(mask_neg, dtype);
-  auto grad_pos = loop::Mul(gradients, mask_pos_float);
-  auto grad_neg = loop::Mul(loop::Mul(gradients, mask_neg_float), scalar_broslope);
-  auto result = loop::Add(grad_pos, grad_neg);
-  loop::Store(node->GetOutDataAnchor(0), result);
+  auto mul_zero = loop::Mul(gradients, negative_slop_var);
+  auto gt = loop::Gt(features, zero);
+  auto select = loop::Where(gt, gradients, mul_zero);
+  loop::Store(node->GetOutDataAnchor(0), select);
   return GRAPH_SUCCESS;
 }
 

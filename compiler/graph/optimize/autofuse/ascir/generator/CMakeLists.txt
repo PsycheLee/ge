@@ -1,4 +1,4 @@
-include(${METADEF_DIR}/graph/ascendc_ir/generator/generator.cmake)
+include(${GE_METADEF_DIR}/graph/ascendc_ir/generator/generator.cmake)
 
 add_library(ascir_builtin_ops SHARED
         v1/ascir_builtin_ops.cpp
@@ -30,6 +30,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/v1/default_reg_func.cpp
         ../reg_func/v1/erf.cpp
         ../reg_func/v2/reduce_v2.cpp
+	../reg_func/v1/split.cpp
         )
 
 target_link_options(ascir_builtin_ops PRIVATE
@@ -44,11 +45,11 @@ target_include_directories(ascir_builtin_ops PRIVATE
         ../reg_func/v1/default_reg_func.h
         ../reg_func/v2/default_reg_func_v2.h
         ${METADEF_DIR}
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascendc_ir
-        ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph/ascendc_ir/generator
+        ${GE_METADEF_INC_DIR}
+        ${GE_METADEF_INC_DIR}/graph
+        ${GE_METADEF_INC_DIR}/graph/ascendc_ir
+        ${GE_METADEF_INC_DIR}/external
+        ${GE_METADEF_DIR}/graph/ascendc_ir/generator
         #${METADEF_DIR}/graph/ascendc_ir/utils
         )
 
@@ -93,14 +94,15 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/v1/default_reg_func.cpp
     ../reg_func/v1/erf.cpp
     ../reg_func/v2/reduce_v2.cpp
+    ../reg_func/v1/split.cpp
 )
 
 target_include_directories(aihac_codegen PRIVATE
     ${METADEF_DIR}
-    ${METADEF_DIR}/inc
-    ${METADEF_DIR}/inc/graph
-    ${METADEF_DIR}/inc/graph/ascendc_ir
-    ${METADEF_DIR}/inc/external
-    ${METADEF_DIR}/graph/ascendc_ir/generator
+    ${GE_METADEF_INC_DIR}
+    ${GE_METADEF_INC_DIR}/graph
+    ${GE_METADEF_INC_DIR}/graph/ascendc_ir
+    ${GE_METADEF_INC_DIR}/external
+    ${GE_METADEF_DIR}/graph/ascendc_ir/generator
     ${ops_header_dir}
 )

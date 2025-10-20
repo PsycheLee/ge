@@ -35,6 +35,7 @@ target_link_libraries(test_main PRIVATE
     test_py_module
     test_e2e
     runtime
+    metadef
     GTest::gtest
 )
 add_dependencies(test_main ascir_ops_headers)
@@ -53,6 +54,7 @@ target_link_libraries(test_main_regbase PRIVATE
     aihac_symbolizer
     test_regbase_ascendc
     runtime
+    metadef
     GTest::gtest
 )
 add_dependencies(test_main_regbase ascir_ops_headers)

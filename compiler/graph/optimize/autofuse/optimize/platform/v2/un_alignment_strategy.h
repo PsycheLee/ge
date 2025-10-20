@@ -21,6 +21,7 @@ class UnAlignmentStrategy : public BaseAlignmentStrategy {
 
  private:
   AlignmentType GetDefaultAlignmentType() override;
+  ge::Status LoadAlignmentInferFunc(const ge::AscNodePtr &node) override;
   ge::Status SetAlignInfoForTailBrcNodes(AlignmentType aligned_type, ge::AscNode *node, std::set<ge::Node *> &visited_nodes,
                                    std::queue<ge::Node *> &node_queue);
 };

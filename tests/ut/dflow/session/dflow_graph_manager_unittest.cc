@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include "dflow/compiler/model/dflow_graph_manager.h"
-#include "inc/graph/operator_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 #include "depends/slog/src/slog_stub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/share_graph.h"

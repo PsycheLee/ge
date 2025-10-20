@@ -32,7 +32,7 @@
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
 #include "task_generator/concat_group_partitioner.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
 #include "platform_context.h"
@@ -976,7 +976,7 @@ TEST_F(OptimizerStV2, concat_last1dim) {
   auto load_node = impl_graph.FindNode("load");
   ASSERT_NE(nullptr, load_node);
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "0");
   auto concat_node = impl_graph.FindNode("concat");
   ASSERT_NE(nullptr, concat_node);
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "2");

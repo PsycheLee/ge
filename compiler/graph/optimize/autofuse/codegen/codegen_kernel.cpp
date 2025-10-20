@@ -2336,7 +2336,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
     current_loop->AddCall(call);
     call->exec_condition = node->attr.sched.exec_condition;
-    call->enable_cache = this->is_graph_has_reduce_node 
+    call->enable_cache = this->is_graph_has_reduce_node
                               ? IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar)
                               : IsValidCacheCondition(call->exec_condition);
     call->axis = current_loop->axis_id;
@@ -3103,18 +3103,21 @@ bool Kernel::CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::Da
     output_dtypes.emplace_back(node->inputs()[0]->attr.dtype);
     return true;
   }
+  std::set<ge::DataType> unique_dtypes;
   for (auto output : node->outputs()) {
     if (output->attr.dtype == ge::DT_UNDEFINED) {
       return true;
     }
-    output_dtypes.emplace_back(output->attr.dtype);
+    unique_dtypes.insert(output->attr.dtype);
   }
+  GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
+  output_dtypes.push_back(*unique_dtypes.begin());  
   return true;
 }
 
 Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
   std::set<string> ignore_node_type = {"Ge", "Eq", "Ne", "Gt", "Le", "Broadcast", "Nop", "Sign", "LogicalNot",
-                                       "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd"};
+                                       "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd", "Split"};
   for (const auto &node : graph.GetAllNodes()) {
     // 对于动态输入和动态输出的节点，不进行类型检测
     const auto &ir_inputs = node->GetOpDescBarePtr()->GetIrInputs();
@@ -3337,6 +3340,9 @@ Status Kernel::GenerateSubGraphFuncDef(const Loop *root_loop, std::stringstream 
 
 Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result,
                         const ascir::ImplGraph &graph) {
+  if (ascgen_utils::IsCubeType(graph)) {
+    return ge::SUCCESS;
+  }
   stringstream ss;
 
   GE_ASSERT_SUCCESS(GenerateSubGraphFuncDef(&(this->root_loop), ss));
@@ -3503,13 +3509,18 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
     GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, schedule_graphs[i]),
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
     ss << tmp;
-    auto func_call = kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t");
+    std::string func_call;
+    if (ascgen_utils::IsCubeType(schedule_graphs[i])) {
+      func_call = kernel.GenCubeTilingFuncCall(schedule_graphs[i].GetName(), "&t");
+    } else {
+      func_call = kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t");
+    }
     func_calls.emplace_back(func_call, kernel.has_workspace_node, false);
   }
   std::vector<TilingFuncCall> current;
   std::vector<std::vector<TilingFuncCall>> per_group_func_calls;
   per_group_func_calls.emplace_back(std::move(func_calls));
-  AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
+  AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key, ascgen_utils::IsCubeFusedScheduled(fused_schedule_result));
   return ge::SUCCESS;
 }
 
@@ -3588,7 +3599,11 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
     GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), "AutofuseTilingData", tmp, schedule_graphs[i]),
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
     ss << tmp;
-    ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
+    if (ascgen_utils::IsCubeType(schedule_graphs[i])) {
+      ss1 << kernel.GenCubeTilingFuncCall(schedule_graphs[i].GetName(), "&t");
+    } else {
+      ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
+    }
   }
   return ge::SUCCESS;
 }
@@ -3663,6 +3678,48 @@ Status Kernel::GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResul
   return ge::SUCCESS;
 }
 
+std::string Kernel::GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const {
+  std::stringstream ss;
+  ss << "mat_mul_v3<";
+
+  std::vector<reference_wrapper<const Tensor>> input_tensors;
+  for (const auto &in_id : this->input_tensors) {
+    auto tensor_ptr = this->tpipe.GetTensor(in_id);
+    GE_ASSERT_NOTNULL(tensor_ptr, "", "Check[Param] tensor_ptr is nullptr");
+    input_tensors.emplace_back(*tensor_ptr);
+  }
+  std::vector<reference_wrapper<const Tensor>> output_tensors;
+  for (const auto &out_id : this->output_tensors) {
+    auto tensor_ptr = this->tpipe.GetTensor(out_id);
+    GE_ASSERT_NOTNULL(tensor_ptr, "", "Check[Param] tensor_ptr is nullptr");
+    output_tensors.emplace_back(*tensor_ptr);
+  }
+
+  std::string input_dtype_name;
+  GE_CHK_STATUS(Tensor::DtypeName(input_tensors[0].get().dtype, input_dtype_name), "Codegen get data type:%d failed",
+                static_cast<int32_t>(input_tensors[0].get().dtype));
+  std::string output_dtype_name;
+  GE_CHK_STATUS(Tensor::DtypeName(output_tensors[0].get().dtype, output_dtype_name), "Codegen get data type:%d failed",
+                static_cast<int32_t>(output_tensors[0].get().dtype));
+  ss << input_dtype_name << ", " << input_dtype_name << ", " << output_dtype_name << ", " << output_dtype_name << ">(";
+
+  if (use_list_tensor_) {
+    ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
+  } else {
+    for (auto &input : this->inputs) {
+      ss << input.Str() << ", ";
+    }
+    ss << "nullptr, ";
+    for (auto &output : this->outputs) {
+      ss << output.Str() << ", ";
+    }
+  }
+  ss << this->workspace_arg.Str() << ", ";
+  ss << "gm_tiling_data";
+  ss << ");" << std::endl;
+  return ss.str();
+}
+
 Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss,
                                         std::string &result, bool use_list_tensor, const CodegenConfig& config) {
   std::stringstream ss1;
@@ -3671,16 +3728,18 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
     ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
         << std::endl;
   } else {
-    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
-        << std::endl;
-    ss1 << "  REGISTER_TILING_DEFAULT(" << "AutofuseTilingData);" << std::endl;
-    if (IsEmptyTensorSence(fused_schedule_result)) {
-      ss1 << std::endl << "}" << std::endl;
-      ss << ss1.str();
-      result = ss.str();
-      return ge::SUCCESS;
-    } else {
-      ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+    if (!ascgen_utils::IsCubeFusedScheduled(fused_schedule_result)) {
+      ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
+          << std::endl;
+      ss1 << "  REGISTER_TILING_DEFAULT(" << "AutofuseTilingData);" << std::endl;
+      if (IsEmptyTensorSence(fused_schedule_result)) {
+        ss1 << std::endl << "}" << std::endl;
+        ss << ss1.str();
+        result = ss.str();
+        return ge::SUCCESS;
+      } else {
+        ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+      }
     }
   }
   if (use_list_tensor) {
@@ -3721,22 +3780,26 @@ void Kernel::AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::
 
 void Kernel::AppendFuncCall(std::stringstream &ss,
                             std::vector<std::vector<TilingFuncCall>> &per_group_func_calls,
-                            std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key) {
+                            std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key, bool is_cube) {
   if (depth == per_group_func_calls.size())  {
-    ss << (tiling_key == 0U ? "  if " : " else if ") << "(TILING_KEY_IS(" << std::to_string(tiling_key) << ")) {" << std::endl;
+    if (!is_cube) {
+      ss << (tiling_key == 0U ? "  if " : " else if ") << "(TILING_KEY_IS(" << std::to_string(tiling_key) << ")) {" << std::endl;
+    }
     for (const auto &tiling_func_call : current) {
       ss << "    " << tiling_func_call.func_call_ << std::endl;
       if (tiling_func_call.need_sync_all_) {
         ss << "    SyncAll();" << std::endl;
       }
     }
-    ss << "  }";
+    if (!is_cube) {
+      ss << "  }";
+    }
     tiling_key++;
     return;
   }
   for (const auto &func_call : per_group_func_calls[depth]) {
     current.push_back(func_call);
-    AppendFuncCall(ss, per_group_func_calls, current, depth + 1, tiling_key);
+    AppendFuncCall(ss, per_group_func_calls, current, depth + 1, tiling_key, is_cube);
     current.pop_back();
   }
 }
@@ -3882,7 +3945,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   };
   const string kAscendcAxpyStr = {
     #include "axpy_str.h"
-  };  
+  };
   const string kAscendcReciprocalStr = {
     #include "reciprocal_str.h"
   };
@@ -3919,6 +3982,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcWhereStr = {
     #include "where_str.h"
   };
+  const string kAscendcWhereRegBaseStr = {
+    #include "where_reg_base.h"
+  };
   const string kAscendcGatherStr = {
     #include "gather_str.h"
   };
@@ -3952,7 +4018,64 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcPowRegBaseStr = {
     #include "pow_reg_base.h"
   };
+  const string kAscendcErfRegBaseStr = {
+    #include "erf_reg_base.h"
+  };
+  const string kAscendcMatmulStr = {
+    #include "matmul_str.h"
+  };
+  const string kAscendcmat_mul_v3_common = {
+    #include "mat_mul_v3_common_str.h"
+  };
+  const string kAscendcmat_mul_tiling_data = {
+    #include "mat_mul_tiling_data_str.h"
+  };
+  const string kAscendcmat_mul_asw_block = {
+    #include "mat_mul_asw_block_str.h"
+  };
+  const string kAscendcmat_mul_dasw_block = {
+    #include "mat_mul_dasw_block_str.h"
+  };
+  const string kAscendcmat_mul_asw_kernel = {
+    #include "mat_mul_asw_kernel_str.h"
+  };
+  const string kAscendcmat_mul_stream_k_block = {
+    #include "mat_mul_stream_k_block_str.h"
+  };
+  const string kAscendcmat_mul_stream_k_kernel = {
+    #include "mat_mul_stream_k_kernel_str.h"
+  };
+  const string kAscendcmat_mul_v3_full_load_kernel_helper = {
+    #include "mat_mul_v3_full_load_kernel_helper_str.h"
+  };
+  const string kAscendcmat_mul_full_load = {
+    #include "mat_mul_full_load_str.h"
+  };
+  const string kAscendcmm_copy_cube_out = {
+    #include "mm_copy_cube_out_str.h"
+  };
+  const string kAscendcmm_custom_mm_policy = {
+    #include "mm_custom_mm_policy_str.h"
+  };
+  const string kAscendcmat_mul_fixpipe_opti = {
+    #include "mat_mul_fixpipe_opti_str.h"
+  };
+  const string kAscendcblock_scheduler_aswt = {
+    #include "block_scheduler_aswt_str.h"
+  };
+  const string kAscendcblock_scheduler_streamk = {
+    #include "block_scheduler_streamk_str.h"
+  };
+  const string kAscendcmat_mul_pingpong_basic_act = {
+    #include "mat_mul_pingpong_basic_act_str.h"
+  };
+  const string kAscendcmat_mul_streamk_basic_act = {
+    #include "mat_mul_streamk_basic_act_str.h"
+  };
 
+  const string kAscendcSplitRegBaseStr = {
+    #include "split_reg_base.h"
+  };
   std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
       {"duplicate.h", kAscendcDuplicateStr},
@@ -3972,6 +4095,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
       {"pow_reg_base.h", kAscendcPowRegBaseStr},
+      {"erf_reg_base.h", kAscendcErfRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},
@@ -3985,6 +4109,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"sigmoid.h", kAscendcSigmoidStr},
       {"sign.h", kAscendcSignStr},
       {"where.h", kAscendcWhereStr},
+      {"where_reg_base.h", kAscendcWhereRegBaseStr},
       {"gather.h", kAscendcGatherStr},
       {"gather_reg_base.h", kAscendcGatherRegBaseStr},
       {"subs.h", kAscendcSubsStr},
@@ -3994,7 +4119,25 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
       {"logical_not_reg_base.h", kAscendcLogicalNotStr},
       {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
-      {"logical_reg_base.h", kAscendcLogicalRegBaseStr}};
+      {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
+      {"split_reg_base.h", kAscendcSplitRegBaseStr},
+      {"matmul.h", kAscendcMatmulStr},
+      {"mat_mul_v3_common.h", kAscendcmat_mul_v3_common},
+      {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},
+      {"mat_mul_asw_block.h", kAscendcmat_mul_asw_block},
+      {"mat_mul_dasw_block.h", kAscendcmat_mul_dasw_block},
+      {"mat_mul_asw_kernel.h", kAscendcmat_mul_asw_kernel},
+      {"mat_mul_stream_k_block.h", kAscendcmat_mul_stream_k_block},
+      {"mat_mul_stream_k_kernel.h", kAscendcmat_mul_stream_k_kernel},
+      {"mat_mul_v3_full_load_kernel_helper.h", kAscendcmat_mul_v3_full_load_kernel_helper},
+      {"mat_mul_full_load.h", kAscendcmat_mul_full_load},
+      {"mm_copy_cube_out.h", kAscendcmm_copy_cube_out},
+      {"mm_custom_mm_policy.h", kAscendcmm_custom_mm_policy},
+      {"mat_mul_fixpipe_opti.h", kAscendcmat_mul_fixpipe_opti},
+      {"block_scheduler_aswt.h", kAscendcblock_scheduler_aswt},
+      {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
+      {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
+      {"mat_mul_streamk_basic_act.h", kAscendcmat_mul_streamk_basic_act}};
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());

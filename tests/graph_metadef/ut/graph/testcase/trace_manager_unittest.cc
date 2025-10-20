@@ -13,7 +13,7 @@
 #include <vector>
 #include <iostream>
 #include "mmpa/mmpa_api.h"
-#include "inc/common/util/trace_manager/trace_manager.h"
+#include "common/util/trace_manager/trace_manager.h"
 
 using namespace std;
 

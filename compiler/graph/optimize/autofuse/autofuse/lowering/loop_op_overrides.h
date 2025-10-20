@@ -15,6 +15,7 @@
 #include "graph/anchor.h"
 #include "graph/node.h"
 #include "loop_common.h"
+#include "cube.h"
 
 namespace ge {
 namespace loop {
@@ -33,12 +34,18 @@ class OpOverrides {
                                 const TensorLoopDesc &loop_desc, const Expression &offset) = 0;
   virtual CseVar StoreConcat(const std::string &buffer, const std::vector<CseVar> &inputs,
                              const TensorLoopDesc &loop_desc, const Expression &offset) = 0;
+
+  virtual CseVar StoreSplit(const std::vector<std::string> &buffers, const CseVar &src,
+                           const std::vector<TensorLoopDesc> &output_loop_descs, const Expression &offset, size_t output_idx) = 0;
   virtual CseVar Scalar(const std::string &face, ge::DataType dtype) = 0;
   virtual CseVar LoadSeed(const std::string &name, const CseVar &offset) = 0;
   virtual CseVar ReduceThenBroadcast(const CseVar &x, ReduceType reduce_type, int64_t reduce_dim) = 0;
   virtual CseVar ToDtypeBitcast(const CseVar &x, ge::DataType dst_type, ge::DataType src_type) = 0;
   virtual CseVar LeakyRelu(const CseVar &x, float32_t negative_slope) = 0;
   virtual CseVar Axpy(const CseVar &x1, const CseVar &x2, float32_t alpha) = 0;
+  virtual CseVar StoreMatMul(const std::string &buffer, const std::vector<CseVar> &inputs,
+                             const TensorLoopDesc &loop_desc, const MatMulAttr &matmul_attr,
+                             const std::vector<DataType> &explicit_output_dtypes) = 0;
 
   virtual CseVar Abs(const CseVar &x) = 0;
   virtual CseVar Acos(const CseVar &x) = 0;

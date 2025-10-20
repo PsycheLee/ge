@@ -257,7 +257,7 @@ TEST_F(UtestCaffeParser, acl_caffe_parser) {
   EXPECT_EQ(ParerUTestsUtils::ReadProtoFromText(weight_file_txt.c_str(), &proto), true);
   ParerUTestsUtils::WriteProtoToBinaryFile(proto, weight_file.c_str());
 
-  ge::GetParserContext().caffe_proto_path = case_dir + "/../../../../base/metadef/proto/caffe/caffe.proto";
+  ge::GetParserContext().caffe_proto_path = case_dir + "/../../../../graph_metadef/proto/caffe/caffe.proto";
 
   std::map<ge::AscendString, ge::AscendString> parser_params;
   ge::Graph graph;
@@ -452,7 +452,7 @@ TEST_F(UtestCaffeParser, CaffeWeightsParser_Parse_test)
   ret = weightParser.Parse(file, graph);
   EXPECT_EQ(ret, FAILED);
 
-  std::string caffe_proto = case_dir + "/../../../base/metadef/proto/caffe/";
+  std::string caffe_proto = case_dir + "/../../../graph_metadef/proto/caffe/";
   std::string custom_proto = case_dir + "/caffe_model/";
   ge::GetParserContext().caffe_proto_path.assign(caffe_proto);
   ge::GetParserContext().custom_proto_path.assign(custom_proto);
@@ -460,7 +460,7 @@ TEST_F(UtestCaffeParser, CaffeWeightsParser_Parse_test)
   EXPECT_EQ(ret, FAILED);
 
   custom_proto = case_dir + "/caffe_models/";
-  caffe_proto = case_dir + "/../../../../../../base/metadef/proto/caffe/";
+  caffe_proto = case_dir + "/../../../../../../graph_metadef/proto/caffe/";
   ge::GetParserContext().caffe_proto_path.assign(caffe_proto);
   ge::GetParserContext().custom_proto_path.assign(custom_proto);
   ret = weightParser.Parse(file, graph);
@@ -473,7 +473,7 @@ TEST_F(UtestCaffeParser, CaffeWeightsParser_ParseWeightByFusionProto_test)
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
   std::string weight_file = case_dir + "/caffe_model/caffe_add.caffemodel";
-  std::string model_file = case_dir + "/../../../../base/metadef/proto/caffe/caffe.proto";
+  std::string model_file = case_dir + "/../../../../graph_metadef/proto/caffe/caffe.proto";
   const char *weight_path = model_file.c_str();
   std::string fusion_proto_path = model_file;
   std::string fusion_proto_name = "caffe";
@@ -736,9 +736,9 @@ TEST_F(UtestCaffeParser, CaffeModelParser_CustomProtoParse_test)
   EXPECT_EQ(ret, FAILED);
 
   model_file = case_dir + "/caffe_model/caffe_add.pbtxt";
-  custom_proto = case_dir + "/../../../../../base/metadef/proto/caffe/caffe.proto";
+  custom_proto = case_dir + "/../../../../../graph_metadef/proto/caffe/caffe.proto";
   model_path = model_file.c_str();
-  std::string caffe_proto_path = case_dir + "/../../../../../base/metadef/proto/caffe/caffe.proto";
+  std::string caffe_proto_path = case_dir + "/../../../../../graph_metadef/proto/caffe/caffe.proto";
   ret = modelParser.CustomProtoParse(model_path, custom_proto, caffe_proto_path, operators);
   EXPECT_EQ(ret, SUCCESS);
 }
@@ -862,7 +862,7 @@ TEST_F(UtestCaffeParser, CaffeWeightsParser_ConvertLayerParameter_test)
 
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
-  std::string caffe_proto = case_dir + "/../../../../../../base/metadef/proto/caffe/";
+  std::string caffe_proto = case_dir + "/../../../../../../graph_metadef/proto/caffe/";
   google::protobuf::compiler::DiskSourceTree sourceTree;
   sourceTree.MapPath("project_root", caffe_proto);
   google::protobuf::compiler::Importer importer(&sourceTree, nullptr);
@@ -1119,7 +1119,7 @@ TEST_F(UtestCaffeParser, CaffeWeightsParser_ParseLayerParameter_test)
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
   google::protobuf::compiler::DiskSourceTree sourceTree;
-  std::string caffe_proto = case_dir + "/../../../../../../base/metadef/proto/caffe/";
+  std::string caffe_proto = case_dir + "/../../../../../../graph_metadef/proto/caffe/";
   sourceTree.MapPath("project_root", caffe_proto);
   google::protobuf::compiler::Importer importer(&sourceTree, nullptr);
   importer.Import("project_root/caffe.proto");
@@ -1149,7 +1149,7 @@ TEST_F(UtestCaffeParser, CaffeModelParser_ParseLayerParameter_test)
 
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
-  std::string caffe_proto = case_dir + "/../../../../../../base/metadef/proto/caffe/";
+  std::string caffe_proto = case_dir + "/../../../../../../graph_metadef/proto/caffe/";
   google::protobuf::compiler::DiskSourceTree sourceTree;
   sourceTree.MapPath("project_root", caffe_proto);
   google::protobuf::compiler::Importer importer(&sourceTree, nullptr);
@@ -1230,7 +1230,7 @@ TEST_F(UtestCaffeParser, CaffeOpParser_ParseParms_test)
   CaffeOpParser parser;
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
-  std::string caffe_proto = case_dir + "/../../../../../../base/metadef/proto/caffe/";
+  std::string caffe_proto = case_dir + "/../../../../../../graph_metadef/proto/caffe/";
   google::protobuf::compiler::DiskSourceTree sourceTree;
   sourceTree.MapPath("project_root", caffe_proto);
   google::protobuf::compiler::Importer importer(&sourceTree, nullptr);

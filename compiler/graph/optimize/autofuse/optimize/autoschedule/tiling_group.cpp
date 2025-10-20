@@ -136,9 +136,6 @@ static bool MergeYAndR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
 }
 
 static bool MergeRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
-  if (is_ge_call && is_canfuse_call) {
-    return false;
-  }
   return CheckYAndR(rhs_group.y_group, lhs_group.r_group, is_canfuse_call);
 }
 
@@ -172,9 +169,6 @@ static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
 }
 
 static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
-  if (is_ge_call && is_canfuse_call) {
-    return false;
-  }
   return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order, is_canfuse_call);
 }
 
@@ -508,6 +502,56 @@ Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   return ge::SUCCESS;
 }
 
+Status TilingGroup::GenSplitTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
+  std::vector<ascir::AxisId> axes;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
+  const std::vector<ascir::SizeExpr> &input_repeats = node.inputs[0].attr.repeats;    // 前端保证
+  const std::vector<ascir::SizeExpr> &output_repeats = node.outputs[0].attr.repeats;  // 前端保证
+  GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
+                 "The output dim cnt [%zu] of split mismatch with input dim cnt [%zu].", output_repeats.size(),
+                 input_repeats.size());
+
+  ascir::SizeExpr pre_size = ge::ops::One;
+  size_t split_dim{0UL};
+  for (size_t i = 0UL; i < input_repeats.size(); ++i) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
+      GELOGD("Split node [%s], input_repeats[%zu]=%s, output_repeats[%zu]=%s, pre_size=%s.", node.GetNamePtr(), i,
+             input_repeats[i].Str().get(), i, output_repeats[i].Str().get(), pre_size.Str().get());
+      split_dim = i;
+      break;
+    }
+    pre_size = pre_size * input_repeats[i];
+  }
+  GELOGD("Split node [%s], split_dim is %zu", node.GetNamePtr(), split_dim);
+  // 首轴Split在schedule前会被替换成store，因此canfuse会按照elewise生成AxisGroup
+  if (split_dim == 0UL || (ge::SymbolicUtils::StaticCheckEq(pre_size, ge::ops::One) == ge::TriBool::kTrue)) {
+    GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group));
+    axes_group.axes_order.reserve(axes_group.y_group.size());
+    for (size_t i = 0UL; i < axes_group.y_group.size(); ++i) {
+      axes_group.axes_order.push_back(i);
+    }
+    return ge::SUCCESS;
+  }  
+
+  axes_group.axes_order.reserve(axes.size());
+  for (size_t i = 0UL; i < axes.size(); ++i) {
+    if (i < split_dim) {
+      axes_group.y_group.push_back(axes[i]);
+      axes_group.axes_order.push_back(i);
+    } else {
+      axes_group.n_group.push_back(axes[i]);
+    }
+  }
+  // 由于split的输入和输出大小不同，codegen需要输入输出在split_dim上用不同符号来表达
+  // 因此需要同时将输入和输出的split_dim的axis_id加到中ngroup中
+  for (auto &input_view : node.outputs()) {
+    if (input_view->attr.axis.size() > split_dim) {
+      axes_group.n_group.push_back(input_view->attr.axis[split_dim]);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 void TilingGroup::NormGroup(AxisGroup &group) {
   if (group.x_group.empty()) {
     group.x_group.push_back(kDefaultGroup);
@@ -528,6 +572,8 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
       {ge::ComputeType::kComputeReduce, TilingGroup::GenReduceTilingGroup},
       {ge::ComputeType::kComputeConcat, TilingGroup::GenConcatTilingGroup},
       {ge::ComputeType::kComputeTranspose, TilingGroup::GenTransposeTilingGroup},
+      {ge::ComputeType::kComputeSplit, TilingGroup::GenSplitTilingGroup},
+      {ge::ComputeType::kComputeCube, TilingGroup::GenElewiseTilingGroup},
   };
 
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce && is_reduce_ar_fullLoad) {

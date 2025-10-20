@@ -1,0 +1,54 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+
+#ifndef AUTOFUSE_LOWER_SPLIT_HELPER_H
+#define AUTOFUSE_LOWER_SPLIT_HELPER_H
+#include "graph/node.h"
+#include "graph/compute_graph.h"
+#include "loop_api.h"
+#include "ascendc_ir.h"
+
+namespace ge {
+class LowerSplitHelper {
+ public:
+  explicit LowerSplitHelper(NodePtr fused_asc_backend_node);
+  static graphStatus LiftingPoorPerfFusedAscBackendOps(const ComputeGraphPtr &graph);
+ private:
+  enum class SplitCase : int32_t {
+    kFirstDim = 0,
+    kAllAligned = 1,
+    kOther = 2,
+    kNoLifting = 3,
+  };
+  graphStatus LiftingPoorPerfFusedAscBackendOp();
+  bool FindSplitAscBackendNode();
+  static AscNodePtr FindSplitNode(const AscGraph &asc_graph);
+
+  graphStatus ParseSplitNode();
+  graphStatus ParseSplitCase();
+  graphStatus NeedLifting(bool &need_lifting);
+  graphStatus UnfoldFusedAscBackend() const;
+  bool CheckGraph() const;
+
+  ComputeGraphPtr graph_;
+  NodePtr fused_asc_backend_node_;
+  NodePtr split_asc_backend_node_;
+  AscNodePtr split_node_;
+  std::vector<ge::Expression> output_shape_;
+  std::vector<std::vector<ge::Expression>> input_shapes_;
+  SplitCase case_ = SplitCase::kNoLifting;
+  size_t split_dim_ = 0;
+  int64_t total_fused_dim_size_ = 0L;
+  int64_t output_dim_size_ = -1L;
+};
+}  // namespace ge
+
+#endif  // ASCGEN_DEV_AUTOFUSE_LOWERING_LOWER_SPLIT_HELPER_H_

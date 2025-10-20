@@ -8451,7 +8451,7 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
     }
 
     // kfc流下发event wait
-    rt_ret = rtStreamWaitEvent(hccl_group_ordered_stream_list_[i], hccl_group_ordered_event_list_[i]);
+    rt_ret = rtStreamWaitEventWithTimeout(hccl_group_ordered_stream_list_[i], hccl_group_ordered_event_list_[i], 0U);
     if (rt_ret != RT_ERROR_NONE) {
       REPORT_INNER_ERR_MSG("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:%d", rt_ret);

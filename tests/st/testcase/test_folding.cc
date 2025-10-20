@@ -49,6 +49,23 @@ class TestClipByValue : public Kernel {
 };
 REGISTER_COMPUTE_NODE_KERNEL(ClipByValue, TestClipByValue);
 
+const char *kFakeWhere = "FakeWhere";
+class TestWhereKernelAicpu : public Kernel {
+public:
+  Status Compute(const ge::OpDescPtr op_desc_ptr, const std::vector<ge::ConstGeTensorPtr> &input,
+                 std::vector<ge::GeTensorPtr> &v_output) override {
+    auto output = std::make_shared<GeTensor>();
+    std::vector<uint8_t> data{1, 2, 3, 4, 5, 6, 7, 8, 9};
+    std::vector<int64_t> shape{-1};
+    output->MutableTensorDesc().SetShape(GeShape(shape));
+    output->SetData(data);
+    output->MutableTensorDesc().SetDataType(DT_UINT8);
+    v_output.push_back(output);
+    return SUCCESS;
+  }
+};
+REGISTER_COMPUTE_NODE_KERNEL(kFakeWhere, TestWhereKernelAicpu);
+
 namespace {
   graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
 // Transpose infer
@@ -107,7 +124,8 @@ class ConstantFoldingTest : public testing::Test {
     .Install(FakeOp(FLATTEN).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
     .Install(FakeOp(SQUEEZEV3).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
     .Install(FakeOp(ClipByValue).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
-    .Install(FakeOp(CAST).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction));
+    .Install(FakeOp(CAST).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
+    .Install(FakeOp("FakeWhere").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction));
   }
   void TearDown() {
     std::cout << "End constant folding st" << std::endl;
@@ -686,5 +704,43 @@ TEST_F(ConstantFoldingTest, test_do_not_constant_folding) {
     auto node = graph->FindNode("gathershapes");
     EXPECT_NE(node, nullptr);
     EXPECT_EQ(node->GetOpDesc()->HasAttr(ATTR_NAME_DO_NOT_CONSTANT_FOLDING), true);
+  };
+}
+
+TEST_F(ConstantFoldingTest, TestFolding_Ok_IgnoreFoldingWhen) {
+  GeTensor weight;
+  std::vector<uint8_t> data(9);
+  weight.SetData(data);
+  GeTensorDesc weight_desc;
+  weight_desc.SetShape(GeShape({9}));
+  weight_desc.SetOriginShape(GeShape({9}));
+  weight.SetTensorDesc(weight_desc);
+
+  DEF_GRAPH(test_graph) {
+    const auto const0 =
+        OP_CFG(CONSTANT).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {9}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
+    auto where = OP_CFG("FakeWhere").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1);
+    CHAIN(NODE("const0", const0)->EDGE(0, 0)->NODE("where", where)->NODE("net_output", net_output));
+  };
+  Graph graph = ToGeGraph(test_graph);
+  const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  const auto where_node = compute_graph->FindNode("where");
+  const auto where_infer_func = [](Operator &op) {
+    op.GetOutputDesc(0).SetShape(Shape({-1}));
+    op.GetOutputDesc(0).SetOriginShape(Shape({-1}));
+    return GRAPH_SUCCESS;
+  };
+  where_node->GetOpDesc()->AddInferFunc(where_infer_func);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  auto ret = session.CompileGraph(1);
+  // where has no lowering func
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    const auto &node = GraphUtils::FindNodeFromAllNodes(const_cast<ComputeGraphPtr &>(graph), "where");
+    EXPECT_NE(node, nullptr);
   };
 }

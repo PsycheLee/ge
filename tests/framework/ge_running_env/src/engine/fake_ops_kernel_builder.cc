@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "checker.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "graph/utils/node_utils.h"
 #include "common/ge_inner_error_codes.h"
@@ -17,6 +18,38 @@
 #include "framework/common/debug/ge_log.h"
 #include "base/err_msg.h"
 FAKE_NS_BEGIN
+
+namespace {
+graphStatus FakeCalcNodeOffsetByReuseInput(const Node &node) {
+  auto owner_graph = node.GetOwnerComputeGraphBarePtr();
+  GE_ASSERT_NOTNULL(owner_graph);
+  if (!owner_graph->GetGraphUnknownFlag()) {
+    auto op_desc = node.GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto &output_desc = op_desc->MutableOutputDesc(0);
+    GE_ASSERT_NOTNULL(output_desc);
+    ge::TensorUtils::SetReuseInput(*output_desc, true);
+    ge::TensorUtils::SetReuseInputIndex(*output_desc, 0);
+    GELOGI("GeLocal Op %s type %s set reuse input.", node.GetName().c_str(), node.GetType().c_str());
+  }
+  return ge::SUCCESS;
+}
+}  // namespace
+
+using CalcOpParamCall = std::function<graphStatus(const Node &node)>;
+std::map<std::string, CalcOpParamCall> FakeOpsKernelBuilder::calc_op_param_call = {
+  {"Bitcast", FakeCalcNodeOffsetByReuseInput},
+  {"Flatten", FakeCalcNodeOffsetByReuseInput},
+  {"FlattenV2", FakeCalcNodeOffsetByReuseInput},
+  {"ExpandDims", FakeCalcNodeOffsetByReuseInput},
+  {"ReFormat", FakeCalcNodeOffsetByReuseInput},
+  {"Squeeze", FakeCalcNodeOffsetByReuseInput},
+  {"Unsqueeze", FakeCalcNodeOffsetByReuseInput},
+  {"SqueezeV2", FakeCalcNodeOffsetByReuseInput},
+  {"UnsqueezeV2", FakeCalcNodeOffsetByReuseInput},
+  {"SqueezeV3", FakeCalcNodeOffsetByReuseInput},
+  {"UnsqueezeV3", FakeCalcNodeOffsetByReuseInput}
+};
 
 FakeOpsKernelBuilder::FakeOpsKernelBuilder(const std::string &info_store_name) : InfoStoreHolder(info_store_name) {}
 FakeOpsKernelBuilder::FakeOpsKernelBuilder() : InfoStoreHolder() {}
@@ -88,6 +121,11 @@ Status FakeOpsKernelBuilder::CalcOpRunningParam(Node &ge_node) {
     }
   }
 
+  if (calc_op_param_call.find(type) != calc_op_param_call.end()) {
+    GE_ASSERT_SUCCESS(calc_op_param_call[type](ge_node),
+                      "[Call]calc_op_param_call faild, node name: %s, node type: %s.",
+                      name.c_str(), type.c_str());
+  }
   GELOGD("Calc op[%s:%s] running param success.", name.c_str(), type.c_str());
   return SUCCESS;
 }

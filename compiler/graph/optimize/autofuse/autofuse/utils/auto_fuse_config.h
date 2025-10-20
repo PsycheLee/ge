@@ -143,6 +143,8 @@ class AutoFuseConfig {
     int64_t max_output_memory_size_after_fusion = 13LL * 1024 * 1024 * 1024;  // 节点融合后输出内存最大值，暂时设置为13G
     AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
     std::unordered_set<std::string> improve_precision_blacklist;
+    size_t max_reduce_can_fuse_elementwise_nums = 3U;  // Reduce可以向后融合elementwise节点的最大个数
+    size_t max_compute_nodes_num_in_elementwise_ascgraph = 3U;  // Reduce向后融合的elementwise节点对应的ascgraph
   };
 
   struct LoweringStrategyConfig {
@@ -152,6 +154,7 @@ class AutoFuseConfig {
     size_t recomputation_threshold{1U};  // 单输出节点重计算阈值，节点输出output个数大于该值将realize
     bool experimental_lowering_reduce{false};
     bool experimental_lowering_concat{false};
+    bool experimental_lowering_split{false};
     bool experimental_lowering_slice{false};
     bool experimental_lowering_transpose{false};
     bool experimental_lowering_gather{false};
@@ -247,6 +250,7 @@ class AutoFuseConfig {
     bool enable_lowering_concat = false;
     bool enable_lowering_reduce = false;
     bool enable_lowering_slice = false;
+    bool enable_lowering_split = false;
     bool enable_lowering_transpose = false;
     bool enable_lowering_gather = false;
     size_t recomputation_threshold = 1U;
@@ -254,15 +258,17 @@ class AutoFuseConfig {
     LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_reduce, "reduce", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_slice, "slice", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_split, "split", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_transpose, "transpose", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_gather, "gather", all_flags);
     LoweringRecomputationThresholdConfigUpdate(recomputation_threshold, all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
+    this->lowering_strategy_config_.experimental_lowering_split =
+        enable_lowering_split || ReadBoolEnv("EXPERIMENTAL_LOWERING_SPLIT", false);
     this->lowering_strategy_config_.experimental_lowering_reduce =
         enable_lowering_reduce || ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
-    ;
     this->lowering_strategy_config_.experimental_lowering_slice =
         enable_lowering_slice || ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
     this->lowering_strategy_config_.experimental_lowering_transpose =

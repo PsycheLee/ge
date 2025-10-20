@@ -911,7 +911,6 @@ TEST_F(UtestModelExecutorTest, test_flow_model_check_and_release_memory) {
   flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(flow_root_compute_graph->GetName(), ge_model);
 
-  AttrUtils::SetBool(flow_root_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, true);
   EXPECT_EQ(model_executor.CheckAndReleaseMemory(flow_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
 

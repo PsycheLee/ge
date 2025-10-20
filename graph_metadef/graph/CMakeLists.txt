@@ -17,6 +17,7 @@ set(GRAPH_BASE_SOURCE_LIST
     "utils/args_format_desc.cc"
     "normal_graph/operator.cc"
     "normal_graph/operator_impl.cc"
+    "${METADEF_DIR}/base/attr/attr_store.cc"
     "attr/attr_group_serialize.cc"
     "attr/attr_group_base.cc"
     "attr/attr_group_serializer_registry.cc"

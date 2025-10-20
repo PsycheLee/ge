@@ -36,9 +36,12 @@ target_compile_options(autofusion_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 
 target_include_directories(autofusion_ut PUBLIC
         ${AUTOFUSE_ROOT_DIR}
-        ${CODE_ROOT_DIR}/tests/framework/easy_graph/include
-        ${CODE_ROOT_DIR}/tests/framework/ge_graph_dsl/include
-        ${CODE_ROOT_DIR}/tests/framework/eager_style_graph_builder
+        ${CODE_ROOT_DIR}/../../../../
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_graph/include
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/ge_graph_dsl/include
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/eager_style_graph_builder
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/ut/autofuse
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
         )
 
 target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
@@ -58,6 +61,7 @@ target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         aihac_ir_register
         graph_base
         graph
+        metadef
         metadef_headers
         atrace_headers
         asc_slog_stub

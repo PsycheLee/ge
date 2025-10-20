@@ -1146,8 +1146,8 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node
     if ((load_node->GetType() != kLoadType) && (load_node->GetType() != kGatherType)) {
       continue;
     }
-    // 如果load包含了view操作，我们不能删除load节点
-    if (!IsSimplestLoad(node2, load_node, data_node, attr_infos)) {
+    // 如果load包含了view操作，我们不能删除load节点;cube不需要去merge load
+    if (!IsSimplestLoad(node2, load_node, data_node, attr_infos) && !IsCubeAscNode(node1)) {
       if (is_reduction) {
         GELOGD(
             "data node: %s(%s) is view and pre graph have view node, transfer data output tensor to store peer node.",
@@ -2788,5 +2788,61 @@ Status BackendUtils::DumpGraphAndSubgraphs(const std::vector<std::string> &targe
   // dump图
   GE_ASSERT_SUCCESS(manager.DumpGraphAndSubgraphs(target_graphs, path));
   return SUCCESS;
+}
+
+bool BackendUtils::IsCubeNodeType(const NodePtr &node) {
+  static const std::unordered_map<std::string, std::string> kCubeTypeList = {
+      {kMatMul, kMatMul},
+      {kMatMulBias, kMatMulBias},
+      {kMatMulOffset, kMatMulOffset},
+      {kMatMulOffsetBias, kMatMulOffsetBias},
+      {kBatchMatMul, kBatchMatMul},
+      {kBatchMatMulBias, kBatchMatMulBias},
+      {kBatchMatMulOffset, kBatchMatMulOffset},
+      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias}};
+
+  auto node_type = node->GetType();
+  auto it = kCubeTypeList.find(node_type);
+  return (it != kCubeTypeList.end());
+}
+
+bool BackendUtils::IsCubeAscNode(const NodePtr &asc_node) {
+  const auto &op_desc = asc_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(attr);
+  if (attr->HasFuseType(loop::FuseType::kCube)) {
+    return true;
+  }
+  return false;
+}
+
+size_t BackendUtils::GetComputeNodeNumInAscgraph(const NodePtr &node) {
+  const auto asc_graph = GetNodeFusedAscGraph(node);
+  GE_ASSERT_NOTNULL(asc_graph);
+  size_t compute_node_num = 0UL;
+  for (const auto &sub_node : asc_graph->GetAllNodes()) {
+    const auto node_type = sub_node->GetType();
+    if (node_type == kDataType || node_type == kLoadType || node_type == kStoreType || node_type == kOutputType) {
+      continue;
+    }
+    compute_node_num += 1UL;
+  }
+  return compute_node_num;
+}
+
+bool BackendUtils::IsAllInputFromSameNode(const NodePtr &node) {
+  const auto in_anchor_size = node->GetAllInDataAnchorsSize();
+  const auto target_node = node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+  GE_ASSERT_NOTNULL(target_node);
+  for (auto i = 1U; i < in_anchor_size; ++i) {
+    const auto parent_node = node->GetInDataAnchor(i)->GetPeerOutAnchor()->GetOwnerNode();
+    if (parent_node != target_node) {
+      GELOGD("node %s(%s) inputs(0, %d) come from different nodes", node->GetNamePtr(), node->GetType().c_str(), i);
+      return false;
+    }
+  }
+  GELOGD("node %s(%s) inputs come from same node", node->GetNamePtr(), node->GetType().c_str());
+  return true;
 }
 }  // namespace ge

@@ -28,11 +28,15 @@
 #include "utils/auto_fuse_config.h"
 #include "compliant_op_desc_builder.h"
 
+#include "depends/runtime/src/runtime_stub.h"
+#include "platform/v2/platformv2.h"
+
 using namespace std;
 using namespace testing;
 namespace ge {
 using namespace autofuse;
 const static bool _ = []() {
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_slice = true;
@@ -145,12 +149,37 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
     RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
     RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   }
   void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  }
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+class LoopGraphLoweringStrategyUTV2 : public testing::Test {
+public:
+protected:
+  void SetUp() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+    RuntimeStub::SetInstance(stub_v2);
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
+    RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+    RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+  }
+  void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+    RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v1 = std::make_shared<RuntimeStub>();
+    RuntimeStub::SetInstance(stub_v1);
   }
   std::unique_ptr<es::Graph> es_graph_;
 };
@@ -372,6 +401,32 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopGraphLoweringStrategyUTV2, SkipSplitAsDisabled) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data", nullptr);
+    data.SetSymbolShape({"6", "s1", "s2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto outputs = es::Split(split_dim,data, 2,2);
+    outputs[0].SetSymbolShape({"3", "s1", "s2"});
+    outputs[1].SetSymbolShape({"3", "s1", "s2"});
+    es_graph_->SetOutput(outputs[0], 0);
+    es_graph_->SetOutput(outputs[1], 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto split = cg->FindNode("Split_1");
+  ASSERT_NE(split, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().experimental_lowering_split;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = origin; });
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(split->GetOutDataAnchor(0));
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
@@ -1065,6 +1120,69 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
+TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase1) {
+[this]() {
+auto data = es_graph_->CreateInput(0, "data0", nullptr);
+data.SetSymbolShape({"s0", "s1", "s2"});
+auto abs1 = es::Abs(data);  // 3 inputs
+abs1.SetSymbolShape({"s0", "s1", "s2"});
+
+auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+auto reduce = es::ReduceSum(abs1, axis, false);
+reduce.SetSymbolShape({"s0", "s2"});
+
+auto abs2 = es::Abs(reduce);  // 5 inputs after lowering fuse
+abs2.SetSymbolShape({"s0", "s2"});
+es_graph_->SetOutput(abs2, 0);
+}();
+
+auto graph = es_graph_->Build();
+auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+auto cons1 = cg->FindNode("FileConstant_1");
+ASSERT_NE(cons1, nullptr);
+(void) AttrUtils::SetBool(cons1->GetOpDesc(), "_is_from_constant_folding", true);
+
+GraphUtils::AddEdge(cg->FindNode("Abs_0")->GetOutControlAnchor(), cg->FindNode("FileConstant_1")->GetInControlAnchor());
+GraphUtils::AddEdge(cg->FindNode("FileConstant_1")->GetOutControlAnchor(), cg->FindNode("Abs_3")->GetInControlAnchor());
+LoweringConfig config;
+ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase2) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce = es::ReduceSum(abs1, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+
+    auto axis1 = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce1 = es::ReduceSum(data, axis1, true);
+    reduce1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+    es_graph_->SetOutput(reduce1, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto cons1 = cg->FindNode("FileConstant_1");
+  ASSERT_NE(cons1, nullptr);
+  auto reduce2 = cg->FindNode("ReduceSum_4");
+  ASSERT_NE(reduce2, nullptr);
+  (void) AttrUtils::SetBool(cons1->GetOpDesc(), "_is_from_constant_folding", true);
+
+  GraphUtils::AddEdge(reduce2->GetOutControlAnchor(), cg->FindNode("FileConstant_1")->GetInControlAnchor());
+  LoweringConfig config;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
 TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsHeavyOps) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
@@ -1574,6 +1692,120 @@ TEST_F(LoopGraphLoweringStrategyUT, LoweringReduceSumFP16) {
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_ReduceSumD, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, MatMul) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s1", "s2"});
+    auto mm = es::MatMulV2(abs, data1, nullptr, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    auto abs1 = es::Abs(mm);
+    abs1.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMulV2_1");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  LoweringConfig config;
+  config.max_buffer_readers = 3U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(offset_w, [])
+tmp3 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp4 = ge.AscBackend(autofuse_cube_1_MatMulV2, [tmp3, tmp1, tmp2])
+tmp5 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp4])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, BatchMatMul) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    data1.SetSymbolShape({"s1", "s2"});
+    offset_w.SetSymbolShape({"s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s1", "s2"});
+    auto mm = es::BatchMatMulV2(abs, data1, nullptr, offset_w);
+    mm.SetSymbolShape({"s1", "s2"});
+    auto abs1 = es::Abs(mm);
+    abs1.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("BatchMatMulV2_1");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3 = cg->FindNode("offset_w");
+  auto tmp_desc3 = data3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_INT8);
+  tmp_desc3->SetOriginDataType(DT_INT8);
+  auto abs = cg->FindNode("Abs_0");
+  auto tmp_desc4 = abs->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(DT_FLOAT16);
+  tmp_desc4->SetOriginDataType(DT_FLOAT16);
+
+  LoweringConfig config;
+  config.max_buffer_readers = 3U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(offset_w, [])
+tmp3 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp4 = ge.AscBackend(autofuse_cube_1_BatchMatMulV2, [tmp3, tmp1, tmp2])
+tmp5 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp4])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
 )");
 }
 }  // namespace ge

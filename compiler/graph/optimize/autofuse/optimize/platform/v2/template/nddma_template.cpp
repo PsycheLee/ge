@@ -98,16 +98,23 @@ Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node,
 
 /**
  * 生成NDDMA模版，具体逻辑如下：
- * 1. 遍历图上所有节点，找到load节点时，判断是否为输出多引用，若不是则继续执行步骤2
- * 2.判断原图是否有Transpose，若有则将transpose移到nddma节点，随路操作
- *   判断load节点的输出是否为brc节点，若是则将load和brc合并为nddma节点
+ * 1. 遍历图找到Transpose节点，将load与transpose转为nddma节点
+ * 2. 遍历图找到load节点，判断是否为输出多引用，若不是则继续执行步骤3
+ * 3. 判断load节点的输出是否为brc节点，若是则将load和brc合并为nddma节点
  */
 ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                                    ge::AscGraph &new_case) {
   bool is_nddma_generated = false;
+  for  (const auto &node : new_case.GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    if (ge::ops::IsOps<ge::ascir_op::Transpose>(node)) {
+      GE_ASSERT_SUCCESS(TransposeToNddmaNode(node, new_case));
+      is_nddma_generated = true;
+    }
+  }
   for (const auto &node : new_case.GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
-    if (!ge::ops::IsOps<ge::ascir_op::Load>(node) && !ge::ops::IsOps<ge::ascir_op::Transpose>(node)) {
+    if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
       continue;
     }
     if (node->GetOutAllNodes().size() > 1UL) {
@@ -120,10 +127,6 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
     GE_CHECK_NOTNULL(peer_in_anchor);
     const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(peer_in_anchor->GetOwnerNode());
     GE_CHECK_NOTNULL(out_node);
-    if (ge::ops::IsOps<ge::ascir_op::Transpose>(node)) {
-      GE_ASSERT_SUCCESS(TransposeToNddmaNode(node, new_case));
-      is_nddma_generated = true;
-    }
     if (ge::ops::IsOps<ge::ascir_op::Broadcast>(out_node)) {
       GE_ASSERT_SUCCESS(GenNddmaNode(node, std::dynamic_pointer_cast<ge::AscNode>(out_node), new_case));
       is_nddma_generated = true;

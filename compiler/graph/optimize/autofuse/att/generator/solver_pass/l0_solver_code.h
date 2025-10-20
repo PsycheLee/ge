@@ -380,7 +380,7 @@ inline std::string GenL0TileSolver() {
   strs += GenSortedvarsAnnotaion();
   strs += "  L0Var *sortedvars_{nullptr};\n";
   strs += GenMaxcoreAnnotaion();
-  strs += "  int32_t max_corenum_{-1};\n";
+  strs += "  int64_t max_corenum_{-1};\n";
   strs += GenMacuseAnnotaion();
   strs += "  int32_t max_macuse_{-1};\n";
   strs += "};\n";
@@ -473,7 +473,7 @@ inline std::string GenMaxCoreNumFunc() {
   strs += "            : 1;\n";
   strs += "    total_block_size *= block_num;\n";
   strs += "  }\n";
-  strs += "  int32_t max_core_num =\n";
+  strs += "  int64_t max_core_num =\n";
   strs += "      total_block_size > core_num ? core_num : total_block_size;\n";
   strs += "  return max_core_num;\n";
   strs += "}\n";

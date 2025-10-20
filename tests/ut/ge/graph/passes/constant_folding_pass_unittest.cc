@@ -39,6 +39,7 @@ const char *WrongYes1 = "WrongYes1";
 const char *WrongYes2 = "WrongYes2";
 const char *WrongYes3 = "WrongYes3";
 const char *WhereDynamic2Static = "WhereDynamic2Static";
+const char *WhereDynamic = "WhereDynamic";
 
 class TestAddNKernel : public Kernel {
  public:
@@ -71,6 +72,22 @@ class TestWhereKernel : public Kernel {
   }
 };
 REGISTER_COMPUTE_NODE_KERNEL(WhereDynamic2Static, TestWhereKernel);
+
+class TestWhereKernelAicpu : public Kernel {
+public:
+  Status Compute(const ge::OpDescPtr op_desc_ptr, const std::vector<ge::ConstGeTensorPtr> &input,
+                 std::vector<ge::GeTensorPtr> &v_output) override {
+    auto output = std::make_shared<GeTensor>();
+    std::vector<uint8_t> data{1, 2, 3, 4, 5, 6, 7, 8, 9};
+    std::vector<int64_t> shape{-1};
+    output->MutableTensorDesc().SetShape(GeShape(shape));
+    output->SetData(data);
+    output->MutableTensorDesc().SetDataType(DT_UINT8);
+    v_output.push_back(output);
+    return SUCCESS;
+  }
+};
+REGISTER_COMPUTE_NODE_KERNEL(WhereDynamic, TestWhereKernelAicpu);
 
 class TestHuberLossKernel : public Kernel {
  public:
@@ -696,6 +713,18 @@ ComputeGraphPtr BuildPotentialConstGraph3() {
   builder.AddDataEdge(where, 0, netoutput, 0);
   return builder.GetGraph();
 }
+
+ComputeGraphPtr BuildWhereDynamicGraph() {
+  auto builder = ut::GraphBuilder("g5");
+  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1, FORMAT_NCHW, DT_UINT8, {1, 2, 3});
+  SetWeightForConstNode(const1);
+  auto where = builder.AddNode("where", WhereDynamic, 1, 1, FORMAT_NCHW, DT_UINT8, {-1});
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, FORMAT_NCHW, DT_UINT8, {-1});
+
+  builder.AddDataEdge(const1, 0, where, 0);
+  builder.AddDataEdge(where, 0, netoutput, 0);
+  return builder.GetGraph();
+}
 }  // namespace
 
 TEST_F(UtestGraphPassesConstantFoldingPass, test_folding_free_attrs) {
@@ -1023,5 +1052,17 @@ TEST_F(UtestGraphPassesConstantFoldingPass, Don_Not_Constat_Folding) {
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 5);
   EXPECT_NE(graph->FindNode("addn1"), nullptr);
+}
+
+TEST_F(UtestGraphPassesConstantFoldingPass, IgnoreFolding_Ok_OutputShapeIsUnknown) {
+  const auto graph = BuildWhereDynamicGraph();
+  const auto where_node = graph->FindNode("where");
+  ASSERT_NE(where_node, nullptr);
+  ASSERT_NE(where_node->GetOpDesc(), nullptr);
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
+  GEPass pass(graph);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_EQ(graph->GetAllNodes().size(), 3);
+  EXPECT_NE(graph->FindNode("where"), nullptr);
 }
 }  // namespace ge

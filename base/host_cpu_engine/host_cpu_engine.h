@@ -15,7 +15,7 @@
 #include "framework/common/fmk_error_codes.h"
 #include "graph/node.h"
 #include "external/graph/operator.h"
-#include "external/../register/register.h"
+#include "graph_metadef/register/register.h"
 
 namespace ge {
 class HostCpuEngine {

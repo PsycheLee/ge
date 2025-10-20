@@ -29,6 +29,7 @@ class LoopApiUT : public testing::Test {
  protected:
   void SetUp() override {
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
+    setenv("ENABLE_LOWER_MATMUL", "true", 1);
   }
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;
@@ -802,4 +803,317 @@ TEST_F(LoopApiUT, StorePackNullInput) {
   auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, 0);
   EXPECT_TRUE(kernel_box.IsExternKernel());
 }
+
+TEST_F(LoopApiUT, StoreMatmulInputOverflow) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulOutputNull) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0), mm->GetInDataAnchor(1)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulInputNull) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0), mm->GetInDataAnchor(1)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulInputNull2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {nullptr, mm->GetInDataAnchor(1)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+#define TEST_F_LOOP_INST1(LOOPOP)                                     \
+  TEST_F(LoopApiUT, Loop##LOOPOP) {                                   \
+    [this]() {                                                        \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);       \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                       \
+      auto reciprocal = es::Reciprocal(data0);                        \
+      reciprocal.SetSymbolShape({"s0", "s1", "s2"});                  \
+      es_graph_->SetOutput(reciprocal, 0);                            \
+    }();                                                              \
+    auto graph = es_graph_->Build();                                  \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                  \
+    auto tmp = cg->FindNode("Reciprocal_0");                          \
+    ASSERT_NE(tmp, nullptr);                                          \
+    auto box = loop::Load(tmp->GetInDataAnchor(0));                   \
+    auto tmp_box = loop::LOOPOP(box);                                 \
+    auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
+    EXPECT_EQ(result_box.Readable(),                                  \
+              "tmp0 = ops.Load(\"data0:0\")\n"                        \
+              "tmp1 = ops." #LOOPOP                                   \
+              "(tmp0)\n"                                              \
+              "tmp2 = ops.Store(\"Reciprocal_0:0\", tmp1)\n");        \
+  }
+
+#define TEST_F_LOOP_INST2(LOOPOP)                                     \
+  TEST_F(LoopApiUT, Loop##LOOPOP) {                                   \
+    [this]() {                                                        \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);       \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                       \
+      auto reciprocal = es::Reciprocal(data0);                        \
+      reciprocal.SetSymbolShape({"s0", "s1", "s2"});                  \
+      es_graph_->SetOutput(reciprocal, 0);                            \
+    }();                                                              \
+    auto graph = es_graph_->Build();                                  \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                  \
+    auto tmp = cg->FindNode("Reciprocal_0");                          \
+    ASSERT_NE(tmp, nullptr);                                          \
+    auto box = loop::Load(tmp->GetInDataAnchor(0));                   \
+    auto tmp_box = loop::LOOPOP(box, box);                            \
+    auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
+    EXPECT_EQ(result_box.Readable(),                                  \
+              "tmp0 = ops.Load(\"data0:0\")\n"                        \
+              "tmp1 = ops.Load(\"data0:0\")\n"                        \
+              "tmp2 = ops." #LOOPOP                                   \
+              "(tmp1, tmp1)\n"                                        \
+              "tmp3 = ops.Store(\"Reciprocal_0:0\", tmp2)\n");        \
+  }
+
+#define TEST_F_LOOP_INST3(LOOPOP)                                     \
+  TEST_F(LoopApiUT, Loop##LOOPOP) {                                   \
+    [this]() {                                                        \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);       \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                       \
+      auto reciprocal = es::Reciprocal(data0);                        \
+      reciprocal.SetSymbolShape({"s0", "s1", "s2"});                  \
+      es_graph_->SetOutput(reciprocal, 0);                            \
+    }();                                                              \
+    auto graph = es_graph_->Build();                                  \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                  \
+    auto tmp = cg->FindNode("Reciprocal_0");                          \
+    ASSERT_NE(tmp, nullptr);                                          \
+    auto box = loop::Load(tmp->GetInDataAnchor(0));                   \
+    auto tmp_box = loop::LOOPOP(box, box, box);                       \
+    auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
+    EXPECT_EQ(result_box.Readable(),                                  \
+              "tmp0 = ops.Load(\"data0:0\")\n"                        \
+              "tmp1 = ops.Load(\"data0:0\")\n"                        \
+              "tmp2 = ops.Load(\"data0:0\")\n"                        \
+              "tmp3 = ops." #LOOPOP                                   \
+              "(tmp2, tmp2, tmp2)\n"                                  \
+              "tmp4 = ops.Store(\"Reciprocal_0:0\", tmp3)\n");        \
+  }
+
+#define TEST_F_LOOP_INST4(LOOPOP)                                     \
+  TEST_F(LoopApiUT, Loop##LOOPOP) {                                   \
+    [this]() {                                                        \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);       \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                       \
+      auto reciprocal = es::Reciprocal(data0);                        \
+      reciprocal.SetSymbolShape({"s0", "s1", "s2"});                  \
+      es_graph_->SetOutput(reciprocal, 0);                            \
+    }();                                                              \
+    auto graph = es_graph_->Build();                                  \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                  \
+    auto tmp = cg->FindNode("Reciprocal_0");                          \
+    ASSERT_NE(tmp, nullptr);                                          \
+    auto box = loop::Load(tmp->GetInDataAnchor(0));                   \
+    auto tmp_box = loop::LOOPOP(box, box, box, box);                  \
+    auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
+    EXPECT_EQ(result_box.Readable(),                                  \
+              "tmp0 = ops.Load(\"data0:0\")\n"                        \
+              "tmp1 = ops.Load(\"data0:0\")\n"                        \
+              "tmp2 = ops.Load(\"data0:0\")\n"                        \
+              "tmp3 = ops.Load(\"data0:0\")\n"                        \
+              "tmp4 = ops." #LOOPOP                                   \
+              "(tmp3, tmp3, tmp3, tmp3)\n"                            \
+              "tmp5 = ops.Store(\"Reciprocal_0:0\", tmp4)\n");        \
+  }
+
+#define TEST_F_LOOP_DTYPE_INST1(LOOPOP)                               \
+  TEST_F(LoopApiUT, Loop##LOOPOP) {                                   \
+    [this]() {                                                        \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);       \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                       \
+      auto reciprocal = es::Cast(data0, DT_FLOAT);                    \
+      reciprocal.SetSymbolShape({"s0", "s1", "s2"});                  \
+      es_graph_->SetOutput(reciprocal, 0);                            \
+    }();                                                              \
+    auto graph = es_graph_->Build();                                  \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                  \
+    auto tmp = cg->FindNode("Cast_0");                                \
+    ASSERT_NE(tmp, nullptr);                                          \
+    auto box = loop::Load(tmp->GetInDataAnchor(0));                   \
+    auto tmp_box = loop::LOOPOP(box, DT_FLOAT);                       \
+    auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
+    EXPECT_EQ(result_box.Readable(),                                  \
+              "tmp0 = ops.Load(\"data0:0\")\n"                        \
+              "tmp1 = ops." #LOOPOP                                   \
+              "(tmp0, DT_FLOAT)\n"                                    \
+              "tmp2 = ops.Store(\"Cast_0:0\", tmp1)\n");              \
+  }
+
+TEST_F_LOOP_INST1(Abs);
+TEST_F_LOOP_INST1(Acos);
+TEST_F_LOOP_INST1(Acosh);
+TEST_F_LOOP_INST1(Asin);
+TEST_F_LOOP_INST1(Asinh);
+TEST_F_LOOP_INST1(Atan);
+TEST_F_LOOP_INST1(Atanh);
+TEST_F_LOOP_INST1(BesselJ0);
+TEST_F_LOOP_INST1(BesselJ1);
+TEST_F_LOOP_INST1(BesselY0);
+TEST_F_LOOP_INST1(BesselY1);
+TEST_F_LOOP_INST1(BitwiseNot);
+TEST_F_LOOP_INST1(Ceil);
+TEST_F_LOOP_INST1(Cos);
+TEST_F_LOOP_INST1(Cosh);
+TEST_F_LOOP_INST1(Erf);
+TEST_F_LOOP_INST1(Erfc);
+TEST_F_LOOP_INST1(Erfcx);
+TEST_F_LOOP_INST1(Erfinv);
+TEST_F_LOOP_INST1(Exp);
+TEST_F_LOOP_INST1(Exp2);
+TEST_F_LOOP_INST1(Expm1);
+TEST_F_LOOP_INST1(Floor);
+TEST_F_LOOP_INST1(Frexp);
+TEST_F_LOOP_INST1(I0);
+TEST_F_LOOP_INST1(I1);
+TEST_F_LOOP_INST1(Identity);
+TEST_F_LOOP_INST1(IsInf);
+TEST_F_LOOP_INST1(IsNan);
+TEST_F_LOOP_INST1(Lgamma);
+TEST_F_LOOP_INST1(LibdeviceAbs);
+TEST_F_LOOP_INST1(LibdeviceCos);
+TEST_F_LOOP_INST1(LibdeviceExp);
+TEST_F_LOOP_INST1(LibdeviceLog);
+TEST_F_LOOP_INST1(LibdeviceSigmoid);
+TEST_F_LOOP_INST1(LibdeviceSin);
+TEST_F_LOOP_INST1(LibdeviceSqrt);
+TEST_F_LOOP_INST1(Log);
+TEST_F_LOOP_INST1(Log10);
+TEST_F_LOOP_INST1(Log1p);
+TEST_F_LOOP_INST1(Log2);
+TEST_F_LOOP_INST1(LogicalNot);
+TEST_F_LOOP_INST1(ModifiedBesselI0);
+TEST_F_LOOP_INST1(ModifiedBesselI1);
+TEST_F_LOOP_INST1(Neg);
+TEST_F_LOOP_INST1(Reciprocal);
+TEST_F_LOOP_INST1(Relu);
+TEST_F_LOOP_INST1(Round);
+TEST_F_LOOP_INST1(Rsqrt);
+TEST_F_LOOP_INST1(Sigmoid);
+TEST_F_LOOP_INST1(Sign);
+TEST_F_LOOP_INST1(SignBit);
+TEST_F_LOOP_INST1(Sin);
+TEST_F_LOOP_INST1(Sinh);
+TEST_F_LOOP_INST1(SpecialErf);
+TEST_F_LOOP_INST1(Sqrt);
+TEST_F_LOOP_INST1(Square);
+TEST_F_LOOP_INST1(Tan);
+TEST_F_LOOP_INST1(Tanh);
+TEST_F_LOOP_INST1(Trunc);
+
+TEST_F_LOOP_INST2(Atan2);
+TEST_F_LOOP_INST2(BitwiseAnd);
+TEST_F_LOOP_INST2(BitwiseLeftshift);
+TEST_F_LOOP_INST2(BitwiseRightshift);
+TEST_F_LOOP_INST2(BitwiseOr);
+TEST_F_LOOP_INST2(BitwiseXor);
+TEST_F_LOOP_INST2(ClampMax);
+TEST_F_LOOP_INST2(ClampMin);
+TEST_F_LOOP_INST2(CopySign);
+TEST_F_LOOP_INST2(Div);
+TEST_F_LOOP_INST2(Eq);
+TEST_F_LOOP_INST2(FloorDiv);
+TEST_F_LOOP_INST2(Fmod);
+TEST_F_LOOP_INST2(Ge);
+TEST_F_LOOP_INST2(Gt);
+TEST_F_LOOP_INST2(Hypot);
+TEST_F_LOOP_INST2(InlineAsmElementwise);
+TEST_F_LOOP_INST2(Le);
+TEST_F_LOOP_INST2(LogicalAnd);
+TEST_F_LOOP_INST2(LogicalOr);
+TEST_F_LOOP_INST2(LogicalXor);
+TEST_F_LOOP_INST2(Lt);
+TEST_F_LOOP_INST2(Maximum);
+TEST_F_LOOP_INST2(Minimum);
+TEST_F_LOOP_INST2(Mul);
+TEST_F_LOOP_INST2(Ne);
+TEST_F_LOOP_INST2(NextAfter);
+TEST_F_LOOP_INST2(Pow);
+TEST_F_LOOP_INST2(Rand);
+TEST_F_LOOP_INST2(RandN);
+TEST_F_LOOP_INST2(Remainder);
+TEST_F_LOOP_INST2(Sub);
+TEST_F_LOOP_INST2(TrueDiv);
+TEST_F_LOOP_INST2(TruncDiv);
+
+TEST_F_LOOP_INST3(ClipByValue);
+TEST_F_LOOP_INST3(Fma);
+TEST_F_LOOP_INST3(Masked);
+TEST_F_LOOP_INST3(Where);
+
+TEST_F_LOOP_INST4(RandInt64);
+
+TEST_F_LOOP_DTYPE_INST1(Cast);
+TEST_F_LOOP_DTYPE_INST1(Ceil2Int);
+TEST_F_LOOP_DTYPE_INST1(Floor2Int);
+TEST_F_LOOP_DTYPE_INST1(IndexExpr);
+TEST_F_LOOP_DTYPE_INST1(Round2Int);
+TEST_F_LOOP_DTYPE_INST1(Trunc2Int);
 }  // namespace ge

@@ -262,8 +262,13 @@ std::string DependencyAnalyzer::WhyACannotReuseB(const ge::Node *a, uint32_t a_o
       continue;
     }
     if (!reach_nodes_bit_map_table_[GetTopoId(out_node)].GetBit(GetTopoId(a))) {
-      ss << GetTopoId(b) << "\'s output node " << NodeName(out_node) << " can not reach " << NodeName(a) << std::endl;
-      ss << ", " << kOutNodeMeaning;
+      if (out_node != a) {
+        ss << GetTopoId(b) << "\'s output node " << NodeName(out_node) << " can not reach " << NodeName(a) << ", "
+           << kOutNodeMeaning;
+      } else {
+        ss << GetTopoId(b) << "\'s output node " << NodeName(out_node) << " can not reuse its input, "
+           << kOutNodeMeaning;
+      }
       ErrorLogOutSymbol(b, b_output_index);
       ErrorLogOutSymbol(a, a_output_index);
       return ss.str();

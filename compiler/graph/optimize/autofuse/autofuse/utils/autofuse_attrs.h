@@ -36,6 +36,7 @@ struct AutofuseInnerAttrs {
   std::vector<std::pair<std::string, int32_t>> origin_output_names_;  // 融合节点与原始ge节点的输出映射关系
   std::vector<std::pair<std::string, int32_t>> origin_input_names_;   // 融合节点与原始ge节点的输入映射关系
   int32_t vector_core_num;  // user set vector vore num scope
+  size_t reduce_fused_elementwise_node_num;  // reduce节点向后融合的elementwise节点数量
 
   bool IsReduction() const {
     return HasFuseType(loop::FuseType::kReduction);
@@ -173,6 +174,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
       ++index;
     }
     return SUCCESS;
+  }
+
+  size_t GetReduceFusedElementwiseNodeNum() const {
+    return inner_attrs_.reduce_fused_elementwise_node_num;
+  }
+
+  void SetReduceFusedElementwiseNodeNum(const size_t elementwise_node_num) {
+    inner_attrs_.reduce_fused_elementwise_node_num += elementwise_node_num;
   }
 
  private:

@@ -49,6 +49,8 @@ if (ENABLE_OPEN_SRC)
                 "Please using build_third_party.sh compile first.")
     endif ()
     #    include(../../cmake/test_utils.cmake)
+    set(GE_METADEF_DIR ${METADEF_DIR}/../../graph_metadef)
+    set(GE_METADEF_INC_DIR ${METADEF_DIR}/../../inc/graph_metadef)
 else ()
     set(METADEF_DIR ${TOP_DIR}/metadef)
 endif ()
@@ -82,16 +84,18 @@ endif()
 
 
 link_directories(${ASCEND_ROOT}/lib64)
-include_directories(${METADEF_DIR}/inc/external)
-include_directories(${METADEF_DIR}/inc/external/graph)
-include_directories(${METADEF_DIR}/inc/graph)
-include_directories(${METADEF_DIR}/inc/graph/ascendc_ir)
-include_directories(${METADEF_DIR}/inc/graph/ascendc_ir/ascendc_ir_core)
-include_directories(${METADEF_DIR}/inc/graph/ascendc_ir/utils)
+include_directories(${GE_METADEF_INC_DIR}/external)
+include_directories(${GE_METADEF_INC_DIR}/external/graph)
+include_directories(${GE_METADEF_INC_DIR}/inc/graph)
+include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir)
+include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core)
+include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/utils)
 include_directories(${METADEF_DIR}/inc)
-include_directories(${METADEF_DIR}/inc/graph/debug)
-include_directories(${METADEF_DIR}/inc/graph/utils)
-include_directories(${METADEF_DIR}/graph)
+include_directories(${GE_METADEF_INC_DIR}/graph/debug)
+include_directories(${GE_METADEF_INC_DIR}/graph/utils)
+include_directories(${GE_METADEF_DIR}/graph)
+include_directories(${GE_METADEF_DIR})
+include_directories(${GE_METADEF_DIR}/../tests/graph_metadef/ut)
 include_directories(${METADEF_DIR})
 include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascendc/api)
@@ -312,6 +316,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/codegen.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_api_call_utils.cpp
     ${CODEGEN_DIR}/reg_api_call/concat_reg_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/split_reg_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_store_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_broadcast_api_call.cpp
@@ -348,6 +353,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/elewise/remove_pad_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_tmp_api_call.cpp
+    ${CODEGEN_DIR}/cube_api_call/matmul/matmul_api_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vec_func_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vf_loop.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp
@@ -367,6 +373,7 @@ target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}/reg_api_call
     ${CODEGEN_DIR}/micro_api_call
     ${CODEGEN_DIR}/vec_func_call
+    ${CODEGEN_DIR}/cube_api_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     ${CODE_ROOT_DIR}/common
@@ -385,6 +392,7 @@ if (ENABLE_OPEN_SRC)
         json
         ascendc_api_extend
         ascendc_api_regbase_extend
+        ascendc_api_cube_extend
     )
 else ()
     target_link_libraries(codegen PUBLIC
@@ -402,6 +410,7 @@ else ()
         json
         ascendc_api_extend
         ascendc_api_regbase_extend
+        ascendc_api_cube_extend
     )
 endif ()
 

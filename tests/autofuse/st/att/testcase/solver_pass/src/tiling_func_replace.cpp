@@ -258,9 +258,9 @@ inline auto Mod(T1 a, T2 b)->typename std::enable_if<std::is_floating_point<T1>:
     return std::fmod(a, b);
 }
 
-inline int32_t CeilDiv(int32_t a, int32_t b)
+inline int64_t CeilDiv(int64_t a, int64_t b)
 {
-    int32_t res = a / b;
+    int64_t res = a / b;
     return (res * b == a) ? res : (res + 1);
 }
 struct TilingDataCopy {
@@ -426,15 +426,15 @@ enum class ConstraintType {
 struct Variable;
 struct TilingVariable;
 struct Constraint;
-using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int32_t rel_hw_spec);
+using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int64_t rel_hw_spec);
 using GetUpperBoundFuncPtr = int64_t (*)(Variable **rel_ori_dims);
 
 struct Variable {
-  int32_t value = -1;
+  int64_t value = -1;
 };
 
 struct Constraint {
-  int32_t rel_hw_spec = 0;
+  int64_t rel_hw_spec = 0;
   uint32_t rel_tiling_vars_size = 0u;
   uint32_t rel_in_shapes_size = 0u;
   TilingVariable **rel_tiling_vars = nullptr;
@@ -444,8 +444,8 @@ struct Constraint {
 };
 
 struct TilingVariable : public Variable {
-  int32_t align = 1;
-  int32_t prompt_align = 1;
+  int64_t align = 1;
+  int64_t prompt_align = 1;
   bool notail = false;
   TilingVariable *notail_var = nullptr;
   uint32_t rel_cons_size = 0u;
@@ -453,7 +453,7 @@ struct TilingVariable : public Variable {
   Variable **upper_bound_vars = nullptr;
   Constraint **rel_cons = nullptr;
   GetUpperBoundFuncPtr upper_bound = nullptr;
-  __attribute__((always_inline)) bool SetValue(int32_t val) noexcept{
+  __attribute__((always_inline)) bool SetValue(int64_t val) noexcept{
     return (val > 0) ? (value = val, true) : false;
   }
 };
@@ -482,7 +482,7 @@ public:
   bool Run(const bool is_tuning);
 protected:
   virtual bool CalUsedCoreNum(double &used_core_num) = 0;
-  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;
+  virtual bool CalRealUsedCoreNum(int64_t &used_core_num) = 0;
   virtual double GetPerf() = 0;
   virtual bool SatisfyThresholdUBSize() = 0;
   AxesReorderSolverInput input_;
@@ -582,7 +582,7 @@ bool AxesReorderSolver::SatisfyCons(TilingVariable *var, ConstraintType cons_typ
 bool AxesReorderSolver::SatisfyMCCons() {
   int32_t used_core_num = 0;
   CalRealUsedCoreNum(used_core_num);
-  return used_core_num <= static_cast<int32_t>(input_.core_num); 
+  return used_core_num <= static_cast<int64_t>(input_.core_num);
 }
 
 bool AxesReorderSolver::TuneNotailVar(TilingVariable *var) {
@@ -614,10 +614,10 @@ bool AxesReorderSolver::MulticoreTiling() {
   auto *vars = input_.pure_mc_vars;
   for (int32_t i=num_vars - 1; i >= 0; --i) {
     auto &var = vars[i];
-    int32_t boundary = var->align;
+    int64_t boundary = var->align;
     auto init_val = var->value;
-    int32_t last_boundary = -1;
-    int32_t last_val = -1;
+    int64_t last_boundary = -1;
+    int64_t last_val = -1;
     double pre_obj = GetPerf();
     while (!(last_boundary == boundary && last_val == var->value)) {
       last_boundary = boundary;
@@ -665,8 +665,8 @@ bool AxesReorderSolver::NaiveLocalBufTiling() {
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
-    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
-    for (int32_t val=boundary; val >= var->align; val -= var->align) {
+    int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    for (int64_t val=boundary; val >= var->align; val -= var->align) {
       var->SetValue(val);
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
         if (SatisfyThresholdUBSize()) {
@@ -674,10 +674,10 @@ bool AxesReorderSolver::NaiveLocalBufTiling() {
             OP_LOGW(OP_NAME, "Tune multicore tiling failed");
             return false;
           }
-          int32_t max_corenum = 0;
+          int64_t max_corenum = 0;
           double threshold = input_.corenum_threshold;
           CalRealUsedCoreNum(max_corenum);
-          if (max_corenum >= static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {
+          if (max_corenum >= static_cast<int64_t>(threshold * static_cast<double>(input_.core_num))) {
             break;
           }
         } else {
@@ -724,13 +724,13 @@ bool AxesReorderSolver::BinaryLocalBufTiling() {
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
-    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
-    int32_t init_val = var->value;
+    int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    int64_t init_val = var->value;
     var->SetValue(boundary);
     if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
       var->SetValue(init_val);
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value)) {
         last_boundary = boundary;
         last_val = var->value;
@@ -819,7 +819,7 @@ class AxesReorderSolvercase1101 : public AxesReorderSolver {
   explicit AxesReorderSolvercase1101(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}
   ~AxesReorderSolvercase1101() = default;
   bool CalUsedCoreNum(double &used_core_num) override;
-  bool CalRealUsedCoreNum(int32_t &used_corenum) override;
+  bool CalRealUsedCoreNum(int64_t &used_corenum) override;
   bool SatisfyThresholdUBSize() override;
   double GetPerf() override;
 };
@@ -844,7 +844,7 @@ bool AxesReorderSolvercase1101::CalUsedCoreNum(double &used_core_num) {
   used_core_num = Max(0, ((128 / (nbo_size))));
   return true;
 }
-bool AxesReorderSolvercase1101::CalRealUsedCoreNum(int32_t &used_core_num) {
+bool AxesReorderSolvercase1101::CalRealUsedCoreNum(int64_t &used_core_num) {
   double nbo_size = static_cast<double>(input_.pure_mc_vars[0]->value);
   used_core_num = Max(0, Ceiling((128 / (nbo_size))));
   return true;
@@ -945,7 +945,7 @@ class TilingCase1101Impl : public TilingCaseImpl {
     TilingVariable nio_size;
     int64_t ub_size = tiling_data.get_ub_size();
     Constraint cons0;
-    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double nio_size = rel_tiling_vars[0]->value;
       double R = rel_in_shapes[0]->value;
       double tensor_0 = (2 * R * nio_size);
@@ -972,7 +972,7 @@ class TilingCase1101Impl : public TilingCaseImpl {
     cons0.type = ConstraintType::LOCAL_BUFFER;
     cons0.eval = cons0Eval;
     Constraint cons1;
-    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double nbo_size = rel_in_shapes[0]->value;
       int64_t value = (-128 + nbo_size);
       return value;
@@ -983,7 +983,7 @@ class TilingCase1101Impl : public TilingCaseImpl {
     cons1.type = ConstraintType::MC_MIXED;
     cons1.eval = cons1Eval;
     Constraint cons2;
-    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double nio_size = rel_tiling_vars[0]->value;
       double nbo_size = rel_in_shapes[0]->value;
       int64_t value = (nio_size - nbo_size);
@@ -1274,7 +1274,7 @@ class AxesReorderSolvercase1111 : public AxesReorderSolver {
   explicit AxesReorderSolvercase1111(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}
   ~AxesReorderSolvercase1111() = default;
   bool CalUsedCoreNum(double &used_core_num) override;
-  bool CalRealUsedCoreNum(int32_t &used_corenum) override;
+  bool CalRealUsedCoreNum(int64_t &used_corenum) override;
   bool SatisfyThresholdUBSize() override;
   double GetPerf() override;
 };
@@ -1301,7 +1301,7 @@ bool AxesReorderSolvercase1111::CalUsedCoreNum(double &used_core_num) {
   used_core_num = Max(0, ((A / (sbo_size))));
   return true;
 }
-bool AxesReorderSolvercase1111::CalRealUsedCoreNum(int32_t &used_core_num) {
+bool AxesReorderSolvercase1111::CalRealUsedCoreNum(int64_t &used_core_num) {
   double A = static_cast<double>(input_.input_vars[0]->value);
   double sbo_size = static_cast<double>(input_.pure_mc_vars[0]->value);
   used_core_num = Max(0, Ceiling((A / (sbo_size))));
@@ -1401,7 +1401,7 @@ class TilingCase1111Impl : public TilingCaseImpl {
     TilingVariable sio_size;
     int64_t ub_size = tiling_data.get_ub_size();
     Constraint cons0;
-    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double sio_size = rel_tiling_vars[0]->value;
       double R = rel_in_shapes[0]->value;
       double tensor_0 = (2 * sio_size);
@@ -1428,7 +1428,7 @@ class TilingCase1111Impl : public TilingCaseImpl {
     cons0.type = ConstraintType::LOCAL_BUFFER;
     cons0.eval = cons0Eval;
     Constraint cons1;
-    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double A = rel_in_shapes[0]->value;
       double sbo_size = rel_in_shapes[1]->value;
       int64_t value = (sbo_size - A);
@@ -1440,7 +1440,7 @@ class TilingCase1111Impl : public TilingCaseImpl {
     cons1.type = ConstraintType::MC_MIXED;
     cons1.eval = cons1Eval;
     Constraint cons2;
-    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double sio_size = rel_tiling_vars[0]->value;
       double R = rel_in_shapes[0]->value;
       int64_t value = (sio_size - R);
@@ -1724,7 +1724,7 @@ class AxesReorderSolvercase1151 : public AxesReorderSolver {
   explicit AxesReorderSolvercase1151(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}
   ~AxesReorderSolvercase1151() = default;
   bool CalUsedCoreNum(double &used_core_num) override;
-  bool CalRealUsedCoreNum(int32_t &used_corenum) override;
+  bool CalRealUsedCoreNum(int64_t &used_corenum) override;
   bool SatisfyThresholdUBSize() override;
   double GetPerf() override;
 };
@@ -1751,7 +1751,7 @@ bool AxesReorderSolvercase1151::CalUsedCoreNum(double &used_core_num) {
   used_core_num = Max(0, ((A / (wbo_size))));
   return true;
 }
-bool AxesReorderSolvercase1151::CalRealUsedCoreNum(int32_t &used_core_num) {
+bool AxesReorderSolvercase1151::CalRealUsedCoreNum(int64_t &used_core_num) {
   double A = static_cast<double>(input_.input_vars[0]->value);
   double wbo_size = static_cast<double>(input_.pure_mc_vars[0]->value);
   used_core_num = Max(0, Ceiling((A / (wbo_size))));
@@ -1852,7 +1852,7 @@ class TilingCase1151Impl : public TilingCaseImpl {
     TilingVariable wio_size;
     int64_t ub_size = tiling_data.get_ub_size();
     Constraint cons0;
-    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double wio_size = rel_tiling_vars[0]->value;
       double tensor_0 = (2 * wio_size);
       double tensor_1 = (2 * wio_size);
@@ -1876,7 +1876,7 @@ class TilingCase1151Impl : public TilingCaseImpl {
     cons0.type = ConstraintType::LOCAL_BUFFER;
     cons0.eval = cons0Eval;
     Constraint cons1;
-    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons1Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double A = rel_in_shapes[0]->value;
       double wbo_size = rel_in_shapes[1]->value;
       int64_t value = (wbo_size - A);
@@ -1888,7 +1888,7 @@ class TilingCase1151Impl : public TilingCaseImpl {
     cons1.type = ConstraintType::MC_MIXED;
     cons1.eval = cons1Eval;
     Constraint cons2;
-    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
+    auto cons2Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int64_t rel_hw_spec) {
       double wio_size = rel_tiling_vars[0]->value;
       double R = rel_in_shapes[0]->value;
       int64_t value = (wio_size - R);

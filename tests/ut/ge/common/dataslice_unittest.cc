@@ -18,7 +18,7 @@
 #include "slice/data_slice_toolkit.h"
 #include "slice/data_slice_factory.h"
 #include "slice/data_slice_elementwise_impl.h"
-#include "inc/register/infer_axis_slice_registry.h"
+#include "register/infer_axis_slice_registry.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/operator_factory_impl.h"
 #include "framework/common/util.h"

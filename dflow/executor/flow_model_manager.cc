@@ -43,19 +43,11 @@ Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &f
   return SUCCESS;
 }
 
-Status FlowModelManager::ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,
+Status FlowModelManager::ExecuteFlowModel(uint32_t model_id, const std::vector<GeTensor> &inputs,
                                           std::vector<GeTensor> &outputs) {
   const auto executor = GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(executor);
-  return executor->Execute(graph_id, inputs, outputs);
-}
-
-Status FlowModelManager::ExecuteFlowModel(GraphId graph_id, uint32_t model_id,
-                                          const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                          std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  const auto executor = GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(executor);
-  return executor->Execute(graph_id, device_to_inputs, device_to_outputs);
+  GE_CHECK_NOTNULL(executor, ", find flow model executor failed, model_id=%u.", model_id);
+  return executor->Execute(inputs, outputs);
 }
 
 FlowModelPtr FlowModelManager::GetFlowModelByModelId(uint32_t model_id) {

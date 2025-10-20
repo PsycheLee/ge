@@ -102,7 +102,7 @@
 #include "deploy/deployer/deployer_service_impl.h"
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/env_path.h"
-#include "inc/common/util/sanitizer_options.h"
+#include "common/util/sanitizer_options.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
@@ -932,32 +932,6 @@ class HeterogeneousModelExecutorMock : public HeterogeneousModelExecutor {
       : HeterogeneousModelExecutor(flow_model, deploy_result) {}
 
   ~HeterogeneousModelExecutorMock() = default;
-
-  Status ExecuteGraphAsync(const uint32_t graph_id,
-                           const GeRootModelPtr &ge_root_model,
-                           const std::vector<Tensor> &input_tensor,
-                           const RunAsyncCallback &callback) const override{
-    (void) graph_id;
-    (void) ge_root_model;
-    (void) input_tensor;
-    std::vector<Tensor> model_outputs(1);
-    callback(SUCCESS, model_outputs);
-    return SUCCESS;
-  }
-
-  Status ExecuteGraph(const uint32_t graph_id,
-                      const GeRootModelPtr &ge_root_model,
-                      const std::vector<GeTensor> &input_tensor,
-                      std::vector<GeTensor> &output_tensor) const override {
-    (void) graph_id;
-    (void) ge_root_model;
-    std::vector<GeTensor> ouput(1);
-    if (!input_tensor.empty()) {
-      ouput[0].MutableTensorDesc().SetPlacement(input_tensor[0].GetTensorDesc().GetPlacement());
-    }
-    output_tensor = std::move(ouput);
-    return SUCCESS;
-  }
 };
 
 class ExecutionRuntimeHeterogeneousMock : public ExecutionRuntime {
@@ -4907,251 +4881,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousProfiler) {
   unsetenv("GE_PROFILING_TO_STD_OUT");
 }
 
-TEST_F(STEST_helper_runtime, TestDeployWithData) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      strncpy(realPath, path, realPathLen);
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  setenv("GE_PROFILING_TO_STD_OUT", "2", true);
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add_1 = OP_CFG(ADD);
-  auto add_2 = OP_CFG(ADD);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 1);
-  auto data3 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 2);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add_1)->EDGE(0, 0)->NODE("add_2", add_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_2", add_2));
-    CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetInt(graph, "_inputs_align_max_cache_num", 100);
-  AttrUtils::SetInt(graph, "_inputs_align_timeout", 30 * 1000);
-  AttrUtils::SetBool(graph, "_inputs_align_dropout", true);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
-  graph_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(graph_model);
-
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  model_name_to_rank_id["g1"] = 0U;
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  ASSERT_NE(deploy_result.dev_abnormal_callback, nullptr);
-  ASSERT_EQ(deploy_result.dev_abnormal_callback(), SUCCESS);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors;
-  input_tensors.resize(3);
-
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-  std::vector<ge::GeTensor> input_ge_tensors(3);
-  std::vector<ge::GeTensor> output_ge_tensors;
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType("PS");
-  }
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("GE_PROFILING_TO_STD_OUT");
-}
-
-TEST_F(STEST_helper_runtime, TestDeployWithRefData) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      strncpy(realPath, path, realPathLen);
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  setenv("GE_PROFILING_TO_STD_OUT", "2", true);
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add_1 = OP_CFG(ADD);
-  auto add_2 = OP_CFG(ADD);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 1);
-  auto data3 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 2);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add_1)->EDGE(0, 0)->NODE("add_2", add_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_2", add_2));
-    CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
-  graph_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(graph_model);
-
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  model_name_to_rank_id["g1"] = 0U;
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors;
-  input_tensors.resize(3);
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  device_to_inputs.insert({0, input_tensors});
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-  ret = executor->Execute(0, device_to_inputs, device_to_outputs);
-  ASSERT_EQ(ret, SUCCESS);
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType("PS");
-  }
-  ret = executor->Execute(0, device_to_inputs, device_to_outputs);
-  ASSERT_EQ(ret, SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("GE_PROFILING_TO_STD_OUT");
-}
-
-TEST_F(STEST_helper_runtime, TestDeployWithRefData_Device) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      strncpy(realPath, path, realPathLen);
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  setenv("GE_PROFILING_TO_STD_OUT", "2", true);
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add_1 = OP_CFG(ADD);
-  auto add_2 = OP_CFG(ADD);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 1);
-  auto data3 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 2);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add_1)->EDGE(0, 0)->NODE("add_2", add_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_2", add_2));
-    CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
-  graph_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(graph_model);
-
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  model_name_to_rank_id["g1"] = 0U;
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  uint32_t model_id = 666U;
-  uint32_t device_id = 0U;
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelId(model_id);
-    for (auto model : submodel.second->GetSubmodels()) {
-      model.second->SetModelId(model_id);
-    }
-
-    shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, nullptr);
-    davinci_model->SetId(model_id);
-    InputOutputDescInfo output;
-    output.data_type = 0;
-    output.shape_info.num = 1;
-    output.shape_info.channel = 1;
-    output.shape_info.height = 224;
-    output.shape_info.width = 224;
-    davinci_model->output_descs_.emplace_back(output);
-    ModelManager::GetInstance().InsertModel(model_id, davinci_model);
-    submodel.second->SetDeviceId(device_id);
-    submodel.second->SetModelId(model_id);
-    ++device_id;
-    ++model_id;
-  }
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  TensorDesc desc(Shape({1, 2, 3, 4}));
-  desc.SetPlacement(kPlacementDevice);
-  ge::Tensor input_tensor_1{desc};
-  std::vector<ge::Tensor> input_tensors{input_tensor_1, input_tensor_1, input_tensor_1};
-
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-
-  // Device
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  device_to_inputs.insert({0, input_tensors});
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-  ret = executor->Execute(0, device_to_inputs, device_to_outputs);
-  ASSERT_EQ(ret, SUCCESS);
-  model_id = 666U;
-  device_id = 0U;
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType("PS");
-    submodel.second->SetModelId(model_id);
-    device_to_inputs[device_id] = input_tensors;
-    ++device_id;
-    ++model_id;
-  }
-  ret = executor->Execute(0, device_to_inputs, device_to_outputs);
-  ASSERT_EQ(ret, SUCCESS);
-
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("GE_PROFILING_TO_STD_OUT");
-}
-
 class MockGraphModel : public GraphModel {
  public:
   explicit MockGraphModel(const GeRootModelPtr &root_model) : GraphModel(root_model){};
@@ -5305,7 +5034,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServer) {
 
   std::vector<ge::GeTensor> input_ge_tensors(3);
   std::vector<ge::GeTensor> output_ge_tensors;
-  auto ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  auto ret = executor->Execute(input_ge_tensors, output_ge_tensors);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(model_deployer.Finalize(), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -5315,107 +5044,6 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServer) {
   ge::GetThreadLocalContext().SetSessionOption({{}});
   unsetenv("RESOURCE_CONFIG_PATH");
   unsetenv("GE_PROFILING_TO_STD_OUT");
-}
-
-TEST_F(STEST_helper_runtime, TestParallelSubmodelsDeployWithData) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      strncpy(realPath, path, realPathLen);
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  auto partitioned_call_1 = OP_CFG(PARTITIONEDCALL);
-  auto partitioned_call_2 = OP_CFG(PARTITIONEDCALL);
-  auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data)->EDGE(0, 0)->NODE("partitioned_call_1", partitioned_call_1)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-    CHAIN(NODE("data_1", data)->EDGE(0, 0)->NODE("partitioned_call_2", partitioned_call_2)->Ctrl()->NODE("Node_Output", NETOUTPUT));
-  };
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-
-  auto addn1 = OP_CFG(ADDN);
-  auto sub1_data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  DEF_GRAPH(g2, "subgraph-1") {
-    CHAIN(NODE("sub1_data", sub1_data)->EDGE(0, 0)->NODE("addn1", addn1)->EDGE(0, 0)->NODE("Node_Output_sub1", NETOUTPUT));
-  };
-  auto graph2 = ToComputeGraph(g2);
-
-  auto addn2 = OP_CFG(ADDN);
-  auto sub2_data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  DEF_GRAPH(g3, "subgraph-2") {
-    CHAIN(NODE("sub2_data", sub2_data)->EDGE(0, 0)->NODE("addn2", addn2)->EDGE(0, 0)->NODE("Node_Output_sub2", NETOUTPUT));
-  };
-  auto graph3 = ToComputeGraph(g3);
-
-  auto partitioned_call_node_1 = graph->FindNode("partitioned_call_1");
-  graph2->SetParentNode(partitioned_call_node_1);
-  partitioned_call_node_1->GetOpDesc()->AddSubgraphName("subgraph-1");
-  partitioned_call_node_1->GetOpDesc()->SetSubgraphInstanceName(0, "subgraph-1");
-  auto partitioned_call_node_2 = graph->FindNode("partitioned_call_2");
-  graph3->SetParentNode(partitioned_call_node_2);
-  partitioned_call_node_2->GetOpDesc()->AddSubgraphName("subgraph-2");
-  partitioned_call_node_2->GetOpDesc()->SetSubgraphInstanceName(0, "subgraph-2");
-
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  flow_model->AddSubModel(ge_root_model);
-
-  auto ge_sub_model_1 = MakeShared<GeModel>();
-  ge_sub_model_1->SetGraph(graph2);
-  auto submodel_1 = MakeShared<GeRootModel>();
-  ASSERT_EQ(submodel_1->Initialize(graph2), SUCCESS);
-  submodel_1->SetModelName("subgraph-1");
-  submodel_1->SetSubgraphInstanceNameToModel("subgraph-1", ge_sub_model_1);
-
-
-  auto ge_sub_model_2 = MakeShared<GeModel>();
-  ge_sub_model_2->SetGraph(graph3);
-  auto submodel_2 = MakeShared<GeRootModel>();
-  ASSERT_EQ(submodel_2->Initialize(graph3), SUCCESS);
-  submodel_2->SetModelName("subgraph-2");
-  submodel_2->SetSubgraphInstanceNameToModel("subgraph-2", ge_sub_model_2);
-
-  flow_model->GetRootGraph()->AddSubGraph(graph2);
-  graph2->SetParentGraph(graph);
-  flow_model->GetRootGraph()->AddSubGraph(graph3);
-  graph3->SetParentGraph(graph);
-  flow_model->AddSubModel(submodel_1);
-  flow_model->AddSubModel(submodel_2);
-
-  std::unique_ptr<ModelRelation> model_relation;
-  graph->TopologicalSorting();
-  ModelRelationBuilder().BuildFromRootGraph(*graph, model_relation);
-  flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
-
-  DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors;
-  input_tensors.resize(1);
-
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-  std::vector<ge::GeTensor> input_ge_tensors(1);
-  std::vector<ge::GeTensor> output_ge_tensors;
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 TEST_F(STEST_helper_runtime, Build_GetModelEvents_NormalModelEventsJson) {
@@ -5545,132 +5173,6 @@ void SetSubGraph(OpDesc &op_desc, const std::string &name) {
   auto subgraph = std::make_shared<ComputeGraph>(name);
   op_desc.AddSubgraphName(name);
   op_desc.SetSubgraphInstanceName(0, name);
-}
-
-TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      strncpy(realPath, path, realPathLen);
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  std::map<std::string, std::string> options;
-  options[OPTION_EXEC_RANK_ID] = "0";
-  options[OPTION_EXEC_RANK_TABLE_FILE] = st_dir_path + "st_run_data/json/helper_runtime/host/rank_table_file.json";
-  ge::GetThreadLocalContext().SetGlobalOption(options);
-
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto partition_1 = OP_CFG(PARTITIONEDCALL);
-  auto partition_2 = OP_CFG(PARTITIONEDCALL);
-  auto add1 = OP_CFG(ADD);
-  auto add2 = OP_CFG(ADD);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 1);
-  auto data3 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 2);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("partition_1", partition_1)->EDGE(0, 0)->NODE("partition_2", partition_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("partition_1", partition_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("partition_2", partition_2));
-    CHAIN(NODE("partition_2", partition_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-
-  for (auto node : graph->GetAllNodes()) {
-    if (node->GetName() == "partition_1") {
-      SetSubGraph(*node->GetOpDesc(), "subgraph-1");
-    }
-    if (node->GetName() == "partition_2") {
-      SetSubGraph(*node->GetOpDesc(), "subgraph-2");
-    }
-  }
-
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-
-  DEF_GRAPH(g2, "subgraph-1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add1", add1)->EDGE(0, 0)->NODE("add2", add2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add1", add1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add2", add2));
-    CHAIN(NODE("add2", add2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-  auto graph2 = ToComputeGraph(g2);
-  auto ge_sub_model2 = MakeShared<GeModel>();
-  ge_sub_model2->SetGraph(graph2);
-
-  const auto submodel_1 = MakeShared<GeRootModel>();
-  submodel_1->Initialize(graph2);
-  submodel_1->SetModelName("subgraph-1");
-  submodel_1->SetSubgraphInstanceNameToModel(graph2->GetName(), ge_sub_model2);
-  auto graph_submodel_1 = MakeShared<MockGraphModel>(submodel_1);
-
-  DEF_GRAPH(g3, "subgraph-2") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add1", add1)->EDGE(0, 0)->NODE("add2", add2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add1", add1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add2", add2));
-    CHAIN(NODE("add2", add2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-  auto graph3 = ToComputeGraph(g3);
-  auto ge_sub_model3 = MakeShared<GeModel>();
-  ge_sub_model3->SetGraph(graph3);
-  const auto submodel_2 = MakeShared<GeRootModel>();
-  submodel_2->Initialize(graph3);
-  submodel_2->SetModelName("subgraph-2");
-  submodel_2->SetSubgraphInstanceNameToModel(graph2->GetName(), ge_sub_model3);
-  auto graph_submodel_2 = MakeShared<MockGraphModel>(submodel_2);
-  flow_model->GetRootGraph()->AddSubGraph(graph2);
-  flow_model->GetRootGraph()->AddSubGraph(graph3);
-  flow_model->AddSubModel(graph_submodel_1);
-  flow_model->AddSubModel(graph_submodel_2);
-
-  EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
-  std::unique_ptr<ModelRelation> model_relation;
-  graph->TopologicalSorting();
-  ModelRelationBuilder().BuildFromRootGraph(*graph, model_relation);
-  // 本次上库代码不包含model relation的处理，此处需要手动构建endpoint
-  Endpoint p2p_node_out("p2p_node_name_out", EndpointType::kEvent);
-  (void)P2pNode(p2p_node_out)
-    .SetType("HcomSend")
-    .SetGroupName("hccl_world_group")
-    .SetTag(1002L)
-    .SetPeerRank(1001L)
-    .SetLogicPeerRank(10001L)
-    .SetDeviceIndices("0:0:1:NPU")
-    .SetNeedDeploy(true)
-    .SetIsOutput(true);
-  model_relation->endpoints.emplace_back(p2p_node_out);
-  Endpoint p2p_node_in("p2p_node_name_in", EndpointType::kEvent);
-  (void)P2pNode(p2p_node_in)
-    .SetType("HcomAllGather")
-    .SetGroupName("hccl_world_group")
-    .SetTag(1002L)
-    .SetPeerRank(1001L)
-    .SetLogicPeerRank(10001L)
-    .SetDeviceIndices("0:0:1:NPU")
-    .SetNeedDeploy(true)
-    .SetIsOutput(false);
-  model_relation->endpoints.emplace_back(p2p_node_in);
-  model_relation->submodel_endpoint_infos["subgraph-1"].p2p_output_node_names = {"p2p_node_name_out"};
-  model_relation->submodel_endpoint_infos["subgraph-2"].p2p_input_node_names = {"p2p_node_name_in"};
-  // 结束处理
-
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  model_name_to_rank_id["g1"] = 0U;
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-
-  DeployResult deploy_result;
-  flow_model->SetModelRelation(std::make_shared<ModelRelation>(*model_relation.get()));
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 // FlowModel的submodel为带HcomClusterDesc的FlowModel
@@ -6947,7 +6449,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlowOnServer) {
 
   std::vector<ge::GeTensor> input_ge_tensors(3);
   std::vector<ge::GeTensor> output_ge_tensors;
-  auto ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  auto ret = executor->Execute(input_ge_tensors, output_ge_tensors);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(model_deployer.Finalize(), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -7031,7 +6533,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
 
   std::vector<ge::GeTensor> input_ge_tensors(3);
   std::vector<ge::GeTensor> output_ge_tensors;
-  (void)executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  (void)executor->Execute(input_ge_tensors, output_ge_tensors);
 
   dlog_setlevel(0, 0, 0);
   // 更改RESOURCE_CONFIG_PATH
@@ -7124,7 +6626,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
 
   std::vector<ge::GeTensor> input_ge_tensors(3);
   std::vector<ge::GeTensor> output_ge_tensors;
-  (void)executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  (void)executor->Execute(input_ge_tensors, output_ge_tensors);
 
   dlog_setlevel(0, 0, 0);
   // 触发进程异常
@@ -7224,7 +6726,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
 
   std::vector<ge::GeTensor> input_ge_tensors(3);
   std::vector<ge::GeTensor> output_ge_tensors;
-  (void)executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  (void)executor->Execute(input_ge_tensors, output_ge_tensors);
 
   // 更改RESOURCE_CONFIG_PATH
   std::vector<int> lineNumbers = {17, 18, 19, 20, 21};
@@ -7349,7 +6851,6 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   };
 
   auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
   auto flow_model = MakeShared<FlowModel>(graph);
   const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
@@ -7480,7 +6981,6 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexByCache) {
   };
 
   auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
   auto flow_model = MakeShared<FlowModel>(graph);
   const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
@@ -7724,7 +7224,6 @@ TEST_F(STEST_helper_runtime, UpdateAbnormalInstanceInTrimmingModel) {
   };
 
   auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
   auto flow_model = MakeShared<FlowModel>(graph);
   const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
@@ -7751,159 +7250,6 @@ TEST_F(STEST_helper_runtime, UpdateAbnormalInstanceInTrimmingModel) {
   EXPECT_EQ(executor->abnormal_submodel_instances_name_[1].size(), 2);
   ExecutionRuntime::FinalizeExecutionRuntime();
   unsetenv("RESOURCE_CONFIG_PATH");
-}
-
-TEST_F(STEST_helper_runtime, ClearModelExceptionData_one_device) {
-  setenv("GE_PROFILING_TO_STD_OUT", "2", true);
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add_1 = OP_CFG(ADD);
-  auto add_2 = OP_CFG(ADD);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 1);
-  auto data3 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 2);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add_1)->EDGE(0, 0)->NODE("add_2", add_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_2", add_2));
-    CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-  AttrUtils::SetBool(graph, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, true);
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
-  graph_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(graph_model);
-
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  model_name_to_rank_id["g1"] = 0U;
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  DeployResult deploy_result;
-  MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
-
-  if (deploy_result.exception_notify_callback != nullptr) {
-    UserExceptionNotify notify{};
-    notify.trans_id = 100;
-    uint8_t contxt[128];
-    notify.exception_context = contxt;
-    notify.exception_context_len = sizeof(contxt);
-    deploy_result.exception_notify_callback(notify);
-  }
-
-  std::vector<DeployPlan::DeviceInfo> device_infos;
-  for (auto node : model_deployer.deployed_models_.begin()->second.deployed_remote_nodes) {
-    DeployPlan::DeviceInfo device_info(0, node, 0);
-    device_infos.push_back(device_info);
-  }
-
-  ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(1, device_infos), SUCCESS);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors;
-  input_tensors.resize(3);
-
-  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-  std::vector<ge::GeTensor> input_ge_tensors(3);
-  std::vector<ge::GeTensor> output_ge_tensors;
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType("PS");
-  }
-  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("GE_PROFILING_TO_STD_OUT");
-}
-
-TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
-  setenv("GE_PROFILING_TO_STD_OUT", "2", true);
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add_1 = OP_CFG(ADD);
-  auto add_2 = OP_CFG(ADD);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 1);
-  auto data3 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 2);
-  DEF_GRAPH(g1, "g1") {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add_1)->EDGE(0, 0)->NODE("add_2", add_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_2", add_2));
-    CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
-  auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelName("g1");
-  auto ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
-  graph_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
-  flow_model->AddSubModel(graph_model);
-
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  model_name_to_rank_id["g1"] = 0U;
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  map<std::string, std::vector<uint32_t>> device_to_rank_ids;
-  device_to_rank_ids["0:0:0:0"] = {0};
-  device_to_rank_ids["0:0:1:0"] = {1};
-  device_to_rank_ids["0:0:1:0"] = {0};
-  flow_model->SetDeviceToRankIds(device_to_rank_ids);
-  DeployResult deploy_result;
-  MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
-
-  std::vector<DeployPlan::DeviceInfo> device_infos;
-  DeployPlan::DeviceInfo device_info(1, 0, 0);
-  device_infos.push_back(device_info);
-
-  ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
-  ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(1, device_infos), SUCCESS);
-  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  unsetenv("RESOURCE_CONFIG_PATH");
-}
-
-TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_node) {
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(InitializeHeterogeneousRuntime(options), SUCCESS);
-  MasterModelDeployer model_deployer;
-
-  MasterModelDeployer::DeployedModel deploy_model;
-  deploy_model.deployed_remote_nodes.insert(0);
-  deploy_model.deployed_remote_nodes.insert(1);
-  model_deployer.deployed_models_[0] = deploy_model;
-  std::vector<DeployPlan::DeviceInfo> device_infos;
-  DeployPlan::DeviceInfo device_info(0, 0, 1);
-  device_infos.push_back(device_info);
-
-  ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
-  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
 }
 
 TEST_F(STEST_helper_runtime, TestClearModelExceptionData_flowgw) {

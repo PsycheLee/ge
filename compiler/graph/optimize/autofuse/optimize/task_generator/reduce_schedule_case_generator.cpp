@@ -20,14 +20,16 @@
 
 #include "register/op_def_factory.h"
 
-#include "inc/graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 
 namespace optimize {
 namespace {
 size_t TWO = 2;
 size_t kMaxFullLoadAxisSize = 3UL;
-std::string GetNewNodeName(const ge::AscNodePtr &src_node, const ge::AscNodePtr &dst_node, const std::string& type) {
-  return src_node->GetName() + "_to_" + dst_node->GetName() + "_" + type;
+size_t NODE_COUNT_AFTER_REDUCE = 4UL;
+std::string GetNewNodeName(const ge::AscNodePtr &src_node, const ge::AscNodePtr &dst_node,
+                           const std::string &type, int32_t idx) {
+  return src_node->GetName() + "_to_" + dst_node->GetName() + "_" + type + "_" + to_string(idx);
 }
 
 Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node) {
@@ -52,8 +54,8 @@ Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &d
 Status DoCopyWorkspaceTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &workspace_node) {
   GE_ASSERT_NOTNULL(src_node);
   GE_ASSERT_NOTNULL(workspace_node);
-  GE_ASSERT_TRUE(src_node->outputs().size() > 0UL);
-  GE_ASSERT_TRUE(workspace_node->outputs().size() > 0UL);
+  GE_ASSERT_TRUE(!src_node->outputs().empty());
+  GE_ASSERT_TRUE(!workspace_node->outputs().empty());
   workspace_node->outputs[0].attr.dtype = src_node->outputs[0].attr.dtype;
   return ge::SUCCESS;
 }
@@ -68,6 +70,66 @@ const std::unordered_map<std::string, std::function<ReduceType(const char*)>> re
   {"All",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::All>{}, n}; }}
 };
 
+bool IsNotPartitionReduce(const ge::AscNodePtr &reduce_node, size_t threshold) {
+  std::queue<ge::NodePtr> node_queue;
+  size_t node_count = 0UL;
+  std::unordered_set<const ge::Node*> visited;
+  visited.insert(reduce_node.get());
+  for (const auto &reduce_out_node : reduce_node->GetOutNodes()) {
+    node_queue.emplace(reduce_out_node);
+    visited.insert(reduce_out_node.get());
+  }
+  while (!node_queue.empty()) {
+    const auto current_node = node_queue.front();
+    node_queue.pop();
+
+    if (current_node->GetInDataNodesSize() > 1UL) {
+      for (const auto &in_current_node : current_node->GetInDataNodes()) {
+        if (visited.find(in_current_node.get()) == visited.end()) {
+          GE_LOGE("Node [%s] has multiple inputs, with input node [%s] not being a post-reduction node.",
+                  current_node->GetNamePtr(), in_current_node->GetNamePtr());
+          return false;
+        }
+      }
+    }
+
+    node_count += 1UL;
+    if (node_count > threshold) {
+      GE_LOGE("The total count of nodes after the reduce node[%s](including the store node) is above the threshold[%zu].",
+              reduce_node->GetNamePtr(), threshold);
+      return false;
+    }
+    const auto &asc_current_node = std::dynamic_pointer_cast<ge::AscNode>(current_node);
+    GE_ASSERT_NOTNULL(asc_current_node);
+    if (ge::ops::IsOps<ge::ascir_op::Store>(asc_current_node) ||
+        asc_current_node->attr.api.type == ge::ApiType::kAPITypeBuffer) {
+      continue;
+    }
+
+    auto out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(current_node);
+    if (!ScheduleUtils::IsElewise(out_asc_node)) {
+      if (!ScheduleUtils::IsElewise(out_asc_node) && current_node) {
+        GE_LOGE("The node[%s] after the reduce node[%s] is not elewise type.",
+                out_asc_node->GetNamePtr(), reduce_node->GetNamePtr());
+      return false;
+    }
+
+    if (node_count > threshold - 1UL) {
+      GE_LOGE("The count of nodes after the reduce node[%s] is above the threshold[%zu].",
+              reduce_node->GetNamePtr(), threshold - 1UL);
+    }
+      return false;
+    }
+
+    for (const auto &next_node : current_node->GetOutAllNodes()) {
+      if (visited.find(next_node.get()) == visited.end()) {
+        visited.insert(next_node.get());
+        node_queue.emplace(next_node);
+      }
+    }
+  }
+  return true;
+}
 }
 
 Status ReducePartitionCaseGenerator::GeneratorGeneralTask(ascir::HintGraph &optimize_graph,
@@ -108,7 +170,7 @@ Status ReducePartitionCaseGenerator::GeneratorAllLoadTask(ascir::HintGraph &opti
 Status ReducePartitionCaseGenerator::GeneratorRCoreTask(ascir::HintGraph &optimize_graph,
                                                         std::vector<ScheduleTask> &tasks) {
   std::vector<ScheduleTask> new_tasks;
-  for (const auto& task : tasks) {
+  for (const auto &task : tasks) {
     if (task.reduce_type != ReduceTemplateType::kCommon) {
       continue;
     }
@@ -123,19 +185,20 @@ Status ReducePartitionCaseGenerator::GeneratorRCoreTask(ascir::HintGraph &optimi
         new_task_grouped_graphs.emplace_back(std::move(graph));
         continue;
       }
-      ascir::ImplGraph phase_1_graph((task.grouped_graphs[i].GetName() + "_r_multicore_phase_1_graph").c_str());
-      phase_1_graph.CopyFrom(task.grouped_graphs[i]);
+      ascir::ImplGraph phase_graph((task.grouped_graphs[i].GetName() + "_r_multicore_phase_graph").c_str());
+      phase_graph.CopyFrom(task.grouped_graphs[i]);
       ge::AscNodePtr reduce_node;
-      for (auto node : phase_1_graph.GetAllNodes()) {
+      for (auto node : phase_graph.GetAllNodes()) {
         if (ScheduleUtils::IsReduce(node)) {
           reduce_node = node;
           break;
         }
       }
       GE_CHECK_NOTNULL(reduce_node);
-      GE_ASSERT_TRUE(IsReduceCastStore(reduce_node));
+      GE_ASSERT_TRUE(IsNotPartitionReduce(reduce_node, NODE_COUNT_AFTER_REDUCE));
+      ascir::ImplGraph phase_1_graph((task.grouped_graphs[i].GetName() + "_r_multicore_phase_1_graph").c_str());
       ascir::ImplGraph phase_2_graph((task.grouped_graphs[i].GetName() + "_r_multicore_phase_2_graph").c_str());
-      GE_CHK_STATUS_RET(RMulticorePhase2Graph(phase_2_graph, phase_1_graph, reduce_node).Construct());
+      GE_CHK_STATUS_RET(RMulticorePhase2Graph(phase_2_graph, phase_1_graph, phase_graph, reduce_node).Construct());
       ascir::utils::DumpGraph(phase_2_graph, "phase2graph_construct");
       new_task_grouped_graphs.emplace_back(std::move(phase_1_graph));
       new_task_grouped_graphs.emplace_back(std::move(phase_2_graph));
@@ -189,7 +252,7 @@ Status ReducePartitionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph
     }
     std::vector<ge::AscNodePtr> loop_ends;
     FindNormLoop(node, loop_ends);
-    for (const auto& end : loop_ends) {
+    for (const auto &end : loop_ends) {
       loop_start_end.emplace_back(node, end);
     }
   }
@@ -249,10 +312,10 @@ Status ReducePartitionCaseGenerator::ReducePartitionMultipleCitations(ascir::Imp
   });
   for (auto node : multi_output_nodes) {
     std::set<ge::AscNodePtr> reduce_nodes;
-    for (auto output_node : node->GetOutNodes()) {
+    for (const auto &output_node : node->GetOutNodes()) {
       ge::AscNodePtr out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(output_node);
       if (ge::AscNodePtr reduce_node = nullptr; FindOutputReduce(out_asc_node, reduce_node)) {
-        if (reduce_nodes.size() >= 1UL && reduce_nodes.find(reduce_node) == reduce_nodes.end()) {
+        if (!reduce_nodes.empty() && reduce_nodes.find(reduce_node) == reduce_nodes.end()) {
           PartitionByNode(node, out_asc_node, impl_graph);
         }
         reduce_nodes.emplace(reduce_node);
@@ -268,10 +331,10 @@ bool ReducePartitionCaseGenerator::FindOutputReduce(const ge::AscNodePtr &node, 
     return true;
   }
   bool output_has_reduce = false;
-  if (node->GetOutNodes().size() < 1UL) {
+  if (node->GetOutNodes().empty()) {
     return output_has_reduce;
   }
-  for (auto output_node : node->GetOutNodes()) {
+  for (const auto &output_node : node->GetOutNodes()) {
     auto output_asc_node = std::dynamic_pointer_cast<ge::AscNode>(output_node);
     output_has_reduce = output_has_reduce || FindOutputReduce(output_asc_node, reduce_node);
   }
@@ -281,31 +344,17 @@ bool ReducePartitionCaseGenerator::FindOutputReduce(const ge::AscNodePtr &node, 
 Status ReducePartitionCaseGenerator::ReducePartitionPostFusion(ascir::ImplGraph &impl_graph) {
   for (auto node : impl_graph.GetAllNodes()) {
     if (ScheduleUtils::IsReduce(node)) {
-      if (IsReduceCastStore(node)) {
+      if (IsNotPartitionReduce(node, NODE_COUNT_AFTER_REDUCE)) {
         continue;
       }
-      ge::AscNodePtr out_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetOutNodes().at(0UL));
-      GE_CHK_STATUS_RET(PartitionByNode(node, out_node, impl_graph));
+      for (const auto &out_node : node->GetOutNodes()) {
+        ge::AscNodePtr asc_out_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+        GE_CHECK_NOTNULL(asc_out_node);
+        GE_CHK_STATUS_RET(PartitionByNode(node, asc_out_node, impl_graph));
+      }
     }
   }
   return ge::GRAPH_SUCCESS;
-}
-
-bool ReducePartitionCaseGenerator::IsReduceCastStore(const ge::AscNodePtr &reduce_node) {
-  const std::shared_ptr<ge::Node> reduce_output_node = reduce_node->GetOutNodes().at(0UL);
-  GE_CHECK_NOTNULL(reduce_output_node);
-  if (ge::ops::IsOps<ge::ascir_op::Store>(reduce_output_node)) {
-    return true;
-  }
-  if (!ge::ops::IsOps<ge::ascir_op::Cast>(reduce_output_node)) {
-    return false;
-  }
-  const std::shared_ptr<ge::Node> cast_output_node = reduce_output_node->GetOutNodes().at(0UL);
-  GE_CHECK_NOTNULL(cast_output_node);
-  if (!ge::ops::IsOps<ge::ascir_op::Store>(cast_output_node)) {
-    return false;
-  }
-  return true;
 }
 
 Status ReducePartitionCaseGenerator::PartitionByNode(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node,
@@ -318,24 +367,24 @@ Status ReducePartitionCaseGenerator::PartitionByNode(ge::AscNodePtr &src_node, g
   if (ge::ops::IsOps<ge::ascir_op::Scalar>(src_node)) {
     return PartitionScalar(src_node, dst_node, impl_graph);
   };
-  ge::ascir_op::Workspace workspace_pre(GetNewNodeName(src_node, dst_node, "Workspace").c_str());
-  ge::ascir_op::Workspace workspace_post(GetNewNodeName(src_node, dst_node, "Workspace").c_str());
-  ge::ascir_op::Load load(GetNewNodeName(src_node, dst_node, "Load").c_str());
-  ge::ascir_op::Store store(GetNewNodeName(src_node, dst_node, "Store").c_str());
-  auto workspace_pre_node = impl_graph.AddNode(workspace_pre);
-  auto workspace_post_node = impl_graph.AddNode(workspace_post);
-  auto load_node = impl_graph.AddNode(load);
-  auto store_node = impl_graph.AddNode(store);
-  GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(src_node, load_node));
-  GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(src_node, store_node));
-  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_pre_node));
-  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
 
   for (const auto &out_anchor : src_node->GetAllOutDataAnchors()) {
     GE_CHK_BOOL_EXEC(out_anchor != nullptr,
                      REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
                      return ge::GRAPH_FAILED, "[Check][Param] Out data anchor is null, node:%s",
-                     src_node->GetName().c_str());
+                            src_node->GetName().c_str());
+    ge::ascir_op::Workspace workspace_pre(GetNewNodeName(src_node, dst_node, "Workspace", out_anchor->GetIdx()).c_str());
+    ge::ascir_op::Workspace workspace_post(GetNewNodeName(src_node, dst_node, "Workspace", out_anchor->GetIdx()).c_str());
+    ge::ascir_op::Load load(GetNewNodeName(src_node, dst_node, "Load", out_anchor->GetIdx()).c_str());
+    ge::ascir_op::Store store(GetNewNodeName(src_node, dst_node, "Store", out_anchor->GetIdx()).c_str());
+    auto workspace_pre_node = impl_graph.AddNode(workspace_pre);
+    auto workspace_post_node = impl_graph.AddNode(workspace_post);
+    auto load_node = impl_graph.AddNode(load);
+    auto store_node = impl_graph.AddNode(store);
+    GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(src_node, load_node));
+    GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(src_node, store_node));
+    GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_pre_node));
+    GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
     for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
       GE_CHECK_NOTNULL(peer_in_anchor);
       GE_CHK_BOOL_EXEC(peer_in_anchor->GetOwnerNodeBarePtr() != nullptr,
@@ -345,21 +394,20 @@ Status ReducePartitionCaseGenerator::PartitionByNode(ge::AscNodePtr &src_node, g
         // remove src->dst
         GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_node->GetOutAnchor(out_anchor->GetIdx()),
                                                      dst_node->GetInAnchor(peer_in_anchor->GetIdx())));
-        // add src->store->workspace_pre_node
-        GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_node->GetOutAnchor(out_anchor->GetIdx()),
-                                                  store_node->GetInAnchor(0UL)));
-        GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
-                                                  workspace_pre_node->GetInAnchor(0UL)));
-        // add workspace_post_node->load->dst
-        GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
-                                                  load_node->GetInAnchor(0UL)));
         GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
                                                   dst_node->GetInAnchor(peer_in_anchor->GetIdx())));
-        return ge::GRAPH_SUCCESS;
       }
     }
+    // add src->store->workspace_pre_node
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_node->GetOutAnchor(out_anchor->GetIdx()),
+                                              store_node->GetInAnchor(0UL)));
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
+                                              workspace_pre_node->GetInAnchor(0UL)));
+    // add workspace_post_node->load->dst
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
+                                              load_node->GetInAnchor(0UL)));
   }
-  return ge::GRAPH_FAILED;
+  return ge::GRAPH_SUCCESS;
 }
 
 Status ReducePartitionCaseGenerator::PartitionLoad(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node,
@@ -443,7 +491,7 @@ bool ReducePartitionCaseGenerator::IsInputNodePartitioned(const std::shared_ptr<
   if (node->GetInNodes().empty()) {
     return partitioned;
   }
-  for (const auto& in_node : node->GetInNodes()) {
+  for (const auto &in_node : node->GetInNodes()) {
     partitioned = partitioned && IsInputNodePartitioned(start, in_node);
   }
   return partitioned;
@@ -480,7 +528,7 @@ void ReducePartitionCaseGenerator::FindAllPath(const ge::AscNodePtr& start, cons
   if (start == end) {
     all_paths.emplace_back(path);
   }
-  for (const auto& out_node : start->GetOutNodes()) {
+  for (const auto &out_node : start->GetOutNodes()) {
     const auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
     FindAllPath(asc_node, end, path, all_paths);
   }
@@ -493,8 +541,8 @@ bool ReducePartitionCaseGenerator::IsNorm(const ge::AscNodePtr &start, const ge:
   FindAllPath(start, end, path, all_paths);
   bool is_norm = false;
   std::set<ge::AscNodePtr> end_in_nodes;
-  for (const auto& path_temp : all_paths) {
-    for (const auto& node : path_temp) {
+  for (const auto &path_temp : all_paths) {
+    for (const auto &node : path_temp) {
       if (ScheduleUtils::IsReduce(node)) {
         is_norm =  true;
         break;
@@ -561,62 +609,52 @@ bool ReducePartitionCaseGenerator::IsGroupGraphLegal(const ascir::ImplGraph &imp
 }
 
 Status RMulticorePhase2Graph::Construct() {
-  // workspace->load->reduce->store->output
-  // workspace->load->reduce->cast->store->output
   GE_ASSERT_TRUE(reducers.find(reduce_node->GetType()) != reducers.end());
-  ReduceType phase2graph_reduce = reducers.find(reduce_node->GetType())->second((phase2graph.GetName() + "_" +
-    reduce_node->GetName() + "_reduce").c_str());
+  ReduceType phase2graph_reduce = reducers.find(reduce_node->GetType())->
+                                  second((phase2graph.GetName() + "_" + reduce_node->GetName() + "_reduce").c_str());
   std::visit([](auto&& reduce_op) {
     reduce_op.attr.sched.axis = {0, 1};
   }, phase2graph_reduce);
-
+  GE_CHK_STATUS_RET(CompletePhaseGraph(phase2graph_reduce));
   GE_CHK_STATUS_RET(CreateVarAxis());
-  GE_CHK_STATUS_RET(CompletePhase2GraphPre(phase2graph_reduce));
-
-  auto phase2graph_reduce_node = phase2graph.FindNode(
-    (phase2graph.GetName() + "_" + reduce_node->GetName() + "_reduce").c_str());
-  GE_CHK_STATUS_RET(CompleteNodeAttr(phase2graph_reduce_node, false, reduce_node->outputs[0].attr.dtype));
-
-  GE_CHK_STATUS_RET(CompletePhase2GraphPost(phase2graph_reduce));
-  GE_CHK_STATUS_RET(ModifyPhase1Graph());
-  return ge::GRAPH_SUCCESS;
-}
-
-Status RMulticorePhase2Graph::ModifyPhase1Graph() {
-  ge::ascir_op::Store store((phase1graph.GetName() + "_store").c_str());
-  // workspace 节点名与二阶段图保持一致
-  ge::ascir_op::Workspace workspace((phase2graph.GetName() + "_workspace").c_str());
-  auto store_node = phase1graph.AddNode(store);
-  auto workspace_node = phase1graph.AddNode(workspace);
-  GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(reduce_node, store_node));
-  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(reduce_node, workspace_node));
-
-  std::list next_nodes{reduce_node->GetOutNodes().at(0UL)};
+  auto workspace_node = phase2graph.FindNode((phase2graph.GetName() + "_workspace").c_str());
+  GE_ASSERT_NOTNULL(workspace_node);
+  workspace_node->attr.sched.axis = {0, 1};
+  GE_CHK_STATUS_RET(CompleteNodeAttr(workspace_node, true, reduce_node->outputs[0].attr.dtype));
+  auto load_node = phase2graph.FindNode((phase2graph.GetName() + "_load").c_str());
+  GE_ASSERT_NOTNULL(load_node);
+  load_node->attr.sched.axis = {0, 1};
+  GE_CHK_STATUS_RET(CompleteNodeAttr(load_node, true, reduce_node->outputs[0].attr.dtype));
+  auto reduce_node_parse2graph = phase2graph.FindNode((phase2graph.GetName() + "_" + reduce_node->GetName() + "_reduce").c_str());
+  GE_ASSERT_NOTNULL(reduce_node_parse2graph);
+  std::set<ge::NodePtr> visited{reduce_node_parse2graph};
+  std::list<ge::NodePtr> next_nodes{reduce_node_parse2graph};
   while (!next_nodes.empty()) {
-    auto node = next_nodes.front();
+    const auto node = next_nodes.front();
     next_nodes.pop_front();
-    if (node->GetOutNodes().size() > 0UL) {
-      next_nodes.emplace_back(node->GetOutNodes().at(0UL));
+    auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
+    asc_node->attr.sched.axis = {0, 1};
+    GE_CHK_STATUS_RET(CompleteNodeAttr(asc_node, false, asc_node->outputs[0].attr.dtype));
+    for (auto &out_node : node->GetOutDataNodes()) {
+      if (visited.find(out_node) == visited.cend()) {
+        next_nodes.emplace_back(out_node);
+        visited.emplace(out_node);
+      }
     }
-    ge::NodeUtils::UnlinkAll(*node);
-    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(phase1graph), node));
   }
-
-  // add reduce_node->store_node->workspace_node
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(reduce_node->GetOutAnchor(0UL),
-                                            store_node->GetInAnchor(0UL)));
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
-                                            workspace_node->GetInAnchor(0UL)));
   return ge::GRAPH_SUCCESS;
 }
 
 Status RMulticorePhase2Graph::CreateVarAxis() {
   // 创建符号：A轴符号：s1，R轴符号：s2
+  auto  compute_graph = ge::AscGraphUtils::GetComputeGraph(phase2graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  attr->axis.clear();
+  attr->size_vars.clear();
   Rm_org_size = phase2graph.CreateSizeVar("Rm_org_size");
   A_org_size = phase2graph.CreateSizeVar("A_org_size");
-  auto size_vars = phase2graph.GetAllSizeVar();
-  size_vars[0]->name = "Rm_org_size";
-  size_vars[1]->name = "A_org_size";
   // 创建轴：a，r
   phase2graph.CreateAxis("Rm", Rm_org_size);
   phase2graph.CreateAxis("A", A_org_size);
@@ -637,72 +675,88 @@ Status RMulticorePhase2Graph::CompleteNodeAttr(ge::AscNodePtr &node, bool before
   return ge::GRAPH_SUCCESS;
 }
 
-Status RMulticorePhase2Graph::CompletePhase2GraphPre(ReduceType &phase2graph_reduce) {
-  // 创建 workspace->load->reduce
-  ge::ascir_op::Workspace workspace((phase2graph.GetName() + "_workspace").c_str());
-  auto workspace_node = phase2graph.AddNode(workspace);
-  ge::ascir_op::Load load((phase2graph.GetName() + "_load").c_str());
-  load.attr.sched.axis = {0, 1};
-  load.x = workspace.y;
-  std::visit([&load](auto&& reduce_op) {
-    reduce_op.x = load.y;
-  }, phase2graph_reduce);
-  auto load_node = phase2graph.FindNode((phase2graph.GetName() + "_load").c_str());
-  GE_ASSERT_NOTNULL(load_node);
-  CompleteNodeAttr(load_node, true, reduce_node->outputs[0].attr.dtype);
-  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_node));
+Status RMulticorePhase2Graph::CompletePhaseGraph(ReduceType &phase2graph_reduce) {
+  std::vector<ge::AscNodePtr> node_order;
+  GE_ASSERT_GRAPH_SUCCESS(PartitionByReduce(phase_graph, phase2graph_reduce, node_order));
+  GE_ASSERT_GRAPH_SUCCESS(SetNodeOrder(node_order));
+  std::vector<::ascir::ImplGraph> sub_optimize_graphs;
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleGroupGraphPartitioner::PartitionByConnectivity(phase_graph, sub_optimize_graphs, node_order));
+  GE_ASSERT_EQ(sub_optimize_graphs.size(), 2UL);
+  phase1graph.CopyFrom(sub_optimize_graphs[0]);
+  phase2graph.CopyFrom(sub_optimize_graphs[1]);
   return ge::GRAPH_SUCCESS;
 }
 
-Status RMulticorePhase2Graph::CompletePhase2GraphPost(ReduceType &phase2graph_reduce) {
-  // 按条件创建 reduce->xx->xx
-  const std::shared_ptr<ge::Node> reduce_output_node = reduce_node->GetOutNodes().at(0UL);
-  const auto reduce_output_asc_node = std::dynamic_pointer_cast<ge::AscNode>(reduce_output_node);
-  ge::ascir_op::Store store((phase2graph.GetName() + "_" + reduce_output_asc_node->GetName() + "_store").c_str());
-  store.attr.sched.axis = {0, 1};
-  auto store_input_node = reduce_node;
-  if (reduce_output_node->GetType() == "Cast") {
-    ge::ascir_op::Cast cast((phase2graph.GetName() + "_" + reduce_output_asc_node->GetName() + "_cast").c_str());
-    cast.attr.sched.axis = {0, 1};
-    std::visit([&cast](auto&& reduce_op) {
-      cast.x = reduce_op.y;
-    }, phase2graph_reduce);
-    store.x = cast.y;
-    auto cast_node = phase2graph.FindNode(
-      (phase2graph.GetName() + "_" + reduce_output_asc_node->GetName() + "_cast").c_str());
-    GE_ASSERT_NOTNULL(cast_node);
-    CompleteNodeAttr(cast_node, false, reduce_output_asc_node->outputs[0].attr.dtype);
-    store_input_node = std::dynamic_pointer_cast<ge::AscNode>(reduce_node->GetOutNodes().at(0UL));
-  } else {
-    std::visit([&store](auto&& reduce_op) {
-      store.x = reduce_op.y;
-    }, phase2graph_reduce);
-  }
-
-  auto store_node = phase2graph.FindNode(
-    (phase2graph.GetName() + "_" + reduce_output_asc_node->GetName() + "_store").c_str());
+Status RMulticorePhase2Graph::PartitionByReduce(ascir::ImplGraph &impl_graph,
+                                                ReduceType &phase2graph_reduce,
+                                                std::vector<ge::AscNodePtr> &node_order) {
+  ge::ascir_op::Workspace workspace_pre((phase2graph.GetName() + "_workspace").c_str());
+  ge::ascir_op::Workspace workspace_post((phase2graph.GetName() + "_workspace").c_str());
+  ge::ascir_op::Load load((phase2graph.GetName() + "_load").c_str());
+  ge::ascir_op::Store store((phase1graph.GetName() + "Store").c_str());
+  ge::AscNodePtr new_reduce_node;
+  std::visit([&new_reduce_node, &impl_graph](auto&& reduce_op) {
+    new_reduce_node = impl_graph.AddNode(reduce_op);
+  }, phase2graph_reduce);
+  auto workspace_pre_node = impl_graph.AddNode(workspace_pre);
+  node_order.emplace_back(workspace_pre_node);
+  auto workspace_post_node = impl_graph.AddNode(workspace_post);
+  auto load_node = impl_graph.AddNode(load);
+  GE_ASSERT_NOTNULL(load_node);
+  auto store_node = impl_graph.AddNode(store);
   GE_ASSERT_NOTNULL(store_node);
-  CompleteNodeAttr(store_node, false, store_input_node->outputs[0].attr.dtype);
-
-  const auto store_output_node =
-      std::dynamic_pointer_cast<ge::AscNode>(store_input_node->GetOutNodes().at(0UL)->GetOutNodes().at(0UL));
-  GE_ASSERT_NOTNULL(store_output_node);
-  GE_ASSERT_TRUE(store_output_node->GetType() == "Output" || store_output_node->GetType() == "Workspace");
-  if (store_output_node->GetType() == "Output") {
-    ge::ascir_op::Output output((phase2graph.GetName() + "_" + store_output_node->GetName() + "_output").c_str());
-    output.x = store.y;
-    GE_ASSERT_NOTNULL(store_output_node->attr.ir_attr);
-    auto ir_attr = store_output_node->attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
-    GE_ASSERT_NOTNULL(ir_attr);
-    int64_t index = -1;
-    GE_ASSERT_SUCCESS(ir_attr->GetIndex(index));
-    output.ir_attr.SetIndex(index);
-  } else {
-    ge::ascir_op::Workspace workspace(store_output_node->GetName().c_str());
-    workspace.x = store.y;
-    auto workspace_node = phase2graph.FindNode(store_output_node->GetName().c_str());
-    GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_node));
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(reduce_node, new_reduce_node));
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(reduce_node, store_node));
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(reduce_node, workspace_pre_node));
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
+  for (const auto &reduce_out_node : reduce_node->GetOutNodes()) {
+    GE_ASSERT_NOTNULL(reduce_out_node);
+    for (const auto &reduce_out_anchor : reduce_node->GetAllOutDataAnchors()) {
+      GE_ASSERT_NOTNULL(reduce_out_anchor);
+      for (const auto &peer_in_anchor : reduce_out_anchor->GetPeerInDataAnchors()) {
+        GE_ASSERT_NOTNULL(peer_in_anchor);
+        GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNodeBarePtr());
+        if (peer_in_anchor->GetOwnerNodeBarePtr()->GetName() == reduce_out_node->GetName()) {
+          GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(reduce_node->GetOutAnchor(reduce_out_anchor->GetIdx()),
+                                                       reduce_out_node->GetInAnchor(peer_in_anchor->GetIdx())));
+          GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(new_reduce_node->GetOutAnchor(reduce_out_anchor->GetIdx()),
+                                                    reduce_out_node->GetInAnchor(peer_in_anchor->GetIdx())));
+        }
+      }
+    }
   }
+  // add reduce->store->workspace_pre_node
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(reduce_node->GetOutAnchor(0UL),
+                                            store_node->GetInAnchor(0UL)));
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
+                                            workspace_pre_node->GetInAnchor(0UL)));
+  // add workspace_post_node->load->new reduce
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
+                                            load_node->GetInAnchor(0UL)));
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
+                                            new_reduce_node->GetInAnchor(0UL)));
   return ge::GRAPH_SUCCESS;
+}
+
+Status RMulticorePhase2Graph::SetNodeOrder (std::vector<ge::AscNodePtr> &node_order) {
+  auto new_reduce_node = phase_graph.FindNode((phase2graph.GetName() + "_" + reduce_node->GetName() + "_reduce").c_str());
+  GE_ASSERT_NOTNULL(new_reduce_node);
+  std::set<ge::NodePtr> visited{new_reduce_node};
+  std::list<ge::NodePtr> next_nodes{new_reduce_node};
+  while (!next_nodes.empty()) {
+    const auto node = next_nodes.front();
+    GE_ASSERT_NOTNULL(node);
+    next_nodes.pop_front();
+    if (node->GetOutDataNodes().empty()) {
+      node_order.emplace_back(std::dynamic_pointer_cast<ge::AscNode>(node));
+    }
+    for (auto &out_node : node->GetOutDataNodes()) {
+      if (visited.find(out_node) == visited.cend()) {
+        next_nodes.emplace_back(out_node);
+        visited.emplace(out_node);
+      }
+    }
+  }
+  return ge::SUCCESS;
 }
 }

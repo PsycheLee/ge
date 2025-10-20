@@ -29,6 +29,7 @@ class LoopApiUT : public testing::Test {
  protected:
   void SetUp() override {
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
+    setenv("ENABLE_LOWER_MATMUL", "true", 1);
   }
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;
@@ -800,6 +801,88 @@ TEST_F(LoopApiUT, StorePackNullInput) {
   ASSERT_NE(pack, nullptr);
   std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), nullptr};
   auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, 0);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulInputOverflow) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulOutputNull) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0), mm->GetInDataAnchor(1)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulInputNull) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0), mm->GetInDataAnchor(1)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreMatmulInputNull2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {nullptr, mm->GetInDataAnchor(1)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
   EXPECT_TRUE(kernel_box.IsExternKernel());
 }
 

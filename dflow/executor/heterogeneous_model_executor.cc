@@ -9,7 +9,6 @@
 
 #include "heterogeneous_model_executor.h"
 #include <numeric>
-#include <regex>
 #include "exec_runtime/execution_runtime.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/tensor_utils.h"
@@ -23,9 +22,7 @@
 #include "external/runtime/rt_error_codes.h"
 #include "graph/ge_context.h"
 #include "graph/execute/graph_executor.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "graph/utils/op_type_utils.h"
-#include "framework/common/string_util.h"
 #include "proto/task.pb.h"
 #include "data_flow_info_utils.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
@@ -48,31 +45,7 @@ constexpr int32_t kMicrosecondToNanosecond = 1000;
 constexpr int32_t kDynamicSchedDuration = 100 * kMicrosecondToNanosecond; // 100us
 constexpr int32_t kAttachTimeOut = 3000;
 constexpr int32_t kDequeueSize = 1U;
-constexpr size_t kDevModelIndex = 2U;
 constexpr uint16_t kRawDataMsg = 1U;
-
-const std::vector<int32_t> GetLogicDevId(const std::string &device_id_list_str) {
-  const auto normalized = StringUtils::ReplaceAll(device_id_list_str, " ", "");
-  if (normalized.empty()) {
-    return {};
-  }
-  const std::regex remove_brackets(R"(\[?([0-9,]+)\]?)");
-  std::smatch match_result;
-  if (!std::regex_match(normalized, match_result, remove_brackets)) {
-    GELOGW("Invalid logical_device_id: %s", device_id_list_str.c_str());
-    return {};
-  }
-  auto device_ids_list = StringUtils::Split(match_result.str(1), ',');
-  std::vector<int32_t> logical_device_ids;
-  std::for_each(device_ids_list.cbegin(), device_ids_list.cend(),
-                [&logical_device_ids](const std::string &str) -> Status {
-                  int32_t logical_device_id = 0;
-                  GE_ASSERT_SUCCESS(ConvertToInt32(str, logical_device_id));
-                  logical_device_ids.emplace_back(logical_device_id);
-                  return SUCCESS;
-                });
-  return logical_device_ids;
-}
 
 ge::PneModelPtr GetSubmodel(const PneModelPtr &root_model, const std::string &submodel_name) {
   auto submodel = root_model->GetSubmodel(submodel_name);
@@ -95,44 +68,6 @@ enum class BuffType {
 struct BuffTypeInfo {
   BuffType type;
 };
-
-ge::Status MallocTensorData(const size_t index, std::vector<void *> &dev_addrs, ge::GeTensor &tensor, std::mutex &mu) {
-  int64_t data_size = 0L;
-  (void)ge::TensorUtils::GetTensorMemorySizeInBytes(tensor.GetTensorDesc(), data_size);
-  GE_ASSERT_TRUE(data_size > 0L);
-  void *dev_mem = nullptr;
-  GE_DISMISSABLE_GUARD(dev_mem_guard, ([&dev_mem]() {
-                         if (dev_mem != nullptr) {
-                           GE_FREE_RT_LOG(dev_mem);
-                         }
-                       }));
-  if (index < dev_addrs.size()) {
-    dev_mem = dev_addrs[index];
-  } else {
-    GE_ASSERT_TRUE(rtMalloc(&dev_mem, static_cast<uint64_t>(data_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16) ==
-                   RT_ERROR_NONE);
-    std::lock_guard<std::mutex> lk(mu);
-    dev_addrs.emplace_back(dev_mem);
-  }
-  GE_ASSERT_SUCCESS(
-      tensor.SetData(reinterpret_cast<uint8_t *>(dev_mem), static_cast<size_t>(data_size), [](uint8_t *ptr) {
-        (void)ptr;
-        return;
-      }));
-  GE_DISMISS_GUARD(dev_mem_guard);
-  return ge::SUCCESS;
-}
-
-std::string GetDeviceModelIdKey(const int32_t device_id, const uint32_t model_id) {
-  return std::to_string(device_id) + "_" + std::to_string(model_id);
-}
-
-Status GetDeviceIdFromKey(const std::string &dev_model_id_str, int32_t &device_id) {
-  const auto &dev_model_id = StringUtils::Split(dev_model_id_str, '_');
-  GE_ASSERT_TRUE(dev_model_id.size() == kDevModelIndex);
-  GE_ASSERT_SUCCESS(ConvertToInt32(dev_model_id[0UL], device_id), "Convert %s failed.", dev_model_id[0UL].c_str());
-  return SUCCESS;
-}
 }  // namespace
 
 thread_local uint64_t HeterogeneousModelExecutor::duration_total_ = 0ULL;
@@ -188,7 +123,6 @@ HeterogeneousModelExecutor::HeterogeneousModelExecutor(const FlowModelPtr &flow_
       exception_handler_(deploy_result.exception_notify_callback),
       replica_num_(deploy_result.replica_num),
       input_model_name_(deploy_result.input_model_name),
-      deploy_with_flow_(deploy_result.deploy_with_flow),
       status_input_queue_attrs_(deploy_result.status_output_queue_attrs),
       sched_input_queue_attrs_(deploy_result.sched_input_queue_attrs),
       sched_output_queue_attrs_(deploy_result.sched_output_queue_attrs),
@@ -207,7 +141,6 @@ HeterogeneousModelExecutor::~HeterogeneousModelExecutor() {
     GELOGW("Run thread is not stopped");
     (void)ModelRunStop();
   }
-  (void)FreeDeviceDataDistribute();
 }
 
 void HeterogeneousModelExecutor::UpdateAbnormalInstanceList(
@@ -275,12 +208,6 @@ Status HeterogeneousModelExecutor::Initialize() {
   GE_CHK_BOOL_RET_STATUS(!flow_model_->GetSubmodels().empty(), INTERNAL_ERROR, "Sub models in flow model is empty.");
   GE_CHK_STATUS_RET_NOLOG(WrapSingleModel());
   GE_CHECK_NOTNULL(model_relation_);
-
-  if (!deploy_with_flow_) {
-    GELOGI("Deploy model with relation type data.");
-    GE_CHK_STATUS_RET_NOLOG(BuildSubmodelIndices());
-    return SUCCESS;
-  }
 
   std::vector<uint32_t> input_queue_ids;
   std::vector<uint32_t> control_input_queue_ids;
@@ -359,120 +286,6 @@ Status HeterogeneousModelExecutor::DynamicSchedQueueInitialize(const bool is_dyn
     GE_CHK_BOOL_RET_STATUS(drv_ret == RT_ERROR_NONE, FAILED,
         "DynamicSched, mem queue attach failed, device_id=%d, sched_output_queue_attrs queue_id=%u, ret=%d",
         id.device_id, id.queue_id, drv_ret);
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::CheckModelIndicesSupported() const {
-  GE_CHK_BOOL_RET_STATUS(!model_indices_.empty(),
-                         UNSUPPORTED,
-                         "Model indices is empty result of obtaining none submodel meeting condition."
-                         "Please check devlist option is consistent with logic_dev_id in offline mode.");
-  size_t outputs_size = 0U;
-  for (const auto &submodel_name_and_indices : model_indices_) {
-    const auto &submodel_indices = submodel_name_and_indices.second;
-    GE_CHK_BOOL_RET_STATUS((submodel_indices.inputs).size() ==
-        model_relation_->root_model_endpoint_info.input_endpoint_names.size(),
-                           UNSUPPORTED,
-                           "Check model indices failed, model indices input size = %zu, root model input size = %zu.",
-                           submodel_indices.inputs.size(),
-                           model_relation_->root_model_endpoint_info.input_endpoint_names.size());
-    outputs_size += submodel_indices.outputs.size();
-  }
-  // offline model in spmd, some submodel don not have output
-  GE_CHK_BOOL_RET_STATUS(outputs_size <= model_relation_->root_model_endpoint_info.output_endpoint_names.size(),
-                         UNSUPPORTED,
-                         "Check model indices failed, model indices output size = %zu, root model output size = %zu.",
-                         outputs_size,
-                         model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-  GELOGD("Success to check model indices, model indices size = %zu", model_indices_.size());
-  return SUCCESS;
-}
-
-bool HeterogeneousModelExecutor::CheckIsExecSubmodel(std::string &deploy_logic_device_id,
-                                                     const std::string &device_id_list_str) const {
-  auto *exec_runtime = ExecutionRuntime::GetInstance();
-  GE_CHECK_NOTNULL(exec_runtime);
-  exec_runtime->GetModelDeployer().GetValidLogicDeviceId(deploy_logic_device_id);
-  const auto &dev_list = GetLogicDevId(device_id_list_str);
-  for (const auto &device_id : dev_list) {
-    std::vector<int32_t> device_mesh_index;
-    GE_CHK_STATUS(exec_runtime->GetModelDeployer().GetDeviceMeshIndex(device_id, device_mesh_index),
-                  "failed to get device mesh index[%d]", device_id);
-    const std::string &logic_device_id = StrJoin(device_mesh_index.begin(), device_mesh_index.end(), ":");
-    if (deploy_logic_device_id == logic_device_id) {
-      GELOGI("Find same logic device id between option and model attribute.");
-      return true;
-    }
-  }
-  GELOGI("Can not find logic device id %s in exec option", deploy_logic_device_id.c_str());
-  return false;
-}
-
-Status HeterogeneousModelExecutor::BuildSubmodelIndices() {
-  std::map<std::string, size_t> input_name_to_index;
-  std::map<std::string, size_t> output_name_to_index;
-  size_t index = 0U;
-  for (const auto &input_name : model_relation_->root_model_endpoint_info.input_endpoint_names) {
-    GELOGI("Mapping root model inputs, input name = %s, index = %zu.", input_name.c_str(), index);
-    input_name_to_index[input_name] = index++;
-  }
-  index = 0U;
-  for (const auto &output_name : model_relation_->root_model_endpoint_info.output_endpoint_names) {
-    GELOGI("Mapping root model outputs, output name = %s, index = %zu.", output_name.c_str(), index);
-    output_name_to_index[output_name] = index++;
-  }
-  GELOGI("Current submodel_queue_infos size is:%zu", model_relation_->submodel_endpoint_infos.size());
-  for (const auto &queue_iter : model_relation_->submodel_endpoint_infos) {
-    const auto &submodel_name = queue_iter.first;
-    const auto &model_queue_info = queue_iter.second;
-    const auto submodel = GetSubmodel(flow_model_, submodel_name);
-    // offline model contains all partition all, spmd mode only deploy one of them
-    std::string mode;
-    std::string devs_list;
-    {
-      auto &global_options_mutex = GetGlobalOptionsMutex();
-      const std::lock_guard<std::mutex> lock(global_options_mutex);
-      auto &global_options = GetMutableGlobalOptions();
-      auto iter = global_options.find(OPTION_EXEC_MODEL_DEPLOY_MODE);
-      mode = ((iter != global_options.end()) ? iter->second : "");
-      iter = global_options.find(OPTION_EXEC_MODEL_DEPLOY_DEVICELIST);
-      devs_list = ((iter != global_options.end()) ? iter->second : "");
-    }
-    std::string deploy_logic_device_id = (submodel != nullptr) ? submodel->GetLogicDeviceId() : "";
-    if ((mode == ge::kModelDeployModeSpmd) && (!deploy_logic_device_id.empty()) &&
-        (!CheckIsExecSubmodel(deploy_logic_device_id, devs_list))) {
-      continue;
-    }
-
-    if ((submodel != nullptr) && (submodel->GetModelType() == PNE_ID_NPU)) {
-      model_indices_[submodel_name] = {};
-    } else {
-      continue;
-    }
-
-    // there are submodel with emtpy input queue names
-    for (const auto &input_name : model_queue_info.input_endpoint_names) {
-      const auto &it = input_name_to_index.find(input_name);
-      if (it != input_name_to_index.cend()) {
-        GELOGI("Submodel name = %s, input name = %s, index = %zu",
-               submodel_name.c_str(), input_name.c_str(), it->second);
-        model_indices_[submodel_name].inputs.emplace_back(it->second);
-      }
-    }
-
-    for (const auto &output_name : model_queue_info.output_endpoint_names) {
-      const auto &it = output_name_to_index.find(output_name);
-      if (it != output_name_to_index.cend()) {
-        GELOGI("Submodel name = %s, output name = %s, index = %zu",
-               submodel_name.c_str(), output_name.c_str(), it->second);
-        model_indices_[submodel_name].outputs.emplace_back(it->second);
-      }
-    }
-    model_indices_[submodel_name].devicd_id = submodel->GetDeviceId();
-    GELOGI("Get submodel name:%s, input size is:%zu, output size is:%zu, device_id is:%d", submodel_name.c_str(),
-           model_indices_[submodel_name].inputs.size(), model_indices_[submodel_name].outputs.size(),
-           model_indices_[submodel_name].devicd_id);
   }
   return SUCCESS;
 }
@@ -688,145 +501,13 @@ uint32_t HeterogeneousModelExecutor::GetDeployedModelId() const {
   return deployed_model_id_;
 }
 
-RunAsyncCallback HeterogeneousModelExecutor::GetSubmodelCallback(const ModelIndices &submodel_indices,
-                                                                 const size_t output_size,
-                                                                 const RunAsyncCallback &callback,
-                                                                 const FlowModelCallbackPtr &flow_model_callback,
-                                                                 const bool is_single_submodel) const {
-  RunAsyncCallback submodel_callback;
-  if (is_single_submodel) {
-    submodel_callback = [this, &submodel_indices, output_size, callback](Status status,
-                                                                         std::vector<Tensor> &submodel_outputs) {
-      std::vector<Tensor> outputs(output_size);
-      auto ret = status;
-      if (ret == SUCCESS) {
-        ret = PrepareModelOutputs(submodel_outputs, submodel_indices.outputs, outputs);
-      }
-      callback(ret, outputs);
-    };
-  } else {
-    submodel_callback = [this, &submodel_indices, flow_model_callback](Status status,
-                                                                       std::vector<Tensor> &submodel_outputs) {
-      const std::lock_guard<std::mutex> lk(flow_model_callback->GetCallbackMutex());
-      auto ret = status;
-      if (ret == SUCCESS) {
-        ret = PrepareModelOutputs(submodel_outputs, submodel_indices.outputs,
-                                  flow_model_callback->MutableFlowModelOutputs());
-      }
-      (*flow_model_callback)(ret);
-    };
-  }
-  return submodel_callback;
-}
-
 Status HeterogeneousModelExecutor::ExecuteAsync(uint32_t graph_id,
                                                 const std::vector<Tensor> &inputs,
                                                 const RunAsyncCallback &callback) {
-  if (!deploy_with_flow_) {
-    const size_t input_size = model_relation_->root_model_endpoint_info.input_endpoint_names.size();
-    const size_t output_size = model_relation_->root_model_endpoint_info.output_endpoint_names.size();
-    if ((input_size == 0UL) && (output_size == 0UL)) {
-      GELOGI("0 input and 0 output, graph_id = %u, model_id = %u.", graph_id, model_id_);
-      return ExecuteModelWithoutInputAndOutput(graph_id, callback);
-    }
-    GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
-    bool is_single_submodel = (model_indices_.size() == 1U);
-    FlowModelCallbackPtr flow_model_callback = nullptr;
-    if (!is_single_submodel) {
-      flow_model_callback = MakeShared<FlowModelCallback>(callback, model_indices_.size(), output_size);
-      GE_CHECK_NOTNULL(flow_model_callback);
-    }
-    for (const auto &submodel_name_and_indices : model_indices_) {
-      const auto &submodel_name = submodel_name_and_indices.first;
-      const auto &submodel_indices = submodel_name_and_indices.second;
-      GELOGD("Begin to execute graph async, graph_id = %u, model_id = %u, model_name = %s",
-             graph_id, model_id_, submodel_name.c_str());
-      const auto input_submodel = GetSubmodel(flow_model_, submodel_name);
-      GE_CHECK_NOTNULL(input_submodel);
-      auto graph_model = std::dynamic_pointer_cast<GraphModel>(input_submodel);
-      GE_CHECK_NOTNULL(graph_model);
-      const auto input_root_model = graph_model->GetGeRootModel();
-      GE_CHECK_NOTNULL(input_root_model);
-      std::vector<Tensor> submodel_inputs;
-      GE_CHK_STATUS_RET_NOLOG(PrepareSubmodelInputs(inputs, submodel_indices.inputs, submodel_inputs));
-      auto submodel_callback = GetSubmodelCallback(submodel_indices, output_size, callback, flow_model_callback,
-                                                   is_single_submodel);
-      GE_CHK_STATUS_RET_NOLOG(ExecuteGraphAsync(graph_id, input_root_model, submodel_inputs, submodel_callback));
-      GELOGD("Success to execute graph async, graph_id = %u, model id = %u, model name = %s",
-             graph_id, model_id_, submodel_name.c_str());
-    }
-    return SUCCESS;
-  }
+  (void)graph_id;
   GE_CHK_STATUS_RET_NOLOG(ExecuteAsync(inputs, callback));
   GELOGD("Input enqueued successfully, model id = %u", model_id_);
   return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::ExecuteAsync(uint32_t graph_id,
-                                                const ContinuousTensorList &inputs,
-                                                const RunAsyncCallback &callback) {
-  (void) graph_id;
-  GE_CHECK_NOTNULL(callback);
-  if (!run_flag_) {
-    GELOGE(FAILED, "Model is not running, model id = %u", model_id_);
-    return FAILED;
-  }
-  auto request = MakeShared<RunAsyncRequest>();
-  GE_CHECK_NOTNULL(request);
-  request->callback = callback;
-  request->shared_buffer = inputs.GetBuffer();
-  {
-    GELOGD("Start to execute model async, model id = %u", model_id_);
-    const std::lock_guard<std::mutex> lk(mu_);
-    GE_CHK_STATUS_RET(EnqueueInputTensors(inputs), "Failed to enqueue input tensors");
-    GELOGD("Start to execute model async, model id = %u", model_id_);
-    GE_CHK_BOOL_RET_STATUS(input_queue_.Push(std::move(request)), INTERNAL_ERROR, "Failed to enqueue input");
-  }
-  GELOGD("Input enqueued successfully, model id = %u", model_id_);
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::ExecuteModelWithoutInputAndOutput(const uint32_t graph_id,
-                                                                     const RunAsyncCallback &callback) {
-  Status ret = SUCCESS;
-  auto &submodels = flow_model_->GetSubmodels();
-  // construct FlowModelCallback. Flowmodel call back do real callback when all submodel execute finished
-  uint32_t npu_submodel_size = 0U;
-  for (auto iter = submodels.begin(); iter != submodels.end(); ++iter) {
-    if (iter->second->GetModelType() == PNE_ID_NPU) {
-      ++npu_submodel_size;
-    }
-  }
-  GELOGD("Current flow model will call back after %u submodels callback finished.", npu_submodel_size);
-  const auto flow_model_callback = MakeShared<FlowModelCallback>(callback, npu_submodel_size, 0UL);
-  GE_CHECK_NOTNULL(flow_model_callback);
-  RunAsyncCallback submodel_callback = [flow_model_callback](Status status, std::vector<Tensor> &outputs) {
-    (void)outputs;
-    const std::lock_guard<std::mutex> lk(flow_model_callback->GetCallbackMutex());
-    (*flow_model_callback)(status);
-  };
-
-  for (auto iter = submodels.begin(); iter != submodels.end(); ++iter) {
-    GELOGD("model_name = %s, model_type = %s.", iter->first.c_str(), iter->second->GetModelType().c_str());
-    if (iter->second->GetModelType() != PNE_ID_NPU) {
-      continue;
-    }
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(iter->second);
-    GE_CHECK_NOTNULL(graph_model);
-    const auto input_root_model = graph_model->GetGeRootModel();
-    GE_CHECK_NOTNULL(input_root_model);
-    const std::vector<Tensor> submodel_inputs;
-    ret = ExecuteGraphAsync(graph_id, input_root_model, submodel_inputs, submodel_callback);
-    if (ret != SUCCESS) {
-      GELOGE(FAILED, "Executor execute npu graph failed, graph_id = %u, model_id = %u, model_name = %s.",
-             graph_id, model_id_, iter->first.c_str());
-      break;
-    }
-    GELOGD("Executor execute npu graph successfully, graph_id = %u, model_id = %u, model_name = %s.",
-           graph_id, model_id_, iter->first.c_str());
-  }
-  GELOGI("Finish to execute model, graph_id = %u, model_id = %u, ret = %d.", graph_id, model_id_, ret);
-  return ret;
 }
 
 Status HeterogeneousModelExecutor::ExecuteAsync(const std::vector<Tensor> &inputs, const RunAsyncCallback &callback) {
@@ -850,254 +531,6 @@ Status HeterogeneousModelExecutor::ExecuteAsync(const std::vector<Tensor> &input
     GE_CHK_BOOL_RET_STATUS(input_queue_.Push(std::move(request)), INTERNAL_ERROR, "Failed to enqueue input");
   }
   GELOGD("Input enqueued successfully, model id = %u", model_id_);
-  return SUCCESS;
-}
-
-template<typename T>
-Status HeterogeneousModelExecutor::PrepareSubmodelInputs(const std::vector<T> &inputs,
-                                                         const std::vector<int32_t> &input_indices,
-                                                         std::vector<T> &submodel_inputs) const {
-  submodel_inputs.resize(input_indices.size());
-  uint32_t input_index = 0U;
-  GELOGD("Get submodel inputs indices success, indices = %s.", ToString(input_indices).c_str());
-  for (auto index : input_indices) {
-    GE_CHECK_LE(index, static_cast<int32_t>(inputs.size()) - 1);
-    submodel_inputs[input_index++] = inputs[index];
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::PrepareSubmodelInputsDistribute(const std::vector<Tensor> &inputs,
-                                                                   const ModelIndices &submodel_indices,
-                                                                   std::vector<GeTensor> &submodel_inputs,
-                                                                   std::vector<void *> &dev_addrs) {
-  const auto &input_indices = submodel_indices.inputs;
-  GELOGI("inputs size:%zu, input_indices size:%zu", inputs.size(), input_indices.size());
-  size_t actual_size = inputs.size() > input_indices.size() ? inputs.size() : input_indices.size();
-  submodel_inputs.resize(actual_size);
-  std::vector<GeTensor> ge_inputs;
-  ge_inputs.resize(inputs.size());
-  for (size_t i = 0UL; i < inputs.size(); ++i) {
-    const auto &item = inputs[i];
-    if (item.GetTensorDesc().GetPlacement() == kPlacementHost) {
-      GeTensor tensor(TensorAdapter::TensorDesc2GeTensorDesc(item.GetTensorDesc()));
-      tensor.MutableTensorDesc().SetPlacement(kPlacementDevice);
-      GE_ASSERT_SUCCESS(MallocTensorData(i, dev_addrs, tensor, input_addrs_mu_), "construct tensor data failed.");
-      const auto dst_size = tensor.GetData().GetSize();
-      const auto src_size = item.GetSize();
-      GE_ASSERT_TRUE(dst_size >= src_size, "dst size:%zu cannot be less than src size:%zu", dst_size, src_size);
-      GE_ASSERT_TRUE(rtMemcpy(tensor.MutableData().GetData(), dst_size, item.GetData(), src_size,
-                              RT_MEMCPY_HOST_TO_DEVICE) == RT_ERROR_NONE);
-      ge_inputs[i] = std::move(tensor);
-    } else {
-      ge_inputs[i] = TensorAdapter::AsGeTensorShared(item);
-    }
-  }
-  for (size_t i = 0UL; i < actual_size; i++) {
-    if (i >= input_indices.size()) {
-      submodel_inputs[i] = std::move(ge_inputs[i]);
-    } else {
-      auto index = input_indices[i];
-      GE_CHECK_LE(index, static_cast<int32_t>(ge_inputs.size()) - 1);
-      submodel_inputs[i] = std::move(ge_inputs[static_cast<size_t>(index)]);
-    }
-    GELOGI("Prepare submodel input[%zu] shape:%s, data:[0x%" PRIx64 "][%zu], pls:%d", i,
-           submodel_inputs[i].GetTensorDesc().GetShape().ToString().c_str(), submodel_inputs[i].GetData().GetData(),
-           submodel_inputs[i].GetData().GetSize(), submodel_inputs[i].GetTensorDesc().GetPlacement());
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::PrepareSubmodelOutputsDistribute(const uint32_t model_id,
-                                                                    std::vector<GeTensor> &submodel_outputs,
-                                                                    std::vector<void *> &dev_addrs) {
-  if (ModelManager::GetInstance().IsDynamicShape(model_id)) {
-    GELOGI("Dynamic model, no need construct output tensor");
-    return SUCCESS;
-  }
-
-  std::vector<InputOutputDescInfo> inputs_desc;
-  std::vector<InputOutputDescInfo> output_desc;
-  ModelManager::GetInstance().GetInputOutputDescInfo(model_id, inputs_desc, output_desc);
-  submodel_outputs.resize(output_desc.size());
-  for (size_t i = 0UL; i < output_desc.size(); ++i) {
-    auto &tensor_desc = submodel_outputs[i].MutableTensorDesc();
-    tensor_desc.SetShape(GeShape(output_desc[i].shape_info.dims));
-    tensor_desc.SetDataType(static_cast<DataType>(output_desc[i].data_type));
-    tensor_desc.SetPlacement(kPlacementDevice);
-    GE_ASSERT_SUCCESS(MallocTensorData(i, dev_addrs, submodel_outputs[i], output_addrs_mu_),
-                      "construct tensor data failed.");
-  }
-  GELOGI("Prepare Output success model_id:%u with size:%zu.", model_id, submodel_outputs.size());
-  return SUCCESS;
-}
-
-template<typename T>
-Status HeterogeneousModelExecutor::PrepareModelOutputs(const std::vector<T> &submodel_outputs,
-                                                       const std::vector<int32_t> &output_indices,
-                                                       std::vector<T> &outputs) const {
-  GELOGD("Get submodel outputs indices success, indices = %s.", ToString(output_indices).c_str());
-  for (size_t i = 0UL; i < output_indices.size(); ++i) {
-    const int32_t index = output_indices[i];
-    GE_CHECK_LE(index, static_cast<int32_t>(submodel_outputs.size()) - 1);
-    outputs[index] = submodel_outputs[i];
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::PrepareModelOutputsDistribute(std::vector<GeTensor> &submodel_outputs,
-                                                                 const std::vector<int32_t> &output_indices,
-                                                                 std::vector<Tensor> &outputs) {
-  const std::lock_guard<std::mutex> lk(output_mutex_);
-  for (size_t i = 0UL; i < output_indices.size(); ++i) {
-    const size_t index = static_cast<size_t>(output_indices[i]);
-    GE_CHECK_LE(index, submodel_outputs.size() - 1);
-    if (submodel_outputs[i].GetTensorDesc().GetPlacement() != kPlacementDevice) {
-      outputs[index] = TensorAdapter::AsTensor(submodel_outputs[i]);
-      GELOGI("Return output[%zu][%zu] with no copy", i, index);
-      continue;
-    }
-    const auto data_size = submodel_outputs[i].GetData().GetSize();
-    const auto aligned_ptr = MakeShared<AlignedPtr>(data_size, kAlignmentVal64);
-    GE_ASSERT_NOTNULL(aligned_ptr);
-    GeTensor ge_tensor(submodel_outputs[i].GetTensorDesc());
-    ge_tensor.MutableTensorDesc().SetPlacement(kPlacementHost);
-    ge_tensor.SetData(aligned_ptr, data_size);
-    outputs[index] = std::move(TensorAdapter::AsTensor(ge_tensor));
-    GE_ASSERT_TRUE(rtMemcpy(outputs[index].GetData(), data_size, submodel_outputs[i].MutableData().GetData(), data_size,
-                            RT_MEMCPY_DEVICE_TO_HOST) == RT_ERROR_NONE);
-    GELOGI("Return output[%zu][%zu] with copy from 0x%" PRIx64 " to 0x%" PRIx64 ", size:%zu", i, index,
-           submodel_outputs[i].MutableData().GetData(), outputs[index].GetData(), data_size);
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::FreeDeviceDataDistribute() {
-  const auto free_func = [](std::unordered_map<std::string, std::vector<void *>> &dev_model_id_to_addrs) -> Status {
-    for (auto &item : dev_model_id_to_addrs) {
-      int32_t device_id = 0;
-      GE_ASSERT_SUCCESS(GetDeviceIdFromKey(item.first, device_id), "Get Device id from %s failed.", item.first.c_str());
-      GE_CHK_RT_RET(rtSetDevice(device_id));
-      GE_MAKE_GUARD(reset_device, [device_id]() { GE_CHK_RT(rtDeviceReset(device_id)); });
-      for (auto addr : item.second) {
-        GE_FREE_RT_LOG(addr);
-        GELOGI("Free addr:0x%" PRIx64, addr);
-      }
-    }
-    dev_model_id_to_addrs.clear();
-    return SUCCESS;
-  };
-
-  GE_ASSERT_SUCCESS(free_func(dev_model_id_to_input_addrs_), "Free input addrs failed.");
-  GE_ASSERT_SUCCESS(free_func(dev_model_id_to_output_addrs_), "Free output addrs failed.");
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
-                                           const std::vector<GeTensor> &inputs,
-                                           std::vector<GeTensor> &outputs) {
-  GELOGD("Start to execute model, graph_id = %u, model id = %u", graph_id, model_id_);
-  if (!deploy_with_flow_) {
-    GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
-    outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-    ThreadPool thread_pool("ge_dpl_ioem", static_cast<uint32_t>(model_indices_.size()), false);
-    std::vector<std::future<Status>> fut_rets;
-    for (const auto &submodel_name_and_indices : model_indices_) {
-      const auto &submodel_name = submodel_name_and_indices.first;
-      const auto &submodel_indices = submodel_name_and_indices.second;
-      const auto input_submodel = GetSubmodel(flow_model_, submodel_name);
-      GE_CHECK_NOTNULL(input_submodel);
-      auto graph_model = std::dynamic_pointer_cast<GraphModel>(input_submodel);
-      GE_CHECK_NOTNULL(graph_model);
-      const auto input_root_model = graph_model->GetGeRootModel();
-      GE_CHECK_NOTNULL(input_root_model);
-      std::vector<GeTensor> submodel_inputs;
-      GE_CHK_STATUS_RET_NOLOG(PrepareSubmodelInputs(inputs, submodel_indices.inputs, submodel_inputs));
-      if (model_indices_.size() == 1U) {
-        std::vector<GeTensor> submodel_outputs;
-        GE_CHK_STATUS_RET_NOLOG(ExecuteGraph(graph_id, input_root_model, submodel_inputs, submodel_outputs));
-        GE_CHK_STATUS_RET_NOLOG(PrepareModelOutputs(submodel_outputs, submodel_indices.outputs, outputs));
-      } else {
-        auto fut = thread_pool.commit(
-            [this, graph_id, submodel_inputs, &outputs, input_root_model, submodel_indices]() -> Status {
-              std::vector<GeTensor> submodel_outputs;
-              GE_CHK_STATUS_RET_NOLOG(ExecuteGraph(graph_id, input_root_model, submodel_inputs, submodel_outputs));
-              const std::lock_guard<std::mutex> lk(output_mutex_);
-              GE_CHK_STATUS_RET_NOLOG(PrepareModelOutputs(submodel_outputs, submodel_indices.outputs, outputs));
-              return SUCCESS;
-            });
-        fut_rets.emplace_back(std::move(fut));
-      }
-    }
-    for (auto &fut : fut_rets) {
-      GE_CHK_STATUS_RET_NOLOG(fut.get());
-    }
-  } else {
-    GE_CHK_STATUS_RET_NOLOG(Execute(inputs, outputs));
-  }
-  GELOGD("Execute model successfully, graph_id = %u, model id = %u", graph_id, model_id_);
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
-                                           const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                           std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  GELOGD("Start to execute model, graph_id = %u, model id = %u", graph_id, model_id_);
-  if (deploy_with_flow_) {
-    GELOGE(FAILED, "Not support");
-    return FAILED;
-  }
-
-  GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
-  // 当前通过通信只有一个子模型有输出，用-1表示
-  auto &outputs = device_to_outputs[-1];
-  outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-  ThreadPool thread_pool("ge_dpl_ioex", static_cast<uint32_t>(model_indices_.size()), false);
-  std::vector<std::future<Status>> fut_rets;
-  for (const auto &submodel_name_and_indices : model_indices_) {
-    const auto &submodel_name = submodel_name_and_indices.first;
-    const auto &submodel_indices = submodel_name_and_indices.second;
-    const auto input_submodel = GetSubmodel(flow_model_, submodel_name);
-    GE_CHECK_NOTNULL(input_submodel);
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(input_submodel);
-    GE_CHECK_NOTNULL(graph_model);
-    const auto input_root_model = graph_model->GetGeRootModel();
-    GE_CHECK_NOTNULL(input_root_model);
-    int32_t device_id = submodel_indices.devicd_id;
-    GE_ASSERT_TRUE(device_to_inputs.find(device_id) != device_to_inputs.cend(),
-                    "inputs can not find for device id:%d", device_id);
-    GE_ASSERT_SUCCESS(DoExecute(device_id, graph_id, input_root_model, device_to_inputs.at(device_id), submodel_indices,
-                                thread_pool, fut_rets, outputs));
-  }
-  for (auto &fut : fut_rets) {
-    GE_CHK_STATUS_RET_NOLOG(fut.get());
-  }
-  GELOGD("Execute model successfully, graph_id = %u, model id = %u", graph_id, model_id_);
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::DoExecute(const int32_t device_id, uint32_t graph_id,
-                                             const GeRootModelPtr &input_root_model, const std::vector<Tensor> &inputs,
-                                             const ModelIndices &submodel_indices, ThreadPool &thread_pool,
-                                             std::vector<std::future<Status>> &fut_rets, std::vector<Tensor> &outputs) {
-  const auto model_id = input_root_model->GetModelId();
-  auto &input_addrs = dev_model_id_to_input_addrs_[GetDeviceModelIdKey(device_id, model_id)];
-  auto &output_addrs = dev_model_id_to_output_addrs_[GetDeviceModelIdKey(device_id, model_id)];
-  auto fut = thread_pool.commit([this, device_id, graph_id, inputs, &outputs, input_root_model,
-                                 submodel_indices, model_id, &input_addrs, &output_addrs]() -> Status {
-    GE_CHK_RT_RET(rtSetDevice(device_id));
-    GE_MAKE_GUARD(reset_device, [device_id]() { GE_CHK_RT(rtDeviceReset(device_id)); });
-    GELOGI("Start execute submodel, graph_id:%u, model_id:%u, device_id:%d", graph_id, model_id, device_id);
-    std::vector<GeTensor> submodel_inputs;
-    std::vector<GeTensor> submodel_outputs;
-    std::vector<void *> dev_addrs{};
-    GE_ASSERT_SUCCESS(PrepareSubmodelInputsDistribute(inputs, submodel_indices, submodel_inputs, input_addrs));
-    GE_ASSERT_SUCCESS(PrepareSubmodelOutputsDistribute(model_id, submodel_outputs, output_addrs));
-    GE_ASSERT_SUCCESS(ExecuteGraph(graph_id, input_root_model, submodel_inputs, submodel_outputs));
-    GE_ASSERT_SUCCESS(PrepareModelOutputsDistribute(submodel_outputs, submodel_indices.outputs, outputs));
-    return SUCCESS;
-  });
-  fut_rets.emplace_back(std::move(fut));
   return SUCCESS;
 }
 
@@ -1622,10 +1055,6 @@ Status HeterogeneousModelExecutor::DoDequeueOnce(FlowMsgBasePtr &flow_msg,
 
 Status HeterogeneousModelExecutor::ModelRunStart() {
   GELOGI("model id = %u, deployed model id = %u", model_id_, deployed_model_id_);
-  if (!deploy_with_flow_) {
-    GELOGI("Deploy model with relation data");
-    return SUCCESS;
-  }
   const std::lock_guard<std::mutex> lk(mu_);
   run_flag_ = true;
   run_context_ = GetThreadLocalContext();
@@ -2677,28 +2106,6 @@ Status HeterogeneousModelExecutor::GetOrCreateDataAligner(const std::vector<uint
       data_aligner->ClearCacheByTransId(trans_id);
     }
   });
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::ExecuteGraphAsync(const uint32_t graph_id,
-                                                     const GeRootModelPtr &ge_root_model,
-                                                     const std::vector<Tensor> &input_tensor,
-                                                     const RunAsyncCallback &callback) const {
-  GraphExecutor graph_executor;
-  GE_CHK_STATUS_RET(graph_executor.ExecuteGraphAsync(graph_id, ge_root_model, input_tensor, callback),
-                    "Failed to execute graph async, graph id:%u, model name:%s",
-                    graph_id, ge_root_model->GetModelName().c_str());
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::ExecuteGraph(const uint32_t graph_id,
-                                                const GeRootModelPtr &ge_root_model,
-                                                const std::vector<GeTensor> &input_tensor,
-                                                std::vector<GeTensor> &output_tensor) const {
-  GraphExecutor graph_executor;
-  GE_CHK_STATUS_RET(graph_executor.ExecuteGraph(graph_id, ge_root_model, input_tensor, output_tensor),
-                    "Failed to execute graph, graph id:%u, model name:%s",
-                    graph_id, ge_root_model->GetModelName().c_str());
   return SUCCESS;
 }
 }  // namespace ge

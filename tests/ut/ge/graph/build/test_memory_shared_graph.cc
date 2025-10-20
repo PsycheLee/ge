@@ -839,6 +839,50 @@ ComputeGraphPtr BuildDataRefConst() {
   return root_graph;
 }
 
+// a-b-c-d-e
+ComputeGraphPtr BuildFiveNodesGraph() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = root_builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 44, 448});
+  const auto &b = root_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &c = root_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &e = root_builder.AddNode("e", ADD, 1, 0, 1, {1, 1, 44, 448});
+
+  root_builder.AddDataEdge(a, 0, b, 0);
+  root_builder.AddDataEdge(b, 0, c, 0);
+  root_builder.AddDataEdge(c, 0, d, 0);
+  root_builder.AddDataEdge(d, 0, e, 0);
+  const auto &root_graph = root_builder.GetGraph();
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+// stream0 a-b-c
+// stream1 d-e
+ComputeGraphPtr BuildFiveNodesDiffStreamGraph() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = root_builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 44, 448});
+  const auto &b = root_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &c = root_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &e = root_builder.AddNode("e", ADD, 1, 0, 1, {1, 1, 44, 448});
+
+  root_builder.AddDataEdge(a, 0, b, 0);
+  root_builder.AddDataEdge(b, 0, c, 0);
+
+  root_builder.AddControlEdge(b, d);
+  root_builder.AddDataEdge(d, 0, e, 0);
+  a->GetOpDescBarePtr()->SetStreamId(0);
+  b->GetOpDescBarePtr()->SetStreamId(0);
+  c->GetOpDescBarePtr()->SetStreamId(0);
+
+  d->GetOpDescBarePtr()->SetStreamId(1);
+  e->GetOpDescBarePtr()->SetStreamId(1);
+  const auto &root_graph = root_builder.GetGraph();
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
 //     const
 //      |
 //      a

@@ -20,6 +20,7 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "loop_common.h"
 #include "loop_op_overrides.h"
 #include "ascir_ops.h"
@@ -32,6 +33,22 @@ namespace loop {
   ir_attr_##C
 #define GET_IR_ATTR_UNIQUE(C, T, obj) GET_IR_ATTR_UNIQUE_(C, T, obj)
 #define GET_IR_ATTR(T, obj) GET_IR_ATTR_UNIQUE(__COUNTER__, T, obj)
+
+#define SET_BATCH_MATMUL_ATTRS(OpType, Obj, Attr) \
+    GE_WARN_ASSERT(Obj.Src() != nullptr); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetAdj_x1(static_cast<int64_t>(Attr.adj_x1)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetAdj_x2(static_cast<int64_t>(Attr.adj_x2)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(static_cast<int64_t>(Attr.enable_hf32)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(0);
+
+#define SET_MATMUL_ATTRS(OpType, Obj, Attr) \
+    GE_WARN_ASSERT(Obj.Src() != nullptr); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetTranspose_x1(static_cast<int64_t>(matmul_attr.transpose_x1)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetTranspose_x2(static_cast<int64_t>(matmul_attr.transpose_x2)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(static_cast<int64_t>(Attr.enable_hf32)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(0);
 
 template <typename T>
 bool InferAscirDataType(const std::vector<DataType> &input_dtypes, std::vector<DataType> &output_dtypes) {
@@ -50,6 +67,7 @@ bool InferAscirDataType(const std::vector<DataType> &input_dtypes, std::vector<D
   }
   return false;
 }
+
 /**
  * AscVar是在asc的loop overrides执行过程中，用于表达Ascend IR的输出值的变量，
  * 它实际代表着一个AscIR Node的输出值
@@ -179,8 +197,10 @@ class AscOverrides final : public OpOverrides {
 
   [[nodiscard]] bool IsScalarGraph() const {
     return asc_axis_.empty() ||
-           (!asc_axis_.empty() && std::all_of(asc_axis_repeats_.begin(), asc_axis_repeats_.end(),
-                                              [](const Expression &exp) -> bool { return exp == sym::kSymbolOne; }));
+           (!asc_axis_.empty() &&
+            std::all_of(asc_axis_repeats_.begin(), asc_axis_repeats_.end(), [](const Expression &exp) -> bool {
+              return (SymbolicUtils::StaticCheckEq(exp, sym::kSymbolOne) == TriBool::kTrue);
+            }));
   }
 
   [[nodiscard]] std::vector<const ge::OutDataAnchor *> GetInputs() const override {
@@ -275,6 +295,83 @@ class AscOverrides final : public OpOverrides {
     auto concat = MakeAscVar<ascir_op::Concat>(inputs);
     concat.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
     return CseVar(AddOutput(buffer, concat, loop_desc.repeats, loop_desc.strides).Shared());
+  }
+  CseVar StoreSplit(const std::vector<std::string> &buffers, const CseVar &src,
+                           const std::vector<TensorLoopDesc> &output_loop_descs, const Expression &offset, size_t output_idx) override {
+    static_cast<void>(offset);
+    std::vector<CseVar> vars;
+    vars.reserve(output_loop_descs.size());
+    GE_WARN_ASSERT(src.Get<AscVar>() != nullptr);
+    char soc_version[128] = {};
+    auto res = rtGetSocVersion(soc_version, 128U);
+    GELOGI("soc_version: %s", soc_version);
+    const auto node = MakeRawNode<ascir_op::Split>(ToVector(src), {},{},{1});
+    GET_IR_ATTR(Split, node)->SetIndex(output_idx);
+    GE_WARN_ASSERT(node != nullptr);
+    CseVar ret;
+
+    auto split_out = AscVar(node);
+    split_out.SetTensorLoop(asc_axis_, output_loop_descs[output_idx].repeats, output_loop_descs[output_idx].strides);
+    const auto cse_key = CseKey<ascir_op::Split>(src, output_loop_descs[output_idx], "Output_idx = " + std::to_string(output_idx), offset);
+    auto cached = LookUp(cse_key);
+    CseVar tmp;
+    if (cached.IsValid()) {
+      tmp = cached;
+    }
+    else {
+      tmp = MakeCse(cse_key,split_out);
+    }
+    ret = CseVar(AddOutput(buffers[output_idx], split_out, output_loop_descs[output_idx].repeats, output_loop_descs[output_idx].strides).Shared());
+
+    return ret;
+  }
+
+  CseVar StoreMatMul(const std::string &buffer, const std::vector<CseVar> &inputs, const TensorLoopDesc &loop_desc,
+                     const MatMulAttr &matmul_attr, const std::vector<DataType> &explicit_output_dtypes) override {
+    GE_WARN_ASSERT(loop_desc.repeats.size() == asc_axis_.size());
+    GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
+    GE_WARN_ASSERT((inputs.size() > 1U) && (inputs.size() < 5U));
+    AscVar mm;
+    if (inputs.size() == 2U) {
+      if (matmul_attr.is_batch) {
+        mm = MakeAscVar<ascir_op::BatchMatMul>(explicit_output_dtypes, inputs[0], inputs[1]);
+        SET_BATCH_MATMUL_ATTRS(BatchMatMul, mm, matmul_attr);
+      } else {
+        mm = MakeAscVar<ascir_op::MatMul>(explicit_output_dtypes, inputs[0], inputs[1]);
+        SET_MATMUL_ATTRS(MatMul, mm, matmul_attr);
+      }
+    } else if (inputs.size() == 3U) {
+      if (matmul_attr.has_bias) {
+        if (matmul_attr.is_batch) {
+          mm = MakeAscVar<ascir_op::BatchMatMulBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
+          SET_BATCH_MATMUL_ATTRS(BatchMatMulBias, mm, matmul_attr);
+        } else {
+          mm = MakeAscVar<ascir_op::MatMulBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
+          SET_MATMUL_ATTRS(MatMulBias, mm, matmul_attr);
+        }
+      } else if (matmul_attr.has_offset_w) {
+        if (matmul_attr.is_batch) {
+          mm = MakeAscVar<ascir_op::BatchMatMulOffset>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
+          SET_BATCH_MATMUL_ATTRS(BatchMatMulOffset, mm, matmul_attr);
+        } else {
+          mm = MakeAscVar<ascir_op::MatMulOffset>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
+          SET_MATMUL_ATTRS(MatMulOffset, mm, matmul_attr);
+        }
+      } else {
+        GE_WARN_ASSERT(false, "Matmul attr info not match, input=3, bias=false, offset=false.");
+      }
+    } else if (inputs.size() == 4U) {
+      if (matmul_attr.is_batch) {
+        mm = MakeAscVar<ascir_op::BatchMatMulOffsetBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2],
+                                                         inputs[3]);
+        SET_BATCH_MATMUL_ATTRS(BatchMatMulOffsetBias, mm, matmul_attr);
+      } else {
+        mm = MakeAscVar<ascir_op::MatMulOffsetBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2], inputs[3]);
+        SET_MATMUL_ATTRS(MatMulOffsetBias, mm, matmul_attr);
+      }
+    }
+    mm.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+    return CseVar(AddOutput(buffer, mm, loop_desc.repeats, loop_desc.strides).Shared());
   }
 
   CseVar Scalar(const std::string &face, ge::DataType dtype) override {

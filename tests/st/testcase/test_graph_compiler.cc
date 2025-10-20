@@ -6537,6 +6537,33 @@ TEST_F(GraphCompilerTest, NestingSubgraph) {
   nmda.Init();
   nmda.Debug();
 }
+// 异常场景覆盖
+// stream0 a-b-c
+// stream2 d-e
+TEST_F(GraphCompilerTest, CCannotReuseD_DiffStream_CheckError) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("a", RELU)->NODE("b", RELU)->NODE("c", RELU));
+    CHAIN(NODE("d", RELU)->NODE("e", RELU));
+    CHAIN(NODE("b", RELU)->Ctrl()->NODE("d", RELU));
+  };
+  auto graph = ToComputeGraph(g1);
+  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 448});
+  MemConflictShareGraph::SetSizeForAllNodes(graph);
+  MemConflictShareGraph::SetStreamForNodes(graph, 0, {"a", "b", "c"});
+  MemConflictShareGraph::SetStreamForNodes(graph, 1, {"d", "e"});
+
+  HybridMemAssigner hybrid_mem_assigner(graph);
+  ASSERT_EQ(hybrid_mem_assigner.Assign(), SUCCESS);
+  ASSERT_NE(hybrid_mem_assigner.GetReuseChecker(), nullptr);
+
+  const auto b = graph->FindNode("b");
+  const auto d = graph->FindNode("d");
+  ASSERT_NE(b, nullptr);
+  ASSERT_NE(d, nullptr);
+  d->GetOpDescBarePtr()->SetOutputOffset(b->GetOpDescBarePtr()->GetOutputOffset());
+  EXPECT_NE(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
+}
+
 TEST_F(GraphCompilerTest, CheckEngineTypeSupport_invalid_case) {
   auto instance_ptr = ge::GELib::GetInstance();
   EXPECT_NE(instance_ptr, nullptr);

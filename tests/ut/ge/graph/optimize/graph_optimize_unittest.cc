@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <iostream>
-#include "inc/graph/operator_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/optimize/graph_optimize.h"
 #include "init/gelib.h"
@@ -20,7 +20,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "inc/kernel.h"
 #include "inc/kernel_factory.h"
-#include "inc/register/op_impl_space_registry.h"
+#include "register/op_impl_space_registry.h"
 
 using namespace std;
 using namespace testing;

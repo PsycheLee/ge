@@ -20,7 +20,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "inc/external/graph/operator_reg.h"
+#include "external/graph/operator_reg.h"
 #include "init/gelib.h"
 #include "graph/common/trans_op_creator.h"
 

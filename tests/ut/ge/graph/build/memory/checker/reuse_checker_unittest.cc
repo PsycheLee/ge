@@ -20,6 +20,7 @@
 #include "framework/common/types.h"
 #include "framework/memory/memory_assigner.h"
 #include "../../test_memory_shared_graph.h"
+#include "common/mem_conflict_share_graph.h"
 
 namespace ge {
 class UtestReuseChecker : public testing::Test {
@@ -239,6 +240,37 @@ TEST_F(UtestReuseChecker, ReuseCheckFailed) {
   ASSERT_NE(c, nullptr);
   c->GetOpDescBarePtr()->SetOutputOffset({0});
 
+  EXPECT_NE(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
+}
+
+// a-b-c-d-e
+TEST_F(UtestReuseChecker, CCannotReuseD_CheckError) {
+  auto graph = block_mem_ut::BuildFiveNodesGraph();
+  HybridMemAssigner hybrid_mem_assigner(graph);
+  ASSERT_EQ(hybrid_mem_assigner.Assign(), SUCCESS);
+  ASSERT_NE(hybrid_mem_assigner.GetReuseChecker(), nullptr);
+
+  const auto c = graph->FindNode("c");
+  const auto d = graph->FindNode("d");
+  ASSERT_NE(c, nullptr);
+  ASSERT_NE(d, nullptr);
+  d->GetOpDescBarePtr()->SetOutputOffset(c->GetOpDescBarePtr()->GetOutputOffset());
+  EXPECT_NE(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
+}
+
+// stream0 a-b-c
+// stream2 d-e
+TEST_F(UtestReuseChecker, CCannotReuseD_DiffStream_CheckError) {
+  auto graph = block_mem_ut::BuildFiveNodesDiffStreamGraph();
+  HybridMemAssigner hybrid_mem_assigner(graph);
+  ASSERT_EQ(hybrid_mem_assigner.Assign(), SUCCESS);
+  ASSERT_NE(hybrid_mem_assigner.GetReuseChecker(), nullptr);
+
+  const auto b = graph->FindNode("b");
+  const auto d = graph->FindNode("d");
+  ASSERT_NE(b, nullptr);
+  ASSERT_NE(d, nullptr);
+  d->GetOpDescBarePtr()->SetOutputOffset(b->GetOpDescBarePtr()->GetOutputOffset());
   EXPECT_NE(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
 }
 

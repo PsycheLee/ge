@@ -1,0 +1,71 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "can_fuse/backend/backend_utils.h"
+#include "utils/autofuse_attrs.h"
+#include "can_fuse/strategy/fusion_strategy_registry.h"
+#include "split_fusion_strategy.h"
+#include "utils/not_fuse_reason_code.h"
+
+namespace ge {
+bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
+  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr2);
+
+  if (BackendUtils::IsVertical(node1, node2)) {
+    // node2 为 Split 类型时，不支持向前融合
+    if (attr2->HasFuseType(loop::FuseType::kSplit)) {
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
+          "and node2 is split, split can not fuse forward]", node1->GetNamePtr(), node1->GetType().c_str(),
+          node2->GetNamePtr(), node2->GetType().c_str(),
+          ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseForward));
+      return false;
+    }
+
+    // Split 不向后融合到 Concat
+    if (attr1->HasFuseType(loop::FuseType::kSplit) &&
+        attr2->HasFuseType(loop::FuseType::kConcat)) {
+        GELOGI(
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
+            "node1 is split, node2 is concat, split can not fuse concat backward]",
+            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+            ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseConcatBackward));
+              return false;
+    }
+  }
+  return true;
+}
+
+uint32_t SplitFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+  auto attr = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr);
+  uint32_t fusion_priority = kDefaultFusionPriority;
+  // 首轮融合才要处理，只有AscBackend场景
+  if (attr->GetFuseType() == loop::FuseType::kSplit) {
+    fusion_priority = kHighFusionPriority;
+    GELOGI("node1 %s(*) and node2 %s(Concat) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
+           fusion_priority);
+  } else {
+    auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
+    GE_ASSERT_NOTNULL(attr);
+    if (attr->GetFuseType() == loop::FuseType::kSplit) {
+      fusion_priority = kHighFusionPriority;
+      GELOGI("node1 %s(Concat) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
+             fusion_priority);
+    }
+  }
+  return fusion_priority;
+}
+
+REGISTER_FUSION_STRATEGY(SplitFusionStrategy, loop::FuseType::kSplit);
+}

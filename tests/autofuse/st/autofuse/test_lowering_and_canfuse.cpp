@@ -24,11 +24,14 @@
 #include "can_fuse/fusion_strategy_solver.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
+#include "backend/backend_spec.h"
+#include "tests/autofuse/st/common/runtime_stub.h"
+#include "platform/v2/platformv2.h"
 #include "utils/auto_fuse_config.h"
-#include "inc/graph/attribute_group/attr_group_shape_env.h"
-#include "inc/common/util/mem_utils.h"
+#include "graph/attribute_group/attr_group_shape_env.h"
+#include "common/util/mem_utils.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "ascgen_log.h"
 #include "post_process/asc_backend_post_processor.h"
 using namespace std;
@@ -243,7 +246,9 @@ TEST_F(LoweringAndCanfuseST, EleAndTransposeLoweringCanfuse) {
 }
 
 TEST_F(LoweringAndCanfuseST, A5TransposeAndElementwiseCanFuse) {
-  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2", "s3", "s4"});
@@ -287,10 +292,13 @@ TEST_F(LoweringAndCanfuseST, A5TransposeAndElementwiseCanFuse) {
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
 
   SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseST, A5TransposeAndTransposeLoweringCanfuse) {
-  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -323,10 +331,13 @@ TEST_F(LoweringAndCanfuseST, A5TransposeAndTransposeLoweringCanfuse) {
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseST, A5ElementwiseAndTransposeCanFuse) {
-  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -361,6 +372,7 @@ TEST_F(LoweringAndCanfuseST, A5ElementwiseAndTransposeCanFuse) {
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
 
   SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseST, TransposeAndMulLoweringCanfuse) {

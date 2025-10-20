@@ -18,7 +18,7 @@ CXXFLAGS = -fstack-protector-all -Wl,-z,now -g -D_GLIBCXX_USE_CXX11_ABI=0 -std=c
 TARGET = test_kernel
 
 
-SOURCES = kernel.cpp tiling.cpp main.cpp
+SOURCES = kernel.cpp tiling_func_asc_graph0_schedule_result0_g0.cpp tiling_func_schedule_group_tail.cpp tiling_func_solver_func.cpp tiling_func_tiling_def_and_tiling_const.cpp main.cpp
 
 OBJECTS = $(SOURCES:.cpp=.o)
 

@@ -31,6 +31,7 @@ struct ScheduledResult {
   ge::AscendString score_func;
   bool is_reduce_mem_reuse{false};
   bool enable_group_parallel{false};
+  bool is_cube{false};
 };
 
 struct FusedScheduledResult {

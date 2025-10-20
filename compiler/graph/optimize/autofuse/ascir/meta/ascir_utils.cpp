@@ -231,6 +231,7 @@ static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
       {ge::ComputeType::kComputeConcat, "concat"},
       {ge::ComputeType::kComputeTranspose, "transpose"},
       {ge::ComputeType::kComputeGather, "gather"},
+      {ge::ComputeType::kComputeSplit, "split"},
       {ge::ComputeType::kComputeInvalid, "invalid"}};
 
   auto it = kTypeToStr.find(compute_type);

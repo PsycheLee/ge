@@ -27,7 +27,6 @@ class GE_FUNC_VISIBILITY FlowModelHelper {
   static Status LoadFlowModelFromBuffData(const ModelBufferData &model_buffer_data,
                                           ge::FlowModelPtr &flow_model);
   static Status LoadFlowModelFromOmFile(const char_t *const model_path, ge::FlowModelPtr &flow_model);
-  static Status MergeFlowModels(const std::vector<ge::FlowModelPtr> &flow_models, ge::FlowModelPtr &root_flow_model);
 
   static PneModelPtr ToPneModel(const GeRootModelPtr &root_model, const std::string &model_type = "");
   static Status EnsureWithModelRelation(const FlowModelPtr &flow_model);

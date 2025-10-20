@@ -46,7 +46,6 @@ private:
   Status GeneratorAllLoadTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status GeneratorRCoreTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status ReducePartitionPostFusion(ascir::ImplGraph &impl_graph);
-  bool IsReduceCastStore(const ge::AscNodePtr &reduce_node);
   Status PartitionByNode(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
   bool IsInputNodePartitioned(const std::shared_ptr<ge::Node>& start, const std::shared_ptr<ge::Node>& node);
   Status FindNormLoop(const ge::AscNodePtr &start, std::vector<ge::AscNodePtr> &ends);
@@ -54,10 +53,10 @@ private:
   Status PartitionNorm(ascir::ImplGraph &impl_graph, std::vector<std::pair<ge::AscNodePtr, ge::AscNodePtr>> &loop_start_end);
   void FindAllPath(const ge::AscNodePtr& start, const ge::AscNodePtr& end,
                        std::vector<ge::AscNodePtr> &path, std::vector<std::vector<ge::AscNodePtr>> &all_paths);
-  Status PartitionLoad(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
-  Status PartitionScalar(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
-  bool HasReduce(const ascir::ImplGraph &impl_graph);
-  bool IsGroupGraphLegal(const ascir::ImplGraph &impl_graph);
+  static Status PartitionLoad(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
+  static Status PartitionScalar(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
+  static bool HasReduce(const ascir::ImplGraph &impl_graph);
+  static bool IsGroupGraphLegal(const ascir::ImplGraph &impl_graph);
   static bool CanReduceFuse(const ascir::ImplGraph &impl_graph);
   Status ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph);
   bool FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node);
@@ -69,19 +68,25 @@ private:
 class RMulticorePhase2Graph {
 public:
   RMulticorePhase2Graph(ascir::ImplGraph &phase2graph, ascir::ImplGraph &phase1graph,
-    const ge::AscNodePtr &reduce_node) : phase2graph(phase2graph), phase1graph(phase1graph), reduce_node(reduce_node) {};
+                       ascir::ImplGraph &phase_graph, ge::AscNodePtr reduce_node)
+     : phase2graph(phase2graph),
+       phase1graph(phase1graph),
+       phase_graph(phase_graph),
+       reduce_node(std::move(reduce_node)) {};
   Status Construct();
 private:
   ge::Expression Rm_org_size;
   ge::Expression A_org_size;
   ascir::ImplGraph &phase2graph;
   ascir::ImplGraph &phase1graph;
+  ascir::ImplGraph &phase_graph;
   ge::AscNodePtr reduce_node;
-  Status ModifyPhase1Graph();
   Status CreateVarAxis();
   Status CompleteNodeAttr(ge::AscNodePtr &node, bool before_reduce, const ge::AscTensorDataType& data_type);
-  Status CompletePhase2GraphPre(ReduceType &phase2graph_reduce);
-  Status CompletePhase2GraphPost(ReduceType &phase2graph_reduce);
+  Status CompletePhaseGraph(ReduceType &phase1graph_reduce);
+  Status PartitionByReduce(ascir::ImplGraph &impl_graph, ReduceType &phase1graph_reduce,
+                           std::vector<ge::AscNodePtr> &node_order);
+  Status SetNodeOrder(std::vector<ge::AscNodePtr> &node_order);
 };
 }
 

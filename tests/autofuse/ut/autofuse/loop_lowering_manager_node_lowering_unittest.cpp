@@ -20,7 +20,10 @@
 #include "lowering/lowerings.h"
 #include "lowering/lowering_impl/lowering_impl.h"
 #include "utils/auto_fuse_config.h"
-
+#include "depends/runtime/src/runtime_stub.h"
+#include "backend/backend_spec.h"
+#include "platform/v2/platformv2.h"
+#include "ascgen_log.h"
 #include <gtest/gtest.h>
 
 #include <utility>
@@ -37,6 +40,25 @@ class LoopNodeLoweringUT : public testing::Test {
     RegisterAllOpCreator();
   }
   void TearDown() override {}
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+class LoopNodeLoweringUTV2 : public testing::Test {
+public:
+protected:
+  void SetUp() override {
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+    RuntimeStub::SetInstance(stub_v2);
+    RegisterAllOpCreator();
+  }
+  void TearDown() override {
+    RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v1 = std::make_shared<RuntimeStub>();
+    RuntimeStub::SetInstance(stub_v1);
+  }
   std::unique_ptr<es::Graph> es_graph_;
 };
 
@@ -64,6 +86,32 @@ TEST_F(LoopNodeLoweringUT, In2Out1Lowering) {
             "tmp1 = ops.Load(\"data1:0\")\n"
             "tmp2 = ops.Add(tmp0, tmp1)\n"
             "tmp3 = ops.Store(\"Add_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, MatMulLowering1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(mm), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsCube());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.StoreMatMul(\"MatMul_0:0\", [tmp0, tmp1], transpose_x1=0, transpose_x2=0, offset_x=0, "
+            "enable_hf32=0, has_bias=0, has_offset_w=0)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase1Lowering) {
@@ -617,6 +665,47 @@ TEST_F(LoopNodeLoweringUT, LoweringConcatNegAxisOverRank) {
 
   auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
   ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+REG_OP(Split)
+    .INPUT(split_dim, TensorType({DT_INT32}))
+    .INPUT(x, TensorType({DT_COMPLEX128, DT_COMPLEX64, DT_DOUBLE, DT_FLOAT,  DT_FLOAT16, DT_INT16,
+                          DT_INT32,      DT_INT64,     DT_INT8,   DT_QINT16, DT_QINT32,  DT_QINT8,
+                          DT_QUINT16,    DT_QUINT8,    DT_UINT16, DT_UINT32, DT_UINT64,  DT_UINT8,
+                          DT_BF16,       DT_BOOL}))
+    .DYNAMIC_OUTPUT(y, TensorType({DT_COMPLEX128, DT_COMPLEX64, DT_DOUBLE, DT_FLOAT,  DT_FLOAT16, DT_INT16,
+                                   DT_INT32,      DT_INT64,     DT_INT8,   DT_QINT16, DT_QINT32,  DT_QINT8,
+                                   DT_QUINT16,    DT_QUINT8,    DT_UINT16, DT_UINT32, DT_UINT64,  DT_UINT8,
+                                   DT_BF16,       DT_BOOL}))
+    .REQUIRED_ATTR(num_split, Int)
+    .OP_END_FACTORY_REG(Split)
+
+TEST_F(LoopNodeLoweringUTV2, LoweringSplitInt32) {
+  [this]() {
+    es_graph_->CreateInput(0, "split_dim", nullptr);
+    auto data = es_graph_->CreateInput(1, "x", nullptr);
+    data.SetSymbolShape({"s0", "6"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto outputs = es::Split(split_dim, data, 2, 2);
+    outputs[0].SetSymbolShape({"s0", "3"});
+    outputs[1].SetSymbolShape({"s0", "3"});
+    es_graph_->SetOutput(outputs[0], 0);
+    es_graph_->SetOutput(outputs[1], 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto split = cg->FindNode("Split_1");
+  ASSERT_NE(split, nullptr);
+  char soc_version[128] = {};
+  auto res = rtGetSocVersion(soc_version, 128U);
+  GELOGI("soc_version: %s", soc_version);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(split->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.StoreSplit([\"Split_1:0\", \"Split_1:1\"], [tmp0], split_dim=1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedDtype) {
@@ -1836,11 +1925,11 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
 TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "6", "s1"});
+    data0.SetSymbolShape({"s0", "s1", "s2"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"s0", "3", "0"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
     auto leakyrelu = es::LeakyReluGrad(data0, data1,0.0);
-    leakyrelu.SetSymbolShape({"1", "2", "0"});
+    leakyrelu.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(leakyrelu, 0);
   }();
 
@@ -1852,24 +1941,17 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(leakyrelugrad->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Load(\"data0:0\")\n"
-            "tmp2 = ops.Load(\"data1:0\")\n"
-            "tmp3 = ops.Load(\"data1:0\")\n"
-            "tmp4 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-            "tmp5 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp6 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp7 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-            "tmp8 = ops.Gt(tmp3, tmp6)\n"
-            "tmp9 = ops.Le(tmp3, tmp6)\n"
-            "tmp10 = ops.Cast(tmp8, DT_FLOAT)\n"
-            "tmp11 = ops.Cast(tmp9, DT_FLOAT)\n"
-            "tmp12 = ops.Mul(tmp1, tmp10)\n"
-            "tmp13 = ops.Mul(tmp1, tmp11)\n"
-            "tmp14 = ops.Mul(tmp13, tmp7)\n"
-            "tmp15 = ops.Add(tmp12, tmp14)\n"
-            "tmp16 = ops.Store(\"LeakyReluGrad_0:0\", tmp15)\n");
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"data0:0\")\n"
+"tmp1 = ops.Load(\"data0:0\")\n"
+"tmp2 = ops.Load(\"data1:0\")\n"
+"tmp3 = ops.Scalar(\"DT_FLOAT(0.0)\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Mul(tmp1, tmp6)\n"
+"tmp8 = ops.Gt(tmp2, tmp4)\n"
+"tmp9 = ops.Where(tmp8, tmp1, tmp7)\n"
+"tmp10 = ops.Store(\"LeakyReluGrad_0:0\", tmp9)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LogLowering) {

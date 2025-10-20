@@ -259,6 +259,18 @@ void ProcessGraphOriginalSizeVar(const ge::AscGraph &graph, ModelInfo &model_inf
   }
 }
 
+inline bool IsAxesReorderAlgorithm() {
+  const auto res = AutoFuseConfig::MutableAttStrategyConfig().Init();
+  if (res == ge::SUCCESS) {
+    // 环境变量无配置则默认使用轴排序算法
+    const auto &att_config = AutoFuseConfig::GetAttStrategyConfig();
+    if (att_config.set_env_tiling_algorithm) {
+      return att_config.tiling_algorithm == "AxesReorder";
+    }
+  }
+  return true;
+}
+
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                              const std::map<std::string, std::string> &options,
                              bool enable_group_parallel) {
@@ -275,7 +287,7 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
     GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
     GetThreadLocalContext().SetOption(options);
     GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
-    if (options.find(kGenConfigType) != options.end() && (options.at(kGenConfigType) == "AxesReorder")) {
+    if (IsAxesReorderAlgorithm()) {
       ArgListReorder arg_list_reorder(tuning_space);
       GE_ASSERT_SUCCESS(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), "Sort arg list failed.");
     }

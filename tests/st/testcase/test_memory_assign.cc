@@ -27,7 +27,7 @@
 #include "compiler/graph/build/memory/checker/special_node_checker.h"
 #include "st/stubs/utils/synchronizer.h"
 #include "graph/manager/mem_manager.h"
-#include "inc/register/ops_kernel_builder_registry.h"
+#include "register/ops_kernel_builder_registry.h"
 #include "st/stubs/utils/mock_ops_kernel_builder.h"
 
 using namespace std;

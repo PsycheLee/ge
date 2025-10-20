@@ -46,9 +46,29 @@ graphStatus EstablishAscNodeAndEdges(const ascendc_ir::proto::AscGraphDef &asc_g
         GELOGD("Add input[%s] of node[%s] success.", inputs_names[ir_id].c_str(), op_name.c_str());
       }
     }
-    for (auto &ir_output_name : ir_attr.output_names()) {
-      op_builder.AddOutput(ir_output_name);
+    // set output
+    const auto &outputs_nums = ir_attr.output_nums();
+    const auto &outputs_names = ir_attr.output_names();
+    const auto &output_types = ir_attr.output_ir_type();
+    GE_ASSERT_TRUE(outputs_nums.size() == output_types.size(),
+                   "[Build][Op] for %s failed, outputs_nums[%zu] "
+                   "output_types[%zu] not equal.",
+                   op_name.c_str(), outputs_nums.size(), output_types.size());
+    GE_ASSERT_TRUE(outputs_nums.size() == outputs_names.size(),
+                   "[Build][Op] for %s failed, outputs_nums[%zu] "
+                   "outputs_names[%zu] not equal.",
+                   op_name.c_str(), outputs_nums.size(), outputs_names.size());
+    for (int32_t ir_id = 0; ir_id < outputs_nums.size(); ir_id++) {
+      if (output_types[ir_id] == IrOutputType::kIrOutputDynamic) {
+        op_builder.AddDynamicOutput(ir_attr.output_names(ir_id), outputs_nums[ir_id]);
+        GELOGD("Add dynamic output[%s] of node[%s] success, output num[%ld].", outputs_names[ir_id].c_str(),
+               op_name.c_str(), outputs_nums[ir_id]);
+      } else {
+        op_builder.AddOutput(outputs_names[ir_id]);
+        GELOGD("Add input[%s] of node[%s] success.", outputs_names[ir_id].c_str(), op_name.c_str());
+      }
     }
+
     auto op_desc = op_builder.Build();
     GE_ASSERT_NOTNULL(op_desc, "[Build][Op] for %s failed.", op_name.c_str());
     auto op = OpDescUtils::CreateOperatorFromOpDesc(op_desc);
@@ -171,6 +191,33 @@ graphStatus AscGraphUtils::SerializeToProto(const ge::AscGraph &asc_graph,
       ir_id++;
       cur_input_id = end;
     }
+
+    // serialize asc out tensor dynamic outputs adapt
+    const auto &ir_index_map_output = OpDescUtils::GetOutputIrIndexes2InstanceIndexesPairMap(op_desc);
+    size_t output_ir_id = 0UL;
+    size_t cur_output_id = 0UL;
+    for (const auto &ir_output : op_desc->GetIrOutputs()) {
+      size_t start = cur_output_id;
+      size_t end = cur_output_id;
+      if (ir_output.second == IrOutputType::kIrOutputDynamic) {
+        const auto &range_iter = ir_index_map_output.find(output_ir_id);
+        if (range_iter != ir_index_map_output.cend()) {
+          start = range_iter->second.first;
+          end = range_iter->second.second;
+        }
+      } else {
+        end = start + 1;
+      }
+      GE_ASSERT_TRUE(start <= end);
+      GE_ASSERT_TRUE(end <= op_desc->GetOutputsSize());
+      int64_t output_nums = static_cast<int64_t>(end - start);
+      ir_def->add_output_nums(output_nums);
+      GELOGD("Add output nums[%d, end:%zu, start:%zu] for node[%s:%s, %d]", output_nums, end, start,
+             op_desc->GetNamePtr(), op_desc->GetTypePtr(), output_ir_id);
+      output_ir_id++;
+      cur_output_id = end;
+    }
+
     // serialize asc out tensor
     for (const auto &tensor : op_desc->GetAllOutputsDescPtr()) {
       const auto tensor_attr = tensor->GetOrCreateAttrsGroup<AscTensorAttr>();

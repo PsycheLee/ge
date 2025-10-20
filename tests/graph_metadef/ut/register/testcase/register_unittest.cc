@@ -58,7 +58,7 @@
 #include "external/register/op_impl_registry.h"
 #include "exe_graph/runtime/continuous_vector.h"
 #include "common/util/tiling_utils.h"
-#include "inc/external/hcom/hcom_topo_info.h"
+#include "external/hcom/hcom_topo_info.h"
 #include <op_desc_utils_ex.h>
 
 using namespace domi;

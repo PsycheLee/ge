@@ -14,10 +14,12 @@ target_link_libraries(codegen_st
     aihac_ir_register
     graph_base
     graph
+    metadef
     ascir
     ascgen_common
     aihac_symbolizer
     json
     ascendc_api_extend
     ascendc_api_regbase_extend
+    ascendc_api_cube_extend
     GTest::gtest)

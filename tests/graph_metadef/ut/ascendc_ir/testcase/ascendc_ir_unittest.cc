@@ -10,7 +10,7 @@
 #include <iostream>
 #include "ascir_ops.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "inc/graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "graph/ascendc_ir/ascir_register.h"
@@ -3753,8 +3753,17 @@ inline ge::Status CommonInferDtype(const std::string &type, const std::vector<Da
     {"FloorDiv", ::ge::ascir_op::FloorDiv::InferDataType},
     {"Gelu", ::ge::ascir_op::Gelu::InferDataType},
     {"Axpy", ::ge::ascir_op::Axpy::InferDataType},
+    {"MatMul",::ge::ascir_op::MatMul::InferDataType},
+    {"MatMulBias",::ge::ascir_op::MatMulBias::InferDataType},
+    {"MatMulOffset",::ge::ascir_op::MatMulOffset::InferDataType},
+    {"MatMulOffsetBias",::ge::ascir_op::MatMulOffsetBias::InferDataType},
+    {"BatchMatMul",::ge::ascir_op::BatchMatMul::InferDataType},
+    {"BatchMatMulBias",::ge::ascir_op::BatchMatMulBias::InferDataType},
+    {"BatchMatMulOffset",::ge::ascir_op::BatchMatMulOffset::InferDataType},
+    {"BatchMatMulOffsetBias",::ge::ascir_op::BatchMatMulOffsetBias::InferDataType},
     {"VectorFunc", ::ge::ascir_op::VectorFunc::InferDataType},
     {"Nddma", ::ge::ascir_op::Nddma::InferDataType},
+    {"Split", ::ge::ascir_op::Split::InferDataType},
     {"Constant", ::ge::ascir_op::Constant::InferDataType},
     {"TbufData", ::ge::ascir_op::TbufData::InferDataType},
     {"LoadStub", ::ge::ascir_op::LoadStub::InferDataType},
@@ -3763,7 +3772,6 @@ inline ge::Status CommonInferDtype(const std::string &type, const std::vector<Da
     {"AbsStub", ::ge::ascir_op::AbsStub::InferDataType},
     {"GT", ::ge::ascir_op::GT::InferDataType},
     {"Muls", ::ge::ascir_op::Muls::InferDataType},
-    {"MatMul", ::ge::ascir_op::MatMul::InferDataType},
     {"Dropout", ::ge::ascir_op::Dropout::InferDataType},
     {"CalcMean", ::ge::ascir_op::CalcMean::InferDataType},
     {"CalcMeanSlice", ::ge::ascir_op::CalcMeanSlice::InferDataType},
@@ -3892,8 +3900,17 @@ inline ge::Status CommonInferDtypeWithNoCheck(const std::string &type, const std
     {"FloorDiv", ::ge::ascir_op::FloorDiv::InferDataTypeWithNoCheck},
     {"Gelu", ::ge::ascir_op::Gelu::InferDataTypeWithNoCheck},
     {"Axpy", ::ge::ascir_op::Axpy::InferDataTypeWithNoCheck},
+    {"MatMul", ::ge::ascir_op::MatMul::InferDataTypeWithNoCheck},
+    {"MatMulBias", ::ge::ascir_op::MatMulBias::InferDataTypeWithNoCheck},
+    {"MatMulOffset", ::ge::ascir_op::MatMulOffset::InferDataTypeWithNoCheck},
+    {"MatMulOffsetBias", ::ge::ascir_op::MatMulOffsetBias::InferDataTypeWithNoCheck},
+    {"BatchMatMul", ::ge::ascir_op::BatchMatMul::InferDataTypeWithNoCheck},
+    {"BatchMatMulBias", ::ge::ascir_op::BatchMatMulBias::InferDataTypeWithNoCheck},
+    {"BatchMatMulOffset", ::ge::ascir_op::BatchMatMulOffset::InferDataTypeWithNoCheck},
+    {"BatchMatMulOffsetBias", ::ge::ascir_op::BatchMatMulOffsetBias::InferDataTypeWithNoCheck},
     {"VectorFunc", ::ge::ascir_op::VectorFunc::InferDataTypeWithNoCheck},
     {"Nddma", ::ge::ascir_op::Nddma::InferDataTypeWithNoCheck},
+    {"Split", ::ge::ascir_op::Split::InferDataTypeWithNoCheck},
     {"Constant", ::ge::ascir_op::Constant::InferDataTypeWithNoCheck},
     {"TbufData", ::ge::ascir_op::TbufData::InferDataTypeWithNoCheck},
     {"LoadStub", ::ge::ascir_op::LoadStub::InferDataTypeWithNoCheck},
@@ -3902,7 +3919,6 @@ inline ge::Status CommonInferDtypeWithNoCheck(const std::string &type, const std
     {"AbsStub", ::ge::ascir_op::AbsStub::InferDataTypeWithNoCheck},
     {"GT", ::ge::ascir_op::GT::InferDataTypeWithNoCheck},
     {"Muls", ::ge::ascir_op::Muls::InferDataTypeWithNoCheck},
-    {"MatMul", ::ge::ascir_op::MatMul::InferDataTypeWithNoCheck},
     {"Dropout", ::ge::ascir_op::Dropout::InferDataTypeWithNoCheck},
     {"CalcMean", ::ge::ascir_op::CalcMean::InferDataTypeWithNoCheck},
     {"CalcMeanSlice", ::ge::ascir_op::CalcMeanSlice::InferDataTypeWithNoCheck},

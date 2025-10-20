@@ -12,10 +12,16 @@
 #include "task_generator/transpose_schedule_case_generator.h"
 #include "task_generator/reduce_schedule_case_generator.h"
 #include "task_generator/recompute_case_generator.h"
+#include "task_generator/split_schedule_case_generator.h"
+#include "task_generator/cube_schedule_case_generator.h"
 
 namespace optimize {
 Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
-                                            const OptimizerOptions &options) {
+                                            const OptimizerOptions &options) {                                             
+  GE_CHK_STATUS_RET(SplitFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for split");                                             
+  GE_CHK_STATUS_RET(CubeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for cube");
   GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
                     "Failed to generate tasks for concat");
   GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),

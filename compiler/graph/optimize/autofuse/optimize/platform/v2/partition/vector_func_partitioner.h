@@ -51,6 +51,8 @@ class VectorFuncPartitioner {
 
   static ge::Status AddOutputDataAnchors(const ge::NodePtr &node, InsertOrderMap &out_data_to_peer_in_anchors);
 
+  static bool HasDetectedCycle(const Cluster *const src, const Cluster *const dst);
+
   ge::AscGraph &impl_graph_;
   ge::ComputeGraphPtr root_graph_;
   std::vector<ge::AscGraph> sub_graphs_;

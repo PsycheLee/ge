@@ -9,6 +9,7 @@
 
 # include directories
 include_directories(${AIR_CODE_DIR}/tests)
+include_directories(${AIR_CODE_DIR}/tests/graph_metadef/ut)
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)

@@ -4,6 +4,7 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_clipbyvalue.cpp
     reg_func/test_reg_func_compare.cpp
     reg_func/test_reg_func_concat.cpp
+    reg_func_v2/test_reg_func_split.cpp
     reg_func/test_reg_func_div.cpp
     reg_func/test_reg_func_is_nan.cpp
     reg_func/test_reg_func_logic_and.cpp
@@ -40,5 +41,6 @@ target_link_libraries(test_ascir_st
     ascir
     aihac_ir_register
     ascir_builtin_ops
+    metadef
     #ge_compiler
     GTest::gtest)

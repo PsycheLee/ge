@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/engine/base_engine.h"
-#include "inc/register/register.h"
+#include "graph_metadef/register/register.h"
 
 ge::RunContext CreateContext();
 

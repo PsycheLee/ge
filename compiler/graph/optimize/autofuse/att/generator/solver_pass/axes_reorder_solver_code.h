@@ -39,7 +39,7 @@ inline std::string GenStructDef() {
   codes += "struct Variable;\n";
   codes += "struct TilingVariable;\n";
   codes += "struct Constraint;\n";
-  codes += "using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int32_t rel_hw_spec);\n";
+  codes += "using ConsEvalFuncPtr = int64_t (*)(TilingVariable **rel_tiling_vars, Variable **rel_input_shapes, int64_t rel_hw_spec);\n";
   codes += "using GetUpperBoundFuncPtr = int64_t (*)(Variable **rel_ori_dims);\n";
   codes += "\n";
   return codes;
@@ -48,7 +48,7 @@ inline std::string GenStructDef() {
 inline std::string GenVariable() {
   std::string codes;
   codes += "struct Variable {\n";
-  codes += "  int32_t value = -1;\n";
+  codes += "  int64_t value = -1;\n";
   codes += "};\n";
   codes += "\n";
   return codes;
@@ -57,7 +57,7 @@ inline std::string GenVariable() {
 inline std::string GenConstraint() {
   std::string codes;
   codes += "struct Constraint {\n";
-  codes += "  int32_t rel_hw_spec = 0;\n";
+  codes += "  int64_t rel_hw_spec = 0;\n";
   codes += "  uint32_t rel_tiling_vars_size = 0u;\n";
   codes += "  uint32_t rel_in_shapes_size = 0u;\n";
   codes += "  TilingVariable **rel_tiling_vars = nullptr;\n";
@@ -72,9 +72,9 @@ inline std::string GenConstraint() {
 inline std::string GenTilingVariable() {
   std::string codes;
   codes += "struct TilingVariable : public Variable {\n";
-  codes += "  int32_t align = 1;\n";
-  codes += "  int32_t prompt_align = 1;\n";
-  codes += "  int32_t data_type_size = 4;\n";
+  codes += "  int64_t align = 1;\n";
+  codes += "  int64_t prompt_align = 1;\n";
+  codes += "  int64_t data_type_size = 4;\n";
   codes += "  bool notail = false;\n";
   codes += "  bool mc_related = false;\n";
   codes += "  TilingVariable *notail_var = nullptr;\n";
@@ -83,7 +83,7 @@ inline std::string GenTilingVariable() {
   codes += "  Variable **upper_bound_vars = nullptr;\n";
   codes += "  Constraint **rel_cons = nullptr;\n";
   codes += "  GetUpperBoundFuncPtr upper_bound = nullptr;\n";
-  codes += "  __attribute__((always_inline)) bool SetValue(int32_t val) noexcept{\n";
+  codes += "  __attribute__((always_inline)) bool SetValue(int64_t val) noexcept{\n";
   codes += "    return (val > 0) ? (value = val, true) : false;\n";
   codes += "  }\n";
   codes += "};\n";
@@ -176,7 +176,7 @@ inline std::string GenAxesReorderSolver() {
   std::vector<std::vector<uint32_t>> GetTilingDataList() {return availiable_tiling_data_list_;}
 protected:
   virtual bool CalUsedCoreNum(double &used_core_num) = 0;
-  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;
+  virtual bool CalRealUsedCoreNum(int64_t &used_core_num) = 0;
   virtual double GetPerf() = 0;
   virtual bool SatisfyThresholdUBSize() = 0;
   AxesReorderSolverInput input_;
@@ -207,7 +207,7 @@ private:
   void ApplyPromptAlign(TilingVariable *var);
   bool LocalBufTiling(const bool is_tuning);
   void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item,
-                                           std::vector<std::vector<uint32_t>> &ans, int32_t step_max = 16);
+                                           std::vector<std::vector<uint32_t>> &ans, int64_t step_max = 16);
 )";
   codes += function_define;
   codes += "};\n";
@@ -302,9 +302,9 @@ inline std::string GenSatisfyCons() {
   codes += "  return true;\n";
   codes += "}\n";
   codes += "bool AxesReorderSolver::SatisfyMCCons() {\n";
-  codes += "  int32_t used_core_num = 0;\n";
+  codes += "  int64_t used_core_num = 0;\n";
   codes += "  CalRealUsedCoreNum(used_core_num);\n";
-  codes += "  return used_core_num <= static_cast<int32_t>(input_.core_num); \n";
+  codes += "  return used_core_num <= static_cast<int64_t>(input_.core_num); \n";
   codes += "}\n";
   codes += "\n";
   return codes;
@@ -342,7 +342,7 @@ inline std::string GenCopyVars() {
 inline std::string GenWorkLoadBalance() {
   std::string codes;
   codes += "  if (enable_workload_balance) {\n";
-  codes += "  int32_t cur_corenum = 0;\n";
+  codes += "  int64_t cur_corenum = 0;\n";
   codes += "  CalRealUsedCoreNum(cur_corenum);\n";
   codes += "  if (cur_corenum != 2) {\n";
   codes += "    return true;\n";
@@ -360,13 +360,13 @@ inline std::string GenWorkLoadBalance() {
   codes += "  double balance = max_balance;\n";
   codes += "  for (int32_t i=num_vars-1; i >= 0; i--) {\n";
   codes += "    auto &var = vars[i];\n";
-  codes += "    int32_t corenum = 0;\n";
+  codes += "    int64_t corenum = 0;\n";
   codes += "    auto upper_bound_val = var->upper_bound(var->upper_bound_vars);\n";
   codes += "    upper_bound_val = CeilDiv(upper_bound_val, var->align) * var->align;\n";
   codes += "    while (SatisfyCons(ConstraintType::MC_MIXED) && (var->value < upper_bound_val)) {\n";
   codes += "      var->value += var->align;\n";
   codes += "      CalRealUsedCoreNum(corenum);\n";
-  codes += "      if ((corenum < std::max(1, cur_corenum - 1))) {\n";
+  codes += "      if ((corenum < std::max(1L, cur_corenum - 1))) {\n";
   codes += "        break;\n";
   codes += "      }\n";
   codes += "      double corenum_fp;\n";
@@ -438,10 +438,10 @@ bool AxesReorderSolver::MulticoreTiling(bool enable_workload_balance) {
   auto *vars = input_.pure_mc_vars;
   for (int32_t i = num_vars - 1; i >= 0; --i) {
     auto &var = vars[i];
-    int32_t boundary = var->align;;
+    int64_t boundary = var->align;
     auto init_val = var->value;
-    int32_t last_boundary = -1;
-    int32_t last_val = -1;
+    int64_t last_boundary = -1;
+    int64_t last_val = -1;
     double pre_obj = GetPerf();
     while (!(last_boundary == boundary && last_val == var->value)) {
       last_boundary = boundary;
@@ -496,8 +496,8 @@ inline std::string GenNaiveLocalBufTilingImpl() {
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
-    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
-    for (int32_t val = boundary; val >= var->align; val -= var->align) {
+    int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    for (int64_t val = boundary; val >= var->align; val -= var->align) {
       var->SetValue(val);
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
         if (var->mc_related && SatisfyThresholdUBSize()) {
@@ -506,10 +506,10 @@ inline std::string GenNaiveLocalBufTilingImpl() {
                     input_.DebugString().c_str());
             return false;
           }
-          int32_t max_corenum = 0;
+          int64_t max_corenum = 0;
           double threshold = input_.corenum_threshold;
           CalRealUsedCoreNum(max_corenum);
-          if (max_corenum >= static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {
+          if (max_corenum >= static_cast<int64_t>(threshold * static_cast<double>(input_.core_num))) {
             break;
           }
         } else {
@@ -559,13 +559,13 @@ inline std::string GenBinaryLocalBufTiling() {
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
-    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
-    int32_t init_val = var->value;
+    int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    int64_t init_val = var->value;
     var->SetValue(boundary);
     if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
       var->SetValue(init_val);
-      int32_t last_boundary = -1;
-      int32_t last_val = -1;
+      int64_t last_boundary = -1;
+      int64_t last_val = -1;
       while (!(last_boundary == boundary && last_val == var->value)) {
         last_boundary = boundary;
         last_val = var->value;
@@ -616,7 +616,7 @@ inline std::string GenPgoSolverGenerateAllTilingDataHead() {
   std::vector<uint32_t> ans_item(input_.tiling_vars_size);
   std::vector<std::vector<uint32_t>> ans;
   OP_LOGI(OP_NAME, "Start PgoSolverGenerate AllTilingData");
-  int32_t step_max = 16;
+  int64_t step_max = 16;
   const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_STEP_MAX");
   if (var != nullptr) {
       auto step_value = std::stoi(var);
@@ -635,7 +635,7 @@ inline std::string GenPgoSolverGenerateAllTilingDataHead() {
 }
 
 inline std::string GenPgoSolverGenerateAllTilingDataBody() {
-  std::string codes = R"(void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans, int32_t step_max) {
+  std::string codes = R"(void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans, int64_t step_max) {
   if (index >= input_.tiling_vars_size) {
     if (!SatisfyMCCons()) {
       return;
@@ -1040,7 +1040,7 @@ inline std::string GenWorkloadBalance() {
   return R"(
 inline bool AxesReorderSolver::WorkloadBalance() {
   OP_LOGD(OP_NAME, "Begin to calculate core num for workload balance, input:%s.", input_.DebugString().c_str());
-  int32_t used_corenum = 0;
+  int64_t used_corenum = 0;
   CalRealUsedCoreNum(used_corenum);
   if (used_corenum == 1) {
     OP_LOGI(OP_NAME, "used_corenum is 1, start to tune corenum_threshold");

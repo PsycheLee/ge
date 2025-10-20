@@ -599,4 +599,65 @@ bool CanUseTilingKey(const ascir::FusedScheduledResult &fused_schedule_result) {
   }
   return true;
 }
+
+bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result) {
+  if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
+      (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
+      (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U) &&
+      fused_schedule_result.node_idx_to_scheduled_results[0][0].is_cube) {
+    return true;
+  }
+  return false;
+}
+
+bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result) {
+  for (auto scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (auto scheduled_result : scheduled_results) {
+      if (scheduled_result.is_cube) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool IsCubeType(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
+      return true;
+    }
+  }
+  return false;
+}
+
+ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data) {
+  if (node->GetType() == kMatMul) {
+    GET_MATMUL_ATTRS(MatMul, mm_attr_data);
+  } else if (node->GetType() == kMatMulBias) {
+    GET_MATMUL_ATTRS(MatMulBias, mm_attr_data);
+    mm_attr_data.is_bias = true;
+  } else if (node->GetType() == kMatMulOffset) {
+    GET_MATMUL_ATTRS(MatMulOffset, mm_attr_data);
+  } else if (node->GetType() == kMatMulOffsetBias) {
+    GET_MATMUL_ATTRS(MatMulOffsetBias, mm_attr_data);
+    mm_attr_data.is_bias = true;
+  } else if (node->GetType() == kBatchMatMul) {
+    GET_BATCH_MATMUL_ATTRS(BatchMatMul, mm_attr_data);
+    mm_attr_data.is_batch = true;
+  } else if (node->GetType() == kBatchMatMulBias) {
+    GET_BATCH_MATMUL_ATTRS(BatchMatMulBias, mm_attr_data);
+    mm_attr_data.is_batch = true;
+    mm_attr_data.is_bias = true;
+  } else if (node->GetType() == kBatchMatMulOffset) {
+    GET_BATCH_MATMUL_ATTRS(BatchMatMulOffset, mm_attr_data);
+    mm_attr_data.is_batch = true;
+  } else if (node->GetType() == kBatchMatMulOffsetBias) {
+    GET_BATCH_MATMUL_ATTRS(BatchMatMulOffsetBias, mm_attr_data);
+    mm_attr_data.is_batch = true;
+    mm_attr_data.is_bias = true;
+  } else {
+    GELOGE(ge::FAILED, "can't parse matmul node attr, type=%s", node->GetType().c_str());
+  }
+  return ge::SUCCESS;
+}
 }  // namespace ascgen_utils

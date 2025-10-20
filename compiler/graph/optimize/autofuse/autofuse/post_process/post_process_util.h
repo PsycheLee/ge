@@ -495,6 +495,42 @@ inline bool IsSingleInAndOutNode(const NodePtr &node) {
   return IsSingleInNode(node) && IsSingleOutNode(node);
 }
 
+inline bool IsNextCubeNode(const NodePtr &node) {
+  const auto out_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_anchor);
+  for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_NOTNULL(peer_in_anchor);
+    const auto peer_in_node = peer_in_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(peer_in_node);
+    if (BackendUtils::IsCubeNodeType(peer_in_node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+inline bool IsCubeRelatedAscNode(const NodePtr &node) {
+  if (BackendUtils::IsCubeNodeType(node)) {
+    return true;
+  }
+  if ((node->GetType() == kLoadType) && IsNextCubeNode(node)) {
+    return true;
+  }
+  if (node->GetType() == kDataType) {
+    const auto out_anchor = node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(out_anchor);
+
+    for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_ASSERT_NOTNULL(peer_in_anchor);
+      const auto peer_in_node = peer_in_anchor->GetOwnerNode();
+      GE_ASSERT_NOTNULL(peer_in_node);
+      if ((peer_in_node->GetType() == kLoadType) && IsNextCubeNode(peer_in_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace asc_adapt
 }  // namespace ge
 #endif  // AUTOFUSE_POST_PROCESS_UTIL_H
