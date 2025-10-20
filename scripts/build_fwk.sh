@@ -481,7 +481,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/st/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest --gtest_output=xml:${report_dir}/st/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_jit_execution --gtest_output=xml:${report_dir}/st/ut_jit_execution.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_eager_style_builder --gtest_output=xml:${report_dir}/st/ut_eager_style_builder.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_eager_style_builder --gtest_output=xml:${report_dir}/st/ut_eager_style_builder.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/ut_graph_construction --gtest_output=xml:${report_dir}/st/ut_graph_construction.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
           echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
