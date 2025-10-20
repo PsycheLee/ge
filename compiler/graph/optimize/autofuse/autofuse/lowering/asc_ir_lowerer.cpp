@@ -16,10 +16,10 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
-#include "graph/ascendc_ir/utils//asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "utils/autofuse_attrs.h"
-#include "lower_concat_helper.h"
-#include "lower_split_helper.h"
+#include "op_helper/lower_concat_helper.h"
+#include "op_helper/lower_split_helper.h"
 #include "common/scope_tracing_recorder.h"
 
 namespace ge {

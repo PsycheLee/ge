@@ -18,7 +18,7 @@
 #include "register/shape_inference.h"
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
-#include "lowering/loop_common.h"
+#include "lowering/asc_lowerer/loop_common.h"
 #include "backend/backend_spec.h"
 
 namespace ge {

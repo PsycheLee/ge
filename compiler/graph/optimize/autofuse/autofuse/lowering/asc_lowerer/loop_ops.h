@@ -24,7 +24,7 @@
 #include "graph/utils/type_utils.h"
 #include "loop_common.h"
 #include "loop_op_overrides.h"
-#include "cube.h"
+#include "../op_helper/cube.h"
 
 namespace ge {
 namespace loop {

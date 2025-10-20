@@ -15,7 +15,7 @@
 #include "graph/anchor.h"
 #include "graph/node.h"
 #include "loop_common.h"
-#include "cube.h"
+#include "../op_helper/cube.h"
 
 namespace ge {
 namespace loop {
