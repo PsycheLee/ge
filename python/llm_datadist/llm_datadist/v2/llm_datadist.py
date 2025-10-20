@@ -318,7 +318,7 @@ class LLMDataDist(object):
 
     def _check_is_inited(self):
         if not self._is_initialized:
-            raise RuntimeError('llm engine is not initialized')
+            raise RuntimeError('llm datadist is not initialized')
     
     @property
     def kv_cache_manager(self) -> 'KvCacheManager':
@@ -343,7 +343,7 @@ def _shutdown_handler():
         try:
             LLMDataDist.llm_engine_instance.finalize()
         except LLMException as e:
-            log.warn(f'error occurred while finalize llm engine: {e} '
+            log.warn(f'error occurred while finalize llm datadist: {e} '
                      f'may cause by already finalized by another framework')
 
 
