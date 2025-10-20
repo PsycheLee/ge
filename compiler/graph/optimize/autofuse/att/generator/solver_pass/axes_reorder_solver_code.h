@@ -501,7 +501,7 @@ inline std::string GenNaiveLocalBufTilingImpl() {
       var->SetValue(val);
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
         if (var->mc_related && SatisfyThresholdUBSize()) {
-          if (!MulticoreTiling(true)) {
+          if (!MulticoreTiling(false)) {
             OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
                     input_.DebugString().c_str());
             return false;
@@ -1046,7 +1046,7 @@ inline bool AxesReorderSolver::WorkloadBalance() {
     OP_LOGI(OP_NAME, "used_corenum is 1, start to tune corenum_threshold");
     input_.ub_threshold = 0.0;
     input_.corenum_threshold = 0.05;
-    if (!GetTiling(true, true)) {
+    if (!GetTiling(false, true)) {
       OP_LOGW(OP_NAME, "Get tiling failed.");
       return false;
     }
