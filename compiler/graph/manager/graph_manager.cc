@@ -1312,33 +1312,8 @@ Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
 }
 
 Status GraphManager::ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node) {
-  auto &batch_shapes = GetLocalOmgContext().batch_shapes;
-  GE_ASSERT_SUCCESS(multibatch::InitDynamicParams(batch_shapes));
-  if (batch_shapes.empty()) {
-    GELOGD("There is no multi-batch options, no need resort and update dynamic batch options.");
-    return SUCCESS;
-  }
-  // resort dynamic shape
-  GE_CHK_STATUS_RET(multibatch::CheckNegativeCountOfOptions(batch_shapes),
-                    "[Check][Param] Input_shape and dynamic_dims should set correct params.");
-  GE_CHK_STATUS_RET(multibatch::CheckDynamicParams(batch_shapes), "[Check][Params] Invalid multi-batch param");
   const auto compute_graph = graph_node->GetComputeGraph();
   GE_CHECK_NOTNULL(compute_graph);
-  GE_ASSERT_SUCCESS(ResortDynamicBatchInput(compute_graph, batch_shapes), "Resort dynamic batch config failed.");
-  return GraphManager::SetRunContext(graph_node);
-}
-
-Status GraphManager::ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
-                                             const std::vector<std::vector<int64_t>> &batch_shapes) {
-  auto data_name_and_shape = GetLocalOmgContext().user_input_dims;
-  std::map<std::string, std::vector<vector<int64_t>>> data_to_dynamic_info;
-  GE_CHK_STATUS_RET(multibatch::ParserDataToDynamicInfo(batch_shapes, data_name_and_shape, data_to_dynamic_info),
-                    "[Parser][DataToDynamicInfo] failed.");
-  if (GetLocalOmgContext().dynamic_node_type.empty()) {
-    GELOGI("No need to sort dynamic dims when offline infer.");
-    GetLocalOmgContext().batch_shapes = batch_shapes;
-    return SUCCESS;
-  }
   std::vector<NodePtr> data_nodes;
   for (const NodePtr &input_node : compute_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(input_node);
@@ -1349,6 +1324,37 @@ Status GraphManager::ResortDynamicBatchInput(const ComputeGraphPtr &compute_grap
       data_nodes.emplace_back(input_node);
       GELOGD("Name of data node is %s.", op_desc->GetName().c_str());
     }
+  }
+  // the input data name in user_input_dims is not match in graph data name in tfa scenario, so update name first
+  // keep same process in multi_batch_clone_pass.cc
+  if (GetLocalOmgContext().dynamic_node_type == DATA) {
+    GE_CHK_STATUS_RET(multibatch::UpdateNameOfData(compute_graph, data_nodes),
+                      "[Update][Name] Of InputShape failed, graph:%s.", compute_graph->GetName().c_str());
+  }
+  auto &batch_shapes = GetLocalOmgContext().batch_shapes;
+  GE_ASSERT_SUCCESS(multibatch::InitDynamicParams(batch_shapes));
+  if (batch_shapes.empty()) {
+    GELOGD("There is no multi-batch options, no need resort and update dynamic batch options.");
+    return SUCCESS;
+  }
+  // resort dynamic shape
+  GE_CHK_STATUS_RET(multibatch::CheckNegativeCountOfOptions(batch_shapes),
+                    "[Check][Param] Input_shape and dynamic_dims should set correct params.");
+  GE_CHK_STATUS_RET(multibatch::CheckDynamicParams(batch_shapes), "[Check][Params] Invalid multi-batch param");
+  GE_ASSERT_SUCCESS(ResortDynamicBatchInput(batch_shapes, data_nodes), "Resort dynamic batch config failed.");
+  return GraphManager::SetRunContext(graph_node);
+}
+
+Status GraphManager::ResortDynamicBatchInput(const std::vector<std::vector<int64_t>> &batch_shapes,
+                                             std::vector<NodePtr> &data_nodes) {
+  auto data_name_and_shape = GetLocalOmgContext().user_input_dims;
+  std::map<std::string, std::vector<vector<int64_t>>> data_to_dynamic_info;
+  GE_CHK_STATUS_RET(multibatch::ParserDataToDynamicInfo(batch_shapes, data_name_and_shape, data_to_dynamic_info),
+                    "[Parser][DataToDynamicInfo] failed.");
+  if (GetLocalOmgContext().dynamic_node_type.empty()) {
+    GELOGI("No need to sort dynamic dims when offline infer.");
+    GetLocalOmgContext().batch_shapes = batch_shapes;
+    return SUCCESS;
   }
   if (data_nodes.empty()) {
     GetLocalOmgContext().batch_shapes = batch_shapes;
