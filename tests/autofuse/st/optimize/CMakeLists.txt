@@ -49,6 +49,7 @@ target_link_libraries(optimize_st ${ASCGEN_COMMON_LINK_OPTION}
         runtime_stub
         error_manager
         graph
+        metadef
         e2e
         GTest::gtest
 )

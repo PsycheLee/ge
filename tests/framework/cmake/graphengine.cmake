@@ -254,11 +254,17 @@ target_link_libraries(metadef_graph PUBLIC
         )
 
 # ---- Target : librt2_registry_static.a ----
-add_library(rt2_registry_static STATIC
+
+file(GLOB_RECURSE REGISTRY_STATIC_SOURCE CONFIGURE_DEPENDS
         "${METADEF_DIR}/base/registry/op_impl_registry.cc"
         "${METADEF_DIR}/base/registry/op_ct_impl_registry.cc"
         "${METADEF_DIR}/base/registry/op_impl_functions.cc"
+        "${METADEF_DIR}/base/registry/op_bin_info.cc"
         "${METADEF_DIR}/register/op_bin_info.cc"
+        )
+
+add_library(rt2_registry_static STATIC
+        ${REGISTRY_STATIC_SOURCE}
         )
 
 target_compile_definitions(rt2_registry_static PRIVATE

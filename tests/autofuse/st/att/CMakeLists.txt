@@ -109,6 +109,7 @@ target_link_libraries(att_st
         register
         graph_base
         graph
+        metadef
         exe_graph
         lowering
         rt2_registry_static

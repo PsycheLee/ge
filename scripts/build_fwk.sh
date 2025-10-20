@@ -347,6 +347,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/ascendc_ir/ut_ascendc_ir ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/exe_graph/ut_exe_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/expression/ut_expression ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/dflow/ut_flow_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
@@ -356,6 +358,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_ascendc_ir --gtest_output=xml:${report_dir}/ut/ut_ascendc_ir.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_exe_graph --gtest_output=xml:${report_dir}/ut/ut_exe_graph.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_register --gtest_output=xml:${report_dir}/ut/ut_register.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_expression --gtest_output=xml:${report_dir}/ut/ut_expression.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_engine_utest --gtest_output=xml:${report_dir}/ut/ut_llm_engine_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_datadist_utest --gtest_output=xml:${report_dir}/ut/ut_llm_datadist_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE} &&
@@ -553,6 +556,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/st/testcase/autofuse/CMakeFiles/autofuse_test.dir \
               -d ${BUILD_PATH}/tests/parser/st \
               -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
+              -d ${BUILD_PATH}/tests/graph_metadef/ut \
+              -d ${BUILD_PATH}/tests/framework/CMakeFiles/metadef_graph.dir \
               -o cov/tmp.info
       lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
                            "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \

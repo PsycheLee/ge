@@ -141,7 +141,7 @@ endif()
 
 install(TARGETS lowering graph graph_base register metadef_headers
         aihac_ir aihac_ir_register aihac_symbolizer
-    EXPORT graph-metadef-targets
+    EXPORT graph_metadef-targets
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
     ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
     RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} OPTIONAL COMPONENT opensdk
@@ -189,18 +189,18 @@ install(DIRECTORY ${METADEF_PROTO_DIR}/ DESTINATION proto
 )
 
 if (PACKAGE STREQUAL "opensdk")
-    install(EXPORT graph-metadef-targets DESTINATION ${INSTALL_CONFIG_DIR}
-        FILE graph-metadef-targets.cmake COMPONENT opensdk EXCLUDE_FROM_ALL
+    install(EXPORT graph_metadef-targets DESTINATION ${INSTALL_CONFIG_DIR}
+        FILE graph_metadef-targets.cmake COMPONENT opensdk EXCLUDE_FROM_ALL
     )
-    set(PKG_NAME metadef)
+    set(PKG_NAME graph_metadef)
     configure_package_config_file(${TOP_DIR}/cmake/config/pkg_config_template.cmake.in
-        ${CMAKE_CURRENT_BINARY_DIR}/graph-metadef-config.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/graph_metadef-config.cmake
         INSTALL_DESTINATION ${INSTALL_CONFIG_DIR}
         PATH_VARS INSTALL_BASE_DIR INSTALL_INCLUDE_DIR INSTALL_LIBRARY_DIR INSTALL_RUNTIME_DIR INSTALL_CONFIG_DIR
         INSTALL_PREFIX ${CMAKE_INSTALL_PREFIX}
     )
     unset(PKG_NAME)
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/graph-metadef-config.cmake
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/graph_metadef-config.cmake
         DESTINATION ${INSTALL_CONFIG_DIR} COMPONENT opensdk EXCLUDE_FROM_ALL
     )
 endif()
@@ -209,7 +209,6 @@ if (ENABLE_OPEN_SRC)
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
 
     install(TARGETS
-                    exe_graph
                     lowering
                     graph
                     graph_base

@@ -152,6 +152,7 @@ target_link_libraries(code_gen PRIVATE
         slog
         graph_base
         graph
+        metadef
         symengine # depend on metadef
         aihac_ir
         aihac_symbolizer
@@ -202,6 +203,7 @@ target_link_libraries(data_gen PRIVATE
         $<BUILD_INTERFACE:slog_headers>
         graph_base
         graph
+        metadef
         error_manager
         exe_graph
         lowering

@@ -16,7 +16,7 @@
 #include <cstdlib>
 #include "proto/op_mapping.pb.h"
 #include "aicpu/common/aicpu_task_struct.h"
-#include "inc/framework/common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "common/checker.h"
 #include "stub/runtime_stub_impl.h"

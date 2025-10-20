@@ -76,12 +76,7 @@ target_include_directories(metadef_headers INTERFACE
     ${metadef_PREFIX}/inc/graph
     ${metadef_PREFIX}/inc/graph/utils
     ${metadef_PREFIX}/inc/register
-    ${metadef_PREFIX}/third_party/transformer
-    ${metadef_PREFIX}/third_party/transformer/inc
-    ${metadef_PREFIX}/third_party/transformer/src
-    ${metadef_PREFIX}/graph
-    ${metadef_PREFIX}/register
-    ${metadef_PREFIX}/register/op_tiling
+    ${metadef_PREFIX}/base
 )
 
 if(CMAKE_VERSION VERSION_LESS 3.0.0)

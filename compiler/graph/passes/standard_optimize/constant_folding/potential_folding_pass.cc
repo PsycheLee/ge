@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/passes/standard_optimize/constant_folding/potential_folding_pass.h"
+#include "common/checker.h"
 #include <vector>
 #include <numeric>
 #include "graph/utils/constant_utils.h"
@@ -34,9 +35,20 @@ Status PotentialFoldingPass::Run(ge::NodePtr &node) {
     GELOGE(compute_ret, "Compute ret is wrong. Exit potential folding.");
     return compute_ret;
   }
-  // after compute, if out_shape is changed, need update peer node input_shape ,so that peer node can infershape on
-  // new input_shape. Eg. where kernel compute can change output shape from unknown to known
+
   if (compute_ret == SUCCESS) {
+    // Check whether the output tensor shapes remain dynamic after computation to avoid generating Const
+    // with dimensions containing -1.
+    bool has_output_unknown = false;
+    GE_CHK_STATUS_RET(IsAnyOutputShapeUnknown(node, outputs, has_output_unknown));
+    if (has_output_unknown) {
+      GELOGI("After computation, node %s (type: %s) has output with unknown shape, ignore pass.", node->GetNamePtr(),
+             node->GetTypePtr());
+      return SUCCESS;
+    }
+    // After computation, if the output shape changes, the peer node's input shape must be updated
+    // so that the peer node can infer shape based on the new input shape.
+    // For example, the "Where" kernel may change its output shape from unknown to known during computation.
     auto ret = UpdatePeerShapeIfChanged(node, outputs);
     if (ret != SUCCESS) {
       return ret;
@@ -196,6 +208,26 @@ bool PotentialFoldingPass::UnMarkPotentialConstWithPassName(OpDescPtr &op_desc) 
   (void) ConstantUtils::UnMarkPotentialConst(op_desc);
   (void) op_desc->DelAttr(kAttrNameSourcePass);
   return true;
+}
+
+Status PotentialFoldingPass::IsAnyOutputShapeUnknown(const NodePtr &node, const std::vector<GeTensorPtr> &outputs,
+                                                     bool &is_unknown) const {
+  is_unknown = false;
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    const auto &output_tensor = outputs[i];
+    if (output_tensor == nullptr) {
+      REPORT_INNER_ERR_MSG("E19999", "Failed to check output shape on node %s, output[%zu] is null", node->GetNamePtr(),
+                           i);
+      GELOGE(INTERNAL_ERROR, "Failed to check output shape on node %s, output[%zu] is null.", node->GetNamePtr(), i);
+      return INTERNAL_ERROR;
+    }
+    const auto &output_desc = output_tensor->GetTensorDesc();
+    if (output_desc.GetShape().IsUnknownShape()) {
+      is_unknown = true;
+      return SUCCESS;
+    }
+  }
+  return SUCCESS;
 }
 }  // namespace ge
 

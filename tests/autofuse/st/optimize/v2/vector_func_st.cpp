@@ -22,7 +22,7 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "tests/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"

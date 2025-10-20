@@ -41,4 +41,5 @@ target_link_libraries(test_common PRIVATE
     ascgen_common
     json
     error_manager
+    metadef
 )

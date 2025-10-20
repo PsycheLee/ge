@@ -157,6 +157,7 @@ const std::string kGeLocalOpKernelLibName = "DNN_VM_GE_LOCAL_OP_STORE";
 const char *const kHintInputShape = "ge.inputHintShape";
 const char *const kShapeDataName = "ascend_mbatch_shape_data";
 const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
+constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
   auto ret = ge::GetContext().GetOption(ge::OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION, is_tailing_optimization_option);
@@ -1442,7 +1443,19 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
              graph_node->GetGraphId());
       return PARAM_INVALID;
     }
-    ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+    // Adapt to offline compile autofuse scenarios
+    if (inputs.empty() && GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") {
+      auto compute_graph_ptr = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+      GE_ASSERT_NOTNULL(compute_graph_ptr);
+      std::vector<GeShape> hint_shape;
+      ParseHintInputShape(hint_shape);
+      std::vector<GeTensor> inputs_autofuse;
+      GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph_ptr, hint_shape, inputs_autofuse),
+                        "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
+      ret = PreRun(graph_node, inputs_autofuse, ge_root_model, session_id);
+    } else {
+      ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+    }
     if (ret != SUCCESS) {
       GELOGE(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
       return ret;

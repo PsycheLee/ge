@@ -36,7 +36,7 @@
 #include "schedule_result.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "autoschedule/tiling_group.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
 #include "platform_context.h"

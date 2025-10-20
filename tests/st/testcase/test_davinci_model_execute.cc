@@ -40,7 +40,7 @@
 #include "register/op_impl_registry.h"
 #include "graph/load/model_manager/task_info/rts/memcpy_async_task_info.h"
 #include "faker/aicpu_ext_info_faker.h"
-#include "inc/external/register/op_tiling_info.h"
+#include "external/register/op_tiling_info.h"
 #include "utils/mock_runtime.h"
 #include "common/share_graph.h"
 #include "graph/args_format_desc.h"

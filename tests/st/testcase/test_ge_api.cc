@@ -29,7 +29,7 @@
 #include "common/args_checker.h"
 #include "init_ge.h"
 #include "utils/mock_ops_kernel_builder.h"
-#include "inc/external/register/register_custom_pass.h"
+#include "external/register/register_custom_pass.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "array_ops.h"
 #include "common/env_path.h"

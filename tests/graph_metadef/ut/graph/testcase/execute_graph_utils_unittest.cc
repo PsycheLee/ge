@@ -9,8 +9,8 @@
 
 #include <gtest/gtest.h>
 #include <vector>
-#include "inc/graph/utils/execute_graph_utils.h"
-#include "inc/graph/utils/fast_node_utils.h"
+#include "graph/utils/execute_graph_utils.h"
+#include "graph/utils/fast_node_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_log.h"

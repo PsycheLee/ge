@@ -107,6 +107,7 @@ target_link_libraries(att_ut PRIVATE
         graph
         exe_graph
         lowering
+        metadef
         rt2_registry_static
         c_sec
         json

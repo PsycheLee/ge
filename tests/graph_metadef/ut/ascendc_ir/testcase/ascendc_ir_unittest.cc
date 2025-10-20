@@ -10,7 +10,7 @@
 #include <iostream>
 #include "ascir_ops.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "inc/graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "graph/ascendc_ir/ascir_register.h"
@@ -3763,6 +3763,7 @@ inline ge::Status CommonInferDtype(const std::string &type, const std::vector<Da
     {"BatchMatMulOffsetBias",::ge::ascir_op::BatchMatMulOffsetBias::InferDataType},
     {"VectorFunc", ::ge::ascir_op::VectorFunc::InferDataType},
     {"Nddma", ::ge::ascir_op::Nddma::InferDataType},
+    {"Split", ::ge::ascir_op::Split::InferDataType},
     {"Constant", ::ge::ascir_op::Constant::InferDataType},
     {"TbufData", ::ge::ascir_op::TbufData::InferDataType},
     {"LoadStub", ::ge::ascir_op::LoadStub::InferDataType},
@@ -3909,6 +3910,7 @@ inline ge::Status CommonInferDtypeWithNoCheck(const std::string &type, const std
     {"BatchMatMulOffsetBias", ::ge::ascir_op::BatchMatMulOffsetBias::InferDataTypeWithNoCheck},
     {"VectorFunc", ::ge::ascir_op::VectorFunc::InferDataTypeWithNoCheck},
     {"Nddma", ::ge::ascir_op::Nddma::InferDataTypeWithNoCheck},
+    {"Split", ::ge::ascir_op::Split::InferDataTypeWithNoCheck},
     {"Constant", ::ge::ascir_op::Constant::InferDataTypeWithNoCheck},
     {"TbufData", ::ge::ascir_op::TbufData::InferDataTypeWithNoCheck},
     {"LoadStub", ::ge::ascir_op::LoadStub::InferDataTypeWithNoCheck},

@@ -20,7 +20,7 @@
 
 #include "register/op_def_factory.h"
 
-#include "inc/graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 
 namespace optimize {
 namespace {

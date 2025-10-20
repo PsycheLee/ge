@@ -14,6 +14,7 @@ target_link_libraries(codegen_st
     aihac_ir_register
     graph_base
     graph
+    metadef
     ascir
     ascgen_common
     aihac_symbolizer

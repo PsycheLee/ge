@@ -163,6 +163,7 @@ include_directories(${GE_METADEF_DIR}/register)
 include_directories(${GE_METADEF_INC_DIR})
 include_directories(${GE_METADEF_INC_DIR}/external)
 include_directories(${GE_METADEF_INC_DIR}/register)
+include_directories(${GE_METADEF_INC_DIR}/graph/utils)
 
 ############ libut_parser_register.a ############
 add_library(ut_parser_register STATIC
@@ -183,6 +184,7 @@ target_link_libraries(ut_parser_register PRIVATE
     slog_headers
     runtime_headers
     msprof_headers
+    metadef_headers
     c_sec ascend_protobuf json
 )
 

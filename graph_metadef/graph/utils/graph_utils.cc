@@ -76,6 +76,23 @@ const uint32_t kSubgraphIndexOfPartitionedCall = 0U;
 const std::set<std::string> kMergeInputSkipTypes{ STREAMACTIVE, STREAMSWITCH, CONSTANT, CONSTANTOP };
 constexpr int32_t kInvalidStream = -1;
 constexpr size_t kNoOpOptimizeThreshold = 1000UL;
+const std::string kSuperKernelScope = "_super_kernel_scope";
+const std::string kSuperKernelOptions = "_super_kernel_options";
+const std::vector<std::string> kNecessaryStrAttrWhitelist = {
+    public_attr::USER_STREAM_LABEL, public_attr::OP_AI_CORE_NUM, public_attr::OP_VECTOR_CORE_NUM, kSuperKernelScope,
+    kSuperKernelOptions};
+
+Status InheritAttr(const OpDescPtr &node_op_desc, const OpDescPtr &insert_op_desc) {
+  GE_ASSERT_NOTNULL(node_op_desc);
+  for (const auto &attr : kNecessaryStrAttrWhitelist) {
+    std::string attr_val;
+    if (AttrUtils::GetStr(node_op_desc, attr, attr_val)) {
+      GE_ASSERT_NOTNULL(insert_op_desc);
+      GE_ASSERT_TRUE(AttrUtils::SetStr(insert_op_desc, attr, attr_val));
+    }
+  }
+  return SUCCESS;
+}
 
 graphStatus ReLinkInputDataEdge(const NodePtr &input_node,
     const NodePtr &target_node) {
@@ -580,6 +597,7 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::InsertNod
       }
     }
   }
+  GE_ASSERT_SUCCESS(InheritAttr(src_node->GetOpDesc(), insert_node->GetOpDesc()));
 
   return GRAPH_SUCCESS;
 }
@@ -655,6 +673,7 @@ graphStatus GraphUtils::InsertNodeBefore(const InDataAnchorPtr &dst,
       return GRAPH_FAILED;
     }
   }
+  GE_ASSERT_SUCCESS(InheritAttr(dst_node->GetOpDesc(), insert_node->GetOpDesc()));
 
   return GRAPH_SUCCESS;
 }

@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include "ascir_ops.h"
 #include "graph/utils/cg_utils.h"
-#include "inc/graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "expression/const_values.h"
 
 #define EXPECT_VIEW_PTR_EQ(tensor0, tensor1) \

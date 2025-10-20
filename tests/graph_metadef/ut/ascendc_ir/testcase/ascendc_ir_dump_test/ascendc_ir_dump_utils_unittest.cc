@@ -7,8 +7,8 @@
 * See LICENSE in the root of the software repository for the full text of the License.
 * ===================================================================================================================*/
 #include <gtest/gtest.h>
-#include "inc/graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "inc/graph/ascendc_ir/utils/ascendc_ir_dump_utils.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "graph/ascendc_ir/utils/ascendc_ir_dump_utils.h"
 #include "stub_graph.h"
 #include <iostream>
 #include <fstream>

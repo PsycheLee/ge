@@ -10,6 +10,7 @@
 add_subdirectory(graph)
 add_subdirectory(register)
 add_subdirectory(exe_graph)
+add_subdirectory(expression)
 if (ENABLE_OPEN_SRC)
     add_subdirectory(ascendc_ir)
 endif ()

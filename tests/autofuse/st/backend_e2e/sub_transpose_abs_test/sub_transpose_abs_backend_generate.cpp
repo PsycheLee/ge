@@ -7,7 +7,7 @@
 #include "share_graph.h"
 #include "backend_common.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "tests/ut/expression/testcase/source_stub.h"
+#include "expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 
 #include <iostream>

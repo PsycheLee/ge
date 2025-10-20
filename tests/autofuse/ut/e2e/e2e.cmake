@@ -21,7 +21,7 @@ function(do_add_e2e_test)
     target_link_libraries(${TEST_NAME}_tiling_gen codegen)
 
     add_executable(${TEST_NAME}_codegen ${ARG_CODEGEN})
-    target_link_libraries(${TEST_NAME}_codegen ${TEST_NAME}_tiling_gen codegen e2e aihac_symbolizer) #aihac_symbolizer
+    target_link_libraries(${TEST_NAME}_codegen ${TEST_NAME}_tiling_gen codegen e2e aihac_symbolizer metadef) #aihac_symbolizer
 
     add_custom_command(OUTPUT ${KERNEL_SRC}
                        WORKING_DIRECTORY ${ARG_WORKDIR}
@@ -30,7 +30,7 @@ function(do_add_e2e_test)
 
     add_executable(${TEST_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
     target_include_directories(${TEST_NAME} PRIVATE ${ARG_WORKDIR})
-    target_link_libraries(${TEST_NAME} tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main)
+    target_link_libraries(${TEST_NAME} tikicpulib_ascend910B1 metadef GTest::gtest GTest::gtest_main)
 
     gtest_discover_tests(${TEST_NAME})
 endfunction()

@@ -447,6 +447,22 @@ TEST_F(UtestMain, MainImplTest_generate_om_model_onnx) {
   AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
 }
 
+TEST_F(UtestMain, MainImplTest_generate_om_model_autofuse) {
+  setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+  unsetenv("AUTOFUSE_FLAGS");
+}
+
 TEST_F(UtestMain, MainImplTest_convert_model_to_json_pb_dump_mode) {
   std::string om_arg = AtcFileFactory::Generatefile1("--om=", "add.pb");
   std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
@@ -906,7 +922,7 @@ TEST_F(UtestMain, MainImplTest_status_check_success_3) {
                   "--shape_generalized_build_mode=shape_generalized",
                   "--status_check=1"};
   int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
-  EXPECT_NE(ret, 0);
+  EXPECT_EQ(ret, 0);
   AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
 }
 

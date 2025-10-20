@@ -38,6 +38,7 @@ function(do_add_codegen_e2e_st_test)
                           ascgen_common
                           aihac_symbolizer
                           error_manager
+                          metadef
                           json
                           GTest::gtest
                           GTest::gtest_main)
