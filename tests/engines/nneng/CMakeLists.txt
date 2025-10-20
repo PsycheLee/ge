@@ -105,6 +105,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/swap_merge_cast_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/strided_slice_d_to_split_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_c_optimize_fusion_pass.cc
+        ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/user_semantic_inference.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/conv_concat_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/node_optimize_pass_base.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/split_conv_fusion_pass.cc
