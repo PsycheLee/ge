@@ -10,9 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_LOGICAL_NOT_H
 #define __ASCENDC_API_REGBASE_LOGICAL_NOT_H
 
-#include "kernel_operator.h"
-
-
 template <typename T>
 inline __aicore__ void LogicalNotExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                         AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t count) {

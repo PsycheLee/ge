@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_WHERE_H__
 #define __ASCENDC_API_WHERE_H__
 
-#include "kernel_operator.h"
-
 struct DoSelectParams {
   __aicore__ DoSelectParams() {
     do_size = 0;
@@ -202,7 +200,7 @@ inline __aicore__ void WhereBase(const AscendC::LocalTensor<T> &dst,
   params.mask = ONE_RPT_SIZE;
   uint32_t max_buf_size = params.sel_res_buf.GetSize() / sizeof(float);
   uint32_t max_buf_rpt_num = KernelUtils::RptNum<float>(max_buf_size);
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, max_buf_rpt_num);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, max_buf_rpt_num);
   uint32_t max_do_size = max_do_rpt_num * ONE_RPT_SIZE;
   // do max repeat once time
   if (max_do_size <= size) {
@@ -248,7 +246,7 @@ inline __aicore__ void WhereBase(const AscendC::LocalTensor<int64_t> &dst,
   // 临时空间一次能计算多少个repeat
   uint32_t max_buf_rpt_num = KernelUtils::RptNum<float>(params.mask_shift_buf.GetSize());
   // 实际一次能计算的repeat数(因为指令限制255)
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, max_buf_rpt_num);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, max_buf_rpt_num);
   // 实际一次计算个数据个数
   uint32_t max_do_size = max_do_rpt_num * ONE_RPT_SIZE;
 
@@ -697,7 +695,7 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst,
   uint32_t element_extent = last_axis / ONE_RPT_SIZE;
   uint32_t element_reminder = last_axis - element_extent * ONE_RPT_SIZE;
   // 2. 根据临时空间，计算外抛实际一次能计算的repeat times
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, params.sel_res_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, params.sel_res_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
 
   uint32_t repeat_throw_for_extent = first_axis / max_do_rpt_num;
   uint32_t repeat_reminder = first_axis - repeat_throw_for_extent * max_do_rpt_num;
@@ -757,7 +755,7 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<int64_t> &dst,
   uint32_t element_extent = size / ONE_RPT_SIZE;
   uint32_t element_reminder = size - element_extent * ONE_RPT_SIZE;
   // 2. 根据临时空间，计算外抛实际一次能计算的repeat times
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, params.mask_shift_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, params.mask_shift_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
 
   uint32_t repeat_throw_for_extent = first_axis / max_do_rpt_num;
   uint32_t repeat_reminder = first_axis - repeat_throw_for_extent * max_do_rpt_num;

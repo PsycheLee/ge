@@ -159,7 +159,7 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
   std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
-  ss << Kernel::IncludeAndDefines(kernel_task_type, use_list_tensor);
+  ss << Kernel::IncludeAndDefines(fused_schedule_result, kernel_task_type, use_list_tensor);
   return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, config);
 }
 

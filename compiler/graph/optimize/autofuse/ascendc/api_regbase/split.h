@@ -11,8 +11,6 @@
 #ifndef __ASCENDC_API_REGBASE_SPLIT_H__
 #define __ASCENDC_API_REGBASE_SPLIT_H__
 
-#include "kernel_operator.h"
-
 namespace split {
 template <size_t OUTPUT_NUM>
 struct SplitTiling {

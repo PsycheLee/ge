@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_SIGN_H__
 #define __ASCENDC_API_SIGN_H__
 
-#include "kernel_operator.h"
-
 // 目前只支持half/float int32/int64
 template <typename T>
 inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
@@ -45,7 +43,7 @@ inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const Asce
 
   // Calc when size > max_repeat
   int max_repeat = float_src.GetSize() / (AscendC::ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  max_repeat = max_repeat > AscendC::MAX_REPEAT_NUM ? AscendC::MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const int max_repeat_calc_size = max_repeat * AscendC::ONE_REPEAT_BYTE_SIZE / sizeof(float);
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
     CastExtend(float_src, src[calc_size], max_repeat_calc_size, sharedTmpBuffer);

@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_LOGICAL_NOT_H__
 #define __ASCENDC_API_LOGICAL_NOT_H__
 
-#include "kernel_operator.h"
-
 inline __aicore__ void do_logical_not(LocalTensor<half> ones, LocalTensor<half> half_not, BinaryRepeatParams sub_repeat,
                                       int repeat, const int calc_size) {
   Abs(half_not[0], half_not[0], calc_size);
@@ -55,7 +53,7 @@ inline __aicore__ void SpecialTypeLogicalNot(const LocalTensor<T> &dst, const Lo
   int calc_size = 0;
   // Calc when size > max_repeat
   int max_repeat = half_not.GetSize() / (ONE_REPEAT_BYTE_SIZE / sizeof(half));
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const int max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(half);
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
     Cast(float_not[0], src[calc_size], RoundMode::CAST_RINT, max_repeat_calc_size);
@@ -111,7 +109,7 @@ inline __aicore__ void LogicalNot(const LocalTensor<T> &dst, const LocalTensor<T
 
   // Calc when size > max_repeat
   int max_repeat = half_not.GetSize() / (ONE_REPEAT_BYTE_SIZE / sizeof(half));
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const int max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(half);
   auto round_mode =
       std::is_same_v<T, int16_t> || std::is_same_v<T, int32_t> ? RoundMode::CAST_RINT : RoundMode::CAST_NONE;

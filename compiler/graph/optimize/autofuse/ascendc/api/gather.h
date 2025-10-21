@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_GATHER_H__
 #define __ASCENDC_API_GATHER_H__
 
-#include "kernel_operator.h"
-
 template <typename T1, typename T2>
 inline __aicore__ void GatherUbNotFullLoad(const LocalTensor<T1> &dst, const GlobalTensor<T1> &src0,
                                            const GlobalTensor<T2> &src1, uint32_t vectorized_axis_size,

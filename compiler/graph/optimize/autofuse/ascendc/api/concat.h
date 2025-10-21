@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_CONCAT_H__
 #define __ASCENDC_API_CONCAT_H__
 
-#include "kernel_operator.h"
-
 template <typename T, int dim_size>
 struct ConcatParams {
   uint32_t shape[dim_size];

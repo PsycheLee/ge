@@ -11,8 +11,6 @@
 #ifndef __ASCENDC_API_FLOOR_DIV_H__
 #define __ASCENDC_API_FLOOR_DIV_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void FloorDivExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
                                       const AscendC::LocalTensor<T> &src2, const uint32_t size,
@@ -24,7 +22,7 @@ inline __aicore__ void FloorDivExtend(const AscendC::LocalTensor<T> &dst, const 
 
   uint32_t max_buf_size = buf_size / sizeof(T);
   uint32_t max_buf_rpt_num = max_buf_size / ONE_RPT_SIZE;
-  uint32_t max_do_rpt_num = MAX_REPEAT_NUM > max_buf_rpt_num ? max_buf_rpt_num : MAX_REPEAT_NUM;
+  uint32_t max_do_rpt_num = MAX_REPEAT_TIME > max_buf_rpt_num ? max_buf_rpt_num : MAX_REPEAT_TIME;
   uint32_t max_do_size = max_do_rpt_num * ONE_RPT_SIZE;
 
   uint32_t do_size = 0;                              // will calculate number size

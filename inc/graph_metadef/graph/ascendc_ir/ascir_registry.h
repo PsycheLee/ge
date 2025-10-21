@@ -170,6 +170,11 @@ class AscIrCodegen {
     (void)node;
     return false;
   }
+
+  // 返回需要包含的头文件
+  virtual std::vector<std::string> IncludeApiHeaderFiles() const {
+    return {"kernel_operator.h"};
+  }
 };
 
 class AscIrAtt {

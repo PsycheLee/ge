@@ -10,9 +10,9 @@
 #ifndef __ASCENDC_API_UTILS_H__
 #define __ASCENDC_API_UTILS_H__
 
-#include "kernel_operator.h"
-
 namespace {
+
+constexpr uint32_t MAX_REPEAT_TIME = 255;
 
 constexpr inline __aicore__ unsigned int Ceiling(float num) {
   int ceil_num = static_cast<int>(num);
@@ -151,7 +151,7 @@ constexpr inline __aicore__ uint32_t RptNum(uint32_t size) {
 
 template <typename DataType>
 constexpr inline __aicore__ uint32_t MaxRptSize() {
-  return MAX_REPEAT_NUM * RptSize<DataType>();
+  return MAX_REPEAT_TIME * RptSize<DataType>();
 }
 
 template <typename DataType>

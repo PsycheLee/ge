@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_FLOOR_DIV_H
 #define __ASCENDC_API_REGBASE_FLOOR_DIV_H
 
-#include "kernel_operator.h"
-
 template <typename T>
 __aicore__ inline void FloorDivImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf__ T* src2, uint32_t count, uint16_t repeat_time)
 {

@@ -506,8 +506,9 @@ class Kernel {
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel);
   Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result,
                   const ascir::ImplGraph &graph);
-
-  static std::string IncludeAndDefines(const std::string &kernel_task_type, bool use_tensor_desc = false);
+  static std::string GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &fused_schedule_result);
+  static std::string IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       const std::string &kernel_task_type, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;

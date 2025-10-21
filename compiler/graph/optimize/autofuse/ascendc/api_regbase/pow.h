@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_POW_H__
 #define __ASCENDC_API_POW_H__
 
-#include "kernel_operator.h"
-
 static constexpr AscendC::PowerConfig config = {PowerAlgo::DOUBLE_FLOAT_TECH};
 
 template <typename T>

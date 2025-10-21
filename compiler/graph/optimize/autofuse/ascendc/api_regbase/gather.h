@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_GATHER_H__
 #define __ASCENDC_API_REGBASE_GATHER_H__
 
-#include "kernel_operator.h"
-
 template <typename T1, typename T2>
 __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void GatherSimt(__local_mem__ T1 *dst, __gm__ T1 *src0, __gm__ T2 *src1,
                                                                 uint32_t param_last_axis_size,

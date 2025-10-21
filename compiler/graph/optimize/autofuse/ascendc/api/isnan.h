@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_ISNAN_H__
 #define __ASCENDC_API_ISNAN_H__
 
-#include "kernel_operator.h"
-
 constexpr int16_t HALF_NEG_INF_NUM = -0x7c00;
 constexpr int32_t FLOAT_NEG_INF_NUM = -0x7f800000;
 constexpr int16_t HALF_SIGN_MASK = 0x7fff;
@@ -100,7 +98,7 @@ inline __aicore__ void IsnanExtend(const AscendC::LocalTensor<uint8_t> &dst, con
 
   // Calc when size > max_repeat
   int max_repeat = calc_buf.GetSize() / one_repeat_calc_size;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   max_repeat = max_repeat == 0 ? 1 : max_repeat;
   const int max_repeat_calc_size = max_repeat * one_repeat_calc_size;
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {

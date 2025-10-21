@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_BITWISE_AND_H__
 #define __ASCENDC_API_BITWISE_AND_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void BitwiseAndExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_0,
                                         const AscendC::LocalTensor<T> &src_1, const uint32_t size,
