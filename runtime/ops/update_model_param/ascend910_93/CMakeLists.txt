@@ -5,10 +5,10 @@ set_source_files_properties(
     update_model_param.h PROPERTIES LANGUAGE CXX
 )
  
-set(tiling_script ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/impl/adv_api/cmake/scripts/gen_kernel_tiling_data_def.py)
+set(tiling_script ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/cmake/scripts/gen_kernel_tiling_data_def.py)
 set(TILING_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR})
 set(tiling_gen_file ${TILING_GEN_DIR}/kernel_tiling/kernel_tiling.h)
-set(tiling_data_def_path ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/include/adv_api)
+set(tiling_data_def_path ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/lib)
  
 add_custom_command(OUTPUT ${tiling_gen_file}
     COMMAND python3 ${tiling_script} ${tiling_data_def_path} ${tiling_gen_file}
@@ -22,7 +22,6 @@ add_custom_target(runtime_update_model_param_ascend910_93
         -mllvm -cce-aicore-record-overflow=false -mllvm -cce-aicore-addr-transform
         -mllvm -cce-aicore-dcci-insert-for-scalar=false -std=c++17
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/include/
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl
