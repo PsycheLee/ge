@@ -48,7 +48,14 @@ REG_OP(ConcatV2D)
 .REQUIRED_ATTR(concat_dim, Int)
 .ATTR(N, Int, 1)
 .OP_END_FACTORY_REG(ConcatV2D)
- 
+
+REG_OP(ConcatD)
+.DYNAMIC_INPUT(x, TensorType({DT_FLOAT,DT_FLOAT16,DT_INT8,DT_INT16,DT_INT32,DT_INT64,DT_UINT8,DT_UINT16,DT_UINT32,DT_UINT64}))
+.OUTPUT(y, TensorType({DT_FLOAT,DT_FLOAT16,DT_INT8,DT_INT16,DT_INT32,DT_INT64,DT_UINT8,DT_UINT16,DT_UINT32,DT_UINT64}))
+.REQUIRED_ATTR(concat_dim, Int)
+.ATTR(N, Int, 1)
+.OP_END_FACTORY_REG(ConcatD)
+
  TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess) {
    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test1");
    OpDescPtr op_desc_switch1 = std::make_shared<OpDesc>("switch1", "switch");
