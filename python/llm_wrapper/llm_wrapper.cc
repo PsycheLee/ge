@@ -20,6 +20,7 @@
 #include "runtime/rt_error_codes.h"
 #include "runtime/rt.h"
 #include "ge/ge_api.h"
+#include "graph/types.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "llm_datadist_wrapper.h"
 #include "llm_tensor.h"
@@ -101,11 +102,29 @@ void BuildDataDistFuncs(py::module &m) {
   (void) m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
   (void) m.def("transfer_cache", &LLMDataDistWrapper::TransferCache, py::call_guard<py::gil_scoped_release>());
 }
+
+void BuildDataType(py::module &m) {
+  m.attr("DT_FLOAT") = py::int_(static_cast<int32_t>(ge::DataType::DT_FLOAT));
+  m.attr("DT_FLOAT16") = py::int_(static_cast<int32_t>(ge::DataType::DT_FLOAT16));
+  m.attr("DT_BF16") = py::int_(static_cast<int32_t>(ge::DataType::DT_BF16));
+  m.attr("DT_INT8") = py::int_(static_cast<int32_t>(ge::DataType::DT_INT8));
+  m.attr("DT_INT16") = py::int_(static_cast<int32_t>(ge::DataType::DT_INT16));
+  m.attr("DT_UINT16") = py::int_(static_cast<int32_t>(ge::DataType::DT_UINT16));
+  m.attr("DT_UINT8") = py::int_(static_cast<int32_t>(ge::DataType::DT_UINT8));
+  m.attr("DT_INT32") = py::int_(static_cast<int32_t>(ge::DataType::DT_INT32));
+  m.attr("DT_INT64") = py::int_(static_cast<int32_t>(ge::DataType::DT_INT64));
+  m.attr("DT_UINT32") = py::int_(static_cast<int32_t>(ge::DataType::DT_UINT32));
+  m.attr("DT_UINT64") = py::int_(static_cast<int32_t>(ge::DataType::DT_UINT64));
+  m.attr("DT_BOOL") = py::int_(static_cast<int32_t>(ge::DataType::DT_BOOL));
+  m.attr("DT_DOUBLE") = py::int_(static_cast<int32_t>(ge::DataType::DT_DOUBLE));
+  m.attr("DT_STRING") = py::int_(static_cast<int32_t>(ge::DataType::DT_STRING));
+}
 }  // namespace
 
 PYBIND11_MODULE(llm_wrapper, m) {
   BindStatusCodes(m);
   BuildDataDistFuncs(m);
   BindTensorFuncs(m);
+  BuildDataType(m);
 }
 }  // namespace llm

@@ -54,16 +54,11 @@ graphengine:
       - runtime/v2
       - third_party/inc/qos/
       - python/llm_datadist/llm_datadist
-      - python/metadef_wrapper
       - parser/parser/
     unrelease:
       - runtime/llm_datadist/v1/llm_error_codes.cc
-      - runtime/llm_datadist/v2/llm_error_codes.cc
       - python/llm_wrapper/CMakeLists.txt
       - python/llm_wrapper/llm_wrapper.cc
-      - python/llm_wrapper/llm_wrapper_v2.cc
-      - python/metadef_wrapper/CMakeLists.txt
-      - python/metadef_wrapper/metadef_wrapper.cc
       - python/ge/ge_api_c_wrapper
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
