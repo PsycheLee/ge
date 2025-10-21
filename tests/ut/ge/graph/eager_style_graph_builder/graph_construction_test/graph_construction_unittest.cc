@@ -11,7 +11,7 @@
 #include <memory>
 #include <string>
 
-#include "es_ut_test_ops.h"
+#include "es_all_ops.h"
 #include "es_c_graph_builder.h"
 #include "utils/graph_utils_ex.h"
 #include "common/summary_checker.h"
