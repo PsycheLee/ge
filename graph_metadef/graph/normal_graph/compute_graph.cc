@@ -42,7 +42,7 @@ TopoSortingMode GetTopoSortingStrategy() {
     const int32_t base = 10;
     auto topo_sorting_mode = static_cast<TopoSortingMode>(std::strtol(topo_sorting_mode_str.c_str(), nullptr, base));
     if ((topo_sorting_mode >= TopoSortingMode::kBFS) && (topo_sorting_mode < TopoSortingMode::kInvalid)) {
-      GELOGI("topo_sorting_mode: %s", GetTopoSortingModeStr(topo_sorting_mode));
+      GELOGD("topo_sorting_mode: %s", GetTopoSortingModeStr(topo_sorting_mode));
       return topo_sorting_mode;
     } else {
       GELOGW("OPTION_TOPOSORTING_MODE = %s is invalid", topo_sorting_mode_str.c_str());
@@ -50,11 +50,11 @@ TopoSortingMode GetTopoSortingStrategy() {
   }
 
   if (ge::GetContext().GetTrainGraphFlag()) {
-    GELOGI("train flag is 1, use BFS.");
+    GELOGD("train flag is 1, use BFS.");
     return TopoSortingMode::kBFS;
   }
 
-  GELOGI("train flag is 0, use DFS.");
+  GELOGD("train flag is 0, use DFS.");
   return TopoSortingMode::kDFS;
 }
 
