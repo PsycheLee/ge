@@ -544,7 +544,7 @@ Status ConcatTileFusionPass::GetConcatOriginInputInfo(
         FE_LOGE("Concat peer out node is null");
         continue;
       }
-      if (peer_out_node->GetType() == "Constant" || peer_out_node->GetType() == "Const") {
+      if (peer_out_node == concat_dim_input_node_) {
         continue;
       }
       int32_t indx = data_in_anchor->GetIdx();
@@ -676,7 +676,37 @@ bool ConcatTileFusionPass:: GetConcatDim(const ge::NodePtr &concat_node, const i
   return true;
 }
 
+// for concat node, concat_dim is first const node
 bool ConcatTileFusionPass::GetConcatConstantNode(const ge::NodePtr &concat_node, int32_t &indx) {
+  FE_LOGD("Starting to get constant node.");
+  auto in_anchor = concat_node->GetInDataAnchor(0);
+  FE_CHECK(in_anchor == nullptr, FE_LOGW("Concat node first input anchor is None."), return false);
+  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  if (peer_out_anchor != nullptr && peer_out_anchor->GetOwnerNode() != nullptr &&
+     (peer_out_anchor->GetOwnerNode()->GetType() == "Constant" ||
+      peer_out_anchor->GetOwnerNode()->GetType() == "Const")) {
+    concat_dim_input_node_ = peer_out_anchor->GetOwnerNode();
+  }
+
+  for (auto data_in_anchor : concat_node->GetAllInDataAnchors()) {
+    FE_CHECK(data_in_anchor == nullptr, FE_LOGW("Concat node input exists null anchor."), return false);
+    auto peer_out_anchor = data_in_anchor->GetPeerOutAnchor();
+    if (peer_out_anchor != nullptr && peer_out_anchor->GetOwnerNode() != nullptr &&
+        (peer_out_anchor->GetOwnerNode()->GetType() == "Constant" ||
+         peer_out_anchor->GetOwnerNode()->GetType() == "Const")) {
+      continue;
+    } else {
+      auto input_tensor = concat_node->GetOpDesc()->MutableInputDesc(data_in_anchor->GetIdx());
+      if (input_tensor != nullptr && input_tensor->GetShape().GetDimNum() != 0) {
+        indx = data_in_anchor->GetIdx();
+      }
+    }
+  }
+  return concat_dim_input_node_ != nullptr;
+}
+
+// for concatv2 node, concat_dim is last const node
+bool ConcatTileFusionPass::GetConcatV2ConstantNode(const ge::NodePtr &concat_node, int32_t &indx) {
   FE_LOGD("Starting to get constant node.");
   for (auto data_in_anchor : concat_node->GetAllInDataAnchors()) {
     FE_CHECK(data_in_anchor == nullptr, FE_LOGW("Concat node input exists null anchor."), return false);
@@ -707,7 +737,11 @@ Status ConcatTileFusionPass::ParseConcatNode(const ge::NodePtr &concat_node) {
   if (concat_node->GetType() == CONCAT || concat_node->GetType() == CONCATV2) {
     int32_t indx = 0;
     FE_LOGD("Node[%s, %s] without concat_dim attr.", concat_node->GetNamePtr(), concat_node->GetTypePtr());
-    FE_CHECK(!GetConcatConstantNode(concat_node, indx), FE_LOGW("Can't find const node"), return NOT_CHANGED);
+    if (concat_node->GetType() == CONCAT) {
+      FE_CHECK(!GetConcatConstantNode(concat_node, indx), FE_LOGW("Can't find const node"), return NOT_CHANGED);
+    } else {
+      FE_CHECK(!GetConcatV2ConstantNode(concat_node, indx), FE_LOGW("Can't find const node"), return NOT_CHANGED);
+    }
     FE_CHECK(CheckControlEdge(concat_dim_input_node_),
             FE_LOGW("Concat node's concat_dim with conctrl edges, Couldn't be supported."), return NOT_CHANGED);
     if (!GetConcatDim(concat_node, indx)) {
