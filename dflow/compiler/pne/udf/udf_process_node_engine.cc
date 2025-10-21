@@ -29,13 +29,12 @@ Status UdfProcessNodeEngine::Finalize() {
   return SUCCESS;
 }
 
-Status UdfProcessNodeEngine::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) {
+Status UdfProcessNodeEngine::BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
+                                        const std::map<std::string, std::string> &options,
+                                        const std::vector<GeTensor> &inputs, PneModelPtr &model) {
+  (void)graph_id;
+  (void)options;
   (void)inputs;
-  (void)compute_graph;
-  return SUCCESS;
-}
-
-Status UdfProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) {
   UdfModelPtr udf_model = MakeShared<UdfModel>(compute_graph);
   GE_CHECK_NOTNULL(udf_model);
   GE_CHK_STATUS_RET(UdfModelBuilder::GetInstance().Build(*udf_model), "Failed to build udf model.");

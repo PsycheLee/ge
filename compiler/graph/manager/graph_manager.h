@@ -34,7 +34,6 @@
 #include "common/model/executor.h"
 #include "graph/resource_context_mgr.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
-#include "dflow/compiler/model/flow_model_builder.h"
 #include "ge/ge_allocator.h"
 #include "exe_graph/runtime/tensor.h"
 
@@ -503,7 +502,6 @@ class GraphManager {
   std::set<GraphId> to_be_deleted_graphs_;
   std::map<GraphId, uint32_t> graph_count_;
   std::mutex graph_count_mutex_;
-  FlowModelBuilder flow_model_builder_;
   uint8_t logLevel_ = DLOG_DEBUG;
 };
 }  // namespace ge

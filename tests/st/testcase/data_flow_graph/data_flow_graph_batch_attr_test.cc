@@ -189,10 +189,10 @@ TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_Run_Success) {
 
   EXPECT_EQ(graph->GetDirectNode().size(), 3);
   std::map<AscendString, AscendString> options = {{"ge.runFlag", "0"}};
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   Session session(options);
   session.AddGraph(1, flow_graph.ToGeGraph());
   std::vector<InputTensorInfo> inputs;
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNode().size(), 6);

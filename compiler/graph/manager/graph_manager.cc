@@ -121,7 +121,6 @@
 #include "framework/executor/ge_executor.h"
 #include "graph/utils/math_util.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/build/model_cache.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
@@ -401,12 +400,6 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
     return ret;
   }
 
-  ret = flow_model_builder_.InitProcessNodeEngines(options, this);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Initialize][ProcessNodeEngines] failed.");
-    return ret;
-  }
-
   executor_ = executor;
   init_flag_ = true;
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
@@ -483,8 +476,6 @@ Status GraphManager::Finalize() {
   graph_map_.clear();
   graph_ids_.clear();
   graph_count_.clear();
-
-  flow_model_builder_.Finalize();
 
   // graph context
   if (graph_context_ != nullptr) {
@@ -1186,31 +1177,24 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
     GELOGE(ret, "[Set][OptInfo] Set optional information failed.");
     return ret;
   }
-  if (ExecutionRuntime::IsHeterogeneous()) {
-    GE_TRACE_START(BuildModel);
-    GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
-                      "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
-    GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "FlowModelBuild");
-  } else {
-    GE_TRACE_START(BuildModel);
-    GeRootModelPtr ge_root_model = nullptr;
-    GE_CHECK_NOTNULL(graph_node->GetGraph());
-    ComputeGraphPtr root_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
-    GE_CHECK_NOTNULL(root_graph);
-    graph_node->SetComputeGraph(root_graph);
-    GE_CHK_STATUS_RET(BuildModel(graph_node, inputs, root_graph, ge_root_model),
-                      "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
-    flow_model = MakeShared<FlowModel>(root_graph);
-    GE_CHECK_NOTNULL(flow_model);
-    flow_model->SetModelName(root_graph->GetName());
-    flow_model->SetRootGraph(root_graph);
-    graph_node->SetFlowModel(flow_model);
-    if (ge_root_model != nullptr) {
-      GE_CHK_STATUS_RET(flow_model->AddSubModel(FlowModelHelper::ToPneModel(ge_root_model)),
-                        "[Add][Submodel] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
-    }
-    GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "ModelBuild");
+  GE_TRACE_START(BuildModel);
+  GeRootModelPtr ge_root_model = nullptr;
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  ComputeGraphPtr root_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+  GE_CHECK_NOTNULL(root_graph);
+  graph_node->SetComputeGraph(root_graph);
+  GE_CHK_STATUS_RET(BuildModel(graph_node, inputs, root_graph, ge_root_model),
+                    "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+  flow_model = MakeShared<FlowModel>(root_graph);
+  GE_CHECK_NOTNULL(flow_model);
+  flow_model->SetModelName(root_graph->GetName());
+  flow_model->SetRootGraph(root_graph);
+  graph_node->SetFlowModel(flow_model);
+  if (ge_root_model != nullptr) {
+    GE_CHK_STATUS_RET(flow_model->AddSubModel(FlowModelHelper::ToPneModel(ge_root_model)),
+                      "[Add][Submodel] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
   }
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "ModelBuild");
 
   GEEVENT("[GEPERFTRACE] GE PreRun End");
   return SUCCESS;

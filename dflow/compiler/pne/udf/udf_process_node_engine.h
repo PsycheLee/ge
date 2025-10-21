@@ -24,12 +24,11 @@ class UdfProcessNodeEngine : public ProcessNodeEngine {
 
   Status Finalize() override;
 
-  Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) override;
+  Status BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
+                    const std::map<std::string, std::string> &options, const std::vector<GeTensor> &inputs,
+                    PneModelPtr &model) override;
 
-  Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) override;
-
-  const std::string &GetEngineName(const ge::NodePtr &node_ptr = nullptr) const override {
-    (void)node_ptr;
+  const std::string &GetEngineName() const override {
     return engine_id_;
   }
 

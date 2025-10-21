@@ -23,16 +23,22 @@ DflowGraphManager::~DflowGraphManager() {
   // set thread local omg_context to default value, to avoid other use invalid memory
   SetLocalOmgContext(domi::GetContext());
 }
-
+// delete after pkg sync
 Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &options,
                                      GraphManager *graph_manager) {
+  (void)options;
+  (void)graph_manager;
+  return SUCCESS;
+}
+Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &options,
+                                     const std::shared_ptr<ProcessNodeEngineImpl> &pneImpl) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (is_initialized_) {
     GELOGW("[DflowGraphManager] Already initialized.");
     return SUCCESS;
   }
   options_ = options;
-  GE_CHK_STATUS_RET(flow_model_builder_.InitProcessNodeEngines(options, graph_manager),
+  GE_CHK_STATUS_RET(flow_model_builder_.InitProcessNodeEngines(options, pneImpl),
                     "Flow model builder init process node engines failed.");
   is_initialized_ = true;
   GELOGI("[DflowGraphManager] Initialize success.");

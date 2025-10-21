@@ -12,7 +12,7 @@
 #include <map>
 #include <memory>
 #include <vector>
-#include "dflow/compiler/model/flow_model_builder.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/executor/flow_model_manager.h"
 #include "graph/ge_global_options.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -40,6 +40,37 @@ std::vector<Tensor> ToTensors(const std::vector<GeTensor> &ge_tensors) {
   }
   return tensors;
 }
+
+class DefaultNpuProcessNodeEngineImpl : public ProcessNodeEngineImpl {
+ public:
+  explicit DefaultNpuProcessNodeEngineImpl(GraphManager *graph_manager) : graph_manager_(graph_manager) {};
+  ~DefaultNpuProcessNodeEngineImpl() override = default;
+
+  Status BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
+                    const std::map<std::string, std::string> &options, const std::vector<GeTensor> &inputs,
+                    PneModelPtr &model) override {
+    GELOGD("Build graph begin, graph_id=%u, graph_name=%s.", graph_id, compute_graph->GetName().c_str());
+    GE_CHECK_NOTNULL(graph_manager_);
+    auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+    const OmgContext omg_context{};
+    GE_CHK_STATUS_RET(graph_manager_->AddGraph(graph_id, graph, options, omg_context),
+                      "Failed to add graph, graph_id=%u, graph_name=%s.", graph_id, compute_graph->GetName().c_str());
+    ScopeGuard guard([this, graph_id]() { return graph_manager_->RemoveGraph(graph_id); });
+    GE_CHK_STATUS_RET(graph_manager_->OptimizeGraph(inputs, compute_graph),
+                      "Optimize graph failed, graph_id=%u, graph_name=%s.", graph_id, compute_graph->GetName().c_str());
+    GeRootModelPtr ge_root_model = nullptr;
+    GE_CHK_STATUS_RET(graph_manager_->BuildGraph(compute_graph, ge_root_model), "Failed to build graph");
+    // BUILD_MODE_TUNING return null is not error
+    if (ge_root_model != nullptr) {
+      model = FlowModelHelper::ToPneModel(ge_root_model);
+    }
+    GELOGD("Build graph end, graph_id=%u, graph_name=%s.", graph_id, compute_graph->GetName().c_str());
+    return SUCCESS;
+  }
+
+ private:
+  GraphManager *graph_manager_;
+};
 }
 DFlowSessionImpl::DFlowSessionImpl(uint64_t session_id, const std::map<std::string, std::string> &options)
     : is_initialized_(false), session_id_(session_id), options_(options) {}
@@ -48,7 +79,6 @@ DFlowSessionImpl::~DFlowSessionImpl() {
   (void)Finalize();
 }
 
-static std::mutex run_mutex_;  // BuildGraph and RunGraph use
 Status DFlowSessionImpl::Initialize(GraphManager *graph_manager) {
   if (is_initialized_) {
     GELOGI("[DFlowSessionImpl:%lu] session already initialize.", session_id_);
@@ -56,7 +86,9 @@ Status DFlowSessionImpl::Initialize(GraphManager *graph_manager) {
   }
   // todo pure inner session construct
   GE_CHK_STATUS_RET(InitializeExecutionRuntime(options_), "Failed to init execution runtime");
-  GE_CHK_STATUS_RET(dflow_graph_manager_.Initialize(options_, graph_manager), "Failed to init graph manager");
+  auto pneImpl = MakeShared<DefaultNpuProcessNodeEngineImpl>(graph_manager);
+  GE_CHECK_NOTNULL(pneImpl);
+  GE_CHK_STATUS_RET(dflow_graph_manager_.Initialize(options_, pneImpl), "Failed to init dflow graph manager");
   is_initialized_ = true;
   return SUCCESS;
 }
@@ -145,7 +177,6 @@ Status DFlowSessionImpl::RemoveGraph(uint32_t graph_id) {
 }
 
 FlowModelPtr DFlowSessionImpl::CompileAndLoadGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs) {
-  (void)inputs;
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   auto flow_model = dflow_graph_manager_.GetFlowModel(graph_id);
   if (flow_model == nullptr) {

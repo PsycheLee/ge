@@ -14,13 +14,12 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "framework/common/debug/ge_log.h"
-#include "npu_process_node_engine_impl.h"
 #include "graph/partition/base_partitioner.h"
 
 namespace ge {
 Status NPUProcessNodeEngine::Initialize(const std::map<std::string, std::string> &options) {
-  (void) options;
-  engine_id_ = GetEngineName(nullptr);
+  (void)options;
+  engine_id_ = GetEngineName();
   return SUCCESS;
 }
 
@@ -28,27 +27,13 @@ Status NPUProcessNodeEngine::Finalize() {
   return SUCCESS;
 }
 
-Status NPUProcessNodeEngine::AddGraph(const ComputeGraphPtr &compute_graph,
-                                      const map<std::string, std::string> &options) {
-  GE_CHECK_NOTNULL(engine_impl_);
-  return engine_impl_->AddGraph(compute_graph, options);
-}
+Status NPUProcessNodeEngine::BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
+                                        const std::map<std::string, std::string> &options,
+                                        const std::vector<GeTensor> &inputs, PneModelPtr &model) {
+  GE_CHECK_NOTNULL(impl_);
+  GE_CHK_STATUS_RET(impl_->BuildGraph(graph_id, compute_graph, options, inputs, model),
+                    "Failed to build graph, graph_id=%u, graph_name=%s", compute_graph->GetName().c_str());
 
-Status NPUProcessNodeEngine::RemoveGraph(const uint32_t graph_id) {
-  GE_CHECK_NOTNULL(engine_impl_);
-  return engine_impl_->RemoveGraph(graph_id);
-}
-
-Status NPUProcessNodeEngine::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) {
-  GE_CHECK_NOTNULL(engine_impl_);
-  return engine_impl_->OptimizeGraph(inputs, compute_graph);
-}
-
-Status NPUProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) {
-  GE_CHECK_NOTNULL(engine_impl_);
-  GE_CHK_STATUS_RET(engine_impl_->BuildGraph(compute_graph, model),
-                    "Failed to build graph, graph = %s",
-                    compute_graph->GetName().c_str());
   if (model != nullptr) {
     std::string logic_dev_id;
     if (AttrUtils::GetStr(compute_graph, ATTR_NAME_LOGIC_DEV_ID, logic_dev_id)) {
@@ -58,22 +43,20 @@ Status NPUProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModel
     std::string redundant_logic_dev_id;
     if (AttrUtils::GetStr(compute_graph, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID, redundant_logic_dev_id)) {
       GE_CHK_STATUS_RET(model->SetRedundantLogicDeviceId(redundant_logic_dev_id),
-        "Failed to set redundant logic device id");
+                        "Failed to set redundant logic device id");
       GELOGD("submodel = %s, redundant logic device id = %s", model->GetModelName().c_str(),
-        redundant_logic_dev_id.c_str());
+             redundant_logic_dev_id.c_str());
     }
   }
   return SUCCESS;
 }
 
-const std::string &NPUProcessNodeEngine::GetEngineName(const NodePtr &node_ptr) const {
-  (void) node_ptr;
+const std::string &NPUProcessNodeEngine::GetEngineName() const {
   return PNE_ID_NPU;
 }
 
 void NPUProcessNodeEngine::SetImpl(ProcessNodeEngineImplPtr impl) {
   impl_ = impl;
-  engine_impl_ = dynamic_cast<NpuProcessNodeEngineImpl *>(impl_.get());
 }
 
 REGISTER_PROCESS_NODE_ENGINE(PNE_ID_NPU, NPUProcessNodeEngine);
