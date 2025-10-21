@@ -30,6 +30,8 @@ Status CheckSequenceOfOptions(const ComputeGraphPtr &graph, std::vector<NodePtr>
                               std::vector<NodePtr> &getnext_sink_nodes,
                               bool &need_multi_batch);
 
+Status UpdateNameOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes);
+
 Status UpdateNameOfInputShape(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes,
                               const std::vector<NodePtr> &getnext_nosink_nodes,
                               const std::vector<NodePtr> &getnext_sink_nodes);

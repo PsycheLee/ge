@@ -26,6 +26,7 @@
 
 namespace ge {
 using ge::dflow::FlowGraph;
+
 /**
 @brief DflowGraphManager - Dflow-specific graph manager
 Acts as the interface layer between dflow_session_impl and the underlying graph_manager
@@ -101,8 +102,6 @@ class DflowGraphManager {
   std::map<uint32_t, FlowModelPtr> flow_model_map_;
   std::map<uint32_t, Graph> flow_graph_map_;
   std::map<uint32_t, OmgContext> omg_contexts_;
-  GraphPrepare preparer_;
-  GraphManager *graph_manager_ = nullptr;
   FlowModelBuilder flow_model_builder_;
 };
 

@@ -222,16 +222,6 @@ Status CheckSequenceOfGetnext(const ComputeGraphPtr &graph, const std::vector<No
   return SUCCESS;
 }
 
-Status UpdateNameOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
-  GELOGD("Update first value of input shape by data nodes.");
-  GE_ASSERT_SUCCESS(CheckNodeSize(graph, data_nodes));
-  for (size_t i = 0; i < data_nodes.size(); ++i) {
-    GELOGD("The %zu data name is %s.", i, data_nodes.at(i)->GetOpDesc()->GetName().c_str());
-    GetLocalOmgContext().user_input_dims.at(i).first = data_nodes.at(i)->GetOpDesc()->GetName();
-  }
-  return SUCCESS;
-}
-
 Status UpdateNameOfGetnext(const ComputeGraphPtr &graph, const std::vector<NodePtr> &getnext_sink_nodes) {
   GELOGD("Update first value of input shape by getnext sink nodes.");
   if (getnext_sink_nodes.size() != kNumOfGetnextNode) {
@@ -379,6 +369,16 @@ void SortDataNodesByName(std::vector<NodePtr> &data_nodes) {
                   return (node1->GetName() < node2->GetName());
                   };
   (void)std::sort(data_nodes.begin(), data_nodes.end(), cmp_func);
+}
+
+Status UpdateNameOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
+  GELOGD("Update first value of input shape by data nodes.");
+  GE_ASSERT_SUCCESS(CheckNodeSize(graph, data_nodes));
+  for (size_t i = 0; i < data_nodes.size(); ++i) {
+    GELOGD("The %zu data name is %s.", i, data_nodes.at(i)->GetOpDesc()->GetName().c_str());
+    GetLocalOmgContext().user_input_dims.at(i).first = data_nodes.at(i)->GetOpDesc()->GetName();
+  }
+  return SUCCESS;
 }
 
 // need to distinguish online and offline, offline no need to update the name of input_shape

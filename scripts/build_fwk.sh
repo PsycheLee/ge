@@ -321,10 +321,9 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_jit_execution ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_eager_style_builder ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/graph/ut_graph ${OUTPUT_PATH}
+
       echo "Begin to run tests with leaks check"
       export ASAN_OPTIONS=detect_container_overflow=0
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_graph --gtest_output=xml:${report_dir}/ut/ut_graph.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libgraph --gtest_output=xml:${report_dir}/ut/ut_libgraph.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_label_maker_utest --gtest_output=xml:${report_dir}/ut/ut_libge_label_maker_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/ut/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
@@ -346,7 +345,6 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/ascendc_ir/ut_ascendc_ir ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/exe_graph/ut_exe_graph ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/expression/ut_expression ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
@@ -394,7 +392,9 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
       echo "---------------- Parser UT Run Start ----------------"
       cp ${BUILD_PATH}/tests/parser/ut/parser/ut_parser ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/graph/ut_graph ${OUTPUT_PATH}
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_parser --gtest_output=xml:${report_dir}/ut/ut_parser.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_graph --gtest_output=xml:${report_dir}/ut/ut_graph.xml" && ${RUN_TEST_CASE} &&
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"

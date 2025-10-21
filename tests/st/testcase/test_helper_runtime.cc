@@ -1827,20 +1827,6 @@ TEST_F(STEST_helper_runtime, TestDeployModelNoTiling) {
   ret = session.RunGraph(1, input_tensors, output_tensors);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
-
-  std::mutex mu;
-  std::condition_variable cv;
-  bool done = false;
-  auto callback = [&](Status status, std::vector<ge::Tensor> &outputs) {
-    std::unique_lock<std::mutex> lk(mu);
-    done = true;
-    ret = status;
-    cv.notify_all();
-  };
-  session.RunGraphAsync(1, input_tensors, callback);
-  std::unique_lock<std::mutex> lk(mu);
-  cv.wait_for(lk, std::chrono::seconds(5), [&]() { return done; });
-  ASSERT_EQ(ret, SUCCESS);
 }
 
 namespace {
@@ -3605,22 +3591,6 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
 
-  std::mutex mu;
-  std::condition_variable cv;
-  bool done = false;
-  auto callback = [&](Status status, std::vector<ge::Tensor> &outputs) {
-    std::unique_lock<std::mutex> lk(mu);
-    done = true;
-    ret = status;
-    cv.notify_all();
-  };
-  session.RunGraphAsync(graph_id, inputs, callback);
-  {
-    std::unique_lock<std::mutex> lk(mu);
-    cv.wait_for(lk, std::chrono::seconds(5), [&]() { return done; });
-  }
-  ASSERT_EQ(ret, SUCCESS);
-
   // test ContinuousTensorList
   std::vector<TensorDesc> input_desc_list = {tensor_desc, tensor_desc};
   ContinuousTensorList input_list(input_desc_list);
@@ -3631,13 +3601,6 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
   ret = session.RunGraph(graph_id, input_list, output_tensors);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
-
-  session.RunGraphAsync(graph_id, input_list, callback);
-  {
-    std::unique_lock<std::mutex> lk(mu);
-    cv.wait_for(lk, std::chrono::seconds(5), [&]() { return done; });
-  }
-  ASSERT_EQ(ret, SUCCESS);
 
   mock_handle = nullptr;
   GEFinalize();

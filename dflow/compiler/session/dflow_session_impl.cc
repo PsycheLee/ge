@@ -13,6 +13,7 @@
 #include <memory>
 #include <vector>
 #include "dflow/compiler/model/flow_model_builder.h"
+#include "dflow/executor/flow_model_manager.h"
 #include "graph/ge_global_options.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/ge_local_context.h"
@@ -21,8 +22,31 @@
 #include "exec_runtime/execution_runtime.h"
 
 namespace ge {
+namespace {
+std::vector<GeTensor> ToGeTensors(const std::vector<Tensor> &tensors) {
+  std::vector<GeTensor> ge_tensors;
+  ge_tensors.reserve(tensors.size());
+  for (auto &item : tensors) {
+    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(item));
+  }
+  return ge_tensors;
+}
+
+std::vector<Tensor> ToTensors(const std::vector<GeTensor> &ge_tensors) {
+  std::vector<Tensor> tensors;
+  tensors.reserve(ge_tensors.size());
+  for (auto &item : ge_tensors) {
+    tensors.emplace_back(TensorAdapter::AsTensor(item));
+  }
+  return tensors;
+}
+}
 DFlowSessionImpl::DFlowSessionImpl(uint64_t session_id, const std::map<std::string, std::string> &options)
     : is_initialized_(false), session_id_(session_id), options_(options) {}
+
+DFlowSessionImpl::~DFlowSessionImpl() {
+  (void)Finalize();
+}
 
 static std::mutex run_mutex_;  // BuildGraph and RunGraph use
 Status DFlowSessionImpl::Initialize(GraphManager *graph_manager) {
@@ -43,6 +67,15 @@ Status DFlowSessionImpl::Finalize() {
     GELOGW("[DFlowSessionImpl:%lu] session does not initialize.", session_id_);
     return SUCCESS;
   }
+
+  {
+    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    for (uint32_t model_id : loaded_models_) {
+      (void)FlowModelManager::GetInstance().Unload(model_id);
+    }
+    loaded_models_.clear();
+  }
+
   // todo pure inner session destruct
   dflow_graph_manager_.Finalize();
 
@@ -95,6 +128,12 @@ Status DFlowSessionImpl::AddGraph(uint32_t graph_id, const Graph &graph,
 
 Status DFlowSessionImpl::RemoveGraph(uint32_t graph_id) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
+  uint32_t model_id = INVALID_MODEL_ID;
+  (void)dflow_graph_manager_.GetGraphModelId(graph_id, model_id);
+  if (model_id != INVALID_MODEL_ID) {
+    (void)FlowModelManager::GetInstance().Unload(model_id);
+    loaded_models_.erase(model_id);
+  }
   Status ret = dflow_graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Remove][Graph] failed, DFlowSessionImpl:%lu graph id: %u.", session_id_, graph_id);
@@ -112,30 +151,46 @@ FlowModelPtr DFlowSessionImpl::CompileAndLoadGraph(uint32_t graph_id, const std:
   if (flow_model == nullptr) {
     const auto ret = dflow_graph_manager_.CompileGraph(graph_id, inputs);
     if (ret != SUCCESS) {
-      GELOGE(ret, "Dflow graph manager compile graph failed.");
+      GELOGE(ret, "Dflow graph manager compile graph failed, graph_id=%u.", graph_id);
       return nullptr;
     }
     flow_model = dflow_graph_manager_.GetFlowModel(graph_id);
+    if (flow_model == nullptr) {
+      GELOGE(FAILED, "Dflow graph manager compile graph success, but flow model is null, graph_id=%u.", graph_id);
+      return nullptr;
+    }
   }
+  if (!dflow_graph_manager_.GetOptionsRunGraphFlag()) {
+    GELOGI("RunFlag is false, no need load graph.");
+    return flow_model;
+  }
+  if (flow_model->GetModelId() != INVALID_MODEL_ID) {
+    return flow_model;
+  }
+  GELOGI("Start to load dflow model.");
   uint32_t model_id = INVALID_MODEL_ID;
-  dflow_graph_manager_.GetGraphModelId(graph_id, model_id);
-  if (model_id == INVALID_MODEL_ID) {
-    GELOGI("Start to load dflow model.");
-    // todo load dflow model
-   }
+  Status load_ret = FlowModelManager::GetInstance().LoadFlowModel(model_id, flow_model);
+  if (load_ret != SUCCESS) {
+    GELOGE(load_ret, "Load flow model failed, graph_id=%u.", graph_id);
+    return nullptr;
+  }
+  {
+    std::lock_guard<std::mutex> model_guard(model_mutex_);
+    loaded_models_.emplace(model_id);
+  }
+  GELOGI("Load flow model success, graph_id=%u, model_id=%u.", graph_id, model_id);
   return flow_model;
 }
 
-
 Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, bool is_compatibility_mode) {
+  (void)is_compatibility_mode;
   UpdateThreadContext(graph_id);
-  std::vector<ge::GeTensor> ge_inputs;
-  for (const auto &input : inputs) {
-    ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
-  }
-  if (is_compatibility_mode) {
-    return dflow_graph_manager_.BuildGraph(graph_id, ge_inputs);
-  }
+  std::vector<ge::GeTensor> ge_inputs = ToGeTensors(inputs);
+  return BuildGraph(graph_id, ge_inputs);
+}
+
+Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<ge::GeTensor> &ge_inputs) {
+  UpdateThreadContext(graph_id);
   const auto flow_model = CompileAndLoadGraph(graph_id, ge_inputs);
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Compile][Load] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
@@ -146,14 +201,33 @@ Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<Tensor>
   return SUCCESS;
 }
 
+
+Status DFlowSessionImpl::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
+  UpdateThreadContext(graph_id);
+  std::vector<ge::GeTensor> ge_inputs = ToGeTensors(inputs);
+  const auto flow_model = CompileAndLoadGraph(graph_id, ge_inputs);
+  if (flow_model == nullptr) {
+    GELOGE(FAILED, "[Compile][Load] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "FlowGraphManager BuildGraph failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
+    return FAILED;
+  }
+  if (!dflow_graph_manager_.GetOptionsRunGraphFlag()) {
+    GEEVENT("Skip execute model result of run flag obtained is false.");
+    return SUCCESS;
+  }
+  std::vector<GeTensor> ge_outputs;
+  GE_CHK_STATUS_RET(
+      FlowModelManager::GetInstance().ExecuteFlowModel(flow_model->GetModelId(), ge_inputs, ge_outputs),
+      "execute flow model failed, graph_id=%u, model_id=%u", graph_id, flow_model->GetModelId());
+  outputs = ToTensors(ge_outputs);
+  GELOGI("run graph success, graph_id=%u.", session_id_, graph_id);
+  return SUCCESS;
+}
+
 Status DFlowSessionImpl::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                             const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
   UpdateThreadContext(graph_id);
-  std::vector<GeTensor> ge_inputs;
-  ge_inputs.reserve(inputs.size());
-  for (auto &item : inputs) {
-    ge_inputs.emplace_back(TensorAdapter::AsGeTensor(item));
-  }
+  std::vector<GeTensor> ge_inputs = ToGeTensors(inputs);
   const auto flow_model = CompileAndLoadGraph(graph_id, ge_inputs);
   GE_CHK_BOOL_RET_STATUS(flow_model != nullptr, FAILED,
                          "[Build][Graph] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
@@ -161,12 +235,17 @@ Status DFlowSessionImpl::FeedDataFlowGraph(uint32_t graph_id, const std::vector<
     GEEVENT("Skip loading model result of run flag obtained is false.");
     return SUCCESS;
   }
-  // todo FeedGraph
-  (void)indexes;
-  (void)info;
-  (void)timeout;
-  GELOGI("[DFlowSessionImpl:%lu] Feed data flow graph success, graph_id=%u.", session_id_, graph_id);
-  return SUCCESS;
+  auto model_id = flow_model->GetModelId();
+  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  auto ret = heterogeneous_executor->FeedData(indexes, ge_inputs, info, timeout);
+  if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
+    GELOGE(FAILED, "[Feed][Data]failed, DFlowSession:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
+  } else {
+    GELOGI("[DFlowSessionImpl:%lu] feed data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id,
+           model_id);
+  }
+  return ret;
 }
 
 FlowModelPtr DFlowSessionImpl::GetFlowModel(uint32_t graph_id) const {
@@ -184,20 +263,22 @@ Status DFlowSessionImpl::FeedDataFlowGraph(uint32_t graph_id, const std::vector<
     GEEVENT("Skip loading model result of run flag obtained is false.");
     return SUCCESS;
   }
-  // todo FeedGraph
-  (void)inputs;
-  (void)indexes;
-  (void)timeout;
-  GELOGI("[DFlowSessionImpl:%lu] feed data flow graph success, graph_id=%u.", session_id_, graph_id);
-  return SUCCESS;
+
+  auto model_id = flow_model->GetModelId();
+  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  auto ret = heterogeneous_executor->FeedFlowMsg(indexes, inputs, timeout);
+  GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
+                         ret, "[Feed][FlowMsg]failed, DFlowSession:%lu, graph_id=%u, model_id=%u.",
+                         session_id_, graph_id, model_id);
+
+  GELOGI("[DFlowSession:%lu] feed data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
+  return ret;
 }
 
 Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                              std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
-  (void)indexes;
-  (void)info;
-  (void)outputs;
-  (void)timeout;
+  UpdateThreadContext(graph_id);
   uint32_t model_id = INVALID_MODEL_ID;
   Status ret = dflow_graph_manager_.GetGraphModelId(graph_id, model_id);
   if ((ret != SUCCESS) || (model_id == INVALID_MODEL_ID)) {
@@ -205,15 +286,24 @@ Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector
     REPORT_INNER_ERR_MSG("E19999", "Get model failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
-  // todo FetchDataFlowGraph 具体实现
+  std::vector<GeTensor> ge_outputs;
+  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+
+  ret = heterogeneous_executor->FetchData(indexes, ge_outputs, info, timeout);
+  if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
+    GELOGE(FAILED, "[Fetch][Data]failed, DFlowSession:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
+  } else {
+    outputs = ToTensors(ge_outputs);
+    GELOGI("[DFlowSession:%lu] Fetch data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id,
+           model_id);
+  }
   return ret;
 }
 
 Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                              std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
-  (void)indexes;
-  (void)outputs;
-  (void)timeout;
+                                            std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
+  UpdateThreadContext(graph_id);
   uint32_t model_id = INVALID_MODEL_ID;
   Status ret = dflow_graph_manager_.GetGraphModelId(graph_id, model_id);
   if ((ret != SUCCESS) || (model_id == INVALID_MODEL_ID)) {
@@ -221,16 +311,22 @@ Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector
     REPORT_INNER_ERR_MSG("E19999", "Get model failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
-  // todo FetchDataFlowGraph具体实现
+  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+
+  ret = heterogeneous_executor->FetchFlowMsg(indexes, outputs, timeout);
+  GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
+                         ret, "[Fetch][FlowMsg]failed, DFlowSession:%lu, graph_id=%u, model_id=%u.",
+                         session_id_, graph_id, model_id);
+
+  GELOGI("[DFlowSession:%lu] Fetch data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id,
+         model_id);
   return ret;
 }
 
 Status DFlowSessionImpl::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                                       const DataFlowInfo &info, int32_t timeout) const {
-  (void)raw_data_list;
-  (void)index;
-  (void)info;
-  (void)timeout;
+                                     const DataFlowInfo &info, int32_t timeout) {
+  UpdateThreadContext(graph_id);
   FlowModelPtr flow_model = dflow_graph_manager_.GetFlowModel(graph_id);
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
@@ -239,10 +335,23 @@ Status DFlowSessionImpl::FeedRawData(uint32_t graph_id, const std::vector<RawDat
                        "DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
+  if (!dflow_graph_manager_.GetOptionsRunGraphFlag()) {
+    GELOGI("Skip feed raw data as run flag is false.");
+    return SUCCESS;
+  }
   GE_CHECK_NOTNULL(flow_model, ", DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
-  // todo FeedRawData具体实现
-  GELOGI("[DFlowSessionImpl:%lu] feed raw data flow graph success, graph_id=%u.", session_id_, graph_id);
-  return SUCCESS;
+  const auto model_id = flow_model->GetModelId();
+  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  const auto ret = heterogeneous_executor->FeedRawData(raw_data_list, index, info, timeout);
+  if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
+    GELOGE(FAILED, "[Feed][Data]failed, DFlowSessionImpl:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id,
+           model_id);
+  } else {
+    GELOGI("[DFlowSessionImpl:%lu] feed raw data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id,
+           model_id);
+  }
+  return ret;
 }
 
 Status DFlowSessionImpl::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {

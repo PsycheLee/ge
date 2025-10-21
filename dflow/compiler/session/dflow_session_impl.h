@@ -31,7 +31,7 @@ class DFlowSessionImpl {
    */
   DFlowSessionImpl(uint64_t session_id, const std::map<std::string, std::string> &options);
 
-  ~DFlowSessionImpl() = default;
+  ~DFlowSessionImpl();
 
   Status Initialize(GraphManager *graph_manager = nullptr);
 
@@ -42,6 +42,9 @@ class DFlowSessionImpl {
   Status RemoveGraph(uint32_t graph_id);
 
   Status BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, bool is_compatibility_mode = false);
+  Status BuildGraph(uint32_t graph_id, const std::vector<ge::GeTensor> &ge_inputs);
+  // used for compatibility_mode
+  Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);
 
   Status Finalize();
 
@@ -58,7 +61,7 @@ class DFlowSessionImpl {
                             std::vector<FlowMsgPtr> &outputs, int32_t timeout);
 
   Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                     const DataFlowInfo &info, int32_t timeout) const;
+                     const DataFlowInfo &info, int32_t timeout);
 
   uint64_t GetSessionId() const {
     return session_id_;
@@ -78,6 +81,8 @@ class DFlowSessionImpl {
   DflowGraphManager dflow_graph_manager_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
   std::mutex build_run_mutex_;  // BuildGraph and RunGraph use
+  std::mutex model_mutex_;
+  std::set<uint32_t> loaded_models_;
 };
 }  // namespace ge
 
