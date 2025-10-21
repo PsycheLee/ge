@@ -18,7 +18,7 @@
 #include "register/shape_inference.h"
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
-#include "lowering/loop_common.h"
+#include "lowering/asc_lowerer/loop_common.h"
 #include "backend/backend_spec.h"
 
 namespace ge {
@@ -27,10 +27,10 @@ const string CONCATD = "ConcatD";
 const string CONCATV2D = "ConcatV2D";
 const string CONCATV2 = "ConcatV2";
 
-ge::NodePtr CreateNewConcatV2D(const ComputeGraphPtr &graph, uint32_t inputcnt_per_concat, NodePtr &concat_end_node,
+ge::NodePtr CreateNewConcatD(const ComputeGraphPtr &graph, uint32_t inputcnt_per_concat, NodePtr &concat_end_node,
                                int64_t original_concatdim) {
   std::string new_concatnode_name = "Fusion_" + concat_end_node->GetName();
-  auto op = ge::OperatorFactory::CreateOperator(new_concatnode_name.c_str(), "ConcatV2D");
+  auto op = ge::OperatorFactory::CreateOperator(new_concatnode_name.c_str(), "ConcatD");
   op.BreakConnect();
   op.DynamicInputRegister("x", inputcnt_per_concat);
   op.SetAttr("concat_dim", original_concatdim);
@@ -241,7 +241,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   }
 
   GELOGD("can fuse concat node info:concat_node_name is %s;", concat_node->GetName().c_str());
-  new_concat_node = CreateNewConcatV2D(graph, fusion_incount_total, concat_node, original_concatdim);
+  new_concat_node = CreateNewConcatD(graph, fusion_incount_total, concat_node, original_concatdim);
   auto result = ConcatNodeRealizeCombine(graph, concat_node, new_concat_node, concat_node_flag_vec, input_indexs);
   return result;
 }

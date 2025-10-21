@@ -285,8 +285,8 @@ class GraphManager {
   Status DoBuildModel(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &input_tensors,
                       GeRootModelPtr &ge_root_model);
   static Status ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node);
-  static Status ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
-                                        const std::vector<std::vector<int64_t>> &batch_shapes);
+  static Status ResortDynamicBatchInput(const std::vector<std::vector<int64_t>> &batch_shapes,
+                                        std::vector<NodePtr> &data_nodes);
   static Status UpdateMultiBatchContext(const std::vector<NodePtr> &data_nodes,
       const std::vector<std::vector<int64_t>> &batch_shapes,
       const std::map<std::string, std::vector<vector<int64_t>>> &data_to_dynamic_info);

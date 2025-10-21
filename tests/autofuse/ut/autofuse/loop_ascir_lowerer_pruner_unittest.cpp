@@ -9,36 +9,37 @@
  * ===================================================================================================================*/
 #include <chrono>
 #include <gtest/gtest.h>
-#include "op_creator_register.h"
+
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
-#include "all_ops_cpp.h"
-#include "compliant_op_desc_builder.h"
-#include "esb_graph.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 
-#include "lowering/loop_api.h"
+#include "lowering/asc_lowerer/loop_api.h"
+#include "lowering/op_lowering_impl/lowering_impl.h"
 #include "lowering/lowerings.h"
-#include "utils/autofuse_attrs.h"
 #include "lowering/asc_ir_lowerer.h"
-#include "lowering/lowering_impl/lowering_impl.h"
 #include "can_fuse/fusion_strategy_solver.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
-#include "expression/testcase/source_stub.h"
+#include "utils/autofuse_attrs.h"
 #include "util/mem_utils.h"
 #include "utils/auto_fuse_config.h"
-#include "depends/runtime/src/runtime_stub.h"
-
 #include "backend/backend_spec.h"
 #include "platform/v2/platformv2.h"
+
+#include "expression/testcase/source_stub.h"
+#include "depends/runtime/src/runtime_stub.h"
+#include "all_ops_cpp.h"
+#include "compliant_op_desc_builder.h"
+#include "esb_graph.h"
+#include "op_creator_register.h"
 
 using namespace std;
 using namespace testing;

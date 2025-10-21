@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_ISFINITE_H__
 #define __ASCENDC_API_ISFINITE_H__
 
-#include "kernel_operator.h"
-
 const int16_t NEG_INF_NUM_HALF = -0x7c00;
 const int32_t NEG_INF_NUM_FLOAT = -0x7f800000;
 constexpr int16_t SIGN_MASK_HALF = 0x7fff;
@@ -78,7 +76,7 @@ inline __aicore__ void IsFiniteExtend(const AscendC::LocalTensor<uint8_t> &dst, 
 
   // Calc when size > max_repeat
   int32_t max_repeat = calc_buf.GetSize() / (ONE_REPEAT_BYTE_SIZE / sizeof(T));
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   max_repeat = max_repeat == 0 ? 1 : max_repeat;
   const int32_t max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(T);
   constexpr uint32_t RATIO = sizeof(T2) / sizeof(int16_t);

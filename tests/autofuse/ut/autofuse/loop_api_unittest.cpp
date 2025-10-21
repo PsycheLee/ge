@@ -7,17 +7,16 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "compliant_op_desc_builder.h"
+#include "lowering/asc_lowerer/loop_api.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 
-#include "lowering/loop_api.h"
-
+#include "compliant_op_desc_builder.h"
+#include "all_ops_cpp.h"
+#include "esb_graph.h"
 #include <gtest/gtest.h>
 using namespace std;
 using namespace testing;

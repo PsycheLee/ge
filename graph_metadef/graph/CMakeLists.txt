@@ -116,7 +116,6 @@ SET(GRAPH_SOURCE_LIST
     "utils/graph_thread_pool.cc"
     "utils/multi_thread_graph_builder.cc"
     "utils/type_utils_ex.cc"
-    "parallelism/tensor_parallel_attrs.cc"
     "utils/screen_printer.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/axis_util.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/transfer_shape_according_to_format.cc"

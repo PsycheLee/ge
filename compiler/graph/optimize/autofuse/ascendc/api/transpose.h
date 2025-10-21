@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_TRANSPOSE_H__
 #define __ASCENDC_API_TRANSPOSE_H__
 
-#include "kernel_operator.h"
-
 namespace codegen {
 
 struct ConfusionTranspose3DTiling {

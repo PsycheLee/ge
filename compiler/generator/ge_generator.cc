@@ -555,7 +555,7 @@ void GeGenerator::Impl::SetHcomGroupRanks(AttrHolder &obj) const {
   std::string hcom_group_names;
   (void)ge::GetContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, hcom_group_names);
   (void)ge::AttrUtils::SetStr(obj, kHcomGroups, hcom_group_names);
-  GELOGI("Set %s for attr hcom_group_names success", hcom_group_names.c_str());
+  GELOGI("Set [%s] for attr hcom_group_names success", hcom_group_names.c_str());
 }
 
 void GeGenerator::Impl::SetOmSystemInfo(AttrHolder &obj) const {
@@ -1509,7 +1509,7 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   bool is_unknown_shape = false;
   GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
                     "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
-  GELOGD("begin save root model, cur model is unknown shape model ? : %d", is_unknown_shape);
+  GELOGD("begin save root model, cur model is %s", (is_unknown_shape ? "unknown shape model" : "known shape model"));
   GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
                    REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
                    return FAILED, "[Get][SubModel] ge root model has no sub model");

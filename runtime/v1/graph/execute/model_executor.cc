@@ -1106,12 +1106,6 @@ Status ModelExecutor::FlowModelLoad(const FlowModelPtr &flow_model) {
   GE_CHK_STATUS_RET(model_mgr.LoadFlowModel(model_id, flow_model),
                     "Failed to load model: %s", flow_model->GetModelName().c_str());
   flow_model->SetModelId(model_id);
-  const auto ret = model_mgr.Start(model_id);
-  if (ret != SUCCESS) {
-    GE_CHK_STATUS(model_mgr.Unload(model_id), "[Unload][Model] failed after start failed, model_id:%u.", model_id);
-    GELOGE(ret, "[Start][Model] failed, model_id:%u.", model_id);
-    return ret;
-  }
   GELOGI("Load model online success, model_id:%u.", model_id);
   return SUCCESS;
 }

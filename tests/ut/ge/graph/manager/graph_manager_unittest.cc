@@ -1868,10 +1868,10 @@ TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
                           .OutCnt(1)
                           .TensorDesc(FORMAT_ND, DT_INT32, {-1});
 
-    CHAIN(NODE("a_input", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("Node_Output", net_output));
-    CHAIN(NODE("c_input", data_3)->NODE("fused_op1", fake_type2_op1));
-    CHAIN(NODE("b_input", data_1)->NODE("fused_op1", fake_type2_op1));
-    CHAIN(NODE("d_input", data_2)->NODE("fused_op1", fake_type2_op1));
+    CHAIN(NODE("data_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("Node_Output", net_output));
+    CHAIN(NODE("data_3", data_3)->NODE("fused_op1", fake_type2_op1));
+    CHAIN(NODE("data_1", data_1)->NODE("fused_op1", fake_type2_op1));
+    CHAIN(NODE("data_2", data_2)->NODE("fused_op1", fake_type2_op1));
     GetLocalOmgContext().user_input_dims = {std::make_pair("a_input", vector<int64_t>{-1, 4}),
                                             std::make_pair("b_input", vector<int64_t>{-1, 4}),
                                             std::make_pair("c_input", vector<int64_t>{-1, -1, 2}),
@@ -1882,7 +1882,6 @@ TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
   (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
-
   auto graph_node = std::make_shared<GraphNode>(graph_id);
   graph_node->SetComputeGraph(root_graph);
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
@@ -1896,14 +1895,14 @@ TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
   EXPECT_EQ(graph_manager.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
   GetLocalOmgContext().dynamic_dims = "1,1,1,1,1;8,8,8,8,8";
   EXPECT_EQ(graph_manager.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
-  GetLocalOmgContext().dynamic_node_type = "DATA";
+  GetLocalOmgContext().dynamic_node_type = DATA;
   GetLocalOmgContext().batch_shapes.clear();
   EXPECT_EQ(graph_manager.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
   EXPECT_EQ(GetLocalOmgContext().user_input_dims.size(), 4);
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "a_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "c_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "b_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "d_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "data_0");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "data_3");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "data_1");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "data_2");
   EXPECT_EQ(GetLocalOmgContext().batch_shapes.size(), 2);
   GetLocalOmgContext().dynamic_dims.clear();
   GetLocalOmgContext().dynamic_image_size.clear();
@@ -1911,7 +1910,13 @@ TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
   GetLocalOmgContext().batch_shapes.clear();
   GetLocalOmgContext().dynamic_node_type.clear();
   std::vector<std::vector<int64_t>> shape;
-  graph_manager.ResortDynamicBatchInput(root_graph, shape);
+  std::vector<NodePtr> data_nodes;
+  for (const auto &cur_node : root_graph->GetAllNodes()) {
+    if (cur_node->GetType() == DATA) {
+      data_nodes.emplace_back(cur_node);
+    }
+  }
+  graph_manager.ResortDynamicBatchInput(shape, data_nodes);
 }
 
 TEST_F(UtestGraphManagerTest, test_LoadGraph) {

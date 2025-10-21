@@ -26,9 +26,8 @@
 #include "gtest/gtest.h"
 
 using namespace AscendC;
-
-#include "logical.h"
 #include "utils.h"
+#include "logical.h"
 
 template<class T>
 void GmToUb(LocalTensor<T>& local, T* gm, int size) {

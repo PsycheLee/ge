@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_BRC_INLINE_API_H__
 #define __ASCENDC_API_BRC_INLINE_API_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void BinaryBrcInlineApiWithTwoVectorizedAxis(
   const LocalTensor<T>& dstLocal,const LocalTensor<T>& src0Local, const LocalTensor<T>& src1Local,

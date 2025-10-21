@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REDUCEINIT_H__
 #define __ASCENDC_API_REDUCEINIT_H__
 
-#include "kernel_operator.h"
-
 #ifndef INFINITY
 #define INFINITY (1.0f / 0.0f)
 #endif

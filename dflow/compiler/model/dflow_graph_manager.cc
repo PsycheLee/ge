@@ -32,11 +32,9 @@ Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &o
     return SUCCESS;
   }
   options_ = options;
-  is_initialized_ = true;
-  // 兼容模式
-  graph_manager_ = graph_manager;
   GE_CHK_STATUS_RET(flow_model_builder_.InitProcessNodeEngines(options, graph_manager),
                     "Flow model builder init process node engines failed.");
+  is_initialized_ = true;
   GELOGI("[DflowGraphManager] Initialize success.");
   return SUCCESS;
 }
@@ -47,7 +45,7 @@ void DflowGraphManager::Finalize() {
     GELOGW("[DflowGraphManager] Not initialized.");
     return;
   }
-  
+
   graph_options_map_.clear();
   is_initialized_ = false;
   
@@ -74,9 +72,6 @@ Status DflowGraphManager::AddGraph(uint32_t graph_id, const Graph &graph,
       SetLocalOmgContext(omg_contexts_[graph_id]);
     }
   }
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  GE_CHECK_NOTNULL(compute_graph);
-  (void)AttrUtils::SetBool(*compute_graph, ATTR_NAME_GRAPH_HAS_BEEN_ADDED, true);
   GELOGI("[DflowGraphManager] Add graph success, graph_id=%u.", graph_id);
   return SUCCESS;
 }
@@ -102,7 +97,7 @@ Status DflowGraphManager::RemoveGraph(uint32_t graph_id) {
     (void)graph_options_map_.erase(graph_id);
   }
   {
-    std::lock_guard<std::mutex> lock(model_mutex_);
+    std::lock_guard<std::mutex> flow_model_lock(model_mutex_);
     (void)flow_model_map_.erase(graph_id);
   }
   GELOGI("[DflowGraphManager] Remove graph finished, graph_id=%u.", graph_id);
@@ -111,6 +106,7 @@ Status DflowGraphManager::RemoveGraph(uint32_t graph_id) {
 
 Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs,
                                        bool is_compatibility_mode) {
+  (void)is_compatibility_mode;
   if (!is_initialized_) {
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Build][Graph] DflowGraphManager not initialized.");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
@@ -124,6 +120,7 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
     }
   }
   Graph graph;
+  std::map<std::string, std::string> graph_options;
   {
     std::lock_guard<std::mutex> lock(graph_mutex_);
     const auto iter = graph_options_map_.find(graph_id);
@@ -134,27 +131,25 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
       return GE_GRAPH_GRAPH_NOT_EXIST;
     }
     graph = graph_iter->second;
+    graph_options = iter->second;
   }
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
   FlowModelPtr flow_model = nullptr;
-  if (is_compatibility_mode) {
-    GELOGD("Compile graph in compatible mode, graph_id=%u.");
-    GraphNodePtr graph_node = nullptr;
-    GE_CHK_STATUS_RET(GeOptInfo::SetOptInfo(), "Set opt info failed.");
-    GE_CHECK_NOTNULL(graph_manager_);
-    GE_CHK_STATUS_RET(graph_manager_->GetGraphNode(graph_id, graph_node), "Get graph node failed.");
-    GE_CHECK_NOTNULL(graph_node);
-    preparer_.PrepareInit(graph_node, compute_graph->GetSessionID());
-    flow_model_builder_.Initialize(&preparer_);
-    GE_TIMESTAMP_START(BuildModel);
-    GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model), "Build graph failed.");
-    GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");
-    graph_node->SetCompiledFlag(true);
-  } else {
-    // todo real compile procedure
-    flow_model = MakeShared<FlowModel>(compute_graph);
-  }
+
+  // graph node will be deleted after refactor flow model builder
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  GE_CHECK_NOTNULL(graph_node);
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  GE_CHECK_NOTNULL(graph_ptr);
+  graph_node->SetOptions(graph_options);
+  graph_node->SetGraph(graph_ptr);
+
+  GE_CHK_STATUS_RET(GeOptInfo::SetOptInfo(), "Set opt info failed.");
+  GE_TIMESTAMP_START(BuildModel);
+  GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model), "Build graph failed.");
+  GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");
+  graph_node->SetCompiledFlag(true);
   GE_CHECK_NOTNULL(flow_model);
   {
     std::lock_guard<std::mutex> lock(model_mutex_);
@@ -165,28 +160,9 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
 }
 
 Status DflowGraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs) {
-  // 目前只有兼容模式会调用该接口
-  {
-    std::lock_guard<std::mutex> lock(model_mutex_);
-    if (flow_model_map_.find(graph_id) != flow_model_map_.end()) {
-      GELOGI("Graph %u has already been compiled.", graph_id);
-      return SUCCESS;
-    }
-  }
-  GE_CHK_STATUS_RET(CompileGraph(graph_id, inputs, true), "Compile graph failed.");
-  GraphNodePtr graph_node = nullptr;
-  GE_CHECK_NOTNULL(graph_manager_);
-  GE_CHK_STATUS_RET(graph_manager_->GetGraphNode(graph_id, graph_node), "Get graph node failed.");
-  GE_CHECK_NOTNULL(graph_node);
-  std::lock_guard<std::mutex> lock(model_mutex_);
-  const auto iter = flow_model_map_.find(graph_id);
-  if (iter == flow_model_map_.end()) {
-    GELOGE(FAILED, "Graph id[%u] can not be found in flow model map.", graph_id);
-    return FAILED;
-  }
-  GE_CHK_STATUS_RET(graph_manager_->InnerLoadGraph(iter->second, graph_node), "Load graph failed.");
-  graph_node->SetBuildFlag(true);
-  GELOGI("[DflowGraphManager] Build graph success, graph_id=%u.", graph_id);
+  // will be delete after sync code
+  (void)graph_id;
+  (void)inputs;
   return SUCCESS;
 }
 
@@ -204,7 +180,7 @@ Status DflowGraphManager::GetGraphModelId(uint32_t graph_id, uint32_t &model_id)
   if (!is_initialized_) {
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Get][GraphModelId] DflowGraphManager not initialized.");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
-  } 
+  }
   std::lock_guard<std::mutex> lock(model_mutex_);
   const auto iter = flow_model_map_.find(graph_id);
   if (iter != flow_model_map_.end()) {

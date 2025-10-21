@@ -11,8 +11,6 @@
 #ifndef __ASCENDC_API_SUB_H__
 #define __ASCENDC_API_SUB_H__
 
-#include "kernel_operator.h"
-
 template <typename T, bool IS_SCALAR_LATTER = true>
 inline __aicore__ void Subs(const LocalTensor<T> &dst, const LocalTensor<T> &src, const T constant_x,
                             const uint32_t calc_cnt, LocalTensor<uint8_t> &tmp_buf) {
@@ -31,18 +29,18 @@ inline __aicore__ void Subs(const LocalTensor<T> &dst, const LocalTensor<T> &src
     binary_param.src0RepStride = 0U;
     binary_param.src1RepStride = 8U;
   }
-  uint32_t max_rpt_loop_cnt = repeat_times / MAX_REPEAT_NUM;
+  uint32_t max_rpt_loop_cnt = repeat_times / MAX_REPEAT_TIME;
   SetMaskNorm();
   AscendC::SetVectorMask<T, MaskMode::NORMAL>(one_rpt_num);
   for (uint32_t idx = 0U; idx < max_rpt_loop_cnt; idx++) {
     if constexpr (IS_SCALAR_LATTER) {
-      AscendC::Sub<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
+      AscendC::Sub<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, MAX_REPEAT_TIME, binary_param);
     } else {
-      AscendC::Sub<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
+      AscendC::Sub<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, MAX_REPEAT_TIME, binary_param);
     }
-    calc_size += MAX_REPEAT_NUM * one_rpt_num;
+    calc_size += MAX_REPEAT_TIME * one_rpt_num;
   }
-  uint32_t remain_rpt_times = repeat_times - max_rpt_loop_cnt * MAX_REPEAT_NUM;
+  uint32_t remain_rpt_times = repeat_times - max_rpt_loop_cnt * MAX_REPEAT_TIME;
   if (remain_rpt_times != 0U) {
     if constexpr (IS_SCALAR_LATTER) {
       AscendC::Sub<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, remain_rpt_times, binary_param);

@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_COMPARE_V2_H__
 #define __ASCENDC_API_COMPARE_V2_H__
 
-#include "kernel_operator.h"
-
 template <typename T, CMPMODE mode>
 inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  // output
                                      const AscendC::LocalTensor<T> &src0,       // input 0 is a tensor

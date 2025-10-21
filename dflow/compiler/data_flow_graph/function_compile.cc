@@ -237,7 +237,9 @@ Status FunctionCompile::CompileAllResourceType() {
   }
 
   if (compile_result_.compile_bin_info.empty()) {
-    GELOGE(FAILED, "Compile all resource type for funcion pp[%s] failed.", function_pp_name_.c_str());
+    GELOGE(FAILED, "Compile all resource type[%s] for function pp[%s] failed.",
+           ToString(std::vector<std::string>(resource_types.cbegin(), resource_types.cend())).c_str(),
+           function_pp_name_.c_str());
     return FAILED;
   }
 

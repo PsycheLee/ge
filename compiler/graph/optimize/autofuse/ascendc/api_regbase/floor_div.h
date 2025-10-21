@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_FLOOR_DIV_H
 #define __ASCENDC_API_REGBASE_FLOOR_DIV_H
 
-#include "kernel_operator.h"
-
 template <typename T>
 __aicore__ inline void FloorDivImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf__ T* src2, uint32_t count, uint16_t repeat_time)
 {
@@ -20,12 +18,27 @@ __aicore__ inline void FloorDivImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf_
     AscendC::MicroAPI::RegTensor<T> srcVreg2;
     AscendC::MicroAPI::RegTensor<T> dstVreg;
     AscendC::MicroAPI::MaskReg mask;
+    AscendC::MicroAPI::MaskReg needAdjust;
+    AscendC::MicroAPI::MaskReg needAdjustZero;
+    AscendC::MicroAPI::RegTensor<T> r;
+    AscendC::MicroAPI::RegTensor<T> qFloor;
+    AscendC::MicroAPI::RegTensor<T> tmpReg0;
+    AscendC::MicroAPI::RegTensor<T> tmpReg1;
+    AscendC::MicroAPI::Duplicate(tmpReg0, 0.0f);
+    AscendC::MicroAPI::Duplicate(tmpReg1, -1.0f);
     for (uint16_t i = 0; i < repeat_time; i++) {
         mask = AscendC::MicroAPI::UpdateMask<T>(count);
         AscendC::MicroAPI::DataCopy(srcVreg1, src1 + i * oneRepElm);
         AscendC::MicroAPI::DataCopy(srcVreg2, src2 + i * oneRepElm);
         AscendC::MicroAPI::Div(dstVreg, srcVreg1, srcVreg2, mask);
         AscendC::MicroAPI::Truncate<T, AscendC::RoundMode::CAST_FLOOR>(dstVreg, dstVreg, mask);
+        AscendC::MicroAPI::Compare<T, AscendC::CMPMODE::EQ>(needAdjustZero, srcVreg1, tmpReg0, mask);
+        AscendC::MicroAPI::Mul(srcVreg1, srcVreg1, tmpReg1, mask);
+        AscendC::MicroAPI::MulAddDst(srcVreg1, dstVreg, srcVreg2, mask);
+        AscendC::MicroAPI::Compare<T, AscendC::CMPMODE::GT>(needAdjust, srcVreg1, tmpReg0, mask);
+        AscendC::MicroAPI::Add(qFloor, dstVreg, tmpReg1, mask);
+        AscendC::MicroAPI::Select(dstVreg, qFloor, dstVreg, needAdjust);
+        AscendC::MicroAPI::Select(dstVreg, tmpReg0, dstVreg, needAdjustZero);
         AscendC::MicroAPI::DataCopy(dst + i * oneRepElm, dstVreg, mask);
     }
 }

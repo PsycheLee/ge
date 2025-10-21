@@ -82,7 +82,7 @@ check_on() {
 # parse and set options
 checkopts() {
   VERBOSE=""
-  THREAD_NUM=8
+  THREAD_NUM=16
   COVERAGE=""
 
   ENABLE_UT="off"

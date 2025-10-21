@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_AXPY_H__
 #define __ASCENDC_API_AXPY_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void AxpyExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_0,
                                   const AscendC::LocalTensor<T> &src_1, const float alpha,

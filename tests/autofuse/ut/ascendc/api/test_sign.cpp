@@ -24,12 +24,10 @@
 
 using namespace AscendC;
 
+#include "test_api_utils.h"
 #include "utils.h"
 #include "cast.h"
 #include "sign.h"
-#include "test_api_utils.h"
-
-
 
 constexpr int gen_index_two = 2;
 constexpr int gen_index_three = 3;

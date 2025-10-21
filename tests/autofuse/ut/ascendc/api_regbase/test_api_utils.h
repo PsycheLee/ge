@@ -3,9 +3,8 @@
 
 #include <gtest/gtest.h>
 #include "kernel_operator.h"
-
 using namespace AscendC;
-
+#include "utils.h"
 
 template<class T>
 void GmToUb(LocalTensor<T>& local, T* gm, int size) {

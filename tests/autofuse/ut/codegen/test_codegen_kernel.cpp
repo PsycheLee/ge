@@ -4247,8 +4247,6 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "#ifndef __ASCENDC_API_DATACOPY_H__\n"
     "#define __ASCENDC_API_DATACOPY_H__\n"
     "\n"
-    "#include \"kernel_operator.h\"\n"
-    "\n"
     "template <typename T>\n"
     "inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst, const AscendC::GlobalTensor<T> &src,\n"
     "                                         uint32_t block_count, uint32_t block_len, uint32_t src_stride,\n"
@@ -4564,8 +4562,6 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "#ifndef __ASCENDC_API_DATACOPY_H__\n"
     "#define __ASCENDC_API_DATACOPY_H__\n"
     "\n"
-    "#include \"kernel_operator.h\"\n"
-    "\n"
     "template <typename T>\n"
     "inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst, const AscendC::GlobalTensor<T> &src,\n"
     "                                         uint32_t block_count, uint32_t block_len, uint32_t src_stride,\n"
@@ -4748,7 +4744,7 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
   kernel.SetUseListTensor(true);
-  std::string include_and_defines = codegen::Kernel::IncludeAndDefines("KERNEL_TYPE_AIV_ONLY" , true);
+  std::string include_and_defines = codegen::Kernel::IncludeAndDefines(fused_schedule_result, "KERNEL_TYPE_AIV_ONLY" , true);
   EXPECT_TRUE(include_and_defines.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
 
   auto declare = codegen::Kernel::KernelFuncDeclare("fused_graph", fused_schedule_result, true);

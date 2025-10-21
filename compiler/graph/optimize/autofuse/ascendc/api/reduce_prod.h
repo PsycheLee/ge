@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REDUCEPROD_H__
 #define __ASCENDC_API_REDUCEPROD_H__
 
-#include "kernel_operator.h"
-
 namespace AscendC {
 template <class T, bool isAr, bool isReuseSource = false>
 __aicore__ inline void ReduceProdExtend(const LocalTensor<T> &dst, const LocalTensor<T> &src,

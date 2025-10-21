@@ -14,7 +14,6 @@
  */
 #ifndef __OP_KERNEL_MATMUL_V3_COMMON_H__
 #define __OP_KERNEL_MATMUL_V3_COMMON_H__
-#include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 
 

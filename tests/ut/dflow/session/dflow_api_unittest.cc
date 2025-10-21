@@ -294,6 +294,17 @@ class MockMmpa : public ge::MmpaStubApiGe {
 };
 class UtestDflowApi : public testing::Test {
  protected:
+  static void SetUpTestSuite() {
+    const std::map<AscendString, AscendString> options{};
+    // now DFlowInitialize is not include GEInitialize, so add here.
+    EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
+    setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
+  }
+  static void TearDownTestSuite() {
+    ge::GEFinalize();
+    unsetenv("RESOURCE_CONFIG_PATH");
+  }
+
   void SetUp() override {
     ge::OperatorFactoryImpl::RegisterInferShapeFunc("Data", [](Operator &op) {return GRAPH_SUCCESS;});
     ge::OperatorFactoryImpl::RegisterInferShapeFunc("Add", [](Operator &op) {return GRAPH_SUCCESS;});
@@ -308,7 +319,10 @@ class UtestDflowApi : public testing::Test {
       .Install(ge::FakeOp("Data").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
       .Install(ge::FakeOp("FlowNode").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
       .Install(ge::FakeOp("NetOutput").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"));
-    std::map<AscendString, AscendString> options = {};
+    ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+        "UDF", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+
+    ge::ExecutionRuntime::SetExecutionRuntime(make_shared<ge::MockExecutionRuntime>());
   }
 
   void TearDown() override {
@@ -325,6 +339,7 @@ class UtestDflowApi : public testing::Test {
         global_options.erase(ge::OPTION_NUMA_CONFIG);
       }
     }
+    ge::ExecutionRuntime::SetExecutionRuntime(nullptr);
   }
 };
 
@@ -426,13 +441,9 @@ TEST_F(UtestDflowApi, BuildGraphTest) {
 }
 
 TEST_F(UtestDflowApi, BuildGraphTestInGESession) {
-  ge::ExecutionRuntime::SetExecutionRuntime(make_shared<ge::MockExecutionRuntime>());
   uint32_t graph_id = 1;
   std::map<AscendString, AscendString> options;
   vector<Tensor> inputs;
-  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
-  ge::ProcessNodeEngineRegisterar ps_engine_register __attribute__((unused)) (
-      "UDF", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
   gert::GertRuntimeStub runtime_stub;
   ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   runtime_stub.GetSlogStub().Clear();
@@ -440,7 +451,6 @@ TEST_F(UtestDflowApi, BuildGraphTestInGESession) {
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
   CreateEngineConfigJson();
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   ge::Session session(options);
 
   auto graph = BuildFlowGraph();
@@ -448,10 +458,30 @@ TEST_F(UtestDflowApi, BuildGraphTestInGESession) {
   EXPECT_EQ(session.BuildGraph(100, inputs), FAILED); // not add graph
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
-  EXPECT_EQ(ge::GEFinalize(), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
-  ge::ExecutionRuntime::SetExecutionRuntime(nullptr);
-  unsetenv("RESOURCE_CONFIG_PATH");
+}
+
+TEST_F(UtestDflowApi, BuildGraphWithTensorInfoTestInGESession) {
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  vector<ge::InputTensorInfo> inputs;
+  gert::GertRuntimeStub runtime_stub;
+  ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  runtime_stub.GetSlogStub().Clear();
+  ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
+  ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
+  ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
+  CreateEngineConfigJson();
+  ge::Session session(options);
+
+  auto graph = BuildFlowGraph();
+  EXPECT_EQ(session.AddGraph(graph_id, graph.ToGeGraph()), SUCCESS);
+  EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
+  ge::ContinuousTensorList input_list;
+  vector<Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(graph_id, input_list, outputs), SUCCESS);
+  EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
+  ge::MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestDflowApi, FeedDataFlowGraphFetch) {
@@ -482,7 +512,7 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphFetch) {
   auto graph = BuildFlowGraph();
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
   EXPECT_EQ(session.FeedDataFlowGraph(graph_id, inputs, data_flow_info, 0), SUCCESS);
-  EXPECT_EQ(session.FetchDataFlowGraph(graph_id, outputs, data_flow_info, 0), FAILED); // not load graph
+  EXPECT_EQ(session.FetchDataFlowGraph(graph_id, outputs, data_flow_info, 0), SUCCESS);
   EXPECT_EQ(DFlowFinalize(), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
 }
@@ -556,7 +586,7 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphWithIndex) {
   auto graph = BuildFlowGraph();
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
   EXPECT_EQ(session.FeedDataFlowGraph(graph_id, indexes, inputs, data_flow_info, 0), SUCCESS);
-  EXPECT_EQ(session.FetchDataFlowGraph(graph_id, indexes, outputs, data_flow_info, 0), FAILED); // not load graph
+  EXPECT_EQ(session.FetchDataFlowGraph(graph_id, indexes, outputs, data_flow_info, 0), SUCCESS);
   EXPECT_EQ(DFlowFinalize(), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
 }
@@ -593,8 +623,9 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphWithFlowMsg) {
 
   auto graph = BuildFlowGraph();
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
+
   EXPECT_EQ(session.FeedDataFlowGraph(graph_id, inputs, 0), SUCCESS);
-  EXPECT_EQ(session.FetchDataFlowGraph(graph_id, outputs, 0), FAILED); // not load
+  EXPECT_EQ(session.FetchDataFlowGraph(graph_id, outputs, 0), SUCCESS);
   EXPECT_EQ(DFlowFinalize(), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
 }
@@ -625,10 +656,8 @@ TEST_F(UtestDflowApi, FeedRawData) {
   inputs.emplace_back(tensor2);
 
   std::map<AscendString, AscendString> options;
-  std::map<std::string, std::string> options_str;
-  options_str[ge::OPTION_GRAPH_RUN_MODE] = "0";
-  options_str["ge.runFlag"] = "0";
-  ge::GetThreadLocalContext().SetGraphOption(options_str);
+  options[ge::OPTION_GRAPH_RUN_MODE] = "0";
+  options["ge.runFlag"] = "0";
   DFlowSession session1(options);
   uint32_t graph_id = 1;
   DataFlowInfo data_flow_info;
@@ -644,9 +673,15 @@ TEST_F(UtestDflowApi, FeedRawData) {
 
   EXPECT_EQ(session2.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session2.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), FAILED); // not build
+
   EXPECT_EQ(session2.BuildGraph(graph_id, inputs), SUCCESS);
-  // without executor
   EXPECT_EQ(session2.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), SUCCESS);
+
+  std::map<AscendString, AscendString> empty_options;
+  DFlowSession session3(empty_options);
+  EXPECT_EQ(session3.AddGraph(graph_id, graph, empty_options), SUCCESS);
+  EXPECT_EQ(session3.BuildGraph(graph_id, inputs), SUCCESS);
+  EXPECT_NE(session3.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), SUCCESS);
   EXPECT_EQ(DFlowFinalize(), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
 }

@@ -16,7 +16,7 @@
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 
-#include "lowering/loop_api.h"
+#include "lowering/asc_lowerer/loop_api.h"
 
 #include <gtest/gtest.h>
 using namespace std;

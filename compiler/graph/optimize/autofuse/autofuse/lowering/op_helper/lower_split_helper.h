@@ -13,7 +13,7 @@
 #define AUTOFUSE_LOWER_SPLIT_HELPER_H
 #include "graph/node.h"
 #include "graph/compute_graph.h"
-#include "loop_api.h"
+#include "lowering/asc_lowerer/loop_api.h"
 #include "ascendc_ir.h"
 
 namespace ge {

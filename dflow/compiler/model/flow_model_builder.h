@@ -26,7 +26,6 @@ class FlowModelBuilder {
  public:
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
                                 GraphManager *impl);
-  void Initialize(GraphPrepare *graph_prepare);
   void Finalize();
   Status BuildModel(const GraphNodePtr &graph_node,
                     const std::vector<GeTensor> &input_tensors,
@@ -77,7 +76,7 @@ class FlowModelBuilder {
   Status DoBuildGraph(const ComputeGraphPtr &compute_graph,
                       const std::map<std::string, std::string> &options,
                       const std::vector<GeTensor> &input_tensors,
-                      bool is_need_add_graph,
+                      bool is_sub_graph,
                       const FlowModelPtr &flow_model);
   Status GetEngine(const std::string &pne_id, ProcessNodeEnginePtr &engine) const;
 
@@ -105,7 +104,7 @@ class FlowModelBuilder {
   static Status UpdateDeployInfo(const ComputeGraphPtr &graph, const FlowModelPtr &flow_model);
 
   Status BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
-                    const map<std::string, std::string> &options, bool is_need_add_graph,
+                    const map<std::string, std::string> &options, bool is_sub_graph,
                     const FlowModelPtr &flow_model);
 
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
@@ -113,16 +112,10 @@ class FlowModelBuilder {
   Status FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
                                           std::map<std::string, DataFlowGraphParam> &deploy_infos) const;
   static Status CheckInvokedDataFlowDepth(uint32_t depth);
+  static Status ProcessNetOutput(ComputeGraphPtr &compute_graph);
+  static Status ModifyDataIndex(const ComputeGraphPtr &compute_graph);
 
-  GraphPrepare *graph_prepare_ = nullptr;
   std::map<std::string, ProcessNodeEnginePtr> process_node_engines_;
-};
-
-class InferShapeUtils {
- public:
-  InferShapeUtils() = delete;
-  ~InferShapeUtils() = delete;
-  static Status InferShapeBeforePartition(ComputeGraphPtr &root_graph);
 };
 }  // namespace ge
 

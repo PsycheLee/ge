@@ -11,8 +11,6 @@
 #ifndef __ASCENDC_API_DUPLICATE_H__
 #define __ASCENDC_API_DUPLICATE_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src, const uint32_t size,
                                       AscendC::LocalTensor<uint8_t> &tmp_buf) {
@@ -52,12 +50,12 @@ inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src,
   params.srcRepeatSize = 0;
   params.dstRepeatSize = DEFAULT_REPEAT_STRIDE;
   constexpr uint32_t ONE_RPT_SIZE = KernelUtils::RptSize<uint16_t>();
-  constexpr uint32_t MAX_RPT_SIZE = MAX_REPEAT_NUM * ONE_RPT_SIZE;
+  constexpr uint32_t MAX_RPT_SIZE = MAX_REPEAT_TIME * ONE_RPT_SIZE;
 
   uint32_t calc_size = 0;
   // do max repeat once time
   for (; calc_size + MAX_RPT_SIZE <= cal_cnt; calc_size += MAX_RPT_SIZE) {
-    Copy(new_dst[calc_size], init_buf, ONE_RPT_SIZE, MAX_REPEAT_NUM, params);
+    Copy(new_dst[calc_size], init_buf, ONE_RPT_SIZE, MAX_REPEAT_TIME, params);
     AscendC::PipeBarrier<PIPE_V>();
   }
 

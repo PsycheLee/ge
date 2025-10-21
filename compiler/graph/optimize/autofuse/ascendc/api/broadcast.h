@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_BROADCAST_H__
 #define __ASCENDC_API_BROADCAST_H__
 
-#include "kernel_operator.h"
-
 constexpr uint32_t BRCB_ONE_SIZE_A = 8;
 constexpr uint32_t BRCB_HALF_MAX_REPEATE_TIMES_A = 254;
 constexpr uint32_t BRCB_FLOAT_MAX_REPEATE_TIMES_A = 255;
@@ -30,17 +28,17 @@ inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalT
     AscendC::CopyRepeatParams repeat_params{1, 0, 1, 0};
     AscendC::Copy<T, false>(dst, src, MASK_PLACEHOLDER, 1, repeat_params);
   } else {
-    const uint32_t max_rpt_cnt = dst_m / MAX_REPEAT_NUM;
+    const uint32_t max_rpt_cnt = dst_m / MAX_REPEAT_TIME;
     uint32_t calc_size = 0;
     AscendC::SetVectorMask<T, MaskMode::COUNTER>(dst_inner_offset);
     const uint16_t dst_rpt_stride = dst_inner_offset * sizeof(T) / ONE_BLK_SIZE;
     AscendC::CopyRepeatParams repeat_params{1, 1, dst_rpt_stride, 0};
-    const uint32_t max_rpt_calc_num = dst_inner_offset * MAX_REPEAT_NUM;
+    const uint32_t max_rpt_calc_num = dst_inner_offset * MAX_REPEAT_TIME;
     for (uint32_t idx = 0; idx < max_rpt_cnt; idx++) {
-      AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, MAX_REPEAT_NUM, repeat_params);
+      AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, MAX_REPEAT_TIME, repeat_params);
       calc_size += max_rpt_calc_num;
     }
-    uint32_t tail_rpt_times = dst_m - max_rpt_cnt * MAX_REPEAT_NUM;
+    uint32_t tail_rpt_times = dst_m - max_rpt_cnt * MAX_REPEAT_TIME;
     if (tail_rpt_times != 0) {
       AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, tail_rpt_times, repeat_params);
     }
@@ -56,7 +54,7 @@ inline __aicore__ void BroadcastMiddleDim(const LocalTensor<T> &dst, const Local
   uint32_t inner_offset = src_z == 0 ? 1 : src_z;
   uint32_t dst_inner_offset = dst_k * inner_offset;
   constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
-  constexpr uint32_t outer_dim_max_loop = MAX_REPEAT_NUM * one_blk_num;
+  constexpr uint32_t outer_dim_max_loop = MAX_REPEAT_TIME * one_blk_num;
   const uint32_t src_inner_offset = src_k * inner_offset;
   if (src_inner_offset >= outer_dim_max_loop) {
     for (uint32_t i = 0; i < dst_m; i++) {
@@ -277,19 +275,19 @@ inline __aicore__ void BroadcastMiddleDimWithCopy(const LocalTensor<T> &dst, con
                                                   const uint32_t src_m, const uint32_t src_k, const uint32_t src_z,
                                                   const uint32_t dst_m, const uint32_t dst_k, const uint32_t dst_z,
                                                   LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
-  const uint32_t max_rpt_cnt = dst_m / MAX_REPEAT_NUM;
+  const uint32_t max_rpt_cnt = dst_m / MAX_REPEAT_TIME;
   uint32_t calc_size = 0;
   const uint32_t dst_inner_offset = dst_k * dst_z;
   AscendC::SetMaskCount();
   AscendC::SetVectorMask<T, MaskMode::COUNTER>(dst_inner_offset);
   const uint16_t dst_rpt_stride = dst_inner_offset * sizeof(T) / ONE_BLK_SIZE;
-  const uint32_t max_rpt_calc_num = dst_inner_offset * MAX_REPEAT_NUM;
+  const uint32_t max_rpt_calc_num = dst_inner_offset * MAX_REPEAT_TIME;
   AscendC::CopyRepeatParams repeat_params{1, 0, dst_rpt_stride, 1};
   for (uint32_t idx = 0; idx < max_rpt_cnt; idx++) {
-    AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, MAX_REPEAT_NUM, repeat_params);
+    AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, MAX_REPEAT_TIME, repeat_params);
     calc_size += max_rpt_calc_num;
   }
-  uint32_t tail_rpt_times = dst_m - max_rpt_cnt * MAX_REPEAT_NUM;
+  uint32_t tail_rpt_times = dst_m - max_rpt_cnt * MAX_REPEAT_TIME;
   if (tail_rpt_times != 0) {
     AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, tail_rpt_times, repeat_params);
   }

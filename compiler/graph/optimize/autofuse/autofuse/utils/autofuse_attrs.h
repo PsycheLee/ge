@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "lowering/loop_common.h"
+#include "lowering/asc_lowerer/loop_common.h"
 #include "can_fuse/backend/fusion_decider.h"
 #include "autoschedule/axis_group.h"
 #include "graph/debug/ge_attr_define.h"

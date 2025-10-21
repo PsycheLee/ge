@@ -158,9 +158,7 @@ class InnerSession {
                                std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   Status InitializeVarManager();
   static bool is_dump_server_inited_;
-  DFlowSessionImpl dflow_session_impl_;
-  std::mutex set_mutex_;
-  std::set<GraphId> dflow_graph_ids_;
+  std::shared_ptr<DFlowSessionImpl> dflow_session_impl_;
 };
 
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,

@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_LOGICAL_H__
 #define __ASCENDC_API_REGBASE_LOGICAL_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void LogicalOrExtend(const LocalTensor<uint8_t> &dst, const LocalTensor<T> &src1,
                                        const LocalTensor<T> &src2, const uint32_t size) {

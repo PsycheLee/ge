@@ -1454,9 +1454,6 @@ const std::string ATTR_NAME_SHARD_GRAPH_EXT_ATTRS = "_shard_graph_ext_attrs";
 const std::string ATTR_NAME_IS_SHARD_GRAPH_FOR_LOAD = "_is_shard_graph_for_load";
 const std::string ATTR_NAME_GRAPH_MODEL_DEPLOY_MODE = "_graphModelDeployMode";
 
-// for tensor parallelism
-const std::string ATTR_NAME_TP_RESHARD_ATTR = "_reshard_attr";
-
 // for lowering
 const std::string ATTR_NAME_GRAPH_FLATTEN_OFFSET = "graph_flatten_offset";
 

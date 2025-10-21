@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_SIGMOID_H__
 #define __ASCENDC_API_SIGMOID_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 __aicore__ inline void CalcDenominator(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t cal_cnt) {
   struct UnaryRepeatParams repeatParams;
@@ -45,7 +43,7 @@ inline __aicore__ void SigmoidExtend(const LocalTensor<T> &dst, const LocalTenso
   // Calc when size > max_repeat
   const uint32_t one_repeat_calc_size = ONE_REPEAT_BYTE_SIZE / sizeof(T);
   uint32_t max_repeat = cal_cnt / one_repeat_calc_size;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : (max_repeat == 0 ? 1 : max_repeat);
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : (max_repeat == 0 ? 1 : max_repeat);
   const uint32_t max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(T);
   for (; calc_size + max_repeat_calc_size < cal_cnt; calc_size += max_repeat_calc_size) {
     CalcDenominator(dst[calc_size], src[calc_size], max_repeat_calc_size);

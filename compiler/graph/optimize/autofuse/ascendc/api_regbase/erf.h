@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_ERF_H__
 #define __ASCENDC_API_REGBASE_ERF_H__
 
-#include "kernel_operator.h"
-
 static constexpr AscendC::ErfAlgo algo = AscendC::ErfAlgo::SUBSECTION_POLYNOMIAL_APPROXIMATION;
 static constexpr AscendC::ErfConfig config = {algo};
 
