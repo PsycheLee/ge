@@ -254,6 +254,7 @@ target_link_libraries(tf_engine_stest PRIVATE
     GTest::gtest
     stub_for_aicpu
     graph
+    metadef
     graph_base
     c_sec
     error_manager
@@ -294,6 +295,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         stub_for_aicpu
         error_manager
         graph
+        metadef
         graph_base
         register
         opp_registry
@@ -321,6 +323,7 @@ else ()
         stub_for_aicpu
         error_manager
         graph
+        metadef
         graph_base
         register
         opp_registry
@@ -359,6 +362,7 @@ target_link_libraries(host_engine_stest PRIVATE
     stub_for_aicpu
     error_manager
     graph
+    metadef
     graph_base
     register
     opp_registry
