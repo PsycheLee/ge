@@ -332,6 +332,8 @@ Status HeterogeneousExchangeService::CreateQueue(const int32_t device_id,
 
 Status HeterogeneousExchangeService::DestroyQueue(int32_t device_id, uint32_t queue_id) {
   GELOGD("[DestroyQueue] start, device id = %d, queue_id = %u", device_id, queue_id);
+  // fix runtime context invalid
+  (void)rtSetDevice(device_id);
   auto ret = rtMemQueueDestroy(device_id, queue_id);
   if (ret != RT_ERROR_NONE) {
     REPORT_INNER_ERR_MSG("E19999", "Call rtMemQueueDestroy fail, ret: 0x%X", static_cast<uint32_t>(ret));
