@@ -21,9 +21,9 @@ static bool IsNeedFFTS() { // check is need ffts addr
         fe::PlatFormInfos platform_info;
         fe::OptionalInfos optional_info;
         // init platform
-        bool init_platform_success = fe::PlatformInfoManager::Instance().\
-                                    GetPlatformInfoWithOutSocVersion(platform_info, optional_info) == 0;
-        FE_CHECK(init_platform_success, FE_LOGE("[SuperKernel] init platform failed!"), return false);
+        bool init_platform_success = fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(
+                                                                         platform_info, optional_info) == SUCCESS;
+        FE_CHECK(!init_platform_success, FE_LOGE("[SuperKernel] init platform failed!"), return false);
 
         std::string ffts_mode_str;
         if (platform_info.GetPlatformResWithLock("SoCInfo", "ffts_mode", ffts_mode_str)) {

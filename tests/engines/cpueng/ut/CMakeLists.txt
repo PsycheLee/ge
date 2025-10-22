@@ -276,6 +276,7 @@ target_link_libraries(tf_engine_utest PRIVATE
     slog_aicpu_stub
     stub_for_aicpu
     graph
+    metadef
     graph_base
     error_manager
     register
@@ -305,6 +306,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         stub_for_aicpu
         error_manager
         graph
+        metadef
         graph_base
         register
         opp_registry
@@ -332,6 +334,7 @@ else ()
         stub_for_aicpu
         error_manager
         graph
+        metadef
         graph_base
         register
         opp_registry
@@ -357,6 +360,7 @@ target_link_libraries(host_engine_utest PRIVATE
     datagw_headers
     -Wl,--as-needed
     graph
+    metadef
     graph_base
     slog_aicpu_stub
     stub_for_aicpu
