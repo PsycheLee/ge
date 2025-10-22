@@ -4895,15 +4895,6 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   return SUCCESS;
 }
 
-Status GraphManager::RunGraphDistribute(uint32_t graph_id,
-                                        const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                        std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  (void)graph_id;
-  (void)device_to_inputs;
-  (void)device_to_outputs;
-  return SUCCESS;
-}
-
 const std::vector<GraphId> &GraphManager::GetOrderedGraphIds() const {
   return graph_ids_;
 }

@@ -109,15 +109,6 @@ class GraphManager {
                                      const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   /// @ingroup ge_graph
-  /// @brief run distributed graph, will be deleted after sync libs
-  /// @param [in] graphId graph id
-  /// @param [in] device id respond to inputs input data
-  /// @param [out] device id respond to outputs output data
-  /// @return Status result of function
-  Status RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
-
-  /// @ingroup ge_graph
   /// @brief build specific graph
   /// @param [in] graph_id graph id
   /// @param [in] inputs input data
