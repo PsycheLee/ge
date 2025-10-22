@@ -58,14 +58,14 @@
    make esb_generated_shared
    ```
    编译完成后，在**build**/gen_es_api目录下生成libesb_generated_shared.so 
-   将so拷贝到ASCEND_PATH下lib64目录下。其中8.x.RCx为安装包版本号，请以环境实际版本替换。
+   将so拷贝到ASCEND_PATH下lib64目录下。其中x.x.x为安装包版本号(如，8.5.0)，请以环境实际版本替换。
    ```
-   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/8.x.RCx/x86_64-linux/lib64
-   ln -sf ${INSTALL_PATH}/x86_64-linux/lib64/libesb_generated_shared.so ${INSTALL_PATH}/latest/compiler/lib64/libesb_generated_shared.so
+   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/x.x.x/x86_64-linux/lib64
+   ln -sf ${INSTALL_PATH}/x.x.x/x86_64-linux/lib64/libesb_generated_shared.so ${INSTALL_PATH}/latest/compiler/lib64/libesb_generated_shared.so
    ```
    若为arm环境，目标路径调整为
    ```
-   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/8.x.RCx/aarch64-linux/lib64
+   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/x.x.x/aarch64-linux/lib64
    ```
 4. 执行如下命令编译自定义pass so
    ```
