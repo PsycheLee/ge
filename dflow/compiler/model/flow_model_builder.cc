@@ -14,12 +14,9 @@
 #include "external/ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
-#include "graph/manager/graph_manager.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
-#include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
-#include "dflow/compiler/pne/npu/npu_process_node_engine_impl.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_type_utils.h"
@@ -718,7 +715,7 @@ Status FlowModelBuilder::GetOrAssignDefaultEngine(const ComputeGraphPtr &compute
 }
 
 Status FlowModelBuilder::InitProcessNodeEngines(const std::map<std::string, std::string> &options,
-                                                GraphManager *impl) {
+                                                const std::shared_ptr<ProcessNodeEngineImpl> &pneImpl) {
   auto &engines = ProcessNodeEngineManager::GetInstance().GetEngines();
   if (engines.find(PNE_ID_NPU) == engines.cend()) {
     GELOGW("[Initialize][NPUProcessNodeEngine] is not registered.");
@@ -740,9 +737,7 @@ Status FlowModelBuilder::InitProcessNodeEngines(const std::map<std::string, std:
                         pne->GetEngineName().c_str());
       // special ProcessNodeEngine process
       if ((pne->GetEngineName() == PNE_ID_NPU) || (pne->GetEngineName() == PNE_ID_CPU)) {
-        auto engine_impl = MakeShared<NpuProcessNodeEngineImpl>(impl);
-        GE_CHECK_NOTNULL(engine_impl);
-        pne->SetImpl(engine_impl);
+        pne->SetImpl(pneImpl);
       }
     }
   }
@@ -761,7 +756,7 @@ void FlowModelBuilder::Finalize() {
   process_node_engines_.clear();
 }
 
-Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
+Status FlowModelBuilder::DoBuildGraph(ComputeGraphPtr &compute_graph,
                                       const std::map<std::string, std::string> &options,
                                       const std::vector<GeTensor> &input_tensors,
                                       bool is_sub_graph,
@@ -775,10 +770,20 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
   if (!user_set_host_flag) {
     UpdateThreadLocalOptions(pne_id);
   }
-  PneModelBuilder model_builder(*process_node_engine, compute_graph, options);
-  model_builder.SetIsNeedResetGraphId(is_sub_graph);
+
+  static std::atomic<uint32_t> inner_graph_id_gen_{2000000000};
+  if (is_sub_graph) {
+    compute_graph->SetGraphID(inner_graph_id_gen_++);
+    GELOGD("reassign inner graph = %s, graph id=%u", compute_graph->GetName().c_str(), compute_graph->GetGraphID());
+  }
+
   PneModelPtr pne_model = nullptr;
-  GE_CHK_STATUS_RET_NOLOG(model_builder.BuildModel(input_tensors, pne_model));
+  Status build_ret =
+      process_node_engine->BuildGraph(compute_graph->GetGraphID(), compute_graph, options, input_tensors, pne_model);
+  GE_CHK_STATUS_RET(build_ret, "[Build][PneModel] failed, graph=%s, engine=%s", compute_graph->GetName().c_str(),
+                    process_node_engine->GetEngineName().c_str());
+  GELOGI("[Build][PneModel] successfully, graph=%s, engine=%s", compute_graph->GetName().c_str(),
+         process_node_engine->GetEngineName().c_str());
   if (pne_model != nullptr) {
     GE_CHK_STATUS_RET(flow_model->AddSubModel(pne_model, pne_id),
                       "[Add][Submodel] failed, graph = %s",

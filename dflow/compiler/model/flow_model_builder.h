@@ -13,19 +13,15 @@
 #include <future>
 #include "graph/compute_graph.h"
 #include "graph/manager/graph_manager_utils.h"
-#include "graph/preprocess/graph_prepare.h"
 #include "dflow/compiler/pne/process_node_engine.h"
-#include "dflow/compiler/model/pne_model_builder.h"
-#include "common/model/executor.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
 #include "common/ge_common/util.h"
 
 namespace ge {
-class GraphManager;
 class FlowModelBuilder {
  public:
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
-                                GraphManager *impl);
+                                const ProcessNodeEngineImplPtr &pneImpl);
   void Finalize();
   Status BuildModel(const GraphNodePtr &graph_node,
                     const std::vector<GeTensor> &input_tensors,
@@ -73,7 +69,7 @@ class FlowModelBuilder {
                                  const std::map<std::string, std::string> &options,
                                  const FlowModelPtr &flow_model);
 
-  Status DoBuildGraph(const ComputeGraphPtr &compute_graph,
+  Status DoBuildGraph(ComputeGraphPtr &compute_graph,
                       const std::map<std::string, std::string> &options,
                       const std::vector<GeTensor> &input_tensors,
                       bool is_sub_graph,

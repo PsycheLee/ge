@@ -10,15 +10,9 @@
 #ifndef COMPILE_PROCESS_NODE_ENGINE_NPU_PROCESS_NODE_ENGINE_H_
 #define COMPILE_PROCESS_NODE_ENGINE_NPU_PROCESS_NODE_ENGINE_H_
 
-#include <map>
-#include <string>
-#include <vector>
-
 #include "dflow/compiler/pne/process_node_engine.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
-#include "graph/types.h"
-#include "npu_process_node_engine_impl.h"
 
 namespace ge {
 class NPUProcessNodeEngine : public ProcessNodeEngine {
@@ -27,20 +21,13 @@ class NPUProcessNodeEngine : public ProcessNodeEngine {
 
   Status Finalize() override;
 
-  Status AddGraph(const ComputeGraphPtr &compute_graph, const map<std::string, std::string> &options) override;
+  Status BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
+                    const std::map<std::string, std::string> &options, const std::vector<GeTensor> &inputs,
+                    PneModelPtr &model) override;
 
-  Status RemoveGraph(const uint32_t graph_id) override;
-
-  Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) override;
-
-  Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) override;
-
-  const std::string &GetEngineName(const ge::NodePtr &node_ptr = nullptr) const override;
+  const std::string &GetEngineName() const override;
 
   void SetImpl(ProcessNodeEngineImplPtr impl) override;
-
- private:
-  NpuProcessNodeEngineImpl *engine_impl_ = nullptr;
 };
 }  // namespace ge
 

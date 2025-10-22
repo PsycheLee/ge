@@ -12,8 +12,7 @@
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "base/err_msg.h"
 namespace ge {
-const std::string &CPUProcessNodeEngine::GetEngineName(const NodePtr &node_ptr) const {
-  (void) node_ptr;
+const std::string &CPUProcessNodeEngine::GetEngineName() const {
   return PNE_ID_CPU;
 }
 

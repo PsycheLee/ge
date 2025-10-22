@@ -40,7 +40,14 @@ class DflowGraphManager {
   /// @brief data flow graph manager init
   /// @param [in] options user config params
   /// @return Status result of function
-  Status Initialize(const std::map<std::string, std::string> &options, GraphManager *graph_manager = nullptr);
+  Status Initialize(const std::map<std::string, std::string> &options, GraphManager *graph_manager);
+
+  /// @brief data flow graph manager init
+  /// @param [in] options user config params
+  /// @param [in] pneImpl default graph compiler
+  /// @return Status result of function
+  Status Initialize(const std::map<std::string, std::string> &options,
+                    const std::shared_ptr<ProcessNodeEngineImpl> &pneImpl = nullptr);
 
   /// @brief data flow graph manager finalize
   void Finalize();
