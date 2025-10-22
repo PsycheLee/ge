@@ -256,11 +256,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             hybrid_model_async_exec_test
                                             helper_runtime_test
                                             llm_engine_test
-                                            llm_datadist_test
                                             autofuse_test
                                             llm_wrapper
-                                            llm_datadist_wrapper
-                                            metadef_wrapper
                                             ut_libge_kernel_utest
                                             ut_jit_execution
                                             ut_eager_style_builder
@@ -282,7 +279,6 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ge_running_env_test
                                         helper_runtime_test
                                         llm_engine_test
-                                        llm_datadist_test
                                         autofuse_test
                                         ut_libge_kernel_utest
                                         ut_jit_execution
@@ -291,8 +287,6 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         graphtuner_executor)
     elseif(ENABLE_PYTHON_ST)
         add_dependencies(select_targets llm_wrapper
-                                        llm_datadist_wrapper
-                                        metadef_wrapper
                                         graphtuner_executor
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_ST)
@@ -318,13 +312,10 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ut_libge_helper_utest
                                         ut_flow_graph
                                         ut_llm_engine_utest
-                                        ut_llm_datadist_utest
                                         ut_fast_runtime2_test)
     elseif(ENABLE_PYTHON_UT)
         add_dependencies(select_targets ut_libgraph
-                                        metadef_wrapper
                                         llm_wrapper
-                                        llm_datadist_wrapper
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_UT)
         add_dependencies(select_targets ut_libgraph ut_parser ut_graph)
@@ -377,9 +368,7 @@ else ()
                                         hybrid_executor
                                         gert
                                         llm_engine
-                                        llm_datadist
                                         dflow_runner
-                                        llm_datadist_python
                                         llm_datadist_python_v1
                                         ge_python
                                         pyautofuse
@@ -527,7 +516,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         dflow_runner
                         slice
                         llm_engine
-                        llm_datadist
                         eager_style_graph_builder_base_static
                         eager_style_graph_builder_base
                         gen_esb

@@ -7,8 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-add_subdirectory(llm_datadist)
 add_subdirectory(llm_datadist_v1)
 add_subdirectory(llm_wrapper)
-add_subdirectory(metadef_wrapper)
 add_subdirectory(ge)

@@ -12,7 +12,7 @@
 
 #include <memory>
 #include <string>
-#include "detail/attributes_holder.h"
+#include "graph/detail/attributes_holder.h"
 #include "graph/ge_attr_value.h"
 #include "graph/compute_graph.h"
 

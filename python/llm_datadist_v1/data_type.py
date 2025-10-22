@@ -12,7 +12,7 @@
 
 from enum import Enum
 import numpy as np
-from . import metadef_wrapper
+from . import llm_wrapper as metadef_wrapper
 
 
 class DataType(Enum):
