@@ -11,25 +11,25 @@
 #include <gtest/gtest.h>
 
 #include "graph/debug/ge_op_types.h"
+#include "graph/debug/ge_attr_define.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
-#include "graph/debug/ge_attr_define.h"
-#include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
 
-#include "lowering/loop_api.h"
+#include "lowering/asc_lowerer/loop_api.h"
+#include "lowering/op_lowering_impl/lowering_impl.h"
 #include "lowering/lowerings.h"
-#include "lowering/lowering_impl/lowering_impl.h"
 #include "lowering/asc_ir_lowerer.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
-#include "compliant_op_desc_builder.h"
-
-#include "depends/runtime/src/runtime_stub.h"
 #include "platform/v2/platformv2.h"
+
+#include "op_creator_register.h"
+#include "all_ops_cpp.h"
+#include "esb_graph.h"
+#include "compliant_op_desc_builder.h"
+#include "depends/runtime/src/runtime_stub.h"
 
 using namespace std;
 using namespace testing;

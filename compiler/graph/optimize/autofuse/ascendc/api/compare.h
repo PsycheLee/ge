@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_COMPARE_H__
 #define __ASCENDC_API_COMPARE_H__
 
-#include "kernel_operator.h"
-
 inline __aicore__ void TmpDupInt64(int64_t src, AscendC::LocalTensor<uint8_t> &tmp_buf) {
   uint16_t bit_00 = src & 0xFFFF;        // 最低16位
   uint16_t bit_16 = src >> 16 & 0xFFFF;  // 次低16位
@@ -101,7 +99,7 @@ inline __aicore__ void CompareScalarExtend(const AscendC::LocalTensor<T> &dst,  
 
   uint32_t max_buf_size = sub_res_buf.GetSize();
   uint32_t max_buf_rpt_num = KernelUtils::RptNum<int32_t>(max_buf_size);
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, max_buf_rpt_num);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, max_buf_rpt_num);
   uint32_t max_do_size = max_do_rpt_num * ONE_RPT_SIZE;
   sub_params.blockNumber = KernelUtils::BlkNum<int32_t>(max_do_size);  // real block number
   uint32_t max_dst_rpt_num = max_do_rpt_num / RATIO;
@@ -178,13 +176,13 @@ inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT> &dst, 
   // 计算tmp_buf_size - 32B(scalar占用)
   uint32_t tmp_buf_size = tmp_buf.GetSize() * sizeof(uint8_t) - ONE_BLK_SIZE;  // 单位:sizeof uint8_t
   uint32_t loop_cnt;
-  uint32_t repeat_times = MAX_REPEAT_NUM;
+  uint32_t repeat_times = MAX_REPEAT_TIME;
   uint32_t one_blk_num = KernelUtils::BlkSize<InT>();
   uint32_t one_repeat_num = KernelUtils::RptSize<InT>();
   // 当tmp_bnf_size > ONE_REPEAT_BYTE_SIZE * MAX_REPEAT_NUM时，每次迭代重复MAX_REPEAT_NUM次，
   // 当不够时，重新计算repeat_times,由于每次repeat计算256字节，当cast<half><unsigned char>时可以保证32B对齐
-  if (tmp_buf_size >= (ONE_REPEAT_BYTE_SIZE * MAX_REPEAT_NUM)) {
-    loop_cnt = cal_cnt / (one_repeat_num * MAX_REPEAT_NUM);
+  if (tmp_buf_size >= (ONE_REPEAT_BYTE_SIZE * MAX_REPEAT_TIME)) {
+    loop_cnt = cal_cnt / (one_repeat_num * MAX_REPEAT_TIME);
   } else {
     repeat_times = tmp_buf_size / ONE_REPEAT_BYTE_SIZE;
     loop_cnt = cal_cnt / (repeat_times * one_repeat_num);
@@ -423,7 +421,7 @@ inline __aicore__ void CompareExtendEQ(const AscendC::LocalTensor<T> &dst,      
 
   uint32_t max_buf_size = sub_res_buf.GetSize();
   uint32_t max_buf_rpt_num = KernelUtils::RptNum<int32_t>(max_buf_size);
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, max_buf_rpt_num);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, max_buf_rpt_num);
   uint32_t max_do_size = max_do_rpt_num * ONE_RPT_SIZE;
   uint32_t max_dst_rpt_num = max_do_rpt_num / RATIO;
   uint32_t max_dst_size = max_do_size / RATIO;
@@ -850,7 +848,7 @@ inline __aicore__ void CompareExtendGT(const AscendC::LocalTensor<T> &dst,      
                                        const uint32_t cal_cnt,  // total numbers
                                        AscendC::LocalTensor<uint8_t> &tmp_buf) {
   const uint32_t max_buf_cnt = tmp_buf.GetSize() / (5 * sizeof(uint64_t));
-  const uint32_t one_max_rpt_cal_cnt = MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t);
+  const uint32_t one_max_rpt_cal_cnt = MAX_REPEAT_TIME * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t);
   uint32_t max_cnt = KernelUtils::Min(max_buf_cnt, one_max_rpt_cal_cnt);
   max_cnt = max_cnt / ONE_BLK_SIZE * ONE_BLK_SIZE;  // make sure the dst tensor address each loop is aligned to 32B
   const uint32_t loop_num = cal_cnt / max_cnt;

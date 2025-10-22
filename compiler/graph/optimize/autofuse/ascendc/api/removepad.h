@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REMOVEPAD_H__
 #define __ASCENDC_API_REMOVEPAD_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void RemovePadExtend(const LocalTensor<T>& dst,
                                        const LocalTensor<T>& src,

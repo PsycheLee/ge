@@ -3378,10 +3378,39 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   return ge::SUCCESS;
 }
 
-std::string Kernel::IncludeAndDefines(const std::string &kernel_task_type, bool use_list_tensor) {
+std::string Kernel::GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &fused_schedule_result) {
+  std::set<std::string> api_header_list;
+  std::stringstream ss;
+  for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    for (size_t i = 0; i < scheduled_results.size(); i++) {
+      auto schedule_groups = scheduled_results[i].schedule_groups;
+      for (size_t j = 0; j < schedule_groups.size(); j++) {
+        auto schedule_graphs = schedule_groups[j].impl_graphs;
+        for (size_t k = 0; k < schedule_graphs.size(); k++) {
+          for (const auto &node : schedule_graphs[k].GetAllNodes()) {
+            auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+            GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(),
+                              node->GetNamePtr());
+            for (auto header_str : impl->IncludeApiHeaderFiles()) {
+              if (!api_header_list.count(header_str)) {
+                api_header_list.insert(header_str);
+                ss << "#include \"" << header_str << "\"" << std::endl;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return ss.str();
+}
+
+std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
+                                      const std::string &kernel_task_type, bool use_list_tensor) {
   std::stringstream ss;
 
-  ss << "#include \"kernel_operator.h\"" << std::endl;
+  ss << Kernel::GetIncludeApiHeaderFiles(fused_schedule_result);
   if (use_list_tensor) {
     ss << "#include \"kernel_operator_list_tensor_intf.h\"" << std::endl;
   }

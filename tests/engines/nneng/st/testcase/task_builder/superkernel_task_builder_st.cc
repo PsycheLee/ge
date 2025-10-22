@@ -39,6 +39,7 @@ protected:
     map<string, string> options;
     OpStoreAdapterManager::Instance(AI_CORE_NAME).Initialize(options);
     cout << "SuperkernelTaskBuilderST SetUp" << endl;
+    fe::PlatformInfoManager::Instance().InitializePlatformInfo();
     PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
   }
 

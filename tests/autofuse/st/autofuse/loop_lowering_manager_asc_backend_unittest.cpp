@@ -13,21 +13,21 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
-#include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
-#include "lowering/loop_api.h"
-#include "lowering/asc_overrides.h"
+
+#include "lowering/asc_lowerer/loop_api.h"
+#include "lowering/asc_lowerer/asc_overrides.h"
 #include "lowering/lowerings.h"
-#include "lowering/lowering_impl/lowering_impl.h"
+#include "lowering/op_lowering_impl/lowering_impl.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
-#include "compliant_op_desc_builder.h"
-#include "depends/runtime/src/runtime_stub.h"
-
 #include "backend/backend_spec.h"
 #include "platform/v2/platformv2.h"
 
+#include "op_creator_register.h"
+#include "all_ops_cpp.h"
+#include "esb_graph.h"
+#include "compliant_op_desc_builder.h"
+#include "depends/runtime/src/runtime_stub.h"
 #include <gtest/gtest.h>
 
 using namespace std;

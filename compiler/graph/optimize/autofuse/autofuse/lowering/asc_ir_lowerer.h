@@ -12,7 +12,7 @@
 
 
 #include "graph/node.h"
-#include "loop_api.h"
+#include "asc_lowerer/loop_api.h"
 #include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {

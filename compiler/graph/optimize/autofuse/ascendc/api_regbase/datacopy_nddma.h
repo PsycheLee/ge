@@ -11,8 +11,6 @@
 #ifndef DATACOPY_NDDMA_H
 #define DATACOPY_NDDMA_H
 
-#include "kernel_operator.h"
-
 template <typename T, uint8_t dim>
 inline __aicore__ void DataCopyNddma(const AscendC::LocalTensor<T> &dst, const AscendC::GlobalTensor<T> &src,
                                      const int64_t (&output_dims)[dim], const int64_t (&output_stride)[dim],

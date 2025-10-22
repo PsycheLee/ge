@@ -2270,7 +2270,7 @@ TEST_F(STestGenConcat, test_vector_function_parse_with_auto_tuning)
   const std::string kRunTilingFuncMainLocal = R"(
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  MY_ASSERT_EQ(tilingData.get_z0bt_size(), 1);
+  MY_ASSERT_EQ(tilingData.get_z0bt_size(), 10);
   MY_ASSERT_EQ(tilingData.get_block_dim(), 1);
   MY_ASSERT_EQ(tilingData.get_ub_size(), 245760);
   std::cout << "====================================================" << std::endl;

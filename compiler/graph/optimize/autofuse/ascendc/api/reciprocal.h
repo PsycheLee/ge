@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_RECIPROCAL_H__
 #define __ASCENDC_API_RECIPROCAL_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void ReciprocalExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                         const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
@@ -31,7 +29,7 @@ inline __aicore__ void ReciprocalExtend(const AscendC::LocalTensor<T> &dst, cons
   // Calc when size > max_repeat
   const int one_repeat_calc_size = ONE_REPEAT_BYTE_SIZE / sizeof(T);
   int32_t max_repeat = size / one_repeat_calc_size;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : (max_repeat == 0 ? 1 : max_repeat);
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : (max_repeat == 0 ? 1 : max_repeat);
   const int max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(T);
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
     Div(dst[calc_size], ones, src[calc_size], ONE_REPEAT_BYTE_SIZE / sizeof(T), max_repeat, div_repeat);

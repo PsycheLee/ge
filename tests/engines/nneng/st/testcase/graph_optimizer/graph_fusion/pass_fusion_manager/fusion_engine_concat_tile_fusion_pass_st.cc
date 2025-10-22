@@ -32,6 +32,7 @@ class fusion_concat_tile_fusion_cast_st : public testing::Test {
 public:
   const string GRAPH_NAME = "test";
   const string CONCATV2 = "ConcatV2";
+  const string CONCAT = "Concat";
   const string TILED = "TileD";
   const string TILE = "Tile";
 protected:
@@ -447,6 +448,80 @@ protected:
     ge::GraphUtils::AddEdge(concat_node->GetOutDataAnchor(0), end_node->GetInDataAnchor(0));
   }
 
+  void InitGraph5(ComputeGraphPtr &graph) {
+    OpDescPtr tile1 = std::make_shared<OpDesc>("tile0", TILED);
+    OpDescPtr tile2 = std::make_shared<OpDesc>("tile1", TILED);
+    OpDescPtr tile3 = std::make_shared<OpDesc>("tile2", TILED);
+    OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCAT);
+    OpDescPtr end = std::make_shared<OpDesc>("end", "End");
+    ge::AttrUtils::SetListInt(tile1, "multiples", vector<int64_t>{128, 1, 1, 4});
+    ge::AttrUtils::SetListInt(tile2, "multiples", vector<int64_t>{128, 1, 1 ,4});
+    ge::AttrUtils::SetListInt(tile3, "multiples", vector<int64_t>{128, 1, 1, 4});
+
+    OpDescPtr data1 = std::make_shared<OpDesc>("data0", "Data");
+    OpDescPtr data2 = std::make_shared<OpDesc>("data1", "Data");
+    OpDescPtr data3 = std::make_shared<OpDesc>("data2", "Data");
+
+    OpDescPtr const_data = std::make_shared<OpDesc>("const", "Constant");
+
+    // add descriptor
+    ge::GeShape shape0({1, 6, 1, 1});
+    GeTensorDesc input_desc0(shape0, ge::FORMAT_NCHW, ge::DT_FLOAT);
+    input_desc0.SetOriginShape(shape0);
+    tile1->AddInputDesc(input_desc0);
+    tile2->AddInputDesc(input_desc0);
+    tile3->AddInputDesc(input_desc0);
+    data1->AddOutputDesc(input_desc0);
+    data2->AddOutputDesc(input_desc0);
+    data3->AddOutputDesc(input_desc0);
+
+    ge::GeShape shape1({4, 6, 4, 4});
+    GeTensorDesc out_desc(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT);
+    out_desc.SetOriginShape(shape1);
+    tile1->AddOutputDesc(out_desc);
+    tile2->AddOutputDesc(out_desc);
+    tile3->AddOutputDesc(out_desc);
+
+    concat->AddInputDesc(out_desc);
+    concat->AddInputDesc(out_desc);
+    concat->AddInputDesc(out_desc);
+
+
+    ge::GeShape shape2({128, 6, 3, 8});
+    GeTensorDesc out_desc2(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT);
+    out_desc2.SetOriginShape(shape2);
+    concat->AddOutputDesc(out_desc2);
+    end->AddInputDesc(out_desc2);
+
+    ge::GeShape shape3({1});
+    GeTensorDesc out_desc3(shape2, ge::FORMAT_ND, ge::DT_INT32);
+    concat->AddInputDesc(out_desc3);
+    const_data->AddOutputDesc(out_desc3);
+
+
+    NodePtr tile1_node = graph->AddNode(tile1);
+    NodePtr tile2_node = graph->AddNode(tile2);
+    NodePtr tile3_node = graph->AddNode(tile3);
+    NodePtr data1_node = graph->AddNode(data1);
+    NodePtr data2_node = graph->AddNode(data2);
+    NodePtr data3_node = graph->AddNode(data3);
+    NodePtr concat_node = graph->AddNode(concat);
+    NodePtr const_op = graph->AddNode(const_data);
+    
+    
+    NodePtr end_node = graph->AddNode(end);
+
+    ge::GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), tile1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(data2_node->GetOutDataAnchor(0), tile2_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(data3_node->GetOutDataAnchor(0), tile3_node->GetInDataAnchor(0));
+
+    ge::GraphUtils::AddEdge(tile1_node->GetOutDataAnchor(0), concat_node->GetInDataAnchor(1));
+    ge::GraphUtils::AddEdge(tile2_node->GetOutDataAnchor(0), concat_node->GetInDataAnchor(2));
+    ge::GraphUtils::AddEdge(tile3_node->GetOutDataAnchor(0), concat_node->GetInDataAnchor(3));
+    ge::GraphUtils::AddEdge(const_op->GetOutDataAnchor(0), concat_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(concat_node->GetOutDataAnchor(0), end_node->GetInDataAnchor(0));
+  }
+
 static void DumpGraph(const ge::ComputeGraphPtr graph, string graph_name) {
     printf("start to dump graph %s...\n", graph_name.c_str());
     for (ge::NodePtr node : graph->GetAllNodes()) {
@@ -520,6 +595,21 @@ TEST_F(fusion_concat_tile_fusion_cast_st, concat_tile_not_changed1) {
 TEST_F(fusion_concat_tile_fusion_cast_st, concat_tile_Success1) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
   InitGraph3(graph);
+  ConcatTileFusionPass pass;
+  vector<ge::NodePtr> fusion_nodes = {};
+  PatternFusionBasePass::Mapping mapping;
+  std::shared_ptr<FusionPattern::OpDesc> op_desc1 = std::make_shared<FusionPattern::OpDesc>();
+  op_desc1->id = "concat";
+  NodePtr node1 = graph->FindNode("concat");
+  mapping[op_desc1] = std::vector<ge::NodePtr>{node1};
+  Status status= pass.Fusion(*graph, mapping, fusion_nodes);
+  DumpGraph(graph, "test");
+  EXPECT_EQ(fe::SUCCESS, status);
+}
+
+TEST_F(fusion_concat_tile_fusion_cast_st, concat_tile_Success2) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitGraph5(graph);
   ConcatTileFusionPass pass;
   vector<ge::NodePtr> fusion_nodes = {};
   PatternFusionBasePass::Mapping mapping;

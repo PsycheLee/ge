@@ -80,6 +80,7 @@ private:
                                  std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors) const;
   Status GetShapeLimited(const ge::DataType &data_type);
   bool GetConcatConstantNode(const ge::NodePtr &concat_node, int32_t &indx);
+  bool GetConcatV2ConstantNode(const ge::NodePtr &concat_node, int32_t &indx);
   Status RemoveTileEdge(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes,
                         const ge::NodePtr &concat_node) const;
   Status ConcatAddConcatDimsInfo(const ge::NodePtr &new_concat_node, std::vector<ge::NodePtr> &tile_inputs);

@@ -19,7 +19,7 @@
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "op_creator_register.h"
-#include "lowering/loop_api.h"
+#include "lowering/asc_lowerer/loop_api.h"
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
 #include "lowering/asc_ir_lowerer.h"

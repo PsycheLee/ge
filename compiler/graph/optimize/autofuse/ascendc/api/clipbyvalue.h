@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_CLIPBYVALUE_H__
 #define __ASCENDC_API_CLIPBYVALUE_H__
 
-#include "kernel_operator.h"
-
 // 场景1，x, min, max, 是tensor
 template <typename T>
 inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_x,

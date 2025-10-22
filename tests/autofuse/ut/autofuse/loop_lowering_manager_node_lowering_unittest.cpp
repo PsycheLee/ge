@@ -7,26 +7,28 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+#include <utility>
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
+
+#include "graph/utils/graph_utils_ex.h"
+#include "lowering/asc_lowerer/loop_api.h"
+#include "lowering/lowerings.h"
+#include "lowering/op_lowering_impl/lowering_impl.h"
+#include "utils/auto_fuse_config.h"
+#include "backend/backend_spec.h"
+#include "platform/v2/platformv2.h"
+#include "ascgen_log.h"
+
 #include "op_creator_register.h"
 #include "all_ops_cpp.h"
 #include "esb_graph.h"
 #include "compliant_op_desc_builder.h"
-#include "graph/utils/graph_utils_ex.h"
-#include "lowering/loop_api.h"
-#include "lowering/lowerings.h"
-#include "lowering/lowering_impl/lowering_impl.h"
-#include "utils/auto_fuse_config.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "backend/backend_spec.h"
-#include "platform/v2/platformv2.h"
-#include "ascgen_log.h"
 #include <gtest/gtest.h>
 
-#include <utility>
 using namespace std;
 using namespace testing;
 

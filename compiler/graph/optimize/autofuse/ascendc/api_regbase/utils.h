@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_REGBASE_API_UTILS_H__
 #define __ASCENDC_REGBASE_API_UTILS_H__
 
-#include "kernel_operator.h"
-
 namespace {
 
 constexpr static AscendC::MicroAPI::CastTrait cast_trait_none = {

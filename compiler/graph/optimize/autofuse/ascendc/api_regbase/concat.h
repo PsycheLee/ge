@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REGBASE_CONCAT_H__
 #define __ASCENDC_API_REGBASE_CONCAT_H__
 
-#include "kernel_operator.h"
-
 namespace concat {
 template<size_t INPUT_NUM>
 struct ConcatTiling {

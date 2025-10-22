@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_RSQRT_H__
 #define __ASCENDC_API_RSQRT_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                    const LocalTensor<float> &blk_tensor_with_value_1,
@@ -32,7 +30,7 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
 
   // Calc when size > max_repeat
   int max_repeat = float_sqrt.GetSize() / (ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const int max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(float);
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
     if constexpr (std::is_same<T, float>::value) {

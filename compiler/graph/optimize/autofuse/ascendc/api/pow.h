@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_POW_H__
 #define __ASCENDC_API_POW_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
                            const AscendC::LocalTensor<T> &src2, const uint32_t calCount,

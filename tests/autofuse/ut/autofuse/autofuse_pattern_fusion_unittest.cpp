@@ -15,13 +15,12 @@
  #include "graph/debug/ge_attr_define.h"
  #include "../../eager_style_graph_builder/all_ops_cpp.h"
  #include "../../eager_style_graph_builder/esb_graph.h"
- #include "lowering/loop_api.h"
- #include "lowering/asc_overrides.h"
+ #include "lowering/asc_lowerer/loop_api.h"
+ #include "lowering/asc_lowerer/asc_overrides.h"
  #include "lowering/lowerings.h"
  #include "utils/autofuse_attrs.h"
  #include "utils/auto_fuse_config.h"
  #include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
- //#include "ge_running_env/op_reg.h"
  #include "pattern_fusion/flatten_concat_pass.h"
  #include "pattern_fusion/flatten_split_pass.h"
  #include "pattern_fusion/pattern_fusion.h"
@@ -49,7 +48,14 @@ REG_OP(ConcatV2D)
 .REQUIRED_ATTR(concat_dim, Int)
 .ATTR(N, Int, 1)
 .OP_END_FACTORY_REG(ConcatV2D)
- 
+
+REG_OP(ConcatD)
+.DYNAMIC_INPUT(x, TensorType({DT_FLOAT,DT_FLOAT16,DT_INT8,DT_INT16,DT_INT32,DT_INT64,DT_UINT8,DT_UINT16,DT_UINT32,DT_UINT64}))
+.OUTPUT(y, TensorType({DT_FLOAT,DT_FLOAT16,DT_INT8,DT_INT16,DT_INT32,DT_INT64,DT_UINT8,DT_UINT16,DT_UINT32,DT_UINT64}))
+.REQUIRED_ATTR(concat_dim, Int)
+.ATTR(N, Int, 1)
+.OP_END_FACTORY_REG(ConcatD)
+
  TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess) {
    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test1");
    OpDescPtr op_desc_switch1 = std::make_shared<OpDesc>("switch1", "switch");

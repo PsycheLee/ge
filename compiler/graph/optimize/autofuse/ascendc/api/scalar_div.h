@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_SCALAR_DIV_H__
 #define __ASCENDC_API_SCALAR_DIV_H__
 
-#include "kernel_operator.h"
-
 template <typename T, bool IS_SCALAR_LATTER = true>
 inline __aicore__ void Divs(const LocalTensor<T> &dst, const LocalTensor<T> &src, const T constant_x,
                             const uint32_t calc_cnt, LocalTensor<uint8_t> &tmp_buf) {
@@ -29,18 +27,18 @@ inline __aicore__ void Divs(const LocalTensor<T> &dst, const LocalTensor<T> &src
   }
   const uint32_t one_rpt_num = KernelUtils::RptSize<T>();
   const uint32_t repeat_times = calc_cnt / one_rpt_num;
-  uint32_t max_rpt_loop_cnt = repeat_times / MAX_REPEAT_NUM;
+  uint32_t max_rpt_loop_cnt = repeat_times / MAX_REPEAT_TIME;
   SetMaskNorm();
   AscendC::SetVectorMask<T, MaskMode::NORMAL>(one_rpt_num);
   for (uint32_t idx = 0; idx < max_rpt_loop_cnt; idx++) {
     if constexpr (IS_SCALAR_LATTER) {
-      AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
+      AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, MAX_REPEAT_TIME, binary_param);
     } else {
-      AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
+      AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, MAX_REPEAT_TIME, binary_param);
     }
-    calc_size += MAX_REPEAT_NUM * one_rpt_num;
+    calc_size += MAX_REPEAT_TIME * one_rpt_num;
   }
-  uint32_t remain_rpt_times = repeat_times - max_rpt_loop_cnt * MAX_REPEAT_NUM;
+  uint32_t remain_rpt_times = repeat_times - max_rpt_loop_cnt * MAX_REPEAT_TIME;
   if (remain_rpt_times != 0) {
     if constexpr (IS_SCALAR_LATTER) {
       AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, remain_rpt_times, binary_param);

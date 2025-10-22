@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_LOGICAL_H__
 #define __ASCENDC_API_LOGICAL_H__
 
-#include "kernel_operator.h"
-
 template <typename T, void (*ApiCall)(const LocalTensor<half> &dstLocal, const LocalTensor<half> &src0Local,
                                       const LocalTensor<half> &src1Local, uint64_t mask, const uint8_t repeatTimes,
                                       const BinaryRepeatParams &repeatParams)>
@@ -49,7 +47,7 @@ inline __aicore__ void Int64LogicalCommon(const LocalTensor<uint8_t> &dst, const
   repeat_params.blockNumber = size / ONE_BLK_HALF_NUM;
 
   uint64_t max_repeat = cast_buf_size / ONE_REPEAT_HALF_SIZE;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * ONE_REPEAT_HALF_SIZE;
 
   uint32_t cal_size = 0;
@@ -117,7 +115,7 @@ inline __aicore__ void HalfLogicalCommon(const LocalTensor<uint8_t> &dst, const 
   repeat_params.blockNumber = size / ONE_BLK_HALF_NUM;
 
   uint64_t max_repeat = api_buf.GetSize() / ONE_REPEAT_HALF_SIZE;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * ONE_REPEAT_HALF_SIZE;
 
   uint32_t cal_size = 0;
@@ -171,7 +169,7 @@ inline __aicore__ void OtherTypeLogicalCommon(const LocalTensor<uint8_t> &dst, c
 
   uint32_t cal_size = 0;
   uint64_t max_repeat = cast_buf_size / ONE_REPEAT_HALF_SIZE;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * ONE_REPEAT_HALF_SIZE;
   for (; cal_size + max_repeat_size < size; cal_size += max_repeat_size) {
     Cast(cast_src1, src1[cal_size], RoundMode::CAST_NONE, max_repeat_size);
@@ -232,7 +230,7 @@ inline __aicore__ void Int64LogicalCommonScalarExtend(const LocalTensor<uint8_t>
   repeat_params.blockNumber = size / ONE_BLK_HALF_NUM;
 
   uint64_t max_repeat = cast_buf_size / ONE_REPEAT_HALF_SIZE;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * ONE_REPEAT_HALF_SIZE;
 
   half cast_half_src2 = ScalarCast<float, half, RoundMode::CAST_ODD>((float)src2);
@@ -295,7 +293,7 @@ inline __aicore__ void HalfLogicalCommonScalarExtend(const LocalTensor<uint8_t> 
   repeat_params.blockNumber = size / ONE_BLK_HALF_NUM;
 
   uint64_t max_repeat = api_buf.GetSize() / ONE_REPEAT_HALF_SIZE;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * ONE_REPEAT_HALF_SIZE;
 
   uint32_t cal_size = 0;
@@ -349,7 +347,7 @@ inline __aicore__ void OtherTypeLogicalCommonScalarExtend(const LocalTensor<uint
 
   uint32_t cal_size = 0;
   uint64_t max_repeat = cast_buf_size / ONE_REPEAT_HALF_SIZE;
-  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * ONE_REPEAT_HALF_SIZE;
   for (; cal_size + max_repeat_size < size; cal_size += max_repeat_size) {
     Cast(cast_src1, src1[cal_size], RoundMode::CAST_NONE, max_repeat_size);

@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_CAST_H__
 #define __ASCENDC_API_CAST_H__
 
-#include "kernel_operator.h"
-
 template <typename InT, typename OutT>
 inline __aicore__ AscendC::RoundMode GetRoundMode() {
   // 对标单算子和torch

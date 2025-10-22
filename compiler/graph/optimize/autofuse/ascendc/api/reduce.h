@@ -10,8 +10,6 @@
 #ifndef __ASCENDC_API_REDUCE_H__
 #define __ASCENDC_API_REDUCE_H__
 
-#include "kernel_operator.h"
-
 template <typename T>
 inline __aicore__ void WholeReduceSumAdapt(const LocalTensor<T> &dstLocal, const LocalTensor<T> &srcLocal,
                                            const int32_t mask, const int32_t repeatTimes, const int32_t dstRepStride,
