@@ -16,10 +16,7 @@
 
 #include <iostream>
 #include "es_all_ops.h"
-#include "ge/pattern_matcher.h"
-#include "ge/graph_rewriter.h"
-#include "ge/pattern_fusion_pass.h"
-#include "ge/fusion_pass_reg.h"
+#include "ge/fusion/pass/pattern_fusion_pass.h"
 
 using namespace ge;
 using namespace fusion;

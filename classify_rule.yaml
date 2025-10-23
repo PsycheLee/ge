@@ -75,6 +75,7 @@ graphengine:
       - tests/ut
       - tests/CMakeLists.txt
       - tests/run_test.sh
+      - tests/dflow
       - scripts/build
       - scripts/clean
       - scripts/config
@@ -92,7 +93,6 @@ graphengine:
       - base/parser
       - dflow/deployer/daemon/deployer_daemon.cc
       - dflow/deployer/common/utils/process_utils.cc
-      - dflow/compiler/partition
       - compiler/pne/udf/system_utils.cc
       - executor/hybrid/hybrid_davinci_model_stub.cc
       - build.sh
@@ -105,6 +105,7 @@ graphengine:
       - parser/parser/common/parser_types.cc
       - dflow/flow_graph/data_flow_attr_define.cc
       - compiler/graph/eager_style/eager_style_generator/main.cc
+      - examples
   llt:
     ut_check:true
     st_check:true

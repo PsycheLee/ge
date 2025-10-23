@@ -236,6 +236,10 @@ Status InnerSession::Finalize() {
     return SUCCESS;
   }
   UpdateThreadContext(std::map<std::string, std::string>{});
+  if (dflow_session_impl_ != nullptr) {
+    // must call before rtDeviceReset.
+    GE_CHK_STATUS_RET(dflow_session_impl_->Finalize(), "[Finalize][DflowSession] failed.");
+  }
   Status ret = InnerFinalize();
   if (ret != SUCCESS) {
     // Subsequent code execution is required, so no return is required
@@ -244,7 +248,6 @@ Status InnerSession::Finalize() {
   }
 
   is_initialized_ = false;
-
   // release analyzer saved info(Session Level)
   Analyzer::GetInstance()->DestroySessionJsonObject(session_id_);
 
@@ -254,9 +257,6 @@ Status InnerSession::Finalize() {
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
-  if (dflow_session_impl_ != nullptr) {
-    GE_CHK_STATUS_RET(dflow_session_impl_->Finalize(), "[Finalize][DflowSession] failed.");
-  }
   return ret;
 }
 

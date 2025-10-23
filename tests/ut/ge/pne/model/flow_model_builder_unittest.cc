@@ -18,7 +18,6 @@
 #include "dflow/compiler/model/flow_model_builder.h"
 #include "dflow/compiler/pne/cpu/cpu_process_node_engine.h"
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
-#include "dflow/compiler/pne/npu/npu_process_node_engine_impl.h"
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "exec_runtime/execution_runtime.h"
@@ -91,14 +90,11 @@ namespace {
 std::function<Status(const std::map<std::string, std::string> &options,
                      ComputeGraphPtr &compute_graph)> mock_gen_deploy_plan;
 
-class MockNpuEngineImpl : public NpuProcessNodeEngineImpl {
+class MockNpuEngineImpl : public ProcessNodeEngineImpl {
  public:
-  explicit MockNpuEngineImpl(GraphManager *graph_manager) : NpuProcessNodeEngineImpl(graph_manager) {}
-  Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) override {
-    return SUCCESS;
-  }
-
-  Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) override {
+  Status BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
+                    const std::map<std::string, std::string> &options, const std::vector<GeTensor> &inputs,
+                    PneModelPtr &model) override {
     auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
     ge_root_model->SetModelName(compute_graph->GetName());
@@ -238,15 +234,23 @@ class MockExecutor : public Executor {
     return SUCCESS;
   }
 };
-
-
+Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
+  return SUCCESS;
+}
+int32_t g_so_addr = 0;
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlSym(void *handle, const char *func_name) override {
+    if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
+      return (void *) &InitializeHeterogeneousRuntime;
+    }
     return dlsym(handle, func_name);
   }
 
   void *DlOpen(const char *file_name, int32_t mode) override {
+    if (string("libmodel_deployer.so") == file_name) {
+      return (void *) &g_so_addr;
+    }
     return dlopen(file_name, mode);
   }
   int32_t DlClose(void *handle) override {
@@ -310,7 +314,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
@@ -363,7 +367,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
@@ -424,7 +428,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
@@ -439,64 +443,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   ASSERT_EQ(flow_model->GetSubmodels().size(), 1);
   EXPECT_EQ(flow_model->GetSubmodels().cbegin()->second->GetLogicDeviceId(), logic_device_id);
   EXPECT_EQ(flow_model->GetSubmodels().cbegin()->second->GetRedundantLogicDeviceId(), redundant_logic_device_id);
-}
-
-// with flow attr, flow model need generate model relation and flatten.
-TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition_but_with_flow_attr) {
-  DEF_GRAPH(dynamic_graph) {
-    auto data_0 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op1 = OP_CFG("FakeOpNpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op2 = OP_CFG("FakeOpNpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op3 = OP_CFG("FakeOpNpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op3", fake_type2_op3)->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(dynamic_graph);
-  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
-  uint32_t graph_id = 1U;
-  root_graph->SetGraphID(graph_id);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
-  FlowModelBuilder flow_model_builder;
-  flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
-  map<string, string> options;
-  EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
-
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
-  FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
-  EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
 }
 
 TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
@@ -556,9 +502,9 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  cpu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  cpu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_CPU] = cpu_engine;
   auto fn_cpu = []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
@@ -622,9 +568,9 @@ TEST_F(FlowModelBuilderTest, FlowModelBuild) {
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  cpu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  cpu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_CPU] = cpu_engine;
   auto fn_cpu = []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
@@ -834,7 +780,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
@@ -969,7 +915,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_FAILED) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
@@ -1076,7 +1022,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, comput_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
@@ -1183,7 +1129,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();

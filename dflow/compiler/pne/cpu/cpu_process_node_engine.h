@@ -20,7 +20,7 @@ class CPUProcessNodeEngine : public NPUProcessNodeEngine {
   CPUProcessNodeEngine() = default;
   ~CPUProcessNodeEngine() override = default;
 
-  const std::string &GetEngineName(const ge::NodePtr &node_ptr = nullptr) const override;
+  const std::string &GetEngineName() const override;
 };
 }  // namespace ge
 

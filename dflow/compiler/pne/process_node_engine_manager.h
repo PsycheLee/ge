@@ -34,7 +34,6 @@ class ProcessNodeEngineManager {
   Status RegisterEngine(const std::string &engine_id, const ProcessNodeEnginePtr &engine, CreateFn const fn);
   ProcessNodeEnginePtr GetEngine(const std::string &engine_id) const;
   ProcessNodeEnginePtr CloneEngine(const std::string &engine_id) const;
-  std::string GetEngineName(const std::string &engine_id, const ge::NodePtr &node_ptr);
   inline const std::map<std::string, ProcessNodeEnginePtr> &GetEngines() const { return engines_map_; }
   bool IsEngineRegistered(const std::string &engine_id) const;
 

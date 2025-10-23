@@ -247,16 +247,6 @@ TEST_F(UdfProcessNodeEngineTest, InitAndFinalize) {
   EXPECT_EQ(udf_engine.Finalize(), SUCCESS);
 }
 
-TEST_F(UdfProcessNodeEngineTest, OptimizeGraph) {
-  UdfProcessNodeEngine udf_engine;
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(udf_engine.Initialize(options), SUCCESS);
-  const std::vector<GeTensor> inputs;
-  ComputeGraphPtr compute_graph = BuildComputeGraph("");
-  EXPECT_EQ(udf_engine.OptimizeGraph(inputs, compute_graph), SUCCESS);
-  EXPECT_EQ(udf_engine.Finalize(), SUCCESS);
-}
-
 TEST_F(UdfProcessNodeEngineTest, BuildGraph) {
   UdfProcessNodeEngine udf_engine;
   std::map<std::string, std::string> options;
@@ -268,7 +258,9 @@ TEST_F(UdfProcessNodeEngineTest, BuildGraph) {
   }
   ComputeGraphPtr compute_graph = BuildComputeGraph(path);
   PneModelPtr model = nullptr;
-  EXPECT_EQ(udf_engine.BuildGraph(compute_graph, model), SUCCESS);
+  uint32_t graph_id = 0;
+  std::vector<GeTensor> inputs;
+  EXPECT_EQ(udf_engine.BuildGraph(graph_id, compute_graph, options, inputs, model), SUCCESS);
   EXPECT_EQ(udf_engine.Finalize(), SUCCESS);
   (void)remove(path.c_str());
 }
@@ -299,7 +291,9 @@ TEST_F(UdfModelTest, SerializeAndUnSerializeBuiltInModel) {
   }
   ComputeGraphPtr compute_graph = BuildComputeGraph(path);
   PneModelPtr model = nullptr;
-  EXPECT_EQ(udf_engine.BuildGraph(compute_graph, model), SUCCESS);
+  uint32_t graph_id = 0;
+  std::vector<GeTensor> inputs;
+  EXPECT_EQ(udf_engine.BuildGraph(graph_id, compute_graph, options, inputs, model), SUCCESS);
   if (model != nullptr) {
     model->SetIsBuiltinModel(true);
     ModelBufferData buffer;
@@ -321,7 +315,9 @@ TEST_F(UdfModelTest, SerializeAndUnSerializeUserDefineModel) {
   }
   ComputeGraphPtr compute_graph = BuildComputeGraph(path);
   PneModelPtr model = nullptr;
-  EXPECT_EQ(udf_engine.BuildGraph(compute_graph, model), SUCCESS);
+  uint32_t graph_id = 0;
+  std::vector<GeTensor> inputs;
+  EXPECT_EQ(udf_engine.BuildGraph(graph_id, compute_graph, options, inputs, model), SUCCESS);
   if (model != nullptr) {
     model->SetIsBuiltinModel(false);
     model->SetSavedModelPath(path);
