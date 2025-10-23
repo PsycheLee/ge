@@ -301,10 +301,23 @@ ge::Status FindNodeNameFromSubGraph(const bg::ValueHolderPtr &order_holder, cons
  **/
 // replace old kernel name&idx to new kernel name&idx which is changed by pass.
 KernelNameAndIdx ExecutorDumper::GetKernelNameAndIdxAfterPass(const ge::OpDesc *op_desc,
-                                                              const KernelNameAndIdx &kernel_name_and_idx) const {
+                                                              const KernelNameAndIdx &kernel_name_and_idx,
+                                                              NodeDumpUnit *dump_unit) const {
   auto pass_changed_info = op_desc->TryGetExtAttr(kPassChangedInfo, PassChangedKernels{});
   for (auto &pass_changed_kernel : pass_changed_info.pass_changed_kernels) {
-    if (kernel_name_and_idx == pass_changed_kernel.first) {
+    // 映射关系里记录了launch name时才去比较，目前只有CopyFlowLaunch场景记录了launch name
+    if (!pass_changed_kernel.first.launch_name.empty()) {
+      if (kernel_name_and_idx == pass_changed_kernel.first) {
+        const auto iter = compute_node_name_to_launch_kernel_name_.find(dump_unit->node->GetName());
+        if ((iter != compute_node_name_to_launch_kernel_name_.end()) &&
+            (pass_changed_kernel.first.launch_name == iter->second)) {
+          GELOGI("[Dumper] Pass changed %s[%d] %s to %s[%d]", kernel_name_and_idx.kernel_name.c_str(),
+                 kernel_name_and_idx.idx, kernel_name_and_idx.launch_name.c_str(),
+                 pass_changed_kernel.second.kernel_name.c_str(), pass_changed_kernel.second.idx);
+          return pass_changed_kernel.second;
+        }
+      }
+    } else if (kernel_name_and_idx == pass_changed_kernel.first) {
       GELOGI("[Dumper] Pass changed %s[%d] to %s[%d]", kernel_name_and_idx.kernel_name.c_str(), kernel_name_and_idx.idx,
              pass_changed_kernel.second.kernel_name.c_str(), pass_changed_kernel.second.idx);
       return pass_changed_kernel.second;
@@ -339,9 +352,9 @@ ge::Status ExecutorDumper::InitOutputShapes(const PlacedLoweringResult &placed_l
     if (out_shape == nullptr) {
       continue;
     }
-    auto name_and_idx =
-        GetKernelNameAndIdxAfterPass(bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_shape),
-                                     {bg::ValueHolderUtils::GetNodeName(out_shape), out_shape->GetOutIndex()});
+    auto name_and_idx = GetKernelNameAndIdxAfterPass(
+        bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_shape),
+        {bg::ValueHolderUtils::GetNodeName(out_shape), out_shape->GetOutIndex()}, dump_unit);
     if ((InitOutputChainFromMainGraph(name_and_idx, dump_unit, dump_unit->output_shapes, false) == ge::SUCCESS) ||
         (InitOutputChainFromInitGraph(name_and_idx, dump_unit, dump_unit->output_shapes, false) == ge::SUCCESS)) {
       continue;
@@ -418,7 +431,7 @@ ge::Status ExecutorDumper::InitInputShapes(const LowerInputInfo &input_info, Nod
     const auto peer_op_desc = bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_shape);
     const auto output_index = out_shape->GetOutIndex();
     const auto peer_op_name = peer_op_desc->GetName();
-    auto name_and_idx = GetKernelNameAndIdxAfterPass(peer_op_desc, {peer_op_name, output_index});
+    auto name_and_idx = GetKernelNameAndIdxAfterPass(peer_op_desc, {peer_op_name, output_index}, dump_unit);
     if ((InitOutputChainFromMainGraph(name_and_idx, dump_unit, input_shapes, true) == ge::SUCCESS) ||
         (InitOutputChainFromInitGraph(name_and_idx, dump_unit, input_shapes, true) == ge::SUCCESS)) {
       continue;
@@ -451,7 +464,7 @@ ge::Status ExecutorDumper::InitOutputAddrs(const PlacedLoweringResult &placed_lo
     }
     auto name_and_idx =
         GetKernelNameAndIdxAfterPass(bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_addr),
-                                     {bg::ValueHolderUtils::GetNodeName(out_addr), out_addr->GetOutIndex()});
+                                     {bg::ValueHolderUtils::GetNodeName(out_addr), out_addr->GetOutIndex()}, dump_unit);
     if ((InitOutputChainFromMainGraph(name_and_idx, dump_unit, dump_unit->output_addrs, false) == ge::SUCCESS) ||
         (InitOutputChainFromInitGraph(name_and_idx, dump_unit, dump_unit->output_addrs, false) == ge::SUCCESS)) {
       continue;
@@ -480,7 +493,7 @@ ge::Status ExecutorDumper::InitInputAddrs(const LowerInputInfo &input_info, Node
     const auto peer_op_desc = bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_addr);
     const auto output_index = out_addr->GetOutIndex();
     const auto peer_op_name = peer_op_desc->GetName();
-    auto name_and_idx = GetKernelNameAndIdxAfterPass(peer_op_desc, {peer_op_name, output_index});
+    auto name_and_idx = GetKernelNameAndIdxAfterPass(peer_op_desc, {peer_op_name, output_index}, dump_unit);
     if ((InitOutputChainFromMainGraph(name_and_idx, dump_unit, input_addrs, true) == ge::SUCCESS) ||
         (InitOutputChainFromInitGraph(name_and_idx, dump_unit, input_addrs, true) == ge::SUCCESS)) {
       continue;
@@ -697,9 +710,29 @@ ge::Status ExecutorDumper::Init() {
   GELOGD("[Dumper] Start to init dumper.");
   GE_ASSERT_SUCCESS(InitByGraphType(kMainExeGraph));
   GE_ASSERT_SUCCESS(InitByGraphType(kInitExeGraph));
+  GE_ASSERT_SUCCESS(CollectLaunchKernelName());
   GE_ASSERT_SUCCESS(InitDumpUnits());
   is_inited_ = true;
   GELOGD("[Dumper] Init dumper successfully.");
+  return ge::SUCCESS;
+}
+
+ge::Status ExecutorDumper::CollectLaunchKernelName() {
+  const auto execution_data = static_cast<const ExecutionData *>(
+      extend_info_->executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+  for (size_t i = 0U; i < execution_data->base_ed.node_num; i++) {
+    const auto node = execution_data->base_ed.nodes[i];
+    const auto ctx = &node->context;
+    const auto kernel_extend_info = reinterpret_cast<const KernelExtendInfo *>(ctx->kernel_extend_info);
+    GE_ASSERT_NOTNULL(kernel_extend_info);
+    const auto kernel_type = kernel_extend_info->GetKernelType();
+    const auto compute_node_info = reinterpret_cast<const ComputeNodeInfo *>(ctx->compute_node_info);
+    if ((compute_node_info != nullptr) && IsLaunchNode(kernel_type)) {
+      compute_node_name_to_launch_kernel_name_[compute_node_info->GetNodeName()] = kernel_extend_info->GetKernelName();
+      GELOGD("compute node name: %s, launch kernel name: %s", compute_node_info->GetNodeName(),
+             kernel_extend_info->GetKernelName());
+    }
+  }
   return ge::SUCCESS;
 }
 
