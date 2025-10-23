@@ -483,6 +483,12 @@ ge::graphStatus AllocBatchHbm(KernelContext *context) {
   KERNEL_CHECK_NOTNULL(addrs_data);
   addrs->SetSize(sizes->GetSize());
   for (size_t i = 0; i < sizes->GetSize(); ++i) {
+    const int64_t stream_id = gert_allocator->GetStreamId();
+    const auto placement = gert_allocator->GetPlacement();
+    if (sizes_data[i] == 0) {
+      *(addrs_data[i]) = TensorUtils::ToGertTensorData(nullptr, placement, stream_id);
+      continue;
+    }
     auto mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(sizes_data[i]));
     if (mem_block == nullptr) {
       addrs->SetSize(i);
@@ -490,8 +496,6 @@ ge::graphStatus AllocBatchHbm(KernelContext *context) {
       return ge::GRAPH_FAILED;
     }
     KERNEL_CHECK(mem_block->GetAddr() != nullptr, "malloc failed, tensor size=%zu, index=%zu", sizes_data[i], i);
-    const int64_t stream_id = gert_allocator->GetStreamId();
-    const auto placement = gert_allocator->GetPlacement();
     *(addrs_data[i]) = TensorUtils::ToGertTensorData(mem_block, placement, stream_id);
     KERNEL_TRACE(TRACE_STR_ALLOC_MEM ", index %zu", gert_allocator->GetStreamId(), mem_block, addrs_data[i]->GetAddr(),
                  sizes_data[i], i);
