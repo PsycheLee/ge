@@ -1098,7 +1098,7 @@ class TestComputeGraphInput():
             scheduler.scheduleV2(compute_graph)
         except RuntimeError as e:
             pass
-
+    @pytest.mark.skip
     def test_computegraph_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")

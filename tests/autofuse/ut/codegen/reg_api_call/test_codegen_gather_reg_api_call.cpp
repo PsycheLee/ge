@@ -11,6 +11,7 @@
 #include "common_utils.h"
 #include "utils/api_call_factory.h"
 #include "../reg_api_call/reg_gather_api_call.h"
+#include "graph_optimizer/graph_fusion/graph_pass.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -645,6 +646,805 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasMoreThanOneAxis(
   return current_axis;
 }
 
+std::vector<ge::AxisId> CreateGraphGatherWithComputeType_Mid_Axis(ge::AscGraph &graph, codegen::Tiler &tiler, ge::ComputeType compute_type = ge::ComputeType::kComputeGather) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+
+  Data x1_("x1");
+  graph.AddNode(x1_);
+  x1_.y.dtype = ge::DT_FLOAT;
+  x1_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *x1_.y.axis = {z0.id, z1.id, z2.id};
+  *x1_.y.repeats = {s0, s1, s2};
+  *x1_.y.strides = {s1 * s2 ,s2 , One};
+
+  Data x2_("x2");
+  graph.AddNode(x2_);
+  x2_.y.dtype = ge::DT_FLOAT;
+  x2_.attr.sched.axis = {z3.id, z4.id};
+  *x2_.y.axis = {z3.id, z4.id};
+  *x2_.y.repeats = {s3, s4};
+  *x2_.y.strides = {s4, One};
+
+  Gather gather_("gather");
+  graph.AddNode(gather_);
+  gather_.x1 = x1_.y;
+  gather_.x2 = x2_.y;
+  gather_.ir_attr.SetAxis(1);
+  gather_.attr.sched.axis = {z0.id, z3.id, z4.id, z2.id};
+  *gather_.y.axis = {z0.id, z3.id, z4.id, z2.id};
+  *gather_.y.repeats = {s0, s3, s4, s2};
+  *gather_.y.strides = {s3 * s4 * s2, s4 * s2, s2, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = gather_.y;
+  store_.attr.sched.axis = {z0.id, z3.id, z4.id, z2.id};
+  *store_.y.axis = {z0.id, z3.id, z4.id, z2.id};
+  *store_.y.repeats = {s0, s3, s4, s2};
+  *store_.y.strides = {s3 * s4 * s2, s4 * s2, s2, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x1 = graph.FindNode("x1");
+  x1->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1->attr.api.type = ApiType::kAPITypeBuffer;
+  x1->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto x2 = graph.FindNode("x2");
+  x2->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2->attr.api.type = ApiType::kAPITypeBuffer;
+  x2->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto gather = graph.FindNode("gather");
+  gather->outputs[0].attr.dtype = ge::DT_FLOAT;
+  gather->attr.api.compute_type = compute_type;
+  gather->attr.api.type = ApiType::kAPITypeCompute;
+  gather->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto axes = graph.GetAllAxis();
+  auto z0_id = axes[0]->id;
+  auto z1_id = axes[1]->id;
+  auto z2_id = axes[2]->id;
+  auto z3_id = axes[3]->id;
+  auto z4_id = axes[4]->id;
+
+  auto z0z3z4z2 = graph.MergeAxis({z0_id, z3_id, z4_id, z2_id});
+  auto [z0z3z4z2T, z0z3z4z2t] = graph.TileSplit(z0z3z4z2->id);
+
+  auto [z0z3z4z2TB, z0z3z4z2Tb] = graph.BlockSplit(z0z3z4z2T->id);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplyMerge(node, z0z3z4z2->id);
+    graph.ApplySplit(node, z0z3z4z2T->id, z0z3z4z2t->id);
+    graph.ApplySplit(node, z0z3z4z2TB->id, z0z3z4z2Tb->id);
+
+    graph.ApplyReorder(node, {z0z3z4z2T->id, z0z3z4z2t->id, z0z3z4z2TB->id, z0z3z4z2Tb->id});
+  }
+
+  for (auto axis : graph.GetAllAxis()) {
+    tiler.AddAxis(*axis);
+  }
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vector<ge::Expression> vectorized_strides{One};
+
+  // Vectorized/Loop axis
+  gather->attr.sched.loop_axis = z0z3z4z2Tb->id;
+  gather->outputs[0].attr.vectorized_axis = {z0z3z4z2t->id};
+  gather->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  store->attr.sched.loop_axis = z0z3z4z2Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z0z3z4z2t->id};
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  // Que/Buf alloc
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x1->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x1->outputs[0].attr.mem.position = Position::kPositionGM;
+  x1->outputs[0].attr.buf.id = ge::kIdNone;
+  x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x2->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x2->outputs[0].attr.mem.position = Position::kPositionGM;
+  x2->outputs[0].attr.buf.id = ge::kIdNone;
+  x2->outputs[0].attr.que.id = ge::kIdNone;
+  x2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  gather->outputs[0].attr.mem.tensor_id = 2;
+  gather->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  gather->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  gather->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  gather->outputs[0].attr.buf.id = ge::kIdNone;
+  gather->outputs[0].attr.que.id = 0;
+  gather->outputs[0].attr.mem.reuse_id = 0;
+  gather->outputs[0].attr.que.depth = 2;
+  gather->outputs[0].attr.que.buf_num = 2;
+  gather->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  gather->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.tensor_id = 4;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware =  MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<ge::AxisId> current_axis = {z0z3z4z2TB->id, z0z3z4z2Tb->id};
+  return current_axis;
+}
+
+std::vector<ge::AxisId> CreateGraphGatherWithComputeType_First_Axis(ge::AscGraph &graph, codegen::Tiler &tiler, ge::ComputeType compute_type = ge::ComputeType::kComputeGather) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x1_("x1");
+  graph.AddNode(x1_);
+  x1_.y.dtype = ge::DT_FLOAT;
+  x1_.attr.sched.axis = {z0.id, z1.id};
+  *x1_.y.axis = {z0.id, z1.id};
+  *x1_.y.repeats = {s0, s1};
+  *x1_.y.strides = {s1, One};
+
+  Data x2_("x2");
+  graph.AddNode(x2_);
+  x2_.y.dtype = ge::DT_FLOAT;
+  x2_.attr.sched.axis = {z2.id};
+  *x2_.y.axis = {z2.id};
+  *x2_.y.repeats = {s2};
+  *x2_.y.strides = {One};
+
+  Gather gather_("gather");
+  graph.AddNode(gather_);
+  gather_.x1 = x1_.y;
+  gather_.x2 = x2_.y;
+  gather_.ir_attr.SetAxis(0);
+  gather_.attr.sched.axis = {z2.id, z1.id};
+  *gather_.y.axis = {z2.id, z1.id};
+  *gather_.y.repeats = {s2, s1};
+  *gather_.y.strides = {s1, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = gather_.y;
+  store_.attr.sched.axis = {z2.id, z1.id};
+  *store_.y.axis = {z2.id, z1.id};
+  *store_.y.repeats = {s2, s1};
+  *store_.y.strides = {s1, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x1 = graph.FindNode("x1");
+  x1->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1->attr.api.type = ApiType::kAPITypeBuffer;
+  x1->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto x2 = graph.FindNode("x2");
+  x2->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2->attr.api.type = ApiType::kAPITypeBuffer;
+  x2->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto gather = graph.FindNode("gather");
+  gather->outputs[0].attr.dtype = ge::DT_FLOAT;
+  gather->attr.api.compute_type = compute_type;
+  gather->attr.api.type = ApiType::kAPITypeCompute;
+  gather->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto axes = graph.GetAllAxis();
+  auto z0_id = axes[0]->id;
+  auto z1_id = axes[1]->id;
+  auto z2_id = axes[2]->id;
+
+  auto z2z1 = graph.MergeAxis({z2_id, z1_id});
+  auto [z2z1T, z2z1t] = graph.TileSplit(z2z1->id);
+
+  auto [z2z1TB, z2z1Tb] = graph.BlockSplit(z2z1T->id);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplyMerge(node, z2z1->id);
+    graph.ApplySplit(node, z2z1T->id, z2z1t->id);
+    graph.ApplySplit(node, z2z1TB->id, z2z1Tb->id);
+
+    graph.ApplyReorder(node, {z2z1T->id, z2z1t->id, z2z1TB->id, z2z1Tb->id});
+  }
+
+  for (auto axis : graph.GetAllAxis()) {
+    tiler.AddAxis(*axis);
+  }
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vector<ge::Expression> vectorized_strides{One};
+
+  // Vectorized/Loop axis
+  gather->attr.sched.loop_axis = z2z1Tb->id;
+  gather->outputs[0].attr.vectorized_axis = {z2z1t->id};
+  gather->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  store->attr.sched.loop_axis = z2z1Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z2z1t->id};
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  // Que/Buf alloc
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x1->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x1->outputs[0].attr.mem.position = Position::kPositionGM;
+  x1->outputs[0].attr.buf.id = ge::kIdNone;
+  x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x2->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x2->outputs[0].attr.mem.position = Position::kPositionGM;
+  x2->outputs[0].attr.buf.id = ge::kIdNone;
+  x2->outputs[0].attr.que.id = ge::kIdNone;
+  x2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  gather->outputs[0].attr.mem.tensor_id = 2;
+  gather->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  gather->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  gather->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  gather->outputs[0].attr.buf.id = ge::kIdNone;
+  gather->outputs[0].attr.que.id = 0;
+  gather->outputs[0].attr.mem.reuse_id = 0;
+  gather->outputs[0].attr.que.depth = 2;
+  gather->outputs[0].attr.que.buf_num = 2;
+  gather->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  gather->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.tensor_id = 4;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware =  MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<ge::AxisId> current_axis = {z2z1TB->id, z2z1Tb->id};
+  return current_axis;
+}
+
+std::vector<ge::AxisId> CreateGraphGatherWithComputeType_Single_Axis(ge::AscGraph &graph, codegen::Tiler &tiler, ge::ComputeType compute_type = ge::ComputeType::kComputeGather) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_("x1");
+  graph.AddNode(x1_);
+  x1_.y.dtype = ge::DT_FLOAT;
+  x1_.attr.sched.axis = {z0.id};
+  *x1_.y.axis = {z0.id};
+  *x1_.y.repeats = {s0};
+  *x1_.y.strides = {One};
+
+  Data x2_("x2");
+  graph.AddNode(x2_);
+  x2_.y.dtype = ge::DT_FLOAT;
+  x2_.attr.sched.axis = {z1.id};
+  *x2_.y.axis = {z1.id};
+  *x2_.y.repeats = {s1};
+  *x2_.y.strides = {One};
+
+  Gather gather_("gather");
+  graph.AddNode(gather_);
+  gather_.x1 = x1_.y;
+  gather_.x2 = x2_.y;
+  gather_.ir_attr.SetAxis(0);
+  gather_.attr.sched.axis = {z1.id};
+  *gather_.y.axis = {z1.id};
+  *gather_.y.repeats = {s1};
+  *gather_.y.strides = {One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = gather_.y;
+  store_.attr.sched.axis = {z1.id};
+  *store_.y.axis = {z1.id};
+  *store_.y.repeats = {s1};
+  *store_.y.strides = {One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x1 = graph.FindNode("x1");
+  x1->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1->attr.api.type = ApiType::kAPITypeBuffer;
+  x1->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto x2 = graph.FindNode("x2");
+  x2->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2->attr.api.type = ApiType::kAPITypeBuffer;
+  x2->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto gather = graph.FindNode("gather");
+  gather->outputs[0].attr.dtype = ge::DT_FLOAT;
+  gather->attr.api.compute_type = compute_type;
+  gather->attr.api.type = ApiType::kAPITypeCompute;
+  gather->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto axes = graph.GetAllAxis();
+
+  auto [z1T, z1t] = graph.TileSplit(z1.id);
+
+  auto [z1TB, z1Tb] = graph.BlockSplit(z1T->id);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplySplit(node, z1T->id, z1t->id);
+    graph.ApplySplit(node, z1TB->id, z1Tb->id);
+
+    graph.ApplyReorder(node, {z1T->id, z1t->id, z1TB->id, z1Tb->id});
+  }
+
+  for (auto axis : graph.GetAllAxis()) {
+    tiler.AddAxis(*axis);
+  }
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vector<ge::Expression> vectorized_strides{One};
+
+  // Vectorized/Loop axis
+  gather->attr.sched.loop_axis = z1Tb->id;
+  gather->outputs[0].attr.vectorized_axis = {z1t->id};
+  gather->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  store->attr.sched.loop_axis = z1Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z1t->id};
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  // Que/Buf alloc
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x1->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x1->outputs[0].attr.mem.position = Position::kPositionGM;
+  x1->outputs[0].attr.buf.id = ge::kIdNone;
+  x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x2->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x2->outputs[0].attr.mem.position = Position::kPositionGM;
+  x2->outputs[0].attr.buf.id = ge::kIdNone;
+  x2->outputs[0].attr.que.id = ge::kIdNone;
+  x2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  gather->outputs[0].attr.mem.tensor_id = 2;
+  gather->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  gather->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  gather->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  gather->outputs[0].attr.buf.id = ge::kIdNone;
+  gather->outputs[0].attr.que.id = 0;
+  gather->outputs[0].attr.mem.reuse_id = 0;
+  gather->outputs[0].attr.que.depth = 2;
+  gather->outputs[0].attr.que.buf_num = 2;
+  gather->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  gather->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.tensor_id = 4;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware =  MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<ge::AxisId> current_axis = {z1TB->id, z1Tb->id};
+  return current_axis;
+}
+
+std::vector<ge::AxisId> CreateGraphGatherWithComputeType_Tail_Axis(ge::AscGraph &graph, codegen::Tiler &tiler, ge::ComputeType compute_type = ge::ComputeType::kComputeGather) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x1_("x1");
+  graph.AddNode(x1_);
+  x1_.y.dtype = ge::DT_FLOAT;
+  x1_.attr.sched.axis = {z0.id, z1.id};
+  *x1_.y.axis = {z0.id, z1.id};
+  *x1_.y.repeats = {s0, s1};
+  *x1_.y.strides = {s1, One};
+
+  Data x2_("x2");
+  graph.AddNode(x2_);
+  x2_.y.dtype = ge::DT_FLOAT;
+  x2_.attr.sched.axis = {z2.id};
+  *x2_.y.axis = {z2.id};
+  *x2_.y.repeats = {s2};
+  *x2_.y.strides = {One};
+
+  Gather gather_("gather");
+  graph.AddNode(gather_);
+  gather_.x1 = x1_.y;
+  gather_.x2 = x2_.y;
+  gather_.ir_attr.SetAxis(1);
+  gather_.attr.sched.axis = {z0.id, z2.id};
+  *gather_.y.axis = {z0.id, z2.id};
+  *gather_.y.repeats = {s0, s2};
+  *gather_.y.strides = {s2, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = gather_.y;
+  store_.attr.sched.axis = {z0.id, z2.id};
+  *store_.y.axis = {z0.id, z2.id};
+  *store_.y.repeats = {s0, s2};
+  *store_.y.strides = {s2, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x1 = graph.FindNode("x1");
+  x1->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1->attr.api.type = ApiType::kAPITypeBuffer;
+  x1->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto x2 = graph.FindNode("x2");
+  x2->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2->attr.api.type = ApiType::kAPITypeBuffer;
+  x2->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto gather = graph.FindNode("gather");
+  gather->outputs[0].attr.dtype = ge::DT_FLOAT;
+  gather->attr.api.compute_type = compute_type;
+  gather->attr.api.type = ApiType::kAPITypeCompute;
+  gather->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto axes = graph.GetAllAxis();
+  auto z0_id = axes[0]->id;
+  auto z1_id = axes[1]->id;
+  auto z2_id = axes[2]->id;
+
+  auto z0z2 = graph.MergeAxis({z0_id, z2_id});
+  auto [z0z2T, z0z2t] = graph.TileSplit(z0z2->id);
+
+  auto [z0z2TB, z0z2Tb] = graph.BlockSplit(z0z2T->id);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplyMerge(node, z0z2->id);
+    graph.ApplySplit(node, z0z2T->id, z0z2t->id);
+    graph.ApplySplit(node, z0z2TB->id, z0z2Tb->id);
+
+    graph.ApplyReorder(node, {z0z2T->id, z0z2t->id, z0z2TB->id, z0z2Tb->id});
+  }
+
+  for (auto axis : graph.GetAllAxis()) {
+    tiler.AddAxis(*axis);
+  }
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vector<ge::Expression> vectorized_strides{One};
+
+  // Vectorized/Loop axis
+  gather->attr.sched.loop_axis = z0z2Tb->id;
+  gather->outputs[0].attr.vectorized_axis = {z0z2t->id};
+  gather->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  store->attr.sched.loop_axis = z0z2Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z0z2t->id};
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  // Que/Buf alloc
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x1->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x1->outputs[0].attr.mem.position = Position::kPositionGM;
+  x1->outputs[0].attr.buf.id = ge::kIdNone;
+  x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x2->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x2->outputs[0].attr.mem.position = Position::kPositionGM;
+  x2->outputs[0].attr.buf.id = ge::kIdNone;
+  x2->outputs[0].attr.que.id = ge::kIdNone;
+  x2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  gather->outputs[0].attr.mem.tensor_id = 2;
+  gather->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  gather->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  gather->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  gather->outputs[0].attr.buf.id = ge::kIdNone;
+  gather->outputs[0].attr.que.id = 0;
+  gather->outputs[0].attr.mem.reuse_id = 0;
+  gather->outputs[0].attr.que.depth = 2;
+  gather->outputs[0].attr.que.buf_num = 2;
+  gather->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  gather->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.tensor_id = 4;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware =  MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<ge::AxisId> current_axis = {z0z2TB->id, z0z2Tb->id};
+  return current_axis;
+}
+
+std::vector<ge::AxisId> CreateGraphGatherWithComputeType_Failed(ge::AscGraph &graph, codegen::Tiler &tiler, ge::ComputeType compute_type = ge::ComputeType::kComputeGather) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x1_("x1");
+  graph.AddNode(x1_);
+  x1_.y.dtype = ge::DT_FLOAT;
+  x1_.attr.sched.axis = {z0.id, z1.id};
+  *x1_.y.axis = {z0.id, z1.id};
+  *x1_.y.repeats = {s0, s1};
+  *x1_.y.strides = {s1, One};
+
+  Data x2_("x2");
+  graph.AddNode(x2_);
+  x2_.y.dtype = ge::DT_FLOAT;
+  x2_.attr.sched.axis = {z2.id};
+  *x2_.y.axis = {z2.id};
+  *x2_.y.repeats = {s2};
+  *x2_.y.strides = {One};
+
+  Gather gather_("gather");
+  graph.AddNode(gather_);
+  gather_.x1 = x1_.y;
+  gather_.x2 = x2_.y;
+  gather_.ir_attr.SetAxis(-1);
+  gather_.attr.sched.axis = {z0.id, z2.id};
+  *gather_.y.axis = {z0.id, z2.id};
+  *gather_.y.repeats = {s0, s2};
+  *gather_.y.strides = {s2, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = gather_.y;
+  store_.attr.sched.axis = {z0.id, z2.id};
+  *store_.y.axis = {z0.id, z2.id};
+  *store_.y.repeats = {s0, s2};
+  *store_.y.strides = {s2, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x1 = graph.FindNode("x1");
+  x1->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1->attr.api.type = ApiType::kAPITypeBuffer;
+  x1->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto x2 = graph.FindNode("x2");
+  x2->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2->attr.api.type = ApiType::kAPITypeBuffer;
+  x2->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto gather = graph.FindNode("gather");
+  gather->outputs[0].attr.dtype = ge::DT_FLOAT;
+  gather->attr.api.compute_type = compute_type;
+  gather->attr.api.type = ApiType::kAPITypeCompute;
+  gather->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto axes = graph.GetAllAxis();
+  auto z0_id = axes[0]->id;
+  auto z1_id = axes[1]->id;
+  auto z2_id = axes[2]->id;
+
+  auto z0z2 = graph.MergeAxis({z0_id, z2_id});
+  auto [z0z2T, z0z2t] = graph.TileSplit(z0z2->id);
+
+  auto [z0z2TB, z0z2Tb] = graph.BlockSplit(z0z2T->id);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplyMerge(node, z0z2->id);
+    graph.ApplySplit(node, z0z2T->id, z0z2t->id);
+    graph.ApplySplit(node, z0z2TB->id, z0z2Tb->id);
+
+    graph.ApplyReorder(node, {z0z2T->id, z0z2t->id, z0z2TB->id, z0z2Tb->id});
+  }
+
+  for (auto axis : graph.GetAllAxis()) {
+    tiler.AddAxis(*axis);
+  }
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vector<ge::Expression> vectorized_strides{One};
+
+  // Vectorized/Loop axis
+  gather->attr.sched.loop_axis = z0z2Tb->id;
+  gather->outputs[0].attr.vectorized_axis = {z0z2t->id};
+  gather->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  store->attr.sched.loop_axis = z0z2Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z0z2t->id};
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  // Que/Buf alloc
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x1->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x1->outputs[0].attr.mem.position = Position::kPositionGM;
+  x1->outputs[0].attr.buf.id = ge::kIdNone;
+  x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x2->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x2->outputs[0].attr.mem.position = Position::kPositionGM;
+  x2->outputs[0].attr.buf.id = ge::kIdNone;
+  x2->outputs[0].attr.que.id = ge::kIdNone;
+  x2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  gather->outputs[0].attr.mem.tensor_id = 2;
+  gather->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  gather->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  gather->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  gather->outputs[0].attr.buf.id = ge::kIdNone;
+  gather->outputs[0].attr.que.id = 0;
+  gather->outputs[0].attr.mem.reuse_id = 0;
+  gather->outputs[0].attr.que.depth = 2;
+  gather->outputs[0].attr.que.buf_num = 2;
+  gather->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  gather->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.tensor_id = 4;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware =  MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<ge::AxisId> current_axis = {z0z2TB->id, z0z2Tb->id};
+  return current_axis;
+}
+
 template<ge::DataType T>
 std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis(ge::AscGraph &graph, codegen::Tiler &tiler, int gather_axis = 0) {
   auto s0 = graph.CreateSizeVar("s0");
@@ -801,31 +1601,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis(ge::
   return current_axis;
 }
 
-TEST(CodegenKernel, LoadGatherRegApiCall_ShouldReturnSuccess_WhenInputsAreNormal) {
-  std::string binaryname = "GatherExtend";
-  codegen::Tiler tiler;
-  codegen::TPipe tpipe("tpipe", tiler);
-  ge::AscGraph graph("test");
-  CreateGraph<ge::DT_FLOAT>(graph);
-  auto node = graph.FindNode("gather");
-  tpipe.AddTensor(node->inputs[0]);
-  tpipe.AddTensor(node->inputs[1]);
-  tpipe.AddTensor(node->outputs[0]);
-  codegen::ApiTensor x1;
-  codegen::ApiTensor x2;
-  x1.id = node->inputs[0].attr.mem.tensor_id;
-  x2.id = node->inputs[1].attr.mem.tensor_id;
 
-  codegen::GatherRegApiCall call("GatherExtend");
-  EXPECT_EQ(call.Init(node), 0);
-
-  call.inputs.push_back(&x1);
-  call.inputs.push_back(&x2);
-
-  std::string result;
-  auto status = call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(status, ge::SUCCESS);
-}
 
 TEST(CodegenKernel, LoadGatherRegApiCall_ShouldReturnSuccess_WhenParamHasOnlyOneAxis) {
   std::string binaryname = "GatherExtend";
@@ -970,4 +1746,171 @@ TEST(CodegenKernel,  LoadGatherRegApiCall_WhenAixsIsLastAxisAndParamHasMoreThanO
   std::string result;
   auto status = call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsGather) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_Mid_Axis(graph, tiler);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Mid_Axis) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_Mid_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_First_Axis) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_First_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Single_Axis) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_Single_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Tail_Axis) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_Tail_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Faild) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_Failed(graph, tiler, ge::ComputeType::kComputeLoad);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::FAILED);
+}
+
+TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsInValid_Faild) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  ge::AscGraph graph("test");
+  auto current_axis = CreateGraphGatherWithComputeType_Failed(graph, tiler, ge::ComputeType::kComputeInvalid);
+  auto node = graph.FindNode("gather");
+  tpipe.AddTensor(node->inputs[0]);
+  tpipe.AddTensor(node->inputs[1]);
+  tpipe.AddTensor(node->outputs[0]);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = node->inputs[0].attr.mem.tensor_id;
+  x2.id = node->inputs[1].attr.mem.tensor_id;
+
+  codegen::GatherRegApiCall call("GatherExtend");
+  EXPECT_EQ(call.Init(node), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  auto status = call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(status, ge::FAILED);
 }

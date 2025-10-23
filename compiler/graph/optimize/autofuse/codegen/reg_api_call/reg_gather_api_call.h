@@ -18,10 +18,20 @@ public:
   explicit GatherRegApiCall(const std::string &api_name) : ApiCall(api_name) {}
   Status ParseAttr(const ascir::NodeView &node) override;
   ~GatherRegApiCall() final = default;
+  Status GenerateComputeTypeGather(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                  std::string &result) const;
+  Status GenerateComputeTypeLoad(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                std::string &result) const;
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 private:
+  Status GetGatherCase(const Tensor &x1, const Tensor &x2, const Tensor &y, std::string &result) const;
+  ge::ComputeType compute_type;
   int64_t axis = 0;
 };
 }

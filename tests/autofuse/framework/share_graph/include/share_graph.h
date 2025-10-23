@@ -64,6 +64,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadGatherTailAbsStore(int64_t gather_axis, ge::DataType data_type);
   static ge::ComputeGraphPtr LoadGatherOneAxisAbsStore(int64_t gather_axis, ge::DataType data_type);
   static ge::ComputeGraphPtr MatMulFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr GatherReduceStore(int64_t gather_axis, ge::DataType data_type);
 };
 }  // namespace ascir
 #endif
