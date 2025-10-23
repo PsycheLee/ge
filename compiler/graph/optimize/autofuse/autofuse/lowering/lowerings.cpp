@@ -1139,7 +1139,8 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
 
   // AscIR只包含Transpose类型节点时跳过lifting
   if ((origin_nodes.size() == 1U) && (IsSpecificConditionSkipLifting(node))) {
-    GELOGI("Skip lifting node %s as Origin Node is Non-tail axis Transpose with Tail axis exceeding 512B",
+    GELOGI("Skip lifting node %s as the origin node is "
+           "Non-tail axis Transpose with Tail axis greater than or equal to 512B",
            node->GetName().c_str());
     return true;
   }
