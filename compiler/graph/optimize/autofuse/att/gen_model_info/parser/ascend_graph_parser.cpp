@@ -173,7 +173,7 @@ ge::Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
       }
     }
     topo_order_node_[topo_idx] = node;
-    ScheduleAttr sched_info = {axes, block_dim, topo_idx, node->attr.sched.loop_axis};
+    ScheduleAttr sched_info = {axes, block_dim, topo_idx, node->attr.sched.loop_axis, node->attr.sched.exec_condition};
     graph_sched_info_.emplace(node, std::move(sched_info));
     topo_idx++;
     SaveTmpBufferInfos(node->GetName(), max_tmp_buffers_map, node->attr.tmp_buffers);
@@ -427,6 +427,13 @@ bool AscendGraphParser::IsLoadNode(const TensorPtr &tensor) {
   return false;
 }
 
+bool AscendGraphParser::IsNddmaNode(const TensorPtr &tensor) {
+  if (tensor->node_type == kNddma) {
+    return true;
+  }
+  return false;
+}
+
 bool AscendGraphParser::IsStoreNode(const TensorPtr &tensor) {
   if (tensor->node_type == kStore) {
     return true;
@@ -454,7 +461,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
     auto vectorized_stride = tensor_attr.vectorized_strides[vec_cur_idx];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(vectorized_stride);
-    if (IsLoadNode(tensor) || IsStoreNode(tensor)) {
+    if (IsLoadNode(tensor) || IsStoreNode(tensor) || IsNddmaNode(tensor)) {
       tensor->gm_stride.emplace_back(axis_stride);
     }
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id].get());
@@ -740,6 +747,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
   NodeInfo node_info;
   node_info.name = ge_node->GetName();
   node_info.node_type = ge_node->GetType();
+  node_info.exec_condition = attrs.exec_condition;
   if (kUnitMap.find(ge_node->attr.api.unit) == kUnitMap.end()) {
     node_info.node_unit = "UnitInvalid";
   } else {

@@ -92,7 +92,17 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   return ge::SUCCESS;
 }
 
+ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  Expr res;
+  GELOGD("Dma with nddma: %s", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetPerf({kNddma, node_info.input_dtype[0],node_info.output_dtype[0],
+                             node_info.input_dims, CreateExpr(0)}, res));
+  perf.pipe_res[PipeType::AIV_MTE2] = res;
+  return ge::SUCCESS;
+}
+
 REGISTER_ASCENDC_EVAL_FUNC_TAG(kLoad, V2, LoadPerf);
 REGISTER_ASCENDC_EVAL_FUNC_TAG(kStore, V2, StorePerf);
+REGISTER_ASCENDC_EVAL_FUNC_TAG(kNddma, V2, NddmaPerf);
 }
 }

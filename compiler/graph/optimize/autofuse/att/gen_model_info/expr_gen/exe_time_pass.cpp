@@ -106,6 +106,11 @@ void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
   bool broadcast_node = false;
   for (int32_t i = nodes.size() - 1; i >= 0; --i) {
     auto &node = nodes[i];
+    if (node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis ||
+        node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis) {
+      GELOGD("insert brc inline node by exec_condition %s", node.name.c_str());
+      brc_buf_node_.insert(node.name);
+    }
     if (broadcast_node) {
       brc_buf_node_.insert(node.name);
     }
@@ -192,6 +197,10 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
       if (b_split) {
         break;
       }
+    }
+    if (node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis ||
+        node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis) {
+      b_split = true;
     }
     if (!b_split) {
       continue;

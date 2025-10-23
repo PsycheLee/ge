@@ -203,6 +203,7 @@ struct NodeInfo {
   ge::AscNodePtr node_ptr;
   std::set<std::string> from_data; // 隶属的Data节点名称
   std::vector<NodeInfo> sub_nodes_infos;
+  ge::ExecuteCondition exec_condition{ge::ExecuteCondition::kNoCache};
   std::string DebugString() const {
     std::stringstream ss;
     ss << "NodeInfo {" << name << ", " << node_type << ", " << node_unit;
@@ -212,6 +213,7 @@ struct NodeInfo {
       ss << data << ", ";
     }
     ss << "sub_nodes_infos size=" << sub_nodes_infos.size();
+    ss << ", exec_condition = " << static_cast<int32_t>(exec_condition);
     ss << " }";
     return ss.str();
   }
