@@ -5182,6 +5182,11 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotContinuousOutGraph() {
                 };
   auto graph = ToComputeGraph(g1);
 
+  auto a = graph->FindNode("a");
+  a->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  a->GetOpDesc()->MutableInputDesc(0)->SetOriginDataType(DT_FLOAT16);
+  a->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT32);
+  a->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_INT32);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -5231,8 +5236,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildWhileSplitGraph() {
   auto cast_node = graph->FindNode("acast");
   cast_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
   cast_node->GetOpDesc()->MutableInputDesc(0)->SetOriginDataType(DT_FLOAT16);
-  cast_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  cast_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_FLOAT);
+  cast_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT32);
+  cast_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_INT32);
   AttrUtils::SetListListInt(cast_node->GetOpDesc(), ATTR_NAME_OUTPUT_INPLACE_ABILITY, {{0, 0}});
 
   AddWhileDummyCond(graph, "while1");

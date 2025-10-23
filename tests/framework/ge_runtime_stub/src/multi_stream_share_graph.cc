@@ -50,6 +50,11 @@ Graph MultiStreamShareGraph::TwoNodeGraphWithUserStreamLabel() {
   gert::AddCompileResult(trans1, true,
                          "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                          "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
+  auto cast = compute_graph->FindNode("cast");
+  cast->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  cast->GetOpDesc()->MutableInputDesc(0)->SetOriginDataType(DT_FLOAT16);
+  cast->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT32);
+  cast->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_INT32);
   return graph;
 }
 }  // namespace ge
