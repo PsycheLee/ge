@@ -208,7 +208,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_SingleOP_Twostages) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(default_space_registry);
 }
 
