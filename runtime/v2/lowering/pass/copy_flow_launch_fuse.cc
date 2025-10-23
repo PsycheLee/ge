@@ -352,7 +352,9 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
   GE_ASSERT_SUCCESS(ge::ExecuteGraphUtils::CopyInCtrlEdges(copy_node, copy_flow_launch_node));
 
   // 2. move output data edge to new node, record PassChangedInfo to copy node
-  PassChangedKernels pass_changed_info{};
+  // MakeSureTensorAtDevice可能对应多个CopyFlowLaunch，存在一对多的映射关系，通过加入launch name以区分
+  auto pass_changed_info =
+      src_copy_node.copy_node->GetOpDescBarePtr()->TryGetExtAttr(kPassChangedInfo, PassChangedKernels{});
   for (const auto &out_data_edges : copy_node->GetAllOutDataEdgesRef()) {
     for (const auto out_data_edge : out_data_edges) {
       if (out_data_edge == nullptr) {
@@ -374,7 +376,10 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
       GE_ASSERT_NOTNULL(graph->AddEdge(copy_flow_launch_node, output_index, dst_endpoint.node, dst_endpoint.index));
       src_copy_node.out_idxs_2_copy_flow_out_indexes[src_index] = output_index;
       pass_changed_info.pass_changed_kernels.emplace_back(std::pair<KernelNameAndIdx, KernelNameAndIdx>{
-          {src_copy_node.copy_node->GetName(), src_index}, {copy_flow_launch_node->GetName(), output_index}});
+          {src_copy_node.copy_node->GetName(), src_index, launch_node->GetName()},
+          {copy_flow_launch_node->GetName(), output_index}});
+      GELOGD("src copy node %s, copy flow node %s, launch node %s", src_copy_node.copy_node->GetNamePtr(),
+             copy_flow_launch_node->GetNamePtr(), launch_node->GetNamePtr());
     }
     ++output_index;
   }
