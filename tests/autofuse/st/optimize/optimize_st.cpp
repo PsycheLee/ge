@@ -4337,7 +4337,7 @@ TEST_F(OptimizerSt, transpose_axis_group) {
 
   Store store("store");
   store.x = transpose.y;
-  store.attr.sched.axis = {z2.id, z3.id, z0.id, z1.id};
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z2.id, z3.id, z0.id, z1.id};
   *store.y.repeats = {s2, s3, s0, s1};
