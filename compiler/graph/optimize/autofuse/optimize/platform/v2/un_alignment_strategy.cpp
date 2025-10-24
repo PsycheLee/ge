@@ -16,20 +16,6 @@ AlignmentType UnAlignmentStrategy::GetDefaultAlignmentType() {
   return AlignmentType::kNotAligned;
 }
 
-ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &node) {
-  const auto &output_attr = node->outputs[0].attr;
- if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr)) {
-    // vectorized_axis 在gm上非连续,需要尾轴对齐搬运
-    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be aligned.", node->GetNamePtr());
-    tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
-  } else {
-    GELOGD("Node[%s] is continuous loading, input tensor does not needs to be aligned.", node->GetNamePtr());
-    // vectorized_axis连续则可以连续搬运
-    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
-  }
-  return ge::SUCCESS;
-}
-
 bool IsTailBroadcastNode(ge::AscNode &node) {
   // 判断节点尾轴是否广播的节点
   if (node.attr.api.compute_type != ge::ComputeType::kComputeBroadcast) {
