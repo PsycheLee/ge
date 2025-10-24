@@ -158,12 +158,11 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_subdirectory(${METADEF_DIR})
     endif ()
 
-    if (NOT EXISTS ${AIR_CODE_DIR}/inc/graph_metadef/external/graph/operator.h)
-        message(STATUS "copy head files from ${METADEF_DIR}/inc to ${AIR_CODE_DIR}/inc/graph_metadef")
-        # 兼容以./方式包含其他头文件，如#include "./operator.h"
-        file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
-        file(COPY ${METADEF_HEAD_FILES} DESTINATION ${AIR_CODE_DIR}/inc/graph_metadef/external/graph)
-    endif ()
+    message(STATUS "copy head files from ${METADEF_DIR}/inc to ${AIR_CODE_DIR}/inc/graph_metadef")
+    # 兼容以./方式包含其他头文件，如#include "./operator.h"
+    file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
+    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${AIR_CODE_DIR}/inc/graph_metadef/external/graph)
+
 else ()
     # 黄区编译
     set(PARSER_DIR ${TOP_DIR}/parser)
