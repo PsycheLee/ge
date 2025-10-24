@@ -105,12 +105,18 @@ ge::ExecuteCondition NodeCacheMarker::DoesNodeNeedCache(const ge::AscNodePtr &no
   GE_ASSERT_TRUE(node->GetInDataNodesSize() > 0UL);
   GE_ASSERT_TRUE(node->GetOutDataNodesSize() > 0U);
 
+  std::vector<int64_t> in_axis;
+  std::vector<ge::Expression> in_repeats;
   if (ScheduleUtils::IsBroadcast(node) && ge::ops::IsOps<ge::ascir_op::Scalar>(node->GetInDataNodes().at(0))) {
     // Scalar+Broadcast
-    return ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+    GELOGD("Graph [%s], find scalar broadcast [%s]", graph_.GetName().c_str(), node->GetNamePtr());
+    in_axis = node->outputs[0].attr.axis;
+    const std::vector<ge::Expression> all_one_repeats(in_axis.size(), ge::ops::One);
+    in_repeats = all_one_repeats;
+  } else {
+    in_axis = node->inputs[0].attr.axis;
+    in_repeats = node->inputs[0].attr.repeats;
   }
-  const auto &in_axis = node->inputs[0].attr.axis;
-  const auto &in_repeats = node->inputs[0].attr.repeats;
   const auto &out_axis = node->outputs[0].attr.axis;
   const auto &out_repeats = node->outputs[0].attr.repeats;
   return DoesNodeNeedCache(in_axis, out_axis, in_repeats, out_repeats);

@@ -4766,6 +4766,130 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Output) {
   EXPECT_EQ(res, ge::SUCCESS);
 }
 
+TEST_F(TestOptimizer, NodeCacheMarkerConcat) {
+  ge::AscGraph graph("NodeCacheMarkerConcat");
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2 * ge::Symbol(2));
+  auto z2_0 = graph.CreateAxis("z2_0", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2_0.id};
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.y.dtype = ge::DT_INT8;
+  *load0.y.axis = {z0.id, z1.id, z2_0.id};
+  *load0.y.repeats = {s0, s1, s2};
+  *load0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetValue("0");
+  scalar.attr.sched.axis = {z0.id, z1.id, z2.id};
+  scalar.attr.api.compute_type = ComputeType::kComputeInvalid;
+  scalar.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  scalar.y.dtype = ge::DT_INT8;
+  *scalar.y.axis = {z0.id, z1.id, z2.id};
+  *scalar.y.repeats = {One, One, One};
+  *scalar.y.strides = {Zero, Zero, Zero};
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = scalar.y;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2_0.id};
+  brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc0.y.dtype = ge::DT_INT8;
+  *brc0.y.axis = {z0.id, z1.id, z2_0.id};
+  *brc0.y.repeats = {One, One, s2};
+  *brc0.y.strides = {Zero, Zero, One};
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = brc0.y;
+  brc1.attr.sched.axis = {z0.id, z1.id, z2_0.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.y.dtype = ge::DT_INT8;
+  *brc1.y.axis = {z0.id, z1.id, z2_0.id};
+  *brc1.y.repeats = {One, s1, s2};
+  *brc1.y.strides = {Zero, s2, One};
+
+  ge::ascir_op::Broadcast brc2("brc2");
+  brc2.x = brc1.y;
+  brc2.attr.sched.axis = {z0.id, z1.id, z2_0.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc2.y.dtype = ge::DT_INT8;
+  *brc2.y.axis = {z0.id, z1.id, z2_0.id};
+  *brc2.y.repeats = {s0, s1, s2};
+  *brc2.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {load0.y, brc2.y};
+  concat.attr.sched.axis = {z0.id, z1.id, z2.id};
+  concat.y.dtype = ge::DT_INT8;
+  *concat.y.axis = {z0.id, z1.id, z2.id};
+  *concat.y.repeats = {s0, s1, s2 * ge::Symbol(2)};
+  *concat.y.strides = {s1 * s2 * ge::Symbol(2), s2 * ge::Symbol(2), One};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = concat.y;
+  store0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+  store0.y.dtype = ge::DT_INT8;
+  *store0.y.axis = {z0.id, z1.id, z2.id};
+  *store0.y.repeats = {s0, s1, s2 * ge::Symbol(2)};
+  *store0.y.strides = {s1 * s2 * ge::Symbol(2), s2 * ge::Symbol(2), One};
+
+  ge::ascir_op::Output y0("y0");
+  y0.ir_attr.SetIndex(1);
+  y0.x = store0.y;
+  y0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y0.y.dtype = ge::DT_INT8;
+  *y0.y.axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = brc2.y;
+  store1.attr.sched.axis = {z0.id, z1.id, z2_0.id};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  store1.y.dtype = ge::DT_INT8;
+  *store1.y.axis = {z0.id, z1.id, z2_0.id};
+  *store1.y.repeats = {s0, s1, s2};
+  *store1.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Output y1("y1");
+  y1.ir_attr.SetIndex(0);
+  y1.x = store1.y;
+  y1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y1.y.dtype = ge::DT_INT8;
+  *y1.y.axis = {z0.id, z1.id, z2.id};
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_TRUE(!fused_scheduled_result.node_idx_to_scheduled_results.empty());
+  auto &schedule_results = fused_scheduled_result.node_idx_to_scheduled_results[0];
+  EXPECT_EQ(schedule_results.size(), 2UL);
+  EXPECT_EQ(schedule_results[1].schedule_groups.size(), 2UL);
+  ASSERT_EQ(schedule_results[1].schedule_groups[1].impl_graphs.size(), 3UL);
+
+  auto const &impl_graphs = schedule_results[1].schedule_groups[1].impl_graphs;
+  const auto &impl6_brc0 = impl_graphs[2].FindNode("brc0");
+  EXPECT_NE(impl6_brc0, nullptr);
+  EXPECT_EQ(impl6_brc0->attr.sched.exec_condition, ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+}
+
 void Construct_Enable_Cache_Max_Struct(ge::AscGraph &graph) {
   static ge::Expression Zero = ge::Symbol(0);
   static ge::Expression One = ge::Symbol(1);
