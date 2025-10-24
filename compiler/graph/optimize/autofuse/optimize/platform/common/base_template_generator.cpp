@@ -10,6 +10,24 @@
 #include "base_template_generator.h"
 
 namespace optimize {
+
+std::vector<autoschedule::AutoScheduleOutput> BaseTemplateGenerator::GetBasedCasesByGenMode(
+    const GenerationMode mode, const std::vector<autoschedule::AutoScheduleOutput> &tiling_cases,
+    const std::vector<autoschedule::AutoScheduleOutput> &generated_cases) {
+  if (mode == GenerationMode::kBaseCase) {
+    return tiling_cases;
+  }
+  if (mode == GenerationMode::kAppendCase) {
+    std::vector<autoschedule::AutoScheduleOutput> merged;
+    merged.reserve(tiling_cases.size() + generated_cases.size());  // 预分配内存，避免多次扩容
+    merged.insert(merged.end(), tiling_cases.begin(), tiling_cases.end());
+    merged.insert(merged.end(), generated_cases.begin(), generated_cases.end());
+    return merged;
+  }
+  GELOGW("Unknown generation mode: %u", mode);
+  return {};
+}
+
 ge::Status BaseTemplateGenerator::Generate(BaseTemplate &strategy, const ge::AscGraph &origin_graph,
                                            const std::vector<autoschedule::AutoScheduleOutput> &based_cases,
                                            std::vector<autoschedule::AutoScheduleOutput> &generated_cases,
@@ -47,7 +65,8 @@ ge::Status BaseTemplateGenerator::GenerateTemplates(const ge::AscGraph &origin_g
 
   for (const auto &strategy : strategies_) {
     GE_CHECK_NOTNULL(strategy);
-    GE_ASSERT_SUCCESS(Generate(*strategy, origin_graph, tiling_cases, generated_cases, drop_case_names));
+    const auto &based_cases = GetBasedCasesByGenMode(strategy->GetGenerationMode(), tiling_cases, generated_cases);
+    GE_ASSERT_SUCCESS(Generate(*strategy, origin_graph, based_cases, generated_cases, drop_case_names));
   }
 
   if (generated_cases.empty() && drop_case_names.empty()) {

@@ -799,10 +799,16 @@ class DivAscIrCodegenImplV2 : public AscIrCodegen {
     return {"scalar_div.h"};
   }
 
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
+
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     (void)is_scalar_list; // 支持任意输入是scalar
     return true;
   }
+
   [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &div_node) const override {
     (void) div_node;
     return true;
@@ -833,6 +839,11 @@ class SubAscIrCodegenImplV2 : public AscIrCodegen {
     return "Sub";
   }
 
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
+
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
     (void)node;
     return true;
@@ -861,6 +872,11 @@ class AddAscIrCodegenImplV2 : public AscIrCodegen {
     return "Add";
   }
 
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
+
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
     (void)node;
     return true;
@@ -886,6 +902,11 @@ class MulAscIrCodegenImplV2 : public AscIrCodegen {
 
   [[nodiscard]] std::string GetMicroApiName() const override {
     return "Mul";
+  }
+
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
@@ -920,6 +941,11 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
 
   [[nodiscard]] std::string GetMicroApiName() const override {
     return "Div";
+  }
+
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
@@ -957,6 +983,10 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
     return "Min";
   }
 
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
     (void)node;
     return true;
@@ -990,6 +1020,11 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
 
   [[nodiscard]] std::string GetMicroApiName() const override {
     return "Max";
+  }
+
+  [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {

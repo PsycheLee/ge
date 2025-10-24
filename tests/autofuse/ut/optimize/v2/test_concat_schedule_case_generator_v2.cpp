@@ -26,13 +26,13 @@ using namespace ge::ascir_op;
 class ConcatScheduleCaseGeneratorV2Test : public ::testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    // dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<RuntimeStubV2>();
     RuntimeStub::SetInstance(stub_v2);
   }
   void TearDown() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    // dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     RuntimeStub::Reset();
     ge::PlatformContext::GetInstance().Reset();
   }

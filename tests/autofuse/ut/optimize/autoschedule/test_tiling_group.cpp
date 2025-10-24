@@ -940,7 +940,6 @@ TEST_F(TilingGroupUT, hint_graph_gencase_success) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
-  ge::AscGraphType type;
   ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
   ASSERT_EQ(res, 0);
@@ -987,7 +986,6 @@ TEST_F(TilingGroupUT, hint_graph_1axis_gencase_success) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
-  ge::AscGraphType type;
   ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
   ASSERT_EQ(res, 0);
@@ -1036,7 +1034,6 @@ TEST_F(TilingGroupUT, hint_graph_2axis_gencase_success) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
-  ge::AscGraphType type;
   ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
   ASSERT_EQ(res, 0);

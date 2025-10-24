@@ -1,5 +1,6 @@
 #include "api_call_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "common_utils.h"
 
 using namespace ge::ops;
 
@@ -37,11 +38,12 @@ void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<
 
 const Tensor &GetBaseTensor(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs) {
   for (size_t i = 0UL; i < inputs.size(); i++) {
-    for (size_t j = 0UL; j < inputs[i].vectorized_axis.size(); j++) {
-      auto &src_repeat = inputs[i].axis_size[inputs[i].vectorized_axis_pos[j]];
-      if (ge::SymbolicUtils::StaticCheckEq(src_repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
-        return inputs[i];
-      }
+    const bool is_non_one = std::all_of(
+        inputs[i].vectorized_axis_pos.begin(), inputs[i].vectorized_axis_pos.end(), [&inputs, &i](const uint32_t pos) {
+          return !ascgen_utils::ExpressEq(inputs[i].axis_size[pos], ge::sym::kSymbolOne);
+        });
+    if (is_non_one) {
+      return inputs[i];
     }
   }
 

@@ -16,7 +16,6 @@
 #include <ascir_utils.h>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "tests/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"
 
 #define private public
@@ -289,7 +288,7 @@ TEST_F(TestOptimizerV2, NotRemovePad) {
   std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs.size(), 4);
   EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_0_nil");
 }
 

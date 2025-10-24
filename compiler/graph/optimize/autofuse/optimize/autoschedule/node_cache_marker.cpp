@@ -68,7 +68,7 @@ ge::ExecuteCondition NodeCacheMarker::DoesNodeNeedCache(const vector<int64_t> &i
   for (auto it = out_axis.rbegin(); it != out_axis.rend(); ++it) {
     const auto &axis = *it;
     const auto &axis_ptr = this->graph_.FindAxis(axis);
-    GE_ASSERT_NOTNULL(axis_ptr, "Not found axis=(%d).", axis);
+    GE_ASSERT_NOTNULL(axis_ptr, "Not found axis=(%ld).", axis);
     // 跳过尾部的ORIGINAL轴
     if (axis_ptr->type != ge::Axis::kAxisTypeOriginal) {
       skip_last_original_axis = false;
@@ -212,7 +212,7 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
   const auto &pre_in_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0UL));
   GE_ASSERT_NOTNULL(pre_in_node);
   // Stage1，step2: Broadcast+RemovePad 或 Broadcast场景，判断是否需要缓存
-  if (ScheduleUtils::IsRemovePad(node) && ScheduleUtils::IsBroadcast(pre_in_node) || ScheduleUtils::IsBroadcast(node)) {
+  if ((ScheduleUtils::IsRemovePad(node) && ScheduleUtils::IsBroadcast(pre_in_node)) || ScheduleUtils::IsBroadcast(node)) {
     const auto condition = DoesNodeNeedCache(node);
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node, condition);

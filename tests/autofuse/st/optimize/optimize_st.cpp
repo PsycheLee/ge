@@ -3645,10 +3645,10 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
 
   EXPECT_NE(impl_graphs[2].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[2].FindNode("brc2"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc2_remove_pad"), nullptr);
+  EXPECT_NE(impl_graphs[2].FindNode("brc0_remove_pad_0"), nullptr);
+  EXPECT_NE(impl_graphs[2].FindNode("brc2_remove_pad_0"), nullptr);
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[2])->GetAllNodesSize(), 16);
-  const auto &impl1_remove_pad0 = impl_graphs[2].FindNode("brc0_remove_pad");
+  const auto &impl1_remove_pad0 = impl_graphs[2].FindNode("brc0_remove_pad_0");
   EXPECT_EQ(impl1_remove_pad0->GetAllInDataAnchorsSize(), 1);
   EXPECT_EQ(impl1_remove_pad0->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc0");
   EXPECT_EQ(impl1_remove_pad0->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "add0");
@@ -3657,7 +3657,7 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   auto impl1_remove_pad0_out_strides = ExpressToStr(impl1_remove_pad0->outputs[0].attr.vectorized_strides);
   EXPECT_EQ(impl1_remove_pad0_out_strides, "(s1 * s2), 1, ");
 
-  const auto &impl1_remove_pad2 = impl_graphs[2].FindNode("brc2_remove_pad");
+  const auto &impl1_remove_pad2 = impl_graphs[2].FindNode("brc2_remove_pad_0");
   EXPECT_EQ(impl1_remove_pad2->GetAllInDataAnchorsSize(), 1);
   EXPECT_EQ(impl1_remove_pad2->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc2");
   EXPECT_EQ(impl1_remove_pad2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "mul0");
@@ -3670,8 +3670,8 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   EXPECT_EQ("RemovePad_not_align_broadcast_0_general_0_nil_0_nil_inline", impl3.GetName());
   EXPECT_EQ(impl3.FindNode("brc0"), nullptr);
   EXPECT_EQ(impl3.FindNode("brc2"), nullptr);
-  EXPECT_EQ(impl3.FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_EQ(impl3.FindNode("brc2_remove_pad"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc0_remove_pad_0"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc2_remove_pad_0"), nullptr);
 }
 
 /**
@@ -3904,11 +3904,11 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[2]);
   EXPECT_EQ(impl_graph2->GetAllNodesSize(), 13);
   EXPECT_NE(impl_graph2->FindNode("broadcast1"), nullptr);
-  EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad"), nullptr);
+  EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad_0"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("add0"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("abs0"), nullptr);
   const auto &impl_graph2_brc1 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1"));
-  const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad"));
+  const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad_0"));
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
   EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);

@@ -47,6 +47,10 @@ class VectorFuncPartitioner {
 
   static ge::Status TopologicalSortingForVfGraph(ge::AscGraph &graph);
 
+  static ge::Status ReorderAxesForBrcInline(const ge::AscGraph &graph);
+
+  static ge::Status AddRemovePadForBrcInline(ge::AscGraph &graph);
+
   static ge::Status AddInputDataAnchors(const ge::NodePtr &node, InsertOrderMap &out_data_to_peer_in_anchors);
 
   static ge::Status AddOutputDataAnchors(const ge::NodePtr &node, InsertOrderMap &out_data_to_peer_in_anchors);

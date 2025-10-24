@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <numeric>
-#include <list>
 #include <sstream>
 #include <string>
 #include <queue>
@@ -24,12 +23,12 @@ std::string BrcInlineTemplate::GenName(const std::string &general_case_name) {
 
 bool BrcInlineTemplate::IsNodeSupportBrcInline(const ge::NodePtr &node) {
   for (const auto &brc_out_node : node->GetOutDataNodes()) {
-    if (const auto &it = kBrcInlineSupportedSet.find(brc_out_node->GetType()); it == kBrcInlineSupportedSet.end()) {
+    const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(brc_out_node);
+    GE_ASSERT_NOTNULL(out_node);
+    if (!ascgen_utils::IsNodeSupportsBrcInline(out_node)) {
       GELOGD("[%s][%s] is not in supported list.", brc_out_node->GetTypePtr(), brc_out_node->GetNamePtr());
       return false;
     }
-    const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(brc_out_node);
-    GE_ASSERT_NOTNULL(out_node);
     std::unique_ptr<ge::AscTensor> input0;
     std::unique_ptr<ge::AscTensor> input1;
     GE_WARN_ASSERT(ScheduleUtils::GetNonBrcInputTensor(out_node, 0UL, input0) == ge::SUCCESS);
