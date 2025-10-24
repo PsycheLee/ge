@@ -3111,7 +3111,7 @@ bool Kernel::CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::Da
     unique_dtypes.insert(output->attr.dtype);
   }
   GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
-  output_dtypes.push_back(*unique_dtypes.begin());  
+  output_dtypes.push_back(*unique_dtypes.begin());
   return true;
 }
 
@@ -4050,6 +4050,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcErfRegBaseStr = {
     #include "erf_reg_base.h"
   };
+  const string kAscendcTanhRegBaseStr = {
+    #include "tanh_reg_base.h"
+  };
   const string kAscendcMatmulStr = {
     #include "matmul_str.h"
   };
@@ -4125,6 +4128,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"pow.h", kAscendcPowStr},
       {"pow_reg_base.h", kAscendcPowRegBaseStr},
       {"erf_reg_base.h", kAscendcErfRegBaseStr},
+      {"tanh_reg_base.h", kAscendcTanhRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},
