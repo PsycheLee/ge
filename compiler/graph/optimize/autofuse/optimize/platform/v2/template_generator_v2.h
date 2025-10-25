@@ -22,7 +22,7 @@ class TemplateGeneratorV2 : public BaseTemplateGenerator {
   explicit TemplateGeneratorV2() {
     strategies_.push_back(ge::ComGraphMakeUnique<NddmaTemplate>());
     strategies_.push_back(ge::ComGraphMakeUnique<LoadToNddmaTemplate>());
-    strategies_.push_back(ge::ComGraphMakeUnique<BrcInlineTemplateV2>());
+    // 临时关闭 V2 的 brc inline 模板  // strategies_.push_back(ge::ComGraphMakeUnique<BrcInlineTemplateV2>());
   };
 
   TemplateGeneratorV2(const TemplateGeneratorV2 &) = delete;
