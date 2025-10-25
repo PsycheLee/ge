@@ -507,7 +507,7 @@ EsCTensorHolder *Esphony_1i_1o(EsCTensorHolder *x, int64_t index) {
           {
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_INT",
+              "Int",
               ge::CreateFrom(static_cast<int64_t>(index))
           },
       })
@@ -675,7 +675,7 @@ EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int
           {
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_INT",
+              "ListInt",
               ge::CreateFrom(std::vector<int64_t>(index, index + index_num))
           },
       })
@@ -851,13 +851,13 @@ EsCTensorHolder *Esphony_1i1opi_1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool
           {
               "flag",
               ge::CompliantNodeBuilder::kEsAttrRequired,
-              "VT_BOOL",
+              "Bool",
               ge::CreateFrom(static_cast<bool>(flag))
           },
           {
               "dt",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_DATA_TYPE",
+              "Type",
               ge::CreateFrom(static_cast<ge::DataType>(dt))
           },
       })
@@ -1879,13 +1879,13 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
           {
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_INT",
+              "ListInt",
               ge::CreateFrom(std::vector<int64_t>(index, index + index_num))
           },
           {
               "value",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_TENSOR",
+              "Tensor",
               ge::CreateFrom(value_stored)
           },
       })
@@ -2110,37 +2110,37 @@ EsCTensorHolder *Esphony_multi_attr(EsCGraphBuilder *owner_graph_builder, const 
           {
               "li",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_INT",
+              "ListInt",
               ge::CreateFrom(std::vector<int64_t>(li, li + li_num))
           },
           {
               "f",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_FLOAT",
+              "Float",
               ge::CreateFrom(static_cast<float>(f))
           },
           {
               "s",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_STRING",
+              "String",
               ge::CreateFrom(ge::AscendString(s))
           },
           {
               "b",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_BOOL",
+              "Bool",
               ge::CreateFrom(static_cast<bool>(b))
           },
           {
               "lf",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_FLOAT",
+              "ListFloat",
               ge::CreateFrom(std::vector<float>(lf, lf + lf_num))
           },
           {
               "lb",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_BOOL",
+              "ListBool",
               ge::CreateFrom(std::vector<bool>(lb, lb + lb_num))
           },
       })
@@ -2314,31 +2314,31 @@ EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type,
           {
               "req_data_type",
               ge::CompliantNodeBuilder::kEsAttrRequired,
-              "VT_DATA_TYPE",
+              "Type",
               ge::CreateFrom(static_cast<ge::DataType>(req_data_type))
           },
           {
               "req_list_data_type",
               ge::CompliantNodeBuilder::kEsAttrRequired,
-              "VT_LIST_DATA_TYPE",
+              "ListType",
               ge::CreateFrom(std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(req_list_data_type, req_list_data_type_num)))
           },
           {
               "req_list_list_int",
               ge::CompliantNodeBuilder::kEsAttrRequired,
-              "VT_LIST_LIST_INT",
+              "ListListInt",
               ge::CreateFrom(std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (req_list_list_int, req_list_list_int_num, req_list_list_int_inner_num)))
           },
           {
               "req_tensor",
               ge::CompliantNodeBuilder::kEsAttrRequired,
-              "VT_TENSOR",
+              "Tensor",
               ge::CreateFrom(req_tensor_stored)
           },
           {
               "req_list_string",
               ge::CompliantNodeBuilder::kEsAttrRequired,
-              "VT_LIST_STRING",
+              "ListString",
               ge::CreateFrom(std::vector<ge::AscendString>(req_list_string, req_list_string + req_list_string_num))
           },
       })
@@ -2517,31 +2517,31 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
           {
               "opt_data_type",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_DATA_TYPE",
+              "Type",
               ge::CreateFrom(static_cast<ge::DataType>(opt_data_type))
           },
           {
               "opt_list_data_type",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_DATA_TYPE",
+              "ListType",
               ge::CreateFrom(std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(opt_list_data_type, opt_list_data_type_num)))
           },
           {
               "opt_list_list_int",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_LIST_INT",
+              "ListListInt",
               ge::CreateFrom(std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (opt_list_list_int, opt_list_list_int_num, opt_list_list_int_inner_num)))
           },
           {
               "opt_tensor",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_TENSOR",
+              "Tensor",
               ge::CreateFrom(opt_tensor_stored)
           },
           {
               "opt_list_string",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_LIST_STRING",
+              "ListString",
               ge::CreateFrom(std::vector<ge::AscendString>(opt_list_string, opt_list_string + opt_list_string_num))
           },
       })
@@ -3156,7 +3156,7 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
           {
               "parallel_iterations",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_INT",
+              "Int",
               ge::CreateFrom(static_cast<int64_t>(parallel_iterations))
           },
       })
@@ -3639,25 +3639,25 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
           {
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_INT",
+              "Int",
               ge::CreateFrom(static_cast<int64_t>(index))
           },
           {
               "value",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_TENSOR",
+              "Tensor",
               ge::CreateFrom(value_stored)
           },
           {
               "x",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_INT",
+              "Int",
               ge::CreateFrom(static_cast<int64_t>(attr_x))
           },
           {
               "dx",
               ge::CompliantNodeBuilder::kEsAttrOptional,
-              "VT_INT",
+              "Int",
               ge::CreateFrom(static_cast<int64_t>(attr_dx))
           },
       })

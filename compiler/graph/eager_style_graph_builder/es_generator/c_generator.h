@@ -685,7 +685,7 @@ class CGenerator : public ICodeGenerator {
       css << "          {" << std::endl;
       css << "              \"" << attr.name << "\"," << std::endl;
       css << "              " << attr.GetRequiredString() << "," << std::endl;
-      css << "              \"" << attr.type_info.av_type << "\"," << std::endl;
+      css << "              \"" << attr.type_info.ir_type << "\"," << std::endl;
       css << "              " << GenAttrValueInit(op, attr) << std::endl;
       css << "          }," << std::endl;
     }

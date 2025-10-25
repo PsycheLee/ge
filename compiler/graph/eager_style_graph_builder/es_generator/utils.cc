@@ -15,19 +15,19 @@ namespace {
 const char *kNetOutput = "NETOUTPUT";
 const std::string kHeaderGuardNormalPrefix = "AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER";
 std::unordered_map<std::string, TypeInfo> kAvToTypesInfo{
-    {"VT_INT", {false, "VT_INT", "int64_t ", "int64_t "}},
-    {"VT_FLOAT", {false, "VT_FLOAT", "float ", "float "}},
-    {"VT_STRING", {false, "VT_STRING", "const char *", "const char *"}},
-    {"VT_BOOL", {false, "VT_BOOL", "bool ", "bool "}},
-    {"VT_DATA_TYPE", {false, "VT_DATA_TYPE", "C_DataType ", "ge::DataType "}},
-    {"VT_TENSOR", {false, "VT_TENSOR", "EsCTensor *", "std::unique_ptr<ge::Tensor> "}},
+    {"VT_INT", {false, "VT_INT", "Int", "int64_t ", "int64_t "}},
+    {"VT_FLOAT", {false, "VT_FLOAT", "Float", "float ", "float "}},
+    {"VT_STRING", {false, "VT_STRING", "String", "const char *", "const char *"}},
+    {"VT_BOOL", {false, "VT_BOOL", "Bool", "bool ", "bool "}},
+    {"VT_DATA_TYPE", {false, "VT_DATA_TYPE", "Type", "C_DataType ", "ge::DataType "}},
+    {"VT_TENSOR", {false, "VT_TENSOR", "Tensor", "EsCTensor *", "std::unique_ptr<ge::Tensor> "}},
 
-    {"VT_LIST_INT", {true, "VT_LIST_INT", "const int64_t *", "const std::vector<int64_t> &"}},
-    {"VT_LIST_FLOAT", {true, "VT_LIST_FLOAT", "const float *", "const std::vector<float> &"}},
-    {"VT_LIST_BOOL", {true, "VT_LIST_BOOL", "const bool *", "const std::vector<uint8_t> &"}},
-    {"VT_LIST_DATA_TYPE", {true, "VT_LIST_DATA_TYPE", "const C_DataType *", "const std::vector<ge::DataType> &"}},
-    {"VT_LIST_LIST_INT", {true, "VT_LIST_LIST_INT", "const int64_t **", "const std::vector<std::vector<int64_t>> &"}},
-    {"VT_LIST_STRING", {true, "VT_LIST_STRING", "const char **", "const std::vector<const char *> &"}},
+    {"VT_LIST_INT", {true, "VT_LIST_INT", "ListInt", "const int64_t *", "const std::vector<int64_t> &"}},
+    {"VT_LIST_FLOAT", {true, "VT_LIST_FLOAT", "ListFloat", "const float *", "const std::vector<float> &"}},
+    {"VT_LIST_BOOL", {true, "VT_LIST_BOOL", "ListBool", "const bool *", "const std::vector<uint8_t> &"}},
+    {"VT_LIST_DATA_TYPE", {true, "VT_LIST_DATA_TYPE", "ListType", "const C_DataType *", "const std::vector<ge::DataType> &"}},
+    {"VT_LIST_LIST_INT", {true, "VT_LIST_LIST_INT", "ListListInt", "const int64_t **", "const std::vector<std::vector<int64_t>> &"}},
+    {"VT_LIST_STRING", {true, "VT_LIST_STRING", "ListString", "const char **", "const std::vector<const char *> &"}},
 };
 template <typename T>
 struct IsVectorHelper : std::false_type {};
