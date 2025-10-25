@@ -297,7 +297,7 @@ Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
   std::set<ge::AxisId> n_groupset;
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {
+    if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     AxisGroup single_node_axes_group;

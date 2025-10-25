@@ -13,11 +13,6 @@
 #include "platform/common/base_template.h"
 
 namespace optimize {
-const std::set<std::string> kBrcInlineSupportedSet = {
-    ge::ascir_op::Add::Type,     ge::ascir_op::Sub::Type,     ge::ascir_op::Mul::Type,     ge::ascir_op::Div::Type,
-    ge::ascir_op::TrueDiv::Type, ge::ascir_op::Maximum::Type, ge::ascir_op::Minimum::Type,
-};
-
 class BrcInlineTemplate : public BaseTemplate {
  public:
   ~BrcInlineTemplate() override = default;

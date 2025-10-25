@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "base_alignment_strategy.h"
+#include "common_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
@@ -84,7 +85,7 @@ void BaseAlignmentStrategy::InitAlignmentInferFunc() {
   };
   compute_type_to_infer_func_[ge::ComputeType::kComputeSplit] = [this](const std::shared_ptr<ge::AscNode> &node) {
     return this->SplitAlignmentInferFunc(node);
-  };  
+  };
 }
 
 ge::Status BaseAlignmentStrategy::ReduceAlignmentInferFunc(const ge::AscNodePtr &node) {
@@ -114,29 +115,10 @@ ge::Status BaseAlignmentStrategy::AddRemovePadForTailAxisDiscontinuousLoad(ascir
     if (!ScheduleUtils::IsLoad(node) || !IsNeedDiscontinuousAligned(node->outputs[0].attr)) {
       continue;
     }
-
-    const auto &dtype = node->outputs[0].attr.dtype;
-    std::vector<ge::DataType> exp_dtypes{dtype};
-    if (ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes) != ge::SUCCESS) {
-      GELOGW("RemovePad not support dtype=%s", ge::TypeUtils::DataTypeToSerialString(dtype).c_str());
+    ge::AscNodePtr remove_pad_node = nullptr;
+    if (ScheduleUtils::AddRemovePadAfter(impl_graph, node, remove_pad_node) != ge::SUCCESS) {
       continue;
     }
-    const std::string node_name = node->GetName() + "_remove_pad";
-    ge::ascir_op::RemovePad remove_pad_op(node_name.c_str());
-    auto remove_pad_node = impl_graph.AddNode(remove_pad_op);
-    GE_ASSERT_NOTNULL(remove_pad_node);
-    remove_pad_node->attr = node->attr;
-    remove_pad_node->outputs[0].attr = node->outputs[0].attr;
-    remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-    remove_pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
-    remove_pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
-
-    auto out_anchor = node->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(out_anchor);
-    for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
-      GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, in_anchor, remove_pad_node->GetOutDataAnchor(0)));
-    }
-    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, remove_pad_node->GetInDataAnchor(0)));
     inserted = true;
   }
   if (inserted) {
@@ -147,7 +129,7 @@ ge::Status BaseAlignmentStrategy::AddRemovePadForTailAxisDiscontinuousLoad(ascir
 }
 
 ge::Status BaseAlignmentStrategy::CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr,
-                                               bool &is_no_need_pad) {
+                                                   bool &is_no_need_pad) {
   size_t valid_axis_num = 0UL;
   bool tail_axis_aligned = false;
   for (auto axis_it = out_attr.vectorized_axis.rbegin(); axis_it != out_attr.vectorized_axis.rend(); ++axis_it) {
@@ -397,63 +379,68 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
     return ge::SUCCESS;
   }
   for (const auto &output : node->outputs()) {
-    const auto &output_attr = output->attr;
-    const auto &output_vec_axis = output_attr.vectorized_axis;
+    auto &output_attr = output->attr;
     auto type_iter = tensor_to_align_type_.find(&output_attr);
     GE_ASSERT_TRUE(type_iter != tensor_to_align_type_.end(), "Node [%s] has not visited tensor.", node->GetNamePtr());
-    GE_ASSERT_TRUE(!output_vec_axis.empty(), "Node [%s] output tensor has empty vectorized_axis.", node->GetNamePtr());
-    GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.repeats.size(),
-                   "Node [%s] output tensor axis and repeats size mismatch.", node->GetNamePtr());
-    GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.strides.size(),
-                   "Node [%s] output tensor axis and strides size mismatch.", node->GetNamePtr());
-
-    ascir::SizeExpr size_product = ge::sym::kSymbolOne;
-    std::vector<ascir::SizeExpr> vectorized_strides;
-    const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
-    GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
-    for (auto axis_it = output_vec_axis.rbegin(); axis_it != output_vec_axis.rend(); ++axis_it) {
-      const auto axis = *axis_it;
-      auto axis_tensor_iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), axis);
-      GE_ASSERT_TRUE(axis_tensor_iter != output_attr.axis.end(),
-                     "Can not find vectorized axis [%ld] in [%s]'s output tensor.", axis, node->GetNamePtr());
-
-      const int64_t axis_index = std::distance(output_attr.axis.begin(), axis_tensor_iter);
-      const auto &stride = output_attr.strides[axis_index];
-      const auto &repeat = output_attr.repeats[axis_index];
-
-      ascir::SizeExpr current_stride;
-      if ((axis_it == output_vec_axis.rbegin()) && (type_iter->second.align_type == AlignmentType::kDiscontinuous)) {
-        auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, align_width_ / dtype_size);
-        // 尾轴且非连续, 尾轴stride对齐到32B
-        if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
-          current_stride = ge::sym::kSymbolZero;
-        } else {
-          current_stride = aligned_stride;
-        }
-        size_product = aligned_stride * repeat;
-      } else {
-        if ((ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue)
-           || (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
-          current_stride = ge::sym::kSymbolZero;
-        } else {
-          current_stride = size_product;
-        }
-
-        if ((axis_it == output_vec_axis.rbegin()) && (type_iter->second.align_type == AlignmentType::kAligned)) {
-          // 尾轴且需要对齐：对齐repeat后更新size_product
-          size_product = size_product * ge::sym::Align(repeat, align_width_ / dtype_size);
-        } else if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
-          // 非尾轴或不需要对齐
-          size_product = size_product * repeat;
-        }
-      }
-      vectorized_strides.push_back(current_stride);
-    }
-
-    std::reverse(vectorized_strides.begin(), vectorized_strides.end());
-    output->attr.vectorized_strides = vectorized_strides;
+    GE_ASSERT_SUCCESS(SetVectorizedStridesForTensor(node, output_attr, type_iter->second.align_type));
   }
 
+  return ge::SUCCESS;
+}
+
+ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr,
+                                                                const AlignmentType align_type) {
+  const auto &output_vec_axis = output_attr.vectorized_axis;
+  GE_ASSERT_TRUE(!output_vec_axis.empty(), "Node [%s] output tensor has empty vectorized_axis.", node->GetNamePtr());
+  GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.repeats.size(),
+                 "Node [%s] output tensor axis and repeats size mismatch.", node->GetNamePtr());
+  GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.strides.size(),
+                 "Node [%s] output tensor axis and strides size mismatch.", node->GetNamePtr());
+
+  ascir::SizeExpr size_product = ge::sym::kSymbolOne;
+  std::vector<ascir::SizeExpr> vectorized_strides;
+  const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+  GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
+  for (auto axis_it = output_vec_axis.rbegin(); axis_it != output_vec_axis.rend(); ++axis_it) {
+    const auto axis = *axis_it;
+    auto axis_tensor_iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), axis);
+    GE_ASSERT_TRUE(axis_tensor_iter != output_attr.axis.end(),
+                   "Can not find vectorized axis [%ld] in [%s]'s output tensor.", axis, node->GetNamePtr());
+
+    const int64_t axis_index = std::distance(output_attr.axis.begin(), axis_tensor_iter);
+    const auto &stride = output_attr.strides[axis_index];
+    const auto &repeat = output_attr.repeats[axis_index];
+
+    ascir::SizeExpr current_stride;
+    if (axis_it == output_vec_axis.rbegin() && align_type == AlignmentType::kDiscontinuous) {
+      auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, align_width_ / dtype_size);
+      // 尾轴且非连续, 尾轴stride对齐到32B
+      if (ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero)) {
+        current_stride = ge::sym::kSymbolZero;
+      } else {
+        current_stride = aligned_stride;
+      }
+      size_product = aligned_stride * repeat;
+    } else {
+      if (ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero) || ascgen_utils::ExpressEq(repeat, ge::sym::kSymbolOne)) {
+        current_stride = ge::sym::kSymbolZero;
+      } else {
+        current_stride = size_product;
+      }
+
+      if (axis_it == output_vec_axis.rbegin() && align_type == AlignmentType::kAligned) {
+        // 尾轴且需要对齐：对齐repeat后更新size_product
+        size_product = size_product * ge::sym::Align(repeat, align_width_ / dtype_size);
+      } else if (!ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero)) {
+        // 非尾轴或不需要对齐
+        size_product = size_product * repeat;
+      }
+    }
+    vectorized_strides.push_back(current_stride);
+  }
+
+  std::reverse(vectorized_strides.begin(), vectorized_strides.end());
+  output_attr.vectorized_strides = vectorized_strides;
   return ge::SUCCESS;
 }
 

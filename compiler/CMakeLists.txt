@@ -380,11 +380,9 @@ set(COMPILER_SRC_LIST
     "engines/manager/opskernel_manager/ops_kernel_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/npu/npu_process_node_engine.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/pne/npu/npu_process_node_engine_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_builder.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_cache.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_helper.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/model/pne_model_builder.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/dflow_graph_manager.cc"
     "graph/build/model_data_info.cc"
     ${COMPILER_DATA_FLOW_SRC_LIST})

@@ -446,8 +446,8 @@ static void CreateAxpyAbsHalfAscGraph(ge::AscGraph &graph, size_t dims_size) {
   x2Local.x = x2.y;
 
   x1Local.y.dtype = ge::DT_FLOAT16;
-  x2Local.y.dtype = ge::DT_FLOAT16;  
-  ge::ascir_op::Axpy axpy("axpy");  
+  x2Local.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Axpy axpy("axpy");
   axpy.x1 = x1Local.y;
   axpy.x2 = x2Local.y;
   axpy.ir_attr.SetAlpha(0.8);
@@ -3604,6 +3604,69 @@ ge::ComputeGraphPtr ShareGraph::LoadSigmoidStoreFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ *         data0
+ *           |
+ *         load0
+ *           |
+ *          Erf
+ *           |
+ *         store
+ *           |
+ *        ouput0
+ */
+static void CreateLoadErfStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Erf sigmoid0("sigmoid0");
+  sigmoid0.x = x1Local.y;
+
+  ge::ascir_op::Store sigmoid0_store("store");
+  sigmoid0_store.x = sigmoid0.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = sigmoid0_store.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadErfStoreFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_erf_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_erf_store");
+  CreateLoadErfStoreAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 static void CreateBrcReduceAscGraph(ge::AscGraph &graph, size_t dims_size) {
   const Expression s0 = graph.CreateSizeVar(2);
   const Expression s1 = graph.CreateSizeVar(8);
@@ -3675,6 +3738,69 @@ static void CreateBrcReduceAscGraph(ge::AscGraph &graph, size_t dims_size) {
   y1.attr.api.type = ge::ApiType::kAPITypeBuffer;
   y1.y.dtype = ge::DataType::DT_FLOAT;
   y1.ir_attr.SetIndex(0);
+}
+
+/**
+ *         data0
+ *           |
+ *         load0
+ *           |
+ *          Tanh
+ *           |
+ *         store
+ *           |
+ *         ouput0
+ */
+static void CreateLoadTanhStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Tanh sigmoid0("sigmoid0");
+  sigmoid0.x = x1Local.y;
+
+  ge::ascir_op::Store sigmoid0_store("store");
+  sigmoid0_store.x = sigmoid0.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = sigmoid0_store.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadTanhStoreFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_tanh_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_tanh_store");
+  CreateLoadTanhStoreAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
 }
 
 /**
@@ -3781,7 +3907,7 @@ static void CreateTailBrcTailReduceAscGraph(ge::AscGraph &graph, size_t dims_siz
   y1.y.dtype = ge::DataType::DT_FLOAT;
   y1.ir_attr.SetIndex(0);
 }
- 
+
 /**
  *      output
  *         |
@@ -4659,6 +4785,94 @@ static void LoadGatherOneAxisAbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_
    auto ascbc_node = compute_graph->FindNode("ascbc");
    ge::AscGraph sub_graph("load_gather_one_axis_abs_store_store_test");
    LoadGatherOneAxisAbsStore_BeforeAutofuse(sub_graph, gather_axis, data_type);
+
+   std::string sub_graph_str;
+   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+   return compute_graph;
+ }
+
+static void GatherReduceStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather_axis, ge::DataType data_type) {
+   auto s0 = graph.CreateSizeVar("s0");
+   auto s1 = graph.CreateSizeVar("s1");
+   auto s2 = graph.CreateSizeVar("s2");
+   auto s3 = graph.CreateSizeVar("s3");
+
+   auto z0 = graph.CreateAxis("z0", s0);
+   auto z1 = graph.CreateAxis("z1", s1);
+   auto z2 = graph.CreateAxis("z2", s2);
+   auto z3 = graph.CreateAxis("z3", s3);
+   ge::ascir_op::Data x1("x1");
+   graph.AddNode(x1);
+   x1.y.dtype = data_type;
+   x1.attr.sched.axis = {z0.id, z1.id};
+   *x1.y.axis = {z0.id, z1.id};
+   *x1.y.repeats = {s0, s1};
+   *x1.y.strides = {s1, ge::ops::One};
+   x1.ir_attr.SetIndex(0);
+
+   ge::ascir_op::Data x2("x2");
+   graph.AddNode(x2);
+   x2.y.dtype = ge::DT_INT32;
+   x2.attr.sched.axis = {z2.id, z3.id};
+   *x2.y.axis = {z2.id, z3.id};
+   *x2.y.repeats = {s2, s3};
+   *x2.y.strides = {s3, ge::ops::One};
+   x2.ir_attr.SetIndex(1);
+
+   ge::ascir_op::Gather gather("gather");
+   graph.AddNode(gather);
+   gather.x1 = x1.y;
+   gather.x2 = x2.y;
+   gather.ir_attr.SetAxis(0);
+   gather.attr.sched.axis = {z2.id, z3.id, z1.id};
+   *gather.y.axis = {z2.id, z3.id, z1.id};
+   *gather.y.repeats = {s2, s3, s1};
+   *gather.y.strides = {s3 * s1, s1,ge::ops::One};
+
+    ge::ascir_op::Max max("max");
+    graph.AddNode(max);
+    max.x = gather.y;
+    max.attr.sched.axis = {z2.id, z3.id, z1.id};
+    *max.y.axis = {z2.id, z3.id, z1.id};
+    *max.y.repeats = {ops::One, s3, ops::One};
+    *max.y.strides = {ops::Zero, ge::ops::One, ge::ops::Zero};
+
+   ge::ascir_op::Store store("store");
+   graph.AddNode(store);
+   store.x = max.y;
+   store.attr.sched.axis = {z2.id, z3.id, z1.id};
+   *store.y.axis = {z2.id, z3.id, z1.id};
+   *store.y.repeats = {ops::One, s3, ops::One};
+   *store.y.strides = {ops::Zero, ge::ops::One, ge::ops::Zero};
+
+   ge::ascir_op::Output y("y");
+   graph.AddNode(y);
+   y.x = store.y;
+   y.y.dtype = data_type;
+   y.ir_attr.SetIndex(0);
+ }
+
+ ge::ComputeGraphPtr ShareGraph::GatherReduceStore(int64_t gather_axis, ge::DataType data_type) {
+   auto builder = GraphBuilder("gather_reduce_store_store_test");
+   auto data0 = builder.AddNode("data0", "Data", 0, 1);
+   ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+   auto data1 = builder.AddNode("data1", "Data", 0, 1);
+   ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+   auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+   auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+   builder.AddDataEdge(data0, 0, ascbc, 0);
+   builder.AddDataEdge(data1, 0, ascbc, 1);
+   builder.AddDataEdge(ascbc, 0, netoutput, 0);
+   ComputeGraphPtr compute_graph = builder.GetGraph();
+   if (compute_graph == nullptr) {
+     return nullptr;
+   }
+   auto ascbc_node = compute_graph->FindNode("ascbc");
+   ge::AscGraph sub_graph("gather_reduce_store_store_test");
+   GatherReduceStore_BeforeAutofuse(sub_graph, gather_axis, data_type);
 
    std::string sub_graph_str;
    ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);

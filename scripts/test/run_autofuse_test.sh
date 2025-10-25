@@ -651,7 +651,8 @@ build_backend() {
                     load_gather_split_b_t_abs_store_test_e2e_v2 \
                     load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
                     load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
-                    load_where_x2_x3_is_ubscalar_store_test_e2e_v2  "
+                    load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
+                    gather_reduce_store_test_e2e_v2 "
 
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]

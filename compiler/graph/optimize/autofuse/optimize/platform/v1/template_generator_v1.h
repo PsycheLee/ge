@@ -11,8 +11,8 @@
 #define OPTIMIZE_PLATFORM_V1_TEMPLATE_GENERATOR_V1_H
 
 #include "platform/common/base_template_generator.h"
-#include "platform/common/template/unaligned_template.h"
-#include "platform/common/template/brc_inline_template.h"
+#include "platform/v1/template/unaligned_template.h"
+#include "platform/v1/template/brc_inline_template.h"
 
 namespace optimize {
 class TemplateGeneratorV1 : public BaseTemplateGenerator {

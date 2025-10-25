@@ -940,7 +940,6 @@ TEST_F(TilingGroupUT, hint_graph_gencase_success) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
-  ge::AscGraphType type;
   ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
   ASSERT_EQ(res, 0);
@@ -987,7 +986,6 @@ TEST_F(TilingGroupUT, hint_graph_1axis_gencase_success) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
-  ge::AscGraphType type;
   ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
   ASSERT_EQ(res, 0);
@@ -1036,7 +1034,6 @@ TEST_F(TilingGroupUT, hint_graph_2axis_gencase_success) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
-  ge::AscGraphType type;
   ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
   ASSERT_EQ(res, 0);
@@ -1724,5 +1721,41 @@ TEST_F(TilingGroupUT, gen_not_first_axis_split_axis_group) {
   EXPECT_EQ(res.axes_order, golden_order);
   std::vector<int64_t> golden_n{3, 2, 3, 3, 3};
   EXPECT_EQ(res.n_group, golden_n);
+}
+
+TEST_F(TilingGroupUT, ScalarToStoreGenSuccess) {
+  ge::AscGraph graph("test_graph");
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.attr.api.compute_type = ComputeType::kComputeInvalid;
+  scalar.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = scalar.y;
+  store0.attr.sched.axis = {z0.id, z1.id};
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id};
+  *store0.y.repeats = {s0, s1};
+  *store0.y.strides = {s1, ge::ops::One};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y0("y0");
+  y0.x = store0.y;
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  AxisGroup group;
+  EXPECT_EQ(GenAscGraphAxisGroup(graph, group), 0);
+  ASSERT_TRUE(!group.IsEmpty());
+
+  std::vector<int64_t> golden_y{0, 1};
+  EXPECT_EQ(group.y_group, golden_y);
+  std::vector<size_t> golden_order{0, 1};
+  EXPECT_EQ(group.axes_order, golden_order);
 }
 }  // namespace optimize

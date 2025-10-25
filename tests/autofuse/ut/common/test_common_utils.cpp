@@ -350,6 +350,7 @@ TEST_F(CommonUtilsTest, MergeRepeatsWithAlignedStrideToABA) {
   //                         A     B     1     A     A     A -> ABA
   ExpVec input0_repeats = {S(2), S(1), S(1), S(2), S(3), S(11)};
   ExpVec input1_repeats = {S(2), S(22), S(1), S(2), S(3), S(11)};
+  ExpVec input0_strides = {};
   ExpVec input1_strides = {S(192), S(96), S(0), S(48), S(16), S(1)};
   ExpVec i0_meger_repeates;
   ExpVec i1_meger_repeates;
@@ -376,6 +377,31 @@ TEST_F(CommonUtilsTest, MergeRepeatsWithAlignedStrideToABA) {
   EXPECT_EQ(i1_meger_repeates[0], S(4));
   EXPECT_EQ(i1_meger_repeates[1], S(4));
   EXPECT_EQ(i1_meger_repeates[2], S(48));
+
+  //                  1     A     1     A     1     B     1     B     1     A     1     1     A      1     1 -> ABA
+  input0_repeats = {S(1), S(2),   S(1), S(2),   S(1), S(1),  S(1), S(1),  S(1), S(3),  S(1), S(1), S(11), S(1), S(1)};
+  input0_strides = {S(0), S(96),  S(0), S(48),  S(0), S(0),  S(0), S(0),  S(0), S(16), S(0), S(0), S(1),  S(0), S(0)};
+  input1_repeats = {S(1), S(1),   S(1), S(2),   S(1), S(2),  S(1), S(2),  S(1), S(3),  S(1), S(1), S(1),  S(1), S(1)};
+  input1_strides = {S(0), S(0),   S(0), S(32),  S(0), S(16), S(0), S(8),  S(0), S(1),  S(0), S(0), S(0),  S(0), S(0)};
+
+  MergeBrcAxisParams in0(input0_repeats, input0_strides);
+  MergeBrcAxisParams in1(input1_repeats, input1_strides);
+  MergeBrcAxisRepeats(in0, in1);
+  i0_meger_repeates = in0.merge_repeats;
+  i1_meger_repeates = in1.merge_repeats;
+  EXPECT_EQ(i0_meger_repeates.size(), 5);
+  EXPECT_EQ(i1_meger_repeates.size(), 5);
+  EXPECT_EQ(i0_meger_repeates[0], S(2));
+  EXPECT_EQ(i0_meger_repeates[1], S(2));
+  EXPECT_EQ(i0_meger_repeates[2], S(1));
+  EXPECT_EQ(i0_meger_repeates[3], S(3));
+  EXPECT_EQ(i0_meger_repeates[4], S(11));
+
+  EXPECT_EQ(i1_meger_repeates[0], S(1));
+  EXPECT_EQ(i1_meger_repeates[1], S(2));
+  EXPECT_EQ(i1_meger_repeates[2], S(4));
+  EXPECT_EQ(i1_meger_repeates[3], S(3));
+  EXPECT_EQ(i1_meger_repeates[4], S(1));
 }
 
 // 测试全1
@@ -452,6 +478,29 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
   EXPECT_EQ(input_idx_2_brc_inline.size(), 2);
   EXPECT_EQ(input_idx_2_brc_inline[0], 1);
   EXPECT_EQ(input_idx_2_brc_inline[1], 0);
+}
+
+// 测试合轴逻辑支持两个输入都包含广播轴
+TEST_F(CommonUtilsTest, MergeRepeatsWithAllInputHasBrcAxis) {
+  using ExpVec = std::vector<ge::Expression>;
+  using S = ge::Symbol;
+  ExpVec input0_repeats = {S(2), S(1), S(1), S(2), S(3), S(11)};
+  ExpVec input1_repeats = {S(2), S(22), S(1), S(1), S(3), S(11)};
+  ExpVec input1_strides = {S(192), S(96), S(0), S(0), S(16), S(1)};
+  ExpVec i0_merge_repeats;
+  ExpVec i1_merge_repeats;
+  MergeBrcAxisRepeats(input0_repeats, input1_repeats, input1_strides, i0_merge_repeats, i1_merge_repeats);
+  EXPECT_EQ(i0_merge_repeats.size(), 4);
+  EXPECT_EQ(i1_merge_repeats.size(), 4);
+  EXPECT_EQ(i0_merge_repeats[0], S(2));
+  EXPECT_EQ(i0_merge_repeats[1], S(1));
+  EXPECT_EQ(i0_merge_repeats[2], S(2));
+  EXPECT_EQ(i0_merge_repeats[3], S(48));
+
+  EXPECT_EQ(i1_merge_repeats[0], S(2));
+  EXPECT_EQ(i1_merge_repeats[1], S(22));
+  EXPECT_EQ(i1_merge_repeats[2], S(1));
+  EXPECT_EQ(i1_merge_repeats[3], S(48));
 }
 
 TEST_F(CommonUtilsTest, FormatExpressionTrue) {

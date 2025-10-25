@@ -34,6 +34,9 @@
 #include "exec_runtime/deploy/model_deployer.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "exec_runtime/execution_runtime.h"
+#include "ge_graph_dsl/graph_dsl.h"
+#include "graph/manager/graph_manager.h"
+#include "dflow/compiler/session/dflow_session_impl.h"
 
 namespace ge {
   class MockExchangeService : public ExchangeService {
@@ -693,5 +696,24 @@ TEST_F(UtestDflowApi, DFlowInitializeWithoutFinalize) {
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   DFlowSession session(options);
+}
+
+TEST_F(UtestDflowApi, test_build) {
+  ge::GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = ge::MakeShared<ge::GraphRebuildStateCtrl>();
+
+  ge::DFlowSessionImpl impl(0, {});
+  impl.Initialize(&graph_manager);
+  ge::FlowModelBuilder &builer = impl.dflow_graph_manager_.flow_model_builder_;
+  EXPECT_FALSE(builer.process_node_engines_.empty());
+  auto pne_iter = builer.process_node_engines_.find(ge::PNE_ID_NPU);
+  EXPECT_NE(pne_iter, builer.process_node_engines_.cend());
+  ge::ProcessNodeEnginePtr pne = pne_iter->second;
+  ComputeGraphPtr graph = ge::MakeShared<ge::ComputeGraph>("test");
+  ge::PneModelPtr model;
+  std::map<std::string, std::string> options = {{"ge.buildMode", "tuning"}, {"ge.buildStep", "after_merge"}};
+  // graph invalid
+  EXPECT_NE(pne->BuildGraph(0, graph, options, {}, model), ge::SUCCESS);
+  impl.Finalize();
 }
 }

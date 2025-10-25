@@ -787,6 +787,16 @@ const std::string kParamV2Info = R"(
             "uint8touint8": {"k": 0.0385},
             "bfloat16tobfloat16": {"k": 0.0385}
         }
+    },
+    "Nddma": {
+        "model_type": "LoadStoreFunc",
+        "model_params": {
+            "int64toint64": {"h": 418.9789, "b": 6.39, "a": 7.61, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 418.9789, "b": 6.39, "a": 7.61, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 418.9789, "b": 6.39, "a": 7.61, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 418.9789, "b": 6.39, "a": 7.61, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 418.9789, "b": 6.39, "a": 7.61, "hl": 0, "data_type_size": 2}
+        }
     }
 }
 )";

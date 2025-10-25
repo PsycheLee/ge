@@ -13,6 +13,7 @@ set(ascendc_api_regbase_extend_src
         split.h
         where.h
         erf.h
+        tanh.h
 )
 
 set(generated_regbase_files)

@@ -15,7 +15,7 @@ static constexpr AscendC::ErfConfig config = {algo};
 
 template <typename T>
 inline __aicore__ void ErfExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
-                                 const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
+                                 AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t calCount) {
   Erf<T, false, config>(dst, src1, tmp_buf, calCount);
 }
 

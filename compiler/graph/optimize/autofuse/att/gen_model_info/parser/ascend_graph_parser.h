@@ -26,6 +26,7 @@ struct ScheduleAttr {
   std::vector<int64_t> block_out_dim_info; // block outer axis ids
   int64_t exe_order;
   int64_t loop_axis_id;
+  ge::ExecuteCondition exec_condition{ge::ExecuteCondition::kNoCache};
 };
 
 class AscendGraphParser {
@@ -136,6 +137,7 @@ private:
   std::string TuningSpacePrint() const;
 
   static bool IsLoadNode(const TensorPtr &tensor);
+  static bool IsNddmaNode(const TensorPtr &tensor);
   static bool IsStoreNode(const TensorPtr &tensor);
   // 非正式方案，正式方案需要由Schedule计算预留大小，待正式方案合入后删除
   ge::Status CalculateReservedUbSize(const ge::AscGraph &graph);

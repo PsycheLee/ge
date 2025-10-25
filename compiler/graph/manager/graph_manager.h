@@ -34,7 +34,6 @@
 #include "common/model/executor.h"
 #include "graph/resource_context_mgr.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
-#include "dflow/compiler/model/flow_model_builder.h"
 #include "ge/ge_allocator.h"
 #include "exe_graph/runtime/tensor.h"
 
@@ -108,15 +107,6 @@ class GraphManager {
 
   Status ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
                                      const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
-
-  /// @ingroup ge_graph
-  /// @brief run distributed graph, will be deleted after sync libs
-  /// @param [in] graphId graph id
-  /// @param [in] device id respond to inputs input data
-  /// @param [out] device id respond to outputs output data
-  /// @return Status result of function
-  Status RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
 
   /// @ingroup ge_graph
   /// @brief build specific graph
@@ -503,7 +493,6 @@ class GraphManager {
   std::set<GraphId> to_be_deleted_graphs_;
   std::map<GraphId, uint32_t> graph_count_;
   std::mutex graph_count_mutex_;
-  FlowModelBuilder flow_model_builder_;
   uint8_t logLevel_ = DLOG_DEBUG;
 };
 }  // namespace ge

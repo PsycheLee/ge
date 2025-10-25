@@ -91,8 +91,6 @@ Status ProcessNodeEngineManager::Finalize() {
       }
     }
   }
-  engines_map_.clear();
-  engines_create_map_.clear();
   init_flag_.store(false);
   return SUCCESS;
 }
@@ -116,20 +114,6 @@ bool ProcessNodeEngineManager::IsEngineRegistered(const std::string &engine_id) 
   }
   GELOGW("ProcessNodeEngine id:%s is not registered", engine_id.c_str());
   return false;
-}
-
-std::string ProcessNodeEngineManager::GetEngineName(const std::string &engine_id, const ge::NodePtr &node_ptr) {
-  const std::lock_guard<std::mutex> lock(mutex_);
-  GE_IF_BOOL_EXEC(node_ptr == nullptr,
-                  GELOGE(GE_CLI_GE_NOT_INITIALIZED, "ProcessNodeEngineManager: node_ptr is nullptr");
-                  return "");
-  const auto &it = engines_map_.find(engine_id);
-  if (it != engines_map_.end()) {
-    return it->second->GetEngineName(node_ptr);
-  } else {
-    GELOGE(INTERNAL_ERROR, "ProcessNodeEngine id:%s is not registered.", engine_id.c_str());
-  }
-  return "";
 }
 
 Status ProcessNodeEngineManager::RegisterEngine(const std::string &engine_id, const ProcessNodeEnginePtr &engine,

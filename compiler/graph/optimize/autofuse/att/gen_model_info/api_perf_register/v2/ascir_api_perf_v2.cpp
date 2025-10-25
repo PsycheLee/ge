@@ -21,6 +21,7 @@
 namespace att {
 namespace {
 constexpr int32_t kMaxDmaLen = 4;
+constexpr int32_t kMaxNddmaLen = 5;
 PerfParamTableV2 perf_param_table_v2;
 ApiPerfRegister<ApiPerf> ApiPerfRegisterV2(const std::string &api_name,
                                            Perf perf_func,
@@ -53,6 +54,33 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
       NodeDetail{node_name, kLoad, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen));
+  return ge::SUCCESS;
+}
+
+/*
+NddmaApi(MultiDataCopy from GM to UB)的性能公式：
+  1. 单次Nddma = S(数据量Byte)/T + h(指令头开销)
+  2. 总Nddma = 单次Nddma * 调用次数 + H(pipe启动头开销)
+  3. H = a * blockdim + b
+  4. h = c
+  5. T = d + e/blockdim
+     (单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
+  6. nddma = S/T + h
+  7. overall_nddma = nddma * nddma_count + H
+  8. 外抛for循环：最外侧4个维度丢到循环次数里面去
+*/
+ge::Status NddmaApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty());
+  GE_ASSERT_TRUE(!output_shapes.empty());
+  std::string node_name = node != nullptr ? node->GetName() : "NddmaNode";
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kLoad, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  NodeDetail dma_info =
+      NodeDetail{node_name, kNddma, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxNddmaLen, false));
   return ge::SUCCESS;
 }
 
@@ -344,6 +372,7 @@ ge::Status PowApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 REGISTER_EVAL_FUNC_TAG(kStore, V2, ascir_v2::StoreApi);
 REGISTER_EVAL_FUNC_TAG(kLoad, V2, ascir_v2::LoadApi);
+REGISTER_EVAL_FUNC_TAG(kNddma, V2, ascir_v2::NddmaApi);
 REGISTER_EVAL_FUNC_TAG(kGe, V2, ascir_v2::CompareGeApi);
 REGISTER_EVAL_FUNC_TAG(kEq, V2, ascir_v2::CompareEqApi);
 REGISTER_EVAL_FUNC_TAG(kNe, V2, ascir_v2::CompareNeApi);
@@ -435,6 +464,8 @@ ApiPerfRegister<ApiPerf> load_api_perf_v2(ApiPerfRegisterV2(kLoad, GetPerfFunc(k
                                                             &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> store_api_perf_v2(ApiPerfRegisterV2(kStore, GetPerfFunc(kStore + "V2"), nullptr,
                                                              &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> nddma_api_perf_v2(ApiPerfRegisterV2(kNddma, GetPerfFunc(kNddma + "V2"), nullptr,
+                                                            &perf_param_table_v2));                                                             
 // 暂时使用UnitVector，后续修改为对应Reduce的性能公式
 ApiPerfRegister<ApiPerf> reduce_all_api_perf_v2(ApiPerfRegisterV2(kAll, GetPerfFunc(kMin + "V2"), nullptr,
                                                                   &perf_param_table_v2));
@@ -496,6 +527,5 @@ ApiPerfRegister<ApiPerf> gelu_api_perf_v2(ApiPerfRegisterV2(kGelu, GetPerfFunc(k
                                                             &perf_param_table_v2));
 
 ApiPerfRegister<ApiPerf> vector_func_api_perf(kVectorFunc, DefaultGetPerf, nullptr, &perf_param_table_v2);
-// nddma api待补齐
 }  // namespace
 }  // namespace att

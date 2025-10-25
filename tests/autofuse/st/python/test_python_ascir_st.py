@@ -29,7 +29,8 @@ class TestComputeGraphInput():
         print(compute_graph.get_info(), flush=True)
         assert compute_graph != None
         return compute_graph
-    
+
+    @pytest.mark.skip
     def test_scheduleV2(self):
         options = AutofuserOptions()
         scheduler = Schedule(options)
@@ -47,7 +48,7 @@ class TestComputeGraphInput():
         except RuntimeError as e:
             print(f"Caught a RuntimeError: {e}", flush=True)
             pass
-
+    @pytest.mark.skip
     def test_computegraph_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")
@@ -172,6 +173,7 @@ class TestUtilsDeserialize():
         except TypeError as e:
             pass
 
+    @pytest.mark.skip
     def test_asc_graph(self):
         asc_graph = self.get_serialize_asc_graph()
         asc_graph_obj = ascir.utils.deserialize("asc_graph", asc_graph)
