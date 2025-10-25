@@ -171,6 +171,7 @@ class FusedScheduledResult {
   static PyObject* GetOutputNum(PyObject *self_pyobject);
   static PyObject* GetName(PyObject *self_pyobject);
   static PyObject* IsCubeType(PyObject *self_pyobject);
+  static PyObject* GetCubeAttributes(PyObject *self_pyobject);
 };
 }
 

@@ -674,6 +674,16 @@ bool IsCubeType(const ascir::ImplGraph &impl_graph) {
   return false;
 }
 
+bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if ((node->GetType() == kBatchMatMul) || (node->GetType() == kBatchMatMulBias) ||
+        (node->GetType() == kBatchMatMulOffset) || (node->GetType() == kBatchMatMulOffsetBias)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data) {
   if (node->GetType() == kMatMul) {
     GET_MATMUL_ATTRS(MatMul, mm_attr_data);

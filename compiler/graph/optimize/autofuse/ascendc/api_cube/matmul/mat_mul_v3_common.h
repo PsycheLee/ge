@@ -14,6 +14,7 @@
  */
 #ifndef __OP_KERNEL_MATMUL_V3_COMMON_H__
 #define __OP_KERNEL_MATMUL_V3_COMMON_H__
+#include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 
 
@@ -59,16 +60,37 @@ const uint64_t VEC1_FLAG_ID_OFFSET = 16;
 constexpr MatmulConfig MM_CFG_MDL = GetMDLConfig();
 // set isVecND2Nz
 constexpr MatmulConfig MM_CFG_VEC_ND2NZ = GetMDLConfig(false, false, 0, true);
-// set enUnitFlag
-constexpr MatmulConfig MM_CFG_NO_PRELOAD = GetMDLConfig(false, false, 0, false, false, false, true);
+
 // set doMTE2Preload
 constexpr MatmulConfig MM_CFG_PRELOAD_MK = GetMDLConfig(false, false, 2);
 constexpr MatmulConfig MM_CFG_PRELOAD_NK = GetMDLConfig(false, false, 1);
-// set enMultiBatch Info
+// for set enMultiBatch Info
 constexpr MatmulBatchParams batchBiasParams{false, BatchMode::BATCH_LESS_THAN_L1, true, BatchOutMode::DYNAMIC};
-constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(batchBiasParams);
 constexpr MatmulBatchParams singBiasParams{false, BatchMode::BATCH_LESS_THAN_L1, false, BatchOutMode::DYNAMIC};
+
+#ifdef IS_ENABLE_RELU
+template<typename T>
+__aicore__ inline constexpr MatmulConfig CreatMatmulConfigWithRelu(T baseConfig) {
+    auto mmCfg = baseConfig;
+    mmCfg.enableRelu = true;
+    return mmCfg;
+}
+// set enUnitFlag
+constexpr MatmulConfig MM_CFG_NO_PRELOAD_TMP = GetMDLConfig(false, false, 0, false, false, false, true);
+constexpr MatmulConfig MM_CFG_NO_PRELOAD = CreatMatmulConfigWithRelu(MM_CFG_NO_PRELOAD_TMP);
+// set enMultiBatch Info
+constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS_TMP = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(batchBiasParams);
+constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS = CreatMatmulConfigWithRelu(MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS_TMP);
+constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_SING_BIAS_TMP = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(singBiasParams);
+constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_SING_BIAS = CreatMatmulConfigWithRelu(MM_CFG_MULTI_BATCH_OUT_SING_BIAS_TMP);
+#else
+// set enUnitFlag
+constexpr MatmulConfig MM_CFG_NO_PRELOAD = GetMDLConfig(false, false, 0, false, false, false, true);
+// set enMultiBatch Info
+constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(batchBiasParams);
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_SING_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(singBiasParams);
+#endif
+
 // set ORDER_M
 constexpr MatmulConfig MM_CFG_ORDER_M = GetNormalConfig(false, false, false, BatchMode::BATCH_LESS_THAN_L1, true,
     IterateOrder::ORDER_M);

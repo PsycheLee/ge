@@ -20,6 +20,7 @@ class MatmulApiCall final : public ApiCall {
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
   Status ParseAttr(const ascir::NodeView &node) override;
+  bool HasRelu() const;
   Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                     const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                     std::string &result) const override;
@@ -29,6 +30,7 @@ class MatmulApiCall final : public ApiCall {
                      std::string &result) const override;
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   std::string &result) const override;
+  Status GenerateMacro(std::string &result) const override;
   ~MatmulApiCall() final = default;
 
  private:
