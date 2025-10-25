@@ -8,6 +8,7 @@ set(ascendc_api_regbase_extend_src
         utils.h
         logical_not.h
         logical.h
+        compare.h
         floor_div.h
         pow.h
         split.h

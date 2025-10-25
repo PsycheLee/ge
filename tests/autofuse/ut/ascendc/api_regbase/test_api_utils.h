@@ -7,6 +7,26 @@ using namespace AscendC;
 #include "utils.h"
 
 template<class T>
+void GmToUbNormal(LocalTensor<T>& local, T* gm, uint32_t first_axis, uint32_t last_axis, uint32_t inputStride) 
+{
+  for (int i = 0; i < first_axis; i++) {
+    for (int j = 0; j < last_axis; j++) {
+        local.SetValue(i * inputStride + j, gm[i * last_axis + j]);
+    }
+  }
+}
+
+template<class T>
+void UbToGmNormal(T* gm, LocalTensor<T>& local, uint32_t first_axis, uint32_t last_axis, uint32_t outputStride)
+{
+  for (int i = 0; i < first_axis; i++) {
+    for (int j = 0; j < last_axis; j++) {
+        gm[i * last_axis + j] = local.GetValue(i * outputStride + j);
+    }
+  }
+}
+
+template<class T>
 void GmToUb(LocalTensor<T>& local, T* gm, int size) {
   for (int i = 0; i < size; i++) {
     local.SetValue(i, gm[i]);
