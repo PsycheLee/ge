@@ -16,6 +16,7 @@ namespace gert {
 struct KernelNameAndIdx {
   std::string kernel_name;
   int32_t idx;
+  std::string launch_name = "";
   bool operator==(const KernelNameAndIdx &rhs) const {
     return ((rhs.idx == idx) && (rhs.kernel_name == kernel_name));
   }

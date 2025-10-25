@@ -199,15 +199,16 @@ protected:
 
 private:
   ge::Status UpdateFftsplusLaunchTask(const Node *node);
-  KernelNameAndIdx GetKernelNameAndIdxAfterPass(const ge::OpDesc *op_desc,
-                                                const KernelNameAndIdx &kernel_name_and_idx) const;
-  ge::Status InsertHcclDumpOp(const KernelRunContext &context, ExecutorEvent event);
+ KernelNameAndIdx GetKernelNameAndIdxAfterPass(const ge::OpDesc *op_desc, const KernelNameAndIdx &kernel_name_and_idx,
+                                               NodeDumpUnit *dump_unit) const;
+ ge::Status InsertHcclDumpOp(const KernelRunContext &context, ExecutorEvent event);
   ge::Status DumpOpDebug();
   ge::Status ClearDumpOpDebug();
   void GetLastKernelDumpUnits(const Node &node, std::vector<NodeDumpUnit *> &dump_nodes);
   ge::Status SetOverflowDumpFlag(ExecutorEvent event, const Node &node);
   ge::Status OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag = false);
   ge::Status InitDumpUnits();
+  ge::Status CollectLaunchKernelName();
   ge::Status InitOutputShapes(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
   ge::Status InitOutputAddrs(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
 
@@ -270,6 +271,7 @@ private:
   bool has_davinci_models_{false};
   std::vector<ge::DumpProcState> dump_fsm_state_;
   std::unordered_set<std::string> dump_op_in_range_;
+  std::map<std::string, std::string> compute_node_name_to_launch_kernel_name_;
 };
 }  // namespace gert
 #endif

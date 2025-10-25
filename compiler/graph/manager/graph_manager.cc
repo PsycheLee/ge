@@ -156,7 +156,6 @@ const std::string kGeLocalOpKernelLibName = "DNN_VM_GE_LOCAL_OP_STORE";
 const char *const kHintInputShape = "ge.inputHintShape";
 const char *const kShapeDataName = "ascend_mbatch_shape_data";
 const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
-constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
   auto ret = ge::GetContext().GetOption(ge::OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION, is_tailing_optimization_option);

@@ -31,8 +31,15 @@ Status CastRemovePass::Run(NodePtr &node) {
     return PARAM_INVALID;
   }
 
-  // begin with not trans op, and only has one out data anchor
-  if (TransOpUtil::IsTransOp(node) || node->GetAllOutDataAnchorsSize() != 1) {
+  if (IsRedundantCastNode(node)) {
+    GE_CHK_STATUS_RET(IsolateAndDeleteNode(node, {0}), "Failed to remove redundant Cast node:%s", node->GetName().c_str());
+    GELOGI("Successfully remove redundant Cast node %s, datatype %s.", node->GetName().c_str(),
+      TypeUtils::DataTypeToSerialString(node->GetOpDesc()->GetInputDesc(0).GetDataType()).c_str());
+    return SUCCESS;
+  }
+
+  // begin with not trans op, and only has one out data node
+  if (TransOpUtil::IsTransOp(node) || node->GetOutDataNodes().size() != 1) {
     return SUCCESS;
   }
 
@@ -145,13 +152,27 @@ NodePtr CastRemovePass::GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &
     auto peer_in_anchor = begin_node->GetOutDataAnchor(0)->GetFirstPeerAnchor();
     GE_ASSERT_NOTNULL(peer_in_anchor);
     if (!TransOpUtil::IsTransOp(out_node) ||
-        !(TransOpUtil::GetTransOpDataIndex(out_node) == peer_in_anchor->GetIdx())) {
+        TransOpUtil::GetTransOpDataIndex(out_node) != peer_in_anchor->GetIdx()) {
       return begin_node;  // when seen not trans op
     }
     begin_node = out_node;
     nodes_to_fuse.emplace_back(begin_node);
   }
   return begin_node;  // when seen branch
+}
+
+// Cast1(FP16->FP16)
+bool CastRemovePass::IsRedundantCastNode(const NodePtr &node) const {
+  if (node->GetType() != CAST) {
+    return false;
+  }
+
+  const OpDescPtr op_desc = node->GetOpDesc();
+  const auto &input_desc = op_desc->MutableInputDesc(0);
+  GE_ASSERT_NOTNULL(input_desc);
+  const auto &output_desc = op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_desc);
+  return input_desc->GetDataType() == output_desc->GetDataType();
 }
 
 REG_PASS_OPTION("CastRemovePass").LEVELS(OoLevel::kO3);
