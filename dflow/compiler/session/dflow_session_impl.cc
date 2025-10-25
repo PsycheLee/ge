@@ -213,8 +213,15 @@ FlowModelPtr DFlowSessionImpl::CompileAndLoadGraph(uint32_t graph_id, const std:
   return flow_model;
 }
 
-Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, bool is_compatibility_mode) {
-  (void)is_compatibility_mode;
+Status DFlowSessionImpl::CompileGraph(uint32_t graph_id, const std::vector<GeTensor> &ge_inputs) {
+  UpdateThreadContext(graph_id);
+  GE_CHK_STATUS_RET(dflow_graph_manager_.CompileGraph(graph_id, ge_inputs),
+                    "[DFlowSessionImpl:%lu] compile graph failed, session_id_, graph_id=%u", graph_id);
+  GELOGI("[DFlowSessionImpl:%lu] Compile graph success, graph_id=%u.", session_id_, graph_id);
+  return SUCCESS;
+}
+
+Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs) {
   UpdateThreadContext(graph_id);
   std::vector<ge::GeTensor> ge_inputs = ToGeTensors(inputs);
   return BuildGraph(graph_id, ge_inputs);

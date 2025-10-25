@@ -464,6 +464,25 @@ TEST_F(UtestDflowApi, BuildGraphTestInGESession) {
   ge::MmpaStub::GetInstance().Reset();
 }
 
+TEST_F(UtestDflowApi, CompileGraphTestInGESession) {
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  gert::GertRuntimeStub runtime_stub;
+  ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  runtime_stub.GetSlogStub().Clear();
+  ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
+  ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
+  ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
+  CreateEngineConfigJson();
+  ge::Session session(options);
+
+  auto graph = BuildFlowGraph();
+  EXPECT_EQ(session.AddGraph(graph_id, graph.ToGeGraph()), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(graph_id), SUCCESS);
+  EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
+  ge::MmpaStub::GetInstance().Reset();
+}
+
 TEST_F(UtestDflowApi, BuildGraphWithTensorInfoTestInGESession) {
   uint32_t graph_id = 1;
   std::map<AscendString, AscendString> options;
