@@ -91,6 +91,8 @@ Status ProcessNodeEngineManager::Finalize() {
       }
     }
   }
+  engines_map_.clear();
+  engines_create_map_.clear();
   init_flag_.store(false);
   return SUCCESS;
 }
