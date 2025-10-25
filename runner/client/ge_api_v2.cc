@@ -116,12 +116,6 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
   }
   GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
 }
-
-bool EnableSliceSchedule() {
-  static const bool kSliceSheduleEnable = ((ge::GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") &&
-                                           (ge::GetAutofuseFlagValue(kSliceScheduleOption) == "true"));
-  return kSliceSheduleEnable;
-}
 }  // namespace
 
 static std::atomic_bool g_ge_initialized{false};
@@ -586,18 +580,18 @@ Status GeSession::RemoveGraph(uint32_t graph_id) {
   return ret;
 }
 
-// Print Output Result
-static void PrintOutputResult(std::vector<Tensor> &outputs) {
-  if (outputs.empty() || (outputs[0].GetData() == nullptr)) {
+  static void PrintOutputResult(std::vector<gert::Tensor> &outputs) {
+  if (outputs.empty() || (outputs[0].GetAddr() == nullptr)) {
     GELOGW("outputs is empty or data is nullptr.");
     return;
   }
 
-  const DataType data_type = outputs[0].GetTensorDesc().GetDataType();
+  const DataType data_type = outputs[0].GetDataType();
   if (CONST_OPDATA_TYPE_SIZE_MAP.find(data_type) == CONST_OPDATA_TYPE_SIZE_MAP.end()) {
     GELOGI("DataType %s has not defined size", TypeUtils::DataTypeToSerialString(data_type).c_str());
     return;
   }
+  const auto addr = outputs[0].GetAddr();
   // take first 10 at most
   for (size_t i = 0UL; (i < 10UL) && (i < (outputs[0].GetSize() / CONST_OPDATA_TYPE_SIZE_MAP[data_type])); ++i) {
     switch (data_type) {
@@ -612,25 +606,25 @@ static void PrintOutputResult(std::vector<Tensor> &outputs) {
       case DT_FLOAT6_E2M3:
       case DT_FLOAT4_E2M1:
       case DT_FLOAT4_E1M2:
-        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int8_t *>(outputs[0].GetData()) + i));
+        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int8_t *>(addr) + i));
         break;
       case DT_INT16:
       case DT_UINT16:
-        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int16_t *>(outputs[0].GetData()) + i));
+        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int16_t *>(addr) + i));
         break;
       case DT_INT32:
       case DT_UINT32:
-        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int32_t *>(outputs[0].GetData()) + i));
+        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int32_t *>(addr) + i));
         break;
       case DT_INT64:
       case DT_UINT64:
-        GELOGI("output data[%zu]=%ld", i, *(reinterpret_cast<int64_t *>(outputs[0].GetData()) + i));
+        GELOGI("output data[%zu]=%ld", i, *(reinterpret_cast<int64_t *>(addr) + i));
         break;
       case DT_FLOAT:
-        GELOGI("output data[%zu]=%f", i, *(reinterpret_cast<float *>(outputs[0].GetData()) + i));
+        GELOGI("output data[%zu]=%f", i, *(reinterpret_cast<float *>(addr) + i));
         break;
       case DT_DOUBLE:
-        GELOGI("output data[%zu]=%lf", i, *(reinterpret_cast<double *>(outputs[0].GetData()) + i));
+        GELOGI("output data[%zu]=%lf", i, *(reinterpret_cast<double *>(addr) + i));
         break;
       default:
         GELOGI("Output datatype %s is not supported.", TypeUtils::DataTypeToSerialString(data_type).c_str());
@@ -665,7 +659,7 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
 
   // print output
   if (outputs.size() > 0) {
-    GELOGI("GeSession RunGraph finished");
+    PrintOutputResult(outputs);
   }
 
   // return
@@ -829,7 +823,7 @@ Status GeSession::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> 
     GE_ASSERT_NOTNULL(user_graphs_manager, "[Get][User Graph]Failed, session_id:%lu.", session_id_);
     ret = user_graphs_manager->CompileGraph(graph_id);
   } else {
-    ret = inner_session->CompileGraph(graph_id);
+    ret = inner_session->CompileGraph(graph_id, inputs);
   }
   GE_ASSERT_SUCCESS(
       ret,
