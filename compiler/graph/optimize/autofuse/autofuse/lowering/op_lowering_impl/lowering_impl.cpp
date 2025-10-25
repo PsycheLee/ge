@@ -2138,33 +2138,6 @@ REGISTER_LOWERING(FusedMulAddN) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(FloorMod) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
-  auto input0 = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  auto input1 = node->GetInDataAnchor(1)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(input0);
-  GE_ASSERT_NOTNULL(input1);
-  std::vector<Expression> input0_exp;
-  std::vector<Expression> input1_exp;
-  GE_WARN_ASSERT(loop::GetBufferShape(input0, input0_exp) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input0 shape", node->GetNamePtr());
-  GE_WARN_ASSERT(loop::GetBufferShape(input1, input1_exp) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input1 shape", node->GetNamePtr());
-  loop::Index broadcasted;
-  std::vector<loop::Index> indices;
-  indices.emplace_back(input0_exp);
-  indices.emplace_back(input1_exp);
-  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
-  auto x1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
-  auto x2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
-  auto floor_div_res = loop::FloorDiv(x1, x2);
-  auto mul_res = loop::Mul(floor_div_res, x2);
-  auto sub_res = loop::Sub(x1, mul_res);
-  loop::Store(node->GetOutDataAnchor(0), sub_res);
-  return GRAPH_SUCCESS;
-}
-
 REGISTER_LOWERING(L2Loss) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
