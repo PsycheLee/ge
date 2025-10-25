@@ -60,7 +60,8 @@ inline NodePtr CreateSplitNode(AscGraph &asc_graph, const NodePtr &load_node, ui
 
 inline Status UpdateSplitNodeAttrs(const NodePtr &b_node, const std::vector<int64_t> &current_split_axis,
                                    std::vector<ge::Expression> &current_split_repeats,
-                                   std::vector<ge::Expression> &current_split_strides, int32_t output_index) {
+                                   std::vector<ge::Expression> &current_split_strides,
+                                   AscTensorDataType &current_split_dtype, int32_t output_index) {
   const auto b_opdesc = b_node->GetOpDesc();
   GE_ASSERT_NOTNULL(b_opdesc);
   const auto b_output_tensor_desc = b_opdesc->MutableOutputDesc(output_index);
@@ -70,10 +71,24 @@ inline Status UpdateSplitNodeAttrs(const NodePtr &b_node, const std::vector<int6
   b_o_attr->axis = current_split_axis;
   b_o_attr->repeats = current_split_repeats;
   b_o_attr->strides = current_split_strides;
+  b_o_attr->dtype = current_split_dtype;
 
   GELOGI("split node %s(%s) out tensor axis:%s repeats:%s stride:%s.", b_node->GetName().c_str(),
          b_node->GetType().c_str(), AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(), AutofuseUtils::VectorToStr(b_o_attr->strides).c_str());
+  return SUCCESS;
+}
+
+inline Status GetSplitNodeFallbackDtype(AscGraph &asc_graph, const NodePtr &node, TensorAttrInfo &current_node_attr) {
+  const auto node_opdesc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(node_opdesc);
+  const auto node_attr = node_opdesc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(node_attr);
+  const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_tensor_desc);
+  auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(output_attr);
+  current_node_attr.dtype = output_attr->dtype;
   return SUCCESS;
 }
 
@@ -109,13 +124,8 @@ inline Status CreatNewSplitNodeAndModifyEdge(AscGraph &asc_graph, const NodePtr 
     TensorAttrInfo current_node_attr;
     auto const peer_split_node = peer_in_data_anchor->GetOwnerNode();
     old_nodes_lists.push_back(peer_split_node);
-    outputs_map.push_back(output_index);
-    GetNodeFallbackInfo(asc_graph, peer_split_node, current_node_attr);
-    GE_ASSERT_SUCCESS(UpdateSplitNodeAttrs(b_node, current_node_attr.axis, current_node_attr.repeats,
-                                           current_node_attr.strides, output_index));
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(load_node->GetOutDataAnchor(0), peer_split_node->GetInDataAnchor(0)));
-    output_index++;
   }
+
   auto cmp = [](NodePtr &a, NodePtr &b) {
     ge::GeAttrValue attr_value;
     int64_t index_value_a = -1;
@@ -127,6 +137,17 @@ inline Status CreatNewSplitNodeAndModifyEdge(AscGraph &asc_graph, const NodePtr 
     return index_value_a < index_value_b ;
   };
   std::sort(old_nodes_lists.begin(), old_nodes_lists.end(),cmp);
+
+  for (auto peer_split_node : old_nodes_lists) {
+    TensorAttrInfo current_node_attr;
+    outputs_map.push_back(output_index);
+    GetNodeFallbackInfo(asc_graph, peer_split_node, current_node_attr);
+    GetSplitNodeFallbackDtype(asc_graph, peer_split_node, current_node_attr);
+    GE_ASSERT_SUCCESS(UpdateSplitNodeAttrs(b_node, current_node_attr.axis, current_node_attr.repeats,
+                                           current_node_attr.strides, current_node_attr.dtype, output_index));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(load_node->GetOutDataAnchor(0), peer_split_node->GetInDataAnchor(0)));
+    output_index++;
+  }
   GE_CHK_STATUS(GraphUtils::ReplaceNodesDataAnchors(new_nodes_lists, old_nodes_lists, inputs_map, outputs_map));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(load_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0)));
   GELOGD("del node %s(%u).", load_node->GetName().c_str(), load_node->GetAllOutDataAnchorsSize());
