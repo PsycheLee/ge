@@ -48,6 +48,7 @@ struct ModelLoadArg {
   void *weight_ptr;
   size_t weight_size;
   gert::RtSession *rt_session = nullptr;
+  std::vector<FileConstantMem> file_constant_mems;
 };
 
 class GE_FUNC_VISIBILITY GeExecutor {
@@ -237,6 +238,7 @@ class GE_FUNC_VISIBILITY GeExecutor {
   ///
   Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const std::vector<uint32_t> &input_queue_ids,
                         const std::vector<uint32_t> &output_queue_ids);
+  Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const ModelQueueArg &args);
 
   Status LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
                                  const ModelQueueParam &model_queue_param);

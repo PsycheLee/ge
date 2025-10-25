@@ -290,7 +290,8 @@ TEST_F(Runtime2GetTensorKernelSystemTest, GetTensorKernelSystemTestAlwaysZeroCop
                        .BuildGeRootModel();
   LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args{option, nullptr, nullptr, nullptr, nullptr};
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 

@@ -187,6 +187,77 @@ TEST_F(FileConstantConverterUT, ConvertFileConstantOk) {
   }
 }
 
+TEST_F(FileConstantConverterUT, ConvertFileConstant_Success_WithUserDeviceMem) {
+  auto graph = BuildFileConstantGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  LoweringGlobalData lgd = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(lgd);
+  bg::CreateStreamNodeOnInitGraph(lgd);
+
+  const size_t mem_size = 100U;
+  uint8_t user_mem[mem_size];
+  ge::FileConstantMem file_constant_mem{"test_weight_convert.bin", (void *)user_mem, mem_size};
+  lgd.SetFileConstantMem({file_constant_mem});
+  auto FileConstant = graph->FindNode("FileConstant");
+  auto ret = LoweringFileConstantNode(FileConstant, {{}, {}, &lgd});
+  ASSERT_TRUE(ret.result.IsSuccess());
+  EXPECT_EQ(ret.order_holders.size(), 1);
+  EXPECT_EQ(ret.out_addrs.size(), 1);
+  EXPECT_EQ(ret.out_shapes.size(), 1);
+
+  EXPECT_EQ(ret.out_addrs[0]->GetFastNode()->GetType(), GetExecuteGraphTypeStr(ExecuteGraphType::kInit));
+  EXPECT_EQ(ret.out_addrs[0]->GetPlacement(), kOnDeviceHbm);
+
+  const auto output_addr_node = bg::HolderOnInit(ret.out_addrs[0])->GetFastNode();
+  ASSERT_NE(output_addr_node, nullptr);
+  auto in_nodes = output_addr_node->GetInDataNodes();
+  ASSERT_EQ(in_nodes.size(), 2U);
+  EXPECT_EQ(output_addr_node->GetType(), "FileConstantUserMemKernel");
+}
+
+TEST_F(FileConstantConverterUT, ConvertFileConstant_Failed_WithUserDeviceMem) {
+  auto graph = BuildFileConstantGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  LoweringGlobalData lgd = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(lgd);
+  bg::CreateStreamNodeOnInitGraph(lgd);
+
+  const size_t mem_size = 100U;
+  uint8_t user_mem[mem_size];
+  ge::FileConstantMem file_constant_mem{"test_weight_convert.bin", (void *)user_mem, mem_size - 1U};
+  lgd.SetFileConstantMem({file_constant_mem});
+  auto FileConstant = graph->FindNode("FileConstant");
+  auto ret = LoweringFileConstantNode(FileConstant, {{}, {}, &lgd});
+  ASSERT_FALSE(ret.result.IsSuccess());
+}
+
+// 用户设置了其他FileConstant的地址
+TEST_F(FileConstantConverterUT, ConvertFileConstant_Success_UserSetOtherNode) {
+  auto graph = BuildFileConstantGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  LoweringGlobalData lgd = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(lgd);
+  bg::CreateStreamNodeOnInitGraph(lgd);
+
+  const size_t mem_size = 100U;
+  uint8_t user_mem[mem_size];
+  ge::FileConstantMem file_constant_mem{"not_exist.bin", (void *)user_mem, mem_size};
+  lgd.SetFileConstantMem({file_constant_mem});
+  auto FileConstant = graph->FindNode("FileConstant");
+  auto ret = LoweringFileConstantNode(FileConstant, {{}, {}, &lgd});
+  ASSERT_TRUE(ret.result.IsSuccess());
+  EXPECT_EQ(ret.order_holders.size(), 1);
+  EXPECT_EQ(ret.out_addrs.size(), 1);
+  EXPECT_EQ(ret.out_shapes.size(), 1);
+
+  EXPECT_EQ(ret.out_addrs[0]->GetFastNode()->GetType(), GetExecuteGraphTypeStr(ExecuteGraphType::kInit));
+  EXPECT_EQ(ret.out_addrs[0]->GetPlacement(), kOnDeviceHbm);
+
+  const auto output_addr_node = bg::HolderOnInit(ret.out_addrs[0])->GetFastNode();
+  ASSERT_NE(output_addr_node, nullptr);
+  ASSERT_NE(output_addr_node->GetType(), "FileConstantUserMemKernel");
+}
+
 // 用例描述: 计算图上单个FileConstant节点，lowering节点数量符合预期
 TEST_F(FileConstantConverterUT, LoweringFileConstantNode_ExeGraphNodeStaticOK) {
   LoweringGlobalData lgd;

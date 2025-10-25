@@ -14,6 +14,7 @@
 #include <cstddef>
 namespace gert {
 namespace kernel {
+constexpr size_t kMaxFileNameLen = 255U; // linux file max len
 enum class MemoryBaseType {
   kMemoryBaseTypeWeight,
   kMemoryBaseTypeFileConstant,
@@ -66,7 +67,14 @@ enum class DavinciModelCreateInput {
   kP2pFixedMemSize,
   kP2pFixedMemTensorFromInit,
   kFrozenInputIndicies,
+  kFileConstantUserMem,
   kDavinciModelCreateInputEnd
+};
+
+struct FileConstantNameAndMem {
+  char name[kMaxFileNameLen + 1U];
+  const void *mem;
+  size_t size;
 };
 
 bool IsNeedMallocFixedMemoryOnInitGraph(const void *fixed_feature_mem, const size_t fixed_size);

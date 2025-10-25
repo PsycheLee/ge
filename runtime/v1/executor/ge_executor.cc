@@ -1018,7 +1018,8 @@ Status GeExecutor::LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData
   }
 
   const ModelParam model_param{model_data.priority, reinterpret_cast<uintptr_t>(load_arg.dev_ptr), load_arg.mem_size,
-                               reinterpret_cast<uintptr_t>(load_arg.weight_ptr), load_arg.weight_size};
+                               reinterpret_cast<uintptr_t>(load_arg.weight_ptr), load_arg.weight_size,
+                               &load_arg.file_constant_mems};
   return ModelManager::GetInstance().LoadModelOffline(model_data, model_param, model_id, load_arg.rt_session);
 }
 
@@ -1040,7 +1041,28 @@ Status GeExecutor::LoadModelWithQ(uint32_t &model_id, const ModelData &model_dat
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
-  return GraphLoader::LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
+  ModelQueueArg args{.input_queue_ids = input_queue_ids, .output_queue_ids = output_queue_ids,
+                     .file_constant_mems = {}};
+  return GraphLoader::LoadModelWithQ(model_id, model_data, args);
+}
+
+/**
+ * @ingroup ge
+ * @brief Load task list from ModelData with queue.
+ * @param [out] model_id: model id allocate from manager.
+ * @param [in] ge_model_data: Model data load from offline model.
+ * @param [in] args: input/output queue ids, and file constant mems
+ * @return: 0 for success / others for fail
+ */
+Status GeExecutor::LoadModelWithQ(uint32_t &model_id, const ModelData &model_data,
+                                  const ModelQueueArg &args) {
+  GELOGI("Load model with queue using model queue arg begin.");
+  if (!is_inited_) {
+    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
+    return ACL_ERROR_GE_EXEC_NOT_INIT;
+  }
+  return GraphLoader::LoadModelWithQ(model_id, model_data, args);
 }
 
 /**

@@ -47,7 +47,8 @@ TEST_F(ZeroCopyST, ZeroCopy_Enabled_WhenOuptutGiven) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -124,7 +125,8 @@ TEST_F(ZeroCopyST, ZeroCopy_If) {
   auto ge_root_model = builder.AddTaskDef("Cast", AiCoreTaskDefFaker("CastStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -201,7 +203,8 @@ TEST_F(ZeroCopyST, ZeroCopy_Disable_WhenOuptutGivenButPlacementNotMatch) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -291,7 +294,8 @@ TEST_F(ZeroCopyST, ZeroCopy_Disable_WhenOuptutNotGiven) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -393,7 +397,8 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_WhenOuptutGiven) {
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
   LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -473,7 +478,8 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_Unknown_Aicpu_WhenOuptutGiven) {
   AiCpuTfTaskDefFaker aicpu_task_def_faker;
   auto ge_root_model = builder.AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(true)).BuildGeRootModel();
   LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -524,7 +530,8 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Success_WhenAllocNodeNotFound) {
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
   LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EReshapeGraph");
@@ -600,7 +607,8 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Failed_WhenOuptutNotGiven) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");

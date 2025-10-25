@@ -5461,6 +5461,60 @@ TEST_F(DavinciModelTest, TilingSink_From_Model_Failed) {
   system(("rm -rf " + opp_path).c_str());
 }
 
+TEST_F(DavinciModelTest, FileConstant_Success_UserSetDeviceMem) {
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 1, 2, true, kernel_type_so_names);
+
+  GeModelPtr  ge_model = nullptr;
+  ComputeGraphPtr root_graph = nullptr;
+  ConstructTilingSinkGeModel(kernel_type_so_names, ge_model, root_graph, true);
+  EXPECT_NE(ge_model, nullptr);
+  EXPECT_NE(root_graph, nullptr);
+
+  const auto &dumps = DumpManager::GetInstance().GetDumpPropertiesMap();
+  for (const auto &item : dumps) {
+    DumpManager::GetInstance().RemoveDumpProperties(item.first);
+  }
+
+  {
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
+    auto flow_root_model = MakeShared<FlowModel>(root_graph);
+    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+    EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+    EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+    ModelBufferData model;
+    ModelHelper model_helper;
+    model_helper.SetSaveMode(true);
+    std::string output_file = opp_path + "/output.om";
+    EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+    ge::ModelParserBase base;
+    ge::ModelData model_data;
+    EXPECT_EQ(base.LoadFromFile(output_file.c_str(), 0, model_data), SUCCESS);
+
+    auto &model_mgr = ModelManager::GetInstance();
+    model_mgr.builtin_aicpu_so_.clear();
+    model_mgr.cust_aicpu_so_.clear();
+    uint32_t model_id = 0;
+    GeExecutor ge_executor;
+    EXPECT_NE(ge_executor.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), SUCCESS);
+    if (model_data.model_data != nullptr) {
+      delete[] reinterpret_cast<char_t *>(model_data.model_data);
+    }
+    EXPECT_EQ(model_mgr.builtin_aicpu_so_.size(), 0UL);
+    EXPECT_EQ(model_mgr.cust_aicpu_so_.size(), 0UL);
+  }
+  RuntimeStub::Reset();
+  unsetenv(kEnvName);
+  system(("rm -rf " + opp_path).c_str());
+}
+
 TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   auto tilefwk_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
     addrs.push_back(reinterpret_cast<void *>(0xf1));

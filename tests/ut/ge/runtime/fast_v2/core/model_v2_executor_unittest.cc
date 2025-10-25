@@ -764,7 +764,8 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithVariableGraph_session_mism
   GertStreamStub rts_stub;
   ge::graphStatus error_code;
   RtSession session(999);
-  auto executor = gert::LoadExecutorFromModelDataWithRtSession(model_data.Get(), &session, error_code);
+  LoadExecutorArgs args{.rt_session = &session, .file_constant_mems = {}};
+  auto executor = gert::LoadExecutorFromModelData(model_data.Get(), args, error_code);
   ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
   ASSERT_NE(executor, nullptr);
   StorageShape shape;

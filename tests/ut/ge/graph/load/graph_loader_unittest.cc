@@ -77,7 +77,7 @@ TEST_F(UtestGraphLoader, LoadModelWithQ) {
   ModelData model_data;
   const std::vector<uint32_t> input_queue_ids;
   const std::vector<uint32_t> output_queue_ids;
-  auto ret = GraphLoader::LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
+  auto ret = GraphLoader::LoadModelWithQ(model_id, model_data, {input_queue_ids, output_queue_ids, {}});
   EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
 }
 

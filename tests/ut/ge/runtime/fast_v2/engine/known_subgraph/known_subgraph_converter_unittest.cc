@@ -598,6 +598,57 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNo
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 
+TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_UserSetFileConstantDeviceMem) {
+  auto graph = ShareGraph::BuildWithKnownSubgraph(false, true);
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+  int8_t mem[64];
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, 64, true, false, false, 0U, nullptr}});
+
+  for (const auto &name_to_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
+    const auto &ge_model_temp = name_to_model.second;
+    uint64_t mem = 0UL;
+    std::vector<std::vector<int64_t>> sub_mem_infos;
+    std::vector<int64_t> sub_mem_offset;
+    sub_mem_offset.emplace_back(0x2U);             // mem_type RT_MEMORY_HBM 0x2U
+    sub_mem_offset.emplace_back((int64_t)(&mem));  // mem_offset_base
+    sub_mem_offset.emplace_back(64);               // mem_size
+    sub_mem_offset.emplace_back(1UL);              // is_fixed_addr_prior
+    sub_mem_infos.emplace_back(sub_mem_offset);
+    AttrUtils::SetListListInt(ge_model_temp, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_infos);
+  }
+
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  ASSERT_NE(space_registry, nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  std::vector<ge::FileConstantMem> file_constant_mems;
+  file_constant_mems.emplace_back(ge::FileConstantMem{"file1", (void *)0x100, 2566});
+  file_constant_mems.emplace_back(ge::FileConstantMem{"file1.bin", (void *)0x100, 2566});
+  gert::ModelConverter::Args args({}, nullptr, nullptr, nullptr, &file_constant_mems);
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
+  auto log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "FileConstant memory vector size: 2");
+  EXPECT_NE(log_ret, -1);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+  auto init_graph =
+      ge::FastNodeUtils::GetSubgraphFromNode(ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Init"), 0);
+  ASSERT_NE(init_graph, nullptr);
+  EXPECT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "DavinciModelCreate"), nullptr);
+
+  runtime_stub.GetSlogStub().SetLevel(DLOG_ERROR);
+  runtime_stub.GetKernelStub().StubTiling();
+
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
+  ge::GetThreadLocalContext().SetGraphOption({{}});
+}
+
 TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_NoNeedMallocOutputMem_RefNodeInsideSubgraph) {
   ge::GetThreadLocalContext().SetGraphOption({{"ge.exec.static_model_addr_fixed", "1"}});
   auto graph = ShareGraph::BuildWithKnownSubgraphWithRefNode();

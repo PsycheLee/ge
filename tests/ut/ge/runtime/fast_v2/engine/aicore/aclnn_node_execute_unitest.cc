@@ -179,7 +179,7 @@ TEST_F(AclnnNodeExeUTest, MultiThreadExecutor_Ok_OnlyTwoStagesAclnnOps) {
                            .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
                            .BuildGeRootModel();
   bg::ValueHolder::PopGraphFrame();
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, {}, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, {});
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
