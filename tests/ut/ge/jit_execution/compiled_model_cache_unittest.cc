@@ -25,8 +25,8 @@
 #include "init/gelib.h"
 #undef private
 #undef protected
-using namespace ge;
 
+namespace ge {
 Status GenDirectory(const std::string &dir_path) {
   if (mmAccess(dir_path.c_str()) != EN_OK) { // construct the root dir for the user_graph
     system(("mkdir -p " + dir_path).c_str());
@@ -69,7 +69,7 @@ protected:
   ComputeGraphPtr user_graph_ = SliceResultMocker::GenGraph("user_graph");
 
   map<std::string, std::string> global_options_ = {{"ge.graph_compiler_cache_dir", cache_dir_},
-	                                           {"ge.graph_key", user_graph_key_}};
+                                               {"ge.graph_key", user_graph_key_}};
   map<std::string, std::string> graph_options_ = {{"ge.graph_key", user_graph_key_}};
 };
 
@@ -197,4 +197,30 @@ TEST_F(CompiledModelCacheUT, check_restore_cache) {
   mocker.CheckMemObjResult(order_restore, cmc_restore);
 
   EXPECT_EQ(session.Finalize(), ge::SUCCESS);
+}
+
+TEST_F(CompiledModelCacheUT, check_restore_execution_order_dir_not_exist) {
+  uint32_t user_graph_id = user_graph_id_ + 1;
+  ExecutionOrder order(UserGraph{user_graph_id, nullptr});
+  ExecutionOrderUtil eo_util;
+  const string user_graph_key = "";
+  EXPECT_EQ(eo_util.RestoreExecutionOrder(cache_dir_ + "/not_exist_dir", user_graph_key, order), ge::SUCCESS);
+}
+
+TEST_F(CompiledModelCacheUT, check_save_execution_point_no_ep) {
+  uint32_t user_graph_id = user_graph_id_ + 2;
+  const string user_graph_key = "";
+  ExecutionPointUtil ep_util;
+  std::unique_ptr<ExecutionPoint> exec_point_ptr = std::make_unique<ExecutionPoint>(user_graph_id, nullptr, nullptr);
+  EXPECT_EQ(ep_util.SaveExecutionPoint(cache_dir_, user_graph_key, exec_point_ptr), ge::SUCCESS);
+}
+
+TEST_F(CompiledModelCacheUT, check_save_execution_point_no_update_ep) {
+  uint32_t user_graph_id = user_graph_id_ + 2;
+  const string user_graph_key = "";
+  ExecutionPointUtil ep_util;
+  ComputeGraphPtr sliced_graph = std::make_shared<ComputeGraph>("sliced_graph");
+  std::unique_ptr<ExecutionPoint> exec_point_ptr = std::make_unique<ExecutionPoint>(user_graph_id, sliced_graph, nullptr);
+  EXPECT_EQ(ep_util.SaveExecutionPoint(cache_dir_, user_graph_key, exec_point_ptr), ge::SUCCESS);
+}
 }
