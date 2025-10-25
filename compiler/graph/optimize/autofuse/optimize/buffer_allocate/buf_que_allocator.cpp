@@ -449,7 +449,7 @@ void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph, TensorReuseAtt
       if (pos == ge::Position::kPositionVecIn) {
         // vecin复用vecin
         const int64_t que_id = pool.AllocateTQue(pos, sch_attr.can_be_reused, output->attr.mem.reuse_id, ref_count);
-        const int64_t buf_num = sch_attr.can_be_reused ? 2 : 1;
+        const int64_t buf_num = ascgen_utils::IsNodeCacheable(node) ? 1 : 2;
         output->attr.que = {.id = que_id, .depth = 2, .buf_num = buf_num};
       } else if (pos == ge::Position::kPositionVecOut) {
         // vecout复用vecout
