@@ -86,5 +86,9 @@ class BaseAlignmentStrategy {
   std::map<ge::ComputeType, AlignInferFunc> compute_type_to_infer_func_;
   inline static uint32_t align_width_ = 32U;
 };
+
+bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load);
+Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load);
+
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H

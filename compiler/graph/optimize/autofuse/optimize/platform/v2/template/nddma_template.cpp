@@ -11,6 +11,7 @@
 #include <stack>
 #include "ascir_utils.h"
 #include "graph_utils.h"
+#include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {
 
@@ -127,13 +128,18 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
     GE_CHECK_NOTNULL(peer_in_anchor);
     const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(peer_in_anchor->GetOwnerNode());
     GE_CHECK_NOTNULL(out_node);
+    bool is_nddma_generated_cur = false;
     if (ge::ops::IsOps<ge::ascir_op::Broadcast>(out_node)) {
       GE_ASSERT_SUCCESS(GenNddmaNode(node, std::dynamic_pointer_cast<ge::AscNode>(out_node), new_case));
-      is_nddma_generated = true;
+      is_nddma_generated_cur = true;
     }
     if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node) &&
         SwapCastBrcAndGenNddma(std::dynamic_pointer_cast<ge::AscNode>(out_node), node, new_case) == ge::SUCCESS) {
-      is_nddma_generated = true;
+      is_nddma_generated_cur = true;
+    }
+    is_nddma_generated |= is_nddma_generated_cur;
+    if (!is_nddma_generated_cur && IsTailAxisTransposeV2(node)) {
+      GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
     }
   }
   if (!is_nddma_generated) {

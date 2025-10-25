@@ -20,8 +20,6 @@ class LoadToNddmaTemplate : public BaseTemplate {
   explicit LoadToNddmaTemplate() = default;
 
   std::string GenName(const std::string &general_case_name) override;
-  static Status GenNddmaNode(const ge::AscNodePtr &node_load);
-  static bool IsTailAxisTranspose(const ge::AscNodePtr &node_load);
   ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                       ge::AscGraph &new_case) override;
   bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
