@@ -13,6 +13,7 @@ set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -fno-access-control)
 
 add_subdirectory(depends/slog)
 add_subdirectory(depends/mmpa)
+add_subdirectory(depends/mmpa2)
 add_subdirectory(depends/runtime)
 add_subdirectory(depends/hccl)
 add_subdirectory(depends/amct)

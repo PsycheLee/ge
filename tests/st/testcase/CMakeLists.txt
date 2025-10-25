@@ -217,78 +217,57 @@ target_link_libraries(helper_runtime_test
 
 ################################################################################
 # build llm_engine_test
-set(LLM_ENGINE_SRC_FILES
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_utils.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_ge_api.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_common.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/link_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/flow_graph_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_file_saver.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_thread_pool.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
-)
 set(LLM_ENGINE_TEST_FILES
         llm_datadist/test_llm_engine_v2.cc
         llm_datadist/test_llm_datadist_v1_api.cc
 )
-set(LLM_ENGINE_STUB_SRC_FILES
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
-)
 
 add_executable(llm_engine_test
-        ${LLM_ENGINE_SRC_FILES}
         ${LLM_ENGINE_TEST_FILES}
-        ${LLM_ENGINE_STUB_SRC_FILES}
-        )
+)
 
 target_compile_definitions(llm_engine_test PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         google=ascend_private
-        )
+)
 target_compile_options(llm_engine_test PRIVATE
-        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
-        -fno-access-control
-        --coverage -fprofile-arcs -ftest-coverage
-        -O0
-        -g
-        -Wno-deprecated-declarations
-        -Wall -Wfloat-equal -Werror
-        )
+        ${AIR_COMMON_COMPILE_OPTION}
+)
 
 target_include_directories(llm_engine_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}
-        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${CMAKE_BINARY_DIR}/proto/ge
-        ${CMAKE_BINARY_DIR}/proto/ge/proto
+        ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/flow_func
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+        ${ASCEND_3RD_LIB_PATH}/json/include
         ${ASCGEN_DIR}/inc
-        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
-        )
+        ${AIR_CODE_DIR}/runner
+)
 
 target_link_libraries(llm_engine_test
+        c_sec_headers
+        mmpa_headers
+        runtime_headers
+        ascendcl_headers
+        msprof_headers
+        air_headers
+        slog_headers
+        metadef_headers
+        c_sec
+        slog_stub
+        error_manager
+        runtime_stub
+        mmpa_stub2
+        ascendcl_stub
         intf_pub
-        # -Wl,--whole-archive
-        graphengine
-        flow_graph
-        #-Wl,--no-whole-archive
-        gert_op_impl ge_graph_dsl ge_runtime_stub
-        GTest::gtest GTest::gtest_main
-        GTest::gmock
-#        GTest::gmock_main
-        -Wl,--no-as-needed)
+        llm_engine_base
+        ${AIR_COMMON_LINK_OPTION}
+        GTest::gtest GTest::gtest_main GTest::gmock
+        -Wl,--no-as-needed
+)
 
 add_subdirectory(fast_runtime_v2)
 add_subdirectory(autofuse)

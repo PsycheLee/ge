@@ -24,24 +24,31 @@ target_include_directories(llm_wrapper PRIVATE
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}
-        ${AIR_CODE_DIR}/base
-        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/dflow/deployer
-        ${AIR_CODE_DIR}/runtime/v2
-        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
-        ${CMAKE_BINARY_DIR}/proto/ge
-        ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+        ${ASCEND_3RD_LIB_PATH}/json/include
+        ${AIR_CODE_DIR}/runner
 )
 
 target_link_libraries(llm_wrapper PRIVATE
+        c_sec_headers
+        mmpa_headers
+        runtime_headers
+        ascendcl_headers
+        msprof_headers
+        air_headers
+        slog_headers
+        metadef_headers
+        c_sec
+        slog_stub
+        error_manager
+        json
+        runtime_stub
+        mmpa_stub2
         intf_pub
+        ascendcl_stub
         llm_engine_base
-        graphengine
-        gert_op_impl ge_graph_dsl ge_runtime_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
 )

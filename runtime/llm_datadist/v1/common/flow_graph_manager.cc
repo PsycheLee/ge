@@ -12,10 +12,9 @@
 #include <regex>
 #include <fstream>
 #include "mmpa/mmpa_api.h"
-#include "common/checker.h"
 #include "common/llm_thread_pool.h"
 #include "common/llm_utils.h"
-#include "external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 #include "common/llm_ge_api.h"
 #include "common/llm_string_util.h"
 #include "common/llm_checker.h"
@@ -327,48 +326,6 @@ ge::dflow::FlowNode FlowGraphManager::CreateFlowNode(const std::string &node_nam
   node.AddPp(pp);
   return node;
 }
-
-// flow node infos 需要按照执行序关系排列
-ge::Status FlowGraphManager::ConstructFlowGraph(const std::vector<FlowDataInfo> &flow_data_infos,
-                                                const std::vector<FlowNodeInfo> &flow_node_infos) {
-  std::map<std::string, ge::dflow::FlowOperator> flow_nodes;
-  std::vector<ge::dflow::FlowOperator> inputs_operator;
-  std::vector<ge::dflow::FlowOperator> outputs_operator;
-  // 创建flow data节点, data节点是共用的
-  for (const auto &flow_data_info : flow_data_infos) {
-    auto flow_data = CreateFlowData(flow_data_info.name, flow_data_info.index, flow_data_info.tensor_desc);
-    flow_nodes.emplace(flow_data_info.name, flow_data);
-    inputs_operator.emplace_back(flow_data);
-  }
-  // 创建flow node节点
-  for (const auto &flow_node_info : flow_node_infos) {
-    auto flow_node = CreateFlowNode(flow_node_info.name, flow_node_info.input_num, flow_node_info.output_num,
-                                    flow_node_info.compile_config, flow_node_info.pp_setter);
-    auto &logical_device_to_flow_nodes = deploy_info_.GetLogicalDeviceIdToFlowNodes();
-    const std::string deployed_logical_device =
-        deploy_info_.GetLogicalDeviceIds()[flow_node_info.deployed_logical_device];
-    logical_device_to_flow_nodes[deployed_logical_device].emplace_back(flow_node_info.name);
-    LLMLOGI("Add node:%s to device:%s", flow_node_info.name.c_str(), deployed_logical_device.c_str());
-    flow_nodes.emplace(flow_node_info.name, flow_node);
-    if (flow_node_info.as_output) {
-      outputs_operator.emplace_back(flow_node);
-    }
-    // 添加输入
-    for (size_t i = 0U; i < flow_node_info.src_names.size(); ++i) {
-      const auto &src_name = flow_node_info.src_names[i];
-      const uint32_t src_index = flow_node_info.src_indices[i];
-      const uint32_t dst_index = flow_node_info.dst_indices[i];
-      LLMLOGI("link node:[%s:%u] to node:[%s:%u]", src_name.c_str(), src_index, flow_node_info.name.c_str(), dst_index);
-      flow_node.SetInput(dst_index, flow_nodes.at(src_name), flow_node_info.src_indices[i]);
-    }
-  }
-  flow_graph_ = llm::MakeShared<ge::dflow::FlowGraph>((kFlowGraphNamePrefix + std::to_string(cluster_id_)).c_str());
-  LLM_CHECK_NOTNULL(flow_graph_);
-  flow_graph_->SetInputs(inputs_operator).SetOutputs(outputs_operator);
-  flow_graph_->SetContainsNMappingNode(true);
-  return ge::SUCCESS;
-}
-
 ge::Status FlowGraphManager::BuildFlowGraph(const std::map<ge::AscendString, ge::AscendString> &options,
                                             GeApi *ge_api) {
   std::string dataflow_deploy_info_path;

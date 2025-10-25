@@ -13,6 +13,23 @@
 #include "common/llm_checker.h"
 #include "llm_test_helper.h"
 
+namespace ge {
+Status GEInitialize(const std::map<std::string, std::string> &options) {
+  LLMLOGI("Stub GEInitialize");
+  return SUCCESS;
+}
+
+Status GEInitialize(const std::map<AscendString, AscendString> &options) {
+  LLMLOGI("Stub GEInitialize");
+  return SUCCESS;
+}
+
+Status GEFinalize() {
+  LLMLOGI("Stub GEFinalize");
+  return SUCCESS;
+}
+} // namespace ge
+
 namespace llm {
 namespace {
 struct FlowMsg {

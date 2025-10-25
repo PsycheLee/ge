@@ -17,8 +17,6 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
-#include "graph/operator_factory_impl.h"
-#include "graph/utils/op_desc_utils.h"
 
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
@@ -60,34 +58,9 @@ class LlmDataDistSTest : public ::testing::Test {
   void SetUp() override {
     llm::GeApi::instance_ = llm::MakeUnique<llm::CacheEngineGeApi>();
     ASSERT_TRUE(llm::GeApi::instance_ != nullptr);
-    backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
-    RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
-    RegisterOpCreatorV2("Data", {"x"}, {"y"}, {});
   }
   // 在测试类中进行清理工作，如果需要的话
   void TearDown() override {
-    ge::OperatorFactoryImpl::operator_creators_v2_ = std::move(backup_operator_creators_v2_);
-  }
-
-  static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
-                                  const std::vector<std::string> &output_names,
-                                  const std::vector<std::string> &tag_names) {
-    ge::OpCreatorV2 op_creator_v2 = [op_type, input_names, output_names,
-        tag_names](const ge::AscendString &name) -> ge::Operator {
-      auto op_desc = std::make_shared<ge::OpDesc>(name.GetString(), op_type);
-      for (const auto &tensor_name : input_names) {
-        op_desc->AppendIrInput(tensor_name, {});
-      }
-      for (const auto &tensor_name : output_names) {
-        op_desc->AppendIrOutput(tensor_name, {});
-      }
-      for (const auto &tag_name : tag_names) {
-        op_desc->AppendIrAttrName(tag_name);
-      }
-      op_desc->SetOpEngineName(llm::PNE_ID_NPU);
-      return ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
-    };
-    ge::OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
   }
 
   static std::map<ge::AscendString, ge::AscendString> GetOptions(const std::string &role,
@@ -108,11 +81,7 @@ class LlmDataDistSTest : public ::testing::Test {
     };
     return options;
   }
-
-  static std::shared_ptr<std::map<std::string, ge::OpCreatorV2>> backup_operator_creators_v2_;
 };
-
-std::shared_ptr<std::map<std::string, ge::OpCreatorV2>> LlmDataDistSTest::backup_operator_creators_v2_;
 
 TEST_F(LlmDataDistSTest, TestIgnoreTransId) {
   llm::GeApi::instance_ = std::make_unique<GeApiTimeoutStub>();
