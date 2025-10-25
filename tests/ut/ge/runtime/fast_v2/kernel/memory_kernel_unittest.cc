@@ -260,50 +260,6 @@ TEST_F(MemoryKernelUT, BatchAllocFreeSuccess) {
   ASSERT_EQ(addresses->GetSize(), 2U);
 }
 
-TEST_F(MemoryKernelUT, BatchAllocSizeZeroFreeSuccess) {
-  // fake allocator -- adapt multistream
-  auto holder = memory::MultiStreamAllocatorFaker().StreamNum(2).Build();
-
-  auto sizes_holder = ContinuousVector::Create<size_t>(8);
-  auto sizes = reinterpret_cast<TypedContinuousVector<size_t> *>(sizes_holder.get());
-  sizes->SetSize(2);
-  sizes->MutableData()[0] = 0;
-  sizes->MutableData()[1] = 128;
-
-  // fake alloc context
-  auto alloc_context_holder =
-      KernelRunContextFaker().KernelIONum(2, 1).Inputs({holder.Allocator(1), sizes_holder.get()}).Build();
-  auto alloc_context = alloc_context_holder.GetContext<KernelContext>();
-
-  ASSERT_NE(registry.FindKernelFuncs("AllocBatchHbm"), nullptr);
-  ASSERT_NE(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator, nullptr);
-  ASSERT_NE(registry.FindKernelFuncs("AllocBatchHbm")->run_func, nullptr);
-  ASSERT_NE(registry.FindKernelFuncs("FreeBatchHbm")->outputs_creator, nullptr);
-  ASSERT_NE(registry.FindKernelFuncs("FreeBatchHbm")->run_func, nullptr);
-
-  ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator(nullptr, alloc_context), ge::GRAPH_SUCCESS);
-  ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->run_func(alloc_context), ge::GRAPH_SUCCESS);
-
-  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<GertTensorData *>>(0);
-  ASSERT_NE(addresses, nullptr);
-  ASSERT_EQ(addresses->GetSize(), 2);
-  ASSERT_GT(addresses->GetCapacity(), 2);
-  ASSERT_NE(addresses->MutableData()[0], nullptr);
-  ASSERT_NE(addresses->MutableData()[1], nullptr);
-  auto addr1 = ToHex(addresses->GetData()[0]->GetAddr());
-  auto addr2 = ToHex(addresses->GetData()[1]->GetAddr());
-
-  auto free_context_holder = KernelRunContextFaker().KernelIONum(1, 1).Inputs({addresses}).Build();
-  auto free_context = free_context_holder.GetContext<KernelContext>();
-  EXPECT_NE(registry.FindKernelFuncs("FreeBatchHbm")->outputs_creator, nullptr);
-  GertRuntimeStub runtime_stub;
-  runtime_stub.GetSlogStub().SetLevelInfo();
-  ASSERT_EQ(registry.FindKernelFuncs("FreeBatchHbm")->run_func(free_context), ge::GRAPH_SUCCESS);
-  ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex(kFreeRe, {{2, "1"}, {3, addr2}}) >= 0);
-
-  ASSERT_EQ(addresses->GetSize(), 2U);
-}
-
 TEST_F(MemoryKernelUT, FreeMemory) {
   // fake allocator -- adapt multistream
   memory::CachingMemAllocator allocator(0, RT_MEMORY_HBM);

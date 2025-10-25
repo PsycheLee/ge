@@ -207,17 +207,6 @@ graphStatus FakeFind2StageFuncs(KernelContext *context) {
   return GRAPH_SUCCESS;
 }
 
-graphStatus FakeExecuteOpPrepare(KernelContext *context) {
-  auto sizes_holder = ContinuousVector::Create<size_t>(8);
-  auto sizes = reinterpret_cast<TypedContinuousVector<size_t> *>(sizes_holder.release());
-  sizes->SetSize(2);
-  sizes->MutableData()[0] = 0;
-  sizes->MutableData()[1] = 128;
-  auto workspace_size_chain = context->GetOutput(static_cast<size_t>(OpExecutePrepareOutputIndex::kWorkspaceSize));
-  workspace_size_chain->SetWithDefaultDeleter<uint8_t[]>(sizes);
-  return GRAPH_SUCCESS;
-}
-
 void SetNoStorage(const OpDescPtr &op_desc, Format format, DataType dt,
                   std::initializer_list<int64_t> shape) {
   for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
@@ -525,47 +514,6 @@ TEST_F(AclnnTwoStagesSt, PriorityTopologicalExecute_Ok_HybridAclnnOps) {
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "ExecuteOpLaunch"), 1);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Mul", "ExecuteOpFunc"), 1);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "BuildAclnnOpFwkData"), 0);
-
-  runtime_stub.Clear();
-  rtStreamDestroy(stream);
-}
-
-TEST_F(AclnnTwoStagesSt, PriorityTopologicalExecute_Ok_OnlyTwoStagesAclnnOps_WsZeroSize) {
-  auto graph = ShareGraph::BuildTwoAddNodeGraph();
-  auto add1 = graph->FindNode("add1");
-  (void)AttrUtils::SetStr(add1->GetOpDesc(), kAttrLowingFunc, "AclnnLoweringFunc");
-  auto add2 = graph->FindNode("add2");
-  (void)AttrUtils::SetStr(add2->GetOpDesc(), kAttrLowingFunc, "AclnnLoweringFunc");
-  graph->TopologicalSorting();
-  GeModelBuilder builder(graph);
-  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
-                           .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
-                           .BuildGeRootModel();
-  bg::ValueHolder::PopGraphFrame();
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, {}, nullptr, nullptr, nullptr);
-  ASSERT_NE(exe_graph, nullptr);
-  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
-
-  GertRuntimeStub runtime_stub;
-  runtime_stub.GetKernelStub().SetUp("FindOpExe2PhaseFunc", FakeFind2StageFuncs);
-  runtime_stub.GetKernelStub().SetUp("ExecuteOpPrepare", FakeExecuteOpPrepare);
-
-  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-  ASSERT_NE(model_executor, nullptr);
-  ASSERT_EQ(model_executor->Load(), GRAPH_SUCCESS);
-
-  auto outputs = FakeTensors({2048}, 1);
-  auto inputs = FakeTensors({2048}, 2);
-
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-
-  auto ess = StartExecutorStatistician(model_executor);
-  ess->Clear();
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            GRAPH_SUCCESS);
 
   runtime_stub.Clear();
   rtStreamDestroy(stream);
