@@ -38,6 +38,7 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace hybrid {
@@ -47,6 +48,7 @@ constexpr uint64_t kMaxStringSize = 1024U;
 const std::string kGuardCheckSoName = "libguard_check.so";
 constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
 constexpr uint64_t kMemAlignSize = 32U;
+const std::string kVectorcoreNum = "ge.vectorcoreNum";
 
 struct VarMgrNodes {
   std::vector<ge::NodePtr> variables;
@@ -659,6 +661,13 @@ Status HybridModelRtV2Executor::RunCtx::Init(HybridModel *model) {
   (void)GetThreadLocalContext().GetOption(configure_option::INPUT_BATCH_CPY, enable_input_batch_cpy_str);
   enable_input_batch_cpy_ = (enable_input_batch_cpy_str == "1");
 
+  bool need_set_stream_core_limits = false;
+  ge::AttrUtils::GetBool(model->ge_root_model_->GetRootGraph(), "need_set_stream_core_limits", need_set_stream_core_limits);
+  if (need_set_stream_core_limits) {
+    ParserContextOption(AICORE_NUM, aicore_num_str_);
+    ParserContextOption(kVectorcoreNum, vectorcore_num_str_);
+  }
+
   GELOGI("Get npu iterations per loop [%s] and will loop %zu for graph [%s], input_batch_cpy_:%d.", iterations_per_loop.c_str(),
          iterations_per_loop_, graph_name_.c_str(), static_cast<int32_t>(enable_input_batch_cpy_));
   GE_TIMESTAMP_EVENT_END(RunCtxInit, "RunCtxInit::ALL");
@@ -993,6 +1002,30 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
   return SUCCESS;
 }
 
+Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t stream) {
+  bool update_stream_core_num = false;
+  if (!run_ctx_.aicore_num_str_.empty()) {
+    int32_t aicore_num = 0;
+    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(AICORE_NUM, run_ctx_.aicore_num_str_, aicore_num));
+    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
+    update_stream_core_num = true;
+  }
+
+  if (!run_ctx_.vectorcore_num_str_.empty()) {
+    int32_t vectorcore_num = 0;
+    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(kVectorcoreNum, run_ctx_.vectorcore_num_str_, vectorcore_num));
+    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
+    update_stream_core_num = true;
+  }
+
+  if (update_stream_core_num) {
+    GE_CHK_RT_RET(rtsUseStreamResInCurrentThread(stream));
+    GELOGI("Update stream core limits success.");
+  }
+
+  return SUCCESS;
+}
+
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
                                                        std::vector<gert::Tensor> &outputs, const rtStream_t stream) {
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
@@ -1026,6 +1059,9 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
   for (size_t i = 0U; i < num_outputs_; i++) {
     rt_outputs_[i] = &outputs[i];
   }
+
+  TryUpdateStreamCoreLimits(model_args.stream);
+
   const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
                                       rt_outputs_.size(), config);
 
@@ -1135,6 +1171,9 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
   model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
   const auto config =
       gert::RtV2ExecutorInterface::RunConfig(run_ctx_.iterations_per_loop_, profiler_collector);
+
+  TryUpdateStreamCoreLimits(model_args.stream);
+
   const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
                                       rt_outputs_.size(), config);
 
@@ -1303,6 +1342,8 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   model_args.external_stream_allocator = &(run_ctx_.dev_resource_allocator_.stream_allocator);
   model_args.external_event_allocator = &(run_ctx_.dev_resource_allocator_.event_allocator);
   model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
+
+  TryUpdateStreamCoreLimits(model_args.stream);
 
   const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
                                       rt_outputs_.size(), config);

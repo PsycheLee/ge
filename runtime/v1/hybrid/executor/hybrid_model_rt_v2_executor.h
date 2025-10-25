@@ -177,6 +177,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const;
   void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
   Status TryBatchMemcpy(BatchMemcpyArgs &args);
+  Status TryUpdateStreamCoreLimits(const rtStream_t stream);
 
   class RunCtx {
     friend class HybridModelRtV2Executor;
@@ -198,6 +199,8 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
     // unload graph will call rtDeviceReset, so resource allocator need finalize before
     DevResourceAllocator dev_resource_allocator_;
     bool enable_input_batch_cpy_;
+    std::string aicore_num_str_;
+    std::string vectorcore_num_str_;
   };
 
   struct GuardCheckInfo {
