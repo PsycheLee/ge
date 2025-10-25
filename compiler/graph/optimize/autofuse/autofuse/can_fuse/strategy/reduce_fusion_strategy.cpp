@@ -13,6 +13,7 @@
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/not_fuse_reason_code.h"
 #include "utils/auto_fuse_config.h"
+#include "can_fuse/backend/asc_graph_axis_mapping.h"
 
 namespace ge {
 bool ReduceFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
@@ -54,6 +55,24 @@ bool ReduceFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
       GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In reduce fusion occasion, the elementwise "
           "node has more than one input, and all inputs from same node]", node1->GetNamePtr(), node2->GetType().c_str(),
           node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kElementwiseHasMoreThanOneInput));
+      return false;
+    }
+    //          data    data
+    //           |       |
+    //          load    load
+    //            \     /
+    //              Mul    scalar
+    //               |       |
+    //             reduce broadcast
+    //               \       /
+    //                  Mul
+    // 上面图中的场景就是下面的Mul是一个elementwise节点，其中一个输入是scalar，但是在lowering阶段，scalar这条边去掉了，所以Mul的输入anchor
+    // 只有1个，但是实际上在ascgraph中是有2个，这种场景也不融合。
+    if (node2->GetAllInDataAnchorsSize() == 1U && BackendUtils::HasScalarInAscgraph(node2)) {
+      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In reduce fusion occasion, the elementwise "
+          "node only one input anchor, but it has two inputs in ascgraph, the other one input is scalar]",
+          node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+          ge::NotFuseReasonCode(ge::NotFuseReason::kElementwiseOnlyOneInDataAnchorButOtherInputIsScalar));
       return false;
     }
   }

@@ -778,6 +778,9 @@ class BackendUtils {
   // 当pointwise节点有多个输入的时候判断这些输入是否都来自于同一个节点
   static bool IsAllInputFromSameNode(const NodePtr &node);
 
+  // 此函数用于处理Mul有一个输入是scalar的场景，这个时候Mul节点只有一个输入anchor
+  static bool HasScalarInAscgraph(const NodePtr &node);
+
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
