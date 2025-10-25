@@ -335,6 +335,7 @@ class ScheduleUtils {
   static Status AddRemovePadAfter(ge::AscGraph &graph, const ge::AscNodePtr &node, ge::AscNodePtr &remove_pad_node,
     int32_t idx=0);
   static bool IsOutNodeWithMultiInputs(const ge::AscNodePtr &node);
+  static Status ResolveDiffDim(const ge::AscNodePtr &node, size_t &diff_dim, bool &is_first_dim);
 };
 bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 }  // namespace optimize

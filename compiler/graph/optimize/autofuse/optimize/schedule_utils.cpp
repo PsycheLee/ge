@@ -865,4 +865,27 @@ bool ScheduleUtils::IsOutNodeWithMultiInputs(const ge::AscNodePtr &node) {
   return false;
 }
 
+Status ScheduleUtils::ResolveDiffDim(const ge::AscNodePtr &node, size_t &diff_dim, bool &is_first_dim) {
+  const auto &input_repeats = node->inputs[0].attr.repeats;
+  const auto &output_repeats = node->outputs[0].attr.repeats;
+  GE_ASSERT_TRUE(input_repeats.size() == output_repeats.size(),
+                 "input_repeats.size() = %zu, mismatches output_repeats.size() = %zu", input_repeats.size(),
+                 output_repeats.size());
+  diff_dim = 0UL;
+  size_t non_one_count = 0U;
+  for (size_t i = 0U; i < input_repeats.size(); ++i) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
+      diff_dim = i;
+      is_first_dim = (non_one_count == 0);
+      break;
+    }
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], ge::ops::One) != ge::TriBool::kTrue) {
+      ++non_one_count;
+    }
+  }
+  is_first_dim = (is_first_dim || (diff_dim == 0UL));  // 单输入时，当成首轴转store处理
+  GELOGI("node:%s input_shape = %s, output_shape = %s, is_first_dim = %d, diff_dim = %zu", node->GetName().c_str(),
+         ge::ToString(input_repeats).c_str(), ge::ToString(output_repeats).c_str(), is_first_dim, diff_dim);
+  return ge::SUCCESS;
+}
 }  // namespace optimize

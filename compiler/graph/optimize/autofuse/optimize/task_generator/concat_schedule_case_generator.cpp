@@ -39,7 +39,7 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   }
   auto &concat_node = concat_nodes.front();
   bool is_first_dim = false;
-  GE_CHK_STATUS_RET(ResolveConcatDim(concat_node, concat_dim_, is_first_dim), "ResolveConcatDim failed");
+  GE_CHK_STATUS_RET(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim_, is_first_dim), "ResolveConcatDim failed");
   GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim_, is_first_dim),
                     "Failed to split data for graph:[%s].", graph.GetName().c_str());
   // case1. 首轴concat，转store
@@ -145,34 +145,6 @@ std::vector<ge::AscNodePtr> ConcatFusionCaseGenerator::FindConcatNodes(const asc
     }
   }
   return concat_nodes;
-}
-
-Status ConcatFusionCaseGenerator::ResolveConcatDim(const ge::AscNodePtr &concat_node, size_t &concat_dim,
-                                                   bool &is_first_dim) {
-  const auto &input_repeats = concat_node->inputs[0].attr.repeats;
-  const auto &output_repeats = concat_node->outputs[0].attr.repeats;
-  GE_ASSERT_TRUE(input_repeats.size() == output_repeats.size(),
-                 "input_repeats.size() = %zu, mismatches output_repeats.size() = %zu", input_repeats.size(),
-                 output_repeats.size());
-  size_t non_one_count = 0U;
-  for (size_t i = 0U; i < input_repeats.size(); ++i) {
-    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
-      concat_dim = i;
-      is_first_dim = (non_one_count == 0);
-      break;
-    }
-    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], ge::ops::One) != ge::TriBool::kTrue ) {
-      ++non_one_count;
-    }
-  }
-  is_first_dim = (is_first_dim || (concat_dim == 0UL)); // 单输入时，当成首轴转store处理
-  GELOGI("node:%s input_shape = %s, output_shape = %s, is_first_dim_concat = %d, concat_dim = %zu",
-         concat_node->GetName().c_str(),
-         ge::ToString(input_repeats).c_str(),
-         ge::ToString(output_repeats).c_str(),
-         is_first_dim,
-         concat_dim);
-  return ge::SUCCESS;
 }
 
 Status ConcatFusionCaseGenerator::ConvertConcatToStores(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node) {

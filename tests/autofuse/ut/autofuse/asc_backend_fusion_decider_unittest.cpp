@@ -1362,16 +1362,16 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ConcatAndSlice_Ok) {
   AscBackendFusionDecider decider;
   auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("data");
-  auto concat1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("Concat1");
+  auto relu1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("Relu1");
   auto stridedslice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("StridedSlice1");
   auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("D");
   DEF_GRAPH(g1) {
     CHAIN(NODE(data)->EDGE(0, 0)->NODE(stridedslice1));
-    CHAIN(NODE(data)->EDGE(0, 0)->NODE(concat1));
-    CHAIN(NODE(concat1)->EDGE(0, 0)->NODE(d));
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(relu1));
+    CHAIN(NODE(relu1)->EDGE(0, 0)->NODE(d));
     CHAIN(NODE(stridedslice1)->EDGE(0, 1)->NODE(d));
     CHAIN(NODE(d)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
@@ -1382,10 +1382,10 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ConcatAndSlice_Ok) {
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
   auto stridedSlice1_node = compute_graph->FindNode("StridedSlice1");
   ASSERT_NE(stridedSlice1_node, nullptr);
-  auto concat1_node = compute_graph->FindNode("Concat1");
-  ASSERT_NE(concat1_node, nullptr);
+  auto relu1_node = compute_graph->FindNode("Relu1");
+  ASSERT_NE(relu1_node, nullptr);
   auto op_desc1 = stridedSlice1_node->GetOpDescBarePtr();
-  auto op_desc2 = concat1_node->GetOpDescBarePtr();
+  auto op_desc2 = relu1_node->GetOpDescBarePtr();
   ASSERT_NE(op_desc1, nullptr);
   ASSERT_NE(op_desc2, nullptr);
   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
@@ -1404,7 +1404,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ConcatAndSlice_Ok) {
     }
   }
 
-  auto fused_node = decider.Fuse(concat1_node, stridedSlice1_node, nullptr);
+  auto fused_node = decider.Fuse(relu1_node, stridedSlice1_node, nullptr);
   ASSERT_NE(fused_node, nullptr);
   auto fused_desc = fused_node->GetOpDescBarePtr();
   ASSERT_NE(fused_desc, nullptr);

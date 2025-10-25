@@ -40,6 +40,12 @@ class ConcatFusionStrategy : public FusionStrategy {
   // 检查node1和node2的循环轴是否相同，如果相同则可以融合，反之不能融合
   bool CheckSameSchedAxis(const NodePtr &node1, const NodePtr &node2, const AxisPairSet &node1_map,
                           const AxisPairSet &node2_map, const NodeFuseInfo &node_fuse_info) override;
+
+ private:
+  static Status CanFuseBackward(const NodePtr &node1, const NodePtr &node2, const AutoFuseAttrs *attr2);
+  static Status CanFuseSplit(const NodePtr &node1, const NodePtr &node2);
+  static AscNodePtr FindConcatNode(const NodePtr &backend_node);
+  static bool IsConcatOrSplitFirstDim(const AscNodePtr &concat_node);
 };
 }  // namespace ge
 

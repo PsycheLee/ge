@@ -37,7 +37,6 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                 size_t concat_dim,
                                 std::vector<std::string> &score_functions) const;
   static std::vector<ge::AscNodePtr> FindConcatNodes(const ascir::HintGraph &owner_graph);
-  static Status ResolveConcatDim(const ge::AscNodePtr &concat_node, size_t &concat_dim, bool &is_first_dim);
   Status ConvertConcatToStores(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node);
   Status SplitConcats(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, bool &split);
   Status Prepare(const ge::AscNodePtr &concat_node, size_t concat_dim);

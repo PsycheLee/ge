@@ -1534,3 +1534,127 @@ TEST_F(TestOptimizerV2, SliceConcat) {
   ASSERT_TRUE(concat_node != nullptr);
   EXPECT_EQ(ToString(concat_node->outputs[0].attr.vectorized_strides), "[14, 1]");
 }
+
+TEST_F(TestOptimizerV2, SplitAndFirstDimConcat) {
+  AscGraph graph("slice_concat");
+  auto s0 = graph.CreateSizeVar(16);
+  auto s1 = graph.CreateSizeVar(32);
+  auto s1_0 = graph.CreateSizeVar(16);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+
+  Split split0("split");
+  split0.InstanceOutputy(2U);  // 需要先指定输出个数
+  split0.attr.sched.axis = {z0.id, z1.id};
+  split0.x = load0.y;
+  split0.y[0].dtype = ge::DT_FLOAT;
+  *split0.y[0].axis = {z0.id, z1.id};
+  *split0.y[0].repeats = {s0, s1_0};
+  *split0.y[0].strides = {s1_0, One};
+  split0.y[1].dtype = ge::DT_FLOAT;
+  *split0.y[1].axis = {z0.id, z1.id};
+  *split0.y[1].repeats = {s0, s1_0};
+  *split0.y[1].strides = {s1_0, One};
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.attr.sched.axis = {z0.id, z1.id};
+  concat_op.x = {split0.y[0], split0.y[1]};
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.axis = {z0.id, z1.id};
+  *concat_op.y.repeats = {s0 + s0, s1_0};
+  *concat_op.y.strides = {s1_0, ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = concat_op.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s0 + s0, s1_0};
+  *store_op.y.strides = {s1_0 , ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  auto &impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  EXPECT_TRUE(impl_graph.FindNode("concat") == nullptr);;
+  EXPECT_TRUE(impl_graph.FindNode("split") != nullptr);;
+}
+
+TEST_F(TestOptimizerV2, FirstDimSplitAndConcat) {
+  AscGraph graph("slice_concat");
+  auto s0 = graph.CreateSizeVar(16);
+  auto s1 = graph.CreateSizeVar(32);
+  auto s0_0 = graph.CreateSizeVar(8);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+
+  Split split0("split");
+  split0.InstanceOutputy(2U);  // 需要先指定输出个数
+  split0.attr.sched.axis = {z0.id, z1.id};
+  split0.x = load0.y;
+  split0.y[0].dtype = ge::DT_FLOAT;
+  *split0.y[0].axis = {z0.id, z1.id};
+  *split0.y[0].repeats = {s0_0, s1};
+  *split0.y[0].strides = {s1, One};
+  split0.y[1].dtype = ge::DT_FLOAT;
+  *split0.y[1].axis = {z0.id, z1.id};
+  *split0.y[1].repeats = {s0_0, s1};
+  *split0.y[1].strides = {s1, One};
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.attr.sched.axis = {z0.id, z1.id};
+  concat_op.x = {split0.y[0], split0.y[1]};
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.axis = {z0.id, z1.id};
+  *concat_op.y.repeats = {s0_0, s1 + s1};
+  *concat_op.y.strides = {s1 + s1, ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = concat_op.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s0_0, s1 + s1};
+  *store_op.y.strides = {s1 + s1 , ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  auto &impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  EXPECT_TRUE(impl_graph.FindNode("concat") != nullptr);;
+  EXPECT_TRUE(impl_graph.FindNode("split") == nullptr);;
+}
