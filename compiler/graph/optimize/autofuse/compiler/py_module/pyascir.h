@@ -66,6 +66,8 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Select)           \
   OP(Sigmoid)          \
   OP(Concat)           \
+  OP(MatMul)           \
+  OP(BatchMatMul)      \
   OP(Where)            \
   OP(Gather)           \
   OP(Transpose)        \

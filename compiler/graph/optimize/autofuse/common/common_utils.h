@@ -181,6 +181,7 @@ namespace ascgen_utils {
   bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
+  bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
 }  // namespace ascgen_utils
 

@@ -379,6 +379,7 @@ class ApiCall {
                              std::string &result) const;
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           std::string &result) const;
+  virtual Status GenerateMacro(std::string &result) const;
 
   bool FreeInputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
@@ -513,7 +514,8 @@ class Kernel {
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
-  std::string GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
+  std::string GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data,
+                                    bool is_batch) const;
   static std::string KernelFuncDeclare(const std::string &graph_name,
                                        const ascir::FusedScheduledResult &fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);
@@ -529,6 +531,7 @@ class Kernel {
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
   Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream &ss,
                               std::unordered_set<const std::string *> &kernel_file_ptr);
+  Status GenerateMacro(std::stringstream &ss);
   Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);

@@ -29,6 +29,13 @@ inline constexpr char kValueAttr[] = "value";
 inline constexpr char kExprAttr[] = "expr";
 inline constexpr char kOffsetAttr[] = "offset";
 inline constexpr char kAxisAttr[] = "axis";
+inline constexpr char kHasRelu[] = "has_relu";
+inline constexpr char kOffsetX[] = "offset_x";
+inline constexpr char kTransposeX1[] = "transpose_x1";
+inline constexpr char kTransposeX2[] = "transpose_x2";
+inline constexpr char kAdjX1[] = "adj_x1";
+inline constexpr char kAdjX2[] = "adj_x2";
+inline constexpr char kEnableHf32[] = "enable_hf32";
 inline constexpr char kOutputOpType[] = "Output";
 inline constexpr char kDataOpType[] = "Data";
 inline constexpr char kAscGraphAttr[] = "ascgraph";
@@ -127,7 +134,8 @@ uint64_t InferFuseType(const ge::AscGraph &graph) {
       {ge::ComputeType::kComputeConcat, ge::loop::FuseType::kConcat},
       {ge::ComputeType::kComputeTranspose, ge::loop::FuseType::kTranspose},
       {ge::ComputeType::kComputeGather, ge::loop::FuseType::kGather},
-      {ge::ComputeType::kComputeSplit, ge::loop::FuseType::kSplit}};
+      {ge::ComputeType::kComputeSplit, ge::loop::FuseType::kSplit},
+      {ge::ComputeType::kComputeCube, ge::loop::FuseType::kCube}};
 
   uint64_t fuse_type = (1UL << static_cast<uint64_t>(ge::loop::FuseType::kExtern));
   if (optimize::AscGraphInfoComplete::CompleteApiInfo(graph) == ge::SUCCESS) {
@@ -194,7 +202,7 @@ int ApiInfo::set(PyObject *self, PyObject *value, void *closure) {
       {"store", ge::ComputeType::kComputeStore},         {"elemwise", ge::ComputeType::kComputeElewise},
       {"broadcast", ge::ComputeType::kComputeBroadcast}, {"reduce", ge::ComputeType::kComputeReduce},
       {"transpose", ge::ComputeType::kComputeTranspose}, {"concat", ge::ComputeType::kComputeConcat},
-      {"gather", ge::ComputeType::kComputeGather},       {"split", ge::ComputeType::kComputeSplit},
+      {"cube", ge::ComputeType::kComputeCube},       {"split", ge::ComputeType::kComputeSplit},
   };
 
   auto type_iter = name_to_type.find(string(val));
@@ -220,7 +228,7 @@ PyObject *ApiInfo::get(PyObject *self, void *closure) {
       {ge::ComputeType::kComputeElewise, "elewise"},     {ge::ComputeType::kComputeBroadcast, "broadcast"},
       {ge::ComputeType::kComputeReduce, "reduce"},       {ge::ComputeType::kComputeTranspose, "transpose"},
       {ge::ComputeType::kComputeConcat, "concat"},       {ge::ComputeType::kComputeGather, "gather"},
-      {ge::ComputeType::kComputeSplit, "split"},
+      {ge::ComputeType::kComputeSplit, "split"},         {ge::ComputeType::kComputeCube, "cube"},
   };
 
   auto type_iter = type_to_name.find(hint_type->api_info->compute_type);
@@ -1033,6 +1041,26 @@ DEFINE_IR_ATTR_ACCESSORS(IndexExpr, AscIndexExprIrAttrDef, kExprAttr, int64_t, P
                          PyLong_AsLong, SetExpr, GetExpr)
 DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kAxisAttr, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
                          SetAxis, GetAxis)
+DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kHasRelu, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetHas_relu, GetHas_relu)
+DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kTransposeX1, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetTranspose_x1, GetTranspose_x1)
+DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kTransposeX2, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetTranspose_x2, GetTranspose_x2)
+DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kOffsetX, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetOffset_x, GetOffset_x)
+DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kEnableHf32, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetEnable_hf32, GetEnable_hf32)
+DEFINE_IR_ATTR_ACCESSORS(BatchMatMul, AscBatchMatMulIrAttrDef, kHasRelu, int64_t, PyLong_Check, PyLong_FromLong,
+                         PyLong_AsLong, SetHas_relu, GetHas_relu)
+DEFINE_IR_ATTR_ACCESSORS(BatchMatMul, AscBatchMatMulIrAttrDef, kAdjX1, int64_t, PyLong_Check, PyLong_FromLong,
+                         PyLong_AsLong, SetAdj_x1, GetAdj_x1)
+DEFINE_IR_ATTR_ACCESSORS(BatchMatMul, AscBatchMatMulIrAttrDef, kAdjX2, int64_t, PyLong_Check, PyLong_FromLong,
+                         PyLong_AsLong, SetAdj_x2, GetAdj_x2)
+DEFINE_IR_ATTR_ACCESSORS(BatchMatMul, AscBatchMatMulIrAttrDef, kOffsetX, int64_t, PyLong_Check, PyLong_FromLong,
+                         PyLong_AsLong, SetOffset_x, GetOffset_x)
+DEFINE_IR_ATTR_ACCESSORS(BatchMatMul, AscBatchMatMulIrAttrDef, kEnableHf32, int64_t, PyLong_Check, PyLong_FromLong,
+                         PyLong_AsLong, SetEnable_hf32, GetEnable_hf32)
 
 DEFINE_IR_ATTR_ACCESSORS(
     Scalar, AscScalarIrAttrDef, kValueAttr, std::string, PyUnicode_Check,
@@ -1114,6 +1142,10 @@ const std::map<std::string, typename IrAttr<OpType>::handler> IrAttr<OpType>::at
     {"Load", AutoRegAttrHandle<ge::ascir_op::Load, kOffsetAttr>::RegHandle},
     {"Store", AutoRegAttrHandle<ge::ascir_op::Store, kOffsetAttr>::RegHandle},
     {"Gather", AutoRegAttrHandle<ge::ascir_op::Gather, kAxisAttr>::RegHandle},
+    {"MatMul",
+     AutoRegAttrHandle<ge::ascir_op::MatMul, kHasRelu, kOffsetX, kTransposeX1, kTransposeX2, kEnableHf32>::RegHandle},
+    {"BatchMatMul",
+     AutoRegAttrHandle<ge::ascir_op::BatchMatMul, kHasRelu, kOffsetX, kAdjX1, kAdjX2, kEnableHf32>::RegHandle},
 };
 PyTypeObject &OpsOperatorTypeObject::GetPyType() {
   return pytype;

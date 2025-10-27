@@ -16,6 +16,16 @@ set(ascendc_api_cube_src
     matmul/block_scheduler_streamk.h
     matmul/mat_mul_pingpong_basic_act.h
     matmul/mat_mul_streamk_basic_act.h
+    matmul/batch_mat_mul_v3_asw_kernel_advanced.h
+    matmul/batch_mat_mul_v3_asw_block_advanced.h
+    matmul/batch_mat_mul_v3_dasw_block_advanced.h
+    matmul/batch_mat_mul_v3_asw_al1_full_load_kernel_advanced.h
+    matmul/batch_mat_mul_v3_asw_bl1_full_load_kernel_advanced.h
+    matmul/batch_mat_mul_v3_iterbatch_block_advanced.h
+    matmul/batch_mat_mul_v3_iterbatch_kernel_advanced.h
+    matmul/batch_mat_mul_v3_iterbatch_basicapi_block_scheduler.h
+    matmul/batch_mat_mul_v3_iterbatch_basicapi_act.h
+    batch_matmul.h
     )
 
 set(generated_cube_files)
