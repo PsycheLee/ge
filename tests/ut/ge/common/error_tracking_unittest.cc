@@ -109,4 +109,56 @@ TEST_F(UTEST_error_tracking, overflow_case_test) {
   ErrorTrackingCallback(&rt_exception_info);
   EXPECT_EQ(ErrorTracking::GetInstance().single_op_task_to_opdesc_.size(), 2UL);
 }
+
+TEST_F(UTEST_error_tracking, update_task_id_success) {
+  auto add_op = std::make_shared<OpDesc>("Add", "Add");
+  uint32_t model_id = 0;
+  uint32_t stream_id = 1;
+  uint32_t old_task_id = 100;
+  uint32_t new_task_id = 200;
+
+  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(add_op, old_task_id, stream_id, model_id);
+
+  auto &task_map = ErrorTracking::GetInstance().graph_task_to_opdesc_[model_id];
+  TaskKey old_key(old_task_id, stream_id);
+  EXPECT_NE(task_map.find(old_key), task_map.end());
+  EXPECT_EQ(task_map[old_key]->GetName(), "Add");
+
+  ErrorTracking::GetInstance().UpdateTaskId(old_task_id, new_task_id, stream_id, model_id);
+
+  TaskKey new_key(new_task_id, stream_id);
+  EXPECT_EQ(task_map.find(old_key), task_map.end());
+  EXPECT_NE(task_map.find(new_key), task_map.end());
+  EXPECT_EQ(task_map[new_key]->GetName(), "Add");
+}
+
+TEST_F(UTEST_error_tracking, update_task_id_not_found) {
+  uint32_t model_id = 0;
+  uint32_t stream_id = 1;
+  uint32_t old_task_id = 999;
+  uint32_t new_task_id = 200;
+
+  auto &task_map = ErrorTracking::GetInstance().graph_task_to_opdesc_[model_id];
+  size_t initial_size = task_map.size();
+
+  ErrorTracking::GetInstance().UpdateTaskId(old_task_id, new_task_id, stream_id, model_id);
+
+  EXPECT_EQ(task_map.size(), initial_size);
+}
+
+TEST_F(UTEST_error_tracking, update_task_id_model_not_found) {
+  uint32_t model_id = 0;
+  uint32_t null_model_id = 999;
+  uint32_t stream_id = 1;
+  uint32_t old_task_id = 999;
+  uint32_t new_task_id = 200;
+
+  auto &task_map = ErrorTracking::GetInstance().graph_task_to_opdesc_[model_id];
+  size_t initial_size = task_map.size();
+
+
+  ErrorTracking::GetInstance().UpdateTaskId(old_task_id, new_task_id, stream_id, null_model_id);
+
+  EXPECT_EQ(task_map.size(), initial_size);
+}
 }

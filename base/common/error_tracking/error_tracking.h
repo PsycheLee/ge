@@ -71,6 +71,7 @@ public:
   void SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id, const uint32_t model);
   void SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, const uint32_t model);
   void SaveSingleOpTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id);
+  void UpdateTaskId(const uint32_t old_task_id, const uint32_t new_task_id, const uint32_t stream_id, const uint32_t model);
 
   void GetGraphTaskOpdescInfo(const uint32_t task_id, const uint32_t stream_id, OpDescPtr &op) {
     TaskKey key(task_id, stream_id);
