@@ -26,6 +26,7 @@ usage() {
   echo "            =rt           Build ge runtime ut"
   echo "            =python       Build ge python ut"
   echo "            =parser       Build ge parser ut"
+  echo "            =dflow        Build ge dflow ut"
   echo "        =engines          Build all engines ut"
   echo "            =fe           Build fusion engine ut"
   echo "            =dvpp         Build dvpp engine ut"
@@ -40,6 +41,7 @@ usage() {
   echo "            =hetero       Build ge hetero st"
   echo "            =python       Build ge python st"
   echo "            =parser       Build ge parser st"
+  echo "            =dflow        Build ge dflow st"
   echo "        =engines          Build all engines st"
   echo "            =fe           Build fusion engine st"
   echo "            =dvpp         Build dvpp engine st"
@@ -94,6 +96,7 @@ checkopts() {
   ENABLE_HETERO="off"
   ENABLE_PYTHON="off"
   ENABLE_PARSER="off"
+  ENABLE_DFLOW="off"
   ENABLE_ENGINES="off"
   ENABLE_FE="off"
   ENABLE_FFTS="off"
@@ -133,6 +136,7 @@ checkopts() {
             ENABLE_RT="on"
             ENABLE_PYTHON="on"
             ENABLE_PARSER="on"
+            ENABLE_DFLOW="on"
             ENABLE_ENGINES="on"
             ENABLE_FE="on"
             ENABLE_DVPP="on"
@@ -146,6 +150,7 @@ checkopts() {
             ENABLE_PYTHON="on"
             ENABLE_GE="on"
             ENABLE_PARSER="on"
+            ENABLE_DFLOW="on"
             shift 2
             ;;
           "ge_common")
@@ -165,6 +170,11 @@ checkopts() {
             ;;
           "parser")
             ENABLE_PARSER="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "dflow")
+            ENABLE_DFLOW="on"
             ENABLE_GE="on"
             shift 2
             ;;
@@ -221,6 +231,7 @@ checkopts() {
             ENABLE_HETERO="on"
             ENABLE_PYTHON="on"
             ENABLE_PARSER="on"
+            ENABLE_DFLOW="on"
             ENABLE_ENGINES="on"
             ENABLE_FE="on"
             ENABLE_DVPP="on"
@@ -234,6 +245,7 @@ checkopts() {
             ENABLE_HETERO="on"
             ENABLE_PYTHON="on"
             ENABLE_PARSER="on"
+            ENABLE_DFLOW="on"
             ENABLE_GE="on"
             shift 2
             ;;
@@ -259,6 +271,11 @@ checkopts() {
             ;;
           "parser")
             ENABLE_PARSER="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "dflow")
+            ENABLE_DFLOW="on"
             ENABLE_GE="on"
             shift 2
             ;;
@@ -362,6 +379,7 @@ main() {
     ENABLE_HETERO="on"
     ENABLE_PYTHON="on"
     ENABLE_PARSER="on"
+    ENABLE_DFLOW="on"
     ENABLE_ENGINES="on"
     ENABLE_FE="on"
     ENABLE_DVPP="on"
@@ -377,7 +395,7 @@ main() {
   if [ "X$ENABLE_GE" = "Xon" ]; then
     # ge ut
     if [ "X$ENABLE_UT" == "Xon" ]; then
-      if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_PYTHON" = "Xon" ] && [ "X$ENABLE_PARSER" = "Xon" ]; then
+      if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_PYTHON" = "Xon" ] && [ "X$ENABLE_PARSER" = "Xon" ] && [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -t -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
         bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
@@ -388,6 +406,8 @@ main() {
         bash scripts/build_fwk.sh -l -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
         bash scripts/build_fwk.sh -m -j $THREAD_NUM $VERBOSE $COVERAGE
+      elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
+        bash scripts/build_fwk.sh -o -j $THREAD_NUM $VERBOSE $COVERAGE
       else
         echo "unknown ut type."
       fi
@@ -395,7 +415,7 @@ main() {
 
     # ge st
     if [ "X$ENABLE_ST" = "Xon" ]; then
-      if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_HETERO" = "Xon" ] && [ "X$ENABLE_PYTHON" == "Xon" ] && [ "X$ENABLE_PARSER" == "Xon" ]; then
+      if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_HETERO" = "Xon" ] && [ "X$ENABLE_PYTHON" == "Xon" ] && [ "X$ENABLE_PARSER" == "Xon" ] && [ "X$ENABLE_DFLOW" == "Xon" ]; then
         bash scripts/build_fwk.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
         bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
@@ -407,6 +427,8 @@ main() {
         bash scripts/build_fwk.sh -P -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
         bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
+      elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
+        bash scripts/build_fwk.sh -D -j $THREAD_NUM $VERBOSE $COVERAGE
       else
         echo "unknown type st."
       fi
