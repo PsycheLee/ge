@@ -234,6 +234,16 @@ bool StreamUtils::EnableDynamicShapeMultiStream() {
   return false;
 }
 
+bool StreamUtils::EnableCvParallel() {
+  std::string multi_stream_mode;
+  if ((ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) == ge::GRAPH_SUCCESS) &&
+      (multi_stream_mode == "cv")) {
+    GELOGI("auto multistream parallel mode is %s", multi_stream_mode.c_str());
+    return true;
+  }
+  return false;
+}
+
 std::unordered_map<NodePtr, SubgraphPtr> StreamUtils::InitEndSubgraphMap(const vector<SubgraphPtr> &subgraphs) {
   std::unordered_map<NodePtr, SubgraphPtr> end_subgraph_map;
   for (const auto &subgraph : subgraphs) {

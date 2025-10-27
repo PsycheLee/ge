@@ -14,6 +14,7 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <stack>
 #include "analyzer/analyzer.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/op/ge_op_utils.h"
@@ -22,6 +23,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/build/stream/stream_utils.h"
 #include "common/checker.h"
 #include "graph/ge_context.h"
 #include "init/gelib.h"
@@ -42,6 +44,8 @@ const char_t *const kParentId = "parentId";
 const char_t *const kAnchorIndex = "anchorIndex";
 const char_t *const kTaskL2FusionInfo = "_task_L2FusionInfo";
 const char_t *const kDataAnchorIndexForLxfusion = "_data_anchor_index_for_lxfusion";
+const char_t *const kEnableCvParallel = "_enable_cv_parallel";
+const char_t *const kVectorEngineName = "VectorEngine";
 const std::string kStableRdfsSort = "3";
 const int32_t kOneGraph = 1;  // only one graph
 const int32_t kRankOne = 1;   // order of graph list is 0,1,2,3..., 1 means second order
@@ -67,6 +71,108 @@ struct DeviceIndex {
     return indices < rhs.indices;
   };
 };
+
+bool IsLinkedInGraph(const NodePtr &src_node, const NodePtr &dst_node) {
+  if ((src_node == nullptr) || (dst_node == nullptr)) {
+    return false;
+  }
+  const auto src_node_id = src_node->GetOpDesc()->GetId();
+  const auto dst_node_id = dst_node->GetOpDesc()->GetId();
+  if (src_node_id > dst_node_id) {
+    return false;
+  }
+
+  std::stack<NodePtr> node_stack;
+  std::unordered_set<NodePtr> visited;  // 记录已访问节点，避免循环
+
+  node_stack.push(src_node);
+  visited.insert(src_node);
+
+  while (!node_stack.empty()) {
+    NodePtr current_node = node_stack.top();
+    node_stack.pop();
+
+    for (const auto &node : current_node->GetOutAllNodes()) {
+      if (node == dst_node) {
+        return true;
+      }
+      if (node->GetOpDesc()->GetId() > dst_node_id) {
+        continue;
+      }
+      if (visited.find(node) == visited.end()) {
+        visited.insert(node);
+        node_stack.push(node);
+      }
+    }
+  }
+
+  return false;
+}
+
+bool IsAivNode(const NodePtr &node) {
+  std::string core_type;
+  const auto op_desc = node->GetOpDesc();
+  bool is_aiv = false;
+  if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
+    if (core_type == kTaskTypeAiv) {
+      is_aiv = true;
+    } else {
+      if ((core_type == kTaskTypeMixAic) || (core_type == kTaskTypeMixAiv)) {
+        (void)ge::AttrUtils::GetBool(op_desc, "_mix_is_aiv", is_aiv);
+      }
+    }
+  }
+  return is_aiv;
+}
+
+bool IsAicNode(const NodePtr &node) {
+  std::string core_type;
+  const auto op_desc = node->GetOpDesc();
+  if (ge::AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
+    return !IsAivNode(node);
+  }
+  return false;
+}
+
+// 根据topo序找到aiv前后相邻的aic节点，如果aiv和其中至少1个aic在图上没有通路则可以并发
+void MarkCvParallelAivNodes(const ComputeGraphPtr &graph) {
+  if (!StreamUtils::EnableCvParallel()) {
+    return;
+  }
+  std::map<NodePtr, std::pair<NodePtr, NodePtr>> aiv_to_adjacent_aic_nodes;
+  NodePtr pre_aic = nullptr;
+  std::vector<decltype(aiv_to_adjacent_aic_nodes.begin())> aiv_iters;
+  for (auto node : graph->GetDirectNode()) {
+    if (IsAivNode(node)) {
+      auto insert_ret = aiv_to_adjacent_aic_nodes.insert({node, {pre_aic, nullptr}});
+      aiv_iters.emplace_back(insert_ret.first);
+    }
+    if (IsAicNode(node)) {
+      for (auto iter : aiv_iters) {
+        if ((iter != aiv_to_adjacent_aic_nodes.end()) && (iter->second.second == nullptr)) {
+          iter->second.second = node;
+        }
+      }
+      aiv_iters.clear();
+      pre_aic = node;
+    }
+  }
+  for (auto aiv_iter : aiv_to_adjacent_aic_nodes) {
+    auto aiv_node = aiv_iter.first;
+    auto pre_aic_node = aiv_iter.second.first;
+    auto after_aic_node = aiv_iter.second.second;
+    bool is_pre_aic_link_to_aiv = IsLinkedInGraph(pre_aic_node, aiv_node);
+    if (is_pre_aic_link_to_aiv && (after_aic_node == nullptr)) {
+      continue;
+    }
+    if (!is_pre_aic_link_to_aiv || !IsLinkedInGraph(aiv_node, after_aic_node)) {
+      AttrUtils::SetBool(aiv_node->GetOpDesc(), kEnableCvParallel, true);
+      GELOGD("node %s set cv parallel", aiv_node->GetNamePtr());
+    }
+    GELOGD("pre aic %s, current aiv %s, after aic %s", (pre_aic_node == nullptr) ? nullptr : pre_aic_node->GetNamePtr(),
+           aiv_node->GetNamePtr(), (after_aic_node == nullptr) ? nullptr : after_aic_node->GetNamePtr());
+  }
+}
 }  // namespace
 Status ge::EnginePartitioner::CheckValidIfEnd2PldEmpty(const GraphPartitionInfo &graph_info,
                                                        ge::ComputeGraphPtr &output_merged_compute_graph) const {
@@ -701,19 +807,21 @@ Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_grap
   const auto &node_engine_map = GetNodeEngineMap();
   size_t temp_index = 0;
   std::map<NodePtr, OpInfo> nodes_to_op_infos;
+  MarkCvParallelAivNodes(compute_graph);
   for (const auto &node : compute_graph->GetDirectNode()) {
     std::string temp_stream;
-    GE_CHECK_NOTNULL(node->GetOpDesc());
+    const auto op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
     // node opdesc has been checked before
-    (void)AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, temp_stream);
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_STREAM_LABEL, temp_stream);
     std::string temp_user_stream;
-    (void)AttrUtils::GetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, temp_user_stream);
+    (void)AttrUtils::GetStr(op_desc, public_attr::USER_STREAM_LABEL, temp_user_stream);
     ClusterPtr new_cluster;
     // data like node without input should be handle specific
     if (HasNoInput(node) && IsDataLike(node)) {
       // data类节点不应该打上用户流标签，后续逻辑流分配会报错
       if (!temp_user_stream.empty()) {
-        (void)AttrUtils::SetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, "");
+        (void)AttrUtils::SetStr(op_desc, public_attr::USER_STREAM_LABEL, "");
         temp_user_stream.clear();
       }
 
@@ -736,6 +844,10 @@ Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_grap
     }
     GE_ASSERT_NOTNULL(new_cluster, "[Allocate][Cluster] failed, index:%zu", temp_index);
     new_cluster->nodes_.push_back(node);
+    if (AttrUtils::HasAttr(op_desc, kEnableCvParallel)) {
+      new_cluster->engine_name_ = kVectorEngineName;
+    }
+
     if (!HasNoInput(node)) {
       GE_CHK_STATUS_RET(InitializeInputClusters(node, new_cluster, temp_index),
                         "Failed to init input clusters of cluster:%zu", temp_index);

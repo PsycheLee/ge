@@ -1341,6 +1341,15 @@ Status ModelBuilder::AssignStreamForDynamicShapeGraph(ComputeGraphPtr &compute_g
     return SUCCESS;
   }
 
+  if (StreamUtils::EnableCvParallel()) {
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::GetContext().GetReadableName("ge.autoMultistreamParallelMode").c_str(), "cv",
+                                   "dynamic multi stream and cv parallel could not both enable."}));
+    GELOGE(FAILED, "dynamic multi stream and cv parallel could not both enable");
+    return FAILED;
+  }
+
   if (GraphUtils::IsSingleOpScene(compute_graph)) {
     return SUCCESS;
   }
