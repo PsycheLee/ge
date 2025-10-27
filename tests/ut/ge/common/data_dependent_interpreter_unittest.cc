@@ -478,8 +478,8 @@ TEST_F(DataDependentInterpreterUT, OnlyV1Node_ReturnTrueAndLogWarning_V1True) {
   ASSERT_TRUE(ret);
 
   auto logs = stub.GetSlogStub().GetLogs(DLOG_WARN);
-  ASSERT_EQ(logs.size(), 4U);
-  ASSERT_TRUE(EndsWith(logs[0].content, "The node Test type FooNotRegister does not registered by `IMPL_OP`"));
-  ASSERT_TRUE(EndsWith(logs[2].content, "The node Test type FooNotRegister does not registered by `IMPL_OP`"));
+  ASSERT_EQ(logs.size(), 6U);
+  ASSERT_TRUE(EndsWith(logs[1].content, "The node Test type FooNotRegister does not registered by `IMPL_OP`"));
+  ASSERT_TRUE(EndsWith(logs[4].content, "The node Test type FooNotRegister does not registered by `IMPL_OP`"));
 }
 }  // namespace gert
