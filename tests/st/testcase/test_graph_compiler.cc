@@ -72,6 +72,7 @@
 #include "common/topo_checker.h"
 #include "common/mem_conflict_share_graph.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
+#include "graph/manager/graph_var_manager.h"
 
 using namespace std;
 using namespace ge;
@@ -2785,6 +2786,86 @@ TEST_F(GraphCompilerTest, test_origin_hccl_order) {
     EXPECT_NE(allreduce2, nullptr);
     EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() > allgather1->GetOpDesc()->GetId());
   };
+}
+
+/**
+* 用例描述：验证变量初始化功能是否正常，当变量具有合法的初始值（init_value）时，是否能正确地将初始值拷贝到设备内存中，并且拷贝后的值与原始值一致。
+* 
+* test_var_match
+* \
+* 变量初始化（具有 init_value 属性）
+* \
+* 变量内存分配与初始化
+* 
+* 测试步骤：
+* 1. 初始化内存管理器和 VarManager
+* 2. 创建变量描述（shape、data_type、format）
+* 3. 创建与变量描述一致的 init_value 张量
+* 4. 将 init_value 设置为变量的属性
+* 5. 创建 OpDesc 并分配变量内存
+* 6. 获取变量的逻辑地址和设备地址
+* 7. 触发 InitVarIfHasInitValue，将 init_value 拷贝到设备内存
+* 
+* 预期结果：
+* 1. 变量内存分配成功
+* 2. GetVarMemoryAddr 返回有效的设备地址
+* 3. 变量描述与 init_value 描述一致（shape、format、data_type）
+* 4. InitVarIfHasInitValue 成功执行，rtMemcpy 被调用
+*/
+TEST_F(GraphCompilerTest, test_var_init_with_init_value) {
+     // Initialize VarManager
+    const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+    EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+
+    VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
+    EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
+
+    // Create variable tensor with placement device
+    std::vector<int64_t> var_shape{1, 1, 1, 1, 10}; 
+    GeShape shape(var_shape);
+    GeTensorDesc tensor_desc(shape);
+    tensor_desc.SetDataType(DT_FLOAT);
+    tensor_desc.SetFormat(FORMAT_NCHW);
+    TensorUtils::SetSize(tensor_desc, 10 * sizeof(float)); 
+
+    // Create init_value tensor with matching format and type
+    std::vector<float> init_data(10, 1.0f); 
+    auto init_tensor = std::make_shared<GeTensor>();
+    GeTensorDesc init_desc(GeShape(var_shape), FORMAT_NCHW, DT_FLOAT);
+    init_tensor->SetData(reinterpret_cast<uint8_t*>(init_data.data()), init_data.size() * sizeof(float));
+    init_tensor->MutableTensorDesc() = init_desc;
+
+    // Set init_value attribute
+    EXPECT_TRUE(ge::AttrUtils::SetTensor(&tensor_desc, ATTR_NAME_INIT_VALUE, init_tensor));
+
+    // Create OpDesc
+    OpDescPtr op_desc = std::make_shared<OpDesc>("test_var_match", VARIABLE);
+    op_desc->AddOutputDesc(tensor_desc);
+
+    // Assign variable memory
+    std::string var_name = "test_var_match";
+    Status status = VarManager::Instance(0)->AssignVarMem(var_name, op_desc, tensor_desc, RT_MEMORY_HBM);
+    EXPECT_EQ(status, SUCCESS);
+
+    VarManager::Instance(0)->var_resource_->UpdateDevVarMgrInfo(0);
+
+    // Get the variable logical address
+    uint8_t* logic_addr = nullptr;
+    status = VarManager::Instance(0)->GetVarAddr(var_name, tensor_desc, logic_addr);
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_NE(logic_addr, nullptr);
+
+    // Get GetVarMemoryAddr to trigger InitVarIfHasInitValue
+    uint8_t* dev_addr = VarManager::Instance(0)->GetVarMemoryAddr(var_name, logic_addr, RT_MEMORY_HBM, 0);
+    EXPECT_NE(dev_addr, nullptr);
+
+    // Cast dev_addr to float pointer to access the data
+    float *device_data = reinterpret_cast<float *>(dev_addr);
+
+    // Compare the data in device memory with the init_data
+    for (size_t i = 0; i < init_data.size(); ++i) {
+      EXPECT_FLOAT_EQ(device_data[i], init_data[i]);
+    }
 }
 
 TEST_F(GraphCompilerTest, test_origin_hccl_unorder) {
