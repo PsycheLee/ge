@@ -111,7 +111,8 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev1) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(Str(res.Replace(ret)), "((2048 * z0t_size * z1t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0)");
+  EXPECT_EQ(Str(res.Replace(ret)),
+            "((2048 * z0t_size * z1t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 160.0)");
 }
 
 TEST_F(UTestAscirPerfV2, TestLoadApiForTypev2) {
@@ -142,7 +143,8 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev2) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(Str(res.Replace(ret)), "((256 * z0t_size * z1t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 15.0100002288818)");
+  EXPECT_EQ(Str(res.Replace(ret)),
+            "((256 * z0t_size * z1t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 160.0)");
 }
 
 TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
@@ -178,7 +180,11 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(Str(res.Replace(ret)), "TenaryOp(((7 * z4t_size) + -256) < 0, ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 15.0100002288818), ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0))");
+  EXPECT_EQ(Str(res.Replace(ret)),
+            "TenaryOp(((7 * z4t_size) + -256) < 0, ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 "
+            "* z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 160.0), "
+            "((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / "
+            "(((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 160.0))");
 }
 
 TEST_F(UTestAscirPerfV2, TestStoreApiForType) {

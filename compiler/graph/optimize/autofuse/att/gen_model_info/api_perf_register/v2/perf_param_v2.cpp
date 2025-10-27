@@ -741,21 +741,21 @@ const std::string kParamV2Info = R"(
     "LoadSmallBlk": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 15.01, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 8},
-            "float16tofloat16": {"h": 15.01, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 2},
-            "float32tofloat32": {"h": 15.01, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 4},
-            "uint8touint8": {"h": 15.01, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 15.01, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 2}
+            "int64toint64": {"h": 160, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 160, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 160, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 160, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 160, "b": 6.4088, "a": 13.1355, "hl": 0, "data_type_size": 2}
         }
     },
     "Load": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 34, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 8},
-            "float16tofloat16": {"h": 34, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 2},
-            "float32tofloat32": {"h": 34, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 4},
-            "uint8touint8": {"h": 34, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 34, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 2}
+            "int64toint64": {"h": 160, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 160, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 160, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 160, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 160, "b": 6.6155, "a": 11.8292, "hl": 0, "data_type_size": 2}
         }
     },
     "LoadStride": {
