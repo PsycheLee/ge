@@ -712,8 +712,8 @@ class CGenerator : public ICodeGenerator {
       if (in.second == kIrInputOptional) {
         css << "  if (" << InName(in.first) << " != nullptr) {" << std::endl;
         GenAssertCheck(css,
-                       "ge_graph->AddDataEdge(" + InName(in.first) + "->GetProducer(), " + InName(in.first) +
-                           "->GetOutIndex(), node, " + input_index.Index() + ")",
+                       "AddEdgeAndUpdatePeerDesc(*ge_graph, " + InName(in.first) + "->GetProducer(), " +
+                           InName(in.first) + "->GetOutIndex(), node, " + input_index.Index() + ")",
                        Es_GRAPH_SUCCESS, kIndentFour);
         css << "  }" << std::endl;
       } else if (in.second == kIrInputDynamic) {
@@ -724,15 +724,15 @@ class CGenerator : public ICodeGenerator {
         css << "      auto " << one_name << " = " << InName(in.first) << "[i];" << std::endl;
         GenAssertCheck(css, one_name, Es_NOTNULL, kIndentSix);
         GenAssertCheck(css,
-                       "ge_graph->AddDataEdge(" + one_name + "->GetProducer(), " + one_name +
+                       "AddEdgeAndUpdatePeerDesc(*ge_graph, " + one_name + "->GetProducer(), " + one_name +
                            "->GetOutIndex(), node, " + input_index.DynamicIndex(num_name, "i") + ")",
                        Es_GRAPH_SUCCESS, kIndentSix);
         css << "    }" << std::endl;
         css << "  }" << std::endl;
       } else {
         GenAssertCheck(css,
-                       "ge_graph->AddDataEdge(" + InName(in.first) + "->GetProducer(), " + InName(in.first) +
-                           "->GetOutIndex(), node, " + input_index.Index() + ")",
+                       "AddEdgeAndUpdatePeerDesc(*ge_graph, " + InName(in.first) + "->GetProducer(), " +
+                           InName(in.first) + "->GetOutIndex(), node, " + input_index.Index() + ")",
                        Es_GRAPH_SUCCESS);
       }
     }
