@@ -44,8 +44,7 @@
 #include "common/single_op_parser.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
-#include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/base/model/flow_model_om_loader.h"
+#include "graph/manager/graph_var_manager.h"
 #include "common/file_constant_utils.h"
 #include "common/option_supportion_checker.h"
 #include "graph/manager/session_id_manager.h"
@@ -1358,17 +1357,8 @@ static graphStatus aclgrphSaveModelImpl(const std::string &output_file, const Mo
                  "aclgrphSaveModel does not support saving bundle models, please use aclgrphBundleSaveModel instead.");
 
   if (model_header->modeltype == ge::MODEL_TYPE_FLOW_MODEL) {
-    FlowModelOmLoader flow_model_om_loader;
-    FlowModelPtr flow_model;
-    ret = flow_model_om_loader.LoadToFlowModel(model_data, flow_model);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Load][FlowModel] from data buffer failed.");
-      return ret;
-    }
-    FlowModelOmSaver flow_model_om_saver(flow_model);
-    GE_ASSERT_SUCCESS(FileConstantUtils::ChangeFilePath(flow_model, output_file),
-                      "[Change][Fileconstant] path failed.");
-    return flow_model_om_saver.SaveToOm(output_file);
+    GELOGE(UNSUPPORTED, "save flow model is not supported.");
+    return UNSUPPORTED;
   } else {
     model_helper.SetRepackSoFlag(true);
     GE_ASSERT_SUCCESS(model_helper.LoadRootModel(model_data), "Load root model failed.");
@@ -1412,14 +1402,8 @@ graphStatus aclgrphBundleSaveModelImpl(const std::string &output_file, const Mod
     GE_CHECK_NOTNULL(sub_model_header);
 
     if (sub_model_header->modeltype == ge::MODEL_TYPE_FLOW_MODEL) {
-      FlowModelOmLoader flow_model_om_loader;
-      FlowModelPtr flow_model;
-      GE_ASSERT_SUCCESS(flow_model_om_loader.LoadToFlowModel(sub_model_data, flow_model),
-                        "[Load][FlowModel] from data buffer failed");
-      GE_ASSERT_SUCCESS(FileConstantUtils::ChangeFilePath(flow_model, output_file),
-                        "[Change][Fileconstant] path failed.");
-      FlowModelOmSaver flow_model_om_saver(flow_model);
-      GE_ASSERT_SUCCESS(flow_model_om_saver.SaveToModelData(repacked_buffers[i]), "Save flowmodel to buffer failed.");
+      GELOGE(UNSUPPORTED, "save flow model is not supported.");
+      return UNSUPPORTED;
     } else {
       model_helper.SetRepackSoFlag(true);
       GE_ASSERT_SUCCESS(model_helper.LoadRootModel(sub_model_data), "Load root model failed.");

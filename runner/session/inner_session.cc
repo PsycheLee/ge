@@ -37,7 +37,6 @@
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
-#include "dflow/executor/flow_model_manager.h"
 
 #include <init/gelib.h>
 

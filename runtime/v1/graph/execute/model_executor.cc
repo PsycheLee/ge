@@ -22,15 +22,10 @@
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/tensor_adapter.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
-#include "dflow/executor/flow_model_manager.h"
 namespace ge {
 namespace {
 constexpr uint8_t kNeverLoaded = 0U;
 constexpr uint32_t kExecuteStreamNumPerModel = 1U;
-
-bool IsNeedHeterogeneousLoad() {
-  return ge::ExecutionRuntime::IsHeterogeneous();
-}
 
 ge::GeModelPtr GetGeModel(const std::shared_ptr<ge::PneModel> &pne_model) {
   auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
@@ -190,10 +185,6 @@ Status ModelExecutor::UnloadGraph(const FlowModelPtr &flow_model, const uint32_t
 }
 
 Status ModelExecutor::UnloadModel(const FlowModelPtr &flow_model, const uint32_t graph_id) {
-  if (FlowModelManager::GetInstance().IsLoadedByFlowModel(flow_model->GetModelId())) {
-    return FlowModelManager::GetInstance().Unload(flow_model->GetModelId());
-  }
-
   for (auto &pne_model_pair : flow_model->GetSubmodels()) {
     const auto pne_model = pne_model_pair.second;
     if (pne_model != nullptr) {
@@ -304,7 +295,6 @@ void ModelExecutor::RunThread() {
              flow_model->GetModelId());
     }
 
-    const auto model_id = flow_model->GetModelId();
     // callback should have same life with shared_args
     // input should release when callback is called
     const auto wrapper_callback = [args](Status status, std::vector<ge::Tensor> &outputs) mutable {
@@ -312,19 +302,12 @@ void ModelExecutor::RunThread() {
       args->input_tensor.clear();
     };
 
-    if (FlowModelManager::GetInstance().IsLoadedByFlowModel(model_id)) {
-      GELOGD("Execute by HeterogeneousModelExecutor, graph id = %u, model_id = %u", args->graph_id, model_id);
-      const auto executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-      if (executor != nullptr) {
-        ret = executor->ExecuteAsync(args->graph_id, args->input_tensor, wrapper_callback);
-      }
-    } else {
-      auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-      if (graph_model != nullptr) {
-        const auto ge_root_model = graph_model->GetGeRootModel();
-        ret = graph_executor_.ExecuteGraphAsync(ge_root_model, args);
-      }
+    auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+    if (graph_model != nullptr) {
+      const auto ge_root_model = graph_model->GetGeRootModel();
+      ret = graph_executor_.ExecuteGraphAsync(ge_root_model, args);
     }
+
     args->graph_node->SetRunFlag(false);
     if (ret != SUCCESS) {
       ReturnError(args->callback, ret, "ExecuteGraphAsync failed, thread exit.");
@@ -353,18 +336,11 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
     return FAILED;
   }
 
-  Status ret = SUCCESS;
-  const auto model_id = flow_model->GetModelId();
-  if (FlowModelManager::GetInstance().IsLoadedByFlowModel(model_id)) {
-    GELOGI("[ExecuteGraph] SyncExecuteModel via heterogeneous model executor, modelId=%u", model_id);
-    ret = FlowModelManager::GetInstance().ExecuteFlowModel(model_id, inputs, outputs);
-  } else {
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-    GE_CHECK_NOTNULL(graph_model);
-    const auto ge_root_model = graph_model->GetGeRootModel();
-    GE_CHECK_NOTNULL(ge_root_model);
-    ret = graph_executor_.ExecuteGraph(graph_id, ge_root_model, inputs, outputs);
-  }
+  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  GE_CHECK_NOTNULL(graph_model);
+  const auto ge_root_model = graph_model->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  Status ret = graph_executor_.ExecuteGraph(graph_id, ge_root_model, inputs, outputs);
   graph_node->SetRunFlag(false);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Execute][Graph] failed, graph_id = %u.", graph_id);
@@ -579,44 +555,34 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
                                 const rtStream_t stream) {
   Status ret;
   uint32_t model_id = INVALID_MODEL_ID;
-  if (IsNeedHeterogeneousLoad()) {
-    ret = FlowModelLoad(flow_model);
-  } else {
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-    GE_CHECK_NOTNULL(graph_model);
-    const auto ge_root_model = graph_model->GetGeRootModel();
-    GE_CHECK_NOTNULL(ge_root_model);
-    const auto root_graph = ge_root_model->GetRootGraph();
-    bool is_unknown_shape = false;
-    GE_CHK_STATUS_RET(ge_root_model->CheckIsUnknownShape(is_unknown_shape));
-    if (!is_unknown_shape) {
-      GE_CHK_STATUS_RET(CheckAndReleaseMemory(flow_model, graph_node));
-      GE_CHK_STATUS_RET(CheckAndReleaseStream(flow_model, graph_node));
-      GE_CHK_STATUS_RET(CheckAndReleaseEvent(flow_model, graph_node));
-    }
-
-    // 申请fix feature内存
-    GE_ASSERT_SUCCESS(MallocFixedFeatureMemoryIfNeed(graph_node, ge_root_model, stream));
-
-    if (!graph_node->IsAsync()) {
-      ge_root_model->SetIsSpecificStream(graph_node->IsSpecificStream());
-    }
-
-    GE_TIMESTAMP_START(LoadModelOnline);
-    ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
-                                       error_message::GetErrMgrContext(),
-                                       std::numeric_limits<int64_t>::max(), stream);
-    GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
+  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  GE_CHECK_NOTNULL(graph_model);
+  const auto ge_root_model = graph_model->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  const auto root_graph = ge_root_model->GetRootGraph();
+  bool is_unknown_shape = false;
+  GE_CHK_STATUS_RET(ge_root_model->CheckIsUnknownShape(is_unknown_shape));
+  if (!is_unknown_shape) {
+    GE_CHK_STATUS_RET(CheckAndReleaseMemory(flow_model, graph_node));
+    GE_CHK_STATUS_RET(CheckAndReleaseStream(flow_model, graph_node));
+    GE_CHK_STATUS_RET(CheckAndReleaseEvent(flow_model, graph_node));
   }
+
+  // 申请fix feature内存
+  GE_ASSERT_SUCCESS(MallocFixedFeatureMemoryIfNeed(graph_node, ge_root_model, stream));
+
+  if (!graph_node->IsAsync()) {
+    ge_root_model->SetIsSpecificStream(graph_node->IsSpecificStream());
+  }
+
+  GE_TIMESTAMP_START(LoadModelOnline);
+  ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
+                                     error_message::GetErrMgrContext(),
+                                     std::numeric_limits<int64_t>::max(), stream);
+  GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
+
   if (ret != SUCCESS) {
-    if (!IsNeedHeterogeneousLoad()) {
-      auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-      GE_CHECK_NOTNULL(graph_model);
-      const auto ge_root_model = graph_model->GetGeRootModel();
-      if (ge_root_model != nullptr) {
-        (void)FreeFixedFeatureMemoryIfNeed(ge_root_model);
-      }
-    }
+    (void)FreeFixedFeatureMemoryIfNeed(ge_root_model);
     GELOGE(ret, "[Load][ModelOnline] Failed, model_id:%u", model_id);
     graph_node->SetRunFlag(false);
     return ret;
@@ -952,9 +918,6 @@ bool ModelExecutor::DoReleaseModel(const FlowModelPtr &current_flow_model,
     return false;
   }
 
-  if (FlowModelManager::GetInstance().IsLoadedByFlowModel(flow_model->GetModelId())) {
-    return true;
-  }
   return ReleaseMemory(current_flow_model, loaded_graph_node);
 }
 
@@ -1098,16 +1061,6 @@ Status ModelExecutor::CheckAndReleaseEvent(const FlowModelPtr &flow_model, const
          graph_node->GetGraphId(), required_event_num, free_event_num);
 
   return FAILED;
-}
-
-Status ModelExecutor::FlowModelLoad(const FlowModelPtr &flow_model) {
-  uint32_t model_id = INVALID_MODEL_ID;
-  auto &model_mgr = FlowModelManager::GetInstance();
-  GE_CHK_STATUS_RET(model_mgr.LoadFlowModel(model_id, flow_model),
-                    "Failed to load model: %s", flow_model->GetModelName().c_str());
-  flow_model->SetModelId(model_id);
-  GELOGI("Load model online success, model_id:%u.", model_id);
-  return SUCCESS;
 }
 
 void ModelExecutor::StartRunThread() {

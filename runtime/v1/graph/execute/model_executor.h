@@ -106,8 +106,6 @@ class ModelExecutor : public Executor {
   void AddGraphNode(const GraphId graph_id, const GraphNodePtr &graph_node);
   void RemoveGraphNode(const GraphId graph_id);
 
-  static Status FlowModelLoad(const FlowModelPtr &flow_model);
-
   Status ModelLoad(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node, const rtStream_t stream = nullptr);
   Status MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_node, const GeRootModelPtr &ge_root_model,
                                         const rtStream_t stream) const;

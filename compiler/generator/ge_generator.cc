@@ -47,7 +47,6 @@
 #include "external/ge/ge_api_types.h"
 #include "common/checker.h"
 #include "graph/utils/op_type_utils.h"
-#include "dflow/base/model/flow_model_om_saver.h"
 #include "exec_runtime/execution_runtime.h"
 #include "register/custom_pass_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
@@ -411,8 +410,6 @@ class GeGenerator::Impl {
 
   Status SaveRootModel(const std::string &file_name_prefix, const GeRootModelPtr &ge_root_model,
                        ModelBufferData &model_buff, OfflineModelFormat om_format = OM_FORMAT_DEFAULT) const;
-  Status SaveFlowModel(const std::string &file_name_prefix, const FlowModelPtr &flow_model,
-                       ModelBufferData &model_buff) const;
   Status SaveParams(GeModelPtr &ge_model, const std::string &type, const std::map<std::string, GeAttrValue> &attrs,
                     const std::vector<GeTensor> &inputs, const std::vector<GeTensor> &outputs);
 
@@ -1535,17 +1532,6 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   model_save_helper->SetSaveMode(is_offline_);
   GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, file_name_prefix, model_buff, is_unknown_shape),
                     "SaveToOmRootModel failed, model id:%u, om_format:%d", ge_root_model->GetModelId(), om_format);
-  return SUCCESS;
-}
-
-Status GeGenerator::Impl::SaveFlowModel(const std::string &file_name_prefix, const FlowModelPtr &flow_model,
-                                        ModelBufferData &model_buff) const {
-  FlowModelOmSaver flow_saver(flow_model);
-  if (is_offline_) {
-    GE_ASSERT_SUCCESS(flow_saver.SaveToOm(file_name_prefix), "[Save][FlowModel] to file failed.");
-  } else {
-    GE_ASSERT_SUCCESS(flow_saver.SaveToModelData(model_buff), "[Save][FlowModel] to buffer failed.");
-  }
   return SUCCESS;
 }
 
