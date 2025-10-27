@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "llm_inner_types.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "mmpa/mmpa_api.h"
 
 namespace llm {

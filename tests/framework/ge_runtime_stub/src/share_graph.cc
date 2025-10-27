@@ -6700,7 +6700,7 @@ ComputeGraphPtr ShareGraph::BuildGraphWithUBFusionNode() {
 |└────────┘          └───────────────┘          └───────┘          └────────┘          └──────┘  |
 -------------------------------------------------------------------------------------------------
  */
-ge::ComputeGraphPtr ShareGraph::BuildWithKnownSubgraph(bool no_netoutput) {
+ge::ComputeGraphPtr ShareGraph::BuildWithKnownSubgraph(bool no_netoutput, bool external_weight) {
   std::vector<int64_t> shape = {2, 2};           // NCHW
   std::vector<int64_t> unknown_shape = {2, -1};  // NCHW
 
@@ -6724,7 +6724,10 @@ ge::ComputeGraphPtr ShareGraph::BuildWithKnownSubgraph(bool no_netoutput) {
   ge::AttrUtils::SetTensor(const1, "value", CreateVecTorGeTensor(shape, DT_FLOAT));
   const1->SetOutputOffset({1024});
   TensorUtils::SetSize(*const1->MutableOutputDesc(0), shape_size);
-
+  if (external_weight) {
+    const1->SetType(FILECONSTANT);
+    AttrUtils::SetStr(const1, "file_path", "file1.bin");
+  }
   vector<int64_t> test_int64_list_attr = {1, 2, 3};
   auto conv2d = OP_CFG("Conv2d")
                     .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)

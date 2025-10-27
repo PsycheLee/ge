@@ -87,9 +87,11 @@ Status ExecutionOrderUtil::RestoreExecutionOrder(const std::string root_dir, con
   const std::string user_graph_root_dir = root_dir + kSlicingHierarchySubDirName + "/" + user_graph_key + "/";
   // do not have previous cache result of this user_graph. Maybe see the graph the first time
   // or previous caching result has been deleted (because they are invalid). Then skip restoration
-  GE_CHK_BOOL_RET_STATUS(ModelCache::CheckFileExist(user_graph_root_dir), SUCCESS,
-    "Cannot find the caching directory of the user graph key: %s [path: %s]. Will skip RestoreCache.",
-    user_graph_key.c_str(), user_graph_root_dir.c_str());
+  if (!ModelCache::CheckFileExist(user_graph_root_dir)) {
+    GELOGI("Cannot find the caching directory of the user graph key: %s [path: %s]. Will skip RestoreCache.",
+            user_graph_key.c_str(), user_graph_root_dir.c_str());
+    return SUCCESS;
+  }
 
   // In subsequent codes, if it returns FAILED, it means the cache results are not valid.
   // slicing_result_file_path example: ./cache_dir/jit/slicing_hierarchy/userGraphKey0/slicing_result.json

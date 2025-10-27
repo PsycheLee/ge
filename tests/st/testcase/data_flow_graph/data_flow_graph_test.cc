@@ -1229,6 +1229,21 @@ TEST_F(DataFlowGraphTest, Build_SUCCESS) {
   ASSERT_EQ(ret, SUCCESS);
 }
 
+TEST_F(DataFlowGraphTest, Compile_SUCCESS) {
+  mock_handle = (void *)0xffffffff;
+  std::map<std::string, std::string> options_runtime;
+  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
+  ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+      PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  auto g1 = BuildDataFlowGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  auto ret = session.CompileGraph(1);
+  ASSERT_EQ(ret, SUCCESS);
+}
+
 TEST_F(DataFlowGraphTest, Build_SUCCESS_AfterPrune) {
   mock_handle = (void *)0xffffffff;
   std::map<std::string, std::string> options_runtime;

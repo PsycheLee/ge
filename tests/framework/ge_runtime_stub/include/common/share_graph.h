@@ -153,7 +153,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildAddConditionCalcGraph();
   static ge::ComputeGraphPtr BuildOpTilingGraph(const std::string &node_type);
   static ge::ComputeGraphPtr BuildGraphWithUBFusionNode();
-  static ge::ComputeGraphPtr BuildWithKnownSubgraph(bool no_netoutput = false);
+  static ge::ComputeGraphPtr BuildWithKnownSubgraph(bool no_netoutput = false, bool external_weight = false);
   static ge::ComputeGraphPtr BuildWithKnownSubgraphWithTwoConst(bool no_netoutput = false);
   static ge::ComputeGraphPtr BuildWithKnownSubgraphWithRefNode();
   static ge::ComputeGraphPtr BuildWithMulitKnownSubgraphs();

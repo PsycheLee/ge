@@ -139,7 +139,7 @@ void SetUnknownOpKernel(const ComputeGraphPtr &graph, uint32_t &mem_offset, bool
     std::vector<int64_t> output_offset;
     for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
       op_desc->UpdateOutputDesc(i, tensor_desc);
-      if (op_desc->GetType() == CONSTANTOP || op_desc->GetType() == VARIABLE) {
+      if (op_desc->GetType() == CONSTANTOP || op_desc->GetType() == VARIABLE || op_desc->GetType() == FILECONSTANT) {
         output_offset.emplace_back(var_offset);
         var_offset += 64U;
       } else {
@@ -200,7 +200,7 @@ void DelStaticForOffline(const ComputeGraphPtr &graph, uint32_t &mem_offset) {
   // Offline model will set new session_id, static var invalid.
   for (const auto &node : graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
-    if (op_desc->GetType() != CONSTANTOP && op_desc->GetType() != VARIABLE) {
+    if (op_desc->GetType() != CONSTANTOP && op_desc->GetType() != VARIABLE && op_desc->GetType() != FILECONSTANT) {
       continue;
     }
 

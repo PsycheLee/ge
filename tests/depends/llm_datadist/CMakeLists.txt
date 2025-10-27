@@ -21,7 +21,15 @@ target_include_directories(llm_mmpa_stub PRIVATE
 )
 
 target_link_libraries(llm_mmpa_stub PRIVATE
-        graphengine
+        c_sec_headers
+        mmpa_headers
+        runtime_headers
+        ascendcl_headers
+        msprof_headers
+        air_headers
+        slog_headers
+        metadef_headers
+        slog_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
 )
@@ -31,6 +39,15 @@ target_compile_options(llm_mmpa_stub PRIVATE
 )
 
 set(LLM_ENGINE_BASE_SRCS
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/aligned_ptr.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/tensor_stub.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/df_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/session_stub.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/type_utils_stub.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
@@ -44,8 +61,7 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_file_saver.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_thread_pool.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
 )
 
 add_library(llm_engine_base SHARED
@@ -55,19 +71,26 @@ add_library(llm_engine_base SHARED
 target_include_directories(llm_engine_base PRIVATE
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/external
-        ${CMAKE_BINARY_DIR}/proto/ge
-        ${CMAKE_BINARY_DIR}/proto/ge/proto
-        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+        ${ASCEND_3RD_LIB_PATH}/json/include
+        #for session_util.h
+        ${AIR_CODE_DIR}/runner
 )
 
 target_link_libraries(llm_engine_base PRIVATE
+        c_sec_headers
+        mmpa_headers
+        runtime_headers
+        ascendcl_headers
+        msprof_headers
+        air_headers
+        slog_headers
+        metadef_headers
         intf_pub
-        graphengine
-        flow_graph
-        gert_op_impl ge_graph_dsl ge_runtime_stub llm_mmpa_stub
+        llm_mmpa_stub
+        slog_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
 )

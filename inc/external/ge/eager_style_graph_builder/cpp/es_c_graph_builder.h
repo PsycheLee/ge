@@ -129,6 +129,10 @@ struct EsCGraphBuilder {
    */
   EsCTensorHolder *GetTensorHolderFromNodeInner(const ge::GNode &node, int32_t output_index);
 
+  /**
+   * @brief 获取当前图的下一个节点索引
+   * @return 当前图的下一个节点索引值
+   */
   int64_t NextNodeIndex();
 
   template<typename T>

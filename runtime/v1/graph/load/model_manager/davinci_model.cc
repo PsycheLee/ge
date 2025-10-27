@@ -33,6 +33,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/utils/file_utils.h"
 #include "common/checker.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "runtime/subscriber/global_profiler.h"
@@ -1419,51 +1420,124 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
                       "Failed to set external path:%s.", file_constant_weight_dir_.c_str());
   }
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
+  bool var_resource_inited = false;
   const auto &nodes = compute_graph->GetAllNodes();
   for (size_t i = 0UL; i < nodes.size(); ++i) {
     const auto &op_desc = nodes.at(i)->GetOpDesc();
     if (op_desc->GetType() != FILECONSTANT) {
       continue;
     }
+    if ((!var_resource_inited) && (!VarManager::Instance(session_id_)->IsVarResourceInited())) {
+      const auto &rt_var_manager = gert::ModelRtVarManager::Instance(session_id_);
+      GE_ASSERT_NOTNULL(rt_var_manager);
+      GE_ASSERT_SUCCESS(rt_var_manager->Init(device_id_, runtime_param_.logic_var_base, runtime_param_.var_size),
+                        "Failed to init runtime var_manager.");
+      var_resource_inited = true;
+    }
     if (VarManager::Instance(session_id_)->IsVarExist(op_desc->GetName(), op_desc->GetOutputDesc(0U))) {
       continue;
     }
-
-    const size_t outputs_size = op_desc->GetOutputsSize();
     const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
-    if (outputs_size != v_output_offset.size()) {
-      GELOGE(PARAM_INVALID, "Output param invalid: output_offset=%zu, outputs=%zu.",
-             v_output_offset.size(), outputs_size);
+    if (v_output_offset.size() != 1U) {
+      GELOGE(PARAM_INVALID, "FileConstant %s output offsets invalid: v_output_offset size = %zu, expect 1.",
+        op_desc->GetNamePtr(), v_output_offset.size());
       return PARAM_INVALID;
     }
-    for (size_t j = 0UL; j < outputs_size; ++j) {
-      const auto &tensor_desc = op_desc->GetOutputDescPtr(static_cast<uint32_t>(j));
-      GE_CHECK_NOTNULL(tensor_desc);
-      int64_t weights_size = 0;
-      GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
-                        "Failed to get file constant size.");
-      const auto v_output_size = ModelUtils::GetOutputSize(op_desc);
-      if (v_output_size.empty()) {
-        GELOGE(PARAM_INVALID, "Output size is empty");
-        return PARAM_INVALID;
-      }
-      const int64_t alloc_size = v_output_size[0] > weights_size ? v_output_size[0] : weights_size;
-      GELOGD("FileConstant weight size is:%" PRId64 " output size:%zu alloc_size:%" PRId64 "",
-             weights_size, v_output_size[0], alloc_size);
-      const uintptr_t real_dev_addr =
-          static_cast<uintptr_t>(PtrToValue(MallocFileConstantMem(static_cast<size_t>(alloc_size))));
-      if (real_dev_addr == 0U) {
-        REPORT_INNER_ERR_MSG("E19999", "MallocFileConstantMem fail, weights_size:%" PRId64 ", model_id:%u, check invalid",
-                          alloc_size, model_id_);
-        GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Alloc][Memory] for weight failed. size:%" PRId64 ", model_id:%u",
-               alloc_size, model_id_);
-        return ACL_ERROR_GE_MEMORY_ALLOCATION;
-      }
-      dev_mem_statistic_.alloc_size += static_cast<uint64_t>(alloc_size);
-      const int64_t orig_output_offset = v_output_offset[j];
-      runtime_param_.fileconstant_addr_mapping[orig_output_offset] = real_dev_addr;
+    const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
+    GE_CHECK_NOTNULL(tensor_desc);
+    int64_t weights_size = 0;
+    GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
+                      "Failed to get file constant tensor size, node: %s.", op_desc->GetNamePtr());
+    void *user_device_mem = nullptr;
+    GE_ASSERT_SUCCESS(GetUserDeviceMemForFileConstant(op_desc, weights_size, user_device_mem),
+                      "node %s get user address failed", op_desc->GetName().c_str());
+    if (user_device_mem != nullptr) {
+      const int64_t orig_output_offset = v_output_offset[0];
+      runtime_param_.fileconstant_addr_mapping[orig_output_offset] = reinterpret_cast<uintptr_t>(user_device_mem);
+      VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
+      GELOGI("FileConstant node %s found user device memory (addr: %p, offset: %" PRId64 "), no need to copy weight,"
+             " set var ready", op_desc->GetNamePtr(), user_device_mem, orig_output_offset);
+      continue;
     }
+
+    const auto v_output_size = ModelUtils::GetOutputSize(op_desc);
+    if (v_output_size.empty()) {
+      GELOGE(PARAM_INVALID, "Output size is empty");
+      return PARAM_INVALID;
+    }
+    const int64_t alloc_size = v_output_size[0] > weights_size ? v_output_size[0] : weights_size;
+    GELOGD("FileConstant weight size is:%" PRId64 " output size:%zu alloc_size:%" PRId64 "",
+           weights_size, v_output_size[0], alloc_size);
+    const uintptr_t real_dev_addr =
+        static_cast<uintptr_t>(PtrToValue(MallocFileConstantMem(static_cast<size_t>(alloc_size))));
+    if (real_dev_addr == 0U) {
+      REPORT_INNER_ERR_MSG("E19999", "MallocFileConstantMem fail, weights_size:%" PRId64 ", model_id:%u, check invalid",
+                           alloc_size, model_id_);
+      GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Alloc][Memory] for weight failed. size:%" PRId64 ", model_id:%u",
+             alloc_size, model_id_);
+      return ACL_ERROR_GE_MEMORY_ALLOCATION;
+    }
+    dev_mem_statistic_.alloc_size += static_cast<uint64_t>(alloc_size);
+    const int64_t orig_output_offset = v_output_offset[0];
+    runtime_param_.fileconstant_addr_mapping[orig_output_offset] = real_dev_addr;
+    GELOGI("FileConstant node %s malloc device memory (addr: %p, offset: %" PRId64 ")",
+           op_desc->GetNamePtr(), real_dev_addr, orig_output_offset);
   }
+  return SUCCESS;
+}
+
+Status DavinciModel::GetUserDeviceMemForFileConstant(const OpDescPtr &op_desc, size_t weights_size,
+                                                     void *&user_mem) const {
+  user_mem = nullptr;
+  if (file_constant_user_device_mems_.empty()) {
+    return SUCCESS;
+  }
+  const auto tensor_desc = op_desc->GetOutputDescPtr(0U);
+  GE_ASSERT_NOTNULL(tensor_desc);
+  std::string file_path;
+  size_t offset = 0U;
+  size_t length = 0U;
+  GE_CHK_STATUS_RET(FileConstantUtils::GetFilePath(op_desc, file_id_and_path_map_, file_path, offset, length),
+                    "Failed to get file path, FileConstant node: %s.", op_desc->GetNamePtr());
+  std::string file_constant_file_name;
+  std::string file_dir;
+  SplitFilePath(file_path, file_dir, file_constant_file_name);
+  (void)file_dir;
+  const auto user_device_mem = GetFileConstantUserDeviceMem(file_constant_file_name);
+  if (user_device_mem == nullptr) {
+    GELOGI("No user device memory found for FileConstant node %s. File name: %s", op_desc->GetNamePtr(),
+           file_constant_file_name.c_str());
+    return SUCCESS;
+  }
+  // It's unlikely, since aclmdlSetExternalWeightAddress has already verified the device_mem.
+  GE_ASSERT_NOTNULL(user_device_mem->device_mem, "Error: The address set by the user via aclmdlSetExternalWeightAddress"
+                    " for the file %s is a null pointer.", file_constant_file_name.c_str());
+  // The offset is non-zero only when multiple FileConstants share one weight file,
+  // which is a rarely used pattern.
+  GE_CHECK_GE(user_device_mem->mem_size, offset);
+  if (user_device_mem->mem_size - offset < weights_size) {
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Param] The device memory size set by the user via "
+        "aclmdlSetExternalWeightAddress for the external weight file is insufficient. "
+        "Required: %zu bytes, Provided: %zu bytes. External weight - Shape: [%s], Data type: [%s], Offset: [%zu], "
+        "File name: [%s], Node name: [%s].", weights_size, user_device_mem->mem_size - offset,
+        tensor_desc->GetShape().ToString().c_str(),
+        TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str(), offset, file_constant_file_name.c_str(),
+        op_desc->GetNamePtr());
+
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+           "[Check][Param] The device memory size set by the user via "
+           "aclmdlSetExternalWeightAddress for the external weight file is insufficient. "
+           "Required: %zu bytes, Provided: %zu bytes. External weight - Shape: [%s], Data type: [%s], Offset: [%zu], "
+           "File name: [%s], Node name: [%s].", weights_size, user_device_mem->mem_size - offset,
+           tensor_desc->GetShape().ToString().c_str(),
+           TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str(), offset,
+           file_constant_file_name.c_str(), op_desc->GetNamePtr());
+    return ACL_ERROR_GE_PARAM_INVALID;
+  }
+  user_mem = reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(user_device_mem->device_mem) + offset);
+  GELOGI("FileConstant node %s found user device memory (addr: %p, size: %zu). file name: %s, offset: %zu, length: %zu,"
+      " weight size: %zu", op_desc->GetNamePtr(), user_mem, user_device_mem->mem_size,
+      file_constant_file_name.c_str(), offset, length, weights_size);
   return SUCCESS;
 }
 
@@ -7371,6 +7445,9 @@ void DavinciModel::FreeFileConstantMem() {
   }
   auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
   for (const auto &addr_pair : runtime_param_.fileconstant_addr_mapping) {
+    if (IsUserDeviceMemForFileConstant(addr_pair.second)) {
+      continue;
+    }
     if (addr_pair.second != 0UL) {
       GE_CHK_STATUS(mem_instance.FreeMemory(ValueToPtr(static_cast<uint64_t>(addr_pair.second)), GetDeviceId()),
                     "failed to free fileconstant");

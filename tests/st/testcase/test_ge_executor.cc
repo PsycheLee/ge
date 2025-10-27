@@ -364,6 +364,93 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     EXPECT_TRUE(AttrUtils::SetListInt(nf->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, { RT_MEMORY_TS, RT_MEMORY_HBM }));
   }
 }
+Status CreateFileConstantBin(const std::string &file_path, size_t weight_data_length) {
+  vector<int32_t> data(weight_data_length);
+  for (size_t i = 0; i < data.size(); i++) {
+    data[i] = i;
+  }
+  std::ofstream out1(file_path, std::ios::binary);
+  GE_ASSERT_TRUE(out1.is_open());
+  out1.write(reinterpret_cast<char *>(data.data()), sizeof(int32_t) * data.size());
+  out1.close();
+  return SUCCESS;
+}
+/*
+ *  file_constant1 -> add -> netoutput
+ *                    ^
+ *  file_constant2 ---+
+ */
+void BuildFileConstantGraph(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t &mem_offset) {
+  DEF_GRAPH(g1) {
+    const auto add_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    CHAIN(NODE("file_constant1", FILECONSTANT)->NODE("add1", add_node)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
+    CHAIN(NODE("file_constant2", FILECONSTANT)->NODE("add2", add_node)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
+  };
+  graph = ToComputeGraph(g1);
+  graph->SetSessionID(100100);
+  graph->SetGraphID(20061);
+  {
+    GeTensorDesc output_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    const auto &var1 = graph->FindNode("file_constant1");
+    ASSERT_NE(var1, nullptr);
+    var1->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    AttrUtils::SetStr(var1->GetOpDesc(), ATTR_NAME_FILE_PATH, "file_constant1.bin");
+    CreateFileConstantBin("file_constant1.bin", 512);
+
+    const auto &var2 = graph->FindNode("file_constant2");
+    ASSERT_NE(var2, nullptr);
+    var2->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    AttrUtils::SetStr(var2->GetOpDesc(), ATTR_NAME_FILE_PATH, "file_constant2.bin");
+    CreateFileConstantBin("file_constant2.bin", 512);
+  }
+
+  SetUnknownOpKernel(graph, mem_offset, true);
+  {
+    const auto &node = graph->FindNode(NODE_NAME_NET_OUTPUT);
+    EXPECT_NE(node, nullptr);
+    GeTensorDesc input_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+    mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
+  }
+
+  TBEKernelStore tbe_kernel_store;
+
+  InitConstantNode(graph, "file_constant1", 1);
+  InitConstantNode(graph, "file_constant2", 1);
+
+  const auto model_task_def = MakeShared<domi::ModelTaskDef>();
+  InitKernelTaskDef(graph, *model_task_def, "add1");
+  InitKernelTaskDef(graph, *model_task_def, "add2");
+  InitEndGraphDef(graph, *model_task_def, NODE_NAME_NET_OUTPUT);
+
+  const size_t logic_var_base = VarManager::Instance(graph->GetSessionID())->GetVarMemLogicBase();
+  std::vector<uint64_t> weights_value(64, 1024);
+  size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  ge_model->SetWeight(Buffer::CopyFrom((uint8_t *)weights_value.data(), weight_size));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, mem_offset));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 32));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_LABEL_NUM, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_BASE_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_TASK_GEN_VAR_ADDR, logic_var_base));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, logic_var_base));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 10240));
+  EXPECT_TRUE(AttrUtils::SetListInt(ge_model, ATTR_MODEL_HUGE_STREAM_LIST, {2}));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_P2P_MEMORY_SIZE, 256));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_SESSION_SCOPE_MEMORY_SIZE, 256));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 128));
+
+  // Serialization GeModel for Save offline model.
+  EXPECT_TRUE(tbe_kernel_store.Build());
+  ge_model->SetTBEKernelStore(tbe_kernel_store);
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_SESSION_ID, graph->GetSessionID()));
+}
 
 void BuildGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t mem_offset) {
   TBEKernelStore tbe_kernel_store;
@@ -1640,6 +1727,97 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
   for (const auto &id : model_ids) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   }
+}
+
+/**
+ * 用例描述：静态图历险加在场景，图中有FILECONSTANT，用户为FileConstant设置了Device地址，使用用户设置的Device地址
+ * 预置条件：
+ * 1. 构造包含FILECONSTANT算子的图，并创建对应的权重文件
+ * 2. 构造离线模型，落盘生成om 文件
+ * 测试步骤：
+ * 1. fileconstant算子的权重文件名test_weight.bin
+ * 2. 通过计算图生成ModelData
+ * 3. 通过ModelData加载执行器
+ * 4. 执行器Load，加载入参设置外置权重device地址
+ * 预期结果：
+ * 1. 如果内存大小正常，加载成功，日志校验正确。file_constant1使用了用户设置的地址
+ * 2. 如果内存大小不足，加载失败，带有ERROR日志。
+ * 3. 执行器执行输出正确，即tensordata输出为权重文件内容
+ */
+TEST_F(GeExecutorTest, FileConstant_UserSetDeviceMem) {
+  shared_ptr<OpsKernelInfoStore> fake_ops_kernel_info_store = std::make_shared<FakeOpsKernelInfoStore>();
+  // hccl op goes to AIcoreEngine in this testcase
+  OpsKernelExecutorManager::GetInstance().executors_["AIcoreEngine"] = fake_ops_kernel_info_store;
+  uint32_t mem_offset = 0;
+  ComputeGraphPtr graph;
+  GeModelPtr ge_model;
+  BuildFileConstantGraph(graph, ge_model, mem_offset);
+  EXPECT_NE(graph, nullptr);
+  EXPECT_NE(ge_model, nullptr);
+
+  ModelDumpInitCmd(ge_executor_);
+
+  DelStaticForOffline(graph, mem_offset);  // Offline model will set new session_id, static var invalid.
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, mem_offset));
+  {
+    auto var1 = ge_model->GetGraph()->FindNode("file_constant1");
+    auto var2 = ge_model->GetGraph()->FindNode("file_constant2");
+    ASSERT_NE(var1, nullptr);
+    ASSERT_NE(var2, nullptr);
+    ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
+    ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var2->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
+
+    // Test LoadModelOffline
+    {
+      ModelHelper model_helper;
+      model_helper.SetSaveMode(true);  // Save to file.
+      ModelBufferData model_buffer;
+      EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "sample_offline_model.om", model_buffer), SUCCESS);
+    }
+
+    ModelData model_data;
+    EXPECT_EQ(ge_executor_.LoadDataFromFile("sample_offline_model.om", model_data), SUCCESS);
+    model_data.om_name = "g1_om";
+    uint32_t model_id = 0U;
+    ProfileCommandInit(ge_executor_);
+    gert::RtSession session(199);
+    ge::ModelLoadArg load_arg;
+    load_arg.dev_ptr = nullptr;
+    load_arg.mem_size = 0;
+    load_arg.weight_ptr = nullptr;
+    load_arg.rt_session = &session;
+    const size_t user_mem_size = 1024;
+    int32_t user_mem[user_mem_size];
+    FileConstantMem file_constant_mem{"file_constant1.bin", (void *)user_mem, user_mem_size};
+    load_arg.file_constant_mems.emplace_back(file_constant_mem);
+
+    {
+      gert::GertRuntimeStub runtime_stub;
+      runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
+      EXPECT_EQ(ge_executor_.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
+      auto log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "FileConstant node file_constant1 found user device memory (addr");
+      EXPECT_NE(log_ret, -1);
+      log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "FileConstant node file_constant2 malloc device memory (addr");
+      EXPECT_NE(log_ret, -1);
+      ProfileCommandProf(ge_executor_, model_id);
+      ProfileCommandFini(ge_executor_, model_id);
+      EXPECT_EQ(ge_executor_.UnloadModel(model_id), SUCCESS);
+    }
+    load_arg.file_constant_mems.back().mem_size = 1U;
+    {
+      gert::GertRuntimeStub runtime_stub;
+      runtime_stub.GetSlogStub().SetLevel(DLOG_ERROR);
+      EXPECT_NE(ge_executor_.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
+      auto log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, "The device memory size set by the user via aclmdlSetExternalWeightAddress for the external weight file is insufficient. Required: 8 bytes, Provided: 1 bytes. ");
+      EXPECT_NE(log_ret, -1);
+    }
+    delete[] (char *)model_data.model_data;
+    ModelDumpFiniCmd(ge_executor_);
+  }
+  system("rm -rf file_constant1.bin");
+  system("rm -rf file_constant2.bin");
 }
 
 static void BuildSampleCondGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {

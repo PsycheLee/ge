@@ -65,7 +65,9 @@ ge::graphStatus CreateFakeOMAndFileConstantWeightFile(const std::string &om_dir,
 
 void TestFileConstantLoadStatus(const std::string &om_dir, const std::string &om_path,
                                 const ge::graphStatus load_status, bool is_weight_dir_concat_expected,
-                                bool is_from_location_attr_expected) {
+                                bool is_from_location_attr_expected,
+                                bool use_user_device_mem = false,
+                                bool size_too_small = false) {
   gert::CreateVersionInfo();
   const std::string weight_file_name = "test_weight_xxxxxx.bin";
   const size_t weight_data_length = 25U;
@@ -76,17 +78,41 @@ void TestFileConstantLoadStatus(const std::string &om_dir, const std::string &om
   ge::AttrUtils::SetStr(FileConstant->GetOpDesc(), "location", weight_file_name);
   ge::AttrUtils::SetBool(FileConstant->GetOpDesc(), "OwnerGraphIsUnknown", true);
 
+  LoadExecutorArgs args{nullptr, {}};
+  int32_t user_mem[weight_data_length];
+  if (use_user_device_mem) {
+    for (int32_t i = 0; static_cast<size_t>(i) < weight_data_length; i++) {
+      user_mem[i] = i;
+    }
+    ge::FileConstantMem file_constant_mem{weight_file_name, &user_mem, weight_data_length * sizeof(int32_t)};
+    if (size_too_small) {
+      file_constant_mem.mem_size = weight_data_length;
+    }
+    args.file_constant_mems = {file_constant_mem};
+  }
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDefForAll(AiCoreTaskDefFaker("stub_func")).AddWeight().BuildGeRootModel();
   auto model_data = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
   model_data.Get().om_path = om_path;
   ge::graphStatus error_code;
-  auto model_executor = gert::LoadExecutorFromModelData(model_data.Get(), error_code);
-  gert::DestroyVersionInfo();
-  ASSERT_NE(model_executor, nullptr);
-
   GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
+  auto model_executor = gert::LoadExecutorFromModelData(model_data.Get(), args, error_code);
+  gert::DestroyVersionInfo();
+  if (use_user_device_mem && size_too_small) {
+    std::string error_log = std::string("[Check][Param] The device memory size set by the user via "
+        "aclmdlSetExternalWeightAddress for the external weight file is insufficient. ");
+    auto log_inx2 = runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, error_log.c_str());
+    EXPECT_NE(log_inx2, -1);
+    return;
+  }
+  ASSERT_NE(model_executor, nullptr);
+  if (use_user_device_mem) {
+    std::string user_mem_log = std::string("found user device memory ");
+    auto log_inx2 = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, user_mem_log.c_str());
+    EXPECT_NE(log_inx2, -1);
+  }
   runtime_stub.GetSlogStub().SetLevel(DLOG_DEBUG);
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -500,6 +526,60 @@ TEST_F(GeLocalTest, FileConstant_LoadWeightOkOffline_SetOMPath2ModelData) {
   bool is_from_location_attr_expected = true;
   TestFileConstantLoadStatus(om_dir, om_path, load_status, is_weight_dir_concat_expected,
                              is_from_location_attr_expected);
+}
+
+/**
+ * 用例描述：用户为FileConstant设置了Device地址，使用用户设置的Device地址
+ * 预置条件：
+ * 1. GertRuntimeStub接管slog打印
+ * 2. fileconstant算子的REG_OP和IMPL_OP原型注册，并设置其3个私有属性
+ * 3. 一张带有fileconstant算子的计算图, fileconstant节点直连netoutput
+ * 4. OM的相对路径路径为"./test_om_dir/test_resnet50.om"
+ * 5. 一份预置的fileconstant权重文件./test_om_dir/weight/test_weight_xxxxxx.bin
+ * 测试步骤：
+ * 1. fileconstant算子的权重文件名test_weight.bin
+ * 2. 通过计算图生成ModelData
+ * 3. 通过ModelData加载执行器
+ * 4. 执行器Load和执行
+ * 预期结果：
+ * 1. 执行器Load成功
+ * 2. 日志打印使用了用户设置的地址
+ * 3. 执行器执行输出正确，即tensordata输出为权重文件内容
+ */
+TEST_F(GeLocalTest, FileConstant_LoadWeightOkOffline_UserDeviceMem) {
+  const std::string om_dir = "./xj_test_om_dir";
+  const std::string om_path = om_dir + "/test_resnet50.om";
+  const ge::graphStatus load_status = ge::GRAPH_SUCCESS;
+  bool is_weight_dir_concat_expected = true;
+  bool is_from_location_attr_expected = false;
+  TestFileConstantLoadStatus(om_dir, om_path, load_status, is_weight_dir_concat_expected,
+                             is_from_location_attr_expected, true, false);
+}
+
+/**
+ * 用例描述：用户为FileConstant设置了Device地址，大小不匹配，校验报错
+ * 预置条件：
+ * 1. GertRuntimeStub接管slog打印
+ * 2. fileconstant算子的REG_OP和IMPL_OP原型注册，并设置其3个私有属性
+ * 3. 一张带有fileconstant算子的计算图, fileconstant节点直连netoutput
+ * 4. OM的相对路径路径为"./test_om_dir/test_resnet50.om"
+ * 5. 一份预置的fileconstant权重文件./test_om_dir/weight/test_weight_xxxxxx.bin
+ * 测试步骤：
+ * 1. fileconstant算子的权重文件名test_weight.bin
+ * 2. 通过计算图生成ModelData
+ * 3. 通过ModelData加载执行器
+ * 4. 执行器Load和执行
+ * 预期结果：
+ * 1. 执行器Load失败
+ */
+TEST_F(GeLocalTest, FileConstant_LoadWeightOkOffline_UserDeviceMem_SizeInvalid) {
+  const std::string om_dir = "./xj_test_om_dir";
+  const std::string om_path = om_dir + "/test_resnet50.om";
+  const ge::graphStatus load_status = ge::GRAPH_FAILED;
+  bool is_weight_dir_concat_expected = true;
+  bool is_from_location_attr_expected = false;
+  TestFileConstantLoadStatus(om_dir, om_path, load_status, is_weight_dir_concat_expected,
+                             is_from_location_attr_expected, true, true);
 }
 
 /**

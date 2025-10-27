@@ -1544,6 +1544,9 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
   davinci_model->SetFileConstantWeightDir(ge_root_model->GetFileConstantWeightDir());
   const DumpProperties &dump_properties = DumpManager::GetInstance().GetDumpProperties(kOfflineSessionId);
   davinci_model->SetDumpProperties(dump_properties);
+  if (model_param.file_constant_mems != nullptr) {
+    davinci_model->SetFileConstantUserDeviceMem(*model_param.file_constant_mems);
+  }
 
   GE_CHK_STATUS_RET(davinci_model->UpdateSessionId(new_session_id), "Update SessionId failed");
   GE_CHK_STATUS_RET(davinci_model->InitSpaceRegistry(model_helper.GetGeRootModel()), "Get space registry failed!");
@@ -1561,19 +1564,13 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
   return SUCCESS;
 }
 
-///
 /// @ingroup ge
 /// @brief ACL case, Load task list with queue.
 /// @param [out] model_id: model id for manager.
 /// @param [in] model_data: Model data load from offline model file.
-/// @param [in] input_que_ids: input queue ids from user, num equals Data Op.
-/// @param [in] output_que_ids: input queue ids from user, num equals NetOutput Op.
+/// @param [in] arg: input/output queue ids from user, num equals Data Op, and file constant mems
 /// @return: 0 for success / others for fail
-///
-Status ModelManager::LoadModelWithQ(uint32_t &model_id,
-                                    const ModelData &model_data,
-                                    const std::vector<uint32_t> &input_queue_ids,
-                                    const std::vector<uint32_t> &output_queue_ids) {
+Status ModelManager::LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const ModelQueueArg &arg) {
   ModelHelper model_helper;
   const Status ret = model_helper.LoadModel(model_data);
   if (ret != SUCCESS) {
@@ -1581,16 +1578,17 @@ Status ModelManager::LoadModelWithQ(uint32_t &model_id,
     return ret;
   }
   ModelQueueParam model_queue_param{};
-  model_queue_param.input_queues = input_queue_ids;
-  model_queue_param.output_queues = output_queue_ids;
-  model_queue_param.input_queues_attrs.resize(input_queue_ids.size());
-  for (size_t index = 0U; index < input_queue_ids.size(); index++) {
-    model_queue_param.input_queues_attrs[index].queue_id = input_queue_ids[index];
+  model_queue_param.input_queues = arg.input_queue_ids;
+  model_queue_param.output_queues = arg.output_queue_ids;
+  model_queue_param.input_queues_attrs.resize(arg.input_queue_ids.size());
+  for (size_t index = 0U; index < arg.input_queue_ids.size(); index++) {
+    model_queue_param.input_queues_attrs[index].queue_id = arg.input_queue_ids[index];
   }
-  model_queue_param.output_queues_attrs.resize(output_queue_ids.size());
-  for (size_t index = 0U; index < output_queue_ids.size(); index++) {
-    model_queue_param.output_queues_attrs[index].queue_id = output_queue_ids[index];
+  model_queue_param.output_queues_attrs.resize(arg.output_queue_ids.size());
+  for (size_t index = 0U; index < arg.output_queue_ids.size(); index++) {
+    model_queue_param.output_queues_attrs[index].queue_id = arg.output_queue_ids[index];
   }
+  model_queue_param.file_constant_mems = &arg.file_constant_mems;
 
   return LoadModelWithQueueParam(model_id, model_helper.GetGeRootModel(), model_queue_param, model_data.priority);
 }
@@ -1668,6 +1666,9 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
   davinci_model->SetInputFusionOffsets(model_queue_param.input_fusion_offsets);
   SetDumpProperties(davinci_model);
   davinci_model->SetModelQueueParam(model_queue_param);
+  if (model_queue_param.file_constant_mems != nullptr) {
+    davinci_model->SetFileConstantUserDeviceMem(*model_queue_param.file_constant_mems);
+  }
 
   GE_CHK_STATUS_RET(davinci_model->InitSpaceRegistry(root_model), "Get space registry failed!");
   ret = davinci_model->Init();

@@ -95,7 +95,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_NoInferShape_WhenEnable) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -173,7 +174,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_Failed_WhenDisableZeroCopy) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -233,7 +235,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_InferShape_WhenDefault) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -301,7 +304,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_UpdateOutputShape_WhenType3Node) {
                            .BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EType3Graph");
@@ -365,7 +369,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_InferShape_WhenNodeHasMultipleOutp
                            .AddTaskDef("MinimumGrad", AiCoreTaskDefFaker("MinimumGradStubBin").WithHandle())
                            .BuildGeRootModel();
   LoweringOption option{.trust_shape_on_out_tensor = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EMinimumGradAndAddGraph");
@@ -432,7 +437,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_NoInferShapeAndAllocModelOut_WhenE
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = true,.always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -521,7 +527,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensorAndAlwaysZeroCopy_CheckOutTensorSiz
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = true,.always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
@@ -582,7 +589,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensorAndAlwaysZeroCopy_UpdateOutputShape
                            .AddTaskDef("NonZero", AiCoreTaskDefFaker("NonZeroStubBin").WithHandle())
                            .BuildGeRootModel();
   LoweringOption option{.trust_shape_on_out_tensor = true, .always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "E2EType3Graph");
@@ -676,7 +684,8 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_NoInferShapeButHasFindInferShape_W
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
   LoweringOption option{.trust_shape_on_out_tensor = true,.always_zero_copy = true};
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 

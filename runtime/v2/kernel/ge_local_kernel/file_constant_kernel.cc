@@ -145,6 +145,16 @@ ge::graphStatus CreateFileConstantOutput(const ge::FastNode *node, KernelContext
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus CreateFileConstantUserMemOutput(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto tensor_data_chain = context->GetOutput(0U);
+  GE_ASSERT_NOTNULL(tensor_data_chain);
+  auto td = new (std::nothrow) GertTensorData();
+  GE_ASSERT_NOTNULL(td);
+  tensor_data_chain->SetWithDefaultDeleter(td);
+  return ge::GRAPH_SUCCESS;
+}
+
 // 外置权重文件路径优先级
 // 1. 私有属性location(走这个分支的话，3个私有属性缺一不可)  场景:onnx传递下来的 || 开启权重外置
 // 2. ir属性file_path  用户构图时设置
@@ -200,9 +210,31 @@ ge::graphStatus FileConstantKernel(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+// user set FileConstant device memory via aclmdlSetExternalWeightAddress
+ge::graphStatus FileConstantUserMemKernel(KernelContext *context) {
+  const auto user_mem =
+      context->GetInputValue<void *>(static_cast<size_t>(FileConstantUserMemKernelInput::kUserMem));
+  GE_ASSERT_NOTNULL(user_mem);
+  const auto mem_size =
+      context->GetInputValue<size_t>(static_cast<size_t>(FileConstantUserMemKernelInput::kUserMemSize));
+
+  auto tensor_data = context->GetOutputPointer<GertTensorData>(0U);
+  GE_ASSERT_NOTNULL(tensor_data);
+  tensor_data->SetPlacement(TensorPlacement::kOnDeviceHbm);
+  tensor_data->MutableTensorData().SetAddr(user_mem, nullptr);
+  tensor_data->MutableTensorData().SetSize(mem_size);
+  KERNEL_TRACE("use user addr: %p, size: %zu", user_mem, mem_size);
+  return ge::GRAPH_SUCCESS;
+}
+
 REGISTER_KERNEL(FileConstantKernel)
     .RunFunc(FileConstantKernel)
     .OutputsCreator(CreateFileConstantOutput)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
+
+REGISTER_KERNEL(FileConstantUserMemKernel)
+    .RunFunc(FileConstantUserMemKernel)
+    .OutputsCreator(CreateFileConstantUserMemOutput)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
 }  // namespace kernel
 }  // namespace gert

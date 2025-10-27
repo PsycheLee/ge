@@ -259,9 +259,7 @@ class CompliantNodeBuilder {
   void RegisterOutputs(AnyTypeOperator &op) const;
   Status UpdateOutputDescs(AnyTypeOperator &op) const;
   Status RegisterAttrs(AnyTypeOperator &op) const;
-  Status RegisterSubgraphs(AnyTypeOperator &op) const;
 
- private:
   ge::Graph *owner_graph_{nullptr};
 
   // IR定义相关成员

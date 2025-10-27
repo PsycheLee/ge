@@ -82,6 +82,7 @@ struct TypeInfo {
 
   // `AnyValue::ValueType` 的字符串形式，看`ge_attr_value.cc`中的`kAttrTypesMap`
   const char *av_type;
+  const char *ir_type;
   const char *c_api_type;
   const char *cpp_api_type;
 };

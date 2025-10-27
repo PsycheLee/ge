@@ -185,6 +185,20 @@ ge::Status MallocFixedFeatureMemOnInitRootIfNeed(LoweringGlobalData &global_data
   return ge::SUCCESS;
 }
 
+bg::ValueHolderPtr FileConstantMemToContinuousVecHolder(LoweringGlobalData &global_data) {
+  std::vector<gert::kernel::FileConstantNameAndMem> name_and_mems;
+  for (const auto &item : global_data.GetAllFileConstantMems()) {
+    gert::kernel::FileConstantNameAndMem name_and_mem{};
+    const auto ret = strcpy_s(name_and_mem.name, sizeof(name_and_mem.name), item.first.c_str());
+    GE_ASSERT_TRUE(ret == EOK, "strcpy_s failed, copy length: %zu, ret: %d", item.first.length(), ret);
+    name_and_mem.mem = item.second.device_mem;
+    name_and_mem.size = item.second.mem_size;
+    name_and_mems.emplace_back(std::move(name_and_mem));
+  }
+  GELOGI("FileConstant memory vector size: %zu", name_and_mems.size());
+  return bg::CreateContVecHolder(name_and_mems);
+}
+
 std::vector<bg::ValueHolderPtr> CreateDavinciModelOnInitRoot(const ge::ComputeGraphPtr &graph, ge::GeModel *ge_model,
                                                              LoweringGlobalData &global_data) {
   // construct DavinciModel Init weight info
@@ -217,7 +231,7 @@ std::vector<bg::ValueHolderPtr> CreateDavinciModelOnInitRoot(const ge::ComputeGr
   const auto frozen_holder = bg::ValueHolder::CreateConst(frozen_input.c_str(), frozen_input.size() + 1UL, true);
   std::vector<bg::ValueHolderPtr> fixed_holder;
   GE_ASSERT_SUCCESS(MallocFixedFeatureMemOnInitRootIfNeed(global_data, fixed_holder));
-
+  const auto file_constant_mem_holder = FileConstantMemToContinuousVecHolder(global_data);
   if (is_addr_fixed_opt.empty()) {
     return bg::ValueHolder::CreateDataOutput(
         "DavinciModelCreate",
@@ -227,7 +241,7 @@ std::vector<bg::ValueHolderPtr> CreateDavinciModelOnInitRoot(const ge::ComputeGr
          bg::HolderOnInit(bg::ReusableStreamAllocator(global_data)), fixed_holder[kHbmFixedAddrIndex],
          fixed_holder[kHbmFixedSizeIndex], bg::HolderOnInit(fixed_holder[kHbmFixedTensorDataIndex]),
          fixed_holder[kP2pFixedAddrIndex], fixed_holder[kP2pFixedSizeIndex],
-         bg::HolderOnInit(fixed_holder[kP2pFixedTensorDataIndex]), frozen_holder},
+         bg::HolderOnInit(fixed_holder[kP2pFixedTensorDataIndex]), frozen_holder, file_constant_mem_holder},
         1U);
   }
 

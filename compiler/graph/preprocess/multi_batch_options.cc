@@ -28,7 +28,6 @@ namespace ge {
 namespace multibatch {
 namespace {
 constexpr int32_t kDecimal = 10;
-constexpr uint8_t kMaxShapesCount = 100;
 constexpr uint8_t kMinShapesCount = 2;
 const int32_t kDynmaicDims = -1;
 const int32_t kDynamicImgSizeDynamciDimsNum = 2;
@@ -590,16 +589,6 @@ Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
            shapes.size(), kMinShapesCount);
     return PARAM_INVALID;
   }
-  if (shapes.size() > kMaxShapesCount) {
-    REPORT_PREDEFINED_ERR_MSG(
-        "E10036", std::vector<const char *>({"shapesize", "maxshapesize"}),
-        std::vector<const char *>({std::to_string(shapes.size()).c_str(), std::to_string(kMaxShapesCount).c_str()}));
-    GELOGE(PARAM_INVALID,
-           "[Check][Param] Input parameter[--dynamic_batch_size, --dynamic_image_size or --dynamic_dims]'s "
-           "value size [%zu] should not more than [%d].",
-           shapes.size(), kMaxShapesCount);
-    return PARAM_INVALID;
-  }
   std::set<std::vector<int64_t>> shapes_set;
   size_t shape_size = shapes.at(0).size();
   for (auto &shape : shapes) {
@@ -862,7 +851,6 @@ Status ParseMaxShapeRange(const std::vector<std::pair<std::string, std::vector<i
   }
   return SUCCESS;
 }
-
 Status ParseDynamicDims(const std::string &dynamic_dims, DimsVector &dynamic_dims_vec,
                         std::vector<std::vector<int64_t>> &dynamic_dims_digit_vec,
                         const std::vector<std::pair<std::string, std::vector<int64_t>>> &user_shape_map) {
@@ -878,8 +866,6 @@ Status ParseDynamicDims(const std::string &dynamic_dims, DimsVector &dynamic_dim
   }
   // Different parameter sets are split by ';'
   std::vector<std::string> split_set = ge::StringUtils::Split(dynamic_dims, ';');
-  GE_CHK_BOOL_RET_STATUS(split_set.size() <= kMaxShapesCount, FAILED,
-                         "dynamic_dims's num of parameter must be less than: %d", kMaxShapesCount);
   for (auto split_dim : split_set) {
     std::vector<std::string> one_dim_set = ge::StringUtils::Split(split_dim, ',');
     GE_CHK_BOOL_RET_STATUS(

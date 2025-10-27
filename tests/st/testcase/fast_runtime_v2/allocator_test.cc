@@ -425,7 +425,8 @@ TEST_F(Runtime2AllocatorSystemTest, ExternalAllocator_AllwaysExternalAllocator) 
 
   LoweringOption option;
   option.always_external_allocator = true;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
   ge::DumpGraph(exe_graph.get(), "AlwaysExternalAllocatorGraph");

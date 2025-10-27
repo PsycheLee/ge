@@ -18,7 +18,7 @@
 #include "llm_datadist/llm_engine_types.h"
 #include "common/llm_inner_types.h"
 #include "llm_datadist/llm_datadist.h"
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 
 namespace llm {
 const std::string PNE_ID_NPU = "NPU";

@@ -147,8 +147,6 @@ class FlowGraphManager {
  public:
   explicit FlowGraphManager(const uint64_t cluster_id) : cluster_id_(cluster_id) {}
 
-  ge::Status ConstructFlowGraph(const std::vector<FlowDataInfo> &flow_data_infos,
-                                const std::vector<FlowNodeInfo> &flow_node_infos);
   ge::Status BuildFlowGraph(const std::map<ge::AscendString, ge::AscendString> &options, GeApi *ge_api = nullptr);
 
   ge::Status ConstructFlowGraph(const FlowNodeDef &flow_node_def,

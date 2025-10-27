@@ -795,7 +795,29 @@ class DavinciModel {
   void SetFileConstantWeightDir(const std::string &file_constant_weight_dir) {
     file_constant_weight_dir_ = file_constant_weight_dir;
   }
-
+  void SetFileConstantUserDeviceMem(const std::vector<FileConstantMem> &file_constant_mems) {
+    for (const auto &file_constant_mem : file_constant_mems) {
+      file_constant_user_device_mems_[file_constant_mem.file_name] = file_constant_mem;
+    }
+  }
+  void SetFileConstantDeviceMem(const std::string &file_name, const void *device_mem, size_t mem_size) {
+      file_constant_user_device_mems_[file_name] = {file_name, device_mem, mem_size};
+  }
+  const FileConstantMem *GetFileConstantUserDeviceMem(const std::string &file_name) const {
+    const auto iter = file_constant_user_device_mems_.find(file_name);
+    if (iter != file_constant_user_device_mems_.end()) {
+      return &iter->second;
+    }
+    return nullptr;
+  }
+  bool IsUserDeviceMemForFileConstant(uintptr_t address) const {
+    for (const auto &file_constant_mem : file_constant_user_device_mems_) {
+      if (reinterpret_cast<uintptr_t>(file_constant_mem.second.device_mem) == address) {
+        return true;
+      }
+    }
+    return false;
+  }
   string GetOmName() { return om_name_; }
   string GetDumpModelName() { return dump_model_name_; }
   uint32_t GetDumpModelId() const;
@@ -1110,6 +1132,15 @@ class DavinciModel {
   Status PreProcessFileConstants(const ComputeGraphPtr &compute_graph);
 
   /// @ingroup ge
+  /// @brief First, retrieve the external weight file name from the FileConstant node.
+  /// Then, use this file name to check if the user has set a corresponding device address.
+  /// @param [in] op_desc: current op.
+  /// @param [in] weights_size: file constant value size.
+  /// @param [out] user_mem: user set device address, nullptr if not found.
+  /// @return Status
+  Status GetUserDeviceMemForFileConstant(const OpDescPtr &op_desc, size_t weights_size, void *&user_mem) const;
+
+  /// @ingroup ge
   /// @brief Travel all nodes and do some init.
   /// @param [in] compute_graph: ComputeGraph to load.
   /// @return Status
@@ -1414,6 +1445,9 @@ class DavinciModel {
   std::string dump_model_name_;
   // used for file constant path
   std::string file_constant_weight_dir_;
+
+  // user set FileConstant device memory, key is file name
+  std::map<std::string, FileConstantMem> file_constant_user_device_mems_;
 
   uint32_t version_{0U};
   GeModelPtr ge_model_;  // release after DavinciModel::Init

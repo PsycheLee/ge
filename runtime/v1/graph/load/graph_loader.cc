@@ -105,13 +105,11 @@ Status GraphLoader::LoadModelFromData(const ModelData &model_data, const ModelPa
 /// @param [in] output_queue_ids: input queue ids create from user.
 /// @return: 0 for success / others for fail
 ///
-Status GraphLoader::LoadModelWithQ(uint32_t &model_id, const ModelData &model_data,
-                                   const std::vector<uint32_t> &input_queue_ids,
-                                   const std::vector<uint32_t> &output_queue_ids) {
+Status GraphLoader::LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const ModelQueueArg &arg) {
   GELOGI("Load model with queue begin, model_id:%u.", model_id);
 
   // For ACL, Open Device from App.
-  const auto ret = ModelManager::GetInstance().LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
+  const auto ret = ModelManager::GetInstance().LoadModelWithQ(model_id, model_data, arg);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Model] with queue failed, model_id:%u.", model_id);
     return ret;

@@ -91,12 +91,9 @@ class ModelManager {
   /// @brief ACL case, Load task list with queue.
   /// @param [out] model_id: model id for manager.
   /// @param [in] model_data: Model data load from offline model file.
-  /// @param [in] input_que_ids: input queue ids from user, num equals Data Op.
-  /// @param [in] output_que_ids: input queue ids from user, num equals NetOutput Op.
+  /// @param [in] arg: input/output queue ids from user, num equals Data Op, and file constant mems
   /// @return: 0 for success / others for fail
-  Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data,
-                        const std::vector<uint32_t> &input_queue_ids,
-                        const std::vector<uint32_t> &output_queue_ids);
+  Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const ModelQueueArg &arg);
 
   /// @ingroup ge
   /// @brief ACL case, Load task list with queue.

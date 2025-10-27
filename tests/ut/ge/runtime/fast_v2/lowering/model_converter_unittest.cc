@@ -161,8 +161,9 @@ TEST_F(ModelConverterUT, ConvertWithRollBackSingleStreamForStreamNotEnough) {
   StreamAllocator stream_allocator;
   EventAllocator event_allocator;
   NotifyAllocator notify_allocator;
-  auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model, lowering_opt, &stream_allocator,
-                                                                &event_allocator, &notify_allocator);
+  ModelConverter::Args args{lowering_opt, &stream_allocator,
+                            &event_allocator, &notify_allocator, nullptr};
+  auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model, args);
 
   auto buffer_data = ReadBufferFromAttr(exe_graph.get(), kModelDesc);
   EXPECT_NE(buffer_data, nullptr);
@@ -200,8 +201,9 @@ TEST_F(ModelConverterUT, ConvertWithRollBackSingleStreamForRtsInterfaceReturnFai
   StreamAllocator stream_allocator;
   EventAllocator event_allocator;
   NotifyAllocator notify_allocator;
-  auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model, lowering_opt, &stream_allocator,
-                                                                &event_allocator, &notify_allocator);
+  ModelConverter::Args args{lowering_opt, &stream_allocator,
+                            &event_allocator, &notify_allocator, nullptr};
+  auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model, args);
 
   auto buffer_data = ReadBufferFromAttr(exe_graph.get(), kModelDesc);
   EXPECT_NE(buffer_data, nullptr);
@@ -236,8 +238,9 @@ TEST_F(ModelConverterUT, ConvertWithRollBackSingleStreamWithStaticSubModelForStr
   StreamAllocator stream_allocator;
   EventAllocator event_allocator;
   NotifyAllocator notify_allocator;
-  auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model, lowering_opt, &stream_allocator,
-                                                                &event_allocator, &notify_allocator);
+  ModelConverter::Args args{lowering_opt, &stream_allocator,
+                            &event_allocator, &notify_allocator, nullptr};
+  auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model, args);
 
   auto buffer_data = ReadBufferFromAttr(exe_graph.get(), kModelDesc);
   EXPECT_NE(buffer_data, nullptr);

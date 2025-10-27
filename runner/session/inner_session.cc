@@ -224,6 +224,7 @@ Status InnerSession::Initialize() {
     dflow_session_impl_ = MakeShared<DFlowSessionImpl>(session_id_, options_);
     GE_CHECK_NOTNULL(dflow_session_impl_, ", make DFlowSessionImpl failed");
     GE_ASSERT_SUCCESS(dflow_session_impl_->Initialize(&graph_manager_));
+    GELOGI("Session[%lu] will be implemented using dflow session", session_id_);
   }
   is_initialized_ = true;
   return SUCCESS;
@@ -420,6 +421,8 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
 
 Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
                                       const std::map<std::string, std::string> &options) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
@@ -552,7 +555,8 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
-
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   if (res != SUCCESS) {
@@ -578,6 +582,8 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   UpdateThreadContext(graph_id);
   std::vector<GeTensor> ge_inputs;
@@ -634,6 +640,8 @@ Status InnerSession::RemoveGraph(uint32_t graph_id) {
 Status InnerSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
@@ -652,6 +660,8 @@ Status InnerSession::RegisterCallBackFunc(
 Status InnerSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
@@ -727,6 +737,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
 Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs,
                                    RunAsyncCallback callback) {
   GELOGI("[InnerSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
   Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
   if (ret != SUCCESS) {
@@ -742,6 +754,8 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
 Status InnerSession::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs,
                                    RunAsyncCallback callback) {
   GELOGI("[InnerSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
   const auto &input_list = inputs.GetTensorList();
   Status ret = graph_manager_.RunGraphAsync(graph_id, input_list, session_id_, callback);
@@ -899,9 +913,14 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
 
 
 Status InnerSession::CompileGraph(uint32_t graph_id) {
-  UpdateThreadContext(graph_id);
-  const auto ret = graph_manager_.CompileGraph(graph_id, session_id_);
-  GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
+  if (dflow_session_impl_ != nullptr) {
+    GE_CHK_STATUS_RET(dflow_session_impl_->CompileGraph(graph_id, {}), "Dflow compile graph failed, graph_id=%u.",
+                      graph_id);
+  } else {
+    UpdateThreadContext(graph_id);
+    const auto ret = graph_manager_.CompileGraph(graph_id, session_id_);
+    GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
+  }
   GELOGI("[InnerSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
   return SUCCESS;
 }
@@ -912,6 +931,8 @@ Status InnerSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
 }
 
 Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.SetConstMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -922,6 +943,8 @@ Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *cons
 }
 
 Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.UpdateFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -933,6 +956,8 @@ Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void 
 
 Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryType type, const void *const memory,
                                                     size_t size) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.SetFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, type:%d, memory:%p, size:%zu.",
@@ -941,6 +966,8 @@ Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryTyp
 }
 
 Status InnerSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.UpdateRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -969,6 +996,8 @@ Status InnerSession::UnregisterExternalAllocator(const void * const stream) cons
 }
 
 Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const {
+  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
   const auto &ordered_graph_ids = graph_manager_.GetOrderedGraphIds();
   GE_ASSERT_TRUE(!(ordered_graph_ids.empty()), "[PaRemapped][Graph]there is no graph, InnerSession:%ld", session_id_);
   Status ret;

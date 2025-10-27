@@ -226,6 +226,20 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
   GE_CHECK_NOTNULL(reusable_stream_allocator);
   davinci_model_ptr->SetReusableStreamAllocator(reusable_stream_allocator);
 
+  const auto &file_constant_names_and_mems =
+      context->GetInputPointer<ContinuousVector>(static_cast<size_t>(DavinciModelCreateInput::kFileConstantUserMem));
+  GE_CHECK_NOTNULL(file_constant_names_and_mems);
+  GE_CHECK_NOTNULL(file_constant_names_and_mems->GetData());
+  const FileConstantNameAndMem *const file_constant_names_and_mems_ptr =
+      reinterpret_cast<const FileConstantNameAndMem *>(file_constant_names_and_mems->GetData());
+  for (size_t i = 0U; i < file_constant_names_and_mems->GetSize(); ++i) {
+    const FileConstantNameAndMem *const item = &file_constant_names_and_mems_ptr[i];
+    GE_ASSERT_NOTNULL(item);
+    davinci_model_ptr->SetFileConstantDeviceMem(std::string(item->name), item->mem, item->size);
+    KERNEL_TRACE("FileConstant use user device memory. file name: %s, addr: %p, size: %zu",
+                 item->name, item->mem, item->size);
+  }
+
   auto ret = davinci_model_ptr->InitVariableMem();
   if (ret != ge::SUCCESS) {
     GELOGE(ge::GRAPH_FAILED, "davinci model init variable memory failed");

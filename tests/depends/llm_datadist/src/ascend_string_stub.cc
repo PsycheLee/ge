@@ -7,9 +7,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "ascend_string.h"
+#include "graph/ascend_string.h"
 #include "memory"
-namespace FlowFunc {
+#include <cstring>
+#include <functional>
+
+namespace ge {
 using char_t = char;
 AscendString::AscendString(const char_t *const name) {
   if (name != nullptr) {
@@ -60,6 +63,18 @@ bool AscendString::operator>(const AscendString &d) const {
     return true;
   } else {
     return (*name_) > (*(d.name_));
+  }
+}
+
+bool AscendString::operator==(const char_t *const d) const {
+  if ((name_ == nullptr) && (d == nullptr)) {
+    return true;
+  } else if (name_ == nullptr) {
+    return false;
+  } else if (d == nullptr) {
+    return false;
+  } else {
+    return (strcmp((*(name_)).c_str(), d) == 0);
   }
 }
 

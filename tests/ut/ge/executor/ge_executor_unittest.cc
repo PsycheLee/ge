@@ -247,6 +247,9 @@ TEST_F(UtestGeExecutor, load_model_with_Q) {
   model_queue_param.output_queues_attrs = out_queue_attrs;
 
   ge_executor.is_inited_ = false;
+  ModelQueueArg args{input_queue_ids, output_queue_ids, {}};
+  retStatus = ge_executor.LoadModelWithQ(model_id, model_data, args);
+  EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_NOT_INIT);
   retStatus = ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
   EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_NOT_INIT);
   retStatus = ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param);
@@ -254,6 +257,9 @@ TEST_F(UtestGeExecutor, load_model_with_Q) {
 
   ge_executor.is_inited_ = true;
   retStatus = ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
+  EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+
+  retStatus = ge_executor.LoadModelWithQ(model_id, model_data, args);
   EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
   retStatus = ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param);
   EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);

@@ -33,6 +33,11 @@ class VISIBILITY_EXPORT AllocatorFactory {
   AllocatorFactory() = default;
 };
 
+struct LoadExecutorArgs {
+  RtSession *const rt_session;
+  std::vector<ge::FileConstantMem> file_constant_mems;
+};
+
 VISIBILITY_EXPORT
 std::unique_ptr<ModelV2Executor> LoadExecutorFromFile(const ge::char_t *model_path, ge::graphStatus &error_code);
 
@@ -53,6 +58,10 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelDataWithRtSession(const ge
                                                                         RtSession *const rt_session,
                                                                         ge::graphStatus &error_code);
 
+VISIBILITY_EXPORT
+std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,
+                                                           const LoadExecutorArgs &args,
+                                                           ge::graphStatus &error_code);
 VISIBILITY_EXPORT
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,
                                                            const ExecutorOption &executor_option,

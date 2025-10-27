@@ -72,7 +72,7 @@ class DavinciModelUt : public testing::Test {
     context_holder_with_davinci_model_ = BuildContextForCreateDavinciModel(space_registry_array);
     auto ret = registry.FindKernelFuncs("DavinciModelCreate")->run_func(context_holder_with_davinci_model_);
     EXPECT_EQ(ret, ge::SUCCESS);
-    davinci_model_ = context_holder_with_davinci_model_.value_holder[15].GetPointer<ge::DavinciModel>();
+    davinci_model_ = context_holder_with_davinci_model_.value_holder[static_cast<size_t>(kernel::DavinciModelCreateInput::kDavinciModelCreateInputEnd)].GetPointer<ge::DavinciModel>();
     EXPECT_NE(davinci_model_, nullptr);
     auto ret2 = registry.FindKernelFuncs("DavinciModelCreate")->trace_printer(context_holder_with_davinci_model_);
     EXPECT_FALSE(ret2.empty());
@@ -93,6 +93,34 @@ class DavinciModelUt : public testing::Test {
     auto list = davinci_model_->GetStreamList();
     const_cast<std::vector<rtStream_t> &>(list).clear();
   }
+  void FillFileConstantVec(KernelRunContextHolder &context) {
+    std::vector<kernel::FileConstantNameAndMem> file_constant_weight_mems;
+    {
+      kernel::FileConstantNameAndMem file1{};
+      auto ret = strcpy_s(file1.name, sizeof(file1.name), "file1");
+      (void)ret;
+      file1.mem = &file_constant_mem;
+      file1.size = 100;
+      file_constant_weight_mems.emplace_back(file1);
+    }
+    {
+      kernel::FileConstantNameAndMem file1{};
+      auto ret = strcpy_s(file1.name, sizeof(file1.name), "file2");
+      (void)ret;
+      file1.mem = &file_constant_mem;
+      file1.size = 100;
+      file_constant_weight_mems.emplace_back(file1);
+    }
+    size_t total_size = 0U;
+    size_t vec_size = file_constant_weight_mems.size();
+    file_constant_mem_data_ = ContinuousVector::Create<kernel::FileConstantNameAndMem>(vec_size, total_size);
+    auto vec = reinterpret_cast<ContinuousVector *>(file_constant_mem_data_.get());
+    vec->SetSize(vec_size);
+    for (size_t i = 0U; i < vec_size; ++i) {
+      *(reinterpret_cast<kernel::FileConstantNameAndMem *>(vec->MutableData()) + i) = file_constant_weight_mems[i];
+    }
+    context.value_holder[15].Set((void *)file_constant_mem_data_.get(), nullptr);
+  }
   KernelRunContextHolder BuildContextForCreateDavinciModel(
       const shared_ptr<OpImplSpaceRegistryV2Array> &space_registry_array) {
     (void)bg::ValueHolder::PushGraphFrame();
@@ -110,7 +138,8 @@ class DavinciModelUt : public testing::Test {
     weight_data_ = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[weight_size]);
     weight_info_ = {weight_data_.get(), weight_size, kTensorPlacementEnd, -1};
 
-    KernelRunContextHolder context = BuildKernelRunContext(15, 1);
+    KernelRunContextHolder context = BuildKernelRunContext(
+        static_cast<size_t>(kernel::DavinciModelCreateInput::kDavinciModelCreateInputEnd), 1);
     context.value_holder[0].Set(ge_model, nullptr);
     context.value_holder[1].Set((void *)session_id_, nullptr);
     context.value_holder[2].Set(&weight_info_, nullptr);
@@ -131,6 +160,7 @@ class DavinciModelUt : public testing::Test {
     context.value_holder[13].Set((void *)1, nullptr);
     auto frozen_inputs_data = static_cast<void *>(const_cast<char *>(kInputFrozenIndex));
     context.value_holder[14].Set(frozen_inputs_data, nullptr);
+    FillFileConstantVec(context);
     (void)bg::ValueHolder::PopGraphFrame();
     return context;
   }
@@ -288,6 +318,8 @@ class DavinciModelUt : public testing::Test {
   uint64_t session_id_ = 1U;
   std::unique_ptr<uint8_t[]> weight_data_;
   GertTensorData weight_info_;
+  uint32_t file_constant_mem[256];
+  std::unique_ptr<uint8_t[]> file_constant_mem_data_;
 };
 
 TEST_F(DavinciModelUt, UpdateWorkspacesSuccess) {
