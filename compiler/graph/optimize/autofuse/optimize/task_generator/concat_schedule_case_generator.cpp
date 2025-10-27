@@ -450,8 +450,10 @@ ge::Status ConcatFusionCaseGenerator::ReplaceAxis(ascir::ImplGraph &owner_graph,
                                                   const ge::Axis &to_axis) {
   owner_graph.TryApplyAxisReplace(node, from_axis, to_axis);
   if (node->GetType() == ge::ascir_op::Store::Type) {
-    // Store不需要更新输出stride
     node->outputs[0].attr.repeats[axis_index] = to_axis.size;
+    if (ge::SymbolicUtils::StaticCheckEq(to_axis.size, ge::ops::One) == ge::TriBool::kTrue) {
+      node->outputs[0].attr.strides[axis_index] = ge::ops::Zero;
+    }
   } else {
     for (uint32_t i = 0U; i < node->outputs().size(); ++i) {
       GE_ASSERT_SUCCESS(UpdateRepeatAndStrides(axis_index, to_axis.size, node->outputs[i].attr),
