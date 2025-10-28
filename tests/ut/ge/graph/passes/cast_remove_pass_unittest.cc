@@ -234,7 +234,7 @@ TEST_F(UtestGraphPassesCastRemovePass, NodeWithMultiOutDataAnchorsButOneOutDataN
   builder.AddDataEdge(data1, 0, add1, 0);
   builder.AddDataEdge(const1, 0, add1, 1);
   builder.AddDataEdge(add1, 0, layernorm1, 0);
-  builder.AddDataEdge(layernorm1, 0, transdata1, 0);
+  builder.AddDataEdge(layernorm1, 1, transdata1, 0);
   builder.AddDataEdge(transdata1, 0, cast1, 0);
   builder.AddDataEdge(cast1, 0, transposed1, 0);
   builder.AddDataEdge(transposed1, 0, conv2d, 0);
