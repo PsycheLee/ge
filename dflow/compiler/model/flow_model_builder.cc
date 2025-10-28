@@ -105,16 +105,12 @@ Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraph
   return SUCCESS;
 }
 
-Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
-                                    const std::vector<GeTensor> &input_tensors,
-                                    FlowModelPtr &flow_model) {
-  ComputeGraphPtr root_graph = nullptr;
-  GE_CHECK_NOTNULL(graph_node->GetGraph());
-  root_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+Status FlowModelBuilder::BuildModel(Graph &graph, const std::vector<GeTensor> &input_tensors,
+                                    const std::map<std::string, std::string> &options, FlowModelPtr &flow_model) {
+  ComputeGraphPtr root_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(root_graph);
   GE_DUMP(root_graph, "FlowGraphPreRunBegin");
-  GELOGI("Build model start, graph id = %d, graph_name = %s", graph_node->GetGraphId(), root_graph->GetName().c_str());
-  graph_node->SetComputeGraph(root_graph);
+  GELOGI("Build model start, graph id = %d, graph_name = %s", root_graph->GetGraphID(), root_graph->GetName().c_str());
 
   FlowModelCache flow_model_cache;
   GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph), "Failed to init flow model cache");
@@ -122,15 +118,11 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
                     "Failed to load flow model from cache.");
   if (flow_model != nullptr) {
     GEEVENT("Load flow model from cache success.");
-    graph_node->SetFlowModel(flow_model);
     const auto compute_graph_cached = flow_model->GetRootGraph();
-    GE_CHK_STATUS_RET(CheckCacheGraphIoNodesWithGraphAdded(compute_graph_cached, graph_node->GetComputeGraph()),
+    GE_CHK_STATUS_RET(CheckCacheGraphIoNodesWithGraphAdded(compute_graph_cached, root_graph),
                      "Input nodes or outputs nodes in cached graph is not same as graph added.");
     GE_CHECK_NOTNULL(compute_graph_cached);
-    auto graph_cached = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph_cached);
-    GE_CHECK_NOTNULL(graph_cached);
-    graph_node->SetComputeGraph(compute_graph_cached);
-    graph_node->SetGraph(graph_cached);
+    graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph_cached);
     return SUCCESS;
   }
 
@@ -139,15 +131,12 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
   flow_model->SetModelName(root_graph->GetName());
   CacheParam cache_param = {flow_model_cache.EnableCache(), flow_model_cache.ManualCheck(),
                             flow_model_cache.DebugMode()};
-  const Status ret = BuildModel(root_graph, input_tensors, graph_node->GetOptions(), flow_model, cache_param);
+  const Status ret = BuildModel(root_graph, input_tensors, options, flow_model, cache_param);
   GE_CHK_STATUS_RET(ret, "Build model failed.");
   flow_model->SetRootGraph(root_graph);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
   GE_CHK_STATUS_RET(flow_model_cache.TryCacheFlowModel(flow_model), "Failed to cache flow model.");
-  graph_node->SetFlowModel(flow_model);
   GELOGI("Build model successfully, graph id = %d, graph_name = %s",
-         graph_node->GetGraphId(),
+         root_graph->GetGraphID(),
          root_graph->GetName().c_str());
   GE_DUMP(root_graph, "AfterBuildFlowModel");
   return SUCCESS;

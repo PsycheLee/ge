@@ -71,12 +71,6 @@ class DflowGraphManager {
   /// @return Status result of function
   Status CompileGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs, bool is_compatibility_mode = false);
 
-  /// @brief compile specific graph
-  /// @param [in] graph_id graph id
-  /// @param [in] inputs inputs for graph
-  /// @return Status result of function
-  Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs);
-
   /// @brief get all options define for specific graph id
   /// @param [in] graph_id graph id
   /// @return all options pointer
