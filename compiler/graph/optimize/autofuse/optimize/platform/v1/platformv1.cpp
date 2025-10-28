@@ -36,11 +36,13 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgTranspose;
-  ret->gather_spec = {false, false};
+  ret->gather_spec = {false, false, false};
   ret->lowering_split = false;
   ret->max_load_num = kMaxLoadNum;
-  GELOGD("platform_v1, enable_non_tail_gather = %d, , enable_reduce_gather_fusion = %d, max load_num = %u",
-         ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion, ret->max_load_num);
+  GELOGD("platform_v1, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
+         "enable_reduce_concat_fusion = %d, max load_num = %u",
+         ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
+         ret->gather_spec.enable_reduce_concat_fusion, ret->max_load_num);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_NORMAL);
   return ret;
 }

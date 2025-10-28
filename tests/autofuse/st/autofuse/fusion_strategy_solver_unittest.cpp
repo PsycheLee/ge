@@ -1816,6 +1816,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat) {
  *     / | \
  *    A  B  C
  *    |  |  |
+ *    |  M  |
+ *    |  |  |
  *    D  E  F
  *   /\  |  /
  *  H  concat
@@ -1840,6 +1842,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_backward) {
       .OutNames({"y"}).Build("A");
   auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("B");
+  auto m = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+    .OutNames({"y"}).Build("Gather");
   auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("C");
   auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
@@ -1859,7 +1863,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_backward) {
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(h));
       CHAIN(NODE(d)->EDGE(0, 0)->NODE(concat));
-      CHAIN(NODE(data)->EDGE(1, 0)->NODE(b)->EDGE(0, 0)->NODE(e)->EDGE(0, 1)->NODE(concat));
+      CHAIN(NODE(data)->EDGE(1, 0)->NODE(b)->NODE(m)->NODE(e)->EDGE(0, 1)->NODE(concat));
       CHAIN(NODE(data)->EDGE(2, 0)->NODE(c)->EDGE(0, 0)->NODE(f)->EDGE(0, 2)->NODE(concat));
       CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
@@ -1881,7 +1885,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_backward) {
   // 预期A，B，D，E，Concat融合在一起
   std::map<size_t, std::set<std::string>> expect_nodes;
   expect_nodes[0].insert("A");
-  expect_nodes[0].insert("B");
+  expect_nodes[0].insert("Gather");
   expect_nodes[0].insert("D");
   expect_nodes[0].insert("E");
   expect_nodes[0].insert("G");
