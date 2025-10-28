@@ -889,9 +889,9 @@ ge::Status VectorFuncPartitioner::ModifySubgraphAttrs(ge::AscGraph &vf_graph) {
   // step3 set loop_axis && tensor id tensor attr include position && alloc type
   GE_ASSERT_SUCCESS(SetSubGraphAttrs(vf_graph), "Failed to set tensor attr.");
 
-  // step4 reorder axes for brc inline
-  GE_ASSERT_SUCCESS(ReorderAxesForBrcInline(vf_graph), "Failed to reorder axes for brc inline, Graph[%s].",
-                    vf_graph.GetName().c_str());
+  // 暂时关闭，后续打开 // step4 reorder axes for brc inline
+  // 暂时关闭，后续打开 // GE_ASSERT_SUCCESS(ReorderAxesForBrcInline(vf_graph), "Failed to reorder axes for brc inline,
+  // 暂时关闭，后续打开 // Graph[%s].", vf_graph.GetName().c_str());
 
   // step5 topologic sorting by loop
   GE_ASSERT_SUCCESS(TopologicalSortingForVfGraph(vf_graph), "Failed to do topological sorting for subgraph[%s].",
@@ -928,9 +928,9 @@ ge::Status VectorFuncPartitioner::BuildSubgraphs() {
     graph_attr->axis = all_axis;
   }
 
-  // step 4. add RemovePad for brc inline
-  GE_ASSERT_SUCCESS(AddRemovePadForBrcInline(impl_graph_), "Failed to add RemovePad for brc inline, Graph[%s].",
-                    impl_graph_.GetName().c_str());
+  // 暂时关闭，后续打开 // step 4. add RemovePad for brc inline
+  // 暂时关闭，后续打开 // GE_ASSERT_SUCCESS(AddRemovePadForBrcInline(impl_graph_), "Failed to add RemovePad for brc
+  // 暂时关闭，后续打开 // inline, Graph[%s].", impl_graph_.GetName().c_str());
   return ge::SUCCESS;
 }
 
