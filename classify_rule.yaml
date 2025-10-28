@@ -60,6 +60,7 @@ graphengine:
       - python/llm_wrapper/CMakeLists.txt
       - python/llm_wrapper/llm_wrapper.cc
       - python/ge/ge_api_c_wrapper
+      - dflow/pydflow/wrapper
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
