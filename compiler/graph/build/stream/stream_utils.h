@@ -65,6 +65,7 @@ class StreamUtils {
 
   static bool EnableSingleStream();
   static bool EnableDynamicShapeMultiStream();
+  static bool EnableCvParallel();
 
   static std::unordered_map<NodePtr, SubgraphPtr> InitEndSubgraphMap(const std::vector<SubgraphPtr> &subgraphs);
   static std::unordered_map<NodePtr, SubgraphPtr> InitPldSubgraphMap(const std::vector<SubgraphPtr> &subgraphs);

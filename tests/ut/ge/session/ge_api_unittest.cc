@@ -30,7 +30,6 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/load/graph_loader.h"
-#include "dflow/base/model/flow_model_om_saver.h"
 #include "external/ge/ge_api_types.h"
 #include "graph/operator_factory_impl.h"
 #include "ge_running_env/ge_running_env_faker.h"
@@ -1642,80 +1641,6 @@ TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
   unsetenv("RESOURCE_CONFIG_PATH");
   MmpaStub::GetInstance().Reset();
-}
-
-TEST_F(UtestGeApi, GetModelDistributeDesc_SUCC) {
-  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  const auto flow_model = MakeShared<FlowModel>(compute_graph);
-  std::map<std::string, uint32_t> model_name_to_rank_id = {{"name1", 0}, {"name2", 0}};
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  std::map<std::string, std::vector<uint32_t>> group_name_to_rank_ids;
-  group_name_to_rank_ids["tp_group_0"] = {{0, 1}};
-  flow_model->SetGroupNameToRankIds(group_name_to_rank_ids);
-  map<std::string, std::vector<uint32_t>> device_to_rank_ids;
-  device_to_rank_ids["0:0:0:0"] = {0};
-  device_to_rank_ids["0:0:0:1"] = {1};
-  flow_model->SetDeviceToRankIds(device_to_rank_ids);
-
-  FlowModelOmSaver flow_saver(flow_model);
-  ModelBufferData model_buff;
-  auto ret = flow_saver.SaveToModelData(model_buff);
-  EXPECT_EQ(ret, SUCCESS);
-
-  ModelData model;
-  model.model_data = static_cast<void *>(model_buff.data.get());
-  model.model_len = model_buff.length;
-
-  ModelDistibuteDesc model_dist_desc;
-  ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(model_dist_desc.logic_device_number, 2);
-}
-
-TEST_F(UtestGeApi, GetModelDistributeDesc_FAIELD_ROOT_MODEL) {
-  ModelData model;
-  model.model_data = new uint8_t[sizeof(ModelFileHeader)];
-  model.model_len = sizeof(ModelFileHeader);
-  GE_MAKE_GUARD(model_guard, [&model]() {
-    if (model.model_data != nullptr) {
-      delete[] static_cast<char_t *>(model.model_data);
-      model.model_data = nullptr;
-    }
-  });
-  ModelDistibuteDesc model_dist_desc;
-  EXPECT_EQ(GetModelDistributeDesc(nullptr, 0, model_dist_desc), FAILED);
-  const auto ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
-  EXPECT_EQ(ret, FAILED);
-}
-
-TEST_F(UtestGeApi, GetModelDistributeDesc_FAILD_Invalid_header) {
-  ModelData model;
-  model.model_data = new uint8_t[10];
-  model.model_len = 10;
-  GE_MAKE_GUARD(model_guard, [&model]() {
-    if (model.model_data != nullptr) {
-      delete[] static_cast<char_t *>(model.model_data);
-      model.model_data = nullptr;
-    }
-  });
-  ModelDistibuteDesc model_dist_desc;
-  EXPECT_EQ(GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc), FAILED);
-}
-
-TEST_F(UtestGeApi, GetModelDistributeDesc_FAILD_Invalid_content) {
-  ModelData model;
-  model.model_data = new uint8_t[sizeof(ModelFileHeader)];
-  model.model_len = sizeof(ModelFileHeader);
-  GE_MAKE_GUARD(model_guard, [&model]() {
-    if (model.model_data != nullptr) {
-      delete[] static_cast<char_t *>(model.model_data);
-      model.model_data = nullptr;
-    }
-  });
-  auto model_header = reinterpret_cast<ModelFileHeader *>(model.model_data);
-  model_header->modeltype = ge::MODEL_TYPE_FLOW_MODEL;
-  ModelDistibuteDesc model_dist_desc;
-  EXPECT_EQ(GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc), FAILED);
 }
 
 TEST_F(UtestGeApi, GetSessionManager_test) {

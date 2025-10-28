@@ -33,6 +33,18 @@ AttrValue CreateFrom(T &&t) {
 }
 
 /**
+ * @brief 添加边并使用源节点的输出tensor更新peer tensor的描述信息
+ * @param graph src_node和dst_node所属的图对象
+ * @param src_node 源节点
+ * @param src_port_index 源端口索引
+ * @param dst_node 目标节点
+ * @param dst_port_index 目标端口索引
+ * @return 成功返回GRAPH_SUCCESS，失败返回其他
+ */
+graphStatus AddEdgeAndUpdatePeerDesc(Graph &graph, GNode &src_node, int32_t src_port_index, GNode &dst_node,
+                                     int32_t dst_port_index);
+
+/**
  * @brief 合规节点构建器类，用于构建符合IR规范的图节点
  *
  * 该类提供了流式API来定义节点的IR输入、输出、属性和子图，

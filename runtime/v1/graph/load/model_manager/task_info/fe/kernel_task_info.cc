@@ -786,6 +786,10 @@ Status KernelTaskInfo::DistributeAicoreTask() {
     sink_info->stream = stream_;
     sink_info->ffts_task_handle = nullptr;
     GE_ASSERT_TRUE(op_desc_->SetExtAttr(kTilingSinkTaskInfo, sink_info));
+    is_support_redistribute_ = false;
+    GELOGW("Redistribute is not supported in tiling, is_support_redistribute_ set to false");
+  } else {
+    is_support_redistribute_ = true;
   }
 
   GELOGI(
@@ -793,7 +797,6 @@ Status KernelTaskInfo::DistributeAicoreTask() {
       "tiling key: %" PRIu64 ", block dim: %u, stream_id: %u, task_id: %u, local memory size: %u.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
       args_ex_.isNoNeedH2DCopy, tiling_key_, block_dim_, stream_id_, task_id_, local_memory_size_);
-  is_support_redistribute_ = true;
   return SUCCESS;
 }
 

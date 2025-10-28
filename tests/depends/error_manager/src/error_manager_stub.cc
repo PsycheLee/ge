@@ -17,7 +17,6 @@
 #include "toolchain/slog.h"
 #include "graph/def_types.h"
 #include "base/err_msg.h"
-#include "common/util/error_manager/error_manager.h"
 
 #define GE_MODULE_NAME static_cast<int32_t>(GE)
 namespace {

@@ -979,6 +979,76 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
   }
 
   {
+    gert::GertRuntimeStub runtime_stub;
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+
+    DavinciModel model(0, nullptr);
+    domi::GetContext().is_online_model = true;
+    model.Assign(ge_model);
+    model.SetAiCpuCustFlag(true);
+    EXPECT_EQ(model.Init(), SUCCESS);
+
+    class TaskIdChanger : public TaskInfo {
+    public:
+      TaskIdChanger(TaskInfoPtr original_task) : original_task_(original_task) {
+        is_support_redistribute_ = true;
+        original_task_id_ = original_task->GetTaskID();
+        new_task_id_ = original_task_id_ + 1000;
+      }
+
+      uint32_t GetTaskID() const override {
+        if (!distributed_) {
+          return original_task_id_;
+        } else {
+          return new_task_id_;
+        }
+      }
+
+      Status Distribute() override {
+        auto status = original_task_->Distribute();
+        if (status == SUCCESS) {
+          distributed_ = true;
+          GELOGI("Task distributed, task_id will change from %u to %u", original_task_id_, new_task_id_);
+        }
+        return status;
+      }
+
+      Status Init(const domi::TaskDef &task_def, DavinciModel *davinci_model,
+                  const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
+                  const IowAddrs &iow_addrs) override {
+        return original_task_->Init(task_def, davinci_model, args, persistent_workspace, iow_addrs);
+      }
+
+      uint32_t GetStreamId() const override { return original_task_->GetStreamId(); }
+      bool IsSupportReDistribute() override { return true; }
+
+    private:
+      TaskInfoPtr original_task_;
+      uint32_t original_task_id_;
+      uint32_t new_task_id_;
+      mutable bool distributed_ = false;
+    };
+
+    for (size_t i = 0; i < model.task_list_.size() && i < 3; ++i) {
+      auto original_task = model.task_list_[i];
+      if (original_task) {
+        auto wrapper = std::make_shared<TaskIdChanger>(original_task);
+        model.task_list_[i] = wrapper;
+        GELOGI("Wrapped task %zu: will change task_id from %u to %u",
+              i, wrapper->GetTaskID(), wrapper->GetTaskID() + 1000);
+      }
+    }
+
+    EXPECT_EQ(model.stream_to_task_index_list_.size(), 1);
+    model.main_follow_stream_mapping_[1].push_back(ge::ValueToPtr((2)));
+
+    EXPECT_EQ(model.RecoverModel(), SUCCESS);
+
+    runtime_stub.Clear();
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  }
+
+  {
     // Scene 1: Normal flow.
     DavinciModel model(0, nullptr);
 

@@ -46,6 +46,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/attr_value.h"
 #include "graph/debug/ge_attr_define.h"
+#include "external/ge_common/ge_api_types.h"
 #include "graph/utils/graph_utils.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "common/opskernel/ops_kernel_info_store.h"
@@ -617,6 +618,26 @@ TEST_F(UtestModelBuilderTest, AssignStreamForDynamicShapeGraph_KeepTopoIdRight) 
   // check topo id is right
   EXPECT_EQ(add_node->GetOpDescBarePtr()->GetId(), 2);
   EXPECT_EQ(relu_node->GetOpDescBarePtr()->GetId(), 3);
+  unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+}
+
+TEST_F(UtestModelBuilderTest, AssignStreamForDynamicShapeGraph_EnableCvParallel_Fail) {
+  int64_t stream_num, event_num = 0;
+  auto graph = gert::ShareGraph::MultiStreamTwoNodeGraph(stream_num, event_num);
+  EXPECT_NE(graph, nullptr);
+  graph->TopologicalSorting();
+
+  setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
+
+  const auto back_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  auto options = back_options;
+  options["ge.autoMultistreamParallelMode"] = "cv";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  Graph2SubGraphInfoList subgraphs;
+  std::map<std::string, int> stream_max_parallel_num;
+  ge::ModelBuilder builder(0, graph, subgraphs, stream_max_parallel_num, false);
+  ASSERT_NE(builder.AssignStreamForDynamicShapeGraph(graph), SUCCESS);
+
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
 }
 } // namespace ge

@@ -29,6 +29,7 @@
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
 #include "init/gelib.h"
+#include "common/share_graph.h"
 #include "external/ge/ge_api.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
@@ -1098,6 +1099,39 @@ TEST_F(UtestGraphPartition, partition_sub_graph_test) {
   ASSERT_NE(ret, SUCCESS);
   ret = EnginePartitioner.PartitionSubGraph(graph1, mode);
   ASSERT_NE(ret, SUCCESS);
+}
+
+TEST_F(UtestGraphPartition, partition_vector_engine_graph_test) {
+  const auto back_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  auto options = back_options;
+  options["ge.autoMultistreamParallelMode"] = "cv";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  EnginePartitioner EnginePartitioner;
+  auto graph = gert::ShareGraph::BuildCVParallelGraph();
+  ComputeGraphPtr root_graph = GraphUtilsEx::GetComputeGraph(graph);
+  ASSERT_TRUE(root_graph != nullptr);
+  auto aiv1 = root_graph->FindNode("aiv1");
+  ASSERT_TRUE(aiv1 != nullptr);
+  auto aiv2 = root_graph->FindNode("aiv2");
+  ASSERT_TRUE(aiv2 != nullptr);
+  auto aiv3 = root_graph->FindNode("aiv3");
+  ASSERT_TRUE(aiv3 != nullptr);
+  auto reshape = root_graph->FindNode("reshape");
+  ASSERT_TRUE(reshape != nullptr);
+  aiv1->GetOpDesc()->SetOpEngineName("VectorEngine");
+  aiv2->GetOpDesc()->SetOpEngineName("VectorEngine");
+  aiv3->GetOpDesc()->SetOpEngineName("VectorEngine");
+  reshape->GetOpDesc()->SetOpEngineName("DNN_VM_GE_LOCAL");
+
+  auto aic1 = root_graph->FindNode("aic1");
+  ASSERT_TRUE(aiv1 != nullptr);
+  auto aic2 = root_graph->FindNode("aic2");
+  ASSERT_TRUE(aiv2 != nullptr);
+  aic1->GetOpDesc()->SetOpEngineName("AIcoreEngine");
+  aic2->GetOpDesc()->SetOpEngineName("AIcoreEngine");
+  root_graph->TopologicalSorting();
+  auto ret = EnginePartitioner.Initialize(root_graph);
+  ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGraphPartition, partition_sub_graph_test_second_path) {

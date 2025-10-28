@@ -12746,4 +12746,67 @@ ge::ComputeGraphPtr ShareGraph::BuildStaticMinimumGradAndAddGraph() {
   graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 0});
   return graph;
 }
+
+Graph ShareGraph::BuildCVParallelGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)
+              ->NODE("aic1", RELU)
+              ->NODE("reshape", RESHAPE)
+              ->NODE("aiv1", RELU)
+              ->NODE("aic2", RELU)
+              ->NODE("output", NETOUTPUT));
+    CHAIN(NODE("data2", DATA)->NODE("aiv2", RELU)->NODE("aiv3", RELU)->NODE("output"));
+  };
+  auto graph = ToGeGraph(g1);
+  auto root_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_ASSERT_TRUE(root_graph != nullptr);
+  auto aiv1 = root_graph->FindNode("aiv1");
+  GE_ASSERT_TRUE(aiv1 != nullptr);
+  auto aiv2 = root_graph->FindNode("aiv2");
+  GE_ASSERT_TRUE(aiv2 != nullptr);
+  auto aiv3 = root_graph->FindNode("aiv3");
+  GE_ASSERT_TRUE(aiv3 != nullptr);
+
+  AttrUtils::SetStr(aiv1->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAiv);
+  AttrUtils::SetStr(aiv2->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAiv);
+  AttrUtils::SetStr(aiv3->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeMixAiv);
+  AttrUtils::SetBool(aiv3->GetOpDesc(), "_mix_is_aiv", true);
+
+  auto aic1 = root_graph->FindNode("aic1");
+  GE_ASSERT_TRUE(aiv1 != nullptr);
+  auto aic2 = root_graph->FindNode("aic2");
+  GE_ASSERT_TRUE(aiv2 != nullptr);
+  AttrUtils::SetStr(aic1->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAicore);
+  AttrUtils::SetStr(aic2->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAicore);
+  return graph;
+}
+
+Graph ShareGraph::BuildCVSerialGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)
+              ->NODE("aic1", RELU)
+              ->NODE("aiv1", RELU)
+              ->NODE("aic2", RELU)
+              ->NODE("aiv2", RELU)
+              ->NODE("output", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto root_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_ASSERT_TRUE(root_graph != nullptr);
+  auto aiv1 = root_graph->FindNode("aiv1");
+  GE_ASSERT_TRUE(aiv1 != nullptr);
+  auto aiv2 = root_graph->FindNode("aiv2");
+  GE_ASSERT_TRUE(aiv2 != nullptr);
+
+  AttrUtils::SetStr(aiv1->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAiv);
+  AttrUtils::SetStr(aiv2->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAiv);
+
+  auto aic1 = root_graph->FindNode("aic1");
+  GE_ASSERT_TRUE(aiv1 != nullptr);
+  auto aic2 = root_graph->FindNode("aic2");
+  GE_ASSERT_TRUE(aiv2 != nullptr);
+  AttrUtils::SetStr(aic1->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAicore);
+  AttrUtils::SetStr(aic2->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAicore);
+  return graph;
+}
 }  // namespace gert

@@ -785,6 +785,18 @@ Status DavinciModel::DoTaskSink() {
 
 Status DavinciModel::RecoverModel() {
   uint32_t task_id = 0U;
+
+  for(const auto& pair : stream_to_task_index_list_) {
+    for (auto &task_index : pair.second) {
+      const auto &task_info = task_list_.at(static_cast<size_t>(task_index));
+      GE_ASSERT_NOTNULL(task_info);
+      task_id = task_info->GetTaskID();
+
+      GE_ASSERT_TRUE(task_info->IsSupportReDistribute(),
+        "task index: %zu, task id: %u no support redestribute", task_index, task_id);
+    }
+  }
+
   for(const auto& pair : stream_to_task_index_list_) {
     GELOGI("recover stream:%" PRIu64 ", task num:%zu", pair.first, pair.second.size());
     // 从流清理
@@ -799,13 +811,15 @@ Status DavinciModel::RecoverModel() {
       const auto &task_info = task_list_.at(static_cast<size_t>(task_index));
       GE_ASSERT_NOTNULL(task_info);
       task_id = task_info->GetTaskID();
-
-      GE_ASSERT_TRUE(task_info->IsSupportReDistribute(),
-        "task index: %zu, task id: %u no support redestribute", task_index, task_id);
-
       GE_CHK_STATUS_RET(task_info->Distribute(), "[Call][Distribute] for Task[%d] fail", task_index);
-      GE_ASSERT_TRUE(task_id == task_info->GetTaskID(),
-        "raw task id %u, after redistribute task id %u", task_id, task_info->GetTaskID());
+      uint32_t new_task_id = task_info->GetTaskID();
+      GELOGI("raw task id %u task index %u, after redistribute task id %u", task_id, task_index, task_info->GetTaskID());
+      if (task_id == new_task_id) {
+        GELOGI("skip update, old task id %u equals new task id", task_id);
+        continue;
+      }
+      ErrorTracking::GetInstance().UpdateTaskId(task_id, new_task_id, task_info->GetStreamId(), model_id_);
+      args_manager_.OnTaskDistributed(static_cast<size_t>(task_index), task_info.get());
     }
   }
   return SUCCESS;

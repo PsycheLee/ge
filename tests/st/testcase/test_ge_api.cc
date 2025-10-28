@@ -564,49 +564,6 @@ TEST_F(GeApiTest, ExecuteGraphWithStreamAsync_Ok_StaticGraphEnableGeProfiling) {
   ReInitGe();
 }
 
-
-/**
- * 用例描述：GetModelDistributeDesc 接口加载根据内存信息查看模型信息
- *
- * 预置条件:
- * 1.入参传递合法的内存指针
- *
- * 测试步骤：
- * 1. 构造flow model
- * 2. 将flow model转成内存指针
- * 3. 调用接口
- *
- * 预期结果：
- * 1. 执行成功，flow model中获取的描述信息于构造时一致
- */
-TEST_F(GeApiTest, get_flow_model_distribute_desc_succ) {
-  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  const auto flow_model = MakeShared<FlowModel>(compute_graph);
-  std::map<std::string, uint32_t> model_name_to_rank_id = {{"name1", 0}, {"name2", 0}};
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  std::map<std::string, std::vector<uint32_t>> group_name_to_rank_ids;
-  group_name_to_rank_ids["tp_group_0"] = {{0, 1}};
-  flow_model->SetGroupNameToRankIds(group_name_to_rank_ids);
-  map<std::string, std::vector<uint32_t>> device_to_rank_ids;
-  device_to_rank_ids["0:0:0:0"] = {0};
-  device_to_rank_ids["0:0:0:1"] = {1};
-  flow_model->SetDeviceToRankIds(device_to_rank_ids);
-
-  FlowModelOmSaver flow_saver(flow_model);
-  ModelBufferData model_buff;
-  auto ret = flow_saver.SaveToModelData(model_buff);
-  EXPECT_EQ(ret, SUCCESS);
-
-  ModelData model;
-  model.model_data = static_cast<void *>(model_buff.data.get());
-  model.model_len = model_buff.length;
-
-  ModelDistibuteDesc model_dist_desc;
-  ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(model_dist_desc.logic_device_number, 2);
-}
-
 bool test_callback_called = false;
 
 TEST_F(GeApiTest, RunGraphAsync) {

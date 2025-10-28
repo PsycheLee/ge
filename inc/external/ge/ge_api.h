@@ -48,9 +48,6 @@ GE_FUNC_VISIBILITY std::string GEGetWarningMsg();
 
 GE_FUNC_VISIBILITY ge::AscendString GEGetWarningMsgV2();
 
-GE_FUNC_VISIBILITY Status GetModelDistributeDesc(const void *data, const uint64_t length,
-                                                 ModelDistibuteDesc &model_dist_desc);
-
 class GE_FUNC_VISIBILITY Session {
  public:
   ATTRIBUTED_DEPRECATED(Session(const std::map<AscendString, AscendString> &))

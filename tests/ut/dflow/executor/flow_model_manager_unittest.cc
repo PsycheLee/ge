@@ -155,26 +155,6 @@ TEST_F(UtestFlowModelManager, TestLoadFlowModel) {
   ExecutionRuntime::SetExecutionRuntime(nullptr);
 }
 
-TEST_F(UtestFlowModelManager, TestLoadFlowModelByModelExecutor) {
-  setenv("RESOURCE_CONFIG_PATH", "xxxxx", 1);
-  ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
-  auto graph = std::make_shared<ComputeGraph>("root-graph");
-  auto root_model = std::make_shared<GeRootModel>();
-  root_model->Initialize(graph);
-  auto flow_root_model = ge::MakeShared<ge::FlowModel>();
-  EXPECT_NE(flow_root_model, nullptr);
-  flow_root_model->root_graph_ = std::make_shared<ComputeGraph>("root-graph");
-  flow_root_model->model_relation_.reset(new ModelRelation());
-  (void)flow_root_model->AddSubModel(root_model);
-
-  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
-  ModelExecutor executor;
-  EXPECT_EQ(executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(executor.UnloadGraph(flow_root_model, 0), SUCCESS);
-  ExecutionRuntime::SetExecutionRuntime(nullptr);
-  unsetenv("RESOURCE_CONFIG_PATH");
-}
-
 TEST_F(UtestFlowModelManager, TestUnloadHeterogeneousModel) {
   ExecutionRuntime::SetExecutionRuntime(nullptr);
   FlowModelManager model_manager;

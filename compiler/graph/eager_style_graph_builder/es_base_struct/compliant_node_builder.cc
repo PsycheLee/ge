@@ -137,4 +137,12 @@ CompliantNodeBuilder &CompliantNodeBuilder::InstanceOutputStorageFormat(const ch
   td.SetFormat(format);
   return *this;
 }
+graphStatus AddEdgeAndUpdatePeerDesc(Graph &graph, GNode &src_node, int32_t src_port_index, GNode &dst_node,
+                                     int32_t dst_port_index) {
+  GE_ASSERT_GRAPH_SUCCESS(graph.AddDataEdge(src_node, src_port_index, dst_node, dst_port_index), "Add edge failed");
+  TensorDesc src_tensor_desc;
+  GE_ASSERT_GRAPH_SUCCESS(src_node.GetOutputDesc(src_port_index, src_tensor_desc));
+  GE_ASSERT_GRAPH_SUCCESS(dst_node.UpdateInputDesc(dst_port_index, src_tensor_desc), "update peer desc failed");
+  return GRAPH_SUCCESS;
+}
 }  // namespace ge

@@ -22,6 +22,8 @@
 #include "graph/compute_graph.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/manager/active_memory_allocator.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/attr_utils.h"
 
 namespace ge {
 namespace {
@@ -587,5 +589,232 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_restore_var_mem) {
   TensorUtils::SetSize(tensor_desc2, shape2.GetShapeSize());
   EXPECT_NE(var_manager->RestoreVarMem("tmp_var", desc, tensor_desc2, RT_MEMORY_HBM), SUCCESS);
   var_manager->Destory();
+}
+
+TEST_F(UtestGraphVarManagerTest, test_init_var_if_has_init_value_match) {
+    // Initialize VarManager
+    const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+    EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+
+    VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
+    EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
+
+    // Create variable tensor with placement device
+    std::vector<int64_t> var_shape{1, 1, 1, 1, 10}; 
+    GeShape shape(var_shape);
+    GeTensorDesc tensor_desc(shape);
+    tensor_desc.SetDataType(DT_FLOAT);
+    tensor_desc.SetFormat(FORMAT_NCHW);
+    TensorUtils::SetSize(tensor_desc, 10 * sizeof(float)); 
+
+    // Create init_value tensor with matching format and type
+    std::vector<float> init_data(10, 1.0f); 
+    auto init_tensor = std::make_shared<GeTensor>();
+    GeTensorDesc init_desc(GeShape(var_shape), FORMAT_NCHW, DT_FLOAT);
+    init_tensor->SetData(reinterpret_cast<uint8_t*>(init_data.data()), init_data.size() * sizeof(float));
+    init_tensor->MutableTensorDesc() = init_desc;
+
+    // Set init_value attribute
+    EXPECT_TRUE(ge::AttrUtils::SetTensor(&tensor_desc, ATTR_NAME_INIT_VALUE, init_tensor));
+
+    // Create OpDesc
+    OpDescPtr op_desc = std::make_shared<OpDesc>("test_var_match", VARIABLE);
+    op_desc->AddOutputDesc(tensor_desc);
+
+    // Assign variable memory
+    std::string var_name = "test_var_match";
+    Status status = VarManager::Instance(0)->AssignVarMem(var_name, op_desc, tensor_desc, RT_MEMORY_HBM);
+    EXPECT_EQ(status, SUCCESS);
+
+    VarManager::Instance(0)->var_resource_->UpdateDevVarMgrInfo(0);
+
+    // Get the variable logical address
+    uint8_t* logic_addr = nullptr;
+    status = VarManager::Instance(0)->GetVarAddr(var_name, tensor_desc, logic_addr);
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_NE(logic_addr, nullptr);
+
+    // Get GetVarMemoryAddr to trigger InitVarIfHasInitValue
+    uint8_t *dev_addr = VarManager::Instance(0)->GetVarMemoryAddr(var_name, logic_addr, RT_MEMORY_HBM, 0);
+    EXPECT_NE(dev_addr, nullptr);
+
+    // Cast dev_addr to float pointer to access the data
+    float *device_data = reinterpret_cast<float *>(dev_addr);
+
+    // Compare the data in device memory with the init_data
+    for (size_t i = 0; i < init_data.size(); ++i) {
+      EXPECT_FLOAT_EQ(device_data[i], init_data[i]);
+    }
+}
+
+TEST_F(UtestGraphVarManagerTest, test_init_var_if_has_init_value_format_mismatch) {
+  // Initialize VarManager 
+  const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+  EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+
+  VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
+  EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
+
+  // Create variable tensor with placement device
+  std::vector<int64_t> var_shape{8, 1, 64, 64, 16};
+  GeShape shape(var_shape);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetDataType(DT_FLOAT);
+  tensor_desc.SetFormat(FORMAT_NCHW);  // Variable uses NCHW format
+
+  // Create init_value tensor with format NHWC (mismatched)
+  std::vector<float> init_data(8 * 1 * 64 * 64 * 16, 1.0f);
+  auto init_tensor = std::make_shared<GeTensor>();
+  GeTensorDesc init_desc(GeShape(var_shape), FORMAT_NHWC, DT_FLOAT);  // Mismatched format
+  init_tensor->SetData(reinterpret_cast<uint8_t*>(init_data.data()), init_data.size() * sizeof(float));
+  init_tensor->MutableTensorDesc() = init_desc;
+
+  // Set init_value attribute
+  EXPECT_TRUE(ge::AttrUtils::SetTensor(&tensor_desc, ATTR_NAME_INIT_VALUE, init_tensor));
+
+  // Create OpDesc
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test_var_format_mismatch", VARIABLE);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  // Assign variable memory
+  std::string var_name = "test_var_format_mismatch";
+  Status status = VarManager::Instance(0)->AssignVarMem(var_name, op_desc, tensor_desc, RT_MEMORY_HBM);
+  EXPECT_EQ(status, SUCCESS);
+
+  VarManager::Instance(0)->var_resource_->UpdateDevVarMgrInfo(0);
+
+  uint8_t* logic_addr = nullptr;
+  status = VarManager::Instance(0)->GetVarAddr(var_name, tensor_desc, logic_addr);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_NE(logic_addr, nullptr);
+
+  uint8_t* dev_addr = VarManager::Instance(0)->GetVarMemoryAddr(var_name, logic_addr, RT_MEMORY_HBM, 0);
+
+  EXPECT_EQ(dev_addr, nullptr);  
+}
+
+TEST_F(UtestGraphVarManagerTest, test_init_var_if_has_init_value_shape_mismatch) {
+
+  const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+  EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+
+  VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
+  EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
+
+  std::vector<int64_t> var_shape{8, 1, 64, 64, 16};
+  GeShape shape(var_shape);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetDataType(DT_FLOAT);
+  tensor_desc.SetFormat(FORMAT_NCHW);
+
+  std::vector<int64_t> init_shape{8, 1, 32, 32, 16};  
+  std::vector<float> init_data(8 * 1 * 32 * 32 * 16, 1.0f);
+  auto init_tensor = std::make_shared<GeTensor>();
+  GeTensorDesc init_desc(GeShape(init_shape), FORMAT_NCHW, DT_FLOAT);
+  init_tensor->SetData(reinterpret_cast<uint8_t*>(init_data.data()), init_data.size() * sizeof(float));
+  init_tensor->MutableTensorDesc() = init_desc;
+
+  EXPECT_TRUE(ge::AttrUtils::SetTensor(&tensor_desc, ATTR_NAME_INIT_VALUE, init_tensor));
+
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test_var_shape_mismatch", VARIABLE);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  std::string var_name = "test_var_shape_mismatch";
+  Status status = VarManager::Instance(0)->AssignVarMem(var_name, op_desc, tensor_desc, RT_MEMORY_HBM);
+  EXPECT_EQ(status, SUCCESS);
+
+  VarManager::Instance(0)->var_resource_->UpdateDevVarMgrInfo(0);
+
+  uint8_t* logic_addr = nullptr;
+  status = VarManager::Instance(0)->GetVarAddr(var_name, tensor_desc, logic_addr);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_NE(logic_addr, nullptr);
+
+  uint8_t* dev_addr = VarManager::Instance(0)->GetVarMemoryAddr(var_name, logic_addr, RT_MEMORY_HBM, 0);
+
+  EXPECT_EQ(dev_addr, nullptr);
+}
+
+TEST_F(UtestGraphVarManagerTest, test_init_var_if_has_init_value_dtype_mismatch) {
+
+  const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+  EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+
+  VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
+  EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
+
+  std::vector<int64_t> var_shape{8, 1, 64, 64, 16};
+  GeShape shape(var_shape);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetDataType(DT_FLOAT);  
+  tensor_desc.SetFormat(FORMAT_NCHW);
+
+  std::vector<float> init_data(8 * 1 * 64 * 64 * 16, 1.0f);
+  auto init_tensor = std::make_shared<GeTensor>();
+  GeTensorDesc init_desc(GeShape(var_shape), FORMAT_NCHW, DT_INT32);  
+  init_tensor->SetData(reinterpret_cast<uint8_t*>(init_data.data()), init_data.size() * sizeof(float));
+  init_tensor->MutableTensorDesc() = init_desc;
+
+  EXPECT_TRUE(ge::AttrUtils::SetTensor(&tensor_desc, ATTR_NAME_INIT_VALUE, init_tensor));
+
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test_var_dtype_mismatch", VARIABLE);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  std::string var_name = "test_var_dtype_mismatch";
+  Status status = VarManager::Instance(0)->AssignVarMem(var_name, op_desc, tensor_desc, RT_MEMORY_HBM);
+  EXPECT_EQ(status, SUCCESS);
+
+  VarManager::Instance(0)->var_resource_->UpdateDevVarMgrInfo(0);
+
+  uint8_t* logic_addr = nullptr;
+  status = VarManager::Instance(0)->GetVarAddr(var_name, tensor_desc, logic_addr);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_NE(logic_addr, nullptr);
+
+  uint8_t* dev_addr = VarManager::Instance(0)->GetVarMemoryAddr(var_name, logic_addr, RT_MEMORY_HBM, 0);
+
+  EXPECT_EQ(dev_addr, nullptr);
+}
+
+TEST_F(UtestGraphVarManagerTest, test_init_var_if_has_init_value_size_exceeds) {
+
+  const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+  EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+
+  VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
+  EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
+
+  std::vector<int64_t> var_shape{8, 1, 64, 64, 16};
+  GeShape shape(var_shape);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetDataType(DT_FLOAT);
+  tensor_desc.SetFormat(FORMAT_NCHW);
+  TensorUtils::SetSize(tensor_desc, 10 * sizeof(float)); 
+
+  std::vector<float> oversized_data(10000000, 1.0f);  
+  auto init_tensor = std::make_shared<GeTensor>();
+  GeTensorDesc init_desc(GeShape(var_shape), FORMAT_NCHW, DT_FLOAT);
+  init_tensor->SetData(reinterpret_cast<uint8_t*>(oversized_data.data()), oversized_data.size() * sizeof(float));
+  init_tensor->MutableTensorDesc() = init_desc;
+
+  EXPECT_TRUE(ge::AttrUtils::SetTensor(&tensor_desc, ATTR_NAME_INIT_VALUE, init_tensor));
+
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test_var_size_exceeds", VARIABLE);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  std::string var_name = "test_var_size_exceeds";
+  Status status = VarManager::Instance(0)->AssignVarMem(var_name, op_desc, tensor_desc, RT_MEMORY_HBM);
+  EXPECT_EQ(status, SUCCESS);
+
+  VarManager::Instance(0)->var_resource_->UpdateDevVarMgrInfo(0);
+
+  uint8_t* logic_addr = nullptr;
+  status = VarManager::Instance(0)->GetVarAddr(var_name, tensor_desc, logic_addr);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_NE(logic_addr, nullptr);
+
+  uint8_t* dev_addr = VarManager::Instance(0)->GetVarMemoryAddr(var_name, logic_addr, RT_MEMORY_HBM, 0);
+
+  EXPECT_EQ(dev_addr, nullptr);
 }
 } // namespace ge

@@ -47,7 +47,6 @@
 #include "toolchain/plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "dflow/base/model/flow_model_om_loader.h"
 #include "lib_qos_manager.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
@@ -435,42 +434,6 @@ std::string GEGetWarningMsg() {
 
 ge::AscendString GEGetWarningMsgV2() {
   return ge::AscendString(error_message::GetErrMgrWarningMessage().get());
-}
-
-Status GetModelDistributeDesc(const void *data, const uint64_t length, ModelDistibuteDesc &model_dist_desc) {
-  if ((data == nullptr) || (length == 0UL)) {
-    GELOGE(FAILED, "Get nullptr data or zero length is invalid.");
-    return FAILED;
-  }
-  ModelData model_data;
-  model_data.model_data = const_cast<void *> (data);
-  model_data.model_len = length;
-  const ModelHelper model_helper;
-  const ModelFileHeader *model_header = nullptr;
-  auto ret = model_helper.GetModelFileHead(model_data, model_header);
-  if (ret != SUCCESS) {
-    GELOGE(FAILED, "[Get][ModelHeader] Get model header failed.");
-    return FAILED;
-  }
-  GE_CHECK_NOTNULL(model_header);
-  if (model_header->modeltype != ge::MODEL_TYPE_FLOW_MODEL) {
-    GELOGE(FAILED, "[Check][ModelHeader] failed. Input model is not a flow model for distribute");
-    return FAILED;
-  }
-  auto flow_model = MakeShared<FlowModel>();
-  GE_CHECK_NOTNULL(flow_model);
-  ret = FlowModelOmLoader::LoadToFlowModelDesc(model_data, flow_model);
-  if (ret != SUCCESS) {
-    GELOGE(FAILED, "[Load][ToFlowModel] failed.");
-    return FAILED;
-  }
-  const auto &device_to_rank_ids = flow_model->GetDeviceToRankIds();
-  model_dist_desc.logic_device_number = static_cast<uint32_t>(device_to_rank_ids.size());
-  return SUCCESS;
-}
-
-  namespace {
-
 }
 
 // Initialize session，which calls innerSession
