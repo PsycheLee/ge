@@ -32,9 +32,17 @@ void SetLoopModeParams(const TPipe &tpipe, const DataCopyParams &data_copy_param
   }
 }
 
-// 根据ub上最后一维的对齐信息判断，是否使用Compact模式，如果能明确判断出来，stride与repeat相同，则使用compact模式，否则使用normal模式
-std::string GetPaddingMode(const DataCopyParams &data_copy_param) {
-  if (data_copy_param.repeats.size() <= 1) {
+// 根据ub上最后一维的对齐信息以及切分轴信息判断，是否使用Compact模式，如果能明确判断出来，stride与repeat相同且不为双切分，则使用compact模式，否则使用normal模式
+std::string GetPaddingMode(const TPipe &tpipe, const Tensor &ub_tensor, const DataCopyParams &data_copy_param) {
+  uint8_t tilein_axis_count = 0;
+  for (auto axis_pos : ub_tensor.vectorized_axis_pos) {
+    ascir::AxisId axis_id = ub_tensor.axis[axis_pos];
+    const Axis &axis = tpipe.tiler.GetAxis(axis_id);
+    if (axis.type == ascir::Axis::Type::kAxisTypeTileInner) {
+      tilein_axis_count++;
+    }
+  }
+  if (data_copy_param.repeats.size() <= 1 || tilein_axis_count > 1) {
     return kNormalPddingMode;
   }
   ascir::SizeExpr repeat = data_copy_param.repeats.back();
@@ -95,7 +103,8 @@ void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor 
   dma_param.gm_offset = gm_offset + " + " + tpipe.tiler.Size(offset);
   LoopModeParams loop_mode_param;
   SetLoopModeParams(tpipe, data_copy_param, loop_mode_param, copy_in);
-  std::string padding_mode = GetPaddingMode(data_copy_param);
+  const Tensor &ub_tensor = copy_in ? output : input;
+  std::string padding_mode = GetPaddingMode(tpipe, ub_tensor, data_copy_param);
   if (total_len <= kDmaMaxLen) {
     CreateBaseDmaCall(tpipe, input, output, dma_param, padding_mode, ss, copy_in);
     return;
