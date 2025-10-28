@@ -157,9 +157,9 @@ RETURN_STATEMENTS = {
     'std::unordered_map<ge::AscendString, OpBankKeyFuncInfo>&':
         '    static std::unordered_map<ge::AscendString, OpBankKeyFuncInfo> op_func_map;'
         '    return op_func_map;',
-    'OpBankLoadFunV2&': '    return load_funcV2_;',
-    'OpBankParseFunV2&': '    return parse_funcV2_;',
-    'OpBankKeyConvertFunV2&': '    return convert_funcV2_;',
+    'OpBankLoadFunV2': '    return load_funcV2_;',
+    'OpBankParseFunV2': '    return parse_funcV2_;',
+    'OpBankKeyConvertFunV2': '    return convert_funcV2_;',
     'StructSizeInfoBase& StructSizeInfoBase::': '    return *this;',
 
     'CTilingDataClassFactory& CTilingDataClassFactory::': '    return *this;',
