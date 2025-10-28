@@ -92,7 +92,9 @@ include(CMakePackageConfigHelpers)
 option(ENABLE_OPEN_SRC "Enable graphengine compile in opensource." FALSE)
 
 if (ENABLE_OPEN_SRC)
-    set(HI_PYTHON python3)
+    if (NOT DEFINED HI_PYTHON)
+        set(HI_PYTHON python3)
+    endif()
     include(cmake/test_funcs.cmake)
     include(cmake/intf_pub_linux.cmake)
 

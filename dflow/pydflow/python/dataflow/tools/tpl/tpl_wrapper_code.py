@@ -40,18 +40,16 @@ namespace FlowFunc {
 namespace {
 class ScopeGuard {
  public:
-  explicit ScopeGuard(std::function<void()> callback)
-      : exitCallback_(callback)
-  {}
+  explicit ScopeGuard(std::function<void()> callback) : exit_callback_(callback) {}
 
   ~ScopeGuard() noexcept
   {
-    if (exitCallback_ != nullptr) {
-      exitCallback_();
+    if (exit_callback_ != nullptr) {
+      exit_callback_();
     }
   }
  private:
-  std::function<void()> exitCallback_;
+  std::function<void()> exit_callback_;
 };
 }
 class {{clz_name}} : public MetaMultiFunc {
@@ -60,7 +58,7 @@ class {{clz_name}} : public MetaMultiFunc {
   {
     Py_Initialize();
     Py_DECREF(PyImport_ImportModule("threading"));
-    threadState_ = PyEval_SaveThread();
+    thread_state_ = PyEval_SaveThread();
     FLOW_FUNC_LOG_INFO("init python interpreter");
   }
 
@@ -68,14 +66,14 @@ class {{clz_name}} : public MetaMultiFunc {
   {
     {
       py::gil_scoped_acquire acquire;
-      pyObj_ = py::object();
+      py_obj_ = py::object();
       py::module gc = py::module_::import("gc");
       gc.attr("collect")();
     }
 
-    PyEval_RestoreThread(threadState_);
+    PyEval_RestoreThread(thread_state_);
     Py_Finalize();
-    threadState_ = nullptr;
+    thread_state_ = nullptr;
     FLOW_FUNC_LOG_INFO("finalize python interpreter");
   }
 
@@ -90,12 +88,12 @@ class {{clz_name}} : public MetaMultiFunc {
       PyRun_SimpleString(append.c_str());
       result = InitPyObj(params);
       if (result != FLOW_FUNC_SUCCESS) {
-        FLOW_FUNC_LOG_ERROR("%s.%s init py object failed, result=%d", pyModuleName, pyClzName, result);
+        FLOW_FUNC_LOG_ERROR("%s.%s init py object failed, result=%d", py_module_name, py_clz_name, result);
         return result;
       }
-      FLOW_FUNC_LOG_INFO("%s.%s init py object success", pyModuleName, pyClzName);
+      FLOW_FUNC_LOG_INFO("%s.%s init py object success", py_module_name, py_clz_name);
     } catch (std::exception &e) {
-      FLOW_FUNC_LOG_ERROR("%s.%s init exception: %s", pyModuleName, pyClzName, e.what());
+      FLOW_FUNC_LOG_ERROR("%s.%s init exception: %s", py_module_name, py_clz_name, e.what());
       result = FLOW_FUNC_FAILED;
     }
     FLOW_FUNC_LOG_DEBUG("FlowFunc Init end.");
@@ -109,12 +107,12 @@ class {{clz_name}} : public MetaMultiFunc {
     try {
       result = InitPyObj(params);
       if (result != FLOW_FUNC_SUCCESS) {
-        FLOW_FUNC_LOG_ERROR("reset flow func[%s.%s] state failed, result=%d", pyModuleName, pyClzName, result);
+        FLOW_FUNC_LOG_ERROR("reset flow func[%s.%s] state failed, result=%d", py_module_name, py_clz_name, result);
         return result;
       }
-      FLOW_FUNC_LOG_INFO("reset flow func[%s.%s] state success", pyModuleName, pyClzName);
+      FLOW_FUNC_LOG_INFO("reset flow func[%s.%s] state success", py_module_name, py_clz_name);
     } catch (std::exception &e) {
-      FLOW_FUNC_LOG_ERROR("reset flow func[%s.%s] state exception: %s", pyModuleName, pyClzName, e.what());
+      FLOW_FUNC_LOG_ERROR("reset flow func[%s.%s] state exception: %s", py_module_name, py_clz_name, e.what());
       result = FLOW_FUNC_FAILED;
     }
     return result;
@@ -129,9 +127,9 @@ class {{clz_name}} : public MetaMultiFunc {
     int32_t result = FLOW_FUNC_SUCCESS;
     std::string proc_name = "{{py_module_name}}.{{clz_name}}";
     try {
-      auto proc_func = pyObj_;
-      if (py::hasattr(pyObj_, "{{f_name}}")) {
-        proc_func = pyObj_.attr("{{f_name}}");
+      auto proc_func = py_obj_;
+      if (py::hasattr(py_obj_, "{{f_name}}")) {
+        proc_func = py_obj_.attr("{{f_name}}");
         proc_name += "{{f_name}}";
       }
       FLOW_FUNC_LOG_INFO("call %s begin.", proc_name.c_str());
@@ -155,10 +153,10 @@ class {{clz_name}} : public MetaMultiFunc {
     int32_t result = FLOW_FUNC_SUCCESS;
     std::string proc_name = "{{py_module_name}}.{{clz_name}}";
     try {
-      auto proc_func = pyObj_;
+      auto proc_func = py_obj_;
       // function has not attr
-      if (py::hasattr(pyObj_, "{{f_name}}")) {
-        proc_func = pyObj_.attr("{{f_name}}");
+      if (py::hasattr(py_obj_, "{{f_name}}")) {
+        proc_func = py_obj_.attr("{{f_name}}");
         proc_name += "{{f_name}}";
       }
       FLOW_FUNC_LOG_INFO("call %s begin.", proc_name.c_str());
@@ -180,34 +178,34 @@ class {{clz_name}} : public MetaMultiFunc {
   int32_t InitPyObj(const std::shared_ptr<MetaParams> &params)
   {
     int32_t result = FLOW_FUNC_SUCCESS;
-    std::string pkl_file = std::string(params->GetWorkPath()) + "/" + pyClzName + ".pkl";
+    std::string pkl_file = std::string(params->GetWorkPath()) + "/" + py_clz_name + ".pkl";
     if (CheckFileExists(pkl_file)) {
       return InitPyObjFromPkl(params);
     }
-    FLOW_FUNC_LOG_INFO("Load py module name: %s", pyModuleName);
-    auto module = py::module_::import(pyModuleName);
-    FLOW_FUNC_LOG_INFO("%s.%s import success", pyModuleName, pyClzName);
-    pyObj_ = module.attr(pyClzName)();
+    FLOW_FUNC_LOG_INFO("Load py module name: %s", py_module_name);
+    auto module = py::module_::import(py_module_name);
+    FLOW_FUNC_LOG_INFO("%s.%s import success", py_module_name, py_clz_name);
+    py_obj_ = module.attr(py_clz_name)();
     if (CheckProcExists() != FLOW_FUNC_SUCCESS) {
-      FLOW_FUNC_LOG_ERROR("%s.%s check proc exists failed", pyModuleName, pyClzName);
+      FLOW_FUNC_LOG_ERROR("%s.%s check proc exists failed", py_module_name, py_clz_name);
       return FLOW_FUNC_FAILED;
     }
-    if (py::hasattr(pyObj_, "init_flow_func")) {
-      result = pyObj_.attr("init_flow_func")(params).cast<int32_t>();
+    if (py::hasattr(py_obj_, "init_flow_func")) {
+      result = py_obj_.attr("init_flow_func")(params).cast<int32_t>();
       if (result != FLOW_FUNC_SUCCESS) {
-        FLOW_FUNC_LOG_ERROR("%s.%s init_flow_func result=%d", pyModuleName, pyClzName, result);
+        FLOW_FUNC_LOG_ERROR("%s.%s init_flow_func result=%d", py_module_name, py_clz_name, result);
         return result;
       }
-      FLOW_FUNC_LOG_INFO("%s.%s init_flow_func success", pyModuleName, pyClzName);
+      FLOW_FUNC_LOG_INFO("%s.%s init_flow_func success", py_module_name, py_clz_name);
     } else {
-      FLOW_FUNC_LOG_INFO("%s.%s has no init_flow_func method, no need init", pyModuleName, pyClzName);
+      FLOW_FUNC_LOG_INFO("%s.%s has no init_flow_func method, no need init", py_module_name, py_clz_name);
     }
     return result;
   }
   int32_t CheckProcExists() const
   {
     {% for f_name in f_names %}
-    if (!py::hasattr(pyObj_, "{{f_name}}")) {
+    if (!py::hasattr(py_obj_, "{{f_name}}")) {
       FLOW_FUNC_LOG_ERROR("{{py_module_name}}.{{clz_name}} has not proc method {{f_name}}");
       return FLOW_FUNC_FAILED;
     }
@@ -277,22 +275,22 @@ class {{clz_name}} : public MetaMultiFunc {
       deserialize_func(py::memoryview::from_memory(&hook_buffer[0], hook_buffer.size(), false))();
     }
 
-    std::string pkl_file = std::string(params->GetWorkPath()) + "/" + pyClzName + ".pkl";
+    std::string pkl_file = std::string(params->GetWorkPath()) + "/" + py_clz_name + ".pkl";
     std::vector<uint8_t> buffer;
     if (GetFileBuffer(pkl_file, buffer) != FLOW_FUNC_SUCCESS) {
       FLOW_FUNC_LOG_ERROR("failed to get file:%s buffer", pkl_file.c_str());
       return FLOW_FUNC_FAILED;
     }
 
-    pyObj_ = deserialize_func(py::memoryview::from_memory(&buffer[0], buffer.size(), false));
-    if (IsClass(pyObj_) && CheckProcExists() != FLOW_FUNC_SUCCESS) {
-      FLOW_FUNC_LOG_ERROR("%s.%s check proc exists failed", pyModuleName, pyClzName);
+    py_obj_ = deserialize_func(py::memoryview::from_memory(&buffer[0], buffer.size(), false));
+    if (IsClass(py_obj_) && CheckProcExists() != FLOW_FUNC_SUCCESS) {
+      FLOW_FUNC_LOG_ERROR("%s.%s check proc exists failed", py_module_name, py_clz_name);
       return FLOW_FUNC_FAILED;
     }
 
-    if (py::hasattr(pyObj_, "_super_init")) {
-      pyObj_.attr("_super_init")(params);
-      FLOW_FUNC_LOG_INFO("%s.%s _super_init success", pyModuleName, pyClzName);
+    if (py::hasattr(py_obj_, "_super_init")) {
+      py_obj_.attr("_super_init")(params);
+      FLOW_FUNC_LOG_INFO("%s.%s _super_init success", py_module_name, py_clz_name);
     }
     return result;
   }
@@ -300,10 +298,10 @@ class {{clz_name}} : public MetaMultiFunc {
     return py::isinstance<py::type>(obj);
   }
 
-  static constexpr const char *pyModuleName = "{{py_module_name}}";
-  static constexpr const char *pyClzName = "{{clz_name}}";
-  PyThreadState *threadState_ = nullptr;
-  py::object pyObj_;
+  static constexpr const char *py_module_name = "{{py_module_name}}";
+  static constexpr const char *py_clz_name = "{{clz_name}}";
+  PyThreadState *thread_state_ = nullptr;
+  py::object py_obj_;
 };
 
 FLOW_FUNC_REGISTRAR({{clz_name}})   {% for f_name in f_names %}
