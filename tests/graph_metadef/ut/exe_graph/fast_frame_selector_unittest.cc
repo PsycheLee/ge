@@ -14,7 +14,7 @@
 #include "exe_graph/runtime/execute_graph_types.h"
 #include "graph/utils/execute_graph_utils.h"
 #include <gtest/gtest.h>
-#include <inc/graph/utils/graph_utils.h>
+#include <graph/utils/graph_utils.h>
 namespace gert {
 namespace bg {
 class FastFrameSelectorUT : public BgTest {
