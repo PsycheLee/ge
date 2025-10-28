@@ -1107,12 +1107,8 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
 /*********************************************************************************/
 class ClipByValueAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcClipByValueTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "ClipByValueApiCall";
+    return "ClipByValueApiCallV2";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "ClipByValue";
