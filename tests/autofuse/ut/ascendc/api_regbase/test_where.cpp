@@ -216,13 +216,13 @@ class TestApiWhereUT : public testing::Test {
         const uint16_t input_stride[dim] = {1};
 
         if (param.x2_bcast && param.x3_bcast) {
-          Where<true, true, T, T, T, 1>(l_y, l_x1, l_x2_, l_x3_, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, true, 1, T, T, T>(l_y, l_x1, l_x2_, l_x3_, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x2_bcast) {
-          Where<true, false, T, T, T, 1>(l_y, l_x1, l_x2_, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, false, 1, T, T, T>(l_y, l_x1, l_x2_, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x3_bcast) {
-          Where<false, true, T, T, T, 1>(l_y, l_x1, l_x2, l_x3_, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, true, 1, T, T, T>(l_y, l_x1, l_x2, l_x3_, output_dims, output_stride, mask_stride, input_stride);
         } else {
-          Where<false, false, T, T, T, 1>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, false, 1, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         }
     } else if constexpr (dim == 2) {
         const uint16_t output_dims[dim] = {param.m, param.size};
@@ -231,13 +231,13 @@ class TestApiWhereUT : public testing::Test {
         const uint16_t input_stride[dim] = {param.x2_stride, 1};
         
         if (param.x2_bcast && param.x3_bcast) {
-          Where<true, true, T, T, T, 2>(l_y, l_x1, l_x2_, l_x3_, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, true, 2, T, T, T>(l_y, l_x1, l_x2_, l_x3_, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x2_bcast) {
-          Where<true, false, T, T, T, 2>(l_y, l_x1, l_x2_, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, false, 2, T, T, T>(l_y, l_x1, l_x2_, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x3_bcast) {
-          Where<false, true, T, T, T, 2>(l_y, l_x1, l_x2, l_x3_, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, true, 2, T, T, T>(l_y, l_x1, l_x2, l_x3_, output_dims, output_stride, mask_stride, input_stride);
         } else {
-          Where<false, false, T, T, T, 2>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, false, 2, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         }
     }
 
@@ -277,13 +277,13 @@ class TestApiWhereUT : public testing::Test {
         const uint16_t input_stride[dim] = {1};
 
         if (param.x2_bcast && param.x3_bcast) {
-          Where<true, true, T, T, T, 1>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, true, 1, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x2_bcast) {
-          Where<true, false, T, T, T, 1>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, false, 1, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x3_bcast) {
-          Where<false, true, T, T, T, 1>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, true, 1, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else {
-          Where<false, false, T, T, T, 1>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, false, 1, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         }
     } else if constexpr (dim == 2) {
         const uint16_t output_dims[dim] = {param.m, param.size};
@@ -292,13 +292,13 @@ class TestApiWhereUT : public testing::Test {
         const uint16_t input_stride[dim] = {param.x2_stride, 1};
         
         if (param.x2_bcast && param.x3_bcast) {
-          Where<true, true, T, T, T, 2>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, true, 2, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x2_bcast) {
-          Where<true, false, T, T, T, 2>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<true, false, 2, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else if (param.x3_bcast) {
-          Where<false, true, T, T, T, 2>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, true, 2, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         } else {
-          Where<false, false, T, T, T, 2>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
+          Where<false, false, 2, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         }
     }
 

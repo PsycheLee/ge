@@ -58,14 +58,14 @@ __simd_vf__ inline void WhereNormal2DVecImpl(__local_mem__ T *dstUb,__local_mem_
     }
 }
 
-template <bool isBcastSrc0 = false, bool isBcastSrc1 = false, typename T, typename T1, typename T2, uint8_t dim>
+template <bool isBcastSrc0 = false, bool isBcastSrc1 = false, uint8_t dim, typename T, typename T1, typename T2>
 inline __aicore__  void Where(const LocalTensor<T> &dst, const LocalTensor<uint8_t> &mask,
     const LocalTensor<T1> &src0, const LocalTensor<T2> &src1, const uint16_t (&output_dims)[dim],
     const uint16_t (&output_stride)[dim], const uint16_t (&mask_stride)[dim], const uint16_t (&input_stride)[dim]) 
 {
     static_assert((dim == 1) || (dim == 2),"Where only support dim=1 or dim=2");
-    static_assert(Std::is_same<T, T1>::value,"Where:T msut be the same as T1");
-    static_assert(Std::is_same<T, T2>::value,"Where:T msut be the same as T2");
+    static_assert(Std::is_same<T, T1>::value,"Where:T must be the same as T1");
+    static_assert(Std::is_same<T, T2>::value,"Where:T must be the same as T2");
     CheckTensorPosition(dst, "dst", "VECIN, VECOUT, VECCALC");
     CheckTensorPosition(mask, "mask", "VECIN, VECOUT, VECCALC");
     CheckTensorPosition(src0, "src0", "VECIN, VECOUT, VECCALC");

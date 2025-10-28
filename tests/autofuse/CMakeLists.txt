@@ -362,6 +362,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/micro_api_call/micro_cast_api_call.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_scalar_broadcast_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_where_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
