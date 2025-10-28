@@ -12,6 +12,8 @@
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/not_fuse_reason_code.h"
 #include "slice_split_fusion_strategy.h"
+#include "backend/backend_spec.h"
+#include "base/base_types.h"
 
 namespace ge {
 bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
@@ -40,7 +42,8 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
       (attr1->GetFuseType() != loop::FuseType::kSliceSplit && attr2->HasFuseType(loop::FuseType::kSliceSplit))) {
     return CanNotMergeSlice(node1, node2);
   }
-  if (BackendUtils::IsVertical(node1, node2) &&
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (BackendUtils::IsVertical(node1, node2) && backend_spec->current_soc_version == optimize::SocVersion::V1 &&
       attr1->GetFuseType() == loop::FuseType::kSliceSplit && !attr2->HasFuseType(loop::FuseType::kSliceSplit)) {
     GELOGI("node1 name is %s, type is %s.", node1->GetName().c_str(), node1->GetType().c_str());
     auto buffer = node1->GetOutDataAnchor(0).get();

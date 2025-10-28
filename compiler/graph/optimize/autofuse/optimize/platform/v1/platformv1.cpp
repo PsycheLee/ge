@@ -38,6 +38,7 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   ret->concat_alg = kConcatAlgTranspose;
   ret->gather_spec = {false, false, false};
   ret->lowering_split = false;
+  ret->current_soc_version = SocVersion::V1;
   ret->max_load_num = kMaxLoadNum;
   GELOGD("platform_v1, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
          "enable_reduce_concat_fusion = %d, max load_num = %u",

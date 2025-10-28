@@ -530,7 +530,11 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
     not_lowering_reason = ss.str();
     return LoopVar(nullptr);
   }
-  if (!output_dims.empty()) {
+  char soc_version[128] = {};
+  auto res = rtGetSocVersion(soc_version, 128U);
+  GELOGI("soc_version: %s", soc_version);
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (!output_dims.empty() && backend_spec->current_soc_version == optimize::SocVersion::V1) {
     auto index = output_dims.size() - 1;
     if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
       not_lowering_reason = "output end dim is 1, not lowering";
