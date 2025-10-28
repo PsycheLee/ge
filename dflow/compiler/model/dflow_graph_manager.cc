@@ -23,13 +23,7 @@ DflowGraphManager::~DflowGraphManager() {
   // set thread local omg_context to default value, to avoid other use invalid memory
   SetLocalOmgContext(domi::GetContext());
 }
-// delete after pkg sync
-Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &options,
-                                     GraphManager *graph_manager) {
-  (void)options;
-  (void)graph_manager;
-  return SUCCESS;
-}
+
 Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &options,
                                      const std::shared_ptr<ProcessNodeEngineImpl> &pneImpl) {
   std::lock_guard<std::mutex> lock(mutex_);

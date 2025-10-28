@@ -18,6 +18,7 @@
 #include "external/ge/ge_api_types.h"
 #include "external/ge/ge_data_flow_api.h"
 #include "dflow/compiler/model/dflow_graph_manager.h"
+#include "graph/manager/graph_manager.h"
 #include "flow_graph/flow_graph.h"
 
 namespace ge {
