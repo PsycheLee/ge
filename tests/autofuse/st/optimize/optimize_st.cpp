@@ -4032,10 +4032,10 @@ TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
   auto load1_result = impl_graph.FindNode("load1");  // vec in
   EXPECT_EQ(load1_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 4);
   auto load2_result = impl_graph.FindNode("load2");  // vec in
   EXPECT_EQ(load2_result->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 11);
 
   auto abs0_result = impl_graph.FindNode("abs0");  // vec calc
   EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
@@ -4050,29 +4050,29 @@ TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
   auto abs4_result = impl_graph.FindNode("abs4");  // vec calc
   EXPECT_EQ(abs4_result->outputs[0].attr.buf.id, 3);
   EXPECT_EQ(abs4_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
-  auto abs5_result = impl_graph.FindNode("abs5");  // vec calc
-  EXPECT_EQ(abs5_result->outputs[0].attr.buf.id, 4);
-  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs5_result = impl_graph.FindNode("abs5");  // vec calc reuse que
+  EXPECT_EQ(abs5_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, 6);
 
   auto add0_result = impl_graph.FindNode("add0");  // vec calc
-  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 5);
+  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 4);
   EXPECT_EQ(add0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto add1_result = impl_graph.FindNode("add1");  // vec calc
-  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 6);
+  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 5);
   EXPECT_EQ(add1_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs3_result = impl_graph.FindNode("abs3");  // vec calc
-  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 7);
+  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 6);
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs7_result = impl_graph.FindNode("abs7");  // vec calc
-  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 8);
+  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 7);
   EXPECT_EQ(abs7_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto add2_result = impl_graph.FindNode("add2");  // vec calc
-  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 9);
+  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 8);
   EXPECT_EQ(add2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 
   auto abs9_result = impl_graph.FindNode("abs9");  // vecout
   EXPECT_EQ(abs9_result->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 13);
 }
 
 TEST_F(OptimizerSt, concat_last1dim) {

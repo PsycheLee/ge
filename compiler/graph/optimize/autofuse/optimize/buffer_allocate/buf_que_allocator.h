@@ -10,22 +10,13 @@
 #ifndef OPTIMIZE_BUFFER_ALLOCATE_BUF_QUE_ALLOCATOR_H_
 #define OPTIMIZE_BUFFER_ALLOCATE_BUF_QUE_ALLOCATOR_H_
 
-#include <queue>
-#include "buffer_pool.h"
+#include <map>
 #include "ascir.h"
 #include "schedule_result.h"
 #include "ascgen_log.h"
+#include "tensor_mem_defs.h"
 
 namespace optimize {
-struct MemReuseAttr {
-  int64_t group_id{-1};
-  int64_t depends{std::numeric_limits<int64_t>::max()};
-  bool can_be_reused{true};        // 输出空间是否可以被复用
-  bool can_reuse_other_mem{true};  // 输出空间是否可以复用其他空间
-};
-
-using TensorReuseAttrMap = std::map<ge::AscTensorAttr *, MemReuseAttr>;
-
 class BufQueAllocator {
  public:
   Status AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result);
@@ -36,11 +27,18 @@ class BufQueAllocator {
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
   static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
+  static void InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node, const ge::AscTensor *output,
+                                             TensorInfo &tensor_info, bool is_reduce_mem_reuse);
+  static Status InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTensor *output, TensorInfo &tensor_info);
+  static Status InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info,
+                               bool is_reduce_mem_reuse);
+  static void AllocateReuseId(const ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info);
+  static TensorInfo *FindBestInplaceSource(const ge::AscNodePtr &node, const TensorInfo &output_info,
+                                           TensorInfoMap &tensor_attr_to_tensor_info);
+  static void InitGroupId(const ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info);
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
-  void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
-                           bool is_reduce_mem_reuse = false) const;
-  static void DoBufQueAllocate(const ge::AscGraph &graph, TensorReuseAttrMap &tensor_attr_to_sch_attr,
-                               size_t &total_vecin_nums, size_t &total_vecout_nums);
+  Status AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
+                             bool is_reduce_mem_reuse = false) const;
   static Status ShortenVecinLifetime(ge::AscGraph &graph);
   static Status ShortenVecoutLifetime(ge::AscGraph &graph);
   static Status GetAndSetNodeTempBuffer(const ge::AscNodePtr &node);
