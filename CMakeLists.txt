@@ -286,6 +286,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ut_jit_execution
                                         ut_eager_style_builder
                                         ut_libge_common_utest
+                                        ut_graph_construction
                                         graphtuner_executor)
     elseif(ENABLE_PYTHON_ST)
         add_dependencies(select_targets llm_wrapper
