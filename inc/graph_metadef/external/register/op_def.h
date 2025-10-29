@@ -109,6 +109,7 @@ enum class ScalarType : uint32_t {
 enum class HcclServerType : uint32_t {
   AICPU = 0,
   AICORE = 1,
+  CCU = 2,
   MAX
 };
 
