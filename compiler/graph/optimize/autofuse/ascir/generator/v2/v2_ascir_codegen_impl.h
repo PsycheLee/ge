@@ -1016,14 +1016,18 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
 
 class WhereAscIrCodegenImplV2 : public AscIrCodegen {
  public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcWhereTmpSize(node);
+  }
+
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "WhereRegApiCall";
+    return "WhereApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "Where";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"where_v2_reg_base.h"};
+    return {"duplicate.h", "where_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
