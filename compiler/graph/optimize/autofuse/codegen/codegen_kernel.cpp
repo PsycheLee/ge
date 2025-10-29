@@ -3978,9 +3978,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcCastStr = {
     #include "cast_str.h"
   };
-  // const string kAscendcCastRegStr = {
-  //   #include "cast_reg_base.h"
-  // };
   const string kAscendcClipbyvalueStr = {
     #include "clipbyvalue_str.h"
   };
@@ -4197,7 +4194,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"duplicate.h", kAscendcDuplicateStr},
       {"broadcast.h", kAscendcBroadcastStr},
       {"cast.h", kAscendcCastStr},
-      // {"cast_reg_base.h", kAscendcCastRegStr},
       {"clipbyvalue.h", kAscendcClipbyvalueStr},
       {"compare.h", kAscendcCompareStr},
       {"compare_v2.h", kAscendcCompareV2Str},
