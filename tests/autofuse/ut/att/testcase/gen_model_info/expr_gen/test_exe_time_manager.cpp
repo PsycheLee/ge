@@ -122,4 +122,22 @@ TEST_F(TestExeTimePass, case4)
   EXPECT_EQ(exe_time_cast0.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
   EXPECT_EQ(exe_time_store.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
+
+TEST_F(TestExeTimePass, exec_condition) {
+  ge::AscGraph graph("graph");
+  att::BrcBufBeforeAutoFuse4(graph);
+  att::BrcBufAfterScheduler4(graph);
+  att::BrcBufAfterQueBufAlloc4(graph);
+  auto load = graph.FindNode("cast0");
+  load->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
+  TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  auto ret = ascend_graph_parser.GraphParser(graph);
+  TenaryOp exe_time_cast0;
+  TenaryOp exe_time_store;
+  GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
+  EXPECT_EQ(exe_time_cast0.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size / (Ceiling((Z2 / (z2t_size)))))");
+  EXPECT_EQ(exe_time_store.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+}
 }

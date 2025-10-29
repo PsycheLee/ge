@@ -111,8 +111,10 @@ TEST(CodegenKernel, StoreRegApiCall_TwoStoreOneOutput) {
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
@@ -225,8 +227,10 @@ TEST(CodegenKernel, StoreRegApiCall_NeetMte3SyncMte2) {
 
   kernel.tiler.AddAxis(z0);
   kernel.tiler.AddAxis(z1);
+  kernel.tiler.AddAxis(z2);
   kernel.tiler.AddSizeVar(ge::SizeVar(s0));
   kernel.tiler.AddSizeVar(ge::SizeVar(s1));
+  kernel.tiler.AddSizeVar(ge::SizeVar(s2));
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;

@@ -49,6 +49,7 @@ class BaseAlignmentStrategy {
 
   // 只允许load出现尾轴非连续
   ge::Status AlignVectorizedStrides(ascir::ImplGraph &impl_graph);
+  static ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr, AlignmentType align_type);
 
  protected:
   virtual AlignmentType GetDefaultAlignmentType() = 0;
@@ -75,7 +76,7 @@ class BaseAlignmentStrategy {
   bool SetAlignInfoForNodeOutputs(AlignmentType aligned_type, ge::AscNode *node, std::set<ge::Node *> &visited_nodes,
                                   std::queue<ge::Node *> &node_queue);
 
-  ge::Status AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph);
+  static ge::Status AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph);
   ge::Status CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr, bool &is_no_need_pad);
   ge::Status AddPadForAlignmentConflictNode(ascir::ImplGraph &impl_graph);
   // 多输入elewise,有一个fix,需要向上传递fix状态,防止输入链路上被后续节点刷成align
@@ -85,5 +86,9 @@ class BaseAlignmentStrategy {
   std::map<ge::ComputeType, AlignInferFunc> compute_type_to_infer_func_;
   inline static uint32_t align_width_ = 32U;
 };
+
+bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load);
+Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load);
+
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H

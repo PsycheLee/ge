@@ -53,45 +53,6 @@ Status UnalignedTemplate::UnAlignVectorizedStrides(const ge::AscNodePtr &node) {
   return ge::SUCCESS;
 }
 
-Status UnalignedTemplate::AddRemovePadNode(const ge::AscNodePtr &node, ge::AscGraph &impl_graph) {
-  // 先校验RemovePad是否支持当前节点的输入输出数据类型
-  const auto &dtype = node->outputs[0].attr.dtype;
-  std::vector<ge::DataType> exp_dtypes{dtype};
-  GE_WARN_ASSERT(ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes) == ge::SUCCESS,
-                 "RemovePad not support dtype=%s", ge::TypeUtils::DataTypeToSerialString(dtype).c_str());
-  // 当前支持增加RemovePad的节点都是单输出多引用，暂不考虑多输出场景。
-  GELOGD("%s[%s] need add RemovePad node, dtype=%s", node->GetTypePtr(), node->GetNamePtr(),
-         ge::TypeUtils::DataTypeToSerialString(dtype).c_str());
-  GE_CHECK_NOTNULL(node->GetOpDesc());
-  const std::string node_name = node->GetName() + "_remove_pad";
-  ge::ascir_op::RemovePad remove_pad_op(node_name.c_str());
-  auto remove_pad_node = impl_graph.AddNode(remove_pad_op);
-  GE_CHECK_NOTNULL(remove_pad_node);
-  GE_CHECK_NOTNULL(remove_pad_node->GetOpDesc());
-  remove_pad_node->GetOpDesc()->AddInputDesc(0U, node->GetOpDesc()->GetInputDesc(0U));
-
-  const auto &remove_pad_in_anchor = remove_pad_node->GetInDataAnchor(0);
-  const auto &remove_pad_out_anchor = remove_pad_node->GetOutDataAnchor(0);
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    GE_CHECK_NOTNULL(out_anchor);
-    for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
-      GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, peer_in_anchor, remove_pad_out_anchor));
-    }
-    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, remove_pad_in_anchor));
-  }
-
-  GE_CHECK_GE(remove_pad_node->GetAllInDataAnchorsSize(), 1U);
-  GE_CHECK_GE(remove_pad_node->GetAllOutDataAnchorsSize(), 1U);
-  remove_pad_node->attr = node->attr;
-  remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  remove_pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
-  remove_pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  remove_pad_node->inputs[0].attr = node->outputs[0].attr;
-  remove_pad_node->outputs[0].attr = node->outputs[0].attr;
-  GE_WARN_ASSERT(UnAlignVectorizedStrides(remove_pad_node) == ge::SUCCESS);
-  return ge::SUCCESS;
-}
-
 Status UnalignedTemplate::ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const ge::NodePtr &ge_node,
                                                 std::set<ge::NodePtr> &visited_nodes) {
   // 这些节点不需要对齐
@@ -105,8 +66,9 @@ Status UnalignedTemplate::ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const 
   visited_nodes.insert(node);
   // step3: 判断是否需要插入RemovePad，如果需要则插入RemovePad并结束
   if (NeedRemovePad(node)) {
-    GE_WARN_ASSERT(AddRemovePadNode(node, impl_graph) == ge::SUCCESS, "Add RemovePad node failed.");
-    const auto remove_pad_node = node->GetOutDataNodes().at(0);
+    ge::AscNodePtr remove_pad_node = nullptr;
+    GE_WARN_ASSERT(ScheduleUtils::AddRemovePadAfter(impl_graph, node, remove_pad_node) == ge::SUCCESS);
+    GE_WARN_ASSERT(UnAlignVectorizedStrides(remove_pad_node) == ge::SUCCESS);
     visited_nodes.insert(remove_pad_node);
     return ge::SUCCESS;
   }
@@ -178,7 +140,8 @@ bool UnalignedTemplate::NeedDropBasedCase(const ge::AscGraph &origin_graph, cons
   // 场景2：静态shape，尾轴小于32B，一定走非对齐模板
   const auto store_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Store>(new_case);
   if (ScheduleUtils::IsTailAxisLessThan(store_node, kAlignWidth)) {
-    GELOGI("Graph[%s] Store[%s] tail axis size < 32Bytes.", new_case.GetName().c_str(), store_node->GetNamePtr());
+    GELOGI("Graph[%s] Store[%s] tail axis size < %u Bytes.", new_case.GetName().c_str(), store_node->GetNamePtr(),
+      kAlignWidth);
     return true;
   }
 

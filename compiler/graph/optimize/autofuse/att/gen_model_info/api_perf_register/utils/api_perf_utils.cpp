@@ -225,7 +225,7 @@ void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_con
   }
 }
 
-ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &repeat, const std::vector<Expr> &dims,
+ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &swap_outer_repeat, const std::vector<Expr> &dims,
                             PerfOutputInfo &perf) {
   NodeDetail cur_node =
       NodeDetail{node_info.name, node_info.optype, {node_info.input_dtype[0]}, {node_info.output_dtype[0]}};
@@ -234,10 +234,14 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &repeat, con
   GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
   if (cur_node.optype == kMoveUbToGm) {
     ascendcperf::StorePerf(cur_node, perf);
-    perf.pipe_res[PipeType::AIV_MTE3] = repeat * GetPipeCost(perf, PipeType::AIV_MTE3);
+    perf.pipe_res[PipeType::AIV_MTE3] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE3);
   } else {
-    ascendcperf::LoadPerf(cur_node, perf);
-    perf.pipe_res[PipeType::AIV_MTE2] = repeat * GetPipeCost(perf, PipeType::AIV_MTE2);
+    if (node_info.optype == kMoveNddma) {
+      ascendcperf::NddmaPerf(cur_node, perf);
+    } else {
+      ascendcperf::LoadPerf(cur_node, perf);
+    }
+    perf.pipe_res[PipeType::AIV_MTE2] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE2);
   }
   return ge::SUCCESS;
 }
@@ -498,7 +502,8 @@ bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info) {
 inline bool IsLoadStore(const std::string &op_type) {
   static const std::set<std::string> kOpType = {
       kMoveGmToUb,
-      kMoveUbToGm
+      kMoveUbToGm,
+      kMoveNddma
   };
   return kOpType.find(op_type) != kOpType.end();
 }

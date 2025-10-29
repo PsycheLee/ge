@@ -186,6 +186,7 @@ inline const std::string kMoveL0cToL2 = "CopyL0CToL2";
 inline const std::string kMoveL0cToGm = "T_FixPipeTrans";
 inline const std::string kMoveGmToUb = "Load"; // ASCIR
 inline const std::string kMoveUbToGm = "Store"; // ASCIR
+inline const std::string kMoveNddma = "Nddma"; // ASCIR
 // cube
 inline const std::string kComputeCube = "T_Mmad";
 inline const std::string kMatMul = "MatMul";

@@ -32,6 +32,10 @@ inline Status FallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &a
     GELOGI("graph %s fuse type is concat, don't fallback.", asc_graph.GetName().c_str());
     return SUCCESS;
   }
+  if (autofuse_attr->HasFuseType(loop::FuseType::kCube)) {
+    GELOGI("graph %s fuse type is kCube, don't fallback.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(AscGraphUtils::GetComputeGraph(asc_graph), asc_node));
   for (const auto &node : asc_graph.GetAllNodes()) {
     if ((node->GetType() != kLoadType) && (node->GetType() != kStoreType) && (node->GetType() != kGatherType)) {

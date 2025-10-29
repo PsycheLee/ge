@@ -18,7 +18,8 @@
 #include "optimize/graph_pass/scalar_broadcast_optimization.h"
 #include "optimize/graph_pass/expand_dims_for_all_reduce.h"
 #include "optimize/platform/v2/graph_pass/continues_broadcast_optimization.h"
-#include "optimize/platform/v2/graph_pass/gather_reduce_fusion.h"
+#include "optimize/platform/v2/graph_pass/gather_to_load.h"
+#include "optimize/platform/v2/graph_pass/split_concat_optimization_pass.h"
 
 namespace optimize {
 class PassRunnerV2 final : public BasePassRunner {
@@ -31,7 +32,8 @@ class PassRunnerV2 final : public BasePassRunner {
     this->RegisterPass<ScalarBroadcastOptimizationPass>();
     this->RegisterPass<ExpandDimsForAllReducePass>();
     this->RegisterPass<ContinuesBroadcastOptimizationPass>();
-    this->RegisterPass<GatherReduceFusionPass>();
+    this->RegisterPass<GatherToLoadPass>();
+    this->RegisterPass<SplitConcatOptimizationPass>();
   }
 };
 }  // namespace optimize

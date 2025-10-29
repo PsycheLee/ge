@@ -91,6 +91,36 @@ void ExeTimePassManager::CheckBroadcast(const NodeInfo &node) {
   }
 }
 
+ge::Status CheckExecConditionBroadcast(const TuningSpacePtr tuning_space, const NodeInfo &node, SubAxis *axis,
+                                       bool &is_split, Expr **fused_axis) {
+  GE_ASSERT_NOTNULL(tuning_space);
+  GE_ASSERT_NOTNULL(axis);
+  GE_ASSERT_NOTNULL(fused_axis);
+  if (node.exec_condition != ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis &&
+      node.exec_condition != ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis) {
+    GELOGD("exec_condition not match");
+    return ge::SUCCESS;
+  }
+  is_split = true;
+  if (node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis) {
+    for (const auto &axes : tuning_space->sub_axes) {
+      GE_ASSERT_NOTNULL(axes);
+      if (axes->is_split == false || axes->axis_type != AxisPosition::OUTER) {
+        continue;
+      }
+      for (const auto parent_axis : axes->parent_axis) {
+        GE_ASSERT_NOTNULL(parent_axis);
+        if (parent_axis->name == axis->name) {
+          GELOGD("fused_axis %s", Str(axes->repeat).c_str());
+          *fused_axis = &axes->repeat;
+          break;
+        }
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
 void ExeTimePassManager::CheckReduce(const NodeInfo &node) {
   const std::vector<std::string> kNodeReduce = {"Sum", "Max", "Min"};
   if (std::find(kNodeReduce.begin(), kNodeReduce.end(), node.node_type) != kNodeReduce.end()) {
@@ -106,6 +136,11 @@ void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
   bool broadcast_node = false;
   for (int32_t i = nodes.size() - 1; i >= 0; --i) {
     auto &node = nodes[i];
+    if (node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis ||
+        node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis) {
+      GELOGD("insert brc inline node by exec_condition %s", node.name.c_str());
+      brc_buf_node_.insert(node.name);
+    }
     if (broadcast_node) {
       brc_buf_node_.insert(node.name);
     }
@@ -172,6 +207,7 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
   bool a_split = false;
   bool r_split = false;
   Expr cur_exe_time;
+  Expr *fused_axis = nullptr;
   if (brc_buf_node_.find(node.name) == brc_buf_node_.end()) {
     return TenaryOp(exe_time);
   }
@@ -188,10 +224,17 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
         CheckSplit(broadcast_axis_, node_name, orig_axis->name, b_split);
         CheckSplit(reduce_axis_, node_name, orig_axis->name, r_split);
         CheckSplit(non_reduce_axis_, node_name, orig_axis->name, a_split);
+        CheckExecConditionBroadcast(tuning_space_, node, orig_axis, b_split, &fused_axis);
       }
       if (b_split) {
         break;
       }
+    }
+    if (fused_axis != nullptr) {
+      cur_exe_time = ge::sym::Div(exe_time, *fused_axis);
+      GELOGD("fused broadcast updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(),
+             Str(cur_exe_time).c_str());
+      return TenaryOp(cur_exe_time);
     }
     if (!b_split) {
       continue;

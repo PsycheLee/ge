@@ -29,6 +29,8 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
                                  const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
                                  const gert::OpImplSpaceRegistryV2Ptr &space_registry);
+ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
+                                             OpRunInfoV2 &run_info, ge::ConstNodePtr node);
 ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                        OpRunInfoV2 &run_info);
 ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,

@@ -24,7 +24,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
-#include "tests/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"
 
 using namespace std;

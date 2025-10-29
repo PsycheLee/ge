@@ -18,13 +18,22 @@
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascir_ops_utils.h"
 #include "ascir_utils.h"
+#include "platform/common/base_alignment_strategy.h"
 
 namespace {
-const uint32_t kMaxInsNum = 30U;
-const size_t kMaxIONum = 4UL;
-const int32_t kMaxBitWidthGap = 2;
-const int64_t kOutLoopAxisId = -1L;
-const size_t kMinVfNodesNum = 2UL;
+constexpr uint32_t kMaxInsNum = 30U;
+constexpr size_t kMaxIONum = 4UL;
+constexpr int32_t kMaxBitWidthGap = 2;
+constexpr int64_t kOutLoopAxisId = -1L;
+constexpr size_t kMinVfNodesNum = 2UL;
+
+ge::Status UnalignNode(const ge::AscNodePtr &node) {
+  for (const auto &tensor : node->outputs()) {
+    GE_ASSERT_SUCCESS(optimize::BaseAlignmentStrategy::SetVectorizedStridesForTensor(
+        node, tensor->attr, optimize::AlignmentType::kNotAligned));
+  }
+  return ge::SUCCESS;
+}
 
 bool IsScalarBrc(const ge::AscNodePtr &node) {
   if (!optimize::ScheduleUtils::IsBroadcast(node)) {
@@ -32,8 +41,17 @@ bool IsScalarBrc(const ge::AscNodePtr &node) {
   }
   const auto &vectorized_strides = node->inputs[0].attr.vectorized_strides;
   return std::all_of(vectorized_strides.begin(), vectorized_strides.end(), [](const ge::Expression &stride) {
-    return ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+    return ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero);
   });
+}
+
+int64_t FindLastNonBrcAxis(const std::vector<int64_t> &vec_axis, const std::vector<ge::Expression> &vec_strides) {
+  for (int64_t i = static_cast<int64_t>(vec_strides.size()) - 1; i >= 0; i--) {
+    if (!ascgen_utils::ExpressEq(vec_strides[i], ge::sym::kSymbolZero)) {
+      return vec_axis[i];
+    }
+  }
+  return ge::kIdNone;
 }
 
 std::unordered_set<size_t> IdentifyZeroStrideVectorAxisIndices(const ascir::ImplGraph &owner_graph) {
@@ -177,7 +195,7 @@ std::vector<std::vector<int64_t>> MergeContinuousPairs(const std::vector<std::pa
 ge::Status ApplyMerge(const ge::AscNodePtr &node, const ge::AxisPtr &merged_axis,
                       const std::vector<ge::AxisId> &from_ids) {
   // vector axis
-  for (auto output : node->outputs()) {
+  for (const auto output : node->outputs()) {
     std::vector<ge::Expression> vec_repeats;
     GE_ASSERT_SUCCESS(optimize::ScheduleUtils::GetVectorRepeats(output->attr.repeats, output->attr.axis,
                                                                 output->attr.vectorized_axis, vec_repeats));
@@ -204,6 +222,68 @@ void AddAnchorToOrderMap(
   if (!found) {
     anchor_vector.emplace_back(peer_out_anchor, std::vector<ge::InDataAnchorPtr>{in_anchor});
   }
+}
+
+bool NeedRemovePad(const ge::AscNodePtr &node) {
+  // 如果是非scalar的Broadcast节点，直接插RemovePad，结束循环
+  if (optimize::ScheduleUtils::IsBroadcast(node) && !optimize::ScheduleUtils::IsScalarBroadcastNode(node)) {
+    return true;
+  }
+  if (ascgen_utils::IsNodeContainsBrcInline(node)) {
+    return true;
+  }
+  if (optimize::ScheduleUtils::IsLoad(node) && node->GetInDataNodesSize() == 1UL && node->GetOutDataNodesSize() > 0UL) {
+    // 判断Load是否是非连续的
+    const auto &repeats = node->outputs[0].attr.repeats;
+    const auto &strides = node->outputs[0].attr.strides;
+    return !optimize::ScheduleUtils::IsContinuesStrides(repeats, strides);
+  }
+  return false;
+}
+
+bool IsPeerNodesContainsVF(const ge::OutDataAnchorPtr &anchor) {
+  GE_ASSERT_NOTNULL(anchor);
+  for (const auto &peer_in_anchor : anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_NOTNULL(peer_in_anchor);
+    const auto &peer_in_node = peer_in_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(peer_in_node);
+    if (ge::ops::IsOps<ge::ascir_op::VectorFunc>(peer_in_node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+ge::Status ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const ge::NodePtr &ge_node,
+                                 std::set<ge::NodePtr> &visited_nodes) {
+  // 这些节点不需要对齐
+  if (optimize::ScheduleUtils::IsIOBuffer(ge_node) || optimize::ScheduleUtils::IsRemovePad(ge_node)) {
+    return ge::SUCCESS;
+  }
+  const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);
+  if (visited_nodes.find(node) != visited_nodes.end()) {
+    return ge::SUCCESS;
+  }
+  visited_nodes.insert(node);
+  // 判断是否需要插入RemovePad，如果需要则插入RemovePad并结束
+  if (NeedRemovePad(node)) {
+    ge::AscNodePtr remove_pad_node = nullptr;
+    for (uint32_t idx = 0U; idx < node->GetAllOutDataAnchorsSize(); idx++) {
+      if (IsPeerNodesContainsVF(node->GetOutDataAnchor(static_cast<int32_t>(idx)))) {
+        continue;
+      }
+      GE_ASSERT_SUCCESS(optimize::ScheduleUtils::AddRemovePadAfter(impl_graph, node, remove_pad_node, idx));
+      GE_ASSERT_SUCCESS(UnalignNode(remove_pad_node));
+      visited_nodes.insert(remove_pad_node);
+    }
+    return ge::SUCCESS;
+  }
+  // 如果不需要插入RemovePad，则还原不对齐的vector_strides
+  GE_ASSERT_SUCCESS(UnalignNode(node));
+  for (const auto &in_node : node->GetInDataNodes()) {
+    GE_ASSERT_SUCCESS(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes));
+  }
+  return ge::SUCCESS;
 }
 }  // namespace
 namespace optimize {
@@ -809,7 +889,11 @@ ge::Status VectorFuncPartitioner::ModifySubgraphAttrs(ge::AscGraph &vf_graph) {
   // step3 set loop_axis && tensor id tensor attr include position && alloc type
   GE_ASSERT_SUCCESS(SetSubGraphAttrs(vf_graph), "Failed to set tensor attr.");
 
-  // step4 topologic sorting by loop
+  // 暂时关闭，后续打开 // step4 reorder axes for brc inline
+  // 暂时关闭，后续打开 // GE_ASSERT_SUCCESS(ReorderAxesForBrcInline(vf_graph), "Failed to reorder axes for brc inline,
+  // 暂时关闭，后续打开 // Graph[%s].", vf_graph.GetName().c_str());
+
+  // step5 topologic sorting by loop
   GE_ASSERT_SUCCESS(TopologicalSortingForVfGraph(vf_graph), "Failed to do topological sorting for subgraph[%s].",
                     vf_graph.GetName().c_str());
   return ge::SUCCESS;
@@ -817,8 +901,9 @@ ge::Status VectorFuncPartitioner::ModifySubgraphAttrs(ge::AscGraph &vf_graph) {
 
 ge::Status VectorFuncPartitioner::BuildSubgraphs() {
   for (const auto &cluster : cluster_dict_.GetAllClusters()) {
-    // 单节点不融合
-    if (!cluster->meta_data_.enable_vf || cluster->Nodes().size() < kMinVfNodesNum) {
+    // 不包含隐士广播的单节点不融合
+    if (!cluster->meta_data_.enable_vf ||
+        (cluster->Nodes().size() < kMinVfNodesNum && !ascgen_utils::IsNodeContainsBrcInline(cluster->Nodes().back()))) {
       continue;
     }
     // 1. create vf op && subgraph
@@ -842,6 +927,10 @@ ge::Status VectorFuncPartitioner::BuildSubgraphs() {
     auto graph_attr = ge::AscGraphUtils::GetComputeGraph(sub_graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
     graph_attr->axis = all_axis;
   }
+
+  // 暂时关闭，后续打开 // step 4. add RemovePad for brc inline
+  // 暂时关闭，后续打开 // GE_ASSERT_SUCCESS(AddRemovePadForBrcInline(impl_graph_), "Failed to add RemovePad for brc
+  // 暂时关闭，后续打开 // inline, Graph[%s].", impl_graph_.GetName().c_str());
   return ge::SUCCESS;
 }
 
@@ -900,6 +989,49 @@ ge::Status VectorFuncPartitioner::TopologicalSortingForVfGraph(ge::AscGraph &gra
   GE_ASSERT_NOTNULL(compute_graph);
   compute_graph->TopologicalSorting(func);
 
+  return ge::SUCCESS;
+}
+
+ge::Status VectorFuncPartitioner::ReorderAxesForBrcInline(const ge::AscGraph &graph) {
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetInDataNodes().empty() || node->GetOutDataNodes().empty()) {
+      continue;
+    }
+    const auto &out_attr = node->outputs[0].attr;
+    node->attr.sched.loop_axis = FindLastNonBrcAxis(out_attr.vectorized_axis, out_attr.vectorized_strides);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status VectorFuncPartitioner::AddRemovePadForBrcInline(ge::AscGraph &graph) {
+  // step1: 收集所有的Store节点，因为Output只有1个输入且必定是Store
+  std::vector<ge::NodePtr> store_nodes;
+  std::set<ge::NodePtr> brc_inline_nodes;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsStore(node)) {
+      store_nodes.push_back(node);
+    }
+    if (ascgen_utils::IsNodeContainsBrcInline(node)) {
+      brc_inline_nodes.insert(node);
+    }
+  }
+  if (brc_inline_nodes.empty()) {
+    GELOGD("Sub graph[%s] not contains brc inline node.", graph.GetName().c_str());
+    return ge::SUCCESS;
+  }
+
+  std::set<ge::NodePtr> visited_nodes;
+  // step2: 从Store节点倒序遍历，output节点本身不需要取消对齐
+  for (const auto &node : store_nodes) {
+    const auto &src_nodes = node->GetInDataNodes();
+    const auto connect_to_concat = (!src_nodes.empty()) && (src_nodes.at(0U)->GetType() == ge::ascir_op::Concat::Type);
+    if ((!connect_to_concat) && ScheduleUtils::IsContinuesVecStrides(std::dynamic_pointer_cast<ge::AscNode>(node))) {
+      GELOGD("Graph[%s] Node[%s] is continues.", graph.GetName().c_str(), node->GetNamePtr());
+      continue;
+    }
+    GE_ASSERT_SUCCESS(ReverseDfsUnAlignNode(graph, node, visited_nodes));
+  }
+  visited_nodes.clear();
   return ge::SUCCESS;
 }
 }  // namespace optimize

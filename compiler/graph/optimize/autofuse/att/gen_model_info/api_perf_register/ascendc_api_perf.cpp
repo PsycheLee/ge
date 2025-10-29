@@ -85,6 +85,14 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   return load_perf_func(node_info, perf);
 }
 
+ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  std::string registered_key_name;
+  GE_ASSERT_SUCCESS(GetApiRegisterVerName(registered_key_name));
+  const auto nddma_perf_func = GetAscendCPerfFunc(kNddma + registered_key_name);
+  GE_ASSERT_NOTNULL(nddma_perf_func);
+  return nddma_perf_func(node_info, perf);
+}
+
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   std::string registered_key_name;
   GE_ASSERT_SUCCESS(GetApiRegisterVerName(registered_key_name));

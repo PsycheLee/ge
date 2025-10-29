@@ -6,6 +6,11 @@
 
 using namespace ascgen_utils;
 
+namespace {
+const std::string kCubeTilingType = "TCubeTiling";
+const std::string kCubeTilingField = "cube_tiling_data";
+}  // namespace
+
 codegen::TilingData::TilingData(const std::string &kernel, const std::string &name_class)
     : class_name(name_class), kernel_name(kernel){}
 
@@ -467,11 +472,13 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
   const_gen_ss << "  ResLimit limit;" << std::endl;
   const_gen_ss << "  limit.aiv_num = aiv_num;" << std::endl;
   const_gen_ss << "  limit.ub_size = ub_size - 256;" << std::endl;
-  const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
-  if (is_inductor_scene) {
-    const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
-  } else {
-    const_gen_ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
+  if (!ascgen_utils::IsCubeFusedScheduled(fused_schedule_result)) {
+    const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+    if (is_inductor_scene) {
+      const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+    } else {
+      const_gen_ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
+    }
   }
 
   pre_func_ss << GenGenTilingDataFieldConstDefFunc() << std::endl;

@@ -246,68 +246,70 @@ bool IsSupportBlkTensorInput(const ge::AscNodePtr &node) {
   return (supported_ops.count(node->GetType()) > 0U);
 }
 
+void MergeBrcAxisRepeats(const std::vector<ge::Expression> &input0_repeats, const std::vector<ge::Expression> &input1_repeats,
+                         const std::vector<ascir::SizeExpr> &input1_strides, std::vector<ge::Expression> &i0_merge_repeats,
+                         std::vector<ge::Expression> &i1_merge_repeats) {
+  MergeBrcAxisParams in0(input0_repeats, input1_strides);
+  MergeBrcAxisParams in1(input1_repeats, input1_strides);
+  MergeBrcAxisRepeats(in0, in1);
+  i0_merge_repeats = in0.merge_repeats;
+  i1_merge_repeats = in1.merge_repeats;
+}
+
 /**
  * 合并连续的广播轴和非广播轴，默认各个入参合法（即数组长度一致），合轴逻辑：
  * 合轴后的最内轴是非广播轴，要求对齐；合轴后的其他轴不要求对齐；忽略全为1的轴。
- * @param input0_repeats     输入0的vector_repeats, 带广播
- * @param input1_repeats     输入1的vector_repeats, 不带广播
- * @param input1_strides     输入1的vector_strides
- * @param i0_meger_repeates  输入0，合并后的vector_repeats
- * @param i1_meger_repeates  输入1，合并后的vector_repeats
  */
-void MergeBrcAxisRepeats(const std::vector<ge::Expression> &input0_repeats, const std::vector<ge::Expression> &input1_repeats,
-                         const std::vector<ascir::SizeExpr> &input1_strides, std::vector<ge::Expression> &i0_meger_repeates,
-                         std::vector<ge::Expression> &i1_meger_repeates) {
-  std::vector<ge::Expression> in0_repeats_no_one;
-  in0_repeats_no_one.reserve(input0_repeats.size());
-  std::vector<ge::Expression> in1_repeats_no_one;
-  in1_repeats_no_one.reserve(input1_repeats.size());
-  std::vector<ge::Expression> in1_strides_no_one;
-  in1_strides_no_one.reserve(input1_strides.size());
-  for (size_t i = 0UL; i < input0_repeats.size(); i++) {
-    if (ExpressEq(input0_repeats[i], ONE) && ExpressEq(input1_repeats[i], ONE)) {
+void MergeBrcAxisRepeats(MergeBrcAxisParams &in0, MergeBrcAxisParams &in1) {
+  // 剔除输入对应位置全是1的轴
+  for (size_t i = 0UL; i < in0.repeats.size(); i++) {
+    if (ExpressEq(in0.repeats[i], ONE) && ExpressEq(in1.repeats[i], ONE)) {
       continue;
     }
-    in0_repeats_no_one.push_back(input0_repeats[i]);
-    in1_repeats_no_one.push_back(input1_repeats[i]);
-    in1_strides_no_one.push_back(input1_strides[i]);
+    in0.repeats_no_one.push_back(in0.repeats[i]);
+    in1.repeats_no_one.push_back(in1.repeats[i]);
+    in0.strides_no_one.push_back(ExpressEq(in0.strides[i], Zero) ? ONE : in0.strides[i]);
+    in1.strides_no_one.push_back(ExpressEq(in1.strides[i], Zero) ? ONE : in1.strides[i]);
+    in0.is_axis_brc.push_back(!ExpressEq(in0.repeats[i], in1.repeats[i]) && ExpressEq(in0.repeats[i], ONE));
+    in1.is_axis_brc.push_back(!ExpressEq(in0.repeats[i], in1.repeats[i]) && ExpressEq(in1.repeats[i], ONE));
   }
-  if (in0_repeats_no_one.empty()) {  // 全是1
-    i0_meger_repeates.push_back(ge::Symbol(1));
-    i1_meger_repeates.push_back(ge::Symbol(1));
+  // 两个输入全是1
+  if (in0.repeats_no_one.empty()) {
+    in0.merge_repeats.push_back(ONE);
+    in1.merge_repeats.push_back(ONE);
     return;
   }
-  bool pre_is_same = ExpressEq(in0_repeats_no_one[0], in1_repeats_no_one[0]);
+  bool pre_is_same = ExpressEq(in0.repeats_no_one[0], in1.repeats_no_one[0]);
   std::vector<size_t> partition = {0};
-  for (size_t i = 1UL; i < in0_repeats_no_one.size(); i++) {
-    const bool cur_is_same = ExpressEq(in0_repeats_no_one[i], in1_repeats_no_one[i]);
-    if (pre_is_same != cur_is_same) {
+  for (size_t i = 1UL; i < in0.repeats_no_one.size(); i++) {
+    const bool cur_is_same = ExpressEq(in0.repeats_no_one[i], in1.repeats_no_one[i]);
+    const bool i0_can_merge = !(in0.is_axis_brc[i - 1UL] ^ in0.is_axis_brc[i]);
+    const bool i1_can_merge = !(in1.is_axis_brc[i - 1UL] ^ in1.is_axis_brc[i]);
+    if (pre_is_same != cur_is_same || !i0_can_merge || !i1_can_merge) {
       partition.push_back(i);
       pre_is_same = cur_is_same;
     }
   }
-  i0_meger_repeates.resize(partition.size());
-  i1_meger_repeates.resize(partition.size());
+  in0.merge_repeats.resize(partition.size());
+  in1.merge_repeats.resize(partition.size());
 
   // 合并后的前N-1个轴，直接repeats累乘
   size_t start = 0UL;
   for (size_t i = start + 1UL; i < partition.size(); i++) {
-    size_t end = partition[i];
-    i0_meger_repeates[i - 1UL] = ge::Symbol(1);
-    i1_meger_repeates[i - 1UL] = ge::Symbol(1);
+    const size_t end = partition[i];
+    in0.merge_repeats[i - 1UL] = ONE;
+    in1.merge_repeats[i - 1UL] = ONE;
     for (size_t j = start; j < end; j++) {
-      i0_meger_repeates[i - 1UL] = i0_meger_repeates[i - 1UL] * in0_repeats_no_one[j];
-      i1_meger_repeates[i - 1UL] = i1_meger_repeates[i - 1UL] * in1_repeats_no_one[j];
+      in0.merge_repeats[i - 1UL] = in0.merge_repeats[i - 1UL] * in0.repeats_no_one[j];
+      in1.merge_repeats[i - 1UL] = in1.merge_repeats[i - 1UL] * in1.repeats_no_one[j];
     }
     start = end;
   }
-  // 最后1个轴，repeats*strides
-  if (start < in1_strides_no_one.size()) {
-    i0_meger_repeates[i0_meger_repeates.size() - 1UL] = in0_repeats_no_one[start] * in1_strides_no_one[start];
-    i1_meger_repeates[i1_meger_repeates.size() - 1UL] = in1_repeats_no_one[start] * in1_strides_no_one[start];
+  // 最后1个轴，repeats * strides
+  if (start < in1.strides_no_one.size()) {
+    in0.merge_repeats[in0.merge_repeats.size() - 1UL] = in0.repeats_no_one[start] * in0.strides_no_one[start];
+    in1.merge_repeats[in1.merge_repeats.size() - 1UL] = in1.repeats_no_one[start] * in1.strides_no_one[start];
   }
-  GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s",
-         VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
 }
 
 bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
@@ -502,9 +504,7 @@ std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir
 
 bool IsScalarInput(const std::vector<ge::Expression> &repeats) {
   return std::all_of(repeats.begin(), repeats.end(),
-                   [](const ge::Expression &repeat) {
-                     return ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
-                   });
+                     [](const ge::Expression &repeat) { return ExpressEq(repeat, One); });
 }
 
 bool IsNodeSupportsVectorFunction(const ge::AscNodePtr &node) {
@@ -535,6 +535,50 @@ bool IsNodeSupportsScalarIfExchangeInputs(const ge::AscNodePtr &node, const std:
   GE_ASSERT_NOTNULL(codegen_impl, "Failed to get AscIrCodegen implementation.");
   return codegen_impl->IsScalarInputSupportedIfExchangeInputs(is_scalar_list);
 }
+
+/**
+ * 节点是否支持隐士广播(brc inline)特性
+ * 【注意】与下方的IsNodeContainsBrcInline是否包含隐士广播不同
+ */
+bool IsNodeSupportsBrcInline(const ge::AscNodePtr &node) {
+  const auto &codegen_impl = GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(codegen_impl, "Failed to get AscIrCodegen implementation.");
+  return codegen_impl->IsBrcInlineSupported(*node);
+}
+
+/**
+ * 判断节点是否包含隐士广播(brc inline)，判断逻辑是节点只有 2 个输入，并且两个输入的 repeats 不同。
+ * 【注意】包含隐士广播的节点一定支持隐士广播特性
+ */
+bool IsNodeContainsBrcInline(const ge::AscNodePtr &node) {
+  if (node->inputs().size() != 2UL) {
+    return false;
+  }
+  const std::vector<ge::Expression> &vec_strides1 = node->inputs[0].attr.vectorized_strides;
+  const std::vector<ge::Expression> &vec_strides2 = node->inputs[1].attr.vectorized_strides;
+
+  const auto is_scalar = [](const std::vector<ge::Expression> &strides) {
+    return std::all_of(strides.begin(), strides.end(),
+                       [](const ge::Expression &stride) { return ExpressEq(stride, One); });
+  };
+
+  // 节点输入是 Scalar 时，认为不属于隐士广播
+  if (is_scalar(vec_strides1) || is_scalar(vec_strides2)) {
+    return false;
+  }
+
+  // 若节点两个输入的 vector repeats 不同，则认为包含隐士广播
+  for (size_t i = 0UL; i < vec_strides1.size(); ++i) {
+    if (ExpressEq(vec_strides1[i], vec_strides2[i])) {
+      continue;
+    }
+    if (ExpressEq(vec_strides1[i], Zero) || ExpressEq(vec_strides2[i], Zero)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 
 bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
   for (auto &out : node->outputs()) {
@@ -624,6 +668,16 @@ bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_resu
 bool IsCubeType(const ascir::ImplGraph &impl_graph) {
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if ((node->GetType() == kBatchMatMul) || (node->GetType() == kBatchMatMulBias) ||
+        (node->GetType() == kBatchMatMulOffset) || (node->GetType() == kBatchMatMulOffsetBias)) {
       return true;
     }
   }

@@ -71,10 +71,10 @@ ge::Status VectorFunctionGraphParser::ParseTensorInfo(const ge::AscTensorAttr &a
 }
 
 ge::Status VectorFunctionGraphParser::ParseInputTensors(NodeInfo &node_info) {
-  TensorPtr tensor = std::make_shared<Tensor>();
-  GE_ASSERT_NOTNULL(tensor, "Create tensor failed, node name:%s, %s.", asc_node_->GetNamePtr(),
-                    asc_node_->GetTypePtr());
   for (size_t in_id = 0U; in_id < asc_node_->inputs.Size(); in_id++) {
+    TensorPtr tensor = std::make_shared<Tensor>();
+    GE_ASSERT_NOTNULL(tensor, "Create tensor failed, node name:%s, %s.", asc_node_->GetNamePtr(),
+                      asc_node_->GetTypePtr());
     tensor->name = asc_node_->GetName() + kInputPrefix + std::to_string(in_id);
     GE_ASSERT_SUCCESS(ParseTensorInfo(asc_node_->inputs[in_id].attr, tensor, in_id),
                       "Parse tensor info failed, node name:%s, %s.", asc_node_->GetNamePtr(), asc_node_->GetTypePtr());
@@ -84,10 +84,10 @@ ge::Status VectorFunctionGraphParser::ParseInputTensors(NodeInfo &node_info) {
 }
 
 ge::Status VectorFunctionGraphParser::ParseOutputTensors(NodeInfo &node_info) {
-  TensorPtr tensor = std::make_shared<Tensor>();
-  GE_ASSERT_NOTNULL(tensor, "Create tensor failed, node name:%s, %s.", asc_node_->GetNamePtr(),
-                    asc_node_->GetTypePtr());
   for (size_t out_id = 0U; out_id < asc_node_->outputs().size(); out_id++) {
+    TensorPtr tensor = std::make_shared<Tensor>();
+    GE_ASSERT_NOTNULL(tensor, "Create tensor failed, node name:%s, %s.", asc_node_->GetNamePtr(),
+                      asc_node_->GetTypePtr());
     tensor->name = asc_node_->GetName() + kOutputPrefix + std::to_string(out_id);
     GE_ASSERT_SUCCESS(ParseTensorInfo(asc_node_->outputs[out_id].attr, tensor, out_id),
                       "Parse tensor info failed, node name:%s, %s.", asc_node_->GetNamePtr(), asc_node_->GetTypePtr());

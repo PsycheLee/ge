@@ -634,6 +634,11 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"scalar_div.h"};
   }
+
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     (void)is_scalar_list; // 支持任意输入是scalar
     return true;
@@ -658,6 +663,11 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"subs.h"};
   }
+
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     (void)is_scalar_list; // 支持任意输入是scalar
     return true;
@@ -675,6 +685,11 @@ class AddAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "Add";
+  }
+
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
@@ -697,12 +712,17 @@ class MulAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Mul";
   }
+
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
   bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
   }
   bool IsInplaceSupported(const ge::AscNode &mul_node) const override {
     (void) mul_node;
@@ -724,6 +744,11 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"scalar_div.h"};
   }
+
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     (void)is_scalar_list; // 支持任意输入是scalar
     return true;
@@ -742,6 +767,7 @@ class MinimumAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "AscendC::Min";
   }
+
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
@@ -751,6 +777,10 @@ class MinimumAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &minimum_node) const override {
     (void) minimum_node;
+    return true;
+  }
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
     return true;
   }
 };
@@ -765,6 +795,10 @@ class MaximumAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
   }
   bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
@@ -1126,7 +1160,21 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
     return "BatchMatMul";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"batch_matmul.h"};
+    return {"mat_mul_v3_common.h",
+            "mat_mul_tiling_data.h",
+            "mat_mul_v3_full_load_kernel_helper.h",
+            "batch_mat_mul_v3_asw_block_advanced.h",
+            "batch_mat_mul_v3_asw_kernel_advanced.h",
+            "batch_mat_mul_v3_dasw_block_advanced.h",
+            "batch_mat_mul_v3_asw_al1_full_load_kernel_advanced.h",
+            "batch_mat_mul_v3_asw_bl1_full_load_kernel_advanced.h",
+            "batch_mat_mul_v3_iterbatch_block_advanced.h",
+            "batch_mat_mul_v3_iterbatch_kernel_advanced.h",
+            "batch_mat_mul_v3_iterbatch_basicapi_block_scheduler.h",
+            "batch_mat_mul_v3_iterbatch_basicapi_act.h",
+            "block_scheduler_aswt.h",
+            "mat_mul_pingpong_basic_act.h",
+            "batch_matmul.h"};
   }
 };
 }  // namespace ascir

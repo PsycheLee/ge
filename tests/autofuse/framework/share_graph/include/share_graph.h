@@ -43,13 +43,15 @@ struct ShareGraph {
   static ge::ComputeGraphPtr CastCastReciprocalFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype);
   static ge::ComputeGraphPtr LoadLeakyReluStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadSigmoidStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadErfStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadTanhStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddAbsScalarFusedGraph(size_t dims_size, ge::DataType dtype);
   static ge::ComputeGraphPtr AbsBrcAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr UbScalarBrcAbsAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr BrcReduceFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr FloorDivMulLessEqualSelectFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AxpyAbsFusedGraph(size_t dims_size);
-  static ge::ComputeGraphPtr AxpyAbsHalfFusedGraph(size_t dims_size);  
+  static ge::ComputeGraphPtr AxpyAbsHalfFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AxpyAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr TailBrcTailReduceFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadPowAllInputIsScalarStoreFusedGraph(size_t dims_size);
@@ -64,6 +66,10 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadGatherTailAbsStore(int64_t gather_axis, ge::DataType data_type);
   static ge::ComputeGraphPtr LoadGatherOneAxisAbsStore(int64_t gather_axis, ge::DataType data_type);
   static ge::ComputeGraphPtr MatMulFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr GatherReduceStore(int64_t gather_axis, ge::DataType data_type);
+  static ge::ComputeGraphPtr LoadWhereReduceStoreFusedGraph(size_t dims_size, bool x2_scalar, bool x3_scalar);
+  static ge::ComputeGraphPtr LoadCompareStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadCompareCastSumStoreFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

@@ -61,7 +61,8 @@ class ConcatApiCall : public ApiCall {
                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                  const Tensor &y,
                                  ConcatTiling &tiling);
-  static bool IsAllAligned(ConcatApiCall::ConcatTiling &tiling);
+  static bool IsAllAligned(ConcatApiCall::ConcatTiling &tiling,
+                           const std::vector<ge::Expression> &col_size_exprs);
   static Status GenerateForAllAligned(const vector<std::reference_wrapper<const Tensor>> &inputs,
                                       const Tensor &y,
                                       const ConcatApiCall::ConcatTiling &tiling,

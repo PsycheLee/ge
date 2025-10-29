@@ -6,7 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "gather_reduce_fusion.h"
+#include "gather_to_load.h"
 #include "ascir_ops.h"
 #include "ascgraph_info_complete.h"
 #include "ascir_ops_utils.h"
@@ -18,17 +18,7 @@
 using namespace ge::ops;
 using namespace ge::ascir_op;
 namespace optimize {
-Status GatherReduceFusionPass::RunPass(ge::AscGraph &graph) {
-  bool exist_reduce = false;
-  for (const auto &node : graph.GetAllNodes()) {
-    if (node->attr.api.compute_type == ge::ComputeType::kComputeReduce) {
-      GELOGD("Reduce node name %s Type %s compute type %d",node->GetNamePtr(), node->GetType().c_str(), node->attr.api.compute_type);
-      exist_reduce = true;
-    }
-  }
-  if (!exist_reduce) {
-    return ge::SUCCESS;
-  }
+Status GatherToLoadPass::RunPass(ge::AscGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsGather(node)) {
       GELOGD("gather node name %s Type %s compute type %d",node->GetNamePtr(), node->GetType().c_str(), node->attr.api.compute_type);

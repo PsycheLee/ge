@@ -36,13 +36,13 @@ using namespace ge;
 class VfPartition : public testing::Test {
  protected:
   void SetUp() override {
-    setenv("DUMP_GE_GRAPH", "2", 1);
+    // setenv("DUMP_GE_GRAPH", "2", 1);
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<RuntimeStubV2>();
     RuntimeStub::SetInstance(stub_v2);
   }
   void TearDown() override {
-    setenv("DUMP_GE_GRAPH", "0", 1);
+    // setenv("DUMP_GE_GRAPH", "0", 1);
     RuntimeStub::Reset();
     ge::PlatformContext::GetInstance().Reset();
   }
@@ -316,7 +316,7 @@ TEST_F(VfPartition, add_more_than_30) {
 
   ge::ascir_op::Data data0("data0", graph);
   data0.y.dtype = ge::DT_FLOAT;
-  data0.ir_attr.SetIndex(1);
+  data0.ir_attr.SetIndex(0);
   data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Load load_i("load0");
@@ -328,6 +328,7 @@ TEST_F(VfPartition, add_more_than_30) {
   *load_i.y.repeats = {s0, One, s2};
   *load_i.y.strides = {s2, Zero, One};
   *load_i.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *load_i.y.vectorized_strides = {s2, Zero, One};
 
   std::vector<ge::ascir_op::Abs> abs_list;
   for (int i = 0; i < 40; ++i) {
@@ -339,6 +340,7 @@ TEST_F(VfPartition, add_more_than_30) {
     *abs_i.y.repeats = {s0, One, s2};
     *abs_i.y.strides = {s2, Zero, One};
     *abs_i.y.vectorized_axis = {z0.id, z1.id, z2.id};
+    *abs_i.y.vectorized_strides = {s2, Zero, One};
     abs_list.push_back(abs_i);
   }
   abs_list[0].x = load_i.y;
@@ -354,6 +356,7 @@ TEST_F(VfPartition, add_more_than_30) {
   *abs_o.y.repeats = {s0, One, s2};
   *abs_o.y.strides = {s2, One, One};
   *abs_o.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *abs_o.y.vectorized_strides = {s2, Zero, One};
   abs_o.x = abs_list[39].y;
 
   ge::ascir_op::Broadcast brc("brc");
@@ -365,6 +368,7 @@ TEST_F(VfPartition, add_more_than_30) {
   *brc.y.repeats = {s0, s1, s2};
   *brc.y.strides = {s1 * s2, s2, One};
   *brc.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *brc.y.vectorized_strides = {s2, Zero, One};
 
   ge::ascir_op::Add add("add");
   add.x1 = abs_o.y;
@@ -376,20 +380,35 @@ TEST_F(VfPartition, add_more_than_30) {
   *add.y.repeats = {s0, s1, s2};
   *add.y.strides = {s1 * s2, s2, One};
   *add.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *add.y.vectorized_strides = {s2, Zero, One};
 
   ge::ascir_op::Store store("store");
   store.x = add.y;
   store.attr.api.compute_type = ge::ComputeType::kComputeStore;
-  store.attr.sched.axis = {z0.id, z1.id};
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
   store.y.dtype = ge::DT_FLOAT;
-  *store.y.axis = {z0.id, z1.id};
-  *store.y.repeats = {s0, s1};
-  *store.y.strides = {s1, One};
-  *store.y.vectorized_axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, One};
+  *store.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *store.y.vectorized_strides = {s2, Zero, One};
+
+  ge::ascir_op::Output y0("y0");
+  y0.x = store.y;
+  y0.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  y0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y0.y.dtype = ge::DT_FLOAT;
+  *y0.y.axis = {z0.id, z1.id, z2.id};
+  *y0.y.repeats = {s0, s1, s2};
+  *y0.y.strides = {s1 * s2, s2, One};
+  *y0.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *y0.y.vectorized_strides = {s2, Zero, One};
 
   ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
   VectorFuncPartitioner partitioner(graph);
   ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpGraph(graph, "AfterPart");
 
   for (const auto &node : graph.GetAllNodes()) {
     if (node->GetType() == "VectorFunc") {
@@ -404,7 +423,7 @@ TEST_F(VfPartition, add_more_than_30) {
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
   auto brc_node = graph.FindNode("brc");
   EXPECT_NE(brc_node, nullptr);
-  EXPECT_EQ(sub_graphs.size(), 1UL);
+  EXPECT_EQ(sub_graphs.size(), 2UL);
 }
 
 TEST_F(VfPartition, can_merge) {

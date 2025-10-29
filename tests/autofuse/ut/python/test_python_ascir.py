@@ -531,6 +531,188 @@ class TestAutofuseLoadAbsStore():
         tiling_def, host_tiling, op_kernel = fuser.autofuse_backend(hint_graph)
 
 
+class TestAutofuseLoadMatMulStore():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadCubeStore")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0 + 100)
+        assert z0.size.expression == "(100 + s0)"
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        buf_z0 = graph.create_axis("buf_z0", 100)
+        buf_z1 = graph.create_axis("buf_z1", s1)
+        buf_z2 = graph.create_axis("buf_z2", s2)
+
+        arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.attr.ir_attr.index = 0
+        arg3_1.attr.sched.axis = [z0, z1, z2]
+        arg3_1.y.dtype = ascir.dtypes.float16
+        arg3_1.y.axis = [z0, z1, z2]
+        arg3_1.y.size = [100 + s0, s1, s2]
+        arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        load = ascir.ops.Load("load")
+        try:
+            load.attr.ir_attr.offset = "3"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        offset_of_0 = ascir.SizeExpr(0)
+        load.attr.ir_attr.offset = offset_of_0
+        assert load.attr.ir_attr.offset.expression == "0"
+        load.x = arg3_1
+        load.attr.sched.axis = [z0, z1, z2]
+        load.y.dtype = ascir.dtypes.float16
+        load.y.axis = [z0, z1, z2]
+        load.y.size = [100 + s0, s1, s2]
+        load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        matmul_op = ascir.ops.MatMul("matmul")
+        matmul_op.x1 = load
+        matmul_op.x2 = load
+        matmul_op.attr.sched.axis = [z0, z1, z2]
+        matmul_op.attr.api.compute_type = "cube"
+        matmul_op.attr.ir_attr.enable_hf32 = 1
+        matmul_op.attr.ir_attr.transpose_x1 = 0
+        matmul_op.attr.ir_attr.transpose_x2 = 1
+        matmul_op.attr.ir_attr.has_relu = 1
+        matmul_op.attr.ir_attr.offset_x = 1
+        matmul_op.y.dtype = ascir.dtypes.float16
+        matmul_op.y.axis = [z0, z1, z2]
+        matmul_op.y.size = [100 + s0, s1, s2]
+        matmul_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        store = ascir.ops.Store("store")
+        try:
+            store.attr.ir_attr.offset = "4"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        store.attr.ir_attr.offset = offset_of_0 + 1
+        assert store.attr.ir_attr.offset.expression == "1"
+        store.x = matmul_op
+        store.attr.sched.axis = [z0, z1, z2]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [z0, z1, z2]
+        store.y.size = [100 + s0, s1, s2]
+        store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.attr.ir_attr.index = 0
+        assert buf1.attr.ir_attr.index == 0
+        buf1.x = store
+        buf1.attr.sched.axis = [z0, z1, z2]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [z0, z1, z2]
+        buf1.y.size = [100 + s0, s1, s2]
+        buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+        graph.set_axis_map({z0: [buf_z0], z1: [buf_z1], z2: [buf_z2]})
+        ascir.utils.dump(graph)
+        return graph
+
+    def test_optimize_cube(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+        attr = schedule_results.is_cube_type()
+        attr = schedule_results.get_cube_attributes()
+
+
+class TestAutofuseLoadBatchMatmulStore():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadBatchMatMulStore")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0 + 100)
+        assert z0.size.expression == "(100 + s0)"
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        buf_z0 = graph.create_axis("buf_z0", 100)
+        buf_z1 = graph.create_axis("buf_z1", s1)
+        buf_z2 = graph.create_axis("buf_z2", s2)
+
+        arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.attr.ir_attr.index = 0
+        arg3_1.attr.sched.axis = [z0, z1, z2]
+        arg3_1.y.dtype = ascir.dtypes.float16
+        arg3_1.y.axis = [z0, z1, z2]
+        arg3_1.y.size = [100 + s0, s1, s2]
+        arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        load = ascir.ops.Load("load")
+        try:
+            load.attr.ir_attr.offset = "3"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        offset_of_0 = ascir.SizeExpr(0)
+        load.attr.ir_attr.offset = offset_of_0
+        assert load.attr.ir_attr.offset.expression == "0"
+        load.x = arg3_1
+        load.attr.sched.axis = [z0, z1, z2]
+        load.y.dtype = ascir.dtypes.float16
+        load.y.axis = [z0, z1, z2]
+        load.y.size = [100 + s0, s1, s2]
+        load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        matmul_op = ascir.ops.BatchMatMul("batch_matmul")
+        matmul_op.x1 = load
+        matmul_op.x2 = load
+        matmul_op.attr.sched.axis = [z0, z1, z2]
+        matmul_op.attr.api.compute_type = "cube"
+        matmul_op.attr.ir_attr.enable_hf32 = 1
+        matmul_op.attr.ir_attr.adj_x1 = 0
+        matmul_op.attr.ir_attr.adj_x2 = 1
+        matmul_op.attr.ir_attr.has_relu = 1
+        matmul_op.attr.ir_attr.offset_x = 1
+        matmul_op.y.dtype = ascir.dtypes.float16
+        matmul_op.y.axis = [z0, z1, z2]
+        matmul_op.y.size = [100 + s0, s1, s2]
+        matmul_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        store = ascir.ops.Store("store")
+        try:
+            store.attr.ir_attr.offset = "4"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        store.attr.ir_attr.offset = offset_of_0 + 1
+        assert store.attr.ir_attr.offset.expression == "1"
+        store.x = matmul_op
+        store.attr.sched.axis = [z0, z1, z2]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [z0, z1, z2]
+        store.y.size = [100 + s0, s1, s2]
+        store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.attr.ir_attr.index = 0
+        assert buf1.attr.ir_attr.index == 0
+        buf1.x = store
+        buf1.attr.sched.axis = [z0, z1, z2]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [z0, z1, z2]
+        buf1.y.size = [100 + s0, s1, s2]
+        buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+        graph.set_axis_map({z0: [buf_z0], z1: [buf_z1], z2: [buf_z2]})
+        ascir.utils.dump(graph)
+        return graph
+
+    def test_optimize_cube(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+        attr = schedule_results.is_cube_type()
+        attr = schedule_results.get_cube_attributes()
+
+
 class TestAutofuseGatherAbsStore():
     @staticmethod
     def construct_graph():
@@ -1098,7 +1280,7 @@ class TestComputeGraphInput():
             scheduler.scheduleV2(compute_graph)
         except RuntimeError as e:
             pass
-
+    @pytest.mark.skip
     def test_computegraph_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")

@@ -1,5 +1,9 @@
 add_library(test_regbase_ascendc OBJECT
-    ./test_floor_div.cpp)
+    ./test_floor_div.cpp
+    ./test_cast.cpp
+    ./test_compare.cpp
+    ./test_where.cpp
+    )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
     tikicpulib_ascend910_9599

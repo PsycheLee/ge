@@ -29,6 +29,7 @@ public:
     broadcast_axis_.clear();
     reduce_axis_.clear();
     brc_buf_node_.clear();
+    tuning_space_ = tuning_space;
     std::vector<NodeInfo> nodes = tuning_space->node_infos;
     for (const auto &node : nodes) {
       CheckBroadcast(node);
@@ -51,6 +52,7 @@ private:
   void UpdateBufNode(const std::vector<NodeInfo> &nodes);
   void GenLog(const std::string &type_name, const std::map<std::string, std::set<std::string>> &axis_list) const;
   bool GetRLoop(const NodeInfo &node, Expr &r_loop) const;
+  TuningSpacePtr tuning_space_;
   std::map<std::string, std::set<std::string>> broadcast_axis_;
   std::map<std::string, std::set<std::string>> reduce_axis_;
   std::map<std::string, std::set<std::string>> non_reduce_axis_;

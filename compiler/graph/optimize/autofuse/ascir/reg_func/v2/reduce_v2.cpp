@@ -21,18 +21,7 @@ namespace ascir {
 
 constexpr int32_t kFloatAlignSize = 8;
 constexpr int32_t kPerformanceOptimization = 256;
-const Expression kBlockSize = Symbol(32U);
-const Expression kFloatTypeSize = Symbol(4U);
-const Expression kHalfTypeSize = Symbol(2U);
-const Expression kRepeatSize = Symbol(256U);
-const Expression kB32ElemNumPerRepeat = Symbol(64U);
-std::unordered_map<std::string, uint32_t> reduce_type_id{{"Mean", 0U},
-                                                         {"Sum", 1U},
-                                                         {"Prod", 2U},
-                                                         {"Max", 3U},
-                                                         {"Min", 4U},
-                                                         {"Any", 5U},
-                                                         {"All", 6U}};
+constexpr int32_t kBlockSize = 32;
 
 static ge::AscGraphAttr *GetOrCreateGraphAttrsGroup(const ge::ComputeGraphPtr &graph) {
   GE_CHECK_NOTNULL_EXEC(graph, return nullptr;);
@@ -54,121 +43,6 @@ static bool IsNeedAccumulation(const ge::AscNode &node) {
     return true;
   }
   return false;
-}
-
-Expression GetTypeSize (const DataType dataType) {
-  if (dataType == DT_FLOAT) {
-    return kFloatTypeSize;
-  }
-  if (dataType == DT_FLOAT16) {
-    return kHalfTypeSize;
-  }
-  return Symbol(1U);
-}
-
-Expression FindClosestPowerOfTwo (Expression value) {
-  Expression powerOfTwo = Symbol(1U);
-  while (SymbolicUtils::StaticCheckGt(value, Symbol(1U)) == kTrue) {
-    powerOfTwo = sym::Mul(powerOfTwo, Symbol(2U));
-    value = sym::Div(value, Symbol(2U));
-  }
-  // 若因为符号化表达无法获取到tiling切分系数的值走不进上面的while循环，则暂时按最大空间来申请
-  if (SymbolicUtils::StaticCheckGt(value, Symbol(1U)) == kUnknown) {
-    return value;
-  }
-  return powerOfTwo;
-}
-
-inline void GetReduceCommonTmpSize(const std::vector<Expression> &shapeDims, const DataType &dataType, const bool isAr,
-  const bool isReuseSource, Expression &apiTmpBufferSize) {
-  const Expression first = shapeDims[0];
-  const Expression last = shapeDims[shapeDims.size() - 1];
-  if (isReuseSource) {
-    apiTmpBufferSize = Symbol(0U);
-    return;
-  }
-  if (isAr) {
-    const Expression elePerBlk = sym::Div(kBlockSize, GetTypeSize(dataType));
-    const Expression elePerRep = sym::Div(kRepeatSize, GetTypeSize(dataType));
-    if (SymbolicUtils::StaticCheckLe(last, elePerBlk) == kTrue) {
-      apiTmpBufferSize = Symbol(0U);
-      return;
-    }
-    if (SymbolicUtils::StaticCheckLt(last, elePerRep) == kTrue) {
-      apiTmpBufferSize = sym::Mul(sym::Mul(first, elePerBlk), GetTypeSize(dataType));
-      return;
-    }
-    // 对于切R轴的模版，last轴的大小包含tiling切分系数，符号化表达的guard模式无法获取到对应的值，故前面两个分支均会判断失败，从而按最大的临时空间大小来申请
-    apiTmpBufferSize = sym::Mul(sym::Mul(first, elePerRep), GetTypeSize(dataType));
-    return;
-  }
-  Expression k = FindClosestPowerOfTwo(first);
-  if (SymbolicUtils::StaticCheckEq(k, first) == kTrue && SymbolicUtils::StaticCheckGt(first, Symbol(1U)) == kTrue) {
-    k = sym::Div(k, Symbol(2U));
-  }
-  apiTmpBufferSize = sym::Mul(k, sym::Mul(sym::Div(sym::Sub(sym::Add(sym::Mul(last, GetTypeSize(dataType)),
-    kBlockSize), Symbol(1U)), kBlockSize), kBlockSize));
-}
-
-inline void GetReduceSumMeanTmpSize(const std::vector<Expression> &shapeDims, const bool isAr,
-  const bool isReuseSource, Expression &apiTmpBufferSize) {
-  const Expression first = shapeDims[0];
-  const Expression last = shapeDims[shapeDims.size() - 1];
-  if (isReuseSource) {
-    apiTmpBufferSize = Symbol(0U);
-    return;
-  }
-  const Expression elePerBlk = sym::Div(kBlockSize, kFloatTypeSize);
-  if (isAr) {
-    Expression k = FindClosestPowerOfTwo(last);
-    if (SymbolicUtils::StaticCheckEq(k, last) == kTrue && SymbolicUtils::StaticCheckGt(first, Symbol(1U)) == kTrue) {
-      k = sym::Div(k, Symbol(2U));
-    }
-    if (SymbolicUtils::StaticCheckLe(last, kB32ElemNumPerRepeat) == kTrue) {
-      apiTmpBufferSize = Symbol(0U);
-      return;
-    }
-    apiTmpBufferSize = sym::Mul(sym::Mul(first, k), kFloatTypeSize);
-    return;
-  }
-  Expression k = FindClosestPowerOfTwo(first);
-  const Expression padLast = sym::Mul(sym::Div(sym::Sub(sym::Add(last, elePerBlk), Symbol(1U)),
-    elePerBlk), elePerBlk);
-  if (SymbolicUtils::StaticCheckEq(k, first) == kTrue && SymbolicUtils::StaticCheckGt(first, Symbol(1U)) == kTrue) {
-    k = sym::Div(k, Symbol(2U));
-  }
-  apiTmpBufferSize = sym::Mul(sym::Mul(k, padLast), kFloatTypeSize);
-}
-
-inline void GetReduceProdTmpSize(const std::vector<Expression> &shapeDims, const DataType &dataType, const bool isAr,
-  const bool isReuseSource, Expression &apiTmpBufferSize) {
-  const Expression first = shapeDims[0];
-  const Expression last = shapeDims[shapeDims.size() - 1];
-  if (isReuseSource) {
-    apiTmpBufferSize = isAr ? kRepeatSize : Symbol(0U);
-    return;
-  }
-  const Expression elePerBlk = sym::Div(kBlockSize, kFloatTypeSize);
-  if (isAr) {
-    Expression k = FindClosestPowerOfTwo(last);
-    if (SymbolicUtils::StaticCheckEq(k, last) == kTrue && SymbolicUtils::StaticCheckGt(first, Symbol(1U)) == kTrue) {
-      k = sym::Div(k, Symbol(2U));
-    }
-    const Expression blkAlignK = SymbolicUtils::StaticCheckGt(elePerBlk, k) == kTrue ? elePerBlk : k;
-    if (SymbolicUtils::StaticCheckGt(elePerBlk, k) == kUnknown) {
-      // 若因为符号化表达无法获取到tiling切分系数的值，则暂时按最大空间来申请
-      apiTmpBufferSize = sym::Add(sym::Add(GetByteSize(sym::Mul(first, last)), Symbol(kPerformanceOptimization)), kBlockSize);
-      return;
-    }
-    apiTmpBufferSize = sym::Add(sym::Mul(sym::Add(sym::Mul(first, elePerBlk), blkAlignK), kFloatTypeSize), kRepeatSize);
-    return;
-  }
-  Expression k = FindClosestPowerOfTwo(first);
-  if (SymbolicUtils::StaticCheckEq(k, first) == kTrue && SymbolicUtils::StaticCheckGt(first, Symbol(1U)) == kTrue) {
-    k = sym::Div(k, Symbol(2U));;
-  }
-  apiTmpBufferSize = sym::Mul(k, sym::Mul(sym::Div(sym::Sub(sym::Add(sym::Mul(last, GetTypeSize(dataType)),
-  kBlockSize), Symbol(1U)), kBlockSize), kBlockSize));
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSizeV2(const ge::AscNode &node) {
@@ -212,39 +86,44 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSizeV2(const ge::AscNo
     }
   }
 
-  Expression rFusedExpression = attr->axis[node.attr.sched.loop_axis]->size;
-  const std::string node_type = node.GetType();
-  Expression api_size = Symbol(0U);
-  std::vector<Expression> shapeDims;
-  if (isAr) {
-    shapeDims = {a_in_ub_exp, r_in_ub_exp};
+  ge::Expression rFusedExpression = attr->axis[node.attr.sched.loop_axis]->size;
+  if (IsNeedAccumulation(node)) {
+    // 高阶API使用  a.UB * r.UB， ar场景需要加一个block，生命周期为-1
+    ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
+    if (node.GetType() == "Prod") {
+      api_size = sym::Add(api_size, ge::Symbol(kPerformanceOptimization));
+    }
+    if (isAr) {
+      api_size = sym::Add(api_size, ge::Symbol(kBlockSize));
+    }
+    if (!is_reuse_source) {
+      ge::TmpBufDesc desc2 = {api_size, -1};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
+    }
+
+    // UB 间
+    if (isAr) {
+      a_in_ub_exp = GetAlignSize(a_in_ub_exp);
+    }
+    ge::Expression a_size = GetByteSize(a_in_ub_exp);
+    ge::TmpBufDesc desc3 = {a_size, 0};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
   } else {
-    shapeDims = {r_in_ub_exp, a_in_ub_exp};
+    // 高阶api部分 先按照最大的申请
+    if (!is_reuse_source) {
+      ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
+      ge::TmpBufDesc desc1 = {api_size, -1};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc1));
+    }
+
+    // UB 间
+    if (isAr) {
+      a_in_ub_exp = GetAlignSize(a_in_ub_exp);
+    }
+    ge::Expression ub_size = GetByteSize(a_in_ub_exp);
+    ge::TmpBufDesc desc2 = {ub_size, 0};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
   }
-  const auto node_dtype = node.GetOpDesc()->GetInputDesc(0U).GetDataType();
-  switch (reduce_type_id[node_type]) {
-    case 0U:
-    case 1U:
-      GetReduceSumMeanTmpSize(shapeDims, isAr, is_reuse_source, api_size);
-      break;
-    case 2U:
-      GetReduceProdTmpSize(shapeDims, node_dtype, isAr, is_reuse_source, api_size);
-      break;
-    default:
-      GetReduceCommonTmpSize(shapeDims, node_dtype, isAr, is_reuse_source, api_size);
-      break;
-  }
-  if (!is_reuse_source) {
-    TmpBufDesc desc1 = {api_size, -1};
-    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc1));
-  }
-  // UB 间
-  if (isAr) {
-    a_in_ub_exp = GetAlignSize(a_in_ub_exp);
-  }
-  Expression ub_size = GetByteSize(a_in_ub_exp);
-  TmpBufDesc desc2 = {ub_size, 0};
-  tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
 
   return tmp_buf_desc;
 }

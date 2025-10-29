@@ -147,20 +147,10 @@ std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   if (kHeavyOps.count(node->GetType()) > 0U) {
     return "is heavy op";
   }
-  auto outdataanchor_size = node->GetAllOutDataAnchorsSize();
-  auto outdatanode_size = node->GetOutDataNodesSize();
-  auto recomputation_threshold = AutoFuseConfig::LoweringConfig().recomputation_threshold;
-  if (outdataanchor_size == 1U && outdatanode_size > recomputation_threshold) {
-    GELOGD(
-        "single anchor outdatanodes has more than recomputation_threshold %zu, "
-        "node name: %s, anchors: %zu, nodes: %zu",
-        recomputation_threshold, node->GetNamePtr(), outdataanchor_size, outdatanode_size);
-    return "single anchor outdatanodes has more than recomputation threshold";
-  }
   return "";
 }
 
-std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
+std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const LoweringConfig &config, size_t kernelbox_num) {
   if (kernel_box.NumOps() == config.max_loop_ops) {
     return "num loop ops reach limited " + std::to_string(config.max_loop_ops);
   }
@@ -168,9 +158,17 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
     return "num loads " + std::to_string(kernel_box.NumLoads()) + " reach limited " +
            std::to_string(config.max_loop_loads);
   }
-  if (kernel_box.TargetBuffer()->GetPeerInDataNodesSize() > config.max_buffer_readers) {
+  // kernelbox_num为node输出个数，根据输出个数判断不同Realize条件
+  if (kernelbox_num > 1U && kernel_box.TargetBuffer()->GetPeerInDataNodesSize() > config.max_buffer_readers) {
     return "num readers " + std::to_string(kernel_box.TargetBuffer()->GetPeerInDataNodesSize()) + " exceed limited " +
            std::to_string(config.max_buffer_readers);
+  }
+  if (kernelbox_num == 1U &&
+      kernel_box.TargetBuffer()->GetPeerInDataNodesSize() > AutoFuseConfig::LoweringConfig().recomputation_threshold) {
+    return "single anchor readers" + std::to_string(kernel_box.TargetBuffer()->GetPeerInDataNodesSize()) +
+           " exceed limited recomputation_threshold " +
+           std::to_string(AutoFuseConfig::LoweringConfig().recomputation_threshold) + ", anchor size " +
+           std::to_string(kernelbox_num);
   }
   if (kernel_box.StreamLabel().empty()) {
     return "";
@@ -698,7 +696,7 @@ void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelB
     if (kernel_box.IsRealizedPersistent()) {
       continue;
     }
-    auto realize_reason = WhyRealizeByKernelBoxCategory(kernel_box, config);
+    auto realize_reason = WhyRealizeByKernelBoxCategory(kernel_box, config, kernel_boxes.size());
     if (!realize_reason.empty()) {
       GELOGI("Realize persistent kernel box %s because %s.", kernel_box.Name().c_str(), realize_reason.c_str());
       kernel_box.Realize();
@@ -1139,7 +1137,8 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
 
   // AscIR只包含Transpose类型节点时跳过lifting
   if ((origin_nodes.size() == 1U) && (IsSpecificConditionSkipLifting(node))) {
-    GELOGI("Skip lifting node %s as Origin Node is Non-tail axis Transpose with Tail axis exceeding 512B",
+    GELOGI("Skip lifting node %s as the origin node is "
+           "Non-tail axis Transpose with Tail axis greater than or equal to 512B",
            node->GetName().c_str());
     return true;
   }

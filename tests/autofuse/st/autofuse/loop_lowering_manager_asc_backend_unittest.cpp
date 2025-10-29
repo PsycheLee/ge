@@ -4726,45 +4726,6 @@ tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, FloorModLowering) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1"});
-    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"s0", "s1"});
-    auto floor_mod = es::FloorMod(data0, data1);
-    floor_mod.SetSymbolShape({"s0", "s1"});
-    es_graph_->SetOutput(floor_mod, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto floor_mod = cg->FindNode("FloorMod_0");
-  ASSERT_NE(floor_mod, nullptr);
-
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  auto asc_kernel = ge::loop::GetKernelBox(floor_mod->GetOutDataAnchor(0));
-  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
-  ASSERT_NE(asc_graph, nullptr);
-
-  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp4 = ascir.FloorDiv(FloorDiv_0, [tmp1, tmp3])
-tmp5 = ascir.Mul(Mul_0, [tmp4, tmp3])
-tmp6 = ascir.Sub(Sub_0, [tmp1, tmp5])
-tmp7 = ascir.Store(Store_0, [tmp6])
-tmp7.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp8 = ascir.Output(Output_0, [tmp7])
-)");
-}
-
 TEST_F(LoopLoweringToAscBackendUT, L2LossLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

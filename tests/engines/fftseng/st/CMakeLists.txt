@@ -139,6 +139,7 @@ target_link_libraries(ffts_st PRIVATE
         -lrt -ldl -lpthread -lgcov
         exe_graph
         graph
+        metadef
         graph_base
         register
         opp_registry

@@ -3645,10 +3645,10 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
 
   EXPECT_NE(impl_graphs[2].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[2].FindNode("brc2"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc2_remove_pad"), nullptr);
+  EXPECT_NE(impl_graphs[2].FindNode("brc0_remove_pad_0"), nullptr);
+  EXPECT_NE(impl_graphs[2].FindNode("brc2_remove_pad_0"), nullptr);
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[2])->GetAllNodesSize(), 16);
-  const auto &impl1_remove_pad0 = impl_graphs[2].FindNode("brc0_remove_pad");
+  const auto &impl1_remove_pad0 = impl_graphs[2].FindNode("brc0_remove_pad_0");
   EXPECT_EQ(impl1_remove_pad0->GetAllInDataAnchorsSize(), 1);
   EXPECT_EQ(impl1_remove_pad0->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc0");
   EXPECT_EQ(impl1_remove_pad0->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "add0");
@@ -3657,7 +3657,7 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   auto impl1_remove_pad0_out_strides = ExpressToStr(impl1_remove_pad0->outputs[0].attr.vectorized_strides);
   EXPECT_EQ(impl1_remove_pad0_out_strides, "(s1 * s2), 1, ");
 
-  const auto &impl1_remove_pad2 = impl_graphs[2].FindNode("brc2_remove_pad");
+  const auto &impl1_remove_pad2 = impl_graphs[2].FindNode("brc2_remove_pad_0");
   EXPECT_EQ(impl1_remove_pad2->GetAllInDataAnchorsSize(), 1);
   EXPECT_EQ(impl1_remove_pad2->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc2");
   EXPECT_EQ(impl1_remove_pad2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "mul0");
@@ -3670,8 +3670,8 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   EXPECT_EQ("RemovePad_not_align_broadcast_0_general_0_nil_0_nil_inline", impl3.GetName());
   EXPECT_EQ(impl3.FindNode("brc0"), nullptr);
   EXPECT_EQ(impl3.FindNode("brc2"), nullptr);
-  EXPECT_EQ(impl3.FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_EQ(impl3.FindNode("brc2_remove_pad"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc0_remove_pad_0"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc2_remove_pad_0"), nullptr);
 }
 
 /**
@@ -3904,11 +3904,11 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[2]);
   EXPECT_EQ(impl_graph2->GetAllNodesSize(), 13);
   EXPECT_NE(impl_graph2->FindNode("broadcast1"), nullptr);
-  EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad"), nullptr);
+  EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad_0"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("add0"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("abs0"), nullptr);
   const auto &impl_graph2_brc1 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1"));
-  const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad"));
+  const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad_0"));
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
   EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);
@@ -4032,10 +4032,10 @@ TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
   auto load1_result = impl_graph.FindNode("load1");  // vec in
   EXPECT_EQ(load1_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 4);
   auto load2_result = impl_graph.FindNode("load2");  // vec in
   EXPECT_EQ(load2_result->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 11);
 
   auto abs0_result = impl_graph.FindNode("abs0");  // vec calc
   EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
@@ -4050,29 +4050,29 @@ TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
   auto abs4_result = impl_graph.FindNode("abs4");  // vec calc
   EXPECT_EQ(abs4_result->outputs[0].attr.buf.id, 3);
   EXPECT_EQ(abs4_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
-  auto abs5_result = impl_graph.FindNode("abs5");  // vec calc
-  EXPECT_EQ(abs5_result->outputs[0].attr.buf.id, 4);
-  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs5_result = impl_graph.FindNode("abs5");  // vec calc reuse que
+  EXPECT_EQ(abs5_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, 6);
 
   auto add0_result = impl_graph.FindNode("add0");  // vec calc
-  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 5);
+  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 4);
   EXPECT_EQ(add0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto add1_result = impl_graph.FindNode("add1");  // vec calc
-  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 6);
+  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 5);
   EXPECT_EQ(add1_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs3_result = impl_graph.FindNode("abs3");  // vec calc
-  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 7);
+  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 6);
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs7_result = impl_graph.FindNode("abs7");  // vec calc
-  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 8);
+  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 7);
   EXPECT_EQ(abs7_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto add2_result = impl_graph.FindNode("add2");  // vec calc
-  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 9);
+  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 8);
   EXPECT_EQ(add2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 
   auto abs9_result = impl_graph.FindNode("abs9");  // vecout
   EXPECT_EQ(abs9_result->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 13);
 }
 
 TEST_F(OptimizerSt, concat_last1dim) {
@@ -4337,7 +4337,7 @@ TEST_F(OptimizerSt, transpose_axis_group) {
 
   Store store("store");
   store.x = transpose.y;
-  store.attr.sched.axis = {z2.id, z3.id, z0.id, z1.id};
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z2.id, z3.id, z0.id, z1.id};
   *store.y.repeats = {s2, s3, s0, s1};

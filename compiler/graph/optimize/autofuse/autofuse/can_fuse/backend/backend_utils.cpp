@@ -2845,4 +2845,16 @@ bool BackendUtils::IsAllInputFromSameNode(const NodePtr &node) {
   GELOGD("node %s(%s) inputs come from same node", node->GetNamePtr(), node->GetType().c_str());
   return true;
 }
+
+bool BackendUtils::HasScalarInAscgraph(const NodePtr &node) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+  for (const auto &sub_node : graph->GetAllNodes()) {
+    if (sub_node->GetType() == kScalarType) {
+      GELOGD("node %s(%s) ascgraph has scalar node", node->GetNamePtr(), node->GetType().c_str());
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace ge

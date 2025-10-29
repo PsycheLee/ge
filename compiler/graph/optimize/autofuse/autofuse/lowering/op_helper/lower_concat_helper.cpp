@@ -8,6 +8,8 @@
  * ===================================================================================================================*/
 
 #include "lower_concat_helper.h"
+
+#include "backend/backend_spec.h"
 #include "graph/utils/node_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "lowering/asc_lowerer/loop_common.h"
@@ -18,6 +20,8 @@ namespace ge {
 namespace {
 constexpr int64_t kAlignment = 32;
 constexpr uint32_t kMaxInputNum = 63U;
+constexpr int32_t kAlgTranspose = 0;
+constexpr int32_t kAlgScatter = 1;
 }  // namespace
 LowerConcatHelper::LowerConcatHelper(NodePtr fused_asc_backend_node) :
     fused_asc_backend_node_(std::move(fused_asc_backend_node)) {
@@ -144,12 +148,21 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
   return GRAPH_SUCCESS;
 }
 graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
-  static const std::map<ConcatCase, std::string> kCaseToName
-      {{ConcatCase::kFirstDim, "first_dim"}, {ConcatCase::kAllAligned, "aligned"}, {ConcatCase::kOther, "other"}};
-  static const std::map<ConcatCase, ge::float64_t> kCaseToRatio{
-      {ConcatCase::kFirstDim, 0.0},
-      {ConcatCase::kAllAligned, 0.3333},
-      {ConcatCase::kOther, 0.3333},
+  static const std::map<ConcatCase, std::string> kCaseToName{
+      {ConcatCase::kFirstDim, "first_dim"}, {ConcatCase::kAllAligned, "aligned"}, {ConcatCase::kOther, "other"}};
+  static const std::map<int32_t, std::map<ConcatCase, ge::float64_t>> kAlgToCaseToRatio{
+      {kAlgTranspose,
+       std::map<ConcatCase, ge::float64_t>{
+           {ConcatCase::kFirstDim, 0.0},
+           {ConcatCase::kAllAligned, 0.3333},
+           {ConcatCase::kOther, 0.3333},
+       }},
+      {kAlgScatter,
+       std::map<ConcatCase, ge::float64_t>{
+           {ConcatCase::kFirstDim, 0.0},
+           {ConcatCase::kAllAligned, 0.1666},
+           {ConcatCase::kOther, 0.1666},
+       }},
   };
   GE_CHK_BOOL_RET_SPECIAL_STATUS(HasBackwardFusion(), GRAPH_SUCCESS, "has backward fusion, do not lifting");
   GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
@@ -168,7 +181,9 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
   GE_ASSERT_SUCCESS(ParseConcatCase());
   GE_CHK_BOOL_RET_SPECIAL_STATUS(case_ == ConcatCase::kNoLifting, GRAPH_SUCCESS, "No need for lifting");
   auto buffer_ratio = static_cast<float64_t>(total_fused_dim_size_) / static_cast<float64_t>(output_dim_size_);
-  auto threshold = kCaseToRatio.at(case_);
+  auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  auto threshold = kAlgToCaseToRatio.at(backend_spec->concat_alg).at(case_);
   need_lifting = buffer_ratio < threshold;
   GELOGI("FusedAscBackend: %s, concat: %s, case = %s, ratio = %ld/%ld = %.15f, threshold = %f, need_lifting = %d",
          fused_asc_backend_node_->GetNamePtr(), concat_node_->GetNamePtr(),

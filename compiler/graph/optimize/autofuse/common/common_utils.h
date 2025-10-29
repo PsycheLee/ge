@@ -76,6 +76,22 @@ namespace ascgen_utils {
     GE_ASSERT_SUCCESS(mm_attr->GetAdj_x1(AttrData.adj_x1)); \
     GE_ASSERT_SUCCESS(mm_attr->GetAdj_x2(AttrData.adj_x2));
 
+  struct MergeBrcAxisParams {
+    const std::vector<ge::Expression> &repeats;
+    const std::vector<ge::Expression> &strides;
+    std::vector<ge::Expression> repeats_no_one;
+    std::vector<ge::Expression> strides_no_one;
+    std::vector<bool> is_axis_brc;
+    std::vector<ge::Expression> merge_repeats;
+
+    MergeBrcAxisParams(const std::vector<ge::Expression> &repeats, const std::vector<ge::Expression> &strides)
+      : repeats(repeats), strides(strides) {
+      repeats_no_one.reserve(repeats.size());
+      strides_no_one.reserve(strides.size());
+      is_axis_brc.reserve(repeats.size());
+      merge_repeats.reserve(repeats.size());
+    }
+  };
 
   std::string CamelToLowerSneak(const std::string &str);
   std::string SubStringReplace(std::string &ori, const std::string &from, const std::string &to);
@@ -118,8 +134,10 @@ namespace ascgen_utils {
   void MergeBrcAxisRepeats(const std::vector<ge::Expression> &input0_repeats,  // 输入0的vector_repeats, 带广播
                            const std::vector<ge::Expression> &input1_repeats,  // 输入1的vector_repeats, 不带广播
                            const std::vector<ge::Expression> &input1_strides,  // 输入1的vector_strides
-                           std::vector<ge::Expression> &i0_meger_repeates,     // 输入0，合并后的vector_repeats
-                           std::vector<ge::Expression> &i1_meger_repeates);    // 输入1，合并后的vector_repeats
+                           std::vector<ge::Expression> &i0_merge_repeats,     // 输入0，合并后的vector_repeats
+                           std::vector<ge::Expression> &i1_merge_repeats);     // 输入1，合并后的vector_repeats
+  void MergeBrcAxisRepeats(MergeBrcAxisParams &in0, MergeBrcAxisParams &in1);
+
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
@@ -149,6 +167,9 @@ namespace ascgen_utils {
   bool IsNodeSupportsScalarIfExchangeInputs(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list);
   bool IsNodeSupportsInplace(const ge::AscNodePtr &node);
 
+  bool IsNodeSupportsBrcInline(const ge::AscNodePtr &node);
+  bool IsNodeContainsBrcInline(const ge::AscNodePtr &node);
+
   inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
     return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
   }
@@ -160,6 +181,7 @@ namespace ascgen_utils {
   bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
+  bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
 }  // namespace ascgen_utils
 

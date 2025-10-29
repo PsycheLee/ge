@@ -28,6 +28,32 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 using namespace gather_base;
+Status GatherRegApiCall::GetGatherCase(const Tensor &x1, const Tensor &x2, const Tensor &y,
+                                       std::string &result) const {
+  std::stringstream ss;
+  const string single_axis = "0";
+  const string begin_axis = "1";
+  const string end_axis = "2";
+  const string mid_axis = "3";
+  if (x1.axis.size() == 1 && this->axis == 0) {
+    result = single_axis;
+    return ge::SUCCESS;
+  }
+  else if (x1.axis.size() > 1 && this->axis == 0) {
+    result = begin_axis;
+    return ge::SUCCESS;
+  }
+  else if (x1.axis.size() > 1 && this->axis == x1.axis.size() - 1) {
+    result = end_axis;
+    return ge::SUCCESS;
+  }
+  else if (x1.axis.size() > 1 && this->axis != x1.axis.size() - 1 && this->axis > 0) { // 对中间轴gahter
+    result = mid_axis;
+    return ge::SUCCESS;
+  }
+  GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d) or below 0", this->axis, x1.axis_size.size());
+  return ge::FAILED;
+}
 
 std::string GenerateNonLastAxisGatherSimt(const std::vector<ascir::AxisId> &current_axis,
                                       const std::vector<std::reference_wrapper<const Tensor>> &inputs,
@@ -75,10 +101,10 @@ std::string GenerateNonLastAxisGatherSimt(const std::vector<ascir::AxisId> &curr
   return ss.str();
 }
 
-Status GatherRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                               const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                               std::string &result) const {
+Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                                   const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                                   std::string &result) const {
   std::stringstream ss;
   const auto &x1 = inputs[0].get();  // param_gm
   const auto &x2 = inputs[1].get();  // indices_gm
@@ -123,10 +149,71 @@ Status GatherRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   return ge::SUCCESS;
 }
 
+Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                                 const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                                 std::string &result) const {
+  std::stringstream ss;
+  const auto &x1 = inputs[0].get();  // param_gm
+  const auto &x2 = inputs[1].get();  // indices_gm
+  const auto &y = outputs[0].get();  // dst_ub
+  string dtypename = "";
+  y.DtypeName(y.dtype, dtypename);
+  ss << "Gather" << "<" << dtypename << ", ";
+  x2.DtypeName(x2.dtype, dtypename);
+  ss << dtypename << ", ";
+  std::string case_;
+  if (GetGatherCase(x1, x2, y, case_) == ge::FAILED) {
+    GELOGE(ge::FAILED, "gather_dim status need add");
+    return ge::FAILED;
+  }
+  ss << case_ << ", ";
+  ss << y.vectorized_axis.size() << ">(";
+  std::string offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
+  ss << y << ", ";
+  for (int i = y.vectorized_axis.size() - 1; i >= 0; i--) {
+    ss << tpipe.tiler.GetAxis(y.vectorized_axis[i]).actual_size;
+    if (i != 0) {
+      ss << "*";
+    }
+  }
+  ss << ", " << x1 << ", " << x2 << ", " << offset << ", ";
+  for (int i = x2.axis_size.size() - 1; i >= 0; i--) {
+     ss << tpipe.tiler.Size(x2.axis_size[i]) << " * ";
+  }
+  ss << "1, ";
+  ss << tpipe.tiler.Size(x1.axis_size[this->axis]) << ", " << tpipe.tiler.Size(x1.axis_strides[this->axis]) << ", ";
+
+  for (int i = y.vectorized_axis.size() - 1; i >= 0; i--) {
+    ss << tpipe.tiler.GetAxis(y.vectorized_axis[i]).actual_size<< ", " << tpipe.tiler.Size(y.vectorized_strides[i]) << ", " << tpipe.tiler.Size(y.axis_strides[y.vectorized_axis_pos[i]]);
+    if (i != 0) {
+      ss << ",";
+    }
+  }
+  ss << ");" << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status GatherRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                               const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                               std::string &result) const {
+  if (this->compute_type == ge::ComputeType::kComputeGather) {
+    return GenerateComputeTypeGather(tpipe, current_axis, inputs, outputs, result);
+  }
+  else if (this->compute_type == ge::ComputeType::kComputeLoad) {
+    return GenerateComputeTypeLoad(tpipe, current_axis, inputs, outputs, result);
+  }
+  GELOGE(ge::FAILED, "gather's compute_type(%d) must be kComputeLoad or kComputeGather", this->compute_type);
+  return ge::FAILED;
+}
+
 Status GatherRegApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
                           "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
   GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
+  this->compute_type = node->attr.api.compute_type;
   return ge::SUCCESS;
 }
 

@@ -279,7 +279,7 @@ Status ScheduleUtils::GetNonBrcInputTensor(const ascir::NodeView &node, const si
   return ge::SUCCESS;
 }
 
-bool ScheduleUtils::IsTailAxisLessThan(const ascir::NodeView &node, const uint32_t value) {
+bool ScheduleUtils::GetTailAxisDataSize(const ge::AscNodePtr &node, uint32_t &size) {
   GE_WARN_ASSERT(node != nullptr);
   GE_WARN_ASSERT(!node->outputs().empty());
   GE_WARN_ASSERT(!node->outputs[0].attr.repeats.empty());
@@ -289,9 +289,23 @@ bool ScheduleUtils::IsTailAxisLessThan(const ascir::NodeView &node, const uint32
   }
   uint32_t last_dim = 0;
   GE_WARN_ASSERT(tail_axis_size.GetConstValue(last_dim));
-  uint32_t dsize = static_cast<uint32_t>(ge::GetSizeByDataType(node->outputs[0].attr.dtype));
-  return last_dim * dsize < value;
+  const auto dsize = static_cast<uint32_t>(ge::GetSizeByDataType(node->outputs[0].attr.dtype));
+  size = last_dim * dsize;
+  return true;
 }
+
+
+bool ScheduleUtils::IsTailAxisLessThan(const ge::AscNodePtr &node, const uint32_t value) {
+  uint32_t size = 0;
+  return GetTailAxisDataSize(node, size) && size < value;
+}
+
+bool ScheduleUtils::IsTailAxisAlignedBy(const ge::AscNodePtr &node, const uint32_t align_bytes) {
+  GE_ASSERT_TRUE(align_bytes > 0U, "Align bytes should not be 0.");
+  uint32_t size = 0;
+  return GetTailAxisDataSize(node, size) && size % align_bytes == 0;
+}
+
 
 Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
@@ -800,6 +814,31 @@ bool ScheduleUtils::FindContinuesBroadcastNode(const ascir::NodeView &node, std:
   return true;
 }
 
+Status ScheduleUtils::AddRemovePadAfter(ge::AscGraph &graph, const ge::AscNodePtr &node,
+                                        ge::AscNodePtr &remove_pad_node, const int32_t idx) {
+  GE_ASSERT_NOTNULL(node);
+  const auto &dtype = node->outputs[idx].attr.dtype;
+  GE_WARN_ASSERT(ScheduleUtils::IsNodeSupportDataType<ge::ascir_op::RemovePad>(dtype));
+
+  const std::string node_name = node->GetName() + "_remove_pad_" + std::to_string(idx);
+  ge::ascir_op::RemovePad remove_pad_op(node_name.c_str());
+  remove_pad_node = graph.AddNode(remove_pad_op);
+  GE_ASSERT_NOTNULL(remove_pad_node);
+  remove_pad_node->attr = node->attr;
+  remove_pad_node->outputs[0].attr = node->outputs[0].attr;
+  remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  remove_pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  remove_pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+
+  const auto out_anchor = node->GetOutDataAnchor(idx);
+  GE_ASSERT_NOTNULL(out_anchor);
+  for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, in_anchor, remove_pad_node->GetOutDataAnchor(0)));
+  }
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, remove_pad_node->GetInDataAnchor(0)));
+  return ge::SUCCESS;
+}
+
 Status ScheduleUtils::RemoveNodeDst(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
                                     const ge::InDataAnchorPtr &next_in_anchor) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
@@ -826,4 +865,27 @@ bool ScheduleUtils::IsOutNodeWithMultiInputs(const ge::AscNodePtr &node) {
   return false;
 }
 
+Status ScheduleUtils::ResolveDiffDim(const ge::AscNodePtr &node, size_t &diff_dim, bool &is_first_dim) {
+  const auto &input_repeats = node->inputs[0].attr.repeats;
+  const auto &output_repeats = node->outputs[0].attr.repeats;
+  GE_ASSERT_TRUE(input_repeats.size() == output_repeats.size(),
+                 "input_repeats.size() = %zu, mismatches output_repeats.size() = %zu", input_repeats.size(),
+                 output_repeats.size());
+  diff_dim = 0UL;
+  size_t non_one_count = 0U;
+  for (size_t i = 0U; i < input_repeats.size(); ++i) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
+      diff_dim = i;
+      is_first_dim = (non_one_count == 0);
+      break;
+    }
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], ge::ops::One) != ge::TriBool::kTrue) {
+      ++non_one_count;
+    }
+  }
+  is_first_dim = (is_first_dim || (diff_dim == 0UL));  // 单输入时，当成首轴转store处理
+  GELOGI("node:%s input_shape = %s, output_shape = %s, is_first_dim = %d, diff_dim = %zu", node->GetName().c_str(),
+         ge::ToString(input_repeats).c_str(), ge::ToString(output_repeats).c_str(), is_first_dim, diff_dim);
+  return ge::SUCCESS;
+}
 }  // namespace optimize

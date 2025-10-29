@@ -11,7 +11,7 @@
 #define OPTIMIZE_PLATFORM_V2_TEMPLATE_GENERATOR_V2_H
 
 #include "platform/common/base_template_generator.h"
-#include "platform/common/template/brc_inline_template.h"
+#include "platform/v2/template/brc_inline_template_v2.h"
 #include "platform/v2/template/nddma_template.h"
 #include "platform/v2/template/load_to_nddma_template.h"
 
@@ -22,6 +22,7 @@ class TemplateGeneratorV2 : public BaseTemplateGenerator {
   explicit TemplateGeneratorV2() {
     strategies_.push_back(ge::ComGraphMakeUnique<NddmaTemplate>());
     strategies_.push_back(ge::ComGraphMakeUnique<LoadToNddmaTemplate>());
+    // 临时关闭 V2 的 brc inline 模板  // strategies_.push_back(ge::ComGraphMakeUnique<BrcInlineTemplateV2>());
   };
 
   TemplateGeneratorV2(const TemplateGeneratorV2 &) = delete;

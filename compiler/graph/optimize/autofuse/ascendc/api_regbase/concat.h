@@ -13,9 +13,21 @@
 namespace concat {
 template<size_t INPUT_NUM>
 struct ConcatTiling {
+  static constexpr bool kIsPadded = false;
   uint32_t num_rows;
   uint32_t num_dst_cols;
   uint32_t num_srcs_cols[INPUT_NUM];
+};
+
+template<size_t INPUT_NUM>
+struct ConcatTilingPadded {
+  static constexpr bool kIsPadded = true;
+  uint32_t num_rows;
+  uint32_t num_dst_cols;
+  uint32_t num_srcs_cols[INPUT_NUM];
+  uint32_t src_row_strides[INPUT_NUM];
+  uint32_t src_second_last_dim_strides[INPUT_NUM];
+  uint32_t gather_mask_dim_sizes[INPUT_NUM];
 };
 
 template<typename T>
@@ -73,6 +85,42 @@ __aicore__ inline void Copy(__ubuf__ T *dst_addr_base,
       AscendC::MicroAPI::DataCopyUnAlign(vd0, u0, src_addr, tail_cols);
       AscendC::MicroAPI::DataCopyUnAlign(dst_addr, vd0, u_reg, tail_cols);
       AscendC::MicroAPI::DataCopyUnAlignPost(dst_addr, u_reg, 0);
+    }
+  }
+}
+
+template<typename T>
+__aicore__ inline void CopyPadded(__ubuf__ T *dst_addr_base,
+                                  __ubuf__ T *src_addr_base,
+                                  uint32_t rows,
+                                  uint32_t src_row_stride,
+                                  uint32_t row_stride,
+                                  uint32_t gather_mask_repeat_stride,
+                                  uint32_t gather_mask_dim_size) {
+  constexpr uint32_t kVfLen = AscendC::VECTOR_REG_WIDTH / sizeof(T);
+  auto num_rows = static_cast<uint16_t>(rows);
+  uint16_t repeat_times = src_row_stride / gather_mask_repeat_stride;
+  uint16_t sub_repeat_times = gather_mask_dim_size / kVfLen;
+  uint16_t sub_tail_cols = gather_mask_dim_size - sub_repeat_times * kVfLen;
+  __VEC_SCOPE__{
+    AscendC::MicroAPI::UnalignReg u0;
+    AscendC::MicroAPI::UnalignReg u_reg;
+    AscendC::MicroAPI::RegTensor<T> vd0;
+    AscendC::MicroAPI::RegTensor<T> vd1;
+    for (uint16_t i = 0; i < num_rows; ++i) {
+      auto dst_addr = dst_addr_base + i * row_stride;
+      for (uint16_t j = 0; j < repeat_times; ++j) {
+        auto src_addr = src_addr_base + i * src_row_stride + j * gather_mask_repeat_stride;
+        for (uint16_t k = 0; k < sub_repeat_times; ++k) {
+          AscendC::MicroAPI::DataCopyUnAlignPre(u0, src_addr);
+          AscendC::MicroAPI::DataCopyUnAlign(vd0, u0, src_addr, kVfLen);
+          AscendC::MicroAPI::DataCopyUnAlign(dst_addr, vd0, u_reg, kVfLen);
+        }
+        AscendC::MicroAPI::DataCopyUnAlignPre(u0, src_addr);
+        AscendC::MicroAPI::DataCopyUnAlign(vd0, u0, src_addr, sub_tail_cols);
+        AscendC::MicroAPI::DataCopyUnAlign(dst_addr, vd0, u_reg, sub_tail_cols);
+        AscendC::MicroAPI::DataCopyUnAlignPost(dst_addr, u_reg, 0);
+      }
     }
   }
 }
@@ -165,36 +213,141 @@ __aicore__ inline void ScatterInput(__ubuf__ T *dst_addr,
   }
 }
 
-template<typename T, typename U, size_t INPUT_NUM>
-__aicore__ inline void ConcatExtendInner(T *dst_addr,
-                                         T *src_addrs[INPUT_NUM],
-                                         AscendC::LocalTensor<uint8_t> &tmp_buf,
+template <typename U>
+__aicore__ inline AscendC::MicroAPI::MaskReg GenMaskReg(uint32_t vf_len, uint32_t block_size,
+                                                        uint32_t gather_mask_repeat_stride,
+                                                        uint32_t gather_mask_dim_size, __ubuf__ uint32_t *index_addr) {
+  constexpr uint16_t kDataBlockSize = 32 / sizeof(U);
+  uint16_t loop_times = static_cast<uint16_t>(vf_len / block_size);
+  // 不对齐, 必然有tail
+  uint16_t all_num = (gather_mask_repeat_stride / kDataBlockSize) - 1;
+  uint16_t tail_num = gather_mask_dim_size % (32 / sizeof(U));
+  uint16_t index = 0;
+  for (uint16_t i = 0; i < loop_times; ++i) {
+    for (uint16_t j = 0; j < all_num; ++j) {
+      index_addr[index++] = 0xffffffffU;
+    }
+    index_addr[index++] = (1U << (tail_num * sizeof(U))) - 1U;
+  }
+  for (; index < 8; ++index) {
+    index_addr[index] = 0;
+  }
+
+  MicroAPI::MaskReg p_copy_mask = MicroAPI::CreateMask<U, MicroAPI::MaskPattern::ALLF>();
+  MicroAPI::DataCopy(p_copy_mask, index_addr);
+  return p_copy_mask;
+}
+
+template <typename T, typename U>
+__aicore__ inline void ScatterInputPadded(__ubuf__ T *dst_addr, __ubuf__ T *src_addr, __ubuf__ U *index_addr,
+                                          uint32_t rows, uint32_t dst_cols, uint32_t src_cols, uint32_t src_row_stride,
+                                          uint32_t gather_mask_repeat_stride, uint32_t gather_mask_dim_size) {
+  constexpr uint32_t kVfLen = VECTOR_REG_WIDTH / sizeof(U);
+  auto rows_per_loop = static_cast<uint16_t>(kVfLen / src_row_stride);
+  auto loop_times = static_cast<uint16_t>(rows / rows_per_loop);
+  uint16_t tail_rows = rows - loop_times * rows_per_loop;
+  __VEC_SCOPE__ {
+    MicroAPI::RegTensor<T> vd_src;
+    MicroAPI::RegTensor<T> vd_src_unpadded;
+    MicroAPI::RegTensor<T> tmp;
+    MicroAPI::RegTensor<T> dst0;
+    MicroAPI::RegTensor<T> dst1;
+    MicroAPI::RegTensor<U> vd_dst_index_base;
+    MicroAPI::RegTensor<U> vd_dst_index;
+
+    uint32_t num = rows_per_loop * src_cols;
+    uint32_t tail_num = tail_rows * src_cols;
+    MicroAPI::MaskReg p0 = MicroAPI::UpdateMask<U>(num);
+    MicroAPI::MaskReg p1 = MicroAPI::UpdateMask<U>(tail_num);
+    uint32_t main_num = rows_per_loop * src_row_stride;
+
+    auto tmp_buf_addr = (__ubuf__ uint32_t *)(index_addr + kVfLen);
+    MicroAPI::MaskReg copy_in_mask =
+        GenMaskReg<U>(kVfLen, src_row_stride, gather_mask_repeat_stride, gather_mask_dim_size, tmp_buf_addr);
+    MicroAPI::DataCopy(vd_dst_index_base, index_addr);
+
+    for (uint16_t i = 0; i < loop_times; ++i) {
+      MicroAPI::DataCopy<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>(vd_src, src_addr, main_num);
+      MicroAPI::GatherMask(vd_src_unpadded, vd_src, copy_in_mask);
+      MicroAPI::Adds(vd_dst_index, vd_dst_index_base, static_cast<U>(i * rows_per_loop * dst_cols), p0);
+      if constexpr (sizeof(T) == 1) {
+        MicroAPI::Interleave(dst0, dst1, vd_src_unpadded, tmp);
+        MicroAPI::DataCopyScatter(dst_addr, dst0, vd_dst_index, p0);
+      } else {
+        MicroAPI::DataCopyScatter(dst_addr, vd_src_unpadded, vd_dst_index, p0);
+      }
+    }
+    if (tail_rows > 0) {
+      MicroAPI::DataCopy(vd_src, src_addr);
+      MicroAPI::GatherMask(vd_src_unpadded, vd_src, copy_in_mask);
+      MicroAPI::Adds(vd_dst_index, vd_dst_index_base, static_cast<U>(loop_times * rows_per_loop * dst_cols), p1);
+      if constexpr (sizeof(T) == 1) {
+        MicroAPI::Interleave(dst0, dst1, vd_src_unpadded, tmp);
+        MicroAPI::DataCopyScatter(dst_addr, dst0, vd_dst_index, p1);
+      } else {
+        MicroAPI::DataCopyScatter(dst_addr, vd_src_unpadded, vd_dst_index, p1);
+      }
+    }
+  }
+}
+
+template <typename T, typename U, size_t INPUT_NUM>
+__aicore__ inline void ConcatExtendInner(T *dst_addr, T *src_addrs[INPUT_NUM], LocalTensor<uint8_t> &tmp_buf,
                                          const ConcatTiling<INPUT_NUM> &tiling) {
-  const uint32_t kScatterMaxLen = AscendC::VECTOR_REG_WIDTH / sizeof(T) / 2;
+  const uint32_t kScatterMaxLen = VECTOR_REG_WIDTH / sizeof(T) / 2;
   auto seq_tensor = tmp_buf[512].ReinterpretCast<U>();
   auto index_tensor = tmp_buf.ReinterpretCast<U>();
-  auto seq_addr = (__ubuf__ U *) seq_tensor.GetPhyAddr();
-  auto index_addr = (__ubuf__ U *) index_tensor.GetPhyAddr();
+  auto seq_addr = (__ubuf__ U *)seq_tensor.GetPhyAddr();
+  auto index_addr = (__ubuf__ U *)index_tensor.GetPhyAddr();
 
   GenSequence(seq_addr);
   uint32_t dst_col_offset = 0;
   for (size_t i = 0UL; i < INPUT_NUM; ++i) {
     if (tiling.num_srcs_cols[i] > kScatterMaxLen) {
-      // by copy
-      Copy((__ubuf__ T *) (uint64_t) dst_addr + dst_col_offset,
-           (__ubuf__ T *) (uint64_t) src_addrs[i],
-           tiling.num_rows,
-           tiling.num_srcs_cols[i],
-           tiling.num_dst_cols);
+      Copy((__ubuf__ T *)(uint64_t)dst_addr + dst_col_offset, (__ubuf__ T *)(uint64_t)src_addrs[i], tiling.num_rows,
+           tiling.num_srcs_cols[i], tiling.num_dst_cols);
     } else {
-      // by scatter
       GenScatterIndex(tiling.num_srcs_cols[i], tiling.num_dst_cols, dst_col_offset, seq_addr, index_addr);
-      ScatterInput((__ubuf__ T *) (uint64_t) dst_addr,
-                   (__ubuf__ T *) (uint64_t) src_addrs[i],
-                   index_addr,
-                   tiling.num_rows,
-                   tiling.num_dst_cols,
-                   tiling.num_srcs_cols[i]);
+      ScatterInput((__ubuf__ T *)(uint64_t)dst_addr, (__ubuf__ T *)(uint64_t)src_addrs[i], index_addr, tiling.num_rows,
+                   tiling.num_dst_cols, tiling.num_srcs_cols[i]);
+    }
+    dst_col_offset += tiling.num_srcs_cols[i];
+  }
+}
+
+template <typename T, typename U, size_t INPUT_NUM>
+__aicore__ inline void ConcatExtendInner(T *dst_addr, T *src_addrs[INPUT_NUM], LocalTensor<uint8_t> &tmp_buf,
+                                         const ConcatTilingPadded<INPUT_NUM> &tiling) {
+  const uint32_t kScatterMaxLen = VECTOR_REG_WIDTH / sizeof(T) / 2;
+  auto seq_tensor = tmp_buf[512].ReinterpretCast<U>();
+  auto index_tensor = tmp_buf.ReinterpretCast<U>();
+  auto seq_addr = (__ubuf__ U *)seq_tensor.GetPhyAddr();
+  auto index_addr = (__ubuf__ U *)index_tensor.GetPhyAddr();
+
+  GenSequence(seq_addr);
+  uint32_t dst_col_offset = 0;
+  for (size_t i = 0UL; i < INPUT_NUM; ++i) {
+    if (tiling.num_srcs_cols[i] == tiling.src_row_strides[i]) {
+      if (tiling.num_srcs_cols[i] > kScatterMaxLen) {
+        Copy((__ubuf__ T *)(uint64_t)dst_addr + dst_col_offset, (__ubuf__ T *)(uint64_t)src_addrs[i], tiling.num_rows,
+             tiling.num_srcs_cols[i], tiling.num_dst_cols);
+      } else {
+        GenScatterIndex(tiling.num_srcs_cols[i], tiling.num_dst_cols, dst_col_offset, seq_addr, index_addr);
+        ScatterInput((__ubuf__ T *)(uint64_t)dst_addr, (__ubuf__ T *)(uint64_t)src_addrs[i], index_addr,
+                     tiling.num_rows, tiling.num_dst_cols, tiling.num_srcs_cols[i]);
+      }
+    } else {
+      if (tiling.num_srcs_cols[i] > kScatterMaxLen) {
+        CopyPadded((__ubuf__ T *)(uint64_t)dst_addr + dst_col_offset, (__ubuf__ T *)(uint64_t)src_addrs[i],
+                   tiling.num_rows, tiling.src_row_strides[i], tiling.num_dst_cols,
+                   tiling.src_second_last_dim_strides[i], tiling.gather_mask_dim_sizes[i]);
+      } else {
+        GenScatterIndex(tiling.num_srcs_cols[i], tiling.num_dst_cols, dst_col_offset, seq_addr, index_addr);
+        ScatterInputPadded((__ubuf__ T *)(uint64_t)dst_addr, (__ubuf__ T *)(uint64_t)src_addrs[i], index_addr,
+                           tiling.num_rows, tiling.num_dst_cols, tiling.num_srcs_cols[i],
+                           tiling.src_row_strides[i], tiling.src_second_last_dim_strides[i],
+                           tiling.gather_mask_dim_sizes[i]);
+      }
     }
     dst_col_offset += tiling.num_srcs_cols[i];
   }
@@ -205,6 +358,18 @@ __aicore__ inline void ConcatExtend(T *dst_addr,
                                     T *src_addrs[INPUT_NUM],
                                     AscendC::LocalTensor<uint8_t> &tmp_buf,
                                     const ConcatTiling<INPUT_NUM> &tiling) {
+  if constexpr (sizeof(T) == sizeof(uint32_t)) {
+    ConcatExtendInner<T, uint32_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
+  } else {
+    ConcatExtendInner<T, uint16_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
+  }
+}
+
+template<typename T, size_t INPUT_NUM>
+__aicore__ inline void ConcatExtend(T *dst_addr,
+                                    T *src_addrs[INPUT_NUM],
+                                    AscendC::LocalTensor<uint8_t> &tmp_buf,
+                                    const ConcatTilingPadded<INPUT_NUM> &tiling) {
   if constexpr (sizeof(T) == sizeof(uint32_t)) {
     ConcatExtendInner<T, uint32_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
   } else {

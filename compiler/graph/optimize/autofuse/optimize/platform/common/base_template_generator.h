@@ -29,6 +29,10 @@ class BaseTemplateGenerator {
   virtual ge::Status GenerateTemplates(const ge::AscGraph &origin_graph,
                                        std::vector<autoschedule::AutoScheduleOutput> &tiling_cases);
 
+  virtual std::vector<autoschedule::AutoScheduleOutput> GetBasedCasesByGenMode(
+      GenerationMode mode, const std::vector<autoschedule::AutoScheduleOutput> &tiling_cases,
+      const std::vector<autoschedule::AutoScheduleOutput> &generated_cases);
+
   BaseTemplateGenerator(const BaseTemplateGenerator &) = delete;
   BaseTemplateGenerator &operator=(const BaseTemplateGenerator &) = delete;
   BaseTemplateGenerator(BaseTemplateGenerator &&) = delete;

@@ -35,8 +35,9 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
       return true;
     }
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In A5 mode, only Transpose-Transpose or "
-        "Transpose-Pointwise fusion is supported]", node1->GetName().c_str(), node1->GetType().c_str(),
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In A5 mode, "
+        "Transpose can only undergo vertical fusion with Pointwise."
+        , node1->GetName().c_str(), node1->GetType().c_str(),
         node2->GetName().c_str(), node2->GetType().c_str(),
         ge::NotFuseReasonCode(ge::NotFuseReason::kTransposeCanNotFuseWithNotPointWise));
     return false;

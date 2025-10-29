@@ -614,12 +614,12 @@ build_backend() {
                     load_where_x2_x3_is_ubscalar_store_test_e2e \
                     load_where_x2_is_ubscalar_store_test_e2e \
                     load_where_x3_is_ubscalar_store_test_e2e \
-                    load_logicalnot_store_e2e \
                     add_rsqrt_test_e2e \
                     load_pow_all_input_is_scalar_store_test_e2e \
                     load_loop_mode_test_e2e_v2\
                     add_abs_test_e2e_v2 \
                     concat_test_e2e_v2 \
+                    slice_concat_test_e2e_v2 \
                     continues_brc_test_e2e_v2 \
                     scalar_brc_test_e2e_v2 \
                     brc_reduce_test_e2e_v2 \
@@ -651,7 +651,14 @@ build_backend() {
                     load_gather_split_b_t_abs_store_test_e2e_v2 \
                     load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
                     load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
-                    load_where_x2_x3_is_ubscalar_store_test_e2e_v2  "
+                    load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
+                    gather_reduce_store_test_e2e_v2 \
+                    load_where_store_test_e2e_v2 \
+                    load_where_x2_is_ubscalar_store_test_e2e_v2 \
+                    load_where_x3_is_ubscalar_store_test_e2e_v2 \
+                    load_tanh_store_test_e2e_v2 \
+                    load_compare_store_test_e2e_v2 \
+                    load_compare_cast_sum_store_test_e2e_v2 "
 
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]

@@ -91,6 +91,16 @@ class ScheduleUtils {
     return ge::ops::IsOps<ge::ascir_op::RemovePad>(node);
   }
 
+  template <typename T>
+  static bool IsNodeSupportDataType(const ge::DataType data_type) {
+    std::vector exp_dtypes{data_type};
+    if (T::InferDataType({data_type}, exp_dtypes) != ge::SUCCESS) {
+      GELOGD("%s not support dtype=%s", T::Type, ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
+      return false;
+    }
+    return true;
+  }
+
   static bool GetGatherParams(ge::AscGraph &graph, int64_t &attr_axis, int64_t &params_size) {
     bool has_gather = false;
     for (const auto &node : graph.GetAllNodes()) {
@@ -268,7 +278,9 @@ class ScheduleUtils {
   static bool IsIntervalBroadcast(const std::vector<ge::Expression> &in_repeats,
                                   const std::vector<ge::Expression> &out_repeats);
 
-  static bool IsTailAxisLessThan(const ascir::NodeView &node, const uint32_t value);
+  static bool GetTailAxisDataSize(const ge::AscNodePtr &node, uint32_t &size);
+  static bool IsTailAxisLessThan(const ge::AscNodePtr &node, uint32_t value);
+  static bool IsTailAxisAlignedBy(const ge::AscNodePtr &node, uint32_t align_bytes=32);
 
   static bool IsStaticShape(const ascir::NodeView &node);
 
@@ -319,7 +331,11 @@ class ScheduleUtils {
   static Status RemoveNodeDst(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
     const ge::InDataAnchorPtr &next_in_anchor);
   static bool FindContinuesBroadcastNode(const ascir::NodeView &node, vector<ge::AscNodePtr> &continues_brc_nodes);
+
+  static Status AddRemovePadAfter(ge::AscGraph &graph, const ge::AscNodePtr &node, ge::AscNodePtr &remove_pad_node,
+    int32_t idx=0);
   static bool IsOutNodeWithMultiInputs(const ge::AscNodePtr &node);
+  static Status ResolveDiffDim(const ge::AscNodePtr &node, size_t &diff_dim, bool &is_first_dim);
 };
 bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 }  // namespace optimize

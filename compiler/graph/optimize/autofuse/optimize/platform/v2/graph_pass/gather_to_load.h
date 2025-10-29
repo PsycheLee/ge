@@ -11,11 +11,11 @@
 #define OPTIMIZE_PLATFORM_V2_GATHER_REDUCE_FUSION_H
 #include "optimize/graph_pass/base_graph_pass.h"
 namespace optimize {
-class GatherReduceFusionPass final : public BaseGraphPass {
+class GatherToLoadPass final : public BaseGraphPass {
 public:
-  GatherReduceFusionPass() = default;
+  GatherToLoadPass() = default;
   Status RunPass(ge::AscGraph &graph) override;
-  ~GatherReduceFusionPass() override = default;
+  ~GatherToLoadPass() override = default;
 };
 }  // namespace optimize
 
