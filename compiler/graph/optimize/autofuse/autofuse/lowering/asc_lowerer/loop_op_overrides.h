@@ -35,9 +35,8 @@ class OpOverrides {
   virtual CseVar StoreConcat(const std::string &buffer, const std::vector<CseVar> &inputs,
                              const TensorLoopDesc &loop_desc, const Expression &offset) = 0;
 
-  virtual CseVar StoreSplit(const std::string &buffer, const CseVar &src,
-                            const TensorLoopDesc &output_loop_descs,
-                            const Expression &offset, size_t output_idx, size_t global_id) = 0;
+  virtual CseVar StoreSplit(const std::vector<std::string> &buffers, const CseVar &src,
+                           const std::vector<TensorLoopDesc> &output_loop_descs, const Expression &offset, size_t output_idx) = 0;
   virtual CseVar Scalar(const std::string &face, ge::DataType dtype) = 0;
   virtual CseVar LoadSeed(const std::string &name, const CseVar &offset) = 0;
   virtual CseVar ReduceThenBroadcast(const CseVar &x, ReduceType reduce_type, int64_t reduce_dim) = 0;

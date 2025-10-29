@@ -20,11 +20,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 
-#include "ascir_ops.h"
-#include "graph/ascendc_ir/utils/asc_graph_utils.h"
-
 namespace ge {
-const std::string kSplitTypeStub = "Split";
 struct AutofuseInnerAttrs {
   std::vector<const ge::Node *> origin_nodes;       // Asc节点对应的原始节点，用于Dfx打印、获取融合前ComputeGraph片段等
   std::vector<ge::OutDataAnchor *> output_buffers;  // Asc节点负责写入的原始输出anchor，用于lifting
@@ -41,7 +37,6 @@ struct AutofuseInnerAttrs {
   std::vector<std::pair<std::string, int32_t>> origin_input_names_;   // 融合节点与原始ge节点的输入映射关系
   int32_t vector_core_num;  // user set vector vore num scope
   size_t reduce_fused_elementwise_node_num;  // reduce节点向后融合的elementwise节点数量
-  int64_t split_global_id = -1; // split op 在 lowering 之前的全局编号
 
   bool IsReduction() const {
     return HasFuseType(loop::FuseType::kReduction);
@@ -161,7 +156,7 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     // input
     uint32_t index = 0U;
     for (const auto &origin_input : origin_input_names) {
-      GELOGD("ascbc_dfx_log(lowering), %s, input_idx: %u, origin_ge_node: %s, input_idx: %d.", graph_name.c_str(), index,
+      GELOGD("ascbc_dfx_log(lowering), %s, input_idx: %u, origin_ge_node: %s, input_idx: %d", graph_name.c_str(), index,
              origin_input.first.c_str(), origin_input.second);
       ++index;
     }
@@ -172,7 +167,7 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
                    "output desc size(%zu) not equal to origin output names size(%zu).", output_desc.size(),
                    origin_output_names.size());
     for (const auto &origin_output : origin_output_names) {
-      GELOGD("ascbc_dfx_log(lowering), %s, output_idx: %u, origin_ge_node: %s, output_idx: %d.", graph_name.c_str(),
+      GELOGD("ascbc_dfx_log(lowering), %s, output_idx: %u, origin_ge_node: %s, output_idx: %d", graph_name.c_str(),
              index, origin_output.first.c_str(), origin_output.second);
       ge::AttrUtils::SetStr(output_desc.at(index), ge::ATTR_NAME_DATA_DUMP_ORIGIN_NAME, origin_output.first);
       ge::AttrUtils::SetInt(output_desc.at(index), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX, origin_output.second);
@@ -187,34 +182,6 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   void SetReduceFusedElementwiseNodeNum(const size_t elementwise_node_num) {
     inner_attrs_.reduce_fused_elementwise_node_num += elementwise_node_num;
-  }
-
-  int32_t GetSplitGlobalId() {
-    // split的融合树的叶子节点调用get接口时，AutoFuseAttrs 未初始化 split_global_id，需要根据node的属性进行初始化；
-    if (inner_attrs_.split_global_id == -1) {
-      GE_ASSERT_TRUE(this->HasFuseType(loop::FuseType::kSplit), "Non-split Node trying to get split global id.");
-      auto graph_ptr = this->GetAscGraph();
-      GE_ASSERT_NOTNULL(graph_ptr);
-      auto &graph = *graph_ptr;
-      GELOGD("graph: %s, number of ir nodes: %d.", graph_ptr->GetName().c_str(), AscGraphUtils::GetComputeGraph(graph)->GetDirectNode().size());
-      for (const auto &ir_node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {
-        GELOGD("ir node: %s(%s)", ir_node->GetType().c_str(), ir_node->GetName().c_str());
-        if (ir_node->GetType() == kSplitTypeStub) {
-          const auto &ir_desc = ir_node->GetOpDesc();
-          const auto &ir_attr = ir_desc->GetAttrsGroup<AscNodeAttr>();
-          GE_ASSERT_NOTNULL(ir_attr);
-          const auto split_attr = dynamic_cast<ascir_op::Split::AscSplitIrAttrDef *>(ir_attr->ir_attr.get());
-          GE_ASSERT_NOTNULL(split_attr);
-          GE_ASSERT_SUCCESS(split_attr->GetGid(inner_attrs_.split_global_id), "node: %s(%s) failed to get global split id.", ir_node->GetType().c_str(), ir_node->GetName().c_str());
-          GELOGD("origin node info: [node: %s(%s), global id: %d]", ir_node->GetType().c_str(), ir_node->GetName().c_str(), inner_attrs_.split_global_id);
-        }
-      }
-    }
-    return inner_attrs_.split_global_id;
-  }
-
-  void SetSplitGlobalId(const size_t global_id) {
-    inner_attrs_.split_global_id = global_id;
   }
 
  private:
