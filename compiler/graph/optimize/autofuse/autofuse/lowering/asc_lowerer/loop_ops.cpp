@@ -354,9 +354,9 @@ graphStatus StoreSplitOp:: RealizeImpl() {
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
-
-  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(output_).c_str());
-
+  for (auto &output: outputs_) {
+    GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(output).c_str());
+  }
   GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
 }

@@ -58,7 +58,6 @@ graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> 
   GE_WARN_ASSERT(desc != nullptr);
   const auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   if (sym_attr == nullptr) {
-    GELOGW("GetAttrsGroup attr is null");
     return GRAPH_FAILED;
   }
   dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();

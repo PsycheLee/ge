@@ -31,21 +31,6 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseForward));
       return false;
     }
-  } else {
-    if (attr1->HasFuseType(loop::FuseType::kSplit) &&
-      attr2->HasFuseType(loop::FuseType::kSplit)) {
-      GELOGI("node1 %s(%s) has split global id %d, node2 %s(%s) has split global id %d.",
-             node1->GetNamePtr(), node1->GetType().c_str(), attr1->GetSplitGlobalId(),
-             node2->GetNamePtr(), node2->GetType().c_str(), attr2->GetSplitGlobalId());
-      if (attr1->GetSplitGlobalId() != attr2->GetSplitGlobalId()) {
-        GELOGI(
-            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are horizontal fuse, "
-            "node1 is split, node2 is split, and they are different split nodes before lowering.]",
-            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-            ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseSplitHorizontal));
-        return false;
-      }
-    }
   }
   return true;
 }
