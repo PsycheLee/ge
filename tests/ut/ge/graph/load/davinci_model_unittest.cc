@@ -816,6 +816,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
   {
     const auto &node = graph->FindNode("add_n");
     const auto &op_desc = node->GetOpDesc();
+    (void)AttrUtils::SetBool(op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, true);
 
     int32_t run_mode = static_cast<uint32_t>(domi::ImplyType::TVM);
     EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, run_mode));
