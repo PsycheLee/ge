@@ -23,6 +23,7 @@ class CastRemovePass : public BaseNodePass {
   bool HasSameDataType(const OpDescPtr &begin_op_desc, const OpDescPtr &end_op_desc, DataType &type) const;
   Status RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to_fuse);
   NodePtr GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &nodes_to_fuse) const;
+  OutDataAnchorPtr GetOutDataAnchor(const NodePtr &node) const;
   bool IsRedundantCastNode(const NodePtr &node) const;
 };
 }  // namespace ge

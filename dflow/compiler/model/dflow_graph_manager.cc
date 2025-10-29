@@ -23,13 +23,7 @@ DflowGraphManager::~DflowGraphManager() {
   // set thread local omg_context to default value, to avoid other use invalid memory
   SetLocalOmgContext(domi::GetContext());
 }
-// delete after pkg sync
-Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &options,
-                                     GraphManager *graph_manager) {
-  (void)options;
-  (void)graph_manager;
-  return SUCCESS;
-}
+
 Status DflowGraphManager::Initialize(const std::map<std::string, std::string> &options,
                                      const std::shared_ptr<ProcessNodeEngineImpl> &pneImpl) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -139,36 +133,19 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
     graph = graph_iter->second;
     graph_options = iter->second;
   }
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  GE_CHECK_NOTNULL(compute_graph);
-  FlowModelPtr flow_model = nullptr;
-
-  // graph node will be deleted after refactor flow model builder
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  GE_CHECK_NOTNULL(graph_node);
-  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
-  GE_CHECK_NOTNULL(graph_ptr);
-  graph_node->SetOptions(graph_options);
-  graph_node->SetGraph(graph_ptr);
 
   GE_CHK_STATUS_RET(GeOptInfo::SetOptInfo(), "Set opt info failed.");
+  FlowModelPtr flow_model = nullptr;
   GE_TIMESTAMP_START(BuildModel);
-  GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model), "Build graph failed.");
+  GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph, inputs, graph_options, flow_model),
+                    "Build graph failed, graph_id=%u.", graph_id);
   GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");
-  graph_node->SetCompiledFlag(true);
   GE_CHECK_NOTNULL(flow_model);
   {
     std::lock_guard<std::mutex> lock(model_mutex_);
     flow_model_map_.emplace(graph_id, flow_model);
   }
   GELOGI("[DflowGraphManager] Compile graph success, graph_id=%u.", graph_id);
-  return SUCCESS;
-}
-
-Status DflowGraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs) {
-  // will be delete after sync code
-  (void)graph_id;
-  (void)inputs;
   return SUCCESS;
 }
 

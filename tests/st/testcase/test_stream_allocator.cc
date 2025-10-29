@@ -846,7 +846,12 @@ class STEST_stream_allocator : public testing::Test {
 
 TEST_F(STEST_stream_allocator, link_genmask_nodes) {
   auto graph = BuildGenmaskGraph();
-
+  auto ge_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto relu2 = ge_graph->FindNode("relu2");
+  ASSERT_NE(relu2, nullptr);
+  auto relu2_op_desc = relu2->GetOpDesc();
+  ASSERT_NE(relu2_op_desc, nullptr);
+  (void)AttrUtils::SetBool(relu2_op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, true);
   // new session & add graph
   map<string, string> options;
   options["ge.streamMaxParallelNum"] = "DNN_HCCL:1";

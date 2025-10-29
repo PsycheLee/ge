@@ -753,6 +753,11 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
 
+  bool op_exec_never_timeout = false;
+  if (AttrUtils::GetBool(op_desc_, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
+    cfg_.neverTimeout = 1;
+    GELOGI("op %s type %s set never timeout", op_name.c_str(), op_desc_->GetTypePtr());
+  }
   switch (task_type_) {
     case RT_MODEL_TASK_KERNEL:
       GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
