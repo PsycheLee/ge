@@ -493,7 +493,6 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
   GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeOutputMappingRelation(new_node, node1, node2, node_fuse_info));
   GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeInputMappingRelation(new_node, node1, node2, node_fuse_info));
   GE_ASSERT_SUCCESS(SetReduceFusedElementwiseNodeNum(new_node, node1, node2));
-  GE_ASSERT_SUCCESS(SetSplitNodeGlobalId(new_node, node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node2, node1));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node1, new_node));
@@ -1174,27 +1173,6 @@ Status AscBackendFusionDecider::SetReduceFusedElementwiseNodeNum(const NodePtr &
   if (attr1->HasFuseType(loop::FuseType::kReduction) && (attr2->GetAllFuseType() == supported_type)) {
     const auto new_reduce_node_fused_elementwise_num = attr1->GetReduceFusedElementwiseNodeNum() + 1U;
     attr->SetReduceFusedElementwiseNodeNum(new_reduce_node_fused_elementwise_num);
-  }
-  return SUCCESS;
-}
-
-Status AscBackendFusionDecider::SetSplitNodeGlobalId(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2) {
-  const auto attr = BackendUtils::GetNodeAutoFuseAttr(new_node);
-  GE_ASSERT_NOTNULL(attr);
-  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
-  GE_ASSERT_NOTNULL(attr1);
-  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
-  GE_ASSERT_NOTNULL(attr2);
-  if (attr1->HasFuseType(loop::FuseType::kSplit)) {
-    attr->SetSplitGlobalId(attr1->GetSplitGlobalId());
-  }
-  if (attr2->HasFuseType(loop::FuseType::kSplit)) {
-    auto gid = attr2->GetSplitGlobalId();
-    GE_ASSERT_TRUE(attr1->HasFuseType(loop::FuseType::kSplit) || attr1->GetSplitGlobalId() == gid,
-                   "fused nodes %s(%s) and %s(%s) have incompatible split global ids.",
-                   node1->GetType().c_str(), node1->GetName().c_str(),
-                   node2->GetType().c_str(), node2->GetName().c_str());
-    attr->SetSplitGlobalId(gid);
   }
   return SUCCESS;
 }

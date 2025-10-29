@@ -835,86 +835,24 @@ private:
 
 class StoreSplitOp : public LoopOp {
 public:
-  struct StoreSplitDesc {
-    // 成员变量
-    OutDataAnchorPtr output_;
-    LoopOpPtr src_op_;
-    std::vector<std::vector<Expression>> output_dims_;
-    std::vector<Expression> input_dims_;
-    size_t split_dim_;
-    uint32_t index_;   // lowering后的StoreSplitOp对应的OutDataAnchor ID
-    inline static uint32_t id_ = 0;  // lowering前的SplitOp的唯一索引号
-
-    // 私有构造函数，禁止直接构造
-    StoreSplitDesc() = default;
-    friend class StoreSplitDescBuilder;
-  };
-    // Builder 类
-    class StoreSplitDescBuilder {
-    private:
-      StoreSplitDesc desc_;
-
-    public:
-      StoreSplitDescBuilder& Output(const ge::OutDataAnchorPtr& output) {
-        desc_.output_ = output;
-        return *this;
-      }
-
-      StoreSplitDescBuilder& SrcOp(const LoopOpPtr& src_op) {
-        desc_.src_op_ = src_op;
-        return *this;
-      }
-
-      StoreSplitDescBuilder& OutputDims(const std::vector<std::vector<Expression>>& output_dims) {
-        desc_.output_dims_ = output_dims;
-        return *this;
-      }
-
-      StoreSplitDescBuilder& InputDims(const std::vector<Expression>& input_dims) {
-        desc_.input_dims_ = input_dims;
-        return *this;
-      }
-
-      StoreSplitDescBuilder& SplitDim(size_t split_dim) {
-        desc_.split_dim_ = split_dim;
-        return *this;
-      }
-
-      StoreSplitDescBuilder& Index(uint32_t index) {
-        desc_.index_ = index;
-        return *this;
-      }
-
-      // 构建并返回 StoreSplitDesc 实例
-      StoreSplitDesc Build() {
-        // 构造时自增 id，仅在 idx_ == 0 时
-        if (desc_.index_ == 0) {
-          desc_.id_++;
-        }
-        std::stringstream ss;
-        ss << "StoreSplitDesc(original split global id: " << desc_.id_
-           << ", index: " << desc_.index_
-           << ", split_dim: " << desc_.split_dim_
-           << ")";
-        GELOGD("StoreSplitDesc: %s",ss.str().c_str());
-        return desc_;
-      }
-    };
-  explicit StoreSplitOp(const StoreSplitDesc &desc)
-      : LoopOp(std::move(desc.src_op_)),
-        input_dims_(std::move(desc.input_dims_)),
-        dims_(std::move(desc.output_dims_)),
-        output_(desc.output_),
-        split_dim_(desc.split_dim_),
-        idx_(desc.index_),
-        id_(desc.id_){}
+  explicit StoreSplitOp(const std::vector<ge::OutDataAnchorPtr> &outputs, LoopOpPtr src,
+                               std::vector<std::vector<Expression>> output_dims, std::vector<Expression> input_dims, size_t split_dim)
+      : LoopOp(std::move(src)),
+        input_dims_(std::move(input_dims)),
+        dims_(std::move(output_dims)),
+        outputs_(outputs),
+        split_dim_(split_dim){}
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     CseVar split_input = ctx.Get(inputs_[0]);
-    std::string target = BufferName(output_);
-    Ops()->SetBufferSrc(target, output_.get());
-    TensorLoopDesc output_desc(dims_[idx_],ContiguousStrides(dims_[idx_]));
-    Ops()->StoreSplit(target,split_input, output_desc,Symbol(0),idx_,id_);
+    std::vector<std::string> targets(outputs_.size());
+    std::vector<TensorLoopDesc> output_descs;
+    for (size_t i = 0U; i < outputs_.size(); i++) {
+      targets[i] = BufferName(outputs_[i]);
+      Ops()->SetBufferSrc(targets[i], outputs_[i].get());
+      output_descs.emplace_back(dims_[i],ContiguousStrides(dims_[i]));
+    }
+    Ops()->StoreSplit(targets,split_input, output_descs,Symbol(0),idx_);
     return ctx.Get(inputs_[0]);
   }
 
@@ -939,17 +877,19 @@ public:
     std::stringstream ss;
     std::vector<std::string> wrapped_outputs;
     ss << Type() << "(" ;
-    std::ostringstream oss;
-    oss << "\"" << output_->GetOwnerNode()->GetName()
-        << ":" << output_->GetIdx() << "\"";
-    wrapped_outputs.push_back(oss.str());
+    for (const auto& output : outputs_) {
+      std::ostringstream oss;
+      oss << "\"" << output->GetOwnerNode()->GetName()
+          << ":" << output->GetIdx() << "\"";
+      wrapped_outputs.push_back(oss.str());
+    }
     ss << loop::StrJoin(wrapped_outputs) <<", " ;
     ss << loop::StrJoin(var_names) << ", split_dim=" << split_dim_ << ")";
     return ss.str();
   }
 
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
-    return output_ == nullptr ? nullptr : output_->GetOwnerNode();
+    return outputs_.empty() ? nullptr : outputs_[0]->GetOwnerNode();
   }
 
   [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
@@ -963,16 +903,15 @@ public:
 
 private:
   [[nodiscard]] std::string Buffer() const {
-    auto dst_=output_;
+    auto dst_=outputs_[0];
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }
 
   std::vector<Expression> input_dims_;
   std::vector<std::vector<Expression>> dims_;
-  OutDataAnchorPtr output_;
+  const std::vector<ge::OutDataAnchorPtr> outputs_;
   size_t split_dim_;
   size_t idx_;
-  size_t id_;
   mutable std::vector<CseVar> vars_;
 };
 
