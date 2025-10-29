@@ -27,7 +27,7 @@ enum class NotFuseReason : uint32_t {
   kConcatCanNotFuseBackward,
   kConcatCanNotFuseWithReduce,
   kConcatCanNotFuseWithConcat,
-  kConcatCanNotBackwardFuseNonPointwise,
+  kConcatCanNotBackwardFuseNonSimplestPointwise,
   kFusedAscBackendCanNotBackwardFuseFromNonConcat,
   kFusedAscBackendCanNotBackwardFuseBroadcast,
   kConcatNodeSchedAxisNotEqual,
@@ -118,7 +118,7 @@ inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
       return "NF1031";
     case NotFuseReason::kElementwiseHasMoreThanOneInput:
       return "NF1032";
-    case NotFuseReason::kConcatCanNotBackwardFuseNonPointwise:
+    case NotFuseReason::kConcatCanNotBackwardFuseNonSimplestPointwise:
       return "NF1033";
     case NotFuseReason::kFusedAscBackendCanNotBackwardFuseFromNonConcat:
       return "NF1034";

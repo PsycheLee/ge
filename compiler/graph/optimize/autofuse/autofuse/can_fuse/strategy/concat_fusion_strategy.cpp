@@ -236,11 +236,10 @@ Status ConcatFusionStrategy::CanFuseBackward(const NodePtr &node1, const NodePtr
         "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, and node1 "
         "is Concat type, concat can not backward fuse non Pointwise type]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-        ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotBackwardFuseNonPointwise));
+        ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotBackwardFuseNonSimplestPointwise));
     return NOT_CHANGED;
   }
 
-  std::set<size_t> node2_input_indices;
   for (const auto node1_out_anchor : node1->GetAllOutDataAnchorsPtr()) {
     GE_ASSERT_NOTNULL(node1_out_anchor);
     for (const auto &peer_in_anchor : node1_out_anchor->GetPeerInDataAnchorsPtr()) {
@@ -249,22 +248,12 @@ Status ConcatFusionStrategy::CanFuseBackward(const NodePtr &node1, const NodePtr
         GE_CHK_BOOL_RET_SPECIAL_STATUS(
             (!BackendUtils::CurNodeInputIsSimplestLoad(node2, peer_in_anchor->GetIdx(), attr_infos)), NOT_CHANGED,
             "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, and "
-            "node1 "
-            "is Concat type, concat can not backward fuse Broadcast]",
+            "node1 is Concat type, concat can not backward fuse Broadcast]",
             node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
             ge::NotFuseReasonCode(ge::NotFuseReason::kFusedAscBackendCanNotBackwardFuseBroadcast));
-        node2_input_indices.emplace(peer_in_anchor->GetIdx());
       }
     }
   }
-  // 切分Load可能会导致精度问题，暂不支持，修复后删除判断
-  bool has_external_input = (node2_input_indices.size() != node2->GetAllInDataAnchorsSize());
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(
-      has_external_input, NOT_CHANGED,
-      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are vertical fuse, and node1 "
-      "is Concat type, concat can not backward fuse Pointwise type with external inputs(not from concat)]",
-      node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-
   GELOGD("check can fuse backward success");
   return SUCCESS;
 }

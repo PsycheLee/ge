@@ -448,26 +448,20 @@ ge::Status ConcatFusionCaseGenerator::ReplaceAxis(ascir::ImplGraph &owner_graph,
                                                   size_t axis_index,
                                                   const ge::Axis &from_axis,
                                                   const ge::Axis &to_axis) {
-  owner_graph.TryApplyAxisReplace(node, from_axis, to_axis);
-  if (node->GetType() == ge::ascir_op::Store::Type) {
-    node->outputs[0].attr.repeats[axis_index] = to_axis.size;
-    if (ge::SymbolicUtils::StaticCheckEq(to_axis.size, ge::ops::One) == ge::TriBool::kTrue) {
-      node->outputs[0].attr.strides[axis_index] = ge::ops::Zero;
-    }
-  } else {
-    for (uint32_t i = 0U; i < node->outputs().size(); ++i) {
-      GE_ASSERT_SUCCESS(UpdateRepeatAndStrides(axis_index, to_axis.size, node->outputs[i].attr),
-                        "Failed to update repeat and strides for outputs[%u], node = %s(%s)",
-                        i,
-                        node->GetNamePtr(),
-                        node->GetTypePtr());
-    }
+  GE_ASSERT_TRUE(owner_graph.TryApplyAxisReplace(node, from_axis, to_axis));
+  for (uint32_t i = 0U; i < node->outputs().size(); ++i) {
+    GE_ASSERT_SUCCESS(UpdateRepeatAndStrides(node, axis_index, to_axis.size, node->outputs[i].attr),
+                      "Failed to update repeat and strides for outputs[%u], node = %s(%s)",
+                      i,
+                      node->GetNamePtr(),
+                      node->GetTypePtr());
   }
   GELOGD("Replace axis for node: %s(%s) success", node->GetNamePtr(), node->GetTypePtr());
   return ge::SUCCESS;
 }
 
-ge::Status ConcatFusionCaseGenerator::UpdateRepeatAndStrides(size_t axis_index,
+ge::Status ConcatFusionCaseGenerator::UpdateRepeatAndStrides(const ge::AscNodePtr &node,
+                                                             size_t axis_index,
                                                              const ge::Expression &axis_size,
                                                              ge::AscTensorAttr &tensor_attr) {
   auto &repeats = tensor_attr.repeats;
@@ -480,6 +474,13 @@ ge::Status ConcatFusionCaseGenerator::UpdateRepeatAndStrides(size_t axis_index,
     return ge::SUCCESS;
   }
   repeats[axis_index] = axis_size;
+  // Load/Store的stride为GM的stride, 不需要改变
+  if (ge::ops::IsOps<ge::ascir_op::Load>(node) || ge::ops::IsOps<ge::ascir_op::Store>(node)) {
+    if (ge::SymbolicUtils::StaticCheckEq(axis_size, ge::ops::One) == ge::TriBool::kTrue) {
+      node->outputs[0].attr.strides[axis_index] = ge::ops::Zero;
+    }
+    return ge::SUCCESS;
+  }
   ge::Expression stride = ge::ops::One;
   for (auto i = static_cast<int32_t>(repeats.size() - 1); i >= 0; --i) {
     if (i != static_cast<int32_t>(repeats.size() - 1UL)) {

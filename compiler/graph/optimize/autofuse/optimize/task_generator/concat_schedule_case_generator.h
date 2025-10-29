@@ -66,9 +66,8 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                 size_t axis_index,
                                 const ge::Axis &from_axis,
                                 const ge::Axis &to_axis);
-  static ge::Status UpdateRepeatAndStrides(size_t axis_index,
-                                           const ge::Expression &axis_size,
-                                           ge::AscTensorAttr &tensor_attr);
+  static ge::Status UpdateRepeatAndStrides(const ge::AscNodePtr &node, size_t axis_index,
+                                           const ge::Expression &axis_size, ge::AscTensorAttr &tensor_attr);
 
   std::vector<ge::AscNodePtr> post_concat_nodes_;
   std::map<std::string, std::vector<int32_t>> out_node_name_to_indices_;
