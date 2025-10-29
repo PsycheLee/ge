@@ -590,8 +590,9 @@ std::vector<LoopVar> StoreSplit(const std::vector<OutDataAnchorPtr> &outputs, co
   std::vector<LoopVar> ret;
   auto src_op=Load(src).Op();
   for (auto output: outputs) {
-    auto op = std::make_shared<StoreSplitOp>(outputs, src_op, output_dims, input_dims,split_dim);
-    op->SetIndex(idx++);
+    StoreSplitOp::StoreSplitDescBuilder builder;
+    auto desc = builder.Output(output).SrcOp(src_op).InputDims(input_dims).OutputDims(output_dims).SplitDim(split_dim).Index(idx++).Build();
+    auto op = std::make_shared<StoreSplitOp>(desc);
     auto loop_var = LoopVar(op);
     ret.emplace_back(loop_var);
     SetLoopKernel(output, loop_var).Realize();
