@@ -231,22 +231,22 @@ REG_OP(ConcatD)
 .INPUT(split_dim, TensorType({DT_INT32,DT_INT64}))
 .INPUT(x, TensorType::BasicType())
 .DYNAMIC_OUTPUT(y, TensorType::BasicType())
-.ATTR(num_split, Int, 1)
+.ATTR(N, Int, 1)
 .OP_END_FACTORY_REG(Split)
 
  REG_OP(SplitD)
  .INPUT(x, TensorType::BasicType())
  .DYNAMIC_OUTPUT(y, TensorType::BasicType())
  .REQUIRED_ATTR(split_dim, Int)
- .ATTR(num_split, Int, 1)
+ .ATTR(N, Int, 1)
  .OP_END_FACTORY_REG(SplitD)
 
- REG_OP(SplitVD)
+ REG_OP(SplitV2D)
 .INPUT(x, TensorType::BasicType())
 .DYNAMIC_OUTPUT(y, TensorType::BasicType())
 .REQUIRED_ATTR(split_dim, Int)
-.ATTR(num_split, Int, 1)
-.OP_END_FACTORY_REG(SplitVD)
+.ATTR(N, Int, 1)
+.OP_END_FACTORY_REG(SplitV2D)
 
  REG_OP(Const)
     .OUTPUT(y,
@@ -313,7 +313,7 @@ REG_OP(ConcatD)
    op.BreakConnect();
    op.create_dynamic_output_y(2);
    op.set_attr_split_dim(1);
-   op.set_attr_num_split(2);
+   op.set_attr_N(2);
    auto op_desc_split = ge::OpDescUtils::GetOpDescFromOperator(op);
    NodePtr SplitNode1_1 = graph->AddNode(op_desc_split);
 
@@ -322,7 +322,7 @@ REG_OP(ConcatD)
    op1.BreakConnect();
    op1.create_dynamic_output_y(4);
    op1.set_attr_split_dim(1);
-   op1.set_attr_num_split(4);
+   op1.set_attr_N(4);
    auto op_desc_split1 = ge::OpDescUtils::GetOpDescFromOperator(op1);
    NodePtr SplitNode2_1 = graph->AddNode(op_desc_split1);
 
@@ -331,7 +331,7 @@ REG_OP(ConcatD)
    op2.BreakConnect();
    op2.create_dynamic_output_y(4);
    op2.set_attr_split_dim(1);
-   op2.set_attr_num_split(4);
+   op2.set_attr_N(4);
    auto op_desc_split2 = ge::OpDescUtils::GetOpDescFromOperator(op2);
    NodePtr SplitNode2_2 = graph->AddNode(op_desc_split2);
 
@@ -367,7 +367,7 @@ REG_OP(ConcatD)
    auto result = multiSplitFusionPro.Run(graph);
 
    for (auto &node : graph->GetDirectNode()) {
-     // if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD)) {
+     // if ((node->GetType() == SPLITV2) || (node->GetType() == SPLITV2D)) {
        printf("Graph_multiSplit_CountFusionOutAnchor:split_out_name is %s start;\n",
          node->GetName().c_str());
 
@@ -440,7 +440,7 @@ REG_OP(ConcatD)
    op::Split op(splitNodeName.c_str());
    op.BreakConnect();
    op.create_dynamic_output_y(2);
-   op.set_attr_num_split(2);
+   op.set_attr_N(2);
    auto op_desc_split = ge::OpDescUtils::GetOpDescFromOperator(op);
    NodePtr SplitNode1_1 = graph->AddNode(op_desc_split);
 
@@ -463,7 +463,7 @@ REG_OP(ConcatD)
    op::Split op1(splitNodeName1.c_str());
    op1.BreakConnect();
    op1.create_dynamic_output_y(4);
-   op1.set_attr_num_split(4);
+   op1.set_attr_N(4);
    auto op_desc_split1 = ge::OpDescUtils::GetOpDescFromOperator(op1);
    NodePtr SplitNode2_1 = graph->AddNode(op_desc_split1);
 
@@ -483,7 +483,7 @@ REG_OP(ConcatD)
    op::Split op2(splitNodeName2.c_str());
    op2.BreakConnect();
    op2.create_dynamic_output_y(4);
-   op2.set_attr_num_split(4);
+   op2.set_attr_N(4);
    auto op_desc_split2 = ge::OpDescUtils::GetOpDescFromOperator(op2);
    NodePtr SplitNode2_2 = graph->AddNode(op_desc_split2);
 
@@ -532,7 +532,7 @@ REG_OP(ConcatD)
    FlattenSplitPass multiSplitFusionPro;
    auto result = multiSplitFusionPro.Run(graph);
    for (auto &node : graph->GetDirectNode()) {
-     // if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD)) {
+     // if ((node->GetType() == SPLITV2) || (node->GetType() == SPLITV2D)) {
        printf("Graph_multiSplit_CountFusionOutAnchor:split_out_name is %s start;\n",
          node->GetName().c_str());
      // }

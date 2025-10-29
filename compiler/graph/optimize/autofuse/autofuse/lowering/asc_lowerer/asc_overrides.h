@@ -296,22 +296,23 @@ class AscOverrides final : public OpOverrides {
     concat.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
     return CseVar(AddOutput(buffer, concat, loop_desc.repeats, loop_desc.strides).Shared());
   }
-  CseVar StoreSplit(const std::string &buffer, const CseVar &src,
-                    const TensorLoopDesc &output_loop_desc,
-                    const Expression &offset, size_t output_idx, size_t global_id) override {
+  CseVar StoreSplit(const std::vector<std::string> &buffers, const CseVar &src,
+                           const std::vector<TensorLoopDesc> &output_loop_descs, const Expression &offset, size_t output_idx) override {
     static_cast<void>(offset);
-    CseVar var;
+    std::vector<CseVar> vars;
+    vars.reserve(output_loop_descs.size());
     GE_WARN_ASSERT(src.Get<AscVar>() != nullptr);
+    char soc_version[128] = {};
+    auto res = rtGetSocVersion(soc_version, 128U);
+    GELOGI("soc_version: %s", soc_version);
     const auto node = MakeRawNode<ascir_op::Split>(ToVector(src), {},{},{1});
     GET_IR_ATTR(Split, node)->SetIndex(output_idx);
-    GET_IR_ATTR(Split, node)->SetGid(global_id);
-    GELOGD("node: %s(%s), output index: %d, global id: %d", node->GetType().c_str(),node->GetName().c_str(), output_idx, global_id);
     GE_WARN_ASSERT(node != nullptr);
     CseVar ret;
 
     auto split_out = AscVar(node);
-    split_out.SetTensorLoop(asc_axis_, output_loop_desc.repeats, output_loop_desc.strides);
-    const auto cse_key = CseKey<ascir_op::Split>(src, output_loop_desc, "Output_idx = " + std::to_string(output_idx), offset);
+    split_out.SetTensorLoop(asc_axis_, output_loop_descs[output_idx].repeats, output_loop_descs[output_idx].strides);
+    const auto cse_key = CseKey<ascir_op::Split>(src, output_loop_descs[output_idx], "Output_idx = " + std::to_string(output_idx), offset);
     auto cached = LookUp(cse_key);
     CseVar tmp;
     if (cached.IsValid()) {
@@ -320,7 +321,7 @@ class AscOverrides final : public OpOverrides {
     else {
       tmp = MakeCse(cse_key,split_out);
     }
-    ret = CseVar(AddOutput(buffer, split_out, output_loop_desc.repeats, output_loop_desc.strides).Shared());
+    ret = CseVar(AddOutput(buffers[output_idx], split_out, output_loop_descs[output_idx].repeats, output_loop_descs[output_idx].strides).Shared());
 
     return ret;
   }

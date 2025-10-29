@@ -1699,15 +1699,6 @@ for (auto e: out) {
   }
   return y;
 }
-inline std::vector<Tensor> SplitD(const Tensor &x, int64_t split_dim, int64_t num_split, int64_t N=1) {
-  auto out = EsSplitD(x.GetEsbTensor(), split_dim, static_cast<int64_t>(num_split), N);
-  std::vector<Tensor> y;
-  y.reserve(out.size());
-  for (auto e: out) {
-    y.emplace_back(e);
-  }
-  return y;
-}
 struct CondTakeOutput {
   Tensor out_data;
   Tensor out_index;

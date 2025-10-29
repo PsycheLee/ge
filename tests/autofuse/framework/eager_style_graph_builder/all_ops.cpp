@@ -11940,56 +11940,6 @@ for(auto i=0; i<split_num;i++) {
 return ret;
 }
 
-std::vector<EsbTensor*> EsSplitD(EsbTensor *x, int64_t split_dim, int64_t split_num, int64_t N) {
-GE_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(split_dim));
-GE_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(split_num));
-auto &graph = x->GetOwner();
-
-auto desc = ge::CompliantOpDescBuilder().OpType("SplitD")
-.Name(("SplitD_" + std::to_string(graph.NextNodeIndex())).c_str())
-.IrDefInputs({
-{"x", ge::kIrInputRequired, ""},
-})
-.IrDefOutputs({
-{"y", ge::kIrOutputDynamic, ""},
-})
-.IrDefAttrs({
-{
-"N",
-ge::kAttrOptional,
-"VT_INT",
-ge::AnyValue::CreateFrom(static_cast<int64_t>(N))
-},
-})
-.IrDefAttrs({
-{
-"split_dim",
-ge::kAttrRequired,
-"VT_INT",
-ge::AnyValue::CreateFrom(static_cast<int64_t>(split_dim))
-},
-{
-"num_split",
-ge::kAttrRequired,
-"VT_INT",
-ge::AnyValue::CreateFrom(static_cast<int64_t>(split_num))
-}
-})
-.InstanceDynamicOutputNum("y", static_cast<int32_t>(split_num))
-.Build();
-GE_ASSERT_NOTNULL(desc);
-auto node = graph.GetComputeGraph()->AddNode(desc);
-GE_ASSERT_NOTNULL(node);
-
-GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(x->GetAnchor(), node->GetInDataAnchor(0)));
-std::vector<EsbTensor*> ret;
-ret.reserve(split_num);
-for(auto i=0; i<split_num;i++) {
-  ret.emplace_back(graph.GetEsbTensorFromNode(node, i));
-}
-return ret;
-}
-
 EsCondTakeOutput EsCondTake(EsbTensor *data, EsbTensor *mask, const char *mode, float val, float eps) {
 GE_ASSERT_NOTNULL(data);
 GE_ASSERT_NOTNULL(mask);
