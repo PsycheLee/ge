@@ -24,7 +24,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-void CreateComputeNodeOuterForIfRequired(size_t outer_repeats_size, ApiLoopParams param,
+static void CreateComputeNodeOuterForIfRequired(size_t outer_repeats_size, ApiLoopParams param,
                                          const std::stringstream &ss1, std::stringstream &ss)
 {
   if (outer_repeats_size == 1UL) {

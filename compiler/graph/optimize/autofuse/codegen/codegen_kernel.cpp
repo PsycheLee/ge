@@ -3987,6 +3987,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcCompareV2Str = {
     #include "compare_v2_str.h"
   };
+  const string kAscendcCompareRegStr = {
+    #include "compare_reg_base.h"
+  };
   const string kAscendcConcatStr = {
     #include "concat_str.h"
   };
@@ -4194,6 +4197,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"clipbyvalue.h", kAscendcClipbyvalueStr},
       {"compare.h", kAscendcCompareStr},
       {"compare_v2.h", kAscendcCompareV2Str},
+      {"compare_reg_base.h", kAscendcCompareRegStr},
       {"concat.h", kAscendcConcatStr},
       {"concat_reg_base.h", kAscendcConcatRegBaseStr},
       {"datacopy.h", kAscendcDatacopyStr},
