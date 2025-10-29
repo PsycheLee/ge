@@ -20,7 +20,8 @@ class NddmaTemplate : public BaseTemplate {
   explicit NddmaTemplate() = default;
 
   std::string GenName(const std::string &general_case_name) override;
-  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &next_node, ge::AscGraph &new_case);
+  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &next_node, ge::AscGraph &new_case,
+                             bool is_need_realignment = false);
   static Status TransposeToNddmaNode(const ge::AscNodePtr &transpose_node, ge::AscGraph& new_case);
   ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                       ge::AscGraph &new_case) override;
@@ -28,6 +29,8 @@ class NddmaTemplate : public BaseTemplate {
       ge::AscGraph &new_case);
   bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                          const ge::AscGraph &new_case) override;
+  static Status ReAlignVectorizedStrides(const ge::AscNodePtr &node);
+  static bool IsSecondaryTailAxisAligned(const ge::AscNodePtr &node);
   NddmaTemplate(const NddmaTemplate &) = delete;
   NddmaTemplate &operator=(const NddmaTemplate &) = delete;
   NddmaTemplate(NddmaTemplate &&) = delete;
