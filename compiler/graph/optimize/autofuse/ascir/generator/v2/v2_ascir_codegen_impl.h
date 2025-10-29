@@ -625,18 +625,14 @@ class AllAscIrCodegenImplV2 : public AscIrCodegen {
 
 class GeAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcGeTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CompareApiCall";
+    return "CompareV2ApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "GE";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"compare.h", "compare_v2.h"};
+    return {"compare_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -646,10 +642,6 @@ class GeAscIrCodegenImplV2 : public AscIrCodegen {
 
 class EqAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcEqTmpSize(node);
-  }
-
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
@@ -659,30 +651,26 @@ class EqAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CompareApiCall";
+    return "CompareV2ApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "EQ";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"compare.h", "compare_v2.h"};
+    return {"compare_reg_base.h"};
   }
 };
 
 class NeAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcNeTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CompareApiCall";
+    return "CompareV2ApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "NE";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"compare.h", "compare_v2.h"};
+    return {"compare_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -696,18 +684,14 @@ class NeAscIrCodegenImplV2 : public AscIrCodegen {
 
 class GtAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcGtTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CompareApiCall";
+    return "CompareV2ApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "GT";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"compare.h", "compare_v2.h"};
+    return {"compare_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -717,19 +701,15 @@ class GtAscIrCodegenImplV2 : public AscIrCodegen {
 
 class LeAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcLeTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CompareApiCall";
+    return "CompareV2ApiCall";
   }
 
   [[nodiscard]] std::string GetApiName() const override {
     return "LE";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"compare.h", "compare_v2.h"};
+    return {"compare_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -739,18 +719,14 @@ class LeAscIrCodegenImplV2 : public AscIrCodegen {
 
 class LtAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcLtTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CompareApiCall";
+    return "CompareV2ApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "LT";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"compare.h", "compare_v2.h"};
+    return {"compare_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {

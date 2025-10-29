@@ -3926,6 +3926,89 @@ ge::ComputeGraphPtr ShareGraph::LoadSigmoidStoreFusedGraph(size_t dims_size) {
  *           |
  *         load0
  *           |
+ *          GE
+ *           |
+ *         Cast
+ *           |
+ *         store
+ *           |
+ *        ouput0
+ */
+static void CreateLoadCompareStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x1.y.dtype = ge::DT_FLOAT;
+  x2.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Ge ge0("ge0");
+  ge0.x1 = x1Local.y;
+  ge0.x2 = x2Local.y;
+  ge0.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Cast cast0("cast0");
+  cast0.x = ge0.y;
+  cast0.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = cast0.y;
+  store0.y.dtype = ge::DT_FLOAT;
+  ge::ascir_op::Output y("output");
+  y.x = store0.y;
+  y.y.dtype = ge::DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadCompareStoreFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_compare_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_compare_store");
+  CreateLoadCompareStoreAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *         data0
+ *           |
+ *         load0
+ *           |
  *          Erf
  *           |
  *         store
@@ -5196,5 +5279,143 @@ static void GatherReduceStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather
    ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
    return compute_graph;
  }
+
+ /**
+ *         data0  data1
+ *           |      |
+ *         load0  load1
+ *           \     /
+ *              GE
+ *              |
+ *             Cast
+ *              |
+ *             Sum
+ *              |
+ *            store
+ *              |
+ *            ouput0
+ */
+static void CreateLoadCompareCastSumStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  const Expression s0 = graph.CreateSizeVar(3);
+  const Expression s1 = graph.CreateSizeVar(77);
+  const Expression s2 = graph.CreateSizeVar(21);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x1.y.dtype = ge::DT_FLOAT;
+  x2.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.attr.api.compute_type = ComputeType::kComputeLoad;
+  x1Local.attr.api.type = ge::ApiType::kAPITypeCompute;
+  x1Local.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *x1Local.y.axis = {z0.id, z1.id, z2.id};
+  *x1Local.y.repeats = {s0, s1, s2};
+  *x1Local.y.strides = {s1*s2, s2, One};
+  x1Local.attr.api.unit = ComputeUnit::kUnitMTE2;
+  x1Local.y.dtype = ge::DT_FLOAT;
+  
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.attr.api.compute_type = ComputeType::kComputeLoad;
+  x2Local.attr.api.type = ge::ApiType::kAPITypeCompute;
+  x2Local.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *x2Local.y.axis = {z0.id, z1.id, z2.id};
+  *x2Local.y.repeats = {s0, s1, s2};
+  *x2Local.y.strides = {s1*s2, s2, One};
+  x2Local.attr.api.unit = ComputeUnit::kUnitMTE2;
+  x2Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Ge ge0("ge0");
+  ge0.x1 = x1Local.y;
+  ge0.x2 = x2Local.y;
+  ge0.attr.api.compute_type = ComputeType::kComputeElewise;
+  ge0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  ge0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *ge0.y.axis = {z0.id, z1.id, z2.id};
+  *ge0.y.repeats = {s0, s1, s2};
+  *ge0.y.strides = {s1*s2, s2, One};
+  ge0.attr.api.unit = ComputeUnit::kUnitVector;
+  ge0.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Cast cast0("cast0");
+  cast0.x = ge0.y;
+  cast0.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  cast0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *cast0.y.axis = {z0.id, z1.id, z2.id};
+  *cast0.y.repeats = {s0, s1, s2};
+  *cast0.y.strides = {s1*s2, s2, One};
+  cast0.attr.api.unit = ComputeUnit::kUnitVector;
+  cast0.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Sum sum0("sum0");
+  sum0.x = cast0.y;
+  sum0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *sum0.y.axis = {z0.id, z1.id, z2.id};
+  *sum0.y.repeats = {s0, One, s2};
+  *sum0.y.strides = {s2, Zero, One};
+  sum0.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Store sum0_store("store");
+  sum0_store.x = sum0.y;
+  sum0_store.attr.api.compute_type = ComputeType::kComputeStore;
+  sum0_store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  sum0_store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *sum0_store.y.axis = {z0.id, z1.id, z2.id};
+  *sum0_store.y.repeats = {s0, One, s2};
+  *sum0_store.y.strides = {s2, Zero, One};
+  sum0_store.attr.api.unit = ComputeUnit::kUnitMTE3;
+  sum0_store.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Output y("output");
+  y.x = sum0_store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DataType::DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadCompareCastSumStoreFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_compare_cast_sum_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_compare_cast_sum_store");
+  CreateLoadCompareCastSumStoreAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
 
 }
