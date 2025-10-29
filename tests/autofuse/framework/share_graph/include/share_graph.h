@@ -44,6 +44,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadLeakyReluStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadSigmoidStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadErfStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadTanhStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddAbsScalarFusedGraph(size_t dims_size, ge::DataType dtype);
   static ge::ComputeGraphPtr AbsBrcAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr UbScalarBrcAbsAddFusedGraph(size_t dims_size);

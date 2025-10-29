@@ -655,7 +655,8 @@ build_backend() {
                     gather_reduce_store_test_e2e_v2 \
                     load_where_store_test_e2e_v2 \
                     load_where_x2_is_ubscalar_store_test_e2e_v2 \
-                    load_where_x3_is_ubscalar_store_test_e2e_v2"
+                    load_where_x3_is_ubscalar_store_test_e2e_v2 \
+                    load_tanh_store_test_e2e_v2 "
 
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]

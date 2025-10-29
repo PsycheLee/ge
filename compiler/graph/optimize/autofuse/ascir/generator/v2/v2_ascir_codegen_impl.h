@@ -1238,7 +1238,10 @@ class TanhAscIrCodegenImplV2 : public AscIrCodegen {
     return "UnaryApiTmpV2Call";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Tanh";
+    return "TanhExtend";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"tanh_reg_base.h"};
   }
 };
 
