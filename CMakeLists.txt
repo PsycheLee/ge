@@ -292,7 +292,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         graphtuner_executor
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_ST)
-        add_dependencies(select_targets graphtuner_executor st_parser)
+        add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
     elseif(ENABLE_GE_UT AND NOT ENABLE_RT2_UT)
         add_dependencies(select_targets ut_libgraph
                 ut_libge_multiparts_utest

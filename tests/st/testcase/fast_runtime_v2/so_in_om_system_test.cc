@@ -231,6 +231,9 @@ const std::string DynamicAtomicStubName = "DynamicAtomicBin";
 
 TEST_F(SoInOmST, RunPackageSoLoad_0001) {
   {
+    auto paths = gert::CreateSceneInfo();
+    auto path = paths[0];
+    system(("realpath " + path).c_str());
     UnLoadDefaultSpaceRegistry();
     LoadDefaultSpaceRegistry();
     ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
@@ -269,6 +272,7 @@ TEST_F(SoInOmST, RunPackageSoLoad_0001) {
               ge::GRAPH_SUCCESS);
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
+    system(("rm -f " + path).c_str());
   }
   OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
   ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);

@@ -29,6 +29,7 @@ void CreateVendorsOppSo(const std::string &opp_path, const std::string &customiz
                         const std::string &customize_2 = "");
 
 void CreateBuiltInSplitAndUpgradedSo(std::vector<std::string> &paths);
+void CreateBuiltInSubPkgSo(std::vector<std::string> &paths);
 class SpaceRegistryFaker {
  public:
   ~SpaceRegistryFaker();

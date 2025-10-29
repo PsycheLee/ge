@@ -205,7 +205,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status SaveTilingData(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeRootModelPtr &ge_root_model);
   void SaveOpSoInfo(const GeRootModelPtr &ge_root_model) const;
   Status SetModelCompilerVersion(const GeModelPtr &first_ge_model);
-  Status LoadAndStoreOppSo(const string &path, bool is_split);
+  Status LoadAndStoreOppSo(const string &path, bool is_split, bool is_sub_pkg = false);
   void SaveOutNodesFromRootGraph(const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model) const;
   Status LoadAndStoreOppSo(const std::vector<std::string> &op_so_list, const SoBinType so_bin_type);
   Status SaveSpaceRegistrySoBin(const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,

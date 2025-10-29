@@ -119,8 +119,16 @@ TEST_F(AutofuseOfflineSt, CheckSaveAutofuseSo) {
 
 TEST_F(AutofuseOfflineSt, CheckLoadAutofuseSo) {
   std::string opp_path = __FILE__;
-  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "test_tmp/";
   mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  std::string scene_path = opp_path + "../../../../opp/";
+  system(("mkdir -p " + scene_path).c_str());
+  scene_path += "scene.info";
+  std::cout << "scene_path path: " << scene_path << std::endl;
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
   std::string inner_op_master = opp_path + "built_in/op_master_device/lib/";
   system(("mkdir -p " + inner_op_master).c_str());
   inner_op_master += "Ascend-V7.6-libopmaster.so";

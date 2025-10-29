@@ -48,7 +48,9 @@ const string kOpsProto = "libopsproto_rt2.0.so";
 const string kOpMaster = "libopmaster_rt2.0.so";
 const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/";
+const string kOpsGraphPath = "/op_graph/lib/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/";
+const string kOpHostPath = "/op_impl/ai_core/tbe/op_host/lib/";
 const std::string kHcomGroups = "hcom_group_names";
 const std::string kSocInfoKey = "SoCInfo";
 const std::string kAicCntKey = "ai_core_cnt";
@@ -91,6 +93,17 @@ void UpdateFftsPlusTaskAddr(domi::TaskDef &task_def, const std::map<int64_t, int
 NodePtr TryGetVarNodeByOffset(const std::map<int64_t, NodePtr> &var_offsets, const int64_t offset) {
   const auto find_ret = var_offsets.find(offset);
   return (find_ret == var_offsets.cend() ? nullptr : find_ret->second);
+}
+
+std::string GetOppPkgPath(const std::string &opp_path, const string &whole_pkg_path,
+                          const string &sub_pkg_path, const string &os_cpu_type, bool &is_sub_pkg) {
+  is_sub_pkg = false;
+  const auto idx = opp_path.find(kInner);
+  if (idx != std::string::npos) {
+    return PluginManager::GetOppPkgPath(opp_path.substr(0, idx) + kInner, whole_pkg_path, sub_pkg_path, os_cpu_type,
+                                        is_sub_pkg);
+  }
+  return opp_path;
 }
 }  // namespace
 
@@ -398,10 +411,10 @@ Status ModelHelper::LoadAndStoreOppSo(const std::vector<std::string> &op_so_list
   return SUCCESS;
 }
 
-Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split) {
+Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split, bool is_sub_pkg) {
   const bool is_built_in_path = (path.find(kInner) != std::string::npos);
   std::vector<std::string> op_so_list;
-  if (is_built_in_path) {
+  if ((!is_sub_pkg) && is_built_in_path) {
     const char_t *so_buff = is_split ? kRtSoSuffix : kRt2SoSuffix;
     ge::PluginManager::GetFileListWithSuffix(path, so_buff, op_so_list);
   } else {
@@ -422,19 +435,24 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
 
   std::vector<std::string> vendors;
   PluginManager::GetPackageSoPath(vendors);
+  const std::string os_cpu_type = os_info + "/" + cpu_info;
+  bool is_sub_pkg = false;
   for (size_t i = 0U; i < vendors.size(); i++) {
     if (vendors[i].empty()) {
       continue;
     }
     GELOGD("Begin to scan op proto and master so from path:%s", vendors[i].c_str());
     const auto last_kernel_num = op_so_store_.GetKernelNum();
-
-    const auto op_proto_path = vendors[i] + kOpsProtoPath + os_info + "/" + cpu_info;
-    GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_proto_path, is_split), "Load and store op proto so failed, path:%s",
+    const auto op_proto_path = GetOppPkgPath(vendors[i] + kOpsProtoPath + os_cpu_type, kOpsProtoPath,
+                                             kOpsGraphPath, os_cpu_type, is_sub_pkg);
+    GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_proto_path, is_split, is_sub_pkg),
+                      "Load and store op proto so failed, path:%s",
                       op_proto_path.c_str());
 
-    const auto op_master_path = vendors[i] + kOpMasterPath + os_info + "/" + cpu_info;
-    GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_master_path, is_split), "Load and store op master so failed, path:%s",
+    const auto op_master_path = GetOppPkgPath(vendors[i] + kOpMasterPath + os_cpu_type, kOpMasterPath,
+                                              kOpHostPath, os_cpu_type, is_sub_pkg);
+    GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_master_path, is_split, is_sub_pkg),
+                      "Load and store op master so failed, path:%s",
                       op_master_path.c_str());
 
     // 保存打包的自定义算子包版本号
@@ -453,8 +471,9 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
     if (PluginManager::GetUpgradedOpsProtoPath(ops_proto_path) == ge::SUCCESS) {
       PluginManager::SplitPath(ops_proto_path, path_vec);
       for (const auto &path : path_vec) {
-        std::string root_path = path + "/lib/" + os_info + "/" + cpu_info + "/";
-        (void)LoadAndStoreOppSo(root_path, true);
+        const auto root_path = GetOppPkgPath(path + "/lib/" + os_cpu_type, kOpsProtoPath, kOpsGraphPath, os_cpu_type,
+                                             is_sub_pkg);
+        (void)LoadAndStoreOppSo(root_path, true, is_sub_pkg);
       }
     }
     path_vec.clear();
@@ -462,8 +481,9 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
     if (PluginManager::GetUpgradedOpMasterPath(op_tiling_path) == ge::SUCCESS) {
       PluginManager::SplitPath(op_tiling_path, path_vec);
       for (const auto &path : path_vec) {
-        std::string root_path = path + "/op_tiling/lib/" + os_info + "/" + cpu_info + "/";
-        (void)LoadAndStoreOppSo(root_path, true);
+        const auto root_path = GetOppPkgPath(path + "/op_tiling/lib/" + os_cpu_type, kOpMasterPath, kOpHostPath,
+                                             os_cpu_type, is_sub_pkg);
+        (void)LoadAndStoreOppSo(root_path, true, is_sub_pkg);
       }
     }
   }
