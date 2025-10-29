@@ -2885,7 +2885,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   ge::DumpStub::GetInstance().ClearOpInfos();
   free(ValueToPtr(args[0].dev_addr));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 0);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
 }
 
 // exception dump is disbale, and op info will saved by ge and don't send to adump
@@ -2963,7 +2963,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_WithoutEnableExcept
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 
   free(ValueToPtr(args[0].dev_addr));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 0);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
 }
 
 TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Succes) {

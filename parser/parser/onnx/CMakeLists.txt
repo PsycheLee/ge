@@ -63,7 +63,7 @@ target_link_libraries(fmk_onnx_parser
         c_sec
         parser_common
         graph
-        slog
+        unified_dlog
         -Wl,--as-needed
         json
         -lrt

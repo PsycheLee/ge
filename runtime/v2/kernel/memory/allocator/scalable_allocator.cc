@@ -67,11 +67,11 @@ ge::Status ScalableAllocator::Finalize(bool no_log) {
     return ge::FAILED;
   }
   if (!no_log) {
-    PrintDetails(DLOG_EVENT);
+    PrintDetails(DLOG_INFO);
   }
 
   if (!graph_name_.empty()) {
-    LOG_BY_TYPE(DLOG_EVENT, "model_metrics:name=%s, max_alloc_dev_mem=%lu B, device_id=%u",
+    LOG_BY_TYPE(DLOG_INFO, "model_metrics:name=%s, max_alloc_dev_mem=%lu B, device_id=%u",
                 graph_name_.c_str(), max_occupied_size_, device_allocator_.GetDeviceId());
   }
 
@@ -728,7 +728,7 @@ MemSize ScalableAllocator::GetOccupiedMemSize() const {
 }
 
 void ScalableAllocator::PrintDetails(const int32_t level) {
-  if (((level != DLOG_EVENT) && (!IsLogEnable(GE_MODULE_NAME, level))) ||
+  if ((!IsLogEnable(GE_MODULE_NAME, level)) ||
       ((device_allocator_.GetOccupiedSize() == 0) && (!is_fix_sized_))) {
     return;
   }
@@ -854,7 +854,7 @@ void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator, const 
       const auto layer = FetchSpanLayer(fit_layer_id);
       if (layer != nullptr) {
         PushSpanToLayer(*layer, *span);
-        PrintDetails(DLOG_EVENT);
+        PrintDetails(DLOG_INFO);
         return;
       }
       span_allocator_.Free(*span);
@@ -882,7 +882,7 @@ ge::Status ScalableAllocator::InitFixSizedAllocator(ge::Allocator &allocator, vo
     const auto layer = FetchSpanLayer(fit_layer_id);
     if (layer != nullptr) {
       PushSpanToLayer(*layer, *span);
-      PrintDetails(DLOG_EVENT);
+      PrintDetails(DLOG_INFO);
       return ge::SUCCESS;
     }
     span_allocator_.Free(*span);

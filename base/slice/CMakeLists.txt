@@ -59,7 +59,7 @@ target_link_libraries(slice
         ascend_protobuf
         c_sec
         error_manager
-        slog
+        unified_dlog
         -Wl,--as-needed
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
