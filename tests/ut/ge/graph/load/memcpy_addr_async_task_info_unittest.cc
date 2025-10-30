@@ -44,7 +44,7 @@ protected:
 private:
   void ModelInit() {
     rtStream_t stream = nullptr;
-    model_.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    model_.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     model_.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
     model_.stream_list_.push_back(stream);
 

@@ -555,15 +555,12 @@ class DavinciModel {
   /// @return void
   void SetDeviceId(const uint32_t device_id) { device_id_ = device_id; }
 
-  void SetDieId(const int64_t die_id) { die_id_ = die_id; }
-
   /// @ingroup ge
   /// @brief Get device Id
   /// @return  device id
   uint32_t GetDeviceId() const {
-    return (die_id_ == std::numeric_limits<int64_t>::max()) ? device_id_ : static_cast<uint32_t>(die_id_);
+    return device_id_;
   }
-  int64_t GetDieId() const { return die_id_; }
 
   Status UpdateSessionId(const uint64_t session_id);
 
@@ -1573,7 +1570,6 @@ class DavinciModel {
   error_message::ErrorManagerContext error_context_{};
 
   uint32_t device_id_{0U};
-  int64_t die_id_ = std::numeric_limits<int64_t>::max();
 
   std::mutex flowctrl_op_index_internal_map_mutex_;
   std::map<uint32_t, uint32_t> flowctrl_op_index_internal_map_;

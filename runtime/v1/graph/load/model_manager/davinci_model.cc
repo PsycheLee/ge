@@ -293,9 +293,6 @@ DavinciModel::~DavinciModel() noexcept {
 void DavinciModel::DestroyResources() {
   GELOGD("Npu model: %u start to destroy resources.", model_id_);
   GE_CHK_STATUS(ModelRunStop());
-  if (GetDieId() != std::numeric_limits<int64_t>::max()) {
-    GE_CHK_RT(rtSetDie(static_cast<int32_t>(GetDieId())));
-  }
   data_dumper_.UnloadDumpInfo();
 
   LogModelDevMemInfo();
@@ -1272,7 +1269,7 @@ Status DavinciModel::InitStreamInfoOfTask(const ComputeGraphPtr &compute_graph) 
 
   // nullptr means it is static model
   if (reusable_stream_allocator_ == nullptr) {
-    reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
   }
 
@@ -4987,11 +4984,8 @@ void DavinciModel::Run() {
   error_message::SetErrMgrContext(error_message::GetErrMgrContext());
 
   GELOGI("Model Run thread start, model_id:%u.", model_id_);
-  if (ModelUtils::SetDevice(run_dev_id, GetDieId()) != SUCCESS) {
-    GELOGE(FAILED, "[Run][Setdevice] failed, model_id:%u, device_id:%u die_id:%" PRId64 ".",
-      model_id_, run_dev_id, GetDieId());
-    return;
-  }
+  ModelUtils::SetDevice(run_dev_id);
+
   // set graphLevelSat
   if (isGraphLevelSat_) {
     (void)ge::rtSetStreamTag(rt_model_stream_, model_id_);

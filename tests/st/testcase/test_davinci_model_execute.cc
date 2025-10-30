@@ -5636,7 +5636,7 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);

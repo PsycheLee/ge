@@ -18,52 +18,16 @@ namespace {
 constexpr int32_t kInvalidStream = -1;
 }  // namespace
 
-ReusableStreamAllocator *ReusableStreamAllocator::Create(const bool need_reuse_stream) {
+ReusableStreamAllocator *ReusableStreamAllocator::Create() {
   ReusableStreamAllocator *reusable_stream_allocator = new (std::nothrow) ReusableStreamAllocator();
   GE_ASSERT_NOTNULL(reusable_stream_allocator);
   GE_DISMISSABLE_GUARD(reusable_stream_allocator_guard, [&reusable_stream_allocator]() {
     delete reusable_stream_allocator;
     reusable_stream_allocator = nullptr;
   });
-
-  if (!need_reuse_stream) {
-    reusable_stream_allocator->is_support_reuse_stream_ = false;
-    GELOGD("Create reusable_stream_allocator which does not need to reuse stream.");
-    GE_DISMISS_GUARD(reusable_stream_allocator_guard);
-    return reusable_stream_allocator;
-  }
-
-  GE_ASSERT_RT_OK(rtSupportModelStreamReuse(&reusable_stream_allocator->is_support_reuse_stream_));
-
-  uint32_t max_stream_num = 0U;
-  GE_ASSERT_RT_OK(rtGetMaxStreamAndTask(RT_NORMAL_STREAM, &max_stream_num, &reusable_stream_allocator->max_task_num_));
-  GELOGI("Create reusable_stream_allocator, if support stream reuse: %d, max task num per stream: %u.",
-         static_cast<int32_t>(reusable_stream_allocator->is_support_reuse_stream_),
-         reusable_stream_allocator->max_task_num_);
+  GELOGD("Create reusable_stream_allocator which does not need to reuse stream.");
   GE_DISMISS_GUARD(reusable_stream_allocator_guard);
-
   return reusable_stream_allocator;
-}
-
-bool ReusableStreamAllocator::CanStreamBeReused(const RtStreamStatusPtr &stream_status, const uint32_t rt_model_id,
-                                                const uint32_t task_num) const {
-  if (stream_status->rt_model_id.size() >= static_cast<size_t>(RT_MAX_MODELS_IN_ONE_STREAM)) {
-    GELOGD("Stream: %p, id: %d, reused model num exceed max model num: %d in one stream.", stream_status->stream,
-           stream_status->rt_stream_id, static_cast<int32_t>(RT_MAX_MODELS_IN_ONE_STREAM));
-    return false;
-  }
-  if (stream_status->rt_model_id.count(rt_model_id) > 0U) {
-    GELOGD("Stream: %p, id: %d, current model id: %u, has already used this stream.", stream_status->stream,
-           stream_status->rt_stream_id, rt_model_id);
-    return false;
-  }
-  GE_ASSERT_SUCCESS(CheckUint32AddOverflow(stream_status->task_num, task_num));
-  if (stream_status->task_num + task_num > max_task_num_) {
-    GELOGD("Stream: %p, id: %d, current task num: %u, needed num: %u, exceed max num: %u.", stream_status->stream,
-           stream_status->rt_stream_id, stream_status->task_num, task_num, max_task_num_);
-    return false;
-  }
-  return true;
 }
 
 RtStreamStatusPtr ReusableStreamAllocator::CreateNewStream(rtStream_t &stream, const uint32_t rt_model_id,
@@ -82,33 +46,10 @@ Status ReusableStreamAllocator::GetOrCreateRtStream(rtStream_t &stream, const ui
                                                     const int32_t priority, const uint32_t stream_flag,
                                                     const uint32_t task_num) {
   const std::lock_guard<std::mutex> lock(mutex_);
-  const auto iter = rt_stream_list_.find(std::make_pair(priority, stream_flag));
-  if ((!is_support_reuse_stream_) || (iter == rt_stream_list_.end())) {
-    const auto stream_status = CreateNewStream(stream, rt_model_id, priority, stream_flag, task_num);
-    GE_ASSERT_NOTNULL(stream_status);
-    stream_ref_[stream] = stream_status;
-    rt_stream_list_[std::make_pair(priority, stream_flag)].emplace(std::move(stream_status));
-    return SUCCESS;
-  }
-
-  for (const auto &stream_status : iter->second) {
-    if (!CanStreamBeReused(stream_status, rt_model_id, task_num)) {
-      continue;
-    }
-    stream = stream_status->stream;
-    stream_status->rt_model_id.emplace(rt_model_id);
-    GELOGI("Reuse stream: %p, rt stream id: %d, rt model id: %u, priority: %d, stream flag: %u, current task num: %u, "
-           "new task num: %u, total task num: %u.", stream, stream_status->rt_stream_id, rt_model_id, priority,
-           stream_flag, stream_status->task_num, task_num, (stream_status->task_num + task_num));
-    stream_status->task_num += task_num;
-    return SUCCESS;
-  }
-
   const auto stream_status = CreateNewStream(stream, rt_model_id, priority, stream_flag, task_num);
   GE_ASSERT_NOTNULL(stream_status);
   stream_ref_[stream] = stream_status;
-  iter->second.emplace(std::move(stream_status));
-
+  rt_stream_list_[std::make_pair(priority, stream_flag)].emplace(std::move(stream_status));
   return SUCCESS;
 }
 Status ReusableStreamAllocator::DestroyStream(rtStream_t &stream, const bool is_force_destroy) {

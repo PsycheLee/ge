@@ -34,7 +34,7 @@ TEST_F(UtestNotifyWaitTask, init_and_distribute_notify_wait_task_info) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -61,7 +61,7 @@ TEST_F(UtestNotifyWaitTask, init_and_distribute_engine_notify_wait_task_info) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   const auto &op_desc = CreateOpDesc("op_name", "op_type");

@@ -801,7 +801,7 @@ TEST_F(UtestModelManagerModelManager, test_load_model_online) {
   GraphNodePtr graph_node = MakeShared<GraphNode>(0);
 
   ge::ProfilingProperties::Instance().SetSubscribeInfo(0, model_id, true);
-  EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node, device_id, 0), PARAM_INVALID);  // GeModel is null
+  EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node, device_id), PARAM_INVALID);  // GeModel is null
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -818,7 +818,7 @@ TEST_F(UtestModelManagerModelManager, test_load_model_online) {
   graph_node2->GetFrozenInputIndex().insert(0);
   uint64_t mem = 0UL;
   ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
-  EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node2, device_id, 0), SUCCESS);
+  EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node2, device_id), SUCCESS);
   ge::ProfilingProperties::Instance().CleanSubscribeInfo();
 }
 

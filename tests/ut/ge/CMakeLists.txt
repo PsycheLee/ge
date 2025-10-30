@@ -906,7 +906,6 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/notify_wait_task_unittest.cc"
     "graph/load/davinci_model_unittest.cc"
     "graph/load/memory_block_manager_unittest.cc"
-    "graph/load/reusable_stream_allocator_unittest.cc"
     "graph/load/kernel_handle_unittest.cc"
     "graph/load/tbe_handle_store_unittest.cc"
     "graph/load/super_kernel_factory_unittest.cc"

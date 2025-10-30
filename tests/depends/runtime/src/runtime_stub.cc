@@ -628,7 +628,6 @@ void rtStubTearDown() {
   DEL_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t);
   DEL_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t);
 
-  DEL_STUB_RETURN_VALUE(rtSetDie, rtError_t);
   DEL_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t);
   DEL_STUB_RETURN_VALUE(rtDeviceReset, rtError_t);
   DEL_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t);
@@ -755,13 +754,6 @@ rtError_t rtEventCreateExWithFlag(rtEvent_t *event, uint32_t flag) {
   return rtEventCreate(event);
 }
 
-rtError_t rtSupportModelStreamReuse(bool *bSupport) {
-  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
-    *bSupport = true;
-  }
-  return ge::RuntimeStub::GetInstance()->rtSupportModelStreamReuse(bSupport);
-}
-
 rtError_t rtNotifyCreateWithFlag(int32_t deviceId, rtNotify_t *notify, uint32_t flag) {
   return rtNotifyCreate(deviceId, notify);
 }
@@ -857,11 +849,6 @@ rtError_t rtStreamDestroyForce(rtStream_t stream) {
 }
 
 rtError_t rtModelAbort(rtModel_t model) { return RT_ERROR_NONE; }
-
-ADD_STUB_RETURN_VALUE(rtSetDie, rtError_t);
-rtError_t rtSetDie(int32_t die) {
-  return GET_STUB_RETURN_VALUE(rtSetDie, rtError_t, RT_ERROR_NONE);
-}
 
 rtError_t rtSetDevice(int32_t device) { return RT_ERROR_NONE; }
 
@@ -1290,11 +1277,6 @@ rtError_t rtLabelCreate(rtLabel_t *label) {
 }
 
 rtError_t rtLabelCreateEx(rtLabel_t *label, rtStream_t stream) {
-  *label = new uint64_t;
-  return RT_ERROR_NONE;
-}
-
-rtError_t rtLabelCreateV2(rtLabel_t *label, rtModel_t model) {
   *label = new uint64_t;
   return RT_ERROR_NONE;
 }

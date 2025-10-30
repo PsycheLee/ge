@@ -365,7 +365,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_ExecuteSuccess_WithNestingSubGraph
 }
 
 TEST_F(StaticCompiledGraphTest, MultiKnownSubgraph_ReuseStream_LoadSuccess) {
-  g_runtime_stub_mock = "rtSupportModelStreamReuse";
+  g_runtime_stub_mock = "";
   auto graph = ShareGraph::BuildWithMulitKnownSubgraphs();
   GertRuntimeStub stub;
   graph->TopologicalSorting();

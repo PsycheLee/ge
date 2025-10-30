@@ -22,7 +22,7 @@ class UtestCmoBarrierTaskInfo : public testing::Test {
  public:
   void CreateCmoBarrierTaskDef(DavinciModel &davinci_model, domi::TaskDef &task_def) {
     rtStream_t stream = nullptr;
-    davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
     davinci_model.stream_list_ = {stream};
 
