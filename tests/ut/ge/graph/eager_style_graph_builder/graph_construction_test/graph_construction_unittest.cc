@@ -40,9 +40,8 @@ TEST_F(GraphConstructionTest, BasicGraphConstruction) {
   // 创建一个输入tensor
   auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
-  graph_builder_->SetOutput((phony_1i_1o(input_tensor, 1) + input_tensor), 0);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->Build({phony_1i_1o(input_tensor, 1) + input_tensor});
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);

@@ -255,6 +255,7 @@ graph TB
 
 **输入和常量创建**:
 - `create_input(index, *, name, type_str, data_type, format, shape)` - 创建图输入
+- `create_inputs(num, start_index)` - 批量创建输入
 - `create_const_int64(value, shape)` - 创建int64常量
 - `create_const_float(value, shape)` - 创建float常量
 - `create_const_uint64(value, shape)` - 创建uint64常量
