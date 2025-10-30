@@ -1190,7 +1190,7 @@ class TransposeAscIrCodegenImplV2 : public AscIrCodegen {
 class ErfAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcErfTmpSize(node);
+    return CalcErfTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -1207,7 +1207,7 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegen {
 class TanhAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcTanhTmpSize(node);
+    return CalcTanhTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -1224,7 +1224,7 @@ class TanhAscIrCodegenImplV2 : public AscIrCodegen {
 class GeluAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return GetInputDataSizeTmpBuffer(node);
+    return CalcGeluTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {

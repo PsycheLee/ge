@@ -32,6 +32,9 @@ add_library(test_ascir_ut OBJECT
     code_dumper_unittest.cc
     ascir_utils_unittest.cc
     reg_func_v2/test_reg_func_reduce_v2.cpp
+    reg_func_v2/test_reg_func_erf_v2.cpp
+    reg_func_v2/test_reg_func_gelu_v2.cpp
+    reg_func_v2/test_reg_func_tanh_v2.cpp
 )
 target_include_directories(test_ascir_ut PRIVATE
     ${ASCEND_ROOT}/x86_64-linux/include
