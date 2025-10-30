@@ -4415,7 +4415,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_broadcast) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_brc0_node = impl0.scheduled_graph.FindNode("brc0");
   EXPECT_NE(impl0_brc0_node, nullptr);
-  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_brc1_node = impl0.scheduled_graph.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
   EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -4429,7 +4429,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_broadcast) {
   EXPECT_EQ(impl1_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl1_brc0_node = impl1.scheduled_graph.FindNode("brc0");
   EXPECT_NE(impl1_brc0_node, nullptr);
-  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl1_brc1_node = impl1.scheduled_graph.FindNode("brc1");
   EXPECT_NE(impl1_brc1_node, nullptr);
   EXPECT_EQ(impl1_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
@@ -4555,10 +4555,10 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_removepad) {
   EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_brc1_node = impl0.scheduled_graph.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
-  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_remove_pad_node = impl0.scheduled_graph.FindNode("remove_pad");
   EXPECT_NE(impl0_remove_pad_node, nullptr);
-  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_add0_node = impl0.scheduled_graph.FindNode("add0");
   EXPECT_NE(impl0_add0_node, nullptr);
   EXPECT_EQ(impl0_add0_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
