@@ -18,7 +18,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph_builder_utils.h"
 #include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 
 using namespace ge;
 

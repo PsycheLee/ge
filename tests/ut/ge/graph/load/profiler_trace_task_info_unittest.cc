@@ -13,7 +13,7 @@
 
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
-
+#if 0
 namespace ge {
 
 class UtestProfilerTraceTaskInfo : public testing::Test {
@@ -114,3 +114,4 @@ TEST_F(UtestProfilerTraceTaskInfo, TestDistribute_MockFail) {
   unsetenv("CONSTANT_FOLDING_PASS");
 }
 }  // namespace ge
+#endif

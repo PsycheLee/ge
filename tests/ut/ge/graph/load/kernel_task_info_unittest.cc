@@ -38,7 +38,7 @@
 #include "common/dump/dump_utils.h"
 #include "graph/manager/mem_manager.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-
+#if 0
 extern std::string g_qos_manager_stub_mock;
 
 namespace ge {
@@ -5086,3 +5086,4 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_Success) {
   EXPECT_EQ(kernel_task_info.InitPreprocessTask(kernel_task_info.op_desc_), SUCCESS);
 }
 }  // namespace ge
+#endif

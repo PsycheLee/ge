@@ -17,6 +17,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/utils/attr_utils.h"
 #include "inc/kernel.h"
+#include "common/kernel/kernel_executor.h"
 
 namespace ge {
 namespace {
@@ -42,12 +43,10 @@ bool DimensionComputePass::NeedFold() const {
  ///                 INTERNAL_ERROR: after compute, output weight is empty
  /// @return
 Status DimensionComputePass::ComputePotentialWeight(NodePtr &node, std::vector<GeTensorPtr> &outputs) {
-  auto op_kernel = folding_pass::GetKernelByType(node);
-  if (op_kernel == nullptr || folding_pass::IsNoNeedConstantFolding(node)) {
+  if (folding_pass::IsNoNeedConstantFolding(node)) {
     return UNSUPPORTED;
   }
-
-  return op_kernel->Compute(node, outputs);
+  return HostKernelExecutor::DimensionCompute(node, outputs);
 }
 
 string DimensionComputePass::GetPassName() const {

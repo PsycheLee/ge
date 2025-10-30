@@ -135,7 +135,6 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
   GE_ASSERT_NOTNULL(VarManager::Instance(graph->GetSessionID()));
   // In the multi-batch training scenario, multiple branches use and update the same variable weight,
   // so it cannot fuse variables and conversion operators based on format.
-  GE_CHECK_NOTNULL(VarManager::Instance(graph->GetSessionID()));
   bool no_need_fusion = (graph->GetParentGraph() != nullptr) ||
                         (VarManager::Instance(graph->GetSessionID())->HasSharedVarMemBetweenBatch());
   if (no_need_fusion) {

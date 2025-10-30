@@ -508,6 +508,8 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/memory_conflict/atomic_addr_clean_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/set_ffts_plus_attr_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/constant_folding/constant_folding_pass.cc"
+    "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/broadcast_args_kernel.cc"
+    "${AIR_CODE_DIR}/compiler/host_kernels/kernel_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/iterator_op_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/net_output_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/remove_unsupported_op/print_op_pass.cc"
@@ -662,12 +664,13 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/variable_optimize/split_variable_into_subgraph_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/memory_optimize/concat_notask_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/auto_fuse_pass.cc"
+    "${AIR_CODE_DIR}/base/common/kernel/kernel_executor.cc"
 )
 
 set(KERNEL_SRC_FILES
-    "${AIR_CODE_DIR}/compiler/host_kernels/kernel_utils.cc"
+#    "${AIR_CODE_DIR}/compiler/host_kernels/kernel_utils.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/broadcast_gradient_args_kernel.cc"
-    "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/broadcast_args_kernel.cc"
+#    "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/broadcast_args_kernel.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/empty_kernel.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/expanddims_kernel.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/array_ops/gathershapes_kernel.cc"
@@ -2270,6 +2273,7 @@ target_link_libraries(ut_eager_style_builder
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         ge_common_base
+        ge_common
         gen_esb_impl
         eager_style_graph_builder_base
         -Wl,--no-whole-archive

@@ -20,20 +20,37 @@ const std::string kExecutorPluginFuncFinalize = "Finalize";
 const std::set<std::string> kHcclKernelInfoStoreNames = {"ops_kernel_info_hccl",
                                                          "ops_kernel_info_hccl_gradtune",
                                                          "hvd_ops_kernel_info"};
+const std::string kKernelLibName = "aicpu_ascend_kernel";
 }  // namespace
 
-std::string OpsKernelExecutorManager::GetExecutorPluginLibPaths(const std::map<std::string, std::string> &options) {
-  const std::map<std::string, std::string>::const_iterator &iter = options.find(OPTION_EXEC_HCCL_FLAG);
-  // libhcom_graph_adaptor.so need to be loaded when lowering on RT2
-  if ((iter != options.cend()) && (iter->second == "1")) {
-    return RealPath(GetModelPath().append("libhcom_graph_adaptor.so").c_str());
+std::string AppendPath(const std::string &origin_path, const std::string &append_path) {
+  if (origin_path.empty()) {
+    return append_path;
   }
-  return "";
+  if (append_path.empty()) {
+    return origin_path;
+  }
+  return origin_path + ":" + append_path;
 }
 
-Status OpsKernelExecutorManager::Initialize(const std::map<std::string, std::string> &options) {
+std::string OpsKernelExecutorManager::GetExecutorPluginLibPaths(const std::map<std::string, std::string> &options,
+    const OpsKernelExecutorPtr &aicpu_host_kernel_store) {
+  const std::string base_path = GetModelPath();
+
+  auto iter = options.find(OPTION_EXEC_HCCL_FLAG);
+  const std::string hccl_path = (iter != options.end() && iter->second == "1") ? RealPath((base_path + "libhcom_graph_adaptor.so").c_str()) : "";
+  const std::string aicpu_path = (aicpu_host_kernel_store == nullptr) ? RealPath((base_path + "plugin/opskernel/libaicpu_ascend_engine.so").c_str()) : "";
+
+  return AppendPath(hccl_path, aicpu_path);
+}
+
+Status OpsKernelExecutorManager::Initialize(const std::map<std::string, std::string> &options,
+    const OpsKernelExecutorPtr &aicpu_host_kernel_store) {
   options_ = options;
-  const std::string &lib_paths = GetExecutorPluginLibPaths(options);
+  if (aicpu_host_kernel_store != nullptr) {
+    executors_.insert({kKernelLibName, aicpu_host_kernel_store});
+  }
+  const std::string &lib_paths = GetExecutorPluginLibPaths(options, aicpu_host_kernel_store);
   if (lib_paths.empty()) {
     GELOGI("No library to load");
     return SUCCESS;

@@ -17,7 +17,7 @@
 #include "framework/common/types.h"
 #include "host_kernels/kernel_utils.h"
 #include "graph/utils/type_utils.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 
 namespace ge {
 namespace {
@@ -57,22 +57,22 @@ Status TransdataKernel::Compute(const OpDescPtr op_desc_ptr, const std::vector<C
   }
 
   ConstGeTensorPtr const_weight_ptr = input[0];
-  const auto &op_desc = op_desc_ptr->MutableOutputDesc(0);
+  const auto &op_desc_out = op_desc_ptr->MutableOutputDesc(0);
   const auto &op_desc_in = op_desc_ptr->MutableInputDesc(0);
-  GE_CHECK_NOTNULL(op_desc);
+  GE_CHECK_NOTNULL(op_desc_out);
   GE_CHECK_NOTNULL(op_desc_in);
   const auto &src_format = op_desc_in->GetFormat();
   const auto &src_shape = op_desc_in->GetShape().GetDims();
   const auto &src_data_type = op_desc_in->GetDataType();
-  const auto &data_shape = op_desc->GetShape().GetDims();
-  const auto &data_format = op_desc->GetFormat();
-  const auto &data_type = op_desc->GetDataType();
+  const auto &dst_data_format = op_desc_out->GetFormat();
+  const auto &dst_data_shape = op_desc_out->GetShape().GetDims();
+  const auto &dst_data_type = op_desc_out->GetDataType();
   const Format src_primary_format = static_cast<Format>(GetPrimaryFormat(src_format));
-  const Format dst_primary_format = static_cast<Format>(GetPrimaryFormat(data_format));
+  const Format dst_primary_format = static_cast<Format>(GetPrimaryFormat(dst_data_format));
   const Format src_sub_format = static_cast<Format>(GetSubFormat(src_format));
-  const Format dst_sub_format = static_cast<Format>(GetSubFormat(data_format));
+  const Format dst_sub_format = static_cast<Format>(GetSubFormat(dst_data_format));
   const int64_t src_c0_format = GetC0Value(static_cast<int32_t>(src_format));
-  const int64_t dts_c0_format = GetC0Value(static_cast<int32_t>(data_format));
+  const int64_t dts_c0_format = GetC0Value(static_cast<int32_t>(dst_data_format));
 
   GELOGD(
       "current node %s, format %s, primary format %s, input shape %s, data type %s, weight format %s, shape %s, "
@@ -83,31 +83,31 @@ Status TransdataKernel::Compute(const OpDescPtr op_desc_ptr, const std::vector<C
       TypeUtils::FormatToSerialString(const_weight_ptr->GetTensorDesc().GetFormat()).c_str(),
       formats::ShapeToString(const_weight_ptr->GetTensorDesc().GetShape()).c_str(),
       TypeUtils::DataTypeToSerialString(const_weight_ptr->GetTensorDesc().GetDataType()).c_str(),
-      TypeUtils::FormatToSerialString(data_format).c_str(),
-      TypeUtils::FormatToSerialString(dst_primary_format).c_str(), formats::ShapeToString(data_shape).c_str(),
-      TypeUtils::DataTypeToSerialString(data_type).c_str());
+      TypeUtils::FormatToSerialString(dst_data_format).c_str(),
+      TypeUtils::FormatToSerialString(dst_primary_format).c_str(), formats::ShapeToString(dst_data_shape).c_str(),
+      TypeUtils::DataTypeToSerialString(dst_data_type).c_str());
 
   const uint8_t *src_data = const_weight_ptr->GetData().data();
-  const formats::TransArgs trans_args{src_data, src_format, data_format, src_primary_format, dst_primary_format,
+  const formats::TransArgs trans_args{src_data, src_format, dst_data_format, src_primary_format, dst_primary_format,
                                       src_sub_format, dst_sub_format, src_c0_format, dts_c0_format, src_shape,
-                                      data_shape, src_data_type};
+                                      dst_data_shape, src_data_type};
   formats::TransResult trans_result;
   GELOGD("Trans formats from %s to %s, primary formats from %s to %s, shape %s to %s, data type %s.",
-         TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(data_format).c_str(),
+         TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(dst_data_format).c_str(),
          TypeUtils::FormatToSerialString(src_primary_format).c_str(),
          TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
-         formats::ShapeToString(src_shape).c_str(), formats::ShapeToString(data_shape).c_str(),
+         formats::ShapeToString(src_shape).c_str(), formats::ShapeToString(dst_data_shape).c_str(),
          TypeUtils::DataTypeToSerialString(src_data_type).c_str());
 
-  if (src_data_type != data_type || data_shape.empty() || !formats::IsTransFormatSupport(trans_args)) {
+  if (src_data_type != dst_data_type || dst_data_shape.empty() || !formats::IsTransFormatSupport(trans_args)) {
     GELOGW("Transfer from format %s to %s, primary formats from %s to %s, shape %s to %s, data type %s to %s "
            "is not supported", TypeUtils::FormatToSerialString(src_format).c_str(),
-           TypeUtils::FormatToSerialString(data_format).c_str(),
+           TypeUtils::FormatToSerialString(dst_data_format).c_str(),
            TypeUtils::FormatToSerialString(src_primary_format).c_str(),
            TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
-           formats::ShapeToString(src_shape).c_str(), formats::ShapeToString(data_shape).c_str(),
+           formats::ShapeToString(src_shape).c_str(), formats::ShapeToString(dst_data_shape).c_str(),
            TypeUtils::DataTypeToSerialString(src_data_type).c_str(),
-           TypeUtils::DataTypeToSerialString(data_type).c_str());
+           TypeUtils::DataTypeToSerialString(dst_data_type).c_str());
     return NOT_CHANGED;
   }
   if (!KernelUtils::CheckSizeForTransOp(const_weight_ptr, op_desc_ptr)) {
@@ -116,10 +116,10 @@ Status TransdataKernel::Compute(const OpDescPtr op_desc_ptr, const std::vector<C
   }
   if (formats::TransDataFormat(trans_args, trans_result) != SUCCESS) {
     GELOGW("Failed to trans formats from %s to %s, primary formats from %s to %s, shape %s to %s, data type %s",
-           TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(data_format).c_str(),
+           TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(dst_data_format).c_str(),
            TypeUtils::FormatToSerialString(src_primary_format).c_str(),
            TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
-           formats::ShapeToString(src_shape).c_str(), formats::ShapeToString(data_shape).c_str(),
+           formats::ShapeToString(src_shape).c_str(), formats::ShapeToString(dst_data_shape).c_str(),
            TypeUtils::DataTypeToSerialString(src_data_type).c_str());
     return NOT_CHANGED;
   }

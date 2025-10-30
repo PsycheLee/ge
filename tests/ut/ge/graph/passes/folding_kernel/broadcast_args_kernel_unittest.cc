@@ -37,7 +37,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;
@@ -213,6 +213,8 @@ TEST_F(UtestBroadCastArgsKernel, BroadCastArgsSuccessSame) {
 }
 
 TEST_F(UtestBroadCastArgsKernel, BroadCastArgsSuccessNotSame) {
+  auto &factory = ge::KernelFactory::Instance();
+  shared_ptr<ge::Kernel> kernel = factory.Create(BROADCASTARGS);
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
   InitNodeSuccessSame(graph);
   for (auto node : graph->GetAllNodes()) {

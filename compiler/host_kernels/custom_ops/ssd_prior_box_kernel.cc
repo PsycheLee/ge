@@ -21,7 +21,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/passes/pass_utils.h"
 #include "graph/utils/attr_utils.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 
 namespace ge {
 namespace {

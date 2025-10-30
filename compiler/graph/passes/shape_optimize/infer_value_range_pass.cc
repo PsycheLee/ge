@@ -20,6 +20,8 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/ge_context.h"
 #include "exe_graph/runtime/shape.h"
+#include "common/kernel/kernel_executor.h"
+#include "graph/passes/pass_utils.h"
 
 using std::unique_ptr;
 namespace ge {
@@ -42,21 +44,11 @@ void SerialShapeRange(const GeTensorDescPtr &desc, std::string &desc_str) {
 
 Status RunCpuKernelForValueRange(const NodePtr &node, const std::vector<ConstGeTensorPtr> &inputs,
                                  std::vector<GeTensorPtr> &outputs) {
-  // RunOpKernelWithCheck, RunOpKernel for test
-  auto ret = ConstantFoldingPass::RunOpKernel(node, inputs, outputs);
+  OpsKernelInfoStorePtr aicpu_kernel_info = PassUtils::GetAicpuOpsKernelInfoStore();
+  auto ret = HostKernelExecutor::Compute(node, inputs, outputs, aicpu_kernel_info.get());
   if (ret != SUCCESS) {
-    auto op_kernel = folding_pass::GetKernelByType(node);
-    if (op_kernel == nullptr) {
-      GELOGW("Calculate value range failed, no op kernel for node %s type %s", node->GetName().c_str(),
-             node->GetType().c_str());
-      return NOT_CHANGED;
-    }
-
-    ret = op_kernel->Compute(node->GetOpDesc(), inputs, outputs);
-    if (ret != SUCCESS) {
-      GELOGW("Calculate value range failed, node %s run cpu kernel failed.", node->GetName().c_str());
-      return NOT_CHANGED;
-    }
+    GELOGW("Calculate value range failed, node %s run cpu kernel failed.", node->GetName().c_str());
+    return NOT_CHANGED;
   }
   GELOGI("Node %s type %s, run cpu kernel success.", node->GetName().c_str(), node->GetType().c_str());
   return SUCCESS;

@@ -17,7 +17,7 @@
 #include "graph/passes/base_pass.h"
 #include "graph_builder_utils.h"
 #include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 #include "graph/utils/constant_utils.h"
 
 namespace ge {

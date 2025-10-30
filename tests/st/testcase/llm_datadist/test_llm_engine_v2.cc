@@ -22,6 +22,7 @@
 #include "common/mem_utils.h"
 #include "llm_test_helper.h"
 #include "common/llm_inner_types.h"
+#include "common/kernel/kernel_factory.h"
 
 using namespace std;
 using namespace ::testing;

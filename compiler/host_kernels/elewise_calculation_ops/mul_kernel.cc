@@ -21,7 +21,7 @@
 #include "common/b_cast.h"
 #include "inc/common/checker.h"
 #include "graph/utils/type_utils.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 
 namespace ge {
 namespace {

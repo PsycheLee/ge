@@ -55,7 +55,7 @@
 #include "common/model/external_allocator_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 #include "inc/kernel.h"
 #include "common/env_path.h"
 #include "stub/gert_runtime_stub.h"

@@ -15,6 +15,7 @@
 
 #include "graph/passes/standard_optimize/constant_folding/potential_folding_pass.h"
 #include "external/ge_common/ge_api_types.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 
 namespace ge {
 class ConstantFoldingPass : public PotentialFoldingPass {
@@ -26,16 +27,9 @@ class ConstantFoldingPass : public PotentialFoldingPass {
 
   const std::map<std::string, std::pair<std::uint64_t, uint64_t>> &GetGeConstantFoldingPerfStatistic() const;
   const std::map<std::string, std::pair<std::uint64_t, uint64_t>> &GetOpConstantFoldingPerfStatistic() const;
-
-  static Status RunOpKernel(const NodePtr &node, const std::vector<ConstGeTensorPtr> &inputs,
-                            std::vector<GeTensorPtr> &outputs);
-  static Status ComputeWithHostCpuKernel(const NodePtr &node, const std::vector<ConstGeTensorPtr> &inputs,
-                                         std::vector<GeTensorPtr> &outputs);
  private:
-  Status ComputeWithBuiltInKernel(NodePtr &node, const std::vector<ConstGeTensorPtr> &inputs,
-                                  std::vector<GeTensorPtr> &outputs);
-  void CollectCostTimeOfGeConstantFolding(const NodePtr &node, uint64_t start_time);
-  void CollectCostTimeOfOpConstantFolding(const NodePtr &node, uint64_t start_time);
+  void CollectCostTimeOfGeConstantFolding(const NodePtr &node, uint64_t cost_time);
+  void CollectCostTimeOfOpConstantFolding(const NodePtr &node, uint64_t cost_time);
   std::map<std::string, std::pair<std::uint64_t, uint64_t>> statistic_of_op_constant_folding_;
   std::map<std::string, std::pair<std::uint64_t, uint64_t>> statistic_of_ge_constant_folding_;
   bool need_fold_ = true;

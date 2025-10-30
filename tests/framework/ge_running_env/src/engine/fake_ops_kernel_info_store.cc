@@ -41,4 +41,13 @@ bool FakeOpsKernelInfoStore::CheckSupported(const NodePtr &node, std::string &un
   return CheckSupported(node->GetOpDesc(), un_supported_reason);
 }
 
+void FakeOpsKernelInfoStore::opsFlagCheck(const ge::Node &node, std::string &opsFlag) {
+  if (node.GetName() == "not_support_host_cpu") {
+    opsFlag = "0";
+  } else {
+    opsFlag = "1";
+  }
+}
+
+
 FAKE_NS_END

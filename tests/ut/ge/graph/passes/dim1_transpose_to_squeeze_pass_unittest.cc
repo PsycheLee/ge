@@ -22,7 +22,7 @@
 #include "common/types.h"
 #include "graph/types.h"
 #include "graph/utils/graph_utils.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 

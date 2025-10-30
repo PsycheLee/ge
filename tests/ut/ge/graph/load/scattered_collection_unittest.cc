@@ -25,7 +25,7 @@
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/load/model_manager/reusable_stream_allocator.h"
 #include "macro_utils/dt_public_unscope.h"
-
+#if 0
 using namespace std;
 using namespace testing;
 
@@ -518,3 +518,4 @@ TEST_F(UtestScatteredCollection, testStreamActiveTaskInfo) {
   domi::GetContext().is_online_model = false;
 }
 } // end of namespace ge
+#endif

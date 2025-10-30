@@ -152,6 +152,7 @@ set(SRC_BASE_LIST
     "common/host_resource_center/tiling_resource_manager.cc"
     "common/host_resource_center/weight_manager.cc"
     "common/option_register.cc"
+    "common/kernel/kernel_executor.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)
@@ -541,6 +542,7 @@ target_include_directories(ge_common_stub PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}
 )
 
 target_link_options(ge_common_stub PRIVATE
@@ -556,6 +558,7 @@ target_link_libraries(ge_common_stub
         msprof_headers
         mmpa_headers
         c_sec_headers
+        ascend_protobuf_static
         -lrt
         -ldl
     PUBLIC

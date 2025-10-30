@@ -18,7 +18,7 @@
 #include "common/types.h"
 #include "graph/types.h"
 #include "graph/utils/op_desc_utils.h"
-#include "inc/kernel_factory.h"
+#include "common/kernel/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

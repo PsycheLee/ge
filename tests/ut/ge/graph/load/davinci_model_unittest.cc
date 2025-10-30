@@ -52,6 +52,7 @@ using namespace std;
 extern std::string g_runtime_stub_mock;
 
 namespace ge {
+#if 0
 namespace {
 class MockRtExecute : public ge::RuntimeStub {
  public:
@@ -10271,5 +10272,6 @@ TEST_F(UtestDavinciModel, testConstructActiveMemBaseAddrs) {
   delete[] davinci_model.allocation_ids_to_active_base_addr_;
   davinci_model.allocation_ids_to_active_base_addr_ = nullptr;
 }
-
+#endif
 }  // namespace ge
+

@@ -26,8 +26,10 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/node_utils.h"
 #include "register/pass_option_utils.h"
+#include "init/gelib.h"
 
 namespace ge {
+const char *const kAicpuKernelLibName = "aicpu_ascend_kernel";
 bool PassUtils::IsConstant(const ConstNodePtr &node) {
   if (node == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
@@ -387,5 +389,24 @@ bool PassUtils::GetPerm(const NodePtr &node, const uint32_t kTransposeInputPerm,
   }
   GELOGW("The data type of perm should be DT_INT32 or DT_INT64");
   return false;
+}
+
+OpsKernelInfoStorePtr PassUtils::GetAicpuOpsKernelInfoStore() {
+  std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
+  if ((instance_ptr == nullptr) || (!instance_ptr->InitFlag())) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Check][Param] GE is not initialized or is finalized.");
+  }
+
+  if (instance_ptr == nullptr) {
+    return nullptr;
+  }
+
+  OpsKernelInfoStorePtr aicpu_kernel_info = instance_ptr->OpsKernelManagerObj().GetOpsKernelInfoStore(kAicpuKernelLibName);
+  if (aicpu_kernel_info == nullptr) {
+    GELOGE(FAILED, "[Get][OpsKernelInfoStore] %s failed", kAicpuKernelLibName);
+    return nullptr;
+  }
+
+  return aicpu_kernel_info;
 }
 }  // namespace ge
