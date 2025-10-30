@@ -11,16 +11,16 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class BinaryApicall final : public ApiCall {
+class BinaryApiCall final : public ApiCall {
 public:
   using ApiCall::Generate;
-  explicit BinaryApicall(const std::string &api_name) : ApiCall(api_name) {}
+  explicit BinaryApiCall(const std::string &api_name) : ApiCall(api_name) {}
   Status Generate(const TPipe &tpipe,
                   const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
   Status Init(const ascir::NodeView &node) override;
-  ~BinaryApicall() final = default;
+  ~BinaryApiCall() final = default;
 private:
   Status BrcInlineGenerate(const TPipe &tpipe,
     const std::vector<ascir::AxisId> &current_axis,

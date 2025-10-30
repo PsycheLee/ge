@@ -4107,6 +4107,15 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcTanhRegBaseStr = {
     #include "tanh_reg_base.h"
   };
+  const string kAscendcSubRegBaseStr = {
+    #include "sub_reg_base.h"
+  };
+  const string kAscendcDivRegBaseStr = {
+    #include "div_reg_base.h"
+  };
+  const string kAscendcSplitRegBaseStr = {
+    #include "split_reg_base.h"
+  };
   const string kAscendcMatmulStr = {
     #include "matmul_str.h"
   };
@@ -4157,10 +4166,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   };
   const string kAscendcmat_mul_streamk_basic_act = {
     #include "mat_mul_streamk_basic_act_str.h"
-  };
-
-  const string kAscendcSplitRegBaseStr = {
-    #include "split_reg_base.h"
   };
   const string kAscendcbatch_mat_mul_v3_asw_kernel_advanced = {
     #include "batch_mat_mul_v3_asw_kernel_advanced_str.h"
@@ -4241,6 +4246,8 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
       {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
       {"split_reg_base.h", kAscendcSplitRegBaseStr},
+      {"sub_reg_base.h", kAscendcSubRegBaseStr},
+      {"div_reg_base.h", kAscendcDivRegBaseStr},
       {"matmul.h", kAscendcMatmulStr},
       {"mat_mul_v3_common.h", kAscendcmat_mul_v3_common},
       {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},

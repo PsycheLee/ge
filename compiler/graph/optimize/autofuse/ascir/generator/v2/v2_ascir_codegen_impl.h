@@ -757,18 +757,14 @@ class Ub2ubAscIrCodegenImplV2 : public AscIrCodegen {
 /**************************************************************/
 class DivAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcDivTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Div";
+    return "DivExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"scalar_div.h"};
+    return {"div_reg_base.h"};
   }
 
   [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
@@ -789,18 +785,14 @@ class DivAscIrCodegenImplV2 : public AscIrCodegen {
 
 class SubAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcSubTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Sub";
+    return "SubExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"subs.h"};
+    return {"sub_reg_base.h"};
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
@@ -830,7 +822,7 @@ class SubAscIrCodegenImplV2 : public AscIrCodegen {
 class AddAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "Add";
@@ -862,7 +854,7 @@ class AddAscIrCodegenImplV2 : public AscIrCodegen {
 class MulAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "Mul";
@@ -893,18 +885,14 @@ class MulAscIrCodegenImplV2 : public AscIrCodegen {
 
 class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcTrueDivTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Div";
+    return "DivExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"scalar_div.h"};
+    return {"div_reg_base.h"};
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
@@ -933,7 +921,7 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
 class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "AscendC::Min";
@@ -972,7 +960,7 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
 class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "AscendC::Max";
@@ -1238,7 +1226,7 @@ class GeluAscIrCodegenImplV2 : public AscIrCodegen {
 class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "LogicalOrExtend";
@@ -1269,7 +1257,7 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
 class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "LogicalAndExtend";

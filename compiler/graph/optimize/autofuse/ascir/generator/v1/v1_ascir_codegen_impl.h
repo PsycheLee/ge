@@ -626,7 +626,7 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
     return CalcDivTmpSize(node);
   }
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Div";
@@ -655,7 +655,7 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
     return CalcSubTmpSize(node);
   }
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Sub";
@@ -681,7 +681,7 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
 class AddAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Add";
@@ -707,7 +707,7 @@ class AddAscIrCodegenImpl : public AscIrCodegen {
 class MulAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Mul";
@@ -736,7 +736,7 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
     return CalcTrueDivTmpSize(node);
   }
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Div";
@@ -762,7 +762,7 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
 class MinimumAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "AscendC::Min";
@@ -788,7 +788,7 @@ class MinimumAscIrCodegenImpl : public AscIrCodegen {
 class MaximumAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "AscendC::Max";

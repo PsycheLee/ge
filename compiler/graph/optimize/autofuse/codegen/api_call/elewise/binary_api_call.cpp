@@ -24,7 +24,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+Status BinaryApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
   if (generalized_brc_inline_scene) {
@@ -55,7 +55,8 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   const std::string is_scalar_latter = switch_scalar ? "false" : "true";
 
   if (x1.IsAnyScalar() && x2.IsAnyScalar()) { // 两个输入都是Scalar
-    GE_ASSERT_TRUE(this->api_name_ == "Div" || this->api_name_ == "Sub",
+    GE_ASSERT_TRUE(this->api_name_ == "Div" || this->api_name_ == "Sub" ||
+                   this->api_name_ == "DivExtend" || this->api_name_ == "SubExtend",
       "Not support two scalar input for Node[%s].", this->api_name_.c_str());
     ss << this->api_name_ << "s(";
     ss << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
@@ -70,6 +71,12 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       << "(" << dtype_name << ")" << x2.GetScalarValue() << ", "
       << x1.actual_size << ", "
       << tpipe.tmp_buf << ");" << std::endl;
+    } else if (this->api_name_ == "DivExtend" || this->api_name_ == "SubExtend") {
+      ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
+      << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+      << "(" << dtype_name << ")" << x2.GetScalarValue() << ", "
+      << x1.actual_size << ");" << std::endl;
     } else {
       ss << this->api_name_ << "s(";
       ss << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
@@ -89,12 +96,12 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   return ge::SUCCESS;
 }
 
-std::string BinaryApicall::GetAscendApiName(const std::string &api_name) {
+std::string BinaryApiCall::GetAscendApiName(const std::string &api_name) {
   const std::string prefix = "AscendC::";
   return api_name.find(prefix) != std::string::npos ? api_name : prefix + api_name;
 }
 
-Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+Status BinaryApiCall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
   const auto& x1 = inputs[0].get();
@@ -158,11 +165,11 @@ Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
   return ge::SUCCESS;
 }
 
-Status BinaryApicall::Init(const ascir::NodeView &node) {
+Status BinaryApiCall::Init(const ascir::NodeView &node) {
   GE_CHK_STATUS_RET(ApiCall::Init(node));
   generalized_brc_inline_scene = IsGeneralizeBrcInlineScene(node, input_idx_2_brc_inline);
   return ge::SUCCESS;
 }
 
-static ApiCallRegister<BinaryApicall> register_binary_api_call("BinaryApicall");
+static ApiCallRegister<BinaryApiCall> register_binary_api_call("BinaryApiCall");
 }  // namespace codegen
