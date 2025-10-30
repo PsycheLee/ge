@@ -176,18 +176,14 @@ class NopAscIrCodegenImplV2 : public AscIrCodegen {
 
 class CastAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcCastTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "CastApiCall";
+    return "CastV2ApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Cast";
+    return "CastExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"cast.h"};
+    return {std::string("cast") + std::string("_reg_base.h")};
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
