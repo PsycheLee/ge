@@ -524,6 +524,30 @@ TEST_F(CommonUtilsTest, GenValidNameTest) {
   EXPECT_EQ(ret3, std::string{"ab_c_d"});
 }
 
+TEST_F(CommonUtilsTest, CalcReservedTmpBufSizeForAscGraphTest) {
+  ge::AscGraph graph("test_graph");
+  Data x_op1("x1", graph);
+  Data x_op2("x2", graph);
+  Data x_op3("x3", graph);
+  Load load_op1("load1");
+  Load load_op2("load2");
+  Load load_op3("load3");
+  ge::ascir_op::Where where_op("where");
+  graph.AddNode(load_op1);
+  graph.AddNode(load_op2);
+  graph.AddNode(load_op3);
+  graph.AddNode(where_op);
+
+  load_op1.x = x_op1.y;
+  load_op2.x = x_op2.y;
+  load_op3.x = x_op3.y;
+  where_op.x1 = load_op1.y;
+  where_op.x2 = load_op2.y;
+  where_op.x3 = load_op3.y;
+  auto expr = CalcReservedTmpBufSizeForAscGraph(graph);
+  EXPECT_EQ(expr, ge::Symbol(8 * 1024));
+}
+
 TEST_F(CommonUtilsTest, CalcExtraTmpBufForAscGraphTest) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
