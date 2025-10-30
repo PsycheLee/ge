@@ -15,10 +15,18 @@
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
 #include "mmpa/mmpa_api.h"
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "common/checker.h"
 #include <regex>
 #include "base/err_msg.h"
+#include <nlohmann/json.hpp>
+#include <fstream>
+#include <cstdlib>
+#include <climits>
+#include "common/ge_common/scope_guard.h"
+#include <chrono>
+#include <sstream>
+#include <iomanip>
 
 namespace ge {
 namespace {
@@ -29,6 +37,8 @@ const std::string kDumpEnable = "1";
 const std::string kLiteExceptionDumpEnable = "2";
 const std::string kDeviceDumpOn = "device_on";
 constexpr uint32_t kAllOverFlow = 3U;
+constexpr int32_t kJsonToStringIndent = 2;
+const std::string kGeDumpJsonFileName = "ge_dump.json";
 const std::string kReloadDumpFuncName = "Load";
 const std::string kUnloadDumpFuncName = "Unload";
 
@@ -53,6 +63,38 @@ static bool IsDataDumpOpen(const ge::DumpConfig &dump_config) {
   return (((dump_config.dump_status == kDeviceDumpOn) || (dump_config.dump_status == kDumpOn)) &&
           !IsExceptionDumpOpen(dump_config));
 }
+
+void SetDefaultDumpPath(nlohmann::json& ge_dump_json) {
+  // default path
+  char cwd[PATH_MAX];
+  const char* path = (getcwd(cwd, sizeof(cwd)) != nullptr) ? cwd : ".";
+
+  char absolute_path[PATH_MAX];
+  ge_dump_json["dump"]["dump_path"] = (realpath(path, absolute_path) != nullptr) ? absolute_path : path;
+  GELOGI("ge_dump_json set default dump path: %s", ge_dump_json["dump"]["dump_path"].dump().c_str());
+}
+
+std::string GenerateGeDumpConfig(nlohmann::json& ge_dump_json) {
+  auto now = std::chrono::system_clock::now();
+  auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+      now.time_since_epoch()).count();
+
+  const std::string file_path = "/tmp/" + std::to_string(timestamp) + "_" + kGeDumpJsonFileName;
+  // convert json object to string
+  std::string ge_dump_json_content = ge_dump_json.dump(kJsonToStringIndent);
+  std::ofstream file(file_path);
+  if (!file.is_open()) {
+    GELOGE(ge::FAILED, "Failed to open file %s for writing", file_path.c_str());
+    return "";
+  }
+  // write json content to file
+  file << ge_dump_json_content;
+  file.close();
+
+  GELOGI("Generate ge_dump.json data: %s, ge_dump.json file path: %s", ge_dump_json_content.c_str(), file_path.c_str());
+
+  return file_path;
+}
 }  // namespace
 
 DumpManager &DumpManager::GetInstance() {
@@ -72,14 +114,22 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
     GELOGI("get npu collect path: %s", npu_collect_path_.c_str());
   }
 
-  Adx::DumpConfig config;
-  config.dumpStatus = "on";
+  nlohmann::json ge_dump_json;
 
   // enable norm exception dump by npu_collect_path
   if (!npu_collect_path_.empty()) {
-    config.dumpPath = npu_collect_path_;
-    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
-                   "call AdumpSetDumpConfig to enable norm exception dump failed");
+    ge_dump_json["dump"]["dump_path"] = npu_collect_path_;
+    ge_dump_json["dump"]["dump_scene"] = kDumpExceptionNorm;
+    std::string file_path = GenerateGeDumpConfig(ge_dump_json);
+    GE_ASSERT_TRUE(!file_path.empty(),
+                      "Failed to generate ge dump config file");
+    int32_t init_dump_res = Adx::AdumpSetDump(file_path.c_str());
+    // use guard to delete this file
+    GE_MAKE_GUARD(json_guard, [&file_path]() {
+        (void)std::remove(file_path.c_str());
+    });
+    GE_ASSERT_TRUE(init_dump_res == Adx::ADUMP_SUCCESS,
+                   "call AdumpSetDump to enable norm exception dump failed");
     l1_exception_dump_flag_ = true;
     diagnoseSwitch::EnableExceptionDump();
     GELOGI("Enable norm exception dump by env, dump path is %s", npu_collect_path_.c_str());
@@ -101,9 +151,22 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
   }
 
   if (enable_exception_dump == "1") {
-    config.dumpPath = ascend_work_path_;
-    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
-                   "call AdumpSetDumpConfig to enable norm exception dump failed");
+    if (ascend_work_path_.empty()) {
+      SetDefaultDumpPath(ge_dump_json);
+    } else {
+      ge_dump_json["dump"]["dump_path"] = ascend_work_path_;
+    }
+    ge_dump_json["dump"]["dump_scene"] = kDumpExceptionNorm;
+    std::string file_path = GenerateGeDumpConfig(ge_dump_json);
+    GE_ASSERT_TRUE(!file_path.empty(),
+                      "Failed to generate ge dump config file");
+    int32_t init_dump_res = Adx::AdumpSetDump(file_path.c_str());
+    // use guard to delete this file
+    GE_MAKE_GUARD(json_guard, [&file_path]() {
+        (void)std::remove(file_path.c_str());
+    });
+    GE_ASSERT_TRUE(init_dump_res == Adx::ADUMP_SUCCESS,
+                   "call AdumpSetDump to enable norm exception dump failed");
     l1_exception_dump_flag_ = true;
     diagnoseSwitch::EnableExceptionDump();
     GELOGI("Enable norm exception dump by ge option, dump path is %s", ascend_work_path_.c_str());
@@ -112,9 +175,22 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
 
   // l0 exception, adump get ASCEND_WORK_PATH from env or use ./
   if (enable_exception_dump == "2") {
-    config.dumpPath = ascend_work_path_;
-    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::ARGS_EXCEPTION, config) == Adx::ADUMP_SUCCESS),
-                   "call AdumpSetDumpConfig to enable brief exception dump failed");
+    if (ascend_work_path_.empty()) {
+      SetDefaultDumpPath(ge_dump_json);
+    } else {
+      ge_dump_json["dump"]["dump_path"] = ascend_work_path_;
+    }
+    ge_dump_json["dump"]["dump_scene"] = kDumpExceptionBrief;
+    std::string file_path = GenerateGeDumpConfig(ge_dump_json);
+    GE_ASSERT_TRUE(!file_path.empty(),
+                      "Failed to generate ge dump config file");
+    int32_t init_dump_res = Adx::AdumpSetDump(file_path.c_str());
+    // use guard to delete this file
+    GE_MAKE_GUARD(json_guard, [&file_path]() {
+        (void)std::remove(file_path.c_str());
+    });
+    GE_ASSERT_TRUE(init_dump_res == Adx::ADUMP_SUCCESS,
+                   "call AdumpSetDump to enable brief exception dump failed");
     l0_exception_dump_flag_ = true;
     diagnoseSwitch::EnableLiteExceptionDump();
     GELOGI("Enable brief exception dump by ge option, dump path is %s", ascend_work_path_.c_str());
@@ -439,16 +515,26 @@ DumpProperties DumpManager::GetDumpProperties(const uint64_t session_id) {
 Status DumpManager::AddDumpProperties(uint64_t session_id, const DumpProperties &dump_properties) {
   const std::lock_guard<std::mutex> lock(mutex_);
   if (dump_properties.IsDumpOpen()) {
-    Adx::DumpConfig config;
-    config.dumpStatus = "on";
-    config.dumpPath = dump_properties.GetDumpPath();
-    config.dumpMode = dump_properties.GetDumpMode();
-    config.dumpData = dump_properties.GetDumpData();
-    config.dumpSwitch = Adx::OPERATOR_OP_DUMP;
     GELOGI("Add dump properties, session id:%lu, dumpPath:%s, dumpMode: %s, dumpData: %s", session_id,
-           config.dumpPath.c_str(), config.dumpMode.c_str(), config.dumpData.c_str());
-    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config) == Adx::ADUMP_SUCCESS),
-                   "call AdumpSetDumpConfig to enable data dump failed");
+            dump_properties.GetDumpPath().c_str(), dump_properties.GetDumpMode().c_str(), dump_properties.GetDumpData().c_str());
+    // create json object
+    nlohmann::json ge_dump_json;
+    ge_dump_json["dump"]["dump_path"] = dump_properties.GetDumpPath();
+    ge_dump_json["dump"]["dump_data"] = dump_properties.GetDumpData();
+    ge_dump_json["dump"]["dump_mode"] = dump_properties.GetDumpMode();
+    ge_dump_json["dump"]["dump_op_switch"] = "on";
+    ge_dump_json["dump"]["dump_list"] = nlohmann::json::array();
+    // write json to file
+    std::string file_path = GenerateGeDumpConfig(ge_dump_json);
+    GE_ASSERT_TRUE(!file_path.empty(),
+                          "Failed to generate ge dump config file");
+    int32_t init_dump_res = Adx::AdumpSetDump(file_path.c_str());
+    // use guard to delete this file
+    GE_MAKE_GUARD(json_guard, [&file_path]() {
+        (void)std::remove(file_path.c_str());
+    });
+    GE_ASSERT_TRUE(init_dump_res == Adx::ADUMP_SUCCESS,
+                   "call AdumpSetDump to enable data dump failed");
   }
   (void)dump_properties_map_.emplace(session_id, dump_properties);
   GELOGI("Add dump properties, session id:%lu.", session_id);
@@ -470,11 +556,9 @@ void DumpManager::RemoveDumpProperties(uint64_t session_id) {
     GELOGI("Remove dump properties set by acl, session id:%lu", session_id);
   }
 
-  if (dump_properties_map_.empty() && Adx::AdumpIsDumpEnable(Adx::DumpType::OPERATOR)) {
-    Adx::DumpConfig config;
-    config.dumpStatus = "off";
-    const auto adx_ret = Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config);
-    GELOGI("call AdumpSetDumpConfig to disable data dump, adx errorCode = %d", adx_ret);
+  if (dump_properties_map_.empty() && Adx::AdumpGetDumpSwitch(Adx::DumpType::OPERATOR)) {
+    const auto adx_ret = Adx::AdumpUnSetDump();
+    GELOGI("call AdumpUnSetDump to disable data dump, adx errorCode = %d", adx_ret);
   }
 }
 

@@ -25,7 +25,7 @@
 #include "runtime/subscriber/global_profiler.h"
 #include "common/checker.h"
 #include "common/dump/kernel_tracing_utils.h"
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "runtime/kernel.h"
 #include "common/dump/dump_utils.h"
 #include "common/error_tracking/error_tracking.h"

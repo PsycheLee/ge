@@ -9,6 +9,7 @@
 
 #include <sstream>
 #include <iomanip>
+#include "adump_pub.h"
 #include "adump_api.h"
 #include "runtime/rt_ffts_plus.h"
 #include "graph/ge_error_codes.h"

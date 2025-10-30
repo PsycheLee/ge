@@ -14,6 +14,7 @@
 #include "runtime/mem.h"
 #include "runtime/rt.h"
 #include "toolchain/prof_api.h"
+#include "adump_pub.h"
 #include "adump_api.h"
 #include "graph/ge_error_codes.h"
 #include "exe_graph/runtime/tiling_data.h"
@@ -330,11 +331,13 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
 
   rtArgsSizeInfo_t rt_args_size{};
   auto &addr = rt_args_size.infoAddr;
-  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
+  const size_t limit_adx_size = (Adx::DFX_MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
   args_size_info.size = (args_size_info.size > limit_adx_size) ? limit_adx_size : args_size_info.size;
-  addr = Adx::AdumpGetSizeInfoAddr(Adx::ADUMP_ARGS_EXCEPTION_HEAD + args_size_info.size, rt_args_size.atomicIndex);
+  uint64_t atomicIndex64 = static_cast<uint64_t>(rt_args_size.atomicIndex);
+  addr = Adx::AdumpGetDFXInfoAddrForDynamic(Adx::ADUMP_ARGS_EXCEPTION_HEAD + args_size_info.size, atomicIndex64);
+  rt_args_size.atomicIndex = static_cast<uint32_t>(atomicIndex64);
   FE_ASSERT_NOTNULL(addr);
-  static_cast<uint64_t *>(addr)[0UL] = static_cast<uint64_t>(rt_args_size.atomicIndex);
+  static_cast<uint64_t *>(addr)[0UL] = atomicIndex64;
   uint64_t report_size = static_cast<uint64_t>(args_size_info.size);
   if (args_size_info.is_mix) {
     report_size |= (kDumpSkipAddrNum << kDumpOffsetBitNum);
@@ -606,8 +609,6 @@ ge::graphStatus AICoreDfxPrintProc(KernelContext *context, rtStream_t stream) {
     auto work_addr = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
     const auto compute_node_info = static_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend());
     FE_ASSERT_NOTNULL(compute_node_info);
-    (void)work_addr;
-    (void)stream;
     Adx::AdumpPrintWorkSpace(work_addr[0]->GetAddr(), exe_arg->buffer_size, stream, compute_node_info->GetNodeType());
   }
   return ge::GRAPH_SUCCESS;

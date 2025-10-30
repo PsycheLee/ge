@@ -8,10 +8,21 @@
  * ===================================================================================================================*/
 
 #include <memory>
+#include <fstream>
 #include "adx_datadump_server.h"
-#include "adump_api.h"
 
 #include "dump_stub.h"
+#include "adump_pub.h"
+#include "adump_api.h"
+#include "common/checker.h"
+#include "common/ge_common/debug/log.h"
+
+#include <iostream>
+#include <string>
+#include <cstring>
+#include <cerrno>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace ge {
 DumpStub &DumpStub::GetInstance() {
@@ -40,22 +51,40 @@ void DumpStub::AddOpInfo(const Adx::OperatorInfo &info) {
   }
 }
 
-int32_t DumpStub::SetDumpConfig(Adx::DumpType dump_type, const Adx::DumpConfig &dump_config) {
+int32_t DumpStub::SetDump(const char *configPath) {
   std::lock_guard<std::mutex> lk(mu_);
-  const auto ret = ge::DumpStub::GetInstance().GetFuncRet("SetDumpConfig", 0);
+  const auto ret = ge::DumpStub::GetInstance().GetFuncRet("SetDump", 0);
   if (ret != 0) {
     return ret;
   }
-
-  // remove
-  if (dump_config.dumpStatus != "on") {
-    if (dump_configs_.find(dump_type) != dump_configs_.end()) {
-      dump_configs_.erase(dump_type);
-    }
-    return 0;
+  std::ifstream configFile(configPath);
+  if (!configFile.is_open()) {
+    return -1;
   }
-
-  dump_configs_[dump_type] = dump_config;
+  nlohmann::json configJson;
+  try {
+    configFile >> configJson;
+  } catch (const nlohmann::json::parse_error& e) {
+    return -2;
+  }
+  nlohmann::json dumpConfig = configJson["dump"];
+  Adx::DumpType type = Adx::DumpType::OPERATOR;
+  if (dumpConfig.find("dump_scene") == dumpConfig.end() &&
+    dumpConfig.find("dump_debug") == dumpConfig.end()) {
+    type =  Adx::DumpType::OPERATOR;
+  } else if (dumpConfig.find("dump_scene") != dumpConfig.end()) {
+    std::string dump_scene = dumpConfig["dump_scene"].get<std::string>();
+    if (dump_scene == "aic_err_brief_dump") {
+      type = Adx::DumpType::ARGS_EXCEPTION;
+    } else if (dump_scene == "aic_err_norm_dump") {
+      type = Adx::DumpType::EXCEPTION;
+    } else if (dump_scene == "aic_err_detail_dump") {
+      type = Adx::DumpType::AIC_ERR_DETAIL_DUMP;
+    }
+  } else {
+    type = Adx::DumpType::OP_OVERFLOW;
+  }
+  dump_configs_[type] = configJson;
   return 0;
 }
 
@@ -111,14 +140,11 @@ int AdxDataDumpServerInit() {
 }
 
 namespace Adx {
-void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {
-  (void)space;
-  return ge::DumpStub::GetInstance().Get(space, atomicIndex);
+
+int32_t AdumpSetDump(const char *configPath) {
+  return ge::DumpStub::GetInstance().SetDump(configPath);
 }
 
-int32_t AdumpSetDumpConfig(DumpType dumpType, const DumpConfig &dumpConfig) {
-  return ge::DumpStub::GetInstance().SetDumpConfig(dumpType, dumpConfig);
-}
 void AdumpPrintWorkSpace(const void *work_addr, const size_t work_size, rtStream_t stream, const char *opType) {
   (void)work_addr;
   (void)work_size;
@@ -137,15 +163,13 @@ void *AdumpGetDFXInfoAddrForDynamic(uint32_t space, uint64_t &atomicIndex) {
   return ge::DumpStub::GetInstance().GetDynamic(space, atomicIndex);
 }
 
-bool AdumpIsDumpEnable(DumpType dumpType) {
+uint64_t AdumpGetDumpSwitch(const Adx::DumpType dumpType) {
   (void)dumpType;
   return ge::DumpStub::GetInstance().GetEnableFlag();
 }
 
-bool AdumpIsDumpEnable(DumpType dumpType, uint64_t &dumpSwitch) {
-  (void)dumpType;
-  dumpSwitch = 0x4;
-  return true;
+int32_t AdumpUnSetDump() {
+  return 0;
 }
 
 int32_t AdumpAddExceptionOperatorInfo(const OperatorInfo &opInfo) {

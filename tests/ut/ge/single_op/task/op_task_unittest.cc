@@ -704,8 +704,8 @@ TEST_F(UtestOpTask, test_exception_dump) {
   task.PreProcess(launch_time);
   EXPECT_EQ(ReportL0ExceptionDumpInfo(op_desc, task.l0_dump_list_), SUCCESS);
 
-  EXPECT_TRUE(!ge::DumpStub::GetInstance().units_.empty());
-  std::vector<uint64_t> size_list = *ge::DumpStub::GetInstance().units_.rbegin();
+  EXPECT_TRUE(!ge::DumpStub::GetInstance().units_static_.empty());
+  std::vector<uint64_t> size_list = *ge::DumpStub::GetInstance().units_static_.rbegin();
   EXPECT_TRUE(size_list.size() >= 8UL);
   EXPECT_EQ(size_list[1], 6);
   EXPECT_EQ(size_list[3], 0);

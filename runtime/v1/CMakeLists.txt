@@ -355,6 +355,8 @@ target_include_directories(davinci_executor PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 target_link_options(davinci_executor PRIVATE

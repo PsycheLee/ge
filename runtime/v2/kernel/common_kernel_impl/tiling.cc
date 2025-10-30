@@ -17,7 +17,7 @@
 #include "exe_graph/lowering/shape_utils.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/op_tiling/tiling_dfx.h"
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "mmpa/mmpa_api.h"
 #include "kernel/tiling_cache.h"
 #include "kernel/kernel_log.h"
