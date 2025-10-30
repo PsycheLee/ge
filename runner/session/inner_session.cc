@@ -369,6 +369,14 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   return SUCCESS;
 }
 
+Status InnerSession::GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(graph_manager_.GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+  ome_context = graph_node->GetOmeContext();
+  return SUCCESS;
+}
+
 Status InnerSession::LoadGraph(const uint32_t graph_id,
                                const std::map<AscendString, AscendString> &options, void *stream) {
   GELOGI("[InnerSession] Load graph by graph_id=%u, stream = %p", graph_id, stream);
