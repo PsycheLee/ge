@@ -28,6 +28,10 @@ static size_t reserve_mem_size_ = 200UL * 1024UL * 1024UL;
 #define NOTIFY_LENTH 10
 
 namespace ge {
+struct aclrtContextStub {
+    int32_t deviceId;
+};
+
 std::shared_ptr<AclRuntimeStub> AclRuntimeStub::instance_;
 std::mutex AclRuntimeStub::mutex_;
 thread_local AclRuntimeStub* AclRuntimeStub::fake_instance_;
@@ -94,6 +98,20 @@ aclError AclRuntimeStub::aclrtGetDevice(int32_t *deviceId) {
 
 aclError AclRuntimeStub::aclrtGetThreadLastTaskId(uint32_t *taskId) {
   return ACL_SUCCESS;
+}
+
+aclError AclRuntimeStub::aclrtCreateContext(aclrtContext *context, int32_t deviceId) {
+  aclrtContextStub *ctxStub = new aclrtContextStub;
+  ctxStub->deviceId = deviceId;
+  *context = ctxStub;
+  return ACL_ERROR_NONE;
+}
+
+aclError AclRuntimeStub::aclrtDestroyContext(aclrtContext context) {
+  if (context != nullptr) {
+    delete (aclrtContextStub *)context;
+  }
+  return ACL_ERROR_NONE;
 }
 
 aclError AclRuntimeStub::aclrtSetCurrentContext(aclrtContext context) {
@@ -394,13 +412,8 @@ aclError AclRuntimeStub::aclrtGetMemInfo(aclrtMemAttr attr, size_t *free_size, s
 }
 
 // no change for rt here
-aclError AclRuntimeStub::aclrtGetSocVersion(char *version, const uint32_t maxLen) {
-  if (strlen(g_soc_version) == 0) {
-    strncpy_s(version, maxLen, g_soc_version, strlen(g_soc_version));
-  } else {
-    strncpy_s(version, maxLen, g_soc_version, strlen(g_soc_version));
-  }
-  return ACL_ERROR_NONE;
+const char* AclRuntimeStub::aclrtGetSocName() {
+  return g_soc_version;
 }
 
 aclError AclRuntimeStub::aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr, int64_t *value) {
@@ -408,8 +421,24 @@ aclError AclRuntimeStub::aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr
   return ACL_ERROR_NONE;
 }
 
-aclError AclRuntimeStub::aclrtGetDevicePhyIdByIndex(uint32_t devIndex, uint32_t *phyId) {
-  *phyId = devIndex;
+aclError AclRuntimeStub::aclrtGetPhyDevIdByLogicDevId(const int32_t logicDevId, int32_t *const phyDevId) {
+  *phyDevId = logicDevId;
+  return ACL_ERROR_NONE;
+}
+
+aclError AclRuntimeStub::aclrtMemcpyBatch(void **dsts, size_t *destMax, void **srcs, size_t *sizes, size_t numBatches,
+                          aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexex, size_t numAttrs, size_t *failIndex)
+{
+  *failIndex = static_cast<size_t>(0);
+  if (__FUNCTION__ == g_acl_stub_mock) {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+
+  if (dsts != nullptr && srcs != nullptr) {
+    for (size_t i = 0; i < numBatches; i++) {
+      memcpy_s(dsts[i], destMax[i], srcs[i], sizes[i]);
+    }
+  }
   return ACL_ERROR_NONE;
 }
 }
@@ -453,6 +482,14 @@ aclError aclrtGetDevice(int32_t *deviceId) {
 
 aclError aclrtGetThreadLastTaskId(uint32_t *taskId) {
   return ge::AclRuntimeStub::GetInstance()->aclrtGetThreadLastTaskId(taskId);
+}
+
+aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtCreateContext(context, deviceId);
+}
+
+aclError aclrtDestroyContext(aclrtContext context) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtDestroyContext(context);
 }
 
 aclError aclrtSetCurrentContext(aclrtContext context) {
@@ -549,16 +586,23 @@ aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free_size, size_t *total) {
   return ge::AclRuntimeStub::GetInstance()->aclrtGetMemInfo(attr, free_size, total);
 }
 
-aclError aclrtGetSocVersion(char *version, const uint32_t maxLen) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtGetSocVersion(version, maxLen);
+const char* aclrtGetSocName() {
+  return ge::AclRuntimeStub::GetInstance()->aclrtGetSocName();
 }
 
 aclError aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr, int64_t *value) {
   return ge::AclRuntimeStub::GetInstance()->aclrtGetDeviceInfo(deviceId, attr, value);
 }
 
-aclError aclrtGetDevicePhyIdByIndex(uint32_t devIndex, uint32_t *phyId) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtGetDevicePhyIdByIndex(devIndex, phyId);
+aclError aclrtGetPhyDevIdByLogicDevId(const int32_t logicDevId, int32_t *const phyDevId) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtGetPhyDevIdByLogicDevId(logicDevId, phyDevId);
+}
+
+aclError aclrtMemcpyBatch(void **dsts, size_t *destMax, void **srcs, size_t *sizes, size_t numBatches,
+                          aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexex, size_t numAttrs, size_t *failIndex)
+{
+  return ge::AclRuntimeStub::GetInstance()->aclrtMemcpyBatch(dsts, destMax, srcs, sizes, numBatches,
+                                                              attrs, attrsIndexex, numAttrs, failIndex);
 }
 
 #ifdef __cplusplus

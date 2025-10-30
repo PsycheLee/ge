@@ -2262,9 +2262,9 @@ target_link_libraries(ut_llm_engine_utest
         error_manager
         json
         runtime_stub
+        ascendcl_stub
         mmpa_stub2
         intf_pub
-        ascendcl_stub
         llm_engine_base
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
