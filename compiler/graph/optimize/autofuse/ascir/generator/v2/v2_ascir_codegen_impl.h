@@ -1155,7 +1155,7 @@ public:
 class GatherAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcGatherTmpSize(node);
+    return CalcGatherTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
