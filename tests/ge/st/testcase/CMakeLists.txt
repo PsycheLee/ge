@@ -265,8 +265,8 @@ target_link_libraries(llm_engine_test
         slog_stub
         error_manager
         runtime_stub
-        mmpa_stub2
         ascendcl_stub
+        mmpa_stub2
         intf_pub
         llm_engine_base
         ${AIR_COMMON_LINK_OPTION}
