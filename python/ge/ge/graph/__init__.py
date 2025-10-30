@@ -22,11 +22,13 @@ graph模块 - 图操作接口
 
 from .graph import Graph
 from .node import Node
+from .tensor import Tensor
 from .types import DataType, Format
 
 __all__ = [
     'Graph',
     'Node',
     'DataType',
-    'Format'
+    'Format',
+    'Tensor'
 ]

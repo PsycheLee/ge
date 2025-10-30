@@ -77,6 +77,7 @@ class GraphBuilder:
             TypeError: If name is not a string or None.
             RuntimeError: If graph builder creation fails.
         """
+        self._handle = None
         # Never store strong references to TensorHolder in GraphBuilder, now or in the future,
         # to avoid reference cycles.
         if name is not None and not isinstance(name, str):

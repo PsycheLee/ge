@@ -394,10 +394,11 @@ esb_generated_lib = get_generated_lib()
     GenOwnerGraphBuilderExtraction(op, ss);
     GenDynamicInputConversion(op, ss);
     GenSubgraphConversion(op, ss);
+    GenTensorAttrConversion(op, ss);
     GenFunctionCall(op, ss);
     GenReturnHandling(op, ss);
   }
-
+  
   static void GenOwnerGraphBuilderExtraction(const OpDescPtr &op, std::stringstream &ss) {
     const auto &input_infos = op->GetIrInputs();
     if (input_infos.empty()) {
@@ -427,6 +428,18 @@ esb_generated_lib = get_generated_lib()
     SubgraphHandler::GenSubgraphConversion(op, ss);
   }
 
+  static void GenTensorAttrConversion(const OpDescPtr &op, std::stringstream &ss) {
+     // 函数内部需要完成转属性Tensor所有权到C++侧owner, 并保持对python侧owner的引用
+    for (const auto &ir_attr: GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      if (std::strcmp(ir_attr.type_info.c_api_type, "EsCTensor *") == 0) {
+          ss << "    # 转移Tensor所有权到C++侧，并保持对owner的引用" << std::endl;
+          ss << "    " <<  ir_attr.name << "._transfer_ownership_when_pass_as_attr("
+              << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
+          ss << std::endl;
+      }
+    }
+  }
+  
   static void GenFunctionCall(const OpDescPtr &op, std::stringstream &ss) {
     ss << "    # 调用C函数" << std::endl;
     ss << "    _result = esb_generated_lib." << CGenerator::FuncName(op->GetType()) << "(";
@@ -489,6 +502,8 @@ esb_generated_lib = get_generated_lib()
       ss << AttrName(attr.name, op) << ".encode('" << PyGenConstants::kUtf8Encoding << "')";
     } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
       ss << "ctypes.c_int(" << AttrName(attr.name, op) << ".value)";
+    } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0) {
+      ss << AttrName(attr.name, op) << "._handle";
     } else {
       ss << AttrName(attr.name, op);
     }

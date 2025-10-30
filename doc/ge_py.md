@@ -13,6 +13,7 @@ python/ge/ge/graph/
 ├── graph.py         # Graph 类定义
 ├── node.py          # Node 类定义
 ├── types.py         # 数据类型定义
+├── tensor.py        # Tensor 类定义
 └── _attr.py         # 属性值类定义
 ```
 
@@ -23,6 +24,7 @@ graph TB
     subgraph "Python API Layer"
         Graph[Graph<br/>图类]
         Node[Node<br/>节点类]
+        Tensor[Tensor<br/>张量类]
         DataType[DataType<br/>数据类型枚举]
         Format[Format<br/>格式枚举]
         AttrValue[_AttrValue<br/>属性值类]
@@ -30,13 +32,16 @@ graph TB
     
     subgraph "C API Wrapper Layer"
         GraphLib[graph<br/>C库包装器]
+        ESBLib[esb_lib<br/>基础库包装器]
         PyGraphWrapper[pygraph_wrapper<br/>Python C API包装]
+        PyESWrapper[pyes_graph_builder_wrapper<br/>Python C API包装]
     end
     
     subgraph "C++ Backend"
         CGraph[ge::Graph<br/>C++图对象]
         CGNode[ge::GNode<br/>C++节点对象]
         CAttrValue[ge::AttrValue<br/>C++属性值对象]
+        CTensor[ge::EsCTensor<br/>C++Tenor对象]
     end
     
     %% Python层关系
@@ -44,18 +49,25 @@ graph TB
     Graph -->|"使用"| DataType
     Graph -->|"使用"| Format
     Graph -->|"使用"| AttrValue
+    Tensor -->|"包含"| DataType
+    Tensor -->|"包含"| Format
     Node -->|"使用"| AttrValue
     
     %% Python到C API
     Graph -.->|"通过"| GraphLib
     Node -.->|"通过"| GraphLib
     AttrValue -.->|"通过"| GraphLib
+    Tensor -.->|"通过"| GraphLib
+    Tensor -.->|"通过"| ESBLib
     GraphLib -->|"调用"| PyGraphWrapper
+    ESBLib -->|"调用"| PyESWrapper
     
     %% C API到C++
     PyGraphWrapper -->|"转换为"| CGraph
     PyGraphWrapper -->|"转换为"| CGNode
     PyGraphWrapper -->|"转换为"| CAttrValue
+    PyGraphWrapper -->|"转换为"| CTensor
+    PyESWrapper -->|"转换为"| CTensor
 ```
 
 #### 类详细说明
@@ -69,14 +81,23 @@ graph TB
 **主要方法**:
 - `__init__(name)` - 初始化图
 - `get_all_nodes()` - 获取所有节点
+- `get_direct_node()` - 获取直接连接节点
 - `get_node_by_name(name)` - 根据名称获取节点
 - `get_attr(name)` - 获取图属性
 - `set_attr(name, value)` - 设置图属性
 - `get_input_nodes()` - 获取输入节点
 - `get_output_nodes()` - 获取输出节点
+- `remove_node(node)` - 移除节点
+- `remove_edge(src_node, src_port_index, dst_node, dst_port_index)` - 移除边
+- `add_data_edge(src_node, src_port_index, dst_node, dst_port_index)` - 添加数据边
+- `add_control_edge(src_node, dst_node)` - 添加控制边
+- `save_to_air(file_path)` - 将图保存成AIR文件
+- `load_from_air(file_path)` - 从AIR文件加载图
 
 **属性**:
 - `_handle` - 底层C图对象的句柄
+- `_owns_handle` - 是否拥有句柄的所有权
+- `_owner` - 句柄所有者
 - `_name` - 图名称
 
 **关系**:
@@ -96,6 +117,11 @@ graph TB
 - `get_output_nodes()` - 获取输出节点
 - `get_input_edges()` - 获取输入边
 - `get_output_edges()` - 获取输出边
+- `get_in_data_nodes_and_port_indexes(in_index)` - 获取输入节点和端口
+- `get_out_data_nodes_and_port_indexes(out_index)` - 获取输出节点和端口
+- `get_inputs_size()` - 获取输入数量
+- `get_outputs_size()` - 获取输出数量
+- `has_attr(name)` - 是否含有节点属性
 
 **属性**：
 
@@ -137,6 +163,26 @@ graph TB
 
 - **外部依赖**:
   - ctypes库
+
+##### 5. Tensor 类
+
+**文件位置**: `tensor.py`
+
+**功能**: 张量数据类
+
+**主要方法**:
+- `set_format(format)` - 设置格式
+- `get_format()` - 获取格式
+- `set_data_type(data_type)` - 设置数据类型
+- `get_data_type()` - 获取数据类型
+
+**属性**：
+- `_handle` - 底层C节点对象的句柄
+- `_owns_handle` - 是否拥有句柄的所有权
+- `_owner` - 句柄所有者
+**关系**:
+- 通过 `graph_lib` 和 `esb_lib` 调用底层C API
+- 与 `Session` 对象关联
 
 ### es模块
 

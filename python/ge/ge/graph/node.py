@@ -155,6 +155,36 @@ class Node:
 
         return Node._create_from(in_node), index.value
 
+    def get_out_data_nodes_and_port_indexes(self, out_index: int) -> List[Tuple['Node', int]]:
+        
+        """Get output data nodes and port indexes.
+        
+        Args:
+            out_index: Output index.
+            
+        Returns:
+            List of Tuple of (output Node, port index).
+            
+        Raises:
+            TypeError: If out_index is not an integer.
+            RuntimeError: If retrieval fails.
+        """
+        if not isinstance(out_index, int):
+            raise TypeError("Output index must be an integer")
+        out_nodes = ctypes.POINTER(ctypes.c_void_p)()
+        out_indexes = ctypes.POINTER(ctypes.c_int32)()
+        size = ctypes.c_int()
+        ret = graph_lib.GeApiWrapper_GNode_GetOutDataNodesAndPortIndexes(
+            self._handle, out_index, ctypes.byref(out_nodes), ctypes.byref(out_indexes), ctypes.byref(size)
+        )
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(f"Failed to get output data node for index {out_index}")
+        try: 
+            return [(Node._create_from(out_nodes[i]), out_indexes[i]) for i in range(size.value)]
+        finally:
+            graph_lib.GeApiWrapper_GNode_FreeGNodeArray(out_nodes)
+            graph_lib.GeApiWrapper_GNode_FreeIntArray(out_indexes)
+
     def get_attr(self, key: str) -> Any:
         """Get node attribute.
         
@@ -314,3 +344,50 @@ class Node:
         if ret != 0:  # GRAPH_SUCCESS
             raise RuntimeError(
                 f"Failed to set Node {self.name} output attribute '{attr_name}' for index {output_index}")
+
+    def get_out_control_nodes(self) -> List['Node']:
+        """Get output control nodes.
+        
+        Returns:
+            List of output control Node objects.
+        """
+        node_num = ctypes.c_size_t()
+        nodes = graph_lib.GeApiWrapper_GNode_GetOutControlNodes(self._handle, ctypes.byref(node_num))
+        if not nodes:
+            return []
+
+        try:
+            return [Node._create_from(nodes[i]) for i in range(node_num.value)]
+        finally:
+            graph_lib.GeApiWrapper_GNode_FreeGNodeArray(nodes)
+
+    def get_inputs_size(self) -> int:
+        """Get input size
+        
+        Returns:
+            Number of input size
+        """
+        return graph_lib.GeApiWrapper_GNode_GetInputsSize(self._handle)
+        
+    def get_outputs_size(self) -> int:
+        """Get output size
+        
+        Returns:
+            Number of output size
+        """
+        return graph_lib.GeApiWrapper_GNode_GetOutputsSize(self._handle)
+
+    def has_attr(self, attr_name: str) -> bool:
+        """Has attribute
+        
+        Args:
+            attr_name: Attribute name.
+            
+        Returns:
+            If node has attribute of this name.
+        """
+        if not isinstance(attr_name, str):
+            raise TypeError("attr_name must be a string")
+
+        attr_name_bytes = attr_name.encode("utf-8")
+        return  graph_lib.GeApiWrapper_GNode_HasAttr(self._handle, attr_name_bytes)

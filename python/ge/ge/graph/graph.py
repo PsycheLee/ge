@@ -54,6 +54,10 @@ class Graph:
             TypeError: If name is not a string.
             RuntimeError: If graph creation fails.
         """
+        # Init 
+        self._owns_handle = False
+        self._owner = None  
+        self._handle = None
         if not isinstance(name, str):
             raise TypeError("Graph name must be a string")
 
@@ -160,6 +164,22 @@ class Graph:
         finally:
             graph_lib.GeApiWrapper_GNode_FreeGNodeArray(nodes)
 
+    def get_direct_nodes(self) -> List[Node]:
+        """Get direct nodes in the graph.
+
+        Returns:
+            List of Node objects.
+        """
+        node_num = ctypes.c_size_t()
+        nodes = graph_lib.GeApiWrapper_Graph_GetDirectNode(self._handle, ctypes.byref(node_num))
+        if not nodes:
+            return []
+            
+        try:
+            return [Node._create_from(nodes[i]) for i in range(node_num.value)]
+        finally:
+            graph_lib.GeApiWrapper_GNode_FreeGNodeArray(nodes)
+
     def get_attr(self, key: str) -> Any:
         """Get graph attribute.
 
@@ -233,3 +253,162 @@ class Graph:
 
         if ret != 0:
             raise RuntimeError(f"Failed to dump graph: {self.name} to ONNX format at {path}")
+
+    def save_to_air(self, file_path: str) -> None:
+        """Save graph to AIR format.
+
+        Args:
+            path: file path to save the AIR file.
+        
+        Raises:
+            TypeError: If file_path is not a string.
+            RuntimeError: If save operation fails.
+        """
+        if not isinstance(file_path, str):
+            raise TypeError("file_path must be a string")
+        ret = graph_lib.GeApiWrapper_Graph_SaveToAir(self._handle, file_path.encode('utf-8'))
+        if ret != 0:
+            raise RuntimeError(f"Failed to save graph to AIR format")
+
+    def load_from_air(self, file_path: str) -> None:
+        """Load graph from AIR format.
+
+        Args:
+            path: file path to load the AIR file.
+        
+        Raises:
+            TypeError: If file_path is not a string.
+            RuntimeError: If load operation fails.
+        """
+        if not isinstance(file_path, str):
+            raise TypeError("file_path must be a string")
+        ret = graph_lib.GeApiWrapper_Graph_LoadFromAir(self._handle, file_path.encode('utf-8'))
+        if ret != 0:
+            raise RuntimeError(f"Failed to load graph from AIR format")
+
+    def remove_node(self, node: Node) -> None:
+        """Remove node.
+
+        Args:
+            node: node to be removed.
+        
+        Raises:
+            TypeError: If node is not a Node.
+            RuntimeError: If removing node operation fails.
+        """
+        if not isinstance(node, Node):
+            raise TypeError("node must be a Node")
+        ret = graph_lib.GeApiWrapper_Graph_RemoveNode(
+            self._handle, node._handle)
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(
+                f"Failed to remove Node {node.name} from Graph {self.name}")
+
+    def remove_edge(self, src_node: Node, src_port_index: int, dst_node: Node, dst_port_index: int) -> None:
+        """Remove edge.
+
+        Args:
+            src_node: source node of edge
+            src_port_index: source port index of edge. If removing control edge, should be set to -1
+            dst_node: destination node of edge
+            dst_port_index: destination port index of edge. If removing control edge, should be set to -1
+            
+        
+        Raises:
+            TypeError: If src_node, dst_node are not nodes or src_port_index,dst_port_index are not integers.
+            RuntimeError: If removing edge operation fails.
+
+        Example:
+        >>> remove_edge(src_node, -1, dst_node, -1)
+        >>> remove_edge()
+        """
+        if not isinstance(src_node, Node):
+            raise TypeError("src_node must be a Node")
+        if not isinstance(src_port_index, int):
+            raise TypeError("src_port_index must be an integer")
+        if not isinstance(dst_node, Node):
+            raise TypeError("dst_node must be a Node")
+        if not isinstance(dst_port_index, int):
+            raise TypeError("dst_port_index must be an integer")
+
+        ret = graph_lib.GeApiWrapper_Graph_RemoveEdge(
+            self._handle, src_node._handle, src_port_index, dst_node._handle, dst_port_index)
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(
+                f"Failed to remove Edge from Node {src_node.name}, Port Index {src_port_index} to Node {dst_node.name}, Port Index {dst_port_index}")
+
+    def add_data_edge(self, src_node: Node, src_port_index: int, dst_node: Node, dst_port_index: int) -> None:
+        """Add data edge.
+
+        Args:
+            src_node: source node of edge
+            src_port_index: source port index of edge. 
+            dst_node: destination node of edge
+            dst_port_index: destination port index of edge. 
+            
+        
+        Raises:
+            TypeError: If src_node, dst_node are not nodes or src_port_index,dst_port_index are not integers.
+            RuntimeError: If adding data edge operation fails.
+        """
+        if not isinstance(src_node, Node):
+            raise TypeError("src_node must be a Node")
+        if not isinstance(src_port_index, int):
+            raise TypeError("src_port_index must be an integer")
+        if not isinstance(dst_node, Node):
+            raise TypeError("dst_node must be a Node")
+        if not isinstance(dst_port_index, int):
+            raise TypeError("dst_port_index must be an integer")
+
+        ret = graph_lib.GeApiWrapper_Graph_AddDataEdge(
+            self._handle, src_node._handle, src_port_index, dst_node._handle, dst_port_index)
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(
+                f"Failed to add DataEdge from Node {src_node.name}, Port Index {src_port_index} to Node {dst_node.name}, Port Index {dst_port_index}")
+
+    def add_control_edge(self, src_node: Node, dst_node: Node) -> None:
+        """Add control edge.
+
+        Args:
+            src_node: source node of edge
+            dst_node: destination node of edge
+            
+        
+        Raises:
+            TypeError: If src_node, dst_node are not nodes .
+            RuntimeError: If adding control edge operation fails.
+        """
+        if not isinstance(src_node, Node):
+            raise TypeError("src_node must be a Node")
+        if not isinstance(dst_node, Node):
+            raise TypeError("dst_node must be a Node")
+               
+        ret = graph_lib.GeApiWrapper_Graph_AddControlEdge(
+            self._handle, src_node._handle, dst_node._handle)
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(
+                f"Failed to add Control from Node {src_node.name} to Node {dst_node.name}")
+
+    def find_node_by_name(self, name: str) -> Node:
+        """Find node by name
+
+        Args:
+            name: node name.
+            
+        Returns:
+            Node found.
+
+        Raises:
+            TypeError: If name is not string.
+            RuntimeError: If finding node by name operation fails.
+        """
+        if not isinstance(name, str):
+            raise TypeError("name must be a string")
+            
+        name_bytes = name.encode('utf-8')
+        node = ctypes.c_void_p()
+        ret = graph_lib.GeApiWrapper_Graph_FindNodeByName(self._handle, name_bytes, ctypes.byref(node))
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(
+                f"Failed to find Node name {name}")
+        return Node._create_from(node)
