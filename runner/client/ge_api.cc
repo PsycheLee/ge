@@ -44,7 +44,7 @@
 #include "runtime/v2/core/debug/kernel_tracing.h"
 #include "session/session_manager.h"
 #include "session/session_utils.h"
-#include "toolchain/plog.h"
+#include "plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "lib_qos_manager.h"
