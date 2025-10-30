@@ -368,6 +368,105 @@ ge::Status PowApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
   GE_ASSERT_SUCCESS(ascendcperf_v2::PowPerf(node_info, perf_res));
   return ge::SUCCESS;
 }
+
+ge::Status ErfApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::ErfPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status TanhApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::TanhPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status SigmoidApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::SigmoidPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status GeluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                      [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                      [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::GeluPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status SignApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::SignPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status LogicalNotApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::LogicalNotPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status LogicalOrApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::LogicalOrPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status LogicalAndApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::LogicalAndPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status ClipByValueApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::ClipByValuePerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status BitwiseAndApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                          [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::BitwiseAndPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status FloorDivApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf_v2::FloorDivPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
 }  // namespace ascir_v2
 
 REGISTER_EVAL_FUNC_TAG(kStore, V2, ascir_v2::StoreApi);
@@ -400,6 +499,17 @@ REGISTER_EVAL_FUNC_TAG(kSum, V2, ascir_v2::SumApi);
 REGISTER_EVAL_FUNC_TAG(kRemovePad, V2, ascir_v2::RemovePadApi);
 REGISTER_EVAL_FUNC_TAG(kWhere, V2, ascir_v2::WhereApi);
 REGISTER_EVAL_FUNC_TAG(kPow, V2, ascir_v2::PowApi);
+REGISTER_EVAL_FUNC_TAG(kErf, V2, ascir_v2::ErfApi);
+REGISTER_EVAL_FUNC_TAG(kTanh, V2, ascir_v2::TanhApi);
+REGISTER_EVAL_FUNC_TAG(kSigmoid, V2, ascir_v2::SigmoidApi);
+REGISTER_EVAL_FUNC_TAG(kGelu, V2, ascir_v2::GeluApi);
+REGISTER_EVAL_FUNC_TAG(kSign, V2, ascir_v2::SignApi);
+REGISTER_EVAL_FUNC_TAG(kLogicalNot, V2, ascir_v2::LogicalNotApi);
+REGISTER_EVAL_FUNC_TAG(kLogicalOr, V2, ascir_v2::LogicalOrApi);
+REGISTER_EVAL_FUNC_TAG(kLogicalAnd, V2, ascir_v2::LogicalAndApi);
+REGISTER_EVAL_FUNC_TAG(kClipByValue, V2, ascir_v2::ClipByValueApi);
+REGISTER_EVAL_FUNC_TAG(kBitwiseAnd, V2, ascir_v2::BitwiseAndApi);
+REGISTER_EVAL_FUNC_TAG(kFloorDiv, V2, ascir_v2::FloorDivApi);
 ApiPerfRegister<ApiPerf> add_api_perf_v2(ApiPerfRegisterV2(kAdd, GetPerfFunc(kAdd + "V2"), nullptr,
                                                            &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> gather_api_perf_v2(ApiPerfRegisterV2(kGather, GetPerfFunc(kGather), nullptr,
@@ -412,14 +522,14 @@ ApiPerfRegister<ApiPerf> cast_api_perf_v2(ApiPerfRegisterV2(kCast, GetPerfFunc(k
                                                             &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> div_api_perf_v2(ApiPerfRegisterV2(kDiv, GetPerfFunc(kDiv + "V2"), nullptr,
                                                            &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> erf_api_perf_v2(ApiPerfRegisterV2(kErf, GetPerfFunc(kErf), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> erf_api_perf_v2(ApiPerfRegisterV2(kErf, GetPerfFunc(kErf + "V2"), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> exp_api_perf_v2(ApiPerfRegisterV2(kExp, GetPerfFunc(kExp + "V2"), nullptr,
                                                            &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> logical_and_api_perf_v2(ApiPerfRegisterV2(kLogicalAnd, GetPerfFunc(kLogicalAnd), nullptr,
+ApiPerfRegister<ApiPerf> logical_and_api_perf_v2(ApiPerfRegisterV2(kLogicalAnd, GetPerfFunc(kLogicalAnd + "V2"), nullptr,
                                                                    &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> logical_or_api_perf_v2(ApiPerfRegisterV2(kLogicalOr, GetPerfFunc(kLogicalOr), nullptr,
+ApiPerfRegister<ApiPerf> logical_or_api_perf_v2(ApiPerfRegisterV2(kLogicalOr, GetPerfFunc(kLogicalOr + "V2"), nullptr,
                                                                   &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> logical_not_api_perf_v2(ApiPerfRegisterV2(kLogicalNot, GetPerfFunc(kLogicalNot), nullptr,
+ApiPerfRegister<ApiPerf> logical_not_api_perf_v2(ApiPerfRegisterV2(kLogicalNot, GetPerfFunc(kLogicalNot + "V2"), nullptr,
                                                                    &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> maximum_api_perf_v2(ApiPerfRegisterV2(kMaximum, GetPerfFunc(kMax + "V2"), nullptr,
                                                                &perf_param_table_v2));
@@ -442,12 +552,12 @@ ApiPerfRegister<ApiPerf> remove_pad_api_perf_v2(ApiPerfRegisterV2(kRemovePad, Ge
                                                                   &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> rsqrt_api_perf_v2(ApiPerfRegisterV2(kRsqrt, GetPerfFunc(kRsqrt + "V2"), nullptr,
                                                              &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> sign_api_perf_v2(ApiPerfRegisterV2(kSign, GetPerfFunc(kSign), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> sign_api_perf_v2(ApiPerfRegisterV2(kSign, GetPerfFunc(kSign + "V2"), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> sqrt_api_perf_v2(ApiPerfRegisterV2(kSqrt, GetPerfFunc(kSqrt + "V2"), nullptr,
                                                             &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> sub_api_perf_v2(ApiPerfRegisterV2(kSub, GetPerfFunc(kSub + "V2"), nullptr,
                                                            &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> tanh_api_perf_v2(ApiPerfRegisterV2(kTanh, GetPerfFunc(kTanh), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> tanh_api_perf_v2(ApiPerfRegisterV2(kTanh, GetPerfFunc(kTanh + "V2"), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> where_api_perf_v2(ApiPerfRegisterV2(kWhere, GetPerfFunc(kWhere + "V2"), nullptr,
                                                              &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> select_api_perf_v2(ApiPerfRegisterV2(kSelect, GetPerfFunc(kWhere + "V2"), nullptr,
@@ -505,25 +615,25 @@ ApiPerfRegister<ApiPerf> any_api_perf_v2(ApiPerfRegisterV2(kAny, GetPerfFunc(kMa
                                                            &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> all_api_perf_v2(ApiPerfRegisterV2(kAll, GetPerfFunc(kMin + "V2"), nullptr,
                                                            &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> sigmoid_api_perf_v2(ApiPerfRegisterV2(kSigmoid, GetPerfFunc(kUnitVector), nullptr,
+ApiPerfRegister<ApiPerf> sigmoid_api_perf_v2(ApiPerfRegisterV2(kSigmoid, GetPerfFunc(kSigmoid + "V2"), nullptr,
                                                                &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> true_div_api_perf_v2(ApiPerfRegisterV2(kTrueDiv, GetPerfFunc(kDiv + "V2"), nullptr,
                                                                 &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> pow_api_perf_v2(ApiPerfRegisterV2(kPow, GetPerfFunc(kPow + "V2"), nullptr,
                                                            &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> clip_by_value_api_perf_v2(ApiPerfRegisterV2(kClipByValue, GetPerfFunc(kUnitVector), nullptr,
+ApiPerfRegister<ApiPerf> clip_by_value_api_perf_v2(ApiPerfRegisterV2(kClipByValue, GetPerfFunc(kClipByValue + "V2"), nullptr,
                                                                      &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> concat_api_perf_v2(ApiPerfRegisterV2(kConcat, GetPerfFunc(kUnitVector), nullptr,
                                                               &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> leaky_relu_api_perf_v2(ApiPerfRegisterV2(kLeakyRelu, GetPerfFunc(kLeakyRelu + "V2"), nullptr,
                                                                   &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> bitwise_and_api_perf_v2(ApiPerfRegisterV2(kBitwiseAnd, GetPerfFunc(kUnitVector), nullptr,
+ApiPerfRegister<ApiPerf> bitwise_and_api_perf_v2(ApiPerfRegisterV2(kBitwiseAnd, GetPerfFunc(kBitwiseAnd + "V2"), nullptr,
                                                                    &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> transpose_api_perf_v2(ApiPerfRegisterV2(kTranspose, GetPerfFunc(kUnitVector), nullptr,
                                                                  &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> floor_div_api_perf_v2(ApiPerfRegisterV2(kFloorDiv, GetPerfFunc(kUnitVector), nullptr,
+ApiPerfRegister<ApiPerf> floor_div_api_perf_v2(ApiPerfRegisterV2(kFloorDiv, GetPerfFunc(kFloorDiv + "V2"), nullptr,
                                                                  &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> gelu_api_perf_v2(ApiPerfRegisterV2(kGelu, GetPerfFunc(kUnitVector), nullptr,
+ApiPerfRegister<ApiPerf> gelu_api_perf_v2(ApiPerfRegisterV2(kGelu, GetPerfFunc(kGelu + "V2"), nullptr,
                                                             &perf_param_table_v2));
 
 ApiPerfRegister<ApiPerf> vector_func_api_perf(kVectorFunc, DefaultGetPerf, nullptr, &perf_param_table_v2);
