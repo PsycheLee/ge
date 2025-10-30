@@ -17,11 +17,17 @@ namespace optimize {
 struct GatherSpec {
   bool enable_non_tail_gather;
   bool enable_reduce_gather_fusion;
+  bool enable_reduce_concat_fusion;
 };
 
 enum class TransposeMode : uint32_t {
   TRANSPOSE_MODE_NORMAL = 0,
   TRANSPOSE_MODE_UNNORMAL = 1,
+};
+
+enum class SocVersion {
+  V1,
+  V2
 };
 
 struct BackendSpec {
@@ -30,8 +36,10 @@ struct BackendSpec {
   int32_t concat_alg; // 0: by transpose
   GatherSpec gather_spec;
   bool lowering_split;
+  SocVersion current_soc_version;
   uint32_t max_load_num;
   uint32_t transpose_mode; // 0: normal模式（A2/3不走NDDMA模板）; 1: 非normal模式 A5
+  uint32_t set_local_memory_size = 8 * 1024;
 };
 }  // namespace optimize
 

@@ -45,6 +45,8 @@ static const std::unordered_set<std::string> kConstLifecycleOptions = {"graph", 
 static const std::unordered_set<std::string> kFeatureMapRefreshOptions = {"0", "1"};
 static const std::unordered_set<std::string> kBoolOptions = {"", "true", "false"};
 static const std::unordered_set<std::string> kStateOptions = {"", "0", "1"};
+constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
+constexpr char const *kSliceScheduleOption = "--experimental_enable_jit_executor_v2";
 
 /*
 * @brief 获取环境变量AUTOFUSE_FLAGS中对应option的值，比如AUTOFUSE_FLAGS="--enable_autofuse=true", 
@@ -146,5 +148,6 @@ bool ParseSingleShapeRange(std::string &shape_range, std::vector<std::pair<int64
 std::string SupportedHostEnvCpuList(std::unordered_set<std::string> &supported_os_cpu);
 std::string SupportedHostEnvOsList(std::unordered_map<std::string, std::unordered_set<std::string>>
                                    &opp_supported_os_cpu);
+bool EnableSliceSchedule();
 }
 #endif  // FRAMEWORK_DOMI_ATC_IR_COMMON_H_

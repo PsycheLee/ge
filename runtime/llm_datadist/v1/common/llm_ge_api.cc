@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "llm_ge_api.h"
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "common/llm_utils.h"
 #include "common/llm_checker.h"
 #include "session/session_utils.h"

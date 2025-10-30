@@ -22,7 +22,6 @@ namespace dflow {
 using SessionPtr = std::shared_ptr<ge::DFlowSessionImpl>;
 using Status = ge::Status;
 using ge::DFlowSessionImpl;
-using ge::SessionId;
 
 class DFlowSessionManager {
  public:
@@ -45,19 +44,19 @@ class DFlowSessionManager {
   /// @param [in] options session config options
   /// @param [out] session_id session id
   /// @return Status result of function
-  SessionPtr CreateSession(const std::map<std::string, std::string> &options, SessionId &session_id);
+  SessionPtr CreateSession(const std::map<std::string, std::string> &options, uint64_t &session_id);
 
   /// @ingroup ge_session
   /// @brief destroy the session with specific session id
   /// @param [in] session_id session id
   /// @return Status result of function
-  Status DestroySession(SessionId session_id);
+  Status DestroySession(uint64_t session_id);
 
   /// @ingroup ge_session
   /// @brief get session with specific session id
   /// @param [in] session_id session id
   /// @return SessionPtr session
-  SessionPtr GetSession(SessionId session_id);
+  SessionPtr GetSession(uint64_t session_id);
 
  private:
   std::map<uint64_t, SessionPtr> session_manager_map_;

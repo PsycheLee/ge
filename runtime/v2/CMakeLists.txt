@@ -98,7 +98,7 @@ target_link_libraries(gert PRIVATE
         exe_graph
         lowering
         ascend_dump
-        ge_executor_shared 
+        ge_executor_shared
         davinci_executor
         hybrid_executor
         -Wl,--as-needed

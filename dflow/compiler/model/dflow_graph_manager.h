@@ -21,7 +21,6 @@
 #include "external/ge/ge_api_types.h"
 #include "external/ge/ge_data_flow_api.h"
 #include "framework/common/ge_types.h"
-#include "graph/manager/graph_manager.h"
 #include "graph/preprocess/graph_prepare.h"
 
 namespace ge {
@@ -36,11 +35,6 @@ class DflowGraphManager {
  public:
   DflowGraphManager() = default;
   ~DflowGraphManager();
-
-  /// @brief data flow graph manager init
-  /// @param [in] options user config params
-  /// @return Status result of function
-  Status Initialize(const std::map<std::string, std::string> &options, GraphManager *graph_manager);
 
   /// @brief data flow graph manager init
   /// @param [in] options user config params
@@ -70,12 +64,6 @@ class DflowGraphManager {
   /// @param [in] inputs inputs for graph
   /// @return Status result of function
   Status CompileGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs, bool is_compatibility_mode = false);
-
-  /// @brief compile specific graph
-  /// @param [in] graph_id graph id
-  /// @param [in] inputs inputs for graph
-  /// @return Status result of function
-  Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs);
 
   /// @brief get all options define for specific graph id
   /// @param [in] graph_id graph id

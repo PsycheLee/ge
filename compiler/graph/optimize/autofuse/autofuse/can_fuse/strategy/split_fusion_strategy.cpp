@@ -31,17 +31,6 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseForward));
       return false;
     }
-
-    // Split 不向后融合到 Concat
-    if (attr1->HasFuseType(loop::FuseType::kSplit) &&
-        attr2->HasFuseType(loop::FuseType::kConcat)) {
-        GELOGI(
-            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
-            "node1 is split, node2 is concat, split can not fuse concat backward]",
-            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-            ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseConcatBackward));
-              return false;
-    }
   }
   return true;
 }

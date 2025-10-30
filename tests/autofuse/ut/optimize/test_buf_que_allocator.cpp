@@ -133,7 +133,7 @@ TEST_F(BufQueAllocatorUT, test_reuse_id_vecacc) {
   EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs3_result = graph.FindNode(abs3.GetName().c_str());  // vecout
   EXPECT_EQ(abs3_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 4);
 }
 
 TEST_F(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
@@ -179,7 +179,7 @@ TEST_F(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
   EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs1_result = graph.FindNode(abs1.GetName().c_str());
   EXPECT_EQ(abs1_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, 1);  // vecout should not reuse vecin
+  EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, 2);  // vecout should not reuse vecin
 }
 
 TEST_F(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
@@ -375,7 +375,7 @@ TEST_F(BufQueAllocatorUT, test_vecout_reduce_not_reuse_other) {
   EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, 1);
   auto reduce_result = graph.FindNode(reduce0.GetName().c_str());  // vec out
   EXPECT_EQ(reduce_result->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(reduce_result->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(reduce_result->outputs[0].attr.mem.reuse_id, 4);
 }
 
 TEST_F(BufQueAllocatorUT, test_vecout_db_reuse) {
@@ -450,13 +450,13 @@ TEST_F(BufQueAllocatorUT, test_vecout_db_reuse) {
 
   auto labs1_result = graph.FindNode(abs1.GetName().c_str());
   EXPECT_EQ(labs1_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(labs1_result->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(labs1_result->outputs[0].attr.mem.reuse_id, 3);
   auto abs2_result = graph.FindNode(abs2.GetName().c_str());
   EXPECT_EQ(abs2_result->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, 4);
   auto abs3_result = graph.FindNode(abs3.GetName().c_str());
   EXPECT_NE(abs3_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 5);
 }
 
 TEST_F(BufQueAllocatorUT, test_shorten_load_lifetime) {
@@ -1270,10 +1270,10 @@ TEST_F(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {
   EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 0);
   auto load2_result = graph.FindNode(load2.GetName().c_str());
   EXPECT_EQ(load2_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
   auto load3_result = graph.FindNode(load3.GetName().c_str());
   EXPECT_EQ(load3_result->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 4);
 }
 
 TEST_F(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
@@ -1314,17 +1314,17 @@ TEST_F(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   load1.attr.api.unit = ComputeUnit::kUnitMTE2;
 
   ge::ascir_op::Broadcast broadcast1("broadcast1");
-  broadcast1.x = x1.y;
+  broadcast1.x = load1.y;
   broadcast1.attr.api.compute_type = ComputeType::kComputeLoad;
   broadcast1.attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast1.attr.sched.axis = {z0.id, z1.id};
   *broadcast1.y.axis = {z0.id, z1.id};
-  *broadcast1.y.repeats = {s0, s1};
+  *broadcast1.y.repeats = {One, s1};
   *broadcast1.y.strides = {ZERO, ONE};
   broadcast1.attr.api.unit = ComputeUnit::kUnitVector;
 
-  ge::ascir_op::Broadcast broadcast2("broadcast1");
-  broadcast2.x = x1.y;
+  ge::ascir_op::Broadcast broadcast2("broadcast2");
+  broadcast2.x = broadcast1.y;
   broadcast2.attr.api.compute_type = ComputeType::kComputeLoad;
   broadcast2.attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast2.attr.sched.axis = {z0.id, z1.id};
@@ -1395,7 +1395,7 @@ TEST_F(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   add2.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Store store("store");
-  store.x = add1.y;
+  store.x = add2.y;
   store.attr.api.compute_type = ComputeType::kComputeStore;
   store.attr.api.type = ge::ApiType::kAPITypeCompute;
   store.attr.sched.axis = {z0.id, z1.id};
@@ -1419,11 +1419,11 @@ TEST_F(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   EXPECT_EQ(load1_result->outputs[0].attr.que.id, 1);
   EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 1);
   auto load2_result = graph.FindNode(load2.GetName().c_str());
-  EXPECT_EQ(load2_result->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(load2_result->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 5);
   auto load3_result = graph.FindNode(load3.GetName().c_str());
-  EXPECT_EQ(load3_result->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 4);
+  EXPECT_EQ(load3_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 7);
 }
 
 TEST_F(BufQueAllocatorUT, test_brc_inline_id_mem_unique) {
@@ -1680,10 +1680,10 @@ TEST_F(BufQueAllocatorUT, test_inplace_resue_multi_input_output) {
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
   auto load1_result = graph.FindNode("load1");  // vec in
   EXPECT_EQ(load1_result->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 4);
   auto load2_result = graph.FindNode("load2");  // vec in
   EXPECT_EQ(load2_result->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 11);
 
   auto abs0_result = graph.FindNode("abs0");  // vec calc
   EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
@@ -1698,27 +1698,38 @@ TEST_F(BufQueAllocatorUT, test_inplace_resue_multi_input_output) {
   auto abs4_result = graph.FindNode("abs4");  // vec calc
   EXPECT_EQ(abs4_result->outputs[0].attr.buf.id, 3);
   EXPECT_EQ(abs4_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
-  auto abs5_result = graph.FindNode("abs5");  // vec calc
-  EXPECT_EQ(abs5_result->outputs[0].attr.buf.id, 4);
-  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs5_result = graph.FindNode("abs5");  // vec calc reuse que
+  EXPECT_EQ(abs5_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, 6);
 
   auto add0_result = graph.FindNode("add0");  // vec calc
-  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 5);
+  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 4);
   EXPECT_EQ(add0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto add1_result = graph.FindNode("add1");  // vec calc
-  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 6);
+  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 5);
   EXPECT_EQ(add1_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs3_result = graph.FindNode("abs3");  // vec calc
-  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 7);
+  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 6);
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs7_result = graph.FindNode("abs7");  // vec calc
-  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 8);
+  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 7);
   EXPECT_EQ(abs7_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto add2_result = graph.FindNode("add2");  // vec calc
-  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 9);
+  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 8);
   EXPECT_EQ(add2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 
   auto abs9_result = graph.FindNode("abs9");  // vecout
   EXPECT_EQ(abs9_result->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 13);
+}
+
+TEST_F(BufQueAllocatorUT, TestTensorInfoToStr) {
+  TensorInfo info;
+  info.group_id = 2;
+  info.life_start = 10;
+  info.life_end = 20;
+  info.mem_position = ge::Position::kPositionVecIn;
+  info.loop_axes = {1, 2};
+  std::string res = info.ToString();
+  ASSERT_FALSE(res.empty());
 }

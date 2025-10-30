@@ -20,11 +20,9 @@
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
-#include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/operator_factory_impl.h"
-#include "graph/manager/graph_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "proto/dflow.pb.h"
 #include "dflow/inc/data_flow/flow_graph/model_pp.h"
@@ -104,93 +102,6 @@ class MockNpuEngineImpl : public ProcessNodeEngineImpl {
   }
 };
 
-class MockExchangeService : public ExchangeService {
- public:
-  Status CreateQueue(const int32_t device_id, const string &name, const MemQueueAttr &mem_queue_attr,
-                     uint32_t &queue_id) override {
-    return 0;
-  }
-  Status DestroyQueue(const int32_t device_id, const uint32_t queue_id) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const void *const data, const size_t size,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const size_t size, const FillFunc &fill_func,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
-    return 0;
-  }
-  Status Dequeue(const int32_t device_id, const uint32_t queue_id, void *const data, const size_t size,
-                 ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
-                           const size_t size, ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
-  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-    return;
-  }
-};
-
-class MockModelDeployer : public ModelDeployer {
- public:
-  Status DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) override {
-    return SUCCESS;
-  }
-  Status Undeploy(uint32_t model_id) override {
-    return SUCCESS;
-  }
-
-  Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override {
-    node_mesh_index = {0, 0, device_id, 0};
-    return SUCCESS;
-  }
-  Status GetValidLogicDeviceId(std::string &device_id) override {
-    return SUCCESS;
-  }
-};
-
-class MockExecutionRuntime : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return SUCCESS;
-  }
-  Status Finalize() override {
-    return SUCCESS;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
-
- private:
-  MockModelDeployer model_deployer_;
-  MockExchangeService exchange_service_;
-};
-
 class RuntimeMock : public RuntimeStub {
  public:
   rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
@@ -199,41 +110,6 @@ class RuntimeMock : public RuntimeStub {
   }
 };
 
-class MockExecutor : public Executor {
- public:
-  Status LoadGraph(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
-                   const rtStream_t stream = nullptr) override {
-    return SUCCESS;
-  }
-  Status UnloadGraph(const FlowModelPtr &flow_model, const uint32_t graph_id) override {
-    return SUCCESS;
-  }
-  Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
-    return SUCCESS;
-  }
-  Status RunGraph(const GraphNodePtr &graph_node,
-                  const GraphId graph_id,
-                  const vector<GeTensor> &inputs,
-                  vector<GeTensor> &outputs) override {
-    return SUCCESS;
-  }
-  Status RunGraphWithStream(const GraphNodePtr &graph_node,
-                            const GraphId graph_id,
-                            const rtStream_t stream,
-                            const vector<GeTensor> &inputs,
-                            vector<GeTensor> &outputs) override {
-    return SUCCESS;
-  }
-  Status ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
-                               rtStream_t const stream, const std::vector<gert::Tensor> &inputs,
-                               std::vector<gert::Tensor> &outputs) override {
-    return SUCCESS;
-  }
-  Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
-                  const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
-    return SUCCESS;
-  }
-};
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
   return SUCCESS;
 }
@@ -309,10 +185,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
 
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
@@ -320,11 +192,9 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(graph, {}, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
 }
 
@@ -361,11 +231,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
   (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
@@ -373,11 +238,9 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(graph, {}, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
 }
 
@@ -423,10 +286,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
 
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
@@ -434,11 +293,9 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(graph, {}, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
   ASSERT_EQ(flow_model->GetSubmodels().size(), 1);
   EXPECT_EQ(flow_model->GetSubmodels().cbegin()->second->GetLogicDeviceId(), logic_device_id);
@@ -499,8 +356,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
 
   FlowModelBuilder flow_model_builder;
 
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
@@ -515,11 +370,9 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
                                                          flow_model_builder.process_node_engines_[PNE_ID_CPU], fn_cpu);
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
-  auto graph_node = std::make_shared<GraphNode>(2);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
 }
 
@@ -564,9 +417,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuild) {
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
 
   FlowModelBuilder flow_model_builder;
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
@@ -581,11 +431,9 @@ TEST_F(FlowModelBuilderTest, FlowModelBuild) {
                                                          flow_model_builder.process_node_engines_[PNE_ID_CPU], fn_cpu);
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
-  auto graph_node = std::make_shared<GraphNode>(2);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
 }
 
@@ -774,11 +622,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
 
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
@@ -787,11 +630,9 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(graph, {}, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
   remove(pp0_config_file.c_str());
   remove(pp1_config_file.c_str());
@@ -910,10 +751,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_FAILED) {
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
 
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
@@ -922,11 +759,9 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_FAILED) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
-  EXPECT_NE(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_NE(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model), SUCCESS);
   remove(pp0_config_file.c_str());
   remove(target_bin_path.c_str());
 }
@@ -1016,10 +851,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   const auto &graph = flow_graph.ToGeGraph();
   const auto &comput_graph = GraphUtilsEx::GetComputeGraph(graph);
   (void) AttrUtils::SetStr(comput_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  uint32_t graph_id = 1U;
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, comput_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
@@ -1029,11 +860,9 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(comput_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(comput_graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(comput_graph);
   FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model), SUCCESS);
   ge_context.SetGraphOption(old_graph_options);
   (void)system("rm -rf pp_config_file");
 }
@@ -1124,10 +953,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
 
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>());
   FlowModelBuilder flow_model_builder;
@@ -1136,16 +961,14 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
 
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   FlowModelPtr flow_model;
   auto mock = std::make_shared<MockMmpaOpen>();
   MmpaStub::GetInstance().SetImpl(mock);
   using ::testing::_;
   auto fd0 = open("./temp/CMakeLists.txt", O_WRONLY);
   EXPECT_CALL(*mock, Open2(_, _, _)).WillOnce(Return(fd0)).WillRepeatedly(Return(100));
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), FAILED);
+  EXPECT_EQ(flow_model_builder.BuildModel(graph, {}, {}, flow_model), FAILED);
   remove("./pp0_config.json");
 }
 
@@ -1216,12 +1039,10 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCache) {
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
   }
-  auto graph_node = std::make_shared<GraphNode>(0);
-  graph_node->SetComputeGraph(graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(graph);
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model1), SUCCESS);
   VarManager::Instance(0)->Destory();
 }
 
@@ -1252,12 +1073,10 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkSucc) {
     EXPECT_EQ(ret, SUCCESS);
   }
   EXPECT_EQ(AttrUtils::SetBool(graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true), true);
-  auto graph_node = std::make_shared<GraphNode>(0);
-  graph_node->SetComputeGraph(graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(graph);
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), SUCCESS);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model1), SUCCESS);
   VarManager::Instance(0)->Destory();
 }
 
@@ -1308,12 +1127,10 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkOutputFailed) {
     AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, "0_1");
   }
   EXPECT_EQ(AttrUtils::SetBool(graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true), true);
-  auto graph_node = std::make_shared<GraphNode>(0);
-  graph_node->SetComputeGraph(graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(graph);
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), FAILED);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model1), FAILED);
   VarManager::Instance(0)->Destory();
 }
 
@@ -1358,12 +1175,10 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNumFailed) {
     AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, "0_1");
   }
   EXPECT_EQ(AttrUtils::SetBool(graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true), true);
-  auto graph_node = std::make_shared<GraphNode>(0);
-  graph_node->SetComputeGraph(graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(graph);
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), FAILED);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model1), FAILED);
   VarManager::Instance(0)->Destory();
 }
 
@@ -1407,12 +1222,10 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNameFailed) {
     AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, "0_1");
   }
   EXPECT_EQ(AttrUtils::SetBool(graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true), true);
-  auto graph_node = std::make_shared<GraphNode>(0);
-  graph_node->SetComputeGraph(graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
+  auto ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(graph);
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), FAILED);
+  EXPECT_EQ(flow_model_builder.BuildModel(ge_graph, {}, {}, flow_model1), FAILED);
   VarManager::Instance(0)->Destory();
 }
 

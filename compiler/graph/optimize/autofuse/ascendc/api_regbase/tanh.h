@@ -12,19 +12,12 @@
 
 #include "kernel_operator.h"
 
-static constexpr AscendC::TanhAlgo algo = AscendC::TanhAlgo::SUBSECTION_POLYNOMIAL_APPROXIMATION;
-static constexpr AscendC::TanhConfig config = {algo};
+static constexpr AscendC::TanhAlgo algo = AscendC::TanhAlgo::SUBSECTION_COMPENSATION;
+static constexpr AscendC::TanhConfig tanhconfig = {algo};
 
 template <typename T>
 inline __aicore__ void TanhExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
                                  AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t calCount) {
-  Tanh<T, false, config>(dst, src1, tmp_buf, calCount);
+  Tanh<T, false, tanhconfig>(dst, src1, tmp_buf, calCount);
 }
-
-template <typename T>
-inline __aicore__ void TanhExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
-                                 AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Tanh<T, false, config>(dst, src1, tmp_buf);
-}
-
 #endif  // __ASCENDC_API_REGBASE_TANH_H__

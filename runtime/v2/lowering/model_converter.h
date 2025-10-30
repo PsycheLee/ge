@@ -79,13 +79,21 @@ class ModelDescHolder {
 
 class VISIBILITY_EXPORT ModelConverter {
  public:
-  ge::ExecuteGraphPtr ConvertGeModelToExecuteGraph(const ge::GeRootModelPtr &root_model, const LoweringOption &option,
-                                                   StreamAllocator *const stream_allocator,
-                                                   EventAllocator *const event_allocator,
-                                                   NotifyAllocator *const notify_allocator);
+  struct Args {
+    Args() = default;
+    Args(const LoweringOption &option, StreamAllocator *const stream_allocator, EventAllocator *const event_allocator,
+         NotifyAllocator *const notify_allocator, const std::vector<ge::FileConstantMem> *const file_constant_mems)
+        : option(option), stream_allocator(stream_allocator), event_allocator(event_allocator),
+          notify_allocator(notify_allocator), file_constant_mems(file_constant_mems){}
+    LoweringOption option{};
+    StreamAllocator *const stream_allocator = nullptr;
+    EventAllocator *const event_allocator = nullptr;
+    NotifyAllocator *const notify_allocator = nullptr;
+    const std::vector<ge::FileConstantMem> *const file_constant_mems = nullptr;
+  };
+  ge::ExecuteGraphPtr ConvertGeModelToExecuteGraph(const ge::GeRootModelPtr &root_model, const Args &args);
   ge::ExecuteGraphPtr ConvertGeModelToExecuteGraph(const ge::GeRootModelPtr &root_model) {
-    LoweringOption option;
-    return ConvertGeModelToExecuteGraph(root_model, option, nullptr, nullptr, nullptr);
+    return ConvertGeModelToExecuteGraph(root_model, {});
   }
   ModelDescHolder &GetModelDescHolder() {
     return model_desc_holder_;

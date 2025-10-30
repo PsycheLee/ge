@@ -132,7 +132,10 @@ Status ExecutionPointUtil::SaveExecutionPoint(const std::string root_dir, const 
 
   // save slice_graph.pb
   ComputeGraphPtr slice_graph_ptr = (*exec_point_ptr).GetSlicedGraph();
-  GE_ASSERT_NOTNULL(slice_graph_ptr, "The slice graph is nullptr.");
+  if (slice_graph_ptr == nullptr) {
+    GELOGI("The slice graph is nullptr, skip save cache.");
+    return SUCCESS;
+  }
   const std::string slice_graph_file = slice_graph_dir + kSliceGraphPbFileName;
   const Graph slice_graph = GraphUtilsEx::CreateGraphFromComputeGraph(slice_graph_ptr);
   if (!ModelCache::CheckFileExist(slice_graph_file)) {
@@ -160,7 +163,10 @@ Status ExecutionPointUtil::SaveExecutionPoint(const std::string root_dir, const 
   }
 
   std::string user_graph_root_dir = root_dir + kSlicingHierarchySubDirName + "/" + user_graph_key + "/";
-  GE_CHK_BOOL_RET_STATUS(updated_eps_.count(exec_point_ptr.get()) > 0, SUCCESS, "Slice graph with id %ld does not change, skip it.", exec_point_ptr->GetId());
+  if (updated_eps_.count(exec_point_ptr.get()) <= 0) {
+    GELOGI("Slice graph with id %ld does not change, skip it.", exec_point_ptr->GetId());
+    return SUCCESS;
+  }
   // the ep has newly generated geps
   auto &geps = exec_point_ptr->models_.GetCache();
   GE_CHK_BOOL_RET_STATUS(!geps.empty(), FAILED, "EP with slice_id %ld has newly generated GEPs, but the guard cache is empty.", exec_point_ptr->GetId());

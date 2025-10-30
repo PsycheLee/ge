@@ -394,6 +394,14 @@ void RunAndCheckTrainGraphWithUserDefinedStorageFormat(Session &session) {
   };
 }
 
+void ResetCastNodeInputAndOutputDescDataType(ComputeGraphPtr sub_graph, const std::string &name) {
+  auto cast = sub_graph->FindNode(name);
+  cast->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  cast->GetOpDesc()->MutableInputDesc(0)->SetOriginDataType(DT_FLOAT16);
+  cast->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT32);
+  cast->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_INT32);
+}
+
 /*
        refdata               +--------------------+
          |                   |         data       |
@@ -442,6 +450,12 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithSubgraph(bool main_graph_dynamic
     return ToComputeGraph(g);
   }();
   sub_graph->SetName("sub");
+  ResetCastNodeInputAndOutputDescDataType(sub_graph, "cast1");
+  ResetCastNodeInputAndOutputDescDataType(sub_graph, "cast2");
+  ResetCastNodeInputAndOutputDescDataType(sub_graph, "cast3");
+  ResetCastNodeInputAndOutputDescDataType(sub_graph, "cast4");
+  ResetCastNodeInputAndOutputDescDataType(sub_graph, "cast5");
+
   auto data_node = sub_graph->FindFirstNodeMatchType("Data");
   ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
   ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);

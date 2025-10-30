@@ -105,4 +105,9 @@ ge::Status UnAlignmentStrategy::BackPropagateAlignment(const ge::AscNodePtr &nod
   return ge::SUCCESS;
 }
 
+ge::Status UnAlignmentStrategy::ConcatAlignmentInferFunc(const ge::AscNodePtr &node) {
+  const auto &output_attr = node->outputs[0].attr;
+  tensor_to_align_type_[&output_attr] = {AlignmentType::kFixedNotAligned};
+  return ge::SUCCESS;
+}
 }  // namespace optimize

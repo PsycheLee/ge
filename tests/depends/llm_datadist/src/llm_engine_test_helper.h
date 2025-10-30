@@ -12,7 +12,6 @@
 
 #include <vector>
 #include <cstdlib>
-#include <gtest/gtest.h>
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
@@ -21,9 +20,7 @@
 #include "common/llm_utils.h"
 #include "common/mem_utils.h"
 #include "slog/toolchain/slog.h"
-#include "macro_utils/dt_public_scope.h"
-#include "tests/ut/ge/graph/passes/graph_builder_utils.h"
-#include "macro_utils/dt_public_unscope.h"
+#include <nlohmann/json.hpp>
 #include "common/llm_log.h"
 #include "common/llm_checker.h"
 #include "llm_test_helper.h"
@@ -35,11 +32,6 @@ class LlmEngineOptionBuilder {
 
   LlmEngineOptionBuilder &Role(llm::RoleType role_type);
   LlmEngineOptionBuilder &NumStages(int32_t num_stages);
-  LlmEngineOptionBuilder &InputShapes(const std::vector<std::vector<int64_t>> &input_shapes);
-  LlmEngineOptionBuilder &InputDataTypes(const std::vector<DataType> &input_dtypes);
-
-  const vector<std::vector<int64_t>> &GetInputShapes() const;
-  const vector<DataType> &GetInputDtypes() const;
 
  private:
   void SetDeployInfoOptions();
@@ -47,11 +39,7 @@ class LlmEngineOptionBuilder {
 
   int32_t num_stages_ = 1;
   std::string role_;
-  std::atomic_uint64_t req_id_{0UL};
   std::map<ge::AscendString, ge::AscendString> llm_options_;
-  std::vector<std::vector<int64_t>> input_shapes_ = {{2, 8192}, {2, 8192}, {2, 8192}, {2, 8192}};
-  std::vector<DataType> input_dtypes_ = {DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT};
-  std::vector<int64_t> default_batch_dim_indices_ = {0, 0, 0, 0};
 };
 
 class DefaultGeApiStub : public llm::GeApi {
@@ -77,7 +65,7 @@ class DefaultGeApiStub : public llm::GeApi {
 
   ge::Status LoadGraph(const uint32_t graph_id, const std::map<ge::AscendString, ge::AscendString> &options,
                        const std::string &om_file_path);
-  unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override;
+  std::unique_ptr<GeApi> NewSession(const std::map<ge::AscendString, ge::AscendString> &options) override;
 
   size_t NumSessions() const override;
 

@@ -40,7 +40,6 @@ namespace {
 const int64_t kDynamicInputDim = -1;
 const int64_t kDynamicImageSizeNum = 2;
 const constexpr size_t kLeastStrElementNum = 2UL;
-const size_t kMaxDynamicDimNum = 100;
 const int32_t kBase = 10;
 // datatype/formats from user to GE, Unified to util interface file later
 const std::map<std::string, ge::DataType> kOutputTypeSupportDatatype = {
@@ -386,14 +385,6 @@ bool CheckAndParseDynamicDims(int32_t dynamic_dim_num, std::string &dynamic_dims
   }
   // Different parameter sets are split by ';'
   std::vector<std::string> split_set = StringUtils::Split(dynamic_dims, ';');
-  if (split_set.size() > kMaxDynamicDimNum) {
-    REPORT_PREDEFINED_ERR_MSG(
-        "E10036", std::vector<const char *>({"shapesize", "maxshapesize"}),
-        std::vector<const char *>({std::to_string(split_set.size()).c_str(), std::to_string(kMaxDynamicDimNum).c_str()}));
-    GELOGE(ge::PARAM_INVALID,
-        "[CheckAndParse][DynamicDims]dynamic_dims's num of parameter set can not exceed %zu.", kMaxDynamicDimNum);
-    return false;
-  }
   for (auto split_dim : split_set) {
     std::vector<std::string> one_set = StringUtils::Split(split_dim, ',');
     if (one_set.size() != static_cast<size_t>(dynamic_dim_num)) {
@@ -1689,5 +1680,10 @@ Status CheckOptimizationOptionValid(const std::map<std::string, std::string> &op
     GE_ASSERT_GRAPH_SUCCESS(OptimizationOption::IsOptionValueValid(ge_opt.first, ge_opt.second, iter->second.checker));
   }
   return SUCCESS;
+}
+bool EnableSliceSchedule() {
+  static const bool kSliceSheduleEnable = ((ge::GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") &&
+      (ge::GetAutofuseFlagValue(kSliceScheduleOption) == "true"));
+  return kSliceSheduleEnable;
 }
 }  // namespace ge

@@ -377,35 +377,63 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   return ge::SUCCESS;
 }
 
+inline void FilterStridesAndRepeats(const std::vector<Expr>& strides,
+                                    const std::vector<Expr>& repeats,
+                                    std::vector<Expr>& filtered_strides,  // 输出：过滤后的strides
+                                    std::vector<Expr>& filtered_repeats   // 输出：过滤后的repeats
+) {
+  size_t loop_max = 0;
+  if (!strides.empty() && !repeats.empty()) {
+    loop_max = std::min(strides.size() - 1, repeats.size() - 1);
+  }
+  // 过滤出非尾轴的非广播维度
+  for (size_t i = 0UL; i < loop_max; ++i) {
+    if (!(ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
+        ge::SymbolicUtils::StaticCheckEq(repeats[i], ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
+      filtered_strides.emplace_back(strides[i]);
+      filtered_repeats.emplace_back(repeats[i]);
+    }
+  }
+  // 保存尾轴
+  if (!repeats.empty() && repeats.size() == strides.size()) {
+    filtered_strides.emplace_back(strides.back());
+    filtered_repeats.emplace_back(repeats.back());
+  }
+  GELOGD("Repeats, strides filter broadcast axis: filtered_strides=[%s], filtered_repeats=[%s]",
+         GetVecString(filtered_strides).c_str(), GetVecString(filtered_repeats).c_str());
+}
+
 Expr CalculateStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, const NodeDetail &node_info,
                      const int32_t supported_max_dma_len, bool need_swap) {
   GELOGD("%s(%s): strides=[%s], repeats=[%s], need_swap=%d", node_info.name.c_str(), node_info.optype.c_str(),
          GetVecString(strides).c_str(), GetVecString(repeats).c_str(), need_swap);
-  auto dim_size = static_cast<int32_t>(repeats.size());
-  int32_t supported_max_dma_idx = dim_size - supported_max_dma_len - 1;
-  if ((dim_size <= supported_max_dma_len) && need_swap) {
-    GELOGW("%s, can't swap stride. dim_size=%d, supported_max_dma_len=%d", node_info.ToString().c_str(), dim_size,
+  std::vector<Expr> filtered_strides;
+  std::vector<Expr> filtered_repeats;
+  FilterStridesAndRepeats(strides, repeats, filtered_strides, filtered_repeats);
+  auto filtered_dim_size = static_cast<int32_t>(filtered_repeats.size());
+  int32_t supported_max_dma_idx = filtered_dim_size - supported_max_dma_len - 1;
+  if ((filtered_dim_size <= supported_max_dma_len) && need_swap) {
+    GELOGW("%s, can't swap stride. filtered_dim_size=%d, supported_max_dma_len=%d", node_info.ToString().c_str(), filtered_dim_size,
            supported_max_dma_len);
     return CreateExpr(0);
   }
-  if (dim_size == 1 || strides.empty()) {
-    GELOGW("%s, total len is %d, node_info=%s.", node_info.ToString().c_str(), dim_size, node_info.ToString().c_str());
+  if (filtered_dim_size == 1 || filtered_strides.empty()) {
+    GELOGW("%s, total len is %d, node_info=%s.", node_info.ToString().c_str(), filtered_dim_size, node_info.ToString().c_str());
     return CreateExpr(0);
   }
   // 比如，repeat = [10, 20, 30]， stride = [20 * 30, 30, 1]，supported_max_dma_len=2
   // 若交换，repeat = [20, 10, 30]，对应stride需要交换为[30, 20 * 30, 1]
-  int32_t block_count_idx = need_swap ? (dim_size - supported_max_dma_len - 1) : (dim_size - supported_max_dma_len);
-  if ((block_count_idx >= static_cast<int32_t>(strides.size())) || (block_count_idx < 0)) {
-    GELOGW("%s, block_count_idx is %d over size(%zu).", node_info.ToString().c_str(), block_count_idx, strides.size());
+  int32_t block_count_idx = need_swap ? (filtered_dim_size - supported_max_dma_len - 1) : (filtered_dim_size - supported_max_dma_len);
+  if ((block_count_idx >= static_cast<int32_t>(filtered_strides.size())) || (block_count_idx < 0)) {
+    GELOGW("%s, block_count_idx is %d over size(%zu).", node_info.ToString().c_str(), block_count_idx, filtered_strides.size());
     return CreateExpr(0);
   }
-  if (ge::SymbolicUtils::StaticCheckEq(strides[block_count_idx], ge::sym::kSymbolZero) == ge::TriBool::kTrue ||
-      ge::SymbolicUtils::StaticCheckEq(strides[block_count_idx], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
-    GELOGW("%s, strides[%d] is 0 or 1", node_info.ToString().c_str(), block_count_idx, dim_size);
+  if (ge::SymbolicUtils::StaticCheckEq(filtered_strides[block_count_idx], ge::sym::kSymbolZero) == ge::TriBool::kTrue ||
+      ge::SymbolicUtils::StaticCheckEq(filtered_strides[block_count_idx], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
+    GELOGW("%s, filtered_strides[%d] is 0 or 1", node_info.ToString().c_str(), block_count_idx, filtered_dim_size);
     return CreateExpr(0);
   }
-
-  auto expr = ge::sym::Sub(strides[block_count_idx], repeats[dim_size - 1]);
+  auto expr = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
   GELOGD("%s, block_count_idx=%d, stride=[%s]", node_info.ToString().c_str(), block_count_idx, Str(expr).c_str());
   return expr;
 }

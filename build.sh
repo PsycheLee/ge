@@ -14,6 +14,7 @@ BASEPATH=$(cd "$(dirname $0)"; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
 BUILD_RELATIVE_PATH="build"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
+PYTHON_PATH=python3
 
 # print usage message
 usage() {
@@ -37,6 +38,8 @@ usage() {
   echo "                      Set ascend third_party package install path, default ./output/third_party"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
+  echo "    --python_path=<PATH>"
+  echo "                      Set python path, for example:/usr/local/bin/python3.9, default python3"
   echo ""
 }
 
@@ -72,7 +75,7 @@ checkopts() {
   fi
 
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,output_path:,build_type: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || {
     usage
     exit 1
   }
@@ -122,6 +125,10 @@ checkopts() {
         CMAKE_BUILD_TYPE="$2"
         shift 2
         ;;
+      --python_path)
+        PYTHON_PATH="$2"
+        shift 2
+        ;;
       --)
         shift
         break
@@ -133,6 +140,16 @@ checkopts() {
         ;;
     esac
   done
+  set +e
+  python_full_path=$(which ${PYTHON_PATH})
+  set -e
+  if [ -z "${python_full_path}" ]; then
+    echo "Error: python_path=${PYTHON_PATH} is not exist"
+    exit 1
+  else
+    PYTHON_PATH=${python_full_path}
+    echo "use python: ${PYTHON_PATH}"
+  fi
 }
 
 mk_dir() {
@@ -155,6 +172,7 @@ build_air() {
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
         -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
         -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+        -D HI_PYTHON=${PYTHON_PATH} \
         ..
 
   make ${VERBOSE} select_targets -j${THREAD_NUM} && make install

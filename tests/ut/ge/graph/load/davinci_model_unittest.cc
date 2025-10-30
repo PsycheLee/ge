@@ -816,6 +816,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
   {
     const auto &node = graph->FindNode("add_n");
     const auto &op_desc = node->GetOpDesc();
+    (void)AttrUtils::SetBool(op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, true);
 
     int32_t run_mode = static_cast<uint32_t>(domi::ImplyType::TVM);
     EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, run_mode));
@@ -974,6 +975,76 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_EQ(model.stream_to_task_index_list_[1].size(), 7); // 单条流，hccl所在流上有7个task
     model.main_follow_stream_mapping_[1].push_back(ge::ValueToPtr((2))); // hccl从流
     EXPECT_EQ(model.RecoverModel(), SUCCESS); // 单条流，hccl所在流上有7个task
+    runtime_stub.Clear();
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  }
+
+  {
+    gert::GertRuntimeStub runtime_stub;
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+
+    DavinciModel model(0, nullptr);
+    domi::GetContext().is_online_model = true;
+    model.Assign(ge_model);
+    model.SetAiCpuCustFlag(true);
+    EXPECT_EQ(model.Init(), SUCCESS);
+
+    class TaskIdChanger : public TaskInfo {
+    public:
+      TaskIdChanger(TaskInfoPtr original_task) : original_task_(original_task) {
+        is_support_redistribute_ = true;
+        original_task_id_ = original_task->GetTaskID();
+        new_task_id_ = original_task_id_ + 1000;
+      }
+
+      uint32_t GetTaskID() const override {
+        if (!distributed_) {
+          return original_task_id_;
+        } else {
+          return new_task_id_;
+        }
+      }
+
+      Status Distribute() override {
+        auto status = original_task_->Distribute();
+        if (status == SUCCESS) {
+          distributed_ = true;
+          GELOGI("Task distributed, task_id will change from %u to %u", original_task_id_, new_task_id_);
+        }
+        return status;
+      }
+
+      Status Init(const domi::TaskDef &task_def, DavinciModel *davinci_model,
+                  const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
+                  const IowAddrs &iow_addrs) override {
+        return original_task_->Init(task_def, davinci_model, args, persistent_workspace, iow_addrs);
+      }
+
+      uint32_t GetStreamId() const override { return original_task_->GetStreamId(); }
+      bool IsSupportReDistribute() override { return true; }
+
+    private:
+      TaskInfoPtr original_task_;
+      uint32_t original_task_id_;
+      uint32_t new_task_id_;
+      mutable bool distributed_ = false;
+    };
+
+    for (size_t i = 0; i < model.task_list_.size() && i < 3; ++i) {
+      auto original_task = model.task_list_[i];
+      if (original_task) {
+        auto wrapper = std::make_shared<TaskIdChanger>(original_task);
+        model.task_list_[i] = wrapper;
+        GELOGI("Wrapped task %zu: will change task_id from %u to %u",
+              i, wrapper->GetTaskID(), wrapper->GetTaskID() + 1000);
+      }
+    }
+
+    EXPECT_EQ(model.stream_to_task_index_list_.size(), 1);
+    model.main_follow_stream_mapping_[1].push_back(ge::ValueToPtr((2)));
+
+    EXPECT_EQ(model.RecoverModel(), SUCCESS);
+
     runtime_stub.Clear();
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   }
@@ -1542,6 +1613,78 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Op_OK) {
   EXPECT_EQ(status, SUCCESS);
   ASSERT_NE(model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(0)),
             model.runtime_param_.fileconstant_addr_mapping.end());
+  free(reinterpret_cast<void*>(model.weights_mem_base_));
+}
+
+TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_UserDeviceMem) {
+  DavinciModel model(0, g_local_call_back);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.session_id_ = 2;
+  model.runtime_param_.mem_size = 51200;
+  model.weights_mem_base_ = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
+  model.file_constant_weight_dir_ = "./weight/";
+  const size_t mem_size = 64U;
+  uint8_t user_mem[mem_size];
+  FileConstantMem file_conststant_mem{"weight_2132345.bin", user_mem, mem_size};
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  OpDescPtr op_desc = CreateOpDesc("FileConstant", FILECONSTANT);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, "/home/weight_2132345.bin");
+  std::vector<int64_t> shape = {2,2,2,2};
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "shape", shape));
+  GeTensorDesc tensor_desc(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc, 128);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->SetOutputOffset({0});
+  graph->AddNode(op_desc);
+
+  auto status = model.PreProcessFileConstants(graph);
+  EXPECT_EQ(status, SUCCESS);
+  model.FreeFileConstantMem();
+
+  model.SetFileConstantUserDeviceMem({file_conststant_mem});
+  status = model.PreProcessFileConstants(graph);
+  EXPECT_EQ(status, SUCCESS);
+  auto iter = model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(0));
+  ASSERT_NE(iter, model.runtime_param_.fileconstant_addr_mapping.end());
+
+  EXPECT_EQ(iter->second, reinterpret_cast<uintptr_t>(user_mem));
+  free(reinterpret_cast<void*>(model.weights_mem_base_));
+}
+
+TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Failed_UserDeviceMemSizeInvalid) {
+  DavinciModel model(0, g_local_call_back);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.session_id_ = 2;
+  model.runtime_param_.mem_size = 51200;
+  model.weights_mem_base_ = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
+  model.file_constant_weight_dir_ = "./weight/";
+  const size_t mem_size = 64U;
+  uint8_t user_mem[mem_size];
+  FileConstantMem file_conststant_mem{"weight_2132345.bin", user_mem, mem_size - 1U};
+  model.SetFileConstantUserDeviceMem({file_conststant_mem});
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  OpDescPtr op_desc = CreateOpDesc("FileConstant", FILECONSTANT);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, "/home/weight_2132345.bin");
+  std::vector<int64_t> shape = {2,2,2,2};
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "shape", shape));
+  GeTensorDesc tensor_desc(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc, 128);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->SetOutputOffset({0});
+  graph->AddNode(op_desc);
+
+  auto status = model.PreProcessFileConstants(graph);
+  EXPECT_NE(status, SUCCESS);
   free(reinterpret_cast<void*>(model.weights_mem_base_));
 }
 

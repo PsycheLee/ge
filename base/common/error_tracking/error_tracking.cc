@@ -64,6 +64,33 @@ void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t 
     AddTaskOpdescInfo(op, key, graph_task_to_opdesc_[model], kMaxGraphOpDescInfoNum);
 }
 
+void ErrorTracking::UpdateTaskId(const uint32_t old_task_id, const uint32_t new_task_id, const uint32_t stream_id, const uint32_t model) {
+    TaskKey old_key(old_task_id, stream_id);
+    TaskKey new_key(new_task_id, stream_id);
+
+    const std::lock_guard<std::mutex> lk(mutex_);
+
+    auto model_it = graph_task_to_opdesc_.find(model);
+    if (model_it == graph_task_to_opdesc_.end()) {
+        GELOGW("[Update][TaskId] failed, model %u not found", model);
+        return;
+    }
+
+    auto &task_map = model_it->second;
+    auto it = task_map.find(old_key);
+    if (it != task_map.end()) {
+        GELOGD("Update task id, old: %u -> new: %u, stream_id: %u, model: %u, opname: %s",
+               old_task_id, new_task_id, stream_id, model,
+               (it->second != nullptr) ? it->second->GetName().c_str() : "null");
+
+        OpDescPtr op_desc = it->second;
+        task_map.erase(it);
+        task_map[new_key] = op_desc;
+    } else {
+        GELOGW("Failed to update task id, old task id %u not found in model %u", old_task_id, model);
+    }
+}
+
 void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, const uint32_t model) {
     const std::lock_guard<std::mutex> lk(mutex_);
     AddTaskOpdescInfo(op, key, graph_task_to_opdesc_[model], kMaxGraphOpDescInfoNum);

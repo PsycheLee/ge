@@ -42,9 +42,7 @@ class GraphLoader {
 
   static Status LoadModelFromData(const ModelData &model_data, const ModelParam &model_param, uint32_t &model_id);
 
-  static Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data,
-                               const std::vector<uint32_t> &input_queue_ids,
-                               const std::vector<uint32_t> &output_queue_ids);
+  static Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const ModelQueueArg &arg);
 
   static Status LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
                                         const ModelQueueParam &model_queue_param);

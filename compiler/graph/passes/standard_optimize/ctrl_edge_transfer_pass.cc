@@ -77,5 +77,5 @@ Status CtrlEdgeTransferPass::Run(ge::ComputeGraphPtr graph) {
   return SUCCESS;
 }
 
-REG_PASS_OPTION("CtrlEdgeTransferPass").LEVELS(OoLevel::kO0);
+REG_PASS_OPTION("CtrlEdgeTransferPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

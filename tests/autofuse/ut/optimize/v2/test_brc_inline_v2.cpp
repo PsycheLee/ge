@@ -38,6 +38,7 @@ class BrcInlineV2 : public testing::Test {
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<RuntimeStubV2>();
     RuntimeStub::SetInstance(stub_v2);
+    GTEST_SKIP(); // 临时关闭 V2 的 brc inline 模板，启动模板后需要同步打开此用例
   }
   void TearDown() override {
     // setenv("DUMP_GE_GRAPH", "0", 1);

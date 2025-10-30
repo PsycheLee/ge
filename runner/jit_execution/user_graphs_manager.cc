@@ -11,9 +11,14 @@
 #include "common/checker.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "common/memory/tensor_trans_utils.h"
+#include "ir_build/option_utils.h"
 
 namespace ge {
+
 Status UserGraphsManager::AddGraph(uint32_t user_graph_id, const Graph &graph, const std::map<std::string, std::string> &options) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.AddGraph(user_graph_id, graph, options);
+  }
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   SetLocalOmgContext(domi::GetContext());
@@ -32,6 +37,9 @@ Status UserGraphsManager::AddGraph(uint32_t user_graph_id, const Graph &graph, c
 }
 
 Status UserGraphsManager::BuildGraph(uint32_t user_graph_id, const std::vector<ge::Tensor> &inputs) const {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.BuildGraph(user_graph_id, inputs);
+  }
   (void)user_graph_id;
   (void)inputs;
   return SUCCESS;
@@ -39,6 +47,9 @@ Status UserGraphsManager::BuildGraph(uint32_t user_graph_id, const std::vector<g
 
 Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs,
                                         const RunAsyncCallback &callback) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.RunGraphAsync(user_graph_id, inputs, callback);
+  }
   UserGraphControl *user_graph_control = nullptr;
   {
     std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
@@ -62,6 +73,9 @@ UserGraphControl* UserGraphsManager::GetUserGraphControl(uint32_t user_graph_id)
 }
 
 Status UserGraphsManager::CompileGraph(uint32_t user_graph_id) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.CompileGraph(user_graph_id);
+  }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
   GE_ASSERT_SUCCESS(user_graph_control->CompileGraph());
@@ -69,6 +83,9 @@ Status UserGraphsManager::CompileGraph(uint32_t user_graph_id) {
 }
 
 Status UserGraphsManager::GetCompiledGraphSummary(uint32_t user_graph_id, CompiledGraphSummaryPtr &summary) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.GetCompiledGraphSummary(user_graph_id, summary);
+  }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
   summary = user_graph_control->GetCompiledGraphSummary();
@@ -77,6 +94,9 @@ Status UserGraphsManager::GetCompiledGraphSummary(uint32_t user_graph_id, Compil
 
 Status UserGraphsManager::LoadGraph(const uint32_t user_graph_id, const std::map<AscendString, AscendString> &options,
                                     void *stream) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.LoadGraph(user_graph_id, options, stream);
+  }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
   GE_ASSERT_SUCCESS(user_graph_control->LoadGraph(options, stream));
@@ -86,6 +106,9 @@ Status UserGraphsManager::LoadGraph(const uint32_t user_graph_id, const std::map
 Status UserGraphsManager::ExecuteGraphWithStreamAsync(uint32_t user_graph_id, void *stream, 
                                                       const std::vector<gert::Tensor> &inputs,
                                                       std::vector<gert::Tensor> &outputs) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.ExecuteGraphWithStreamAsync(user_graph_id, stream, inputs, outputs);
+  }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
   std::vector<Tensor> jit_input;
@@ -105,6 +128,9 @@ Status UserGraphsManager::Finalize() {
 }
 
 Status UserGraphsManager::RemoveGraph(uint32_t user_graph_id) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.RemoveGraph(user_graph_id);
+  }
   std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
   auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
   if (iter == ids_to_user_graph_ctrl_.end()) {
@@ -118,6 +144,9 @@ Status UserGraphsManager::RemoveGraph(uint32_t user_graph_id) {
 }
 
 bool UserGraphsManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
+  if (!EnableSliceSchedule()) {
+    return inner_session_.IsGraphNeedRebuild(user_graph_id);
+  }
   std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
   auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
   if (iter == ids_to_user_graph_ctrl_.end()) {

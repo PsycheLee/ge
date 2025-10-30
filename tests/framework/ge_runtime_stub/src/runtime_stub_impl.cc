@@ -345,6 +345,18 @@ rtError_t RuntimeStubImpl::rtsStreamGetId(void *stm, int32_t *streamId)
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStubImpl::rtsSetStreamResLimit(rtStream_t stm, const rtDevResLimitType_t type, const uint32_t value) {
+  (void) stm;
+  (void) type;
+  (void) value;
+  return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStubImpl::rtsUseStreamResInCurrentThread(const rtStream_t stm) {
+  (void) stm;
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStubImpl::rtsGetThreadLastTaskId(uint32_t *taskId)
 {
   const std::lock_guard<std::mutex> lk(mtx_);

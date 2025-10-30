@@ -941,7 +941,7 @@ TEST_F(UtestModelManagerModelManager, TestLoadModelWithQueueFromDataFailed) {
   std::unique_ptr<uint8_t[]> auto_delete(reinterpret_cast<uint8_t *>(data.model_data));
 
   // failed: input & output queue are all empty
-  ASSERT_EQ(model_manager.LoadModelWithQ(model_id, data, {}, {}), ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID);
+  ASSERT_EQ(model_manager.LoadModelWithQ(model_id, data, {}), ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID);
   ASSERT_EQ(model_manager.model_map_.count(model_id), 0);
 }
 
@@ -957,7 +957,7 @@ TEST_F(UtestModelManagerModelManager, TestLoadModelWithInputOutputFailed) {
   input_queue_ids[0] = 0;
   std::vector<uint32_t> output_queue_ids(1);
   input_queue_ids[0] = 0;
-  ASSERT_EQ(model_manager.LoadModelWithQ(model_id, data, input_queue_ids, output_queue_ids),
+  ASSERT_EQ(model_manager.LoadModelWithQ(model_id, data, {input_queue_ids, output_queue_ids, {}}),
     INTERNAL_ERROR);
 }
 

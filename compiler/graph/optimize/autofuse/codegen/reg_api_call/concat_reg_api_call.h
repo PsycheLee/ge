@@ -39,6 +39,7 @@ class ConcatRegApiCall : public ConcatApiCall {
   static bool NeedB8ToB16(const ConcatTiling &tiling);
 
  private:
+  static std::string GetTilingDataType(const ConcatTiling &tiling);
   ascir::NodeView node_ = nullptr;
 };
 }  // namespace codegen

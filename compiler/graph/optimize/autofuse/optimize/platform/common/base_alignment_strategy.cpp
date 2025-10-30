@@ -12,6 +12,55 @@
 #include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
+
+/**
+ * 功能：判断尾轴是否做了transpose
+ * 判断逻辑：tensor的最后一根有效轴和向量化的最后一根有效轴是否不同
+ */
+bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
+  auto attr = node_load->outputs[0].attr;
+  GE_ASSERT_TRUE(attr.vectorized_axis.size() > 0, "Node %s with unexpeced vectorized axis.", node_load->GetNamePtr());
+
+  auto last_valid_axis_index = attr.axis.size();
+  for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
+    size_t reverse_pos = std::distance(attr.vectorized_axis.rbegin(), id);
+    const size_t index = attr.vectorized_axis.size() - reverse_pos - 1;
+    if (ge::SymbolicUtils::StaticCheckEq(attr.vectorized_strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+      continue;
+    }
+    auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
+    GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
+    last_valid_axis_index = std::distance(attr.axis.begin(), iter);
+    break;
+  }
+
+  if (last_valid_axis_index >= attr.axis.size()) {
+    GELOGD("Node %s with unexpeced vectorized strides.", node_load->GetNamePtr());
+    return false;
+  }
+
+  for (auto id = attr.axis.begin() + last_valid_axis_index + 1; id != attr.axis.end(); ++id) {
+    size_t index = std::distance(attr.axis.begin(), id);
+    if (ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 功能：将尾轴transpose的load节点替换为nddma节点；
+ * 与naddma_template的区别：这里仅处理load，而nddma模板则处理load + brc或load + cast
+ */
+Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load) {
+  GE_CHECK_NOTNULL(node_load);
+  GE_CHECK_NOTNULL(node_load->GetOpDesc());
+
+  node_load->GetOpDesc()->SetType("Nddma");
+  node_load->attr.type = "Nddma";
+  return ge::SUCCESS;
+}
+
 ge::Status BaseAlignmentStrategy::DefaultAlignmentInferFunc(const ge::AscNodePtr &node) {
   const auto default_align_type = GetDefaultAlignmentType();
   auto input_alignment = AlignmentType::kInvalid;

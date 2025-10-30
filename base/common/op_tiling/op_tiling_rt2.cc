@@ -66,6 +66,10 @@ constexpr char_t const *kCubeCntKeyIni = "cube_core_cnt";
 constexpr char_t const *kAivCntKeyIni = "vector_core_cnt";
 constexpr char_t const *kAicCntKeyOp = "_op_aicore_num";
 constexpr char_t const *kAivCntKeyOp = "_op_vectorcore_num";
+constexpr char_t const *kCompileInfoTmpName = "temp";
+constexpr char_t const *kMatMulSubgraphName = "matmul_subgraph";
+constexpr char_t const *kMatMulNodeType = "MatMulV3";
+constexpr char_t const *kMatMulBatchMatmulNodeType = "BatchMatMulV3";
 
 gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
     const fe::PlatFormInfos &platform_infos, const gert::OpImplKernelRegistry::OpImplFunctions * const funcs) {
@@ -722,6 +726,44 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
+                                             OpRunInfoV2 &run_info, ge::ConstNodePtr node) {
+  ge::Operator matmul_op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(matmul_op);
+  const auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+  GE_ASSERT_NOTNULL(space_registry);
+  const auto callback1 = [&run_info](gert::KernelContext *kernel_context) -> ge::graphStatus {
+    auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
+    GE_ASSERT_NOTNULL(tiling_context);
+    run_info.SetTilingKey(tiling_context->GetTilingKey());
+    run_info.SetBlockDim(tiling_context->GetBlockDim());
+    run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
+    run_info.SetClearAtomic(tiling_context->NeedAtomic());
+    auto tiling_data = tiling_context->GetRawTilingData();
+    run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
+    return ge::GRAPH_SUCCESS;
+  };
+  RtParseAndTiling(matmul_op, kCompileInfoTmpName, ge_platform_infos, callback1, space_registry);
+
+  const auto callback2 = [&run_info](gert::KernelContext *kernel_context) -> ge::graphStatus {
+    auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
+    GE_ASSERT_NOTNULL(tiling_context);
+    auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
+    GE_ASSERT_NOTNULL(ws);
+    std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
+                                    reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
+    run_info.SetWorkspaces(workspaces);
+    run_info.SetTilingCond(tiling_context->GetTilingCond());
+    run_info.SetScheduleMode(tiling_context->GetScheduleMode());
+    run_info.SetLocalMemorySize(tiling_context->GetLocalMemorySize());
+    return ge::GRAPH_SUCCESS;
+  };
+  AutofuseNodeTiling(op, ge_platform_infos, callback2);
+  GELOGI("Get autofuse matmul tiling key: %llu", run_info.GetTilingKey());
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                        OpRunInfoV2 &run_info) {
   const auto callback = [&run_info](gert::KernelContext *kernel_context) -> ge::graphStatus {
@@ -733,6 +775,18 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
     fe::OptionalInfos opti_compilation_info;
     GE_ASSERT_GRAPH_SUCCESS(fe::PlatformInfoManager::GeInstance()
                                 .GetPlatformInfoWithOutSocVersion(ge_platform_infos, opti_compilation_info));
+    ge::ComputeGraphPtr matmul_subgraph = nullptr;
+    matmul_subgraph = op_desc->TryGetExtAttr(kMatMulSubgraphName, matmul_subgraph);
+    if (matmul_subgraph != nullptr) {
+      GELOGI("Get autofuse matmul node: %s", op_desc->GetName().c_str());
+      for (auto &node : matmul_subgraph->GetAllNodes()) {
+        if ((node->GetType() == kMatMulNodeType) || (node->GetType() == kMatMulBatchMatmulNodeType)) {
+          GE_ASSERT_GRAPH_SUCCESS(AutofuseNodeWithMatmulTiling(op, ge_platform_infos, run_info, node));
+          return ge::GRAPH_SUCCESS;
+        }
+      }
+      GELOGI("Get autofuse matmul node end: %s", op_desc->GetName().c_str());
+    }
     return AutofuseNodeTiling(op, ge_platform_infos, callback);
   }
   return NormalAicoreNodeTiling(op, platform_infos, callback);

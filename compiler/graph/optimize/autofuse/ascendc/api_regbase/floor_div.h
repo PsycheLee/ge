@@ -52,7 +52,7 @@ __aicore__ inline void FloorDivImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf_
 
 template <typename T>
 __aicore__ inline void FloorDivExtend(const AscendC::LocalTensor<T>& dst, const AscendC::LocalTensor<T>& src1,
-    const AscendC::LocalTensor<T>& src2, const uint32_t size, AscendC::LocalTensor<uint8_t>& tmp_buf)
+    const AscendC::LocalTensor<T>& src2, const uint32_t size)
 {
     constexpr uint32_t oneRepElm = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
     uint16_t repeat_time = static_cast<uint16_t>(AscendC::CeilDivision(size, oneRepElm));

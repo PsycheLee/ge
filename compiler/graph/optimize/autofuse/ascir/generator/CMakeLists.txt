@@ -30,7 +30,11 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/v1/default_reg_func.cpp
         ../reg_func/v1/erf.cpp
         ../reg_func/v2/reduce_v2.cpp
+        ../reg_func/v2/erf_v2.cpp
+        ../reg_func/v2/gelu_v2.cpp
+        ../reg_func/v2/tanh_v2.cpp
 	../reg_func/v1/split.cpp
+        ../reg_func/v2/gather_v2.cpp
         )
 
 target_link_options(ascir_builtin_ops PRIVATE
@@ -94,7 +98,11 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/v1/default_reg_func.cpp
     ../reg_func/v1/erf.cpp
     ../reg_func/v2/reduce_v2.cpp
+    ../reg_func/v2/erf_v2.cpp
+    ../reg_func/v2/gelu_v2.cpp
+    ../reg_func/v2/tanh_v2.cpp
     ../reg_func/v1/split.cpp
+    ../reg_func/v2/gather_v2.cpp
 )
 
 target_include_directories(aihac_codegen PRIVATE

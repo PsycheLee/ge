@@ -108,6 +108,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     error_manager
     graph
     graph_base
+    metadef
     ascend_protobuf
     register
     opp_registry

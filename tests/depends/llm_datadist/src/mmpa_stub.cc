@@ -7,7 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "depends/mmpa/src/mmpa_stub.h"
+#include "depends/mmpa2/src/mmpa_stub.h"
+#include "depends/slog/src/slog_stub.h"
 #include <fstream>
 #include <cstdio>  // for std::remove
 #include <iostream>
@@ -17,6 +18,11 @@
 #include "hccl_stub.h"
 #include "common/llm_log.h"
 #include "common/llm_checker.h"
+
+int CheckLogLevel(int moduleId, int logLevel)
+{
+    return 0;
+}
 
 HcclMem hccl_mems[9];
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,

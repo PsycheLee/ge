@@ -753,6 +753,11 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
 
+  bool op_exec_never_timeout = false;
+  if (AttrUtils::GetBool(op_desc_, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
+    cfg_.neverTimeout = 1;
+    GELOGI("op %s type %s set never timeout", op_name.c_str(), op_desc_->GetTypePtr());
+  }
   switch (task_type_) {
     case RT_MODEL_TASK_KERNEL:
       GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
@@ -786,6 +791,10 @@ Status KernelTaskInfo::DistributeAicoreTask() {
     sink_info->stream = stream_;
     sink_info->ffts_task_handle = nullptr;
     GE_ASSERT_TRUE(op_desc_->SetExtAttr(kTilingSinkTaskInfo, sink_info));
+    is_support_redistribute_ = false;
+    GELOGW("Redistribute is not supported in tiling, is_support_redistribute_ set to false");
+  } else {
+    is_support_redistribute_ = true;
   }
 
   GELOGI(
@@ -793,7 +802,6 @@ Status KernelTaskInfo::DistributeAicoreTask() {
       "tiling key: %" PRIu64 ", block dim: %u, stream_id: %u, task_id: %u, local memory size: %u.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
       args_ex_.isNoNeedH2DCopy, tiling_key_, block_dim_, stream_id_, task_id_, local_memory_size_);
-  is_support_redistribute_ = true;
   return SUCCESS;
 }
 

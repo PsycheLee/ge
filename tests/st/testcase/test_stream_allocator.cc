@@ -23,6 +23,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
+#include "common/share_graph.h"
 #include "framework/engine/dnnengine.h"
 #include "utils/mock_ops_kernel_builder.h"
 #include "framework/common/taskdown_common.h"
@@ -563,7 +564,7 @@ Graph BuildGraph2WithAttachedResources() {
   std::vector<Operator> inputs {data0};
   std::vector<Operator> outputs {matmu1};
   graph.SetInputs(inputs).SetOutputs(outputs);
-  
+
   std::vector<NamedAttrs> attrs_stream0;
   NamedAttrs named_attr_stream0;
   EXPECT_TRUE(AttrUtils::SetStr(named_attr_stream0, "_attached_stream_key", "feature0"));
@@ -790,6 +791,43 @@ void MockGenerateTask() {
   };
 
   MockForGenerateTask("AiCoreLib", aicore_func);
+
+  auto vector_core_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    if (node.GetType() == CONSTANT) {
+      return SUCCESS;
+    }
+
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("VectorCoreLib");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
+    for (int32_t i = 0; i < 3; i++) {
+      tasks.emplace_back(task_def);
+    }
+    if (node.GetOpDesc()->HasValidAttachedStreamId()) {
+      for (auto attached_stream_id : node.GetOpDesc()->GetAttachedStreamIds()) {
+        for (int32_t i = 0; i < 3; i++) {
+          task_def.set_stream_id(attached_stream_id);
+          tasks.emplace_back(task_def);
+        }
+      }
+    }
+    return SUCCESS;
+  };
+  MockForGenerateTask("VectorEngine", vector_core_func);
 }
 }
 
@@ -802,12 +840,18 @@ class STEST_stream_allocator : public testing::Test {
 
   void TearDown() {
     OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
+    OpsKernelBuilderRegistry::GetInstance().Unregister("VectorEngine");
   }
 };
 
 TEST_F(STEST_stream_allocator, link_genmask_nodes) {
   auto graph = BuildGenmaskGraph();
-
+  auto ge_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto relu2 = ge_graph->FindNode("relu2");
+  ASSERT_NE(relu2, nullptr);
+  auto relu2_op_desc = relu2->GetOpDesc();
+  ASSERT_NE(relu2_op_desc, nullptr);
+  (void)AttrUtils::SetBool(relu2_op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, true);
   // new session & add graph
   map<string, string> options;
   options["ge.streamMaxParallelNum"] = "DNN_HCCL:1";
@@ -967,6 +1011,66 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream) {
     EXPECT_NE(relu1, nullptr);
     stream_id = relu1->GetOpDesc()->GetStreamId();
     EXPECT_EQ(stream_id, 2);
+  };
+}
+
+TEST_F(STEST_stream_allocator, cv_parallel_assign_diff_stream) {
+  auto graph = gert::ShareGraph::BuildCVParallelGraph();
+  const auto back_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  auto options = back_options;
+  options["ge.autoMultistreamParallelMode"] = "cv";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto aiv1 = graph->FindNode("aiv1");
+    EXPECT_NE(aiv1, nullptr);
+    auto stream_id = aiv1->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(stream_id, 0);
+    auto aiv2 = graph->FindNode("aiv2");
+    EXPECT_NE(aiv2, nullptr);
+    stream_id = aiv2->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(stream_id, 1);
+    auto aiv3 = graph->FindNode("aiv3");
+    EXPECT_NE(aiv3, nullptr);
+    stream_id = aiv3->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(stream_id, 1);
+  };
+}
+
+TEST_F(STEST_stream_allocator, cv_serial_assign_same_stream) {
+  auto graph = gert::ShareGraph::BuildCVSerialGraph();
+  const auto back_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  auto options = back_options;
+  options["ge.autoMultistreamParallelMode"] = "cv";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto aiv1 = graph->FindNode("aiv1");
+    EXPECT_NE(aiv1, nullptr);
+    auto stream_id = aiv1->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(stream_id, 0);
+    auto aiv2 = graph->FindNode("aiv2");
+    EXPECT_NE(aiv2, nullptr);
+    stream_id = aiv2->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(stream_id, 0);
   };
 }
 

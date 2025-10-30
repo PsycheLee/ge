@@ -130,6 +130,16 @@ class UtestLogicalStreamAllocator : public testing::Test {
     auto ge_local_engine = std::make_shared<GeLocalDNNEngine>(attr_ge_local);
     instance_ptr->DNNEngineManagerObj().engines_map_["ge_local"] = ge_local_engine;
 
+    DNNEngineAttribute attr_vector_core = { "VectorEngine",
+                                         {},
+                                         PriorityEnum::COST_9,
+                                         DEVICE,
+                                         FORMAT_RESERVED,
+                                         FORMAT_RESERVED,
+                                         true };
+    auto vector_core_engine = std::make_shared<GeLocalDNNEngine>(attr_vector_core);
+    instance_ptr->DNNEngineManagerObj().engines_map_["VectorEngine"] = vector_core_engine;
+
     auto engine1 = std::make_shared<FakeDNNEngine>();
     instance_ptr->DNNEngineManagerObj().engines_map_["engine1"] = engine1;
 
@@ -594,6 +604,29 @@ TEST_F(UtestLogicalStreamAllocator, test_same_engine) {
   EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(GetStream(subgraph1), 0);
   EXPECT_EQ(GetStream(subgraph2), 0);
+  EXPECT_EQ(GetStream(subgraph3), 0);
+  EXPECT_EQ(GetStream(subgraph4), 0);
+}
+
+TEST_F(UtestLogicalStreamAllocator, test_vector_engine_assign_stream) {
+  SubGraphInfoPtr data = CreateDataSubgraph();
+  SubGraphInfoPtr subgraph1 = CreateSubgraphWithName("graph1", "aicore", "");
+  SubGraphInfoPtr subgraph2 = CreateSubgraphWithName("graph2", "aicore", "");
+  SubGraphInfoPtr subgraph3 = CreateSubgraphWithName("graph3", "VectorEngine", "");
+  SubGraphInfoPtr subgraph4 = CreateSubgraphWithName("graph4", "VectorEngine", "");
+  LinkSubGraph(data, "end", subgraph1, "placeholder");
+  LinkSubGraph(subgraph1, "end", subgraph2, "placeholder");
+  LinkSubGraph(subgraph2, "end", subgraph3, "placeholder");
+  LinkSubGraph(subgraph3, "end", subgraph4, "placeholder");
+
+  std::map<std::string, int> max_parallel_num;
+  max_parallel_num["aicore"] = 1;
+  max_parallel_num["VectorEngine"] = 1;
+
+  Status status = AssignLogicalStreams({subgraph1, subgraph2, subgraph3, subgraph4}, max_parallel_num);
+  EXPECT_EQ(status, ge::SUCCESS);
+  EXPECT_EQ(GetStream(subgraph1), 1);
+  EXPECT_EQ(GetStream(subgraph2), 1);
   EXPECT_EQ(GetStream(subgraph3), 0);
   EXPECT_EQ(GetStream(subgraph4), 0);
 }

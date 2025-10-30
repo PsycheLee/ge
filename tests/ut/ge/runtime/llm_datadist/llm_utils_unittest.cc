@@ -15,22 +15,8 @@
 #include "common/llm_utils.h"
 #include "slog/toolchain/slog.h"
 #include "common/llm_inner_types.h"
-
-#include "external/graph/operator_factory.h"
-#include "framework/ge_runtime_stub/include/faker/aicore_taskdef_faker.h"
-
-#include "external/ge/ge_ir_build.h"
-#include "ge_running_env/ge_running_env_faker.h"
-#include "ge_running_env/fake_op.h"
-#include "graph/operator_factory_impl.h"
-#include "graph/utils/op_desc_utils.h"
 #include "external/flow_graph/flow_graph.h"
-
 #include "slog/toolchain/slog.h"
-#include "tests/depends/faker/space_registry_faker.h"
-
-#include "macro_utils/dt_public_scope.h"
-#include "macro_utils/dt_public_unscope.h"
 #include "llm_test_helper.h"
 #include "common/llm_file_saver.h"
 #include "common/llm_ge_api.h"
@@ -44,41 +30,11 @@ namespace ge {
 class LLMUtilsTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    backup_operator_creators_v2_ = OperatorFactoryImpl::operator_creators_v2_;
-
-    GeRunningEnvFaker ge_env;
-    ge_env.InstallDefault();
   }
 
   // 在测试类中进行清理工作，如果需要的话
   void TearDown() override {
-    OperatorFactoryImpl::operator_creators_v2_ = std::move(backup_operator_creators_v2_);
-    GeRunningEnvFaker ge_env;
-    ge_env.InstallDefault();
-    ge_env.Reset();
   }
-
-  static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
-                                  const std::vector<std::string> &output_names,
-                                  const std::vector<std::string> &tag_names) {
-    OpCreatorV2 op_creator_v2 = [op_type, input_names, output_names,
-                                 tag_names](const ge::AscendString &name) -> Operator {
-      auto op_desc = std::make_shared<OpDesc>(name.GetString(), op_type);
-      for (const auto &tensor_name : input_names) {
-        op_desc->AppendIrInput(tensor_name, {});
-      }
-      for (const auto &tensor_name : output_names) {
-        op_desc->AppendIrOutput(tensor_name, {});
-      }
-      for (const auto &tag_name : tag_names) {
-        op_desc->AppendIrAttrName(tag_name);
-      }
-      op_desc->SetOpEngineName(llm::PNE_ID_NPU);
-      return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
-    };
-    OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
-  }
-  static std::shared_ptr<std::map<std::string, OpCreatorV2>> backup_operator_creators_v2_;
 
   static std::map<ge::AscendString, ge::AscendString> GetOptions(const std::string &server_type) {
     // 构建选项参数
@@ -106,7 +62,6 @@ class LLMUtilsTest : public ::testing::Test {
     return options;
   }
 };
-std::shared_ptr<std::map<std::string, OpCreatorV2>> LLMUtilsTest::backup_operator_creators_v2_;
 
 class TestLLMFileSaver : public llm::LLMFileSaver {
 public:

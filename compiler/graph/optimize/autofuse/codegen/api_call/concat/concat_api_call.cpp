@@ -79,7 +79,7 @@ Status ConcatApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       ss << "ConcatExtendV2Dyn(concat_context, concat_shape, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
     }
   } else {
-    if (IsAllAligned(concat_tiling)) {
+    if (IsAllAligned(concat_tiling, concat_tiling.src_col_actual_size_exprs)) {
       GE_ASSERT_SUCCESS(GenerateForAllAligned(inputs, y, concat_tiling, tpipe.tiler, ss));
     } else {
       // 生成concat dim
@@ -421,21 +421,22 @@ void ConcatApiCall::DefineInputList(const ConcatTiling &tiling, const std::strin
   ss << "};" << std::endl;
 }
 
-bool ConcatApiCall::IsAllAligned(ConcatApiCall::ConcatTiling &tiling) {
-  tiling.dst_offsets.resize(tiling.src_col_actual_size_exprs.size());
+bool ConcatApiCall::IsAllAligned(ConcatApiCall::ConcatTiling &tiling,
+                                 const std::vector<ge::Expression> &col_size_exprs) {
+  tiling.dst_offsets.resize(col_size_exprs.size());
   auto offset = ge::ops::Zero;
-  for (size_t index = 0U; index < tiling.src_col_actual_size_exprs.size(); ++index) {
-    auto size = ge::Symbol(tiling.data_type_size) * tiling.src_col_actual_size_exprs[index];
+  for (size_t index = 0U; index < col_size_exprs.size(); ++index) {
+    auto size = ge::Symbol(tiling.data_type_size) * col_size_exprs[index];
     if (ge::SymbolicUtils::StaticCheckEq(ge::sym::Mod(size, ge::Symbol(kDataBlockSize)), ge::ops::Zero) != ge::TriBool::kTrue) {
       GELOGI("input[%zu] size = %s, is not aligned", index,
-             ge::SymbolicUtils::ToString(tiling.src_col_actual_size_exprs[index]).c_str());
+             ge::SymbolicUtils::ToString(col_size_exprs[index]).c_str());
       return false;
     }
-    if (!tiling.src_col_actual_size_exprs[index].IsConstExpr()) {
+    if (!col_size_exprs[index].IsConstExpr()) {
       tiling.all_static = false;
     }
     tiling.dst_offsets[index] = offset;
-    offset = offset + tiling.src_col_actual_size_exprs[index];
+    offset = offset + col_size_exprs[index];
   }
   return true;
 }

@@ -153,7 +153,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildAddConditionCalcGraph();
   static ge::ComputeGraphPtr BuildOpTilingGraph(const std::string &node_type);
   static ge::ComputeGraphPtr BuildGraphWithUBFusionNode();
-  static ge::ComputeGraphPtr BuildWithKnownSubgraph(bool no_netoutput = false);
+  static ge::ComputeGraphPtr BuildWithKnownSubgraph(bool no_netoutput = false, bool external_weight = false);
   static ge::ComputeGraphPtr BuildWithKnownSubgraphWithTwoConst(bool no_netoutput = false);
   static ge::ComputeGraphPtr BuildWithKnownSubgraphWithRefNode();
   static ge::ComputeGraphPtr BuildWithMulitKnownSubgraphs();
@@ -225,6 +225,8 @@ struct ShareGraph {
   static ge::Graph BuildIoReuseMemGraph();
   static ge::Graph BuildHcomGraphWithRefData();
   static ge::Graph MultiBatchGraph();
+  static ge::Graph BuildCVParallelGraph();
+  static ge::Graph BuildCVSerialGraph();
   static ge::Graph OnlyDataGraph(std::initializer_list<int64_t> data0_shape, std::initializer_list<int64_t> data1_shape);
   static ge::ComputeGraphPtr ShapeToMultiAiCoreGraph();
   static ge::ComputeGraphPtr BuildMultiBatchShapesGraph();

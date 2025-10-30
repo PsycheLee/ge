@@ -18,15 +18,10 @@
 #undef private
 #include "ascir_utils.h"
 #include "ascir_ops_utils.h"
-#include "graph/ascendc_ir/utils/asc_graph_utils.h"
-#include "graph/compute_graph.h"
-#include "graph/node.h"
 #include "graph/utils/graph_utils.h"
-#include "attr_utils.h"
 #include "graph/debug/ge_op_types.h"
-#include "autoschedule/axis_group.h"
-#include "schedule_utils.h"
 #include "platform/v1/platformv1.h"
+#include "codegen.h"
 
 using namespace std;
 using namespace ge;
@@ -39,7 +34,7 @@ void CreatSomeInputFusedConcatGraph(ge::AscGraph &graph) {
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s1 = graph.CreateSizeVar("s1");
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1 + s1 + s1 + s1 );
+  auto z1 = graph.CreateAxis("z1", s1 + s1 + s1 + s1);
 
   Data data0("data0", graph);
   data0.attr.sched.axis = {z0.id, z1.id};
@@ -129,19 +124,222 @@ void CreatSomeInputFusedConcatGraph(ge::AscGraph &graph) {
   concat.x = {exp0.y, load1.y, exp2.y, load3.y};
   concat.attr.sched.axis = {z0.id, z1.id};
   *concat.y.axis = {z0.id, z1.id};
-  *concat.y.repeats = {s0, s1 + s1 + s1 + s1 };
-  *concat.y.strides = {s1 + s1 + s1 + s1 , ONE};
+  *concat.y.repeats = {s0, s1 + s1 + s1 + s1};
+  *concat.y.strides = {s1 + s1 + s1 + s1, ONE};
 
   Store store("store");
   store.x = concat.y;
   store.attr.sched.axis = {z0.id, z1.id};
   *store.y.axis = {z0.id, z1.id};
-  *store.y.repeats = {s0, s1 + s1 + s1 + s1 };
-  *store.y.strides = {s1 + s1 + s1 + s1 , ONE};
+  *store.y.repeats = {s0, s1 + s1 + s1 + s1};
+  *store.y.strides = {s1 + s1 + s1 + s1, ONE};
 
   Output y("output");
   y.x = store.y;
   y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+}
+
+void CreatBrcCascadeGraph(ge::AscGraph &graph) {
+  auto s0 = Symbol(128);
+  auto s1 = Symbol(10);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+
+  Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, One};
+  *load1.y.strides = {One, Zero};
+
+  Broadcast brc3("brc3");
+  brc3.x = load1.y;
+  brc3.attr.sched.axis = {z0.id, z1.id};
+  *brc3.y.axis = {z0.id, z1.id};
+  *brc3.y.repeats = {s0, s1};
+  *brc3.y.strides = {s1, One};
+
+  Gt gt("gt");
+  gt.x1 = load0.y;
+  gt.x2 = brc3.y;
+  gt.attr.sched.axis = {z0.id, z1.id};
+  *gt.y.axis = {z0.id, z1.id};
+  *gt.y.repeats = {s0, s1};
+  *gt.y.strides = {s1, One};
+
+  Sigmoid sigmoid0("sigmoid0");
+  sigmoid0.x = gt.y;
+  sigmoid0.attr.sched.axis = {z0.id, z1.id};
+  *sigmoid0.y.axis = {z0.id, z1.id};
+  *sigmoid0.y.repeats = {s0, s1};
+  *sigmoid0.y.strides = {s1, One};
+
+  Abs abs0("abs0");
+  abs0.x = abs0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id};
+  *abs0.y.axis = {z0.id, z1.id};
+  *abs0.y.repeats = {s0, s1};
+  *abs0.y.strides = {s1, One};
+
+  Scalar scalar1("scalar1", graph);
+
+  Broadcast brc4("brc4");
+  brc4.x = scalar1.y;
+  brc4.attr.sched.axis = {z0.id, z1.id};
+  *brc4.y.axis = {z0.id, z1.id};
+  *brc4.y.repeats = {One, s1};
+  *brc4.y.strides = {Zero, One};
+
+  Broadcast brc5("brc5");
+  brc5.x = brc4.y;
+  brc5.attr.sched.axis = {z0.id, z1.id};
+  *brc5.y.axis = {z0.id, z1.id};
+  *brc5.y.repeats = {s0, s1};
+  *brc5.y.strides = {s1, One};
+
+  Add add("add");
+  add.x1 = abs0.y;
+  add.x2 = sigmoid0.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s1};
+  *add.y.strides = {s1, One};
+
+  Mul mul("mul");
+  mul.x1 = add.y;
+  mul.x2 = brc5.y;
+  mul.attr.sched.axis = {z0.id, z1.id};
+  *mul.y.axis = {z0.id, z1.id};
+  *mul.y.repeats = {s0, s1};
+  *mul.y.strides = {s1, One};
+
+  Abs abs1("abs1");
+  abs1.x = mul.y;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s1};
+  *abs1.y.strides = {s1, One};
+
+  Abs abs2("abs2");
+  abs2.x = abs1.y;
+  abs2.attr.sched.axis = {z0.id, z1.id};
+  *abs2.y.axis = {z0.id, z1.id};
+  *abs2.y.repeats = {s0, s1};
+  *abs2.y.strides = {s1, One};
+
+  Store store("store");
+  store.x = abs2.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+
+  Output y("output");
+  y.x = store.y;
+  y.ir_attr.SetIndex(0);
+}
+
+void CreatBrcReduceGraph(ge::AscGraph &graph) {
+  auto s0 = Symbol(12);
+  auto s1 = Symbol(16);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, One};
+  *load0.y.strides = {One, Zero};
+
+  Exp exp0("exp0");
+  exp0.x = load0.y;
+  exp0.attr.sched.axis = {z0.id, z1.id};
+  *exp0.y.axis = {z0.id, z1.id};
+  *exp0.y.repeats = {s0, One};
+  *exp0.y.strides = {One, Zero};
+
+  Broadcast brc0("brc0");
+  brc0.x = exp0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id};
+  *brc0.y.axis = {z0.id, z1.id};
+  *brc0.y.repeats = {s0, s1};
+  *brc0.y.strides = {s1, One};
+
+  Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, One};
+
+  Relu relu0("relu0");
+  relu0.x = load1.y;
+  relu0.attr.sched.axis = {z0.id, z1.id};
+  *relu0.y.axis = {z0.id, z1.id};
+  *relu0.y.repeats = {s0, s1};
+  *relu0.y.strides = {s1, One};
+
+  Add add0("add0");
+  add0.x1 = brc0.y;
+  add0.x2 = relu0.y;
+  add0.attr.sched.axis = {z0.id, z1.id};
+  *add0.y.axis = {z0.id, z1.id};
+  *add0.y.repeats = {s0, s1};
+  *add0.y.strides = {s1, One};
+
+  Sigmoid sigmoid("sigmoid");
+  sigmoid.x = add0.y;
+  sigmoid.attr.sched.axis = {z0.id, z1.id};
+  *sigmoid.y.axis = {z0.id, z1.id};
+  *sigmoid.y.repeats = {s0, s1};
+  *sigmoid.y.strides = {s1, One};
+
+  Max max0("max0");
+  max0.x = sigmoid.y;
+  max0.attr.sched.axis = {z0.id, z1.id};
+  *max0.y.axis = {z0.id, z1.id};
+  *max0.y.repeats = {s0, One};
+  *max0.y.strides = {One, Zero};
+
+  Sigmoid Sigmoid1("Sigmoid1");
+  Sigmoid1.x = max0.y;
+  Sigmoid1.attr.sched.axis = {z0.id, z1.id};
+  *Sigmoid1.y.axis = {z0.id, z1.id};
+  *Sigmoid1.y.repeats = {s0, One};
+  *Sigmoid1.y.strides = {One, Zero};
+
+  Store store("store");
+  store.x = Sigmoid1.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, One};
+  *store.y.strides = {One, Zero};
+
+  Output y("output");
+  y.x = store.y;
   y.ir_attr.SetIndex(0);
 }
 
@@ -360,7 +558,7 @@ void CreatNestingLoadGraph(ge::AscGraph &graph) {
 }
 
 class BufQueReuseSt : public ::testing::Test {
-protected:
+ protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
@@ -372,7 +570,7 @@ protected:
 
   BufQueReuseSt() : optimizer(optimize::OptimizerOptions{}) {}
 
-  static std::string ExpressToStr(std::vector<ge::Expression> exprs) {
+  static std::string ExpressToStr(std::vector<ge::Expression> &exprs) {
     std::stringstream ss;
     for (auto &size_expr : exprs) {
       ss << std::string(size_expr.Str().get()) << ", ";
@@ -435,11 +633,11 @@ TEST_F(BufQueReuseSt, TestTQueShareInConcatMultiInputsScene) {
   EXPECT_EQ(load0->outputs[0].attr.que.id, 0);
   EXPECT_EQ(load0->outputs[0].attr.mem.reuse_id, 0);
   EXPECT_EQ(load1->outputs[0].attr.que.id, 0);  // load1 reuse load0
-  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 6);
   EXPECT_EQ(load2->outputs[0].attr.que.id, 1);  // load2 use new que
-  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 3);
   EXPECT_EQ(load3->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 2); // load1 share with load0
+  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 6);  // load1 share with load0
 }
 
 TEST_F(BufQueReuseSt, TestShortenLoadLifeTime) {
@@ -473,17 +671,80 @@ TEST_F(BufQueReuseSt, TestShortenLoadLifeTime) {
   EXPECT_EQ(load0->outputs[0].attr.que.id, 0);
   EXPECT_EQ(load0->outputs[0].attr.mem.reuse_id, 0);
   EXPECT_EQ(load1->outputs[0].attr.que.id, 1);  // load1 reuse load0
-  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 2);
   EXPECT_EQ(load2->outputs[0].attr.que.id, 0);  // load2 use new que
-  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 2);
+  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 4);
   EXPECT_EQ(load3->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 3);  // load1 share with load0
-  EXPECT_EQ(load4->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(load4->outputs[0].attr.mem.reuse_id, 4);  // load1 share with load0
-  EXPECT_EQ(load5->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load5->outputs[0].attr.mem.reuse_id, 5);  // load1 share with load0
+  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 8);  // load1 share with load0
+  EXPECT_EQ(load4->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load4->outputs[0].attr.mem.reuse_id, 10);  // load1 share with load0
+  EXPECT_EQ(load5->outputs[0].attr.que.id, 2);
+  EXPECT_EQ(load5->outputs[0].attr.mem.reuse_id, 12);  // load1 share with load0
   EXPECT_EQ(load6->outputs[0].attr.que.id, 3);
-  EXPECT_EQ(load6->outputs[0].attr.mem.reuse_id, 6);  // load1 share with load0
+  EXPECT_EQ(load6->outputs[0].attr.mem.reuse_id, 14);  // load1 share with load0
+}
 
+TEST_F(BufQueReuseSt, TestVecCanReuseTque) {
+  ge::AscGraph graph("MultiBrcGraph");
+  CreatBrcReduceGraph(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  ASSERT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto load1 = impl_graph.FindNode("load1");
+  auto sigmoid = impl_graph.FindNode("sigmoid");
+  auto max = impl_graph.FindNode("max0");
+  ASSERT_NE(load1, nullptr);
+  ASSERT_NE(sigmoid, nullptr);
+  ASSERT_NE(max, nullptr);
+  int64_t que_id = load1->outputs[0].attr.que.id;
+  EXPECT_EQ(sigmoid->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(sigmoid->outputs[0].attr.que.id, que_id);                               // sigmoid can reuse load1
+  EXPECT_EQ(max->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeBuffer);  // different loop cannot reuse que
 }
+
+TEST_F(BufQueReuseSt, TestInplaceChainVecCanReuseTque) {
+  ge::AscGraph graph("MultiBrcGraph");
+  CreatBrcCascadeGraph(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  ASSERT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 3UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+
+  auto load0 = impl_graph.FindNode("load0");
+  ASSERT_NE(load0, nullptr);
+  auto sigmoid0 = impl_graph.FindNode("sigmoid0");
+  ASSERT_NE(sigmoid0, nullptr);
+  auto add = impl_graph.FindNode("add");
+  ASSERT_NE(add, nullptr);
+  auto mul = impl_graph.FindNode("mul");
+  ASSERT_NE(mul, nullptr);
+  auto abs1 = impl_graph.FindNode("abs1");
+  ASSERT_NE(abs1, nullptr);
+
+  int64_t que_id = load0->outputs[0].attr.que.id;
+  EXPECT_EQ(sigmoid0->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(sigmoid0->outputs[0].attr.que.id, que_id);
+  EXPECT_NE(sigmoid0->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  EXPECT_EQ(add->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);  // inplace reuse
+  EXPECT_EQ(add->outputs[0].attr.que.id, que_id);
+  EXPECT_NE(add->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  EXPECT_EQ(mul->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);  // inplace reuse
+  EXPECT_EQ(mul->outputs[0].attr.que.id, que_id);
+  EXPECT_NE(mul->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  EXPECT_EQ(abs1->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);  // inplace reuse
+  EXPECT_EQ(abs1->outputs[0].attr.que.id, que_id);
+  EXPECT_NE(abs1->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 }
+}  // namespace optimize

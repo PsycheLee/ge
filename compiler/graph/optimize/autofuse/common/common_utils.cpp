@@ -448,6 +448,27 @@ std::string FormatExpression(const std::string &expression) {
   return formatted_expression;
 }
 
+ge::Expression CalcReservedTmpBufSizeForAscGraph(const ascir::ImplGraph &graph) {
+  constexpr int32_t one_blk_size = 1024;
+  uint32_t total_reserve_blk_num = 0U;
+  GetApiSelectSet(graph, total_reserve_blk_num);
+  return ge::Symbol(total_reserve_blk_num * one_blk_size);
+}
+
+void GetApiSelectSet(const ascir::ImplGraph &graph, uint32_t& total_blk_num) {
+  const std::unordered_set<std::string> type2api = {
+      {Select::Type}, {Where::Type},
+      {Ge::Type}, {Eq::Type}, {Ne::Type}, {Gt::Type}, {Le::Type}, {Lt::Type},
+  };
+  for (const auto &node : graph.GetAllNodes()) {
+    auto iter = type2api.find(node->GetType());
+    if (iter != type2api.end()) {
+      total_blk_num = 8U;
+      return;
+    }
+  }
+}
+
 ge::Expression CalcExtraTmpBufForAscGraph(const ascir::ImplGraph &graph) {
   constexpr int32_t one_blk_size = 32;
   uint32_t total_blk_num = 0U;
@@ -668,6 +689,16 @@ bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_resu
 bool IsCubeType(const ascir::ImplGraph &impl_graph) {
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if ((node->GetType() == kBatchMatMul) || (node->GetType() == kBatchMatMulBias) ||
+        (node->GetType() == kBatchMatMulOffset) || (node->GetType() == kBatchMatMulOffsetBias)) {
       return true;
     }
   }

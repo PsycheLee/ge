@@ -34,6 +34,10 @@ Status MatmulApiCall::ParseAttr(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
+bool MatmulApiCall::HasRelu() const {
+  return mm_attr_data_.has_relu != 0;
+}
+
 Status MatmulApiCall::PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                  std::string &result) const {
@@ -52,6 +56,15 @@ Status MatmulApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::A
 
 Status MatmulApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                std::string &result) const {
+  return ge::SUCCESS;
+}
+
+Status MatmulApiCall::GenerateMacro(std::string &result) const {
+  stringstream ss;
+  if (HasRelu()) {
+    ss << "#define IS_ENABLE_RELU" << std::endl;
+  }
+  result = ss.str();
   return ge::SUCCESS;
 }
 

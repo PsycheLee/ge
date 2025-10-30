@@ -44,7 +44,8 @@ TEST_F(ConstPlaceHolderST, ConstPlaceHolderSTOK) {
   auto ge_root_model = builder.BuildGeRootModel();
 
   LoweringOption option;
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 

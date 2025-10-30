@@ -142,3 +142,112 @@ TEST_F(UtestGraphPassesCastRemovePass, success) {
   ret = cast_pass.Run(test_node);
   EXPECT_EQ(ret, PARAM_INVALID);
 }
+
+/*
+ *        ...
+ *         |
+ *     transdata1
+ *         |
+ *       cast1() -- (FP16->FP16)
+ *         |
+ *     transposed1
+ *         |
+ *       cast2 -- (FP16->INT32)
+ *         |
+ *        ...
+ */
+TEST_F(UtestGraphPassesCastRemovePass, RemoveRedundantCastNodeSuccess) {
+  auto compute_graph = BuildGraph1();
+  compute_graph->SetSessionID(0);
+
+  auto cast_node2 = compute_graph->FindNode("cast2");
+  EXPECT_NE(cast_node2, nullptr);
+  auto input_desc = cast_node2->GetOpDesc()->GetInputDesc(0);
+  input_desc.SetDataType(DT_FLOAT16);
+  input_desc.SetOriginDataType(DT_FLOAT16);
+  cast_node2->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  auto output_desc = cast_node2->GetOpDesc()->GetOutputDesc(0);
+  output_desc.SetDataType(DT_INT32);
+  output_desc.SetOriginDataType(DT_INT32);
+  cast_node2->GetOpDesc()->UpdateOutputDesc(0, output_desc);
+
+  // run on add1, cannot delete cast node
+  auto add1 = compute_graph->FindNode("add1");
+  CastRemovePass cast_pass;
+  Status ret = cast_pass.Run(add1);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetDirectNodesSize(), 9);
+
+  auto cast1 = compute_graph->FindNode("cast1");
+  EXPECT_NE(cast1, nullptr);
+
+  auto cast2 = compute_graph->FindNode("cast2");
+  EXPECT_NE(cast2, nullptr);
+
+  // remove redundant cast node: add1
+  auto cast_node1 = compute_graph->FindNode("cast1");
+  ret = cast_pass.Run(cast_node1);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetDirectNodesSize(), 8);
+
+  cast1 = compute_graph->FindNode("cast1");
+  EXPECT_EQ(cast1, nullptr);
+
+  // failed remove cast node add2
+  cast_node2 = compute_graph->FindNode("cast2");
+  ret = cast_pass.Run(cast_node2);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetDirectNodesSize(), 8);
+
+  cast1 = compute_graph->FindNode("cast2");
+  EXPECT_NE(cast1, nullptr);
+}
+
+/*
+ *   data1    const1
+ *      |       |
+ *        add1
+ *         |
+ *     layernorm1
+ *         |
+ *     transdata1
+ *         |
+ *       cast1
+ *         |
+ *     transposed1
+ *         |
+ *       conv2d
+ */
+TEST_F(UtestGraphPassesCastRemovePass, NodeWithMultiOutDataAnchorsButOneOutDataNodeRunSuccess) {
+  auto builder = ut::GraphBuilder("g2");
+  auto data1 = builder.AddNode("data1", DATA, 0, 1);
+  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
+  auto add1 = builder.AddNode("add1", ADD, 2, 1);
+  // 3 out data anchors
+  auto layernorm1 = builder.AddNode("layernorm1", LAYERNORM, 3, 3);
+  auto transdata1 = builder.AddNode("transdata1", TRANSDATA, 1, 1);
+  auto cast1 = builder.AddNode("cast1", CAST, 1, 1);
+  auto transposed1 = builder.AddNode("transposed1", TRANSPOSED, 1, 1);
+  auto conv2d = builder.AddNode("conv2d", CONV2D, 1, 1);
+
+  builder.AddDataEdge(data1, 0, add1, 0);
+  builder.AddDataEdge(const1, 0, add1, 1);
+  builder.AddDataEdge(add1, 0, layernorm1, 0);
+  builder.AddDataEdge(layernorm1, 1, transdata1, 0);
+  builder.AddDataEdge(transdata1, 0, cast1, 0);
+  builder.AddDataEdge(cast1, 0, transposed1, 0);
+  builder.AddDataEdge(transposed1, 0, conv2d, 0);
+
+  auto compute_graph = builder.GetGraph();
+  compute_graph->SetSessionID(0);
+
+  layernorm1 = compute_graph->FindNode("layernorm1");
+  CastRemovePass cast_pass;
+  Status ret = cast_pass.Run(layernorm1);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetDirectNodesSize(), 7);
+
+  cast1 = compute_graph->FindNode("cast1");
+  EXPECT_EQ(cast1, nullptr);
+}

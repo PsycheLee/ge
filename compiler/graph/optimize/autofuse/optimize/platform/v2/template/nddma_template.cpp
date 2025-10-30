@@ -11,11 +11,50 @@
 #include <stack>
 #include "ascir_utils.h"
 #include "graph_utils.h"
+#include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {
 
+constexpr uint32_t kAlignBytes = 32U;
+
 std::string NddmaTemplate::GenName(const std::string &general_case_name) {
   return general_case_name + "_nddma";
+}
+
+ge::Status NddmaTemplate::ReAlignVectorizedStrides(const ge::AscNodePtr &node) {
+  auto &output_attr = node->outputs[0].attr;
+  const auto dtype_size = GetSizeByDataType(output_attr.dtype);
+  GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
+  const auto &output_vec_axis = output_attr.vectorized_axis;
+  if (output_vec_axis.empty()) {
+    GELOGD("Vectorized axis is empty, no need to be realigned.");
+    return ge::SUCCESS;
+  }
+  ge::Expression size_product = ge::sym::kSymbolOne;
+  for (auto vec_axis_id = static_cast<int64_t>(output_vec_axis.size() - 1); vec_axis_id >= 0; vec_axis_id--) {
+    ge::Expression &vectorized_stride = output_attr.vectorized_strides.at(vec_axis_id);
+    // 向量化轴的stride为0则不做处理
+    if (ge::SymbolicUtils::StaticCheckEq(vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue) {
+      continue;
+    }
+    // 获取当前轴的repeat
+    const auto axis = output_vec_axis.at(vec_axis_id);
+    auto axis_tensor_iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), axis);
+    GE_ASSERT_TRUE(axis_tensor_iter != output_attr.axis.end(),
+           "Can not find vectorized axis [%ld] in [%s]'s output tensor.", axis, node->GetNamePtr());
+    const int64_t axis_index = std::distance(output_attr.axis.begin(), axis_tensor_iter);
+    const auto &repeat = output_attr.repeats.at(axis_index);
+    // 对次尾轴做对齐
+    if (vec_axis_id == static_cast<int64_t>(output_vec_axis.size() - 2)) {
+      vectorized_stride = ge::sym::Align(vectorized_stride, kAlignBytes / dtype_size);
+      size_product = ge::sym::Mul(repeat, vectorized_stride);
+      continue;
+    }
+    // 其他vectorized_stride不为0的向量化轴用前一根stride非0的轴的repeat*vectorized_stride来刷新
+    vectorized_stride = size_product;
+    size_product = size_product * repeat;
+  }
+  return ge::SUCCESS;
 }
 
 /**
@@ -25,7 +64,7 @@ std::string NddmaTemplate::GenName(const std::string &general_case_name) {
  * 3. 将nddma输出attr中的repeats和向量化轴strides设为brc输出attr中对应的值
  */
 Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc,
-                                   ge::AscGraph &new_case) {
+                                   ge::AscGraph &new_case, const bool is_need_realignment) {
   GE_CHECK_NOTNULL(node_load);
   GE_CHECK_NOTNULL(node_load->GetOpDesc());
   GE_CHECK_NOTNULL(node_brc);
@@ -37,6 +76,10 @@ Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::As
                                               node_load->GetOutDataAnchor(0)));
   node_load->outputs[0].attr.repeats = brc_output_attr.repeats;
   node_load->outputs[0].attr.vectorized_strides = brc_output_attr.vectorized_strides;
+  if (!is_need_realignment) {
+    return ge::SUCCESS;
+  }
+  ReAlignVectorizedStrides(node_load);
   return ge::SUCCESS;
 }
 
@@ -127,13 +170,18 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
     GE_CHECK_NOTNULL(peer_in_anchor);
     const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(peer_in_anchor->GetOwnerNode());
     GE_CHECK_NOTNULL(out_node);
+    bool is_nddma_generated_cur = false;
     if (ge::ops::IsOps<ge::ascir_op::Broadcast>(out_node)) {
       GE_ASSERT_SUCCESS(GenNddmaNode(node, std::dynamic_pointer_cast<ge::AscNode>(out_node), new_case));
-      is_nddma_generated = true;
+      is_nddma_generated_cur = true;
     }
     if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node) &&
         SwapCastBrcAndGenNddma(std::dynamic_pointer_cast<ge::AscNode>(out_node), node, new_case) == ge::SUCCESS) {
-      is_nddma_generated = true;
+      is_nddma_generated_cur = true;
+    }
+    is_nddma_generated |= is_nddma_generated_cur;
+    if (!is_nddma_generated_cur && IsTailAxisTransposeV2(node)) {
+      GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
     }
   }
   if (!is_nddma_generated) {
@@ -142,6 +190,24 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
   }
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(new_case));
   return ge::SUCCESS;
+}
+
+bool NddmaTemplate::IsSecondaryTailAxisAligned(const ge::AscNodePtr &node) {
+  const auto &node_output_attr = node->outputs[0].attr;
+  const auto &tail_axis_repeat = node_output_attr.repeats.back();
+  const auto &tail_axis_vectorized_stride = node_output_attr.vectorized_strides.back();
+  if (node_output_attr.vectorized_strides.size() <= 1UL) {
+    GELOGD("Node [%s] has no or just one vectorized axis.", node->GetNamePtr());
+    return false;
+  }
+  const auto &penultimate_axis_vectorized_stride =
+    node_output_attr.vectorized_strides.at(node_output_attr.vectorized_strides.size() - 2);
+  if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride,
+    ge::sym::Mul(tail_axis_repeat, tail_axis_vectorized_stride)) != ge::kTrue) {
+    GELOGD("Node [%s] tail axis has been aligned.", node->GetNamePtr());
+    return true;
+  }
+  return false;
 }
 
 ge::Status NddmaTemplate::SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load,
@@ -181,12 +247,16 @@ ge::Status NddmaTemplate::SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast
     }
     GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(brc_out_anchor, peer_in_anchor, cast_out_anchor));
   }
+  // 判断原brc次尾轴是否按cast之后的dtype对齐，若是则后续nddma的向量化轴需要按cast之前的dtype对齐
+  // 当前针对reduce场景仅判断brc次尾轴是否对齐，针对中间轴对齐场景待后续补充
+  const bool is_need_realignment = IsSecondaryTailAxisAligned(next_node);
   next_node->outputs[0].attr.dtype = node_load->outputs[0].attr.dtype;
   node_cast->outputs[0].attr.repeats = next_node->outputs[0].attr.repeats;
   node_cast->outputs[0].attr.strides = next_node->outputs[0].attr.strides;
   node_cast->outputs[0].attr.vectorized_axis = next_node->outputs[0].attr.vectorized_axis;
   node_cast->outputs[0].attr.vectorized_strides = next_node->outputs[0].attr.vectorized_strides;
-  GE_ASSERT_SUCCESS(GenNddmaNode(node_load, std::dynamic_pointer_cast<ge::AscNode>(next_node), new_case));
+  GE_ASSERT_SUCCESS(GenNddmaNode(node_load, std::dynamic_pointer_cast<ge::AscNode>(next_node), new_case,
+                                 is_need_realignment));
   return ge::SUCCESS;
 }
 

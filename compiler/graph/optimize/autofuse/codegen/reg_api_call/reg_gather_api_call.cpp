@@ -178,11 +178,14 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
     }
   }
   ss << ", " << x1 << ", " << x2 << ", " << offset << ", ";
-  ss << tpipe.tiler.Size(x2.axis_size[0]) << "*" << tpipe.tiler.Size(x2.axis_strides[0]) << ", ";
+  for (int i = x2.axis_size.size() - 1; i >= 0; i--) {
+     ss << tpipe.tiler.Size(x2.axis_size[i]) << " * ";
+  }
+  ss << "1, ";
   ss << tpipe.tiler.Size(x1.axis_size[this->axis]) << ", " << tpipe.tiler.Size(x1.axis_strides[this->axis]) << ", ";
 
   for (int i = y.vectorized_axis.size() - 1; i >= 0; i--) {
-    ss << tpipe.tiler.GetAxis(y.vectorized_axis[i]).axis_size<< ", " << tpipe.tiler.Size(y.vectorized_strides[i]) << ", " << tpipe.tiler.Size(y.axis_strides[y.vectorized_axis_pos[i]]);
+    ss << tpipe.tiler.GetAxis(y.vectorized_axis[i]).actual_size<< ", " << tpipe.tiler.Size(y.vectorized_strides[i]) << ", " << tpipe.tiler.Size(y.axis_strides[y.vectorized_axis_pos[i]]);
     if (i != 0) {
       ss << ",";
     }

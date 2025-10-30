@@ -22,6 +22,12 @@ enum class FileConstantKernelInputIdx {
   kEnd
 };
 
+enum class FileConstantUserMemKernelInput {
+  kUserMem,
+  kUserMemSize,
+  kEnd
+};
+
 enum class FileConstantKernelOutputIdx { kOutAddrIdx, kEnd };
 }  // namespace kernel
 }  // namesapce gert

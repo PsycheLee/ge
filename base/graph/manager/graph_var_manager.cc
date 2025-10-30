@@ -26,6 +26,37 @@
 #include "base/err_msg.h"
 
 namespace ge {
+namespace {
+ge::Status InitVarIfHasInitValue(const VarDevAddrMgr *const var_mgr, void *var_dev_addr) {
+  ge::ConstGeTensorPtr init_value = nullptr;
+  AttrUtils::GetTensor(&var_mgr->tensor_desc, ATTR_NAME_INIT_VALUE, init_value);
+  if (init_value != nullptr) {
+    int64_t var_size = 0;
+    const auto &init_desc = init_value->GetTensorDesc();
+    const auto &var_desc = var_mgr->tensor_desc;
+    GE_ASSERT_TRUE(var_desc.GetShape().GetDims() == init_desc.GetShape().GetDims(), "_init_value shape not match,"
+                   " var_shape: %s, init_shape: %s", var_desc.GetShape().ToString().c_str(),
+                   init_desc.GetShape().ToString().c_str());
+    GE_ASSERT_TRUE(var_desc.GetDataType() == init_desc.GetDataType(), "_init_value data type not match, "
+                   "var data type: %s, init value data type: %s",
+                   TypeUtils::DataTypeToSerialString(var_desc.GetDataType()).c_str(),
+                   TypeUtils::DataTypeToSerialString(init_desc.GetDataType()).c_str());
+    GE_ASSERT_TRUE(var_desc.GetFormat() == init_desc.GetFormat(), "_init_value format not match, "
+                   "var format: %s, init format: %s",
+                   TypeUtils::FormatToSerialString(var_desc.GetFormat()).c_str(),
+                   TypeUtils::FormatToSerialString(init_desc.GetFormat()).c_str());
+
+    (void)TensorUtils::GetSize(var_mgr->tensor_desc, var_size);
+    const auto init_value_size = init_value->GetData().GetSize();
+    GE_ASSERT_TRUE(init_value_size <= static_cast<size_t>(var_size), "_init_value size too big."
+                   " var_size: %" PRId64 ", init_value_size: %zu", var_size, init_value_size);
+    GE_CHK_RT_RET(rtMemcpy(var_dev_addr, var_size, init_value->GetData().GetData(), init_value_size, RT_MEMCPY_HOST_TO_DEVICE)); 
+    GELOGI("variable offset[%p] has _init_value attr, init value success, var_dev_addr: %p, tensor size: %" PRId64 ","
+           " value size: %zu, ", var_mgr->logic_addr, var_dev_addr, var_size, init_value_size);
+  } 
+  return SUCCESS;
+}
+}
 VarResource::VarResource(const uint64_t session_id) : session_id_(session_id) {}
 
 VarResource::~VarResource() {
@@ -1408,6 +1439,9 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
     graph_var_mem_statistic_[graph_name].alloc_size += static_cast<uint64_t>(variable_size);
     (void)graph_var_mem_statistic_[graph_name].dev_addrs.emplace(var_dev_addr);
   }
+
+  uint8_t *var_dev_addr_tmp = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(var_dev_addr) + inner_offset_tmp + kSessionMemAlignSize));
+  GE_ASSERT_SUCCESS(InitVarIfHasInitValue(var_mgr, reinterpret_cast<void*>(var_dev_addr_tmp)));
   GELOGI("[Variable][Addr] Malloc var addr success.");
   return PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(var_dev_addr) + inner_offset_tmp + kSessionMemAlignSize));
 }

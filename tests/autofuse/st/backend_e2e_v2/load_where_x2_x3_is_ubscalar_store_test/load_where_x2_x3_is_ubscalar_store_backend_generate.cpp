@@ -40,7 +40,7 @@ TEST_F(TestBackendLoadWhereX2X3IsUbscalarStoreE2e, LoadWhereX2X3IsUbscalarStoreE
   std::map<std::string, std::string> shape_info(
         { {"s0", "stub_s0"}, {"s1", "stub_s1"}, {"s2", "stub_s2"} }
     );
-  auto graph = ascir::ShareGraph::LoadWhereX2X3IsUbscalarStoreFusedGraph(3);
+  auto graph = ascir::ShareGraph::LoadWhereReduceStoreFusedGraph(3, true, true);
   std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_where_x2_x3_is_ubscalar_store_test_tiling.cpp

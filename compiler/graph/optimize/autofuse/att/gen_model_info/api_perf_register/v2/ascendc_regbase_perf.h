@@ -55,6 +55,17 @@ ge::Status SumPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status RemovePadPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status WherePerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status PowPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status ErfPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status TanhPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status SigmoidPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status GeluPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status SignPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status LogicalNotPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status LogicalOrPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status LogicalAndPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status ClipByValuePerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status BitwiseAndPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status FloorDivPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 }
 }  // namespace att
 

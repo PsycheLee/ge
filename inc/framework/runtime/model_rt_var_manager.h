@@ -24,11 +24,14 @@ class ModelRtVarManager : public RtVarManager {
  public:
   static std::shared_ptr<ModelRtVarManager> Instance(const uint64_t session_id);
   explicit ModelRtVarManager(uint64_t session_id) : session_id_(session_id) {}
-  ge::Status Init(const uint64_t device_id, const uint64_t logic_var_base, const int64_t total_var_size) const;
+  ge::Status Init(const uint64_t device_id, const uint64_t logic_var_base, const int64_t total_var_size);
+  bool IsInited() const {
+    return inited;
+  }
   ge::Status RestoreDeviceVariables(const std::vector<ge::NodePtr> &variables, const uint32_t graph_id,
                                     const uint32_t device_id, const bool need_collect = true);
   ge::Status GetVarShapeAndMemory(const std::string &id, StorageShape &shape, TensorData &memory) const override;
-  void Destroy() {name_to_var_info_.clear();};
+  void Destroy() { name_to_var_info_.clear();};
  private:
   struct VarInfo {
     void *var_addr{nullptr};
@@ -36,6 +39,7 @@ class ModelRtVarManager : public RtVarManager {
     StorageShape shape_info;
     gert::TensorPlacement placement{kOnDeviceHbm};
   };
+  bool inited = false;
   uint64_t session_id_{0UL};
   std::map<std::string, VarInfo> name_to_var_info_;
 };

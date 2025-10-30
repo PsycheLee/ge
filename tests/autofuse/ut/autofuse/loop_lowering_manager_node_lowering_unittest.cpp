@@ -2986,35 +2986,6 @@ TEST_F(LoopNodeLoweringUT, LoweringLoadSupportAbsUnsupported) {
   ASSERT_EQ(asc_kernel.IsExternKernel(), true);
 }
 
-TEST_F(LoopNodeLoweringUT, FloorModLowering) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1"});
-    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"s0", "s1"});
-    auto floor_mod = es::FloorMod(data0, data1);
-    floor_mod.SetSymbolShape({"s0", "s1"});
-    es_graph_->SetOutput(floor_mod, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto floor_mod = cg->FindNode("FloorMod_0");
-  ASSERT_NE(floor_mod, nullptr);
-
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  auto kernel = ge::loop::GetKernelBox(floor_mod->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),"tmp0 = ops.Load(\"data0:0\")\n"
-"tmp1 = ops.Load(\"data0:0\")\n"
-"tmp2 = ops.Load(\"data1:0\")\n"
-"tmp3 = ops.Load(\"data1:0\")\n"
-"tmp4 = ops.FloorDiv(tmp1, tmp3)\n"
-"tmp5 = ops.Mul(tmp4, tmp3)\n"
-"tmp6 = ops.Sub(tmp1, tmp5)\n"
-"tmp7 = ops.Store(\"FloorMod_0:0\", tmp6)\n");
-}
-
 TEST_F(LoopNodeLoweringUT, L2LossLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

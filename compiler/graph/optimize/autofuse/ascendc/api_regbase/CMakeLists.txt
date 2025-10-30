@@ -7,11 +7,14 @@ set(ascendc_api_regbase_extend_src
         clipbyvalue.h
         utils.h
         logical_not.h
+        cast.h
         logical.h
+        compare.h
         floor_div.h
         pow.h
         split.h
         where.h
+        where_v2.h
         erf.h
         tanh.h
 )

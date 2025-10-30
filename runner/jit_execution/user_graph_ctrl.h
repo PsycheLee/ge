@@ -55,10 +55,10 @@ class UserGraphControl {
         jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true),
         cmc_(user_graph_id_, compile_context_, inner_session_) {
     user_graph_exe_thread_ = std::thread(&UserGraphControl::ExecuteUserGraph, this);
-   const auto ret = cmc_.RestoreCache(order_);
-   if (ret != SUCCESS) {
-     GELOGE(ge::FAILED, "CompiledModelCache RestoreCache failed. The cache files are not valid. user_graph[%u].", user_graph_id);
-   }
+    const auto ret = cmc_.RestoreCache(order_);
+    if (ret != SUCCESS) {
+      GELOGE(ge::FAILED, "CompiledModelCache RestoreCache failed. The cache files are not valid. user_graph[%u].", user_graph_id);
+    }
   }
   ~UserGraphControl() {
     (void)Finalize();

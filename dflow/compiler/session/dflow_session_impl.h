@@ -18,6 +18,7 @@
 #include "external/ge/ge_api_types.h"
 #include "external/ge/ge_data_flow_api.h"
 #include "dflow/compiler/model/dflow_graph_manager.h"
+#include "graph/manager/graph_manager.h"
 #include "flow_graph/flow_graph.h"
 
 namespace ge {
@@ -41,7 +42,9 @@ class DFlowSessionImpl {
 
   Status RemoveGraph(uint32_t graph_id);
 
-  Status BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, bool is_compatibility_mode = false);
+  Status CompileGraph(uint32_t graph_id, const std::vector<GeTensor> &ge_inputs);
+
+  Status BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs);
   Status BuildGraph(uint32_t graph_id, const std::vector<ge::GeTensor> &ge_inputs);
   // used for compatibility_mode
   Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);

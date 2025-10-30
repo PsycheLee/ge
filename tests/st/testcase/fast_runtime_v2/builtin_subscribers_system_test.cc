@@ -346,7 +346,8 @@ class BuiltinSubscribersST : public bg::BgTest {
     ge::AttrUtils::SetBool(add_node->GetOpDesc(), ge::GLOBALWORKSPACE_TYPE, true);
     ge::AttrUtils::SetInt(add_node->GetOpDesc(), ge::ATTR_NAME_IMPLY_TYPE, 1);
     auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
-    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+    ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
     ASSERT_NE(exe_graph, nullptr);
     ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
     GertRuntimeStub fakeRuntime;
@@ -370,7 +371,8 @@ class BuiltinSubscribersST : public bg::BgTest {
     ge::AttrUtils::SetBool(add_node->GetOpDesc(), ge::GLOBALWORKSPACE_TYPE, true);
     ge::AttrUtils::SetInt(add_node->GetOpDesc(), ge::ATTR_NAME_IMPLY_TYPE, 1);
     auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
-    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+    ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
     ASSERT_NE(exe_graph, nullptr);
     ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
     GertRuntimeStub fakeRuntime;
@@ -396,7 +398,8 @@ class BuiltinSubscribersST : public bg::BgTest {
     graph->TopologicalSorting();
     GeModelBuilder builder(graph);
     auto ge_root_model = builder.AddTaskDef("HcomReduce", HcclTaskDefFaker()).BuildGeRootModel();
-    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+    ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
     ASSERT_NE(exe_graph, nullptr);
     ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
     GertRuntimeStub fakeRuntime;
@@ -445,8 +448,8 @@ class BuiltinSubscribersST : public bg::BgTest {
     GeModelBuilder builder(graph);
     AiCpuTfTaskDefFaker aicpu_task_def_faker;
     auto ge_root_model = builder.AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(true)).BuildGeRootModel();
-
-    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+    ModelConverter::Args args(option, nullptr, nullptr, nullptr, nullptr);
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
     ASSERT_NE(exe_graph, nullptr);
     ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
     ge::DumpGraph(exe_graph.get(), "E2EBlockAddOpGraph");

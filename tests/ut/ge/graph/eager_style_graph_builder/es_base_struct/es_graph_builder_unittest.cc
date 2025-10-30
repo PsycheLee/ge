@@ -18,6 +18,8 @@
 #include "esb_funcs.h"
 #include "c_types.h"
 #include "common/fp16_t.h"
+#include "graph/operator_factory.h"
+#include "compliant_node_builder.h"
 
 using namespace ge::es;
 namespace fs = std::experimental::filesystem;
@@ -562,4 +564,31 @@ TEST_F(EsGraphBuilderLLT, BuildStateCheck) {
   // cannot build again
   auto graph2 = builder.Build();
   EXPECT_EQ(graph2, nullptr);
+}
+
+TEST_F(EsGraphBuilderLLT, AddEdgeAndUpdatePeerFormat) {
+  ge::Graph g("test");
+  g.SetValid();
+  const char *op_type = "phony_1i1opi_1o";
+  auto node0 = g.AddNodeByOp(ge::OperatorFactory::CreateOperator("op_test0", op_type));
+  ge::TensorDesc src_td;
+  EXPECT_EQ(node0.GetOutputDesc(0, src_td), ge::GRAPH_SUCCESS);
+  EXPECT_TRUE(src_td.GetShape().GetDims().empty());
+  EXPECT_EQ(src_td.GetFormat(), ge::FORMAT_ND);
+  EXPECT_EQ(src_td.GetDataType(), ge::DT_FLOAT);
+  src_td.SetShape(ge::Shape({1, 1, 1, 1}));
+  src_td.SetFormat(ge::FORMAT_NCHW);
+  src_td.SetDataType(ge::DT_INT8);
+  EXPECT_EQ(node0.UpdateOutputDesc(0, src_td), ge::GRAPH_SUCCESS);
+  auto node1 = g.AddNodeByOp(ge::OperatorFactory::CreateOperator("op_test1", op_type));
+  ge::TensorDesc dst_td;
+  EXPECT_EQ(node1.GetInputDesc(0, dst_td), ge::GRAPH_SUCCESS);
+  EXPECT_TRUE(dst_td.GetShape().GetDims().empty());
+  EXPECT_EQ(dst_td.GetFormat(), ge::FORMAT_ND);
+  EXPECT_EQ(dst_td.GetDataType(), ge::DT_FLOAT);
+  EXPECT_EQ(ge::AddEdgeAndUpdatePeerDesc(g, node0, 0, node1, 0), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(node1.GetInputDesc(0, dst_td), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(dst_td.GetShape().GetDims(), std::vector<int64_t>({1, 1, 1, 1}));
+  EXPECT_EQ(dst_td.GetFormat(), ge::FORMAT_NCHW);
+  EXPECT_EQ(dst_td.GetDataType(), ge::DT_INT8);
 }

@@ -1260,6 +1260,11 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
 
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
+  std::map<std::string, std::string> options;
+  options["ge.aicoreNum"] = "1";
+  options["ge.vectorcoreNum"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
 
@@ -1271,6 +1276,8 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   rtStream_t stream = (void*)0x01;
   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
   auto ret = executor_rt_v2.Init();
+  EXPECT_TRUE(executor_rt_v2.run_ctx_.aicore_num_str_ == "1");
+  EXPECT_TRUE(executor_rt_v2.run_ctx_.vectorcore_num_str_ == "1");
   EXPECT_EQ(ret, SUCCESS);
 
   unique_ptr<uint8_t[]> data_buf(new(std::nothrow) uint8_t[512]);
@@ -1300,6 +1307,9 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
     EXPECT_EQ(output_tensors[i].MutableTensorDesc().GetShape().GetDims(), shape);
   }
   RuntimeStub::Reset();
+  std::map<std::string, std::string> options_empty;
+  ge::GetThreadLocalContext().SetSessionOption(options_empty);
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", false);
 }
 
 /*

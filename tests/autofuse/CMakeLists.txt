@@ -325,6 +325,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/elewise/leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/axpy_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/clip_by_value_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/clip_by_value_api_call_v2.cpp
     ${CODEGEN_DIR}/api_call/broadcast/broadcast_api_call.cpp
     ${CODEGEN_DIR}/api_call/gather/gather_api_call_base.cpp
     ${CODEGEN_DIR}/api_call/gather/gather_api_call.cpp
@@ -362,6 +363,9 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/micro_api_call/micro_cast_api_call.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_scalar_broadcast_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_where_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/compare_v2_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/cast_v2_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")

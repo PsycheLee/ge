@@ -23,10 +23,14 @@
 #include "faker/space_registry_faker.h"
 #include "common_setup.h"
 #include "ge/ge_api.h"
+#include "ir_build/option_utils.h"
 
 using namespace testing;
 
 namespace ge {
+bool EnableSliceSchedule() { // 桩函数
+  return true;
+}
 class UserGraphsManagerlUT : public testing::Test {
  protected:
   void SetUp() override {

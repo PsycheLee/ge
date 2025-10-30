@@ -523,15 +523,12 @@ ge::graphStatus SetFixedFeatureMemory(const ge::GeRootModelPtr &root_model, Lowe
 }  // namespace
 
 ge::ExecuteGraphPtr ModelConverter::ConvertGeModelToExecuteGraph(const ge::GeRootModelPtr &root_model,
-                                                                 const LoweringOption &option,
-                                                                 StreamAllocator *const stream_allocator,
-                                                                 EventAllocator *const event_allocator,
-                                                                 NotifyAllocator *const notify_allocator) {
+                                                                 const Args &args) {
   if ((root_model == nullptr) || (root_model->GetRootGraph() == nullptr)) {
     return nullptr;
   }
 
-  GE_ASSERT_SUCCESS(CreateModelDesc(root_model, stream_allocator, event_allocator, notify_allocator));
+  GE_ASSERT_SUCCESS(CreateModelDesc(root_model, args.stream_allocator, args.event_allocator, args.notify_allocator));
 
   auto root_graph = root_model->GetRootGraph();
   // Compile results of dynamic compiled graph
@@ -566,13 +563,15 @@ ge::ExecuteGraphPtr ModelConverter::ConvertGeModelToExecuteGraph(const ge::GeRoo
   auto registries = GetModelDescHolder().GetSpaceRegistries();
   GE_ASSERT_NOTNULL(registries);
   global_data.SetSpaceRegistriesV2(*registries);
-  global_data.SetLoweringOption(option);
+  global_data.SetLoweringOption(args.option);
   global_data.SetStaicModelWsSize(require_static_model_ws_size);
   GE_ASSERT_SUCCESS(SetFixedFeatureMemory(root_model, global_data));
-
+  if (args.file_constant_mems != nullptr) {
+    global_data.SetFileConstantMem(*args.file_constant_mems);
+  }
   auto graph = GraphConverter()
                    .SetModelDescHolder(&model_desc_holder_)
-                   .ConvertComputeGraphToExecuteGraph(flatten_graph, option, global_data);
+                   .ConvertComputeGraphToExecuteGraph(flatten_graph, args.option, global_data);
   GE_ASSERT_NOTNULL(graph, "Failed lowering compute graph %s", flatten_graph->GetName().c_str());
   ge::DumpGraph(graph.get(), "ExecuteGraphAfterSplit");
   return graph;

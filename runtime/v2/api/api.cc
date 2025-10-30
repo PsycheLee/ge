@@ -26,10 +26,8 @@
 
 namespace gert {
 namespace {
-ge::graphStatus LoadToModelV2ExecutorBuilder(const ge::ModelData &model_data, const LoweringOption &option,
-                                             StreamAllocator *const stream_allocator,
-                                             EventAllocator *const event_allocator,
-                                             NotifyAllocator *const notify_allocator, ModelV2ExecutorBuilder &builder) {
+ge::graphStatus LoadToModelV2ExecutorBuilder(const ge::ModelData &model_data, const ModelConverter::Args &args,
+                                             ModelV2ExecutorBuilder &builder) {
   ge::ModelHelper model_helper;
   auto error_code = model_helper.LoadRootModel(model_data);
   if (error_code != ge::GRAPH_SUCCESS) {
@@ -61,8 +59,7 @@ ge::graphStatus LoadToModelV2ExecutorBuilder(const ge::ModelData &model_data, co
   GE_ASSERT_SUCCESS(ge::ModelManager::GetInstance().InitOpMasterDeviceSo(model_id, root_model),
                     "Init model [%u] op master device failed", model_id);
 
-  auto graph = ModelConverter().ConvertGeModelToExecuteGraph(root_model, option, stream_allocator, event_allocator,
-                                                             notify_allocator);
+  auto graph = ModelConverter().ConvertGeModelToExecuteGraph(root_model, args);
   GE_ASSERT_NOTNULL(graph, "Failed to lowering to execute graph");
 
   builder.ExecuteGraph(graph).ModelData(model_data).GeRootModel(root_model);
@@ -102,14 +99,25 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromFile(const ge::char_t *model_pa
 
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,
                                                            ge::graphStatus &error_code) {
-  return LoadExecutorFromModelData(model_data, {}, error_code);
+  return LoadExecutorFromModelData(model_data, ExecutorOption{}, error_code);
 }
 
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelDataWithRtSession(const ge::ModelData &model_data,
                                                                         RtSession *const rt_session,
                                                                         ge::graphStatus &error_code) {
   ModelV2ExecutorBuilder builder(rt_session);
-  error_code = LoadToModelV2ExecutorBuilder(model_data, {}, nullptr, nullptr, nullptr, builder);
+  error_code = LoadToModelV2ExecutorBuilder(model_data, {}, builder);
+  GE_ASSERT_SUCCESS(error_code);
+  ExecutorOption option{};
+  return builder.Build(option);
+}
+
+std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,
+                                                           const LoadExecutorArgs &args,
+                                                           ge::graphStatus &error_code) {
+  ModelV2ExecutorBuilder builder(args.rt_session);
+  ModelConverter::Args converter_args{{}, nullptr, nullptr, nullptr, &args.file_constant_mems};
+  error_code = LoadToModelV2ExecutorBuilder(model_data, converter_args, builder);
   GE_ASSERT_SUCCESS(error_code);
   ExecutorOption option{};
   return builder.Build(option);
@@ -119,7 +127,7 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
                                                            const ExecutorOption &executor_option,
                                                            ge::graphStatus &error_code) {
   ModelV2ExecutorBuilder builder;
-  error_code = LoadToModelV2ExecutorBuilder(model_data, {}, nullptr, nullptr, nullptr, builder);
+  error_code = LoadToModelV2ExecutorBuilder(model_data, {}, builder);
   GE_ASSERT_SUCCESS(error_code);
   return builder.Build(executor_option);
 }
@@ -131,8 +139,9 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
                                                            NotifyAllocator *const notify_allocator,
                                                            ge::graphStatus &error_code) {
   ModelV2ExecutorBuilder builder;
+  ModelConverter::Args args{{}, stream_allocator, event_allocator, notify_allocator, nullptr};
   error_code =
-      LoadToModelV2ExecutorBuilder(model_data, {}, stream_allocator, event_allocator, notify_allocator, builder);
+      LoadToModelV2ExecutorBuilder(model_data, args, builder);
   GE_ASSERT_SUCCESS(error_code);
   return builder.Build(executor_option);
 }
@@ -142,7 +151,8 @@ std::unique_ptr<StreamExecutor> LoadStreamExecutorFromModelData(const ge::ModelD
                                                                 ge::graphStatus &error_code) {
   auto builder = ge::MakeUnique<ModelV2ExecutorBuilder>();
   GE_ASSERT_NOTNULL(builder);
-  error_code = LoadToModelV2ExecutorBuilder(model_data, optimize_option, nullptr, nullptr, nullptr, *builder);
+  error_code = LoadToModelV2ExecutorBuilder(model_data,
+      ModelConverter::Args{optimize_option, nullptr, nullptr, nullptr, nullptr}, *builder);
   GE_ASSERT_SUCCESS(error_code);
   return ge::MakeUnique<StreamExecutor>(builder.release());
 }
@@ -159,7 +169,7 @@ std::unique_ptr<StreamExecutor> LoadStreamExecutorFromModelData(const ge::ModelD
   (void)weight_size;
   auto builder = ge::MakeUnique<ModelV2ExecutorBuilder>();
   GE_ASSERT_NOTNULL(builder);
-  error_code = LoadToModelV2ExecutorBuilder(model_data, {}, nullptr, nullptr, nullptr, *builder);
+  error_code = LoadToModelV2ExecutorBuilder(model_data, {}, *builder);
   GE_ASSERT_SUCCESS(error_code);
   return ge::MakeUnique<StreamExecutor>(builder.release());
 }

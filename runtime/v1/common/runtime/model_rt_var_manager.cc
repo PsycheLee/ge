@@ -31,7 +31,10 @@ std::shared_ptr<ModelRtVarManager> ModelRtVarManager::Instance(const uint64_t se
 }
 
 ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logic_var_base,
-                                   const int64_t total_var_size) const {
+                                   const int64_t total_var_size) {
+  if (inited) {
+    return ge::SUCCESS;
+  }
   std::shared_ptr<ge::VarManager> var_manager = ge::VarManager::Instance(session_id_);
   GE_ASSERT_NOTNULL(var_manager);
   if (!var_manager->IsVarResourceInited()) {
@@ -50,11 +53,13 @@ ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logi
   auto allocator = ge::SessionMemAllocator<ge::ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(
       session_id_, device_id, RT_MEMORY_HBM, page_size);
   (void)var_manager->InitExpandableMemoryAllocator(allocator);
+  inited = true;
   return ge::SUCCESS;
 }
 
 ge::Status ModelRtVarManager::RestoreDeviceVariables(const std::vector<ge::NodePtr> &variables, const uint32_t graph_id,
                                                      const uint32_t device_id, const bool need_collect) {
+  GE_ASSERT_TRUE(inited);
   std::shared_ptr<ge::VarManager> var_manager = ge::VarManager::Instance(session_id_);
   GE_ASSERT_NOTNULL(var_manager);
   for (const auto &node : variables) {
@@ -93,6 +98,7 @@ ge::Status ModelRtVarManager::RestoreDeviceVariables(const std::vector<ge::NodeP
 
 ge::Status ModelRtVarManager::GetVarShapeAndMemory(const std::string &id, StorageShape &shape,
                                                    TensorData &memory) const {
+  GE_ASSERT_TRUE(inited);
   const auto iter = name_to_var_info_.find(id);
   GE_ASSERT_TRUE(iter != name_to_var_info_.end(), "Variable [%s] is not found.", id.c_str());
   shape = iter->second.shape_info;

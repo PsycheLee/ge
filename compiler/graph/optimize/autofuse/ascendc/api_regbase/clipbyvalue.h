@@ -14,31 +14,28 @@
 template <typename T>
 inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_x,
                                    const AscendC::LocalTensor<T> &src_min, const AscendC::LocalTensor<T> &src_max,
-                                   const uint32_t cal_count, AscendC::LocalTensor<uint8_t> &tmp_buf) {
+                                   const uint32_t cal_count) {
   Clamp(dst, src_x, src_min, src_max, cal_count);
 }
 
 // 场景2，x是tensor，min, max是scalar
 template <typename T>
 inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_x,
-                                   const T &src_min, const T &src_max, const uint32_t cal_count,
-                                   AscendC::LocalTensor<uint8_t> &tmp_buf) {
+                                   const T &src_min, const T &src_max, const uint32_t cal_count) {
   Clamp(dst, src_x, src_min, src_max, cal_count);
 }
 
 // 场景3，x、min是tensor，max是scalar
 template <typename T>
 inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_x,
-                                   const AscendC::LocalTensor<T> &src_min, const T &src_max, const uint32_t cal_count,
-                                   AscendC::LocalTensor<uint8_t> &tmp_buf) {
+                                   const AscendC::LocalTensor<T> &src_min, const T &src_max, const uint32_t cal_count) {
   Clamp(dst, src_x, src_min, src_max, cal_count);
 }
 
 // 场景4，x、max是tensor，min是scalar
 template <typename T>
 inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_x,
-                                   const T &src_min, const AscendC::LocalTensor<T> &src_max, const uint32_t cal_count,
-                                   AscendC::LocalTensor<uint8_t> &tmp_buf) {
+                                   const T &src_min, const AscendC::LocalTensor<T> &src_max, const uint32_t cal_count) {
   Clamp(dst, src_x, src_min, src_max, cal_count);
 }
 

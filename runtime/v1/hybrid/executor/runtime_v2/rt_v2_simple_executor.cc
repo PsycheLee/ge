@@ -27,8 +27,9 @@ std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootM
                                                                StreamAllocator *const stream_allocator,
                                                                EventAllocator *const event_allocator,
                                                                NotifyAllocator *const notify_allocator) {
+  ModelConverter::Args args{{}, stream_allocator, event_allocator, notify_allocator, nullptr};
   auto graph =
-      ModelConverter().ConvertGeModelToExecuteGraph(model, {}, stream_allocator, event_allocator, notify_allocator);
+      ModelConverter().ConvertGeModelToExecuteGraph(model, args);
   GE_ASSERT_NOTNULL(graph, "Failed convert ge model of graph %s", model->GetRootGraph()->GetName().c_str());
 
   const char_t *max_runtime_core_num = nullptr;

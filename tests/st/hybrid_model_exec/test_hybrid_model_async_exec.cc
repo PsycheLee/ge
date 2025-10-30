@@ -812,6 +812,11 @@ TEST_F(HybridModelAsyncTest, Test_run_with_stream_async_with_int4) {
  */
 TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
   auto graph = ShareGraph::AicoreGraph();
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
+  std::map<std::string, std::string> options;
+  options["ge.aicoreNum"] = "1";
+  options["ge.vectorcoreNum"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
   GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
@@ -869,6 +874,8 @@ TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
   }
   runtime_stub.GetSlogStub().SetLevel(DLOG_ERROR);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  std::map<std::string, std::string> options_empty;
+  ge::GetThreadLocalContext().SetSessionOption(options_empty);
 }
 
 TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_with_invalid_value) {
@@ -936,8 +943,14 @@ TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_success) {
 }
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_host_input) {
+  dlog_setlevel(0, 0, 0);
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
+  std::map<std::string, std::string> options;
+  options["ge.aicoreNum"] = "1";
+  options["ge.vectorcoreNum"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
 
@@ -995,6 +1008,8 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_host_in
   EXPECT_NE(ret, SUCCESS);
 
   RuntimeStub::Reset();
+  std::map<std::string, std::string> options_empty;
+  ge::GetThreadLocalContext().SetSessionOption(options_empty);
 }
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d) {
@@ -1290,7 +1305,9 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2
 }
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2dOneInputFallback) {
+  dlog_setlevel(0, 0, 0);
   auto graph = ShareGraph::SimpleFooGraph();
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
   auto foo = graph->FindFirstNodeMatchType("Foo");
   ge::AttrUtils::SetStr(foo->GetOpDesc(), "_ge_attr_lowering_func", "_lower_foo_with_stream_sync");
   graph->TopologicalSorting();
@@ -1299,6 +1316,8 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2
 
   std::map<std::string, std::string> options;
   options["ge.inputBatchCpy"] = "1";
+  options["ge.aicoreNum"] = "1";
+  options["ge.vectorcoreNum"] = "1";
   ge::GetThreadLocalContext().SetSessionOption(options);
   ge::GetThreadLocalContext().SetGraphOption(options);
 
@@ -1322,9 +1341,9 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
   RuntimeStub::Reset();
-  options["ge.inputBatchCpy"] = "0";
-  ge::GetThreadLocalContext().SetSessionOption(options);
-  ge::GetThreadLocalContext().SetGraphOption(options);
+  std::map<std::string, std::string> options_empty;
+  ge::GetThreadLocalContext().SetSessionOption(options_empty);
+  ge::GetThreadLocalContext().SetGraphOption(options_empty);
 }
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2dOneInputFallbackFailed) {

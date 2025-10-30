@@ -25,6 +25,9 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
 
   // 1.gather不能前融合，只处理垂直融合; gather不能和gather融合，不区分垂直融合还是水平融合
   if (attr2->HasFuseType(loop::FuseType::kGather)) {
+    if (!IsForwardFuseGather(node1, node2)) {
+      return true;
+    }
     GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse forward]",
            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
            ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanNotFuseForward));
@@ -45,8 +48,11 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     return false;
   }
 
-  // 3.gather不能和concat融合
+  // 3.gather和concat融合,需要根据平台信息判断
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kConcat)){
+    if (BackendUtils::IsVertical(node1, node2) && backend_spec->gather_spec.enable_reduce_concat_fusion) {
+      return true;
+    }
     GELOGI(
         "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse with Concat]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
@@ -91,6 +97,26 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
       "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can only vertically fuse "
       "with elementwise]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
       ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanOnlyVerticallyFuseWithElementwise));
+  return false;
+}
+
+bool GatherFusionStrategy::IsForwardFuseGather(const NodePtr &node1, const NodePtr &node2) {
+  if (node2->GetType() != kFusedAscBackendType) {
+    return true;
+  }
+
+  // gather与concat融合时, FusedAscBackend可能fuse type包含gather，但node1不一定连着node2中的Gather
+  for (const auto &node_and_anchor : node1->GetOutDataNodesAndAnchors()) {
+    if (node_and_anchor.first == node2) {
+      int32_t in_anchor_idx;
+      auto node = BackendUtils::GetFusedAscBackendInputNode(node2, node_and_anchor.second->GetIdx(), in_anchor_idx);
+      const auto attr = BackendUtils::GetNodeAutoFuseAttr(node);
+      GE_ASSERT_NOTNULL(attr);
+      if (attr->HasFuseType(loop::FuseType::kGather)) {
+        return true;
+      }
+    }
+  }
   return false;
 }
 

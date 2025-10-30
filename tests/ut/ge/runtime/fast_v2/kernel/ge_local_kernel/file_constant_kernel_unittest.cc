@@ -130,6 +130,54 @@ struct FileConstantKernelUt : public testing::Test {
       system(std::string("rm -rf ").append(kernel_fake_inputs.file_name_).c_str());
     }
   }
+
+  static void TestFileConstantUserMemKernel(const std::string &attr_file_path, const std::string &location,
+                                            const size_t total_execute_cnt, const ge::graphStatus expected_exc_status,
+                                            KernelFakeInputs &kernel_fake_inputs, void *mem_addr, size_t mem_size) {
+    EXPECT_EQ(CreateFileConstantFile(kernel_fake_inputs.file_constant_weight_dir_, kernel_fake_inputs.file_name_,
+                                     kernel_fake_inputs.output_size_),
+              ge::SUCCESS);
+
+    // fake attr param
+    int64_t offset = 0;
+    int64_t length = 0;
+    auto context_holder =
+        KernelRunContextFaker()
+            .KernelIONum(static_cast<size_t>(kernel::FileConstantKernelInputIdx::kEnd),
+                         static_cast<size_t>(kernel::FileConstantKernelOutputIdx::kEnd))
+            .Inputs({mem_addr, static_cast<void *>(&mem_size)})
+            .NodeAttrs({{"file_path", ge::AnyValue::CreateFrom<std::string>(attr_file_path)},
+                        {"file_id", ge::AnyValue::CreateFrom<std::string>("")},
+                        {"shape", ge::AnyValue::CreateFrom<std::vector<int64_t>>({5, 5})},
+                        {"dtype", ge::AnyValue::CreateFrom<int64_t>(ge::DataType::DT_INT32)},
+                        {"offset", ge::AnyValue::CreateFrom<int64_t>(offset)},
+                        {"length", ge::AnyValue::CreateFrom<int64_t>(length)},
+                        {"location", ge::AnyValue::CreateFrom<std::string>(location)}})
+            .Build();
+    auto context = context_holder.GetContext<KernelContext>();
+    auto funcs = registry.FindKernelFuncs("FileConstantUserMemKernel");
+    ASSERT_NE(funcs, nullptr);
+    ASSERT_EQ(funcs->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
+    for (size_t execute_cnt = 0U; execute_cnt < total_execute_cnt; ++execute_cnt) {
+      auto ret = funcs->run_func(context);
+      EXPECT_EQ(ret, expected_exc_status);
+      if (ret == ge::GRAPH_SUCCESS) {
+        auto td = context->GetOutputPointer<GertTensorData>(static_cast<size_t>(0));
+        ASSERT_NE(td, nullptr);
+        EXPECT_EQ(td->GetPlacement(), kOnDeviceHbm);
+        ASSERT_TRUE(td->GetSize() >= kernel_fake_inputs.output_size_);
+        for (size_t i = 0U; i < kernel_fake_inputs.output_size_ / sizeof(int32_t); ++i) {
+           EXPECT_EQ(static_cast<int32_t *>(td->GetAddr())[i], i);
+        }
+      }
+    }
+    context_holder.FreeAll();
+    if (!kernel_fake_inputs.file_constant_weight_dir_.empty()) {
+      ASSERT_TRUE(mmRmdir(kernel_fake_inputs.file_constant_weight_dir_.c_str()) == 0);
+    } else {
+      system(std::string("rm -rf ").append(kernel_fake_inputs.file_name_).c_str());
+    }
+  }
 };
 
 // 用例描述: 在线场景下, 不走var_mgr, FileConstantKernel功能正常:权重加载成功 + 权重数据正确.
@@ -220,5 +268,24 @@ TEST_F(FileConstantKernelUt, FileConstantKernel_ExeFileconstantKernel2Times) {
   std::string attr_file_path;
   const ge::graphStatus expected_exc_status = ge::GRAPH_SUCCESS;
   TestFileConstantKernel(attr_file_path, location, 2, expected_exc_status, kernel_fake_inputs);
+}
+
+// 用例描述: 用户设置了FileConstant的device地址，直接使用用户设置的device地址
+TEST_F(FileConstantKernelUt, FileConstantKernel_UserMem) {
+  RtSession rt_session;
+  string var_id("file_constant_node_0");
+  std::string file_constant_weight_dir = "./weight/";
+  std::string file_name = "test_copy_one_weight.bin";
+  KernelFakeInputs kernel_fake_inputs(&rt_session, var_id, file_constant_weight_dir, file_name);
+
+  std::string attr_file_path;
+  const size_t mem_size = 100U;
+  int32_t user_mem[mem_size];
+  for (size_t i = 0U; i < mem_size; ++i) {
+    user_mem[i] = i;
+  }
+  const ge::graphStatus expected_exc_status = ge::GRAPH_SUCCESS;
+  TestFileConstantUserMemKernel(attr_file_path, file_name, 2, expected_exc_status, kernel_fake_inputs,
+                                &user_mem, mem_size * sizeof(int32_t));
 }
 }  // namespace gert

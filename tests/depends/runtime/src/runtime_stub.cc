@@ -454,6 +454,18 @@ rtError_t RuntimeStub::rtsStreamGetId(void *stm, int32_t *streamId)
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStub::rtsSetStreamResLimit(rtStream_t stm, const rtDevResLimitType_t type, const uint32_t value) {
+  (void) stm;
+  (void) type;
+  (void) value;
+  return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStub::rtsUseStreamResInCurrentThread(const rtStream_t stm) {
+  (void) stm;
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStub::rtsGetThreadLastTaskId(uint32_t *taskId)
 {
   if (*taskId == 999) {
@@ -1543,6 +1555,21 @@ rtError_t rtsStreamGetId(void *stm, int32_t *streamId)
   }
   return ge::RuntimeStub::GetInstance()->rtsStreamGetId(stm, streamId);
 }
+
+rtError_t rtsSetStreamResLimit(rtStream_t stm, const rtDevResLimitType_t type, const uint32_t value) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
+  return ge::RuntimeStub::GetInstance()->rtsSetStreamResLimit(stm, type, value);
+}
+
+rtError_t rtsUseStreamResInCurrentThread(const rtStream_t stm) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
+  return ge::RuntimeStub::GetInstance()->rtsUseStreamResInCurrentThread(stm);
+}
+
 
 rtError_t rtsGetThreadLastTaskId(uint32_t *taskId)
 {

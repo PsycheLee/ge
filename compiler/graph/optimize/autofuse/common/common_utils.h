@@ -125,6 +125,8 @@ namespace ascgen_utils {
   void GetApiExtractDupSet(const ascir::ImplGraph &graph,
                          std::set<std::pair<std::string, std::string>> &pre_api_extract_dup,
                          uint32_t& total_blk_num);
+  ge::Expression CalcReservedTmpBufSizeForAscGraph(const ascir::ImplGraph &graph);
+  void GetApiSelectSet(const ascir::ImplGraph &graph, uint32_t& total_blk_num);
   bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node);
   bool IsUbScalarLoad(const ge::AscNodePtr &node);
   bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result);
@@ -181,6 +183,7 @@ namespace ascgen_utils {
   bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
+  bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
 }  // namespace ascgen_utils
 

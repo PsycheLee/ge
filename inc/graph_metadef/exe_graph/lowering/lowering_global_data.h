@@ -18,6 +18,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "register/op_impl_space_registry.h"
 #include "exe_graph/lowering/lowering_opt.h"
+#include "common/ge_common/ge_types.h"
 
 namespace gert {
 constexpr int64_t kRtMemoryTypeHbm = 0x2;
@@ -152,6 +153,28 @@ class LoweringGlobalData {
     return fixed_feature_mem_;
   }
 
+  void SetFileConstantMem(const std::vector<ge::FileConstantMem> &file_constant_mems) {
+    for (const auto &item : file_constant_mems) {
+      file_constant_mems_[item.file_name] = item;
+    }
+  }
+
+  const ge::FileConstantMem *GetFileConstantMem(const std::string &file_name) const {
+    const auto iter = file_constant_mems_.find(file_name);
+    if (iter != file_constant_mems_.end()) {
+      return &iter->second;
+    }
+    return nullptr;
+  }
+  const std::map<std::string, ge::FileConstantMem> &GetAllFileConstantMems() const {
+    return file_constant_mems_;
+  }
+
+  // if user has call aclmdlSetExternalWeightAddress
+  bool IsUserSetFileConstantMem() const {
+    return !file_constant_mems_.empty();
+  }
+
   bool IsSingleStreamScene() const {
     return is_single_stream_scene_;
   }
@@ -191,6 +214,8 @@ class LoweringGlobalData {
   std::map<int64_t, std::pair<const void *, size_t>> fixed_feature_mem_;
   bool is_single_stream_scene_{true};
   void *host_resource_center_{nullptr};
+  // user set file constant device memory, key is file name
+  std::map<std::string, ge::FileConstantMem> file_constant_mems_;
 };
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_LOWERING_LOWERING_GLOBAL_DATA_H_

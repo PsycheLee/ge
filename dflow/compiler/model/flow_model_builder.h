@@ -12,7 +12,6 @@
 
 #include <future>
 #include "graph/compute_graph.h"
-#include "graph/manager/graph_manager_utils.h"
 #include "dflow/compiler/pne/process_node_engine.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
 #include "common/ge_common/util.h"
@@ -23,9 +22,8 @@ class FlowModelBuilder {
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
                                 const ProcessNodeEngineImplPtr &pneImpl);
   void Finalize();
-  Status BuildModel(const GraphNodePtr &graph_node,
-                    const std::vector<GeTensor> &input_tensors,
-                    FlowModelPtr &flow_model);
+  Status BuildModel(Graph &graph, const std::vector<GeTensor> &input_tensors,
+                    const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
 
  private:
   struct CacheParam {

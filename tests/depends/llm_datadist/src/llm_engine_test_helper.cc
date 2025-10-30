@@ -72,14 +72,6 @@ std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
   return llm_options_;
 }
 
-const vector<std::vector<int64_t>> &LlmEngineOptionBuilder::GetInputShapes() const {
-  return input_shapes_;
-}
-
-const vector<DataType> &LlmEngineOptionBuilder::GetInputDtypes() const {
-  return input_dtypes_;
-}
-
 LlmEngineOptionBuilder &LlmEngineOptionBuilder::Role(llm::RoleType role_type) {
   role_ = role_type == llm::RoleType::PROMPT ? "Prompt" : "Decoder";
   return *this;
@@ -91,17 +83,7 @@ LlmEngineOptionBuilder &LlmEngineOptionBuilder::NumStages(int32_t num_stages) {
   return *this;
 }
 
-LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputShapes(const vector<std::vector<int64_t>> &input_shapes) {
-  input_shapes_ = input_shapes;
-  return *this;
-}
-
-LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputDataTypes(const vector<DataType> &input_dtypes) {
-  input_dtypes_ = input_dtypes;
-  return *this;
-}
-
-ge::Status DefaultGeApiStub::Initialize(const map<ge::AscendString, ge::AscendString> &options) {
+ge::Status DefaultGeApiStub::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   LLMLOGI("Stub Initialize");
   g_sessions.clear();
   g_sessions.emplace(session_id_);
@@ -116,19 +98,19 @@ ge::Status DefaultGeApiStub::Finalize() {
 
 ge::Status DefaultGeApiStub::AddGraph(uint32_t graph_id,
                                       const Graph &graph,
-                                      const map<ge::AscendString, ge::AscendString> &options) {
+                                      const std::map<ge::AscendString, ge::AscendString> &options) {
   LLMLOGI("Stub AddGraph");
   return ge::SUCCESS;
 }
 
-ge::Status DefaultGeApiStub::BuildGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
+ge::Status DefaultGeApiStub::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
   LLMLOGI("Stub BuildGraph");
   return ge::SUCCESS;
 }
 
 ge::Status DefaultGeApiStub::FeedDataFlowGraph(uint32_t graph_id,
-                                               const vector<uint32_t> &indices,
-                                               const vector<ge::Tensor> &inputs,
+                                               const std::vector<uint32_t> &indices,
+                                               const std::vector<ge::Tensor> &inputs,
                                                const DataFlowInfo &info,
                                                int32_t timeout) {
   LLMEVENT("Stub FeedDataFlowGraph, indices = %s", llm::ToString(indices).c_str());
@@ -150,8 +132,8 @@ ge::Status DefaultGeApiStub::FeedRawData(uint32_t graph_id, const uint32_t &inde
 }
 
 ge::Status DefaultGeApiStub::FetchDataFlowGraph(uint32_t graph_id,
-                                                const vector<uint32_t> &indexes,
-                                                vector<ge::Tensor> &outputs,
+                                                const std::vector<uint32_t> &indexes,
+                                                std::vector<ge::Tensor> &outputs,
                                                 DataFlowInfo &info,
                                                 int32_t timeout) {
   if (indexes.empty()) {
@@ -169,7 +151,7 @@ ge::Status DefaultGeApiStub::FetchDataFlowGraph(uint32_t graph_id,
   return ge::SUCCESS;
 }
 
-ge::Status DefaultGeApiStub::RunGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs, vector<ge::Tensor> &outputs) {
+ge::Status DefaultGeApiStub::RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
   LLMLOGI("Stub RunGraph");
   ge::Tensor output_tensor;
   llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
@@ -184,12 +166,12 @@ ge::CompiledGraphSummaryPtr DefaultGeApiStub::GetCompiledGraphSummary(uint32_t g
 }
 
 ge::Status DefaultGeApiStub::LoadGraph(const uint32_t graph_id,
-                                       const map<ge::AscendString, ge::AscendString> &options,
+                                       const std::map<ge::AscendString, ge::AscendString> &options,
                                        const string &om_file_path) {
   return ge::SUCCESS;
 }
 
-std::unique_ptr<llm::GeApi> DefaultGeApiStub::NewSession(const map<ge::AscendString, ge::AscendString> &options) {
+std::unique_ptr<llm::GeApi> DefaultGeApiStub::NewSession(const std::map<ge::AscendString, ge::AscendString> &options) {
   auto session_id = ++session_id_gen_;
   return llm::MakeUnique<DefaultGeApiStub>(session_id);
 }

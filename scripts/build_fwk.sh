@@ -63,6 +63,8 @@ checkopts()
   ENABLE_PYTHON_UT="off"
   ENABLE_PARSER_ST="off"
   ENABLE_PARSER_UT="off"
+  ENABLE_DFLOW_ST="off"
+  ENABLE_DFLOW_UT="off"
   ENABLE_GE_BENCHMARK="off"
   PLATFORM=""
   PRODUCT="normal"
@@ -70,7 +72,7 @@ checkopts()
   CMAKE_BUILD_TYPE="Release"
 
   # Process the options
-  while getopts 'CstTcbhPlmnvj:p:g:MROudKL' opt
+  while getopts 'CDstTcbhPlmnovj:p:g:MROudKL' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -87,6 +89,7 @@ checkopts()
         ENABLE_RT3_ST="on"
         ENABLE_PYTHON_ST="on"
         ENABLE_PARSER_ST="on"
+        ENABLE_DFLOW_ST="on"
         ENABLE_TEST="True"
         CMAKE_BUILD_TYPE="GCOV"
         BUILD_RELATIVE_PATH=build_st
@@ -127,6 +130,18 @@ checkopts()
         CMAKE_BUILD_TYPE="GCOV"
         BUILD_RELATIVE_PATH=build_st
         ;;
+      o)
+        ENABLE_DFLOW_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      D)
+        ENABLE_DFLOW_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
       L)
         ENABLE_RT2_UT="on"
         ENABLE_TEST="True"
@@ -144,6 +159,7 @@ checkopts()
         ENABLE_RT2_UT="on"
         ENABLE_PYTHON_UT="on"
         ENABLE_PARSER_UT="on"
+        ENABLE_DFLOW_UT="on"
         ENABLE_TEST="True"
         CMAKE_BUILD_TYPE="GCOV"
         BUILD_RELATIVE_PATH=build_ut
@@ -223,7 +239,7 @@ run_pyge_pytests() {
   cp -f ${PYGE_INSTALL_PATH}/ge/_capi/libeager_style_graph_builder_base.so ${PYGE_LIB_PATH}
   cp -f ${PYGE_INSTALL_PATH}/ge/_capi/libgraph_wrapper.so ${PYGE_LIB_PATH}
   export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${PYGE_SRC_PATH}
-  ASAN_OPTIONS=detect_leaks=0 coverage run --source=${PYGE_SRC_PATH}/ge -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
+  ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_pyge --source=${PYGE_SRC_PATH}/ge -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
   rm  ${PYGE_LIB_PATH}/libeager_style_graph_builder_base.so
   rm  ${PYGE_LIB_PATH}/libgraph_wrapper.so
 }
@@ -305,7 +321,7 @@ find ${OUTPUT_PATH} -name "*.so*" -print0 | xargs -0 -r chmod 500
 
 echo "---------------- GraphEngine output generated ----------------"
 export LD_LIBRARY_PATH=${BUILD_PATH}/tests/depends/aoe/:$LD_LIBRARY_PATH
-if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
+if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_PARSER_UT" = "Xon" ]] || [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
     cp -rf ${BUILD_PATH}/tests/ut/common/graph/ut_libgraph ${OUTPUT_PATH}
     #execute ut testcase with mem leaks by default
     if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
@@ -374,7 +390,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       export LD_PRELOAD=${USE_ASAN}
       echo "----------v1 ut start----------"
-      ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1
+
+      ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_python -m unittest discover python_tests/v1/ut
       run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       unset LD_PRELOAD
@@ -393,17 +410,33 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       fi
     fi
 
+    if [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
+      echo "---------------- Dflow UT Run Start ----------------"
+      cp -r ${BASEPATH}/tests/dflow ./tests
+
+      export PYDFLOW_SRC_PATH=${BASEPATH}/dflow/pydflow
+      export PYDFLOW_TEST_PATH=${BUILD_PATH}/tests/dflow/pydflow
+      export PYDFLOW_BUILD_PATH=${BUILD_PATH}
+      bash tests/dflow/pydflow/run_test.sh -u --ascend_install_path=${ASCEND_INSTALL_PATH}
+      unset PYDFLOW_SRC_PATH
+      unset PYDFLOW_TEST_PATH
+      unset PYDFLOW_BUILD_PATH
+    fi
+
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
       echo "Generating coverage statistics, please wait..."
       cd ${BASEPATH}
       rm -rf ${BASEPATH}/cov
       mk_dir ${BASEPATH}/cov
-      if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
-        echo "generate python coverage" ${BUILD_PATH}/.coverage
-        mv ${BUILD_PATH}/.coverage ${BASEPATH}/cov/
+      if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
+        echo "generate pydflow coverage" ${BUILD_PATH}/coverage_*
+        coverage combine ${BUILD_PATH}/coverage_*
+        mv .coverage ${BASEPATH}/cov/
       fi
       lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
               -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
+              -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/runtime/llm_datadist -d ${BUILD_PATH}/python \
+              -d ${BUILD_PATH}/python/llm_datadist_v1 -d ${BUILD_PATH}/python/llm_wrapper \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
       lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
                            '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
@@ -447,7 +480,7 @@ if [[ "X$ENABLE_GE_BENCHMARK" = "Xon" ]]; then
         exit 1;
     fi
 fi
-if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$ENABLE_RT3_ST" = "Xon" ]] || [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_PARSER_ST" = "Xon" ]]; then
+if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$ENABLE_RT3_ST" = "Xon" ]] || [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_PARSER_ST" = "Xon" ]] || [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
     cp -rf ${BUILD_PATH}/tests/st/testcase/st_run_data ${BUILD_PATH}/
     cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${BUILD_PATH}/tests/st/testcase/
     #execute st testcase with memory leak detection by default
@@ -498,7 +531,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       export LD_PRELOAD=${USE_ASAN}
       echo "----------v1 st start----------"
-      ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1/st
+      ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_python -m unittest discover python_tests/v1/st
       run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       unset LD_PRELOAD
@@ -515,6 +548,20 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         exit 1
       fi
     fi
+
+    if [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
+      echo "---------------- Dflow ST Run Start ----------------"
+      cp -r ${BASEPATH}/tests/dflow ./tests
+
+      export PYDFLOW_SRC_PATH=${BASEPATH}/dflow/pydflow
+      export PYDFLOW_TEST_PATH=${BUILD_PATH}/tests/dflow/pydflow
+      export PYDFLOW_BUILD_PATH=${BUILD_PATH}
+      bash tests/dflow/pydflow/run_test.sh -s --ascend_install_path=${ASCEND_INSTALL_PATH}
+      unset PYDFLOW_SRC_PATH
+      unset PYDFLOW_TEST_PATH
+      unset PYDFLOW_BUILD_PATH
+    fi
+
     # remove plugin
     rm -rf ${OUTPUT_PATH}/plugin
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
@@ -522,8 +569,10 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       cd ${BASEPATH}
       rm -rf ${BASEPATH}/cov
       mk_dir ${BASEPATH}/cov
-      if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
-        mv ${BUILD_PATH}/.coverage ${BASEPATH}/cov/
+      if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
+        echo "generate pydflow coverage" ${BUILD_PATH}/coverage_*
+        coverage combine ${BUILD_PATH}/coverage_*
+        mv .coverage ${BASEPATH}/cov/
       fi
       lcov -c -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/local_engine.dir \
@@ -628,7 +677,8 @@ generate_package()
 if [[ "X$ENABLE_GE_UT" = "Xoff" && "X$ENABLE_GE_ST" = "Xoff" && "X$MINDSPORE_MODE" = "Xoff" &&
       "X$ENABLE_GE_BENCHMARK" = "Xoff" && "X$ENABLE_RT2_ST" = "Xoff" && "X$ENABLE_GE_DT" = "Xoff" &&
       "X$ENABLE_RT3_ST" = "Xoff" && "X$ENABLE_RT2_UT" = "Xoff" && "X$ENABLE_PYTHON_ST" = "Xoff" &&
-      "X$ENABLE_PYTHON_UT" = "Xoff" && "X$ENABLE_PARSER_UT" = "Xoff" && "X$ENABLE_PARSER_ST" = "Xoff" ]] ; then
+      "X$ENABLE_PYTHON_UT" = "Xoff" && "X$ENABLE_PARSER_UT" = "Xoff" && "X$ENABLE_PARSER_ST" = "Xoff" &&
+      "X$ENABLE_DFLOW_UT" = "Xoff" && "X$ENABLE_DFLOW_ST" = "Xoff" ]] ; then
   generate_package
 elif [ "X$MINDSPORE_MODE" = "Xon" ]
 then

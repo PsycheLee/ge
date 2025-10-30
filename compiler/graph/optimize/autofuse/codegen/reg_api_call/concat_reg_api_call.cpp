@@ -29,10 +29,8 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   GE_ASSERT_SUCCESS(ParseConcatDim(x0, y, concat_dim), "Failed to parse concat dim");
   ConcatTiling concat_tiling;
   GE_ASSERT_SUCCESS(InitializeTiling(concat_dim, inputs, y, concat_tiling));
-  GE_ASSERT_TRUE(concat_tiling.dst_row_stride.Simplify() == concat_tiling.dst_col_size_expr.Simplify(),
-                 "Padding is not supported by concat yet");
   std::stringstream ss;
-  if (IsAllAligned(concat_tiling)) {
+  if (IsAllAligned(concat_tiling, concat_tiling.src_col_size_exprs)) {
     // by copy
     GE_ASSERT_SUCCESS(GenerateForAllAligned(inputs, y, concat_tiling, tpipe.tiler, ss));
   } else {
@@ -94,17 +92,43 @@ bool ConcatRegApiCall::NeedB8ToB16(const ConcatApiCall::ConcatTiling &tiling) {
                      });
 }
 
-void ConcatRegApiCall::DefineConcatTiling(const ConcatApiCall::ConcatTiling &tiling,
-                                          const Tiler &tiler,
-                                          std::stringstream &ss) {
-  ss << "const concat::ConcatTiling<" << tiling.src_col_size_exprs.size() << "> concat_tiling {" << std::endl;
-  ss << "  .num_rows = static_cast<uint32_t>(" << tiler.ActualSize(tiling.total_rows_expr) << "), " << std::endl;
-  ss << "  .num_dst_cols = " << tiler.Size(tiling.dst_col_size_expr, true) << ", " << std::endl;
+std::string ConcatRegApiCall::GetTilingDataType(const ConcatTiling &tiling) {
+  std::string tiling_data_type = "concat::ConcatTiling";
+  if (tiling.any_padded) {
+    tiling_data_type += "Padded";
+  }
+  return tiling_data_type;
+}
+
+void ConcatRegApiCall::DefineConcatTiling(const ConcatTiling &tiling, const Tiler &tiler, std::stringstream &ss) {
+  auto tiling_data_type = GetTilingDataType(tiling);
+  ss << "const " << tiling_data_type << "<" << tiling.src_col_size_exprs.size() << "> concat_tiling {" << std::endl;
+  ss << "  .num_rows = static_cast<uint32_t>(" << tiler.ActualSize(tiling.total_rows_expr) << ")," << std::endl;
+  ss << "  .num_dst_cols = " << tiler.Size(tiling.dst_col_size_expr, true) << "," << std::endl;
   ss << "  .num_srcs_cols = {";
   for (const auto &src_col_size : tiling.src_col_size_exprs) {
     ss << tiler.Size(src_col_size, true) << ", ";
   }
-  ss << "}" << std::endl;
+  ss << "}," << std::endl;
+  if (tiling.any_padded) {
+    ss << "  .src_row_strides = {";
+    for (const auto &src_row_stride : tiling.src_row_strides) {
+      ss << tiler.Size(src_row_stride, true) << ", ";
+    }
+    ss << "}," << std::endl;
+    ss << "  .src_second_last_dim_strides = {";
+    for (size_t i = 0UL; i < tiling.src_non_zero_strides.size(); ++i) {
+      auto stride = tiling.is_padded[i] ? tiler.Size(tiling.src_non_zero_strides[i]) : "0";
+      ss << stride << ", ";
+    }
+    ss << "}," << std::endl;
+    ss << "  .gather_mask_dim_sizes = {";
+    for (size_t i = 0UL; i < tiling.last_dim_size_exprs.size(); ++i) {
+      auto dim_size = tiling.is_padded[i] ? tiler.Size(tiling.last_dim_size_exprs[i]) : "0";
+      ss << dim_size << ", ";
+    }
+    ss << "}," << std::endl;
+  }
   ss << "};" << std::endl;
 }
 
