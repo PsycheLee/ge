@@ -55,6 +55,8 @@ class ExternalWeightManager {
 
   bool TryGetSlicedFileConstantInfo(const std::string &shard_info, FileConstantInfo &weight_info);
 
+  static std::string GetWeightPathFromOption();
+
  private:
   std::mutex mutex_;
   uint64_t session_id_;

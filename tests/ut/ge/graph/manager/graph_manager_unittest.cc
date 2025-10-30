@@ -68,6 +68,7 @@
 #include "faker/space_registry_faker.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "compiler/graph/build/graph_compile_summary_impl.h"
 
 using namespace std;
 using namespace testing;
@@ -4295,6 +4296,100 @@ TEST_F(UtestGraphManagerTest, SetIOIndexesWithSameAddr_Success_OutputOffsetIsEmp
     EXPECT_EQ(summary->GetIOIndexesWithSameAddr(io_indexes), SUCCESS);
     EXPECT_EQ(io_indexes.size(), 0U);
   }
+}
+
+TEST_F(UtestGraphManagerTest, SetExternalWeightPaths_Success_IoOffsetIsInconsistent) {
+  GraphManager graph_manager;
+  GraphNodePtr graph_node;
+  GeModelPtr ge_model;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+
+  GraphId graph_id = 1;
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+
+  auto data = graph_node->GetComputeGraph()->FindNode("data1");
+  EXPECT_NE(data, nullptr);
+  auto netoutput = graph_node->GetComputeGraph()->FindNode("Node_Output");
+  EXPECT_NE(netoutput, nullptr);
+
+  CompiledGraphSummaryPtr summary = nullptr;
+  data->GetOpDesc()->SetOutputOffset({0});
+  netoutput->GetOpDesc()->SetInputOffset({1});
+  EXPECT_EQ(graph_manager.GetCompiledGraphSummary(graph_id, summary), SUCCESS);
+  {
+    std::vector<ExternalWeightDescPtr> externalWeightPaths;
+    EXPECT_EQ(summary->GetExternalWeightPaths(externalWeightPaths), SUCCESS);
+    EXPECT_EQ(externalWeightPaths.size(), 0U);
+  }
+}
+
+TEST_F(UtestGraphManagerTest, SetExternalWeightPaths_Success_OneInputAndTwoOutputs) {
+  GraphManager graph_manager;
+  GraphNodePtr graph_node;
+  GeModelPtr ge_model;
+  CreateSummaryCompiledModelWithTwoOutputs(graph_node, ge_model);
+
+  GraphId graph_id = 1;
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+
+  CompiledGraphSummaryPtr summary = nullptr;
+  EXPECT_EQ(graph_manager.GetCompiledGraphSummary(graph_id, summary), SUCCESS);
+  {
+    std::vector<ExternalWeightDescPtr> externalWeightPath;
+    EXPECT_EQ(summary->GetExternalWeightPaths(externalWeightPath), SUCCESS);
+  }
+}
+
+TEST_F(UtestGraphManagerTest, SetExternalWeightPaths_Success_TwoInputsAndOneOutput) {
+  GraphManager graph_manager;
+  GraphNodePtr graph_node;
+  GeModelPtr ge_model;
+  CreateSummaryCompiledModelWithTwoInputs(graph_node, ge_model);
+
+  GraphId graph_id = 1;
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+
+  CompiledGraphSummaryPtr summary = nullptr;
+  EXPECT_EQ(graph_manager.GetCompiledGraphSummary(graph_id, summary), SUCCESS);
+  {
+    std::vector<ExternalWeightDescPtr> externalWeightPath;
+    EXPECT_EQ(summary->GetExternalWeightPaths(externalWeightPath), SUCCESS);
+    EXPECT_EQ(externalWeightPath.size(), 0U);
+  }
+}
+
+TEST_F(UtestGraphManagerTest, SetExternalWeightPaths_Success_SignalFileConstant) {
+  auto op_desc = std::make_shared<OpDesc>("FileConstant", FILECONSTANT);
+  EXPECT_NE(op_desc, nullptr);
+  std::string file_path = "/test_file_path";
+  int32_t offset = 1;
+  int32_t length = 1;
+  std::string file_id = "/test_file_id";
+  ASSERT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, file_path));
+  ASSERT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_OFFSET, offset));
+  ASSERT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_LENGTH, length));
+  ASSERT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, file_id));
+  auto compute_graph = std::make_shared<ComputeGraph>("test");
+  auto node = compute_graph->AddNode(op_desc);
+  auto ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+  std::shared_ptr<CompiledGraphSummary::SummaryData> summary_data = MakeShared<CompiledGraphSummary::SummaryData>();
+  auto status = summary_data->SetExternalWeightPaths(ge_model);
+  EXPECT_EQ(status, SUCCESS);
+  const auto& paths = summary_data->GetExternalWeightPaths();
+  EXPECT_EQ(paths.size(), 1U);
+  auto external_weight = paths[0];
+  EXPECT_NE(external_weight, nullptr);
+  EXPECT_EQ(external_weight->GetLocation().GetString(), file_path);
+  EXPECT_EQ(external_weight->GetOffset(), static_cast<size_t>(offset));
+  EXPECT_EQ(external_weight->GetSize(), static_cast<size_t>(length));
+  EXPECT_EQ(external_weight->GetId().GetString(), file_id);
 }
 
 TEST_F(UtestGraphManagerTest, test_checkIoReuseMemIndexesOption1) {
