@@ -12,16 +12,20 @@
 
 #include "platform/base_platform.h"
 #include "platform/platform_factory.h"
-
 namespace optimize {
 class PlatformV1 : public BasePlatform {
  public:
+  PlatformV1();
   ~PlatformV1() override = default;
   ge::Status PartitionSubFunctions(ge::AscGraph &impl_graph) override;
   std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
   unique_ptr<BasePassRunner> GetPassRunner() override;
   std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
   std::unique_ptr<BackendSpec> GetBackendSpec() const override;
+  const PlatformConfig &GetPlatformConfig() const override;
+
+ private:
+  PlatformConfig config_;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V1_PLATFORM_V1_H
