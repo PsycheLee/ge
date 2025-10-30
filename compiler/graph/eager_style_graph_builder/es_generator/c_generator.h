@@ -315,7 +315,11 @@ class CGenerator : public ICodeGenerator {
     ss << "#include \"es_c_graph_builder.h\"\n";
     ss << "#include \"compliant_node_builder.h\"\n";
     ss << "#include \"utils/extern_math_util.h\"\n";
-    ss << "#include \"es_log.h\"\n\n";
+    ss << "#include \"es_log.h\"\n";
+    ss << "#include <algorithm>\n";
+    ss << "#include <vector>\n";
+    ss << "#include <functional>\n";
+    ss << "\n";
     ss << "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
   }
   static void GenPerOpCcTail(std::stringstream &ss) {

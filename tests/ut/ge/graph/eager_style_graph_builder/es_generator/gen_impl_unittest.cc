@@ -325,6 +325,9 @@ TEST_F(GenImplLLT, Add_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -485,7 +488,11 @@ TEST_F(GenImplLLT, phony_1i_1o_OpCppGeneration) {
 #include "es_phony_1i_1o_c.h"
 #include "es_c_graph_builder.h"
 #include "compliant_node_builder.h"
-#include "utils/extern_math_util.h"#include "es_log.h"
+#include "utils/extern_math_util.h"
+#include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -652,6 +659,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -829,6 +839,9 @@ TEST_F(GenImplLLT, phony_1i1opi_1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -1011,6 +1024,9 @@ TEST_F(GenImplLLT, phony_1i_2o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -1306,6 +1322,9 @@ TEST_F(GenImplLLT, phony_1i_1o1dyo_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -1498,6 +1517,9 @@ TEST_F(GenImplLLT, phony_1i_2o1dyo_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -1850,6 +1872,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_2o2dyo1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -2091,6 +2116,9 @@ TEST_F(GenImplLLT, phony_multi_attr_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -2292,6 +2320,9 @@ TEST_F(GenImplLLT, phony_req_attrs_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -2495,6 +2526,9 @@ TEST_F(GenImplLLT, phony_opt_attrs_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -3075,6 +3109,9 @@ TEST_F(GenImplLLT, While_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -3344,6 +3381,9 @@ TEST_F(GenImplLLT, phony_mix_subgraphs_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {
@@ -3614,6 +3654,9 @@ TEST_F(GenImplLLT, phony_dup_name_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
 
 #ifdef __cplusplus
 extern "C" {

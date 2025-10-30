@@ -94,35 +94,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_ge_local_engine.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_infershape_and_folding.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_optimize_stage1.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_v1_loop.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_deleted_op.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_merge_shape_n.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_mem_opt_rule.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_memory_api.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_file_constant.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_data_slice.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_swap_pass.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/ffts_plus/scattered_collection_systemtest.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_mem_layout_conflict.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_input_merge_copy.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_optimization_option.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/dump/static_shape/static_shape_dump_test.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/graph_lint_unittest.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/common_setup.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/jit_share_graph.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/graph/common/ge_utils_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_matcher_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/subgraph_boundary_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/graph_rewriter_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/match_result_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/pattern_fusion_pass_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/decompose_pass_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/reg_pass_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_autofuse_offline.cc"
 )
 
 add_dependencies(graph_engine_test mdat)
@@ -162,6 +134,76 @@ target_link_libraries(graph_engine_test
     -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub ascendcl_stub
     gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
 )
+
+################################################################################
+# build graph_engine_compile_test
+add_executable(graph_engine_compile_test
+        "${AIR_CODE_DIR}/tests/st/testcase/test_main.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_file_constant.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_data_slice.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_swap_pass.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_mem_layout_conflict.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_input_merge_copy.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_optimization_option.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/dump/static_shape/static_shape_dump_test.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/graph_lint_unittest.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/common_setup.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/jit_share_graph.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/graph/common/ge_utils_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/subgraph_boundary_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/graph_rewriter_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/match_result_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/pattern_fusion_pass_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/decompose_pass_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/reg_pass_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_autofuse_offline.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_v1_loop.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_deleted_op.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_merge_shape_n.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_mem_opt_rule.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_memory_api.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
+        )
+
+target_compile_definitions(graph_engine_compile_test PRIVATE
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        google=ascend_private
+        CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
+        )
+
+target_compile_options(graph_engine_compile_test PRIVATE
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -fno-access-control
+        -O0 -g
+        -Wno-write-strings
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        )
+
+target_include_directories(graph_engine_compile_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+        ${AIR_CODE_DIR}/tests/framework/macro_utils
+        ${ASCGEN_DIR}/inc
+        ${AIR_CODE_DIR}/inc
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+        )
+
+target_link_libraries(graph_engine_compile_test
+        intf_pub
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -Wl,--whole-archive
+        graphengine
+        flow_graph
+        -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub ascendcl_stub
+        gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
+        )
 
 ################################################################################
 # build helper_runtime_test

@@ -455,7 +455,7 @@ target_link_libraries(ge_compiler
         opp_registry
         c_sec
         error_manager
-        slog
+        unified_dlog
         runtime_headers
         aihac_symbolizer
         Boost::boost

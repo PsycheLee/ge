@@ -21,7 +21,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "register/hidden_inputs_func_registry.h"
-#include "slog.h"
+#include "toolchain/dlog_pub.h"
 #include "external/graph/operator_factory.h"
 #include "external/graph/operator_reg.h"
 #include "external/register/op_impl_registry.h"

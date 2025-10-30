@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 #include <unordered_set>
+#include <unordered_map>
 #include "graph/attr_value.h"
 #include "graph/gnode.h"
 #include "graph/operator.h"

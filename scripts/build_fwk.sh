@@ -504,7 +504,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/st/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest --gtest_output=xml:${report_dir}/st/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_jit_execution --gtest_output=xml:${report_dir}/st/ut_jit_execution.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_eager_style_builder --gtest_output=xml:${report_dir}/st/ut_eager_style_builder.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_eager_style_builder --gtest_output=xml:${report_dir}/st/ut_eager_style_builder.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/ut_graph_construction --gtest_output=xml:${report_dir}/st/ut_graph_construction.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
           echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -542,6 +543,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       cp ${BUILD_PATH}/tests/parser/st/st_parser ${OUTPUT_PATH}
 
       RUN_TEST_CASE="${OUTPUT_PATH}/st_parser --gtest_output=xml:${report_dir}/st/st_parser.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/graph_engine_compile_test --gtest_output=xml:${report_dir}/st/graph_engine_compile_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -582,6 +584,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_libge_common_utest.dir \
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_jit_execution.dir \
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_eager_style_builder.dir \
+              -d ${BUILD_PATH}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/ut_graph_construction.dir \
               -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir \
               -d ${BUILD_PATH}/tests/st/testcase/CMakeFiles/llm_engine_test.dir \
               -d ${BUILD_PATH}/tests/st/testcase/autofuse/CMakeFiles/autofuse_test.dir \

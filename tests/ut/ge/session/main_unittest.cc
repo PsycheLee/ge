@@ -22,7 +22,7 @@
 #include "framework/common/scope_guard.h"
 #include "graph/ge_local_context.h"
 #include "graph/passes/graph_builder_utils.h"
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 #include "common/plugin/plugin_manager.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_graph_dsl/graph_dsl.h"

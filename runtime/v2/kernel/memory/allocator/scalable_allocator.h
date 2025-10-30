@@ -25,8 +25,6 @@
       dlog_info(GE_MODULE_NAME, "%lu %s %s:" fmt, GeLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__);  \
     } else if (type == DLOG_ERROR) {                          \
       GELOGE(ge::FAILED, fmt, ##__VA_ARGS__);                 \
-    } else if (type == DLOG_EVENT){                           \
-      dlog_event(GE_MODULE_NAME, "%lu %s %s:" fmt, GeLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__); \
     } else {}                                                 \
   } while (false)
 

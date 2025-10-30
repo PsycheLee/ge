@@ -1495,8 +1495,10 @@ TEST_F(MemLayoutConflictTest, UserInOutAndContinuousInOut_InsertIdentity) {
 TEST_F(MemLayoutConflictTest, UserInOutAndNoPaddingContinuousInOut_InsertIdentity) {
   DUMP_GRAPH_WHEN("PreRunAfterMemConflictProc");
   auto graph = MemConflictShareGraph::BuildUserInOutConnectNoPaddingContinuousInAndOutGraph();
+  std::map<AscendString, AscendString> options = {
+    { OPTION_BUILD_GRAPH_MODE, "offline" },
+  };
 
-  map<AscendString, AscendString> options;
   Session session(options);
   session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
   std::vector<InputTensorInfo> inputs;

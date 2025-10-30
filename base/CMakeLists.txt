@@ -207,7 +207,7 @@ target_link_libraries(ge_common
         ascend_protobuf
         c_sec
         error_manager
-        slog
+        unified_dlog
         platform
         -Wl,--as-needed
         json
@@ -270,7 +270,7 @@ target_link_libraries(ge_common_base
         ascend_protobuf
         c_sec
         error_manager
-        slog
+        unified_dlog
         platform
         ascend_dump
         exe_graph
@@ -388,7 +388,7 @@ target_link_libraries(ge_common
         ge_common_base
         c_sec
         error_manager
-        slog
+        unified_dlog
         platform
         static_mmpa
         -Wl,--as-needed
@@ -449,7 +449,7 @@ target_link_libraries(ge_common_base
         graph_base
         c_sec
         error_manager
-        slog
+        unified_dlog
         platform
         static_mmpa
         -Wl,--as-needed

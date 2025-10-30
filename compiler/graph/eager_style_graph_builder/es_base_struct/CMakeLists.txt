@@ -27,7 +27,7 @@ target_link_libraries(eager_style_graph_builder_base
         PRIVATE
         intf_pub
         slog_headers
-        slog
+        unified_dlog
         error_manager
         mmpa_headers
         graph
@@ -46,7 +46,7 @@ target_link_libraries(eager_style_graph_builder_base_static
         PRIVATE
         intf_pub
         slog_headers
-        slog
+        unified_dlog
         error_manager
         mmpa_headers
         graph

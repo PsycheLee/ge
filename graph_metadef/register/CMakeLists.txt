@@ -135,7 +135,7 @@ target_link_libraries(register
         -Wl,--no-as-needed
         ascend_protobuf
         c_sec
-        slog
+        unified_dlog
         platform
         graph
         error_manager
@@ -173,7 +173,6 @@ target_compile_definitions(register_static PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-    LOG_CPP
 )
 
 target_include_directories(register_static PUBLIC
@@ -246,7 +245,6 @@ target_compile_definitions(op_tiling_o2 PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
-    LOG_CPP
 )
 
 target_link_libraries(op_tiling_o2 PRIVATE
@@ -326,7 +324,7 @@ target_link_libraries(stub_register
         c_sec_headers
         ascend_protobuf
         c_sec
-        slog
+        unified_dlog
         json
     PUBLIC
         metadef_headers
