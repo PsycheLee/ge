@@ -5,6 +5,8 @@
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "schedule_result.h"
+#include "runtime_stub.h"
+#include "platform_context.h"
 #include <fstream>
 #include <filesystem>
 
@@ -818,4 +820,48 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForEnableParallel) {
 
   auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
   ASSERT_EQ(pos, std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, TestGenExternTilingFunc) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<ge::RuntimeStubV2Common>();
+  ge::RuntimeStub::SetInstance(stub_v2);
+  ge::AscGraph graph1("graph1");
+  ge::AscGraph graph2("graph2");
+
+  ascir::ScheduleGroup schedule_group1;
+  schedule_group1.impl_graphs.push_back(graph1);
+
+  ascir::ScheduleGroup schedule_group2;
+  schedule_group2.impl_graphs.push_back(graph1);
+  schedule_group2.impl_graphs.push_back(graph2);
+
+
+  // 单group，单graph
+  ascir::ScheduledResult schedule_result1;
+  schedule_result1.schedule_groups.push_back(schedule_group1);
+
+  // 单group，多graph
+  ascir::ScheduledResult schedule_result2;
+  schedule_result2.schedule_groups.push_back(schedule_group2);
+
+  // 多group
+  // group1单graph
+  // group2多graph
+  ascir::ScheduledResult schedule_result3;
+  schedule_result3.enable_group_parallel = true;
+  schedule_result3.schedule_groups.push_back(schedule_group1);
+  schedule_result3.schedule_groups.push_back(schedule_group2);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> graph0_results = {schedule_result1, schedule_result2, schedule_result3};
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(std::move(graph0_results));
+
+  const std::map<std::string, std::string> shape_info;
+  auto res = this->Generate(fused_schedule_result, shape_info, "", "0");
+
+  auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
+  ASSERT_EQ(pos, std::string::npos);
+  ge::RuntimeStub::Reset();
+  ge::PlatformContext::GetInstance().Reset();
 }

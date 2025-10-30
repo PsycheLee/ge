@@ -52,6 +52,7 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
          ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
          ret->gather_spec.enable_reduce_concat_fusion, ret->max_load_num);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_UNNORMAL);
+  ret->set_local_memory_size = 256 * 1024 - 8 * 1024 - 32 * 1024;
   return ret;
 }
 

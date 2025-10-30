@@ -19,6 +19,7 @@
 #include "graph/ge_context.h"
 #include "platform_context.h"
 #include "graph/utils/type_utils.h"
+#include "backend/backend_spec.h"
 
 namespace codegen {
 using namespace ge::ascir_op;
@@ -2167,6 +2168,11 @@ namespace gert {
     }
     ss << "  context->SetBlockDim(block_dim);" << std::endl;
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
+    const auto backend_spec = optimize::BackendSpec::GetInstance();
+    GE_ASSERT_NOTNULL(backend_spec);
+    if (backend_spec->set_local_memory_size > 0){
+      ss << "  context->SetLocalMemorySize(" << backend_spec->set_local_memory_size << ");" << std::endl;
+    }
     if (ascgen_utils::CanUseTilingKey(fused_schedule_result)) {
       ss << R"(
   auto tiling_key = FindBestTilingKey(*tiling_data);
