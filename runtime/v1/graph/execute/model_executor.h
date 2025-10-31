@@ -32,18 +32,18 @@ class ModelExecutor : public Executor {
 
   /// @ingroup ge
   /// @brief Load mode for graph.
-  /// @param [in] FlowModel: root model of graph compiled.
+  /// @param [in] ge_root_model: root model of graph compiled.
   /// @param [in] GraphNode: node of graph.
   /// @return Status result of function
-  Status LoadGraph(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
+  Status LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                    const rtStream_t stream = nullptr) override;
 
   /// @ingroup ge
   /// @brief Unload mode for graph.
-  /// @param [in] FlowModel: root model of graph compiled.
+  /// @param [in] ge_root_model: root model of graph compiled.
   /// @param [in] graph_id: graph identifier.
   /// @return Status result of function
-  Status UnloadGraph(const FlowModelPtr &flow_model, const uint32_t graph_id) override;
+  Status UnloadGraph(const GeRootModelPtr &ge_root_model, const uint32_t graph_id) override;
 
   /// @ingroup ge
   /// @brief Push model execution params to queue.
@@ -106,7 +106,7 @@ class ModelExecutor : public Executor {
   void AddGraphNode(const GraphId graph_id, const GraphNodePtr &graph_node);
   void RemoveGraphNode(const GraphId graph_id);
 
-  Status ModelLoad(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node, const rtStream_t stream = nullptr);
+  Status ModelLoad(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node, const rtStream_t stream = nullptr);
   Status MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_node, const GeRootModelPtr &ge_root_model,
                                         const rtStream_t stream) const;
   static Status MallocByDiffAllocator(const uint64_t session_id,
@@ -115,18 +115,18 @@ class ModelExecutor : public Executor {
                                       const rtMemType_t rt_mem_type,
                                       const GeRootModelPtr &ge_root_model);
   static Status FreeFixedFeatureMemoryIfNeed(const GeRootModelPtr &ge_root_model);
-  Status GetStreamNum(const FlowModelPtr &flow_model, uint32_t &stream_num, uint64_t &hccl_follow_stream) const;
-  Status GetEventNum(const FlowModelPtr &flow_model, uint32_t &event_num) const;
-  static Status UnloadModel(const FlowModelPtr &flow_model, const uint32_t graph_id);
+  Status GetStreamNum(const GeRootModelPtr &ge_root_model, uint32_t &stream_num, uint64_t &hccl_follow_stream) const;
+  Status GetEventNum(const GeRootModelPtr &ge_root_model, uint32_t &event_num) const;
+  static Status UnloadModel(const GeRootModelPtr &ge_root_model, const uint32_t graph_id);
   static Status UnloadPneModel(const uint32_t model_id, const uint64_t session_id, const uint32_t graph_id);
-  bool ReleaseMemory(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const;
-  bool ReleaseModel(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const;
-  Status CheckAndReleaseMemory(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
-  Status CheckAndReleaseStream(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
-  Status CheckAndReleaseEvent(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
+  bool ReleaseMemory(const GeRootModelPtr &ge_root_model, const GraphNodePtr &loaded_graph_node) const;
+  bool ReleaseModel(const GeRootModelPtr &ge_root_model, const GraphNodePtr &loaded_graph_node) const;
+  Status CheckAndReleaseMemory(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node);
+  Status CheckAndReleaseStream(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node);
+  Status CheckAndReleaseEvent(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node);
   static Status GetMemoryInfo(size_t &free);
 
-  Status CheckFreeMemory(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
+  Status CheckFreeMemory(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                                 bool &is_enough, bool &release_all) const;
   Status GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_models, const GraphNodePtr &graph_node,
                                         int64_t &sum_size, bool &reuse) const;
@@ -134,7 +134,7 @@ class ModelExecutor : public Executor {
   void RunThread();
   void StopQueue();
   void ReturnError(const RunAsyncCallback &callback, const Status ret, const std::string &log_info) const;
-  bool DoReleaseModel(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const;
+  bool DoReleaseModel(const GeRootModelPtr &ge_root_model, const GraphNodePtr &loaded_graph_node) const;
 
   bool init_flag_{false};
   uint64_t session_id_{0U};

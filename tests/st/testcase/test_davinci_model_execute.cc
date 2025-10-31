@@ -202,7 +202,7 @@ static OpDescPtr CreateOpDesc(const std::string &name,
   return op_desc;
 }
 
-Status BuildGraphNode(GraphId graph_id, GraphNodePtr &graph_node, FlowModelPtr &flow_root_model, GeModelPtr &ge_model) {
+Status BuildGraphNode(GraphId graph_id, GraphNodePtr &graph_node, GeRootModelPtr &ge_root_model, GeModelPtr &ge_model) {
   uint32_t mem_offset = 0;
   ComputeGraphPtr graph;
   BuildSampleGraph(graph, mem_offset);
@@ -211,14 +211,12 @@ Status BuildGraphNode(GraphId graph_id, GraphNodePtr &graph_node, FlowModelPtr &
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
   return SUCCESS;
@@ -420,12 +418,10 @@ TEST_F(DavinciModelTest, hccl_dump) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
+    ge_root_model->Initialize(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -469,7 +465,7 @@ TEST_F(DavinciModelTest, hccl_dump) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
@@ -521,12 +517,10 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
+    ge_root_model->Initialize(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -570,7 +564,7 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -618,12 +612,10 @@ TEST_F(DavinciModelTest, sdma_dump) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
+    ge_root_model->Initialize(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -668,7 +660,7 @@ TEST_F(DavinciModelTest, sdma_dump) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
 
     model_executor.ReturnError(nullptr, FAILED, "test return error");
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -714,11 +706,9 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetAsync(false);
     graph_node->IncreaseLoadCount();
 
@@ -765,7 +755,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   unsetenv(kEnvGeuseStaticMemory.c_str());
@@ -860,14 +850,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_file_constant) {
     // Test LoadModelOnline
     auto runtime_stub = MockForKernelLaunchExFailed();
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->Initialize(graph);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
@@ -882,8 +870,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_file_constant) {
     ModelManager::GetInstance().sess_id_to_device_ids_[0] = {0};
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.Initialize({{"ge.variableMemoryMaxSize", "12800"}}, 0), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
     runtime_stub->Reset();
   }
@@ -928,14 +916,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_const_placeholder) {
         // Test LoadModelOnline
         auto runtime_stub = MockForKernelLaunchExFailed();
         GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-        auto flow_root_model = MakeShared<FlowModel>(graph);
-        flow_root_model->AddSubModel(ge_root_model);
+        ge_root_model->Initialize(graph);
         ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
         GraphId graph_id = 1001;
         GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-        graph_node->SetFlowModel(flow_root_model);
+        graph_node->SetGeRootModel(ge_root_model);
         graph_node->SetLoadFlag(true);
         graph_node->SetAsync(true);
 
@@ -944,8 +930,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_const_placeholder) {
         ModelManager::GetInstance().sess_id_to_device_ids_[0] = {0};
         model_executor.StartRunThread();
         EXPECT_EQ(model_executor.Initialize({{"ge.variableMemoryMaxSize", "12800"}}, 0), SUCCESS);
-        EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-        EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+        EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+        EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
         EXPECT_EQ(model_executor.Finalize(), SUCCESS);
         runtime_stub->Reset();
     }
@@ -962,13 +948,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_file_constant_failed) {
     auto runtime_stub = MockForKernelLaunchExFailed();
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
@@ -981,7 +965,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_file_constant_failed) {
     ModelManager::GetInstance().sess_id_to_device_ids_[0] = {0};
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.Initialize({{"ge.variableMemoryMaxSize", "12800"}}, 0), SUCCESS);
-    EXPECT_NE(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
     runtime_stub->Reset();
   }
@@ -1030,13 +1014,11 @@ TEST_F(DavinciModelTest, unknown_shape_execute_with_file_constant_host) {
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
 
   std::map<std::string, std::string> config;
   std::string a = "ge.exec.value_bins";
@@ -1079,13 +1061,11 @@ TEST_F(DavinciModelTest, unknown_shape_execute_with_file_constant) {
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
 
   map<std::string, std::string> options{{"ge.variableMemoryMaxSize", "12800"}};
   GetThreadLocalContext().SetSessionOption(options);
@@ -1179,21 +1159,19 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -1452,9 +1430,9 @@ TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success
 
   GraphId graph_id = 1;
   GraphNodePtr graph_node;
-  FlowModelPtr flow_root_model;
+  GeRootModelPtr ge_root_model;
   GeModelPtr ge_model;
-  (void)BuildGraphNode(graph_id, graph_node, flow_root_model, ge_model);
+  (void)BuildGraphNode(graph_id, graph_node, ge_root_model, ge_model);
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("output");
@@ -1464,11 +1442,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success
   DumpManager::GetInstance().AddDumpProperties(10086, dump_properties);
 
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
   EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetOpMappingInfoTaskSize("Less_To_add_n"), 7UL);
 
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   DumpManager::GetInstance().RemoveDumpProperties(10086);
   GetThreadLocalContext().SetGraphOption({});
@@ -1569,21 +1547,19 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }
@@ -1688,21 +1664,19 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok_with_op_range) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }
@@ -1786,22 +1760,20 @@ TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   unsetenv("NPU_COLLECT_PATH_EXE");
@@ -2061,13 +2033,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_reuse_binary) {
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2075,8 +2045,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_reuse_binary) {
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   runtime_stub->Reset();
 }
@@ -2134,13 +2104,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck) {
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2148,9 +2116,9 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck) {
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   runtime_stub->Reset();
 }
@@ -2201,13 +2169,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck_args_li
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2215,9 +2181,9 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck_args_li
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   runtime_stub->Reset();
 }
@@ -2274,13 +2240,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck) {
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2288,8 +2252,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck) {
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   runtime_stub->Reset();
 }
@@ -2342,13 +2306,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck_no_ar
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2356,8 +2318,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck_no_ar
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   runtime_stub->Reset();
 }
@@ -2415,13 +2377,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_attached_vector_core) {
   // Test LoadModelOnline
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2431,9 +2391,9 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_attached_vector_core) {
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   runtime_stub->Reset();
 }
@@ -2513,22 +2473,20 @@ TEST_F(DavinciModelTest, davinci_model_execute_atomic_clean_task) {
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->Initialize(graph);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -2598,22 +2556,20 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_aicpu_deploy_host) {
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->Initialize(graph);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }
@@ -2652,22 +2608,20 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_aicpu_queue) {
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->Initialize(graph);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }
@@ -2684,8 +2638,6 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_reuse_zero_copy_memory) {
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
@@ -2700,7 +2652,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_reuse_zero_copy_memory) {
   GetContext().GetOption(OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, reuse_zero_copy_memory);
   EXPECT_EQ(reuse_zero_copy_memory, kEnabled);
 
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2708,8 +2660,8 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_reuse_zero_copy_memory) {
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
   EXPECT_EQ(model_executor.Initialize({{"ge.variableMemoryMaxSize", "5368709120"}}, graph->GetSessionID()), SUCCESS);
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   // model_executor session_id is 0, graph session_id is 10086
   (void)VarManagerPool::Instance().GetVarManager(graph->GetSessionID())->FreeVarMemory();
@@ -2734,8 +2686,6 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_cmo_offset_invalid) {
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
@@ -2749,7 +2699,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_cmo_offset_invalid) {
   GetContext().GetOption(OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, reuse_zero_copy_memory);
   EXPECT_EQ(reuse_zero_copy_memory, kEnabled);
 
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -2757,7 +2707,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_cmo_offset_invalid) {
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
   EXPECT_EQ(model_executor.Initialize({{"ge.variableMemoryMaxSize", "5368709120"}}, graph->GetSessionID()), SUCCESS);
-  EXPECT_NE(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   // model_executor session_id is 0, graph session_id is 10086
   (void)VarManagerPool::Instance().GetVarManager(graph->GetSessionID())->FreeVarMemory();
@@ -2776,7 +2726,7 @@ TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   // first model, malloc memory
   GraphId graph_id1 = 1001;
   GraphNodePtr graph_node1;
-  FlowModelPtr flow_root_model1;
+  GeRootModelPtr flow_root_model1;
   GeModelPtr ge_model1;
   (void)BuildGraphNode(graph_id1, graph_node1, flow_root_model1, ge_model1);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model1, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
@@ -2792,7 +2742,7 @@ TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   GetThreadLocalContext().SetGraphOption(options_map);
   GraphId graph_id2 = 1002;
   GraphNodePtr graph_node2;
-  FlowModelPtr flow_root_model2;
+  GeRootModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   // if previous VarManager is removed, memory leak occurs when VarResource is destroyed
   // VarManagerPool::Instance().RemoveVarManager(session_id);
@@ -2810,7 +2760,7 @@ TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   // third model, not unload all model, molloc new memory
   GraphId graph_id3 = 1003;
   GraphNodePtr graph_node3;
-  FlowModelPtr flow_root_model3;
+  GeRootModelPtr flow_root_model3;
   GeModelPtr ge_model3;
   (void)VarManagerPool::Instance().GetVarManager(session_id)->FreeVarMemory();
   VarManagerPool::Instance().RemoveVarManager(session_id);
@@ -2845,7 +2795,7 @@ TEST_F(DavinciModelTest, load_model_with_no_extending_static_memory) {
   // first model, malloc memory
   GraphId graph_id1 = 1001;
   GraphNodePtr graph_node1;
-  FlowModelPtr flow_root_model1;
+  GeRootModelPtr flow_root_model1;
   GeModelPtr ge_model1;
   (void)BuildGraphNode(graph_id1, graph_node1, flow_root_model1, ge_model1);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model1, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 128));
@@ -2859,7 +2809,7 @@ TEST_F(DavinciModelTest, load_model_with_no_extending_static_memory) {
   // second model, reuse memory of model1
   GraphId graph_id2 = 1002;
   GraphNodePtr graph_node2;
-  FlowModelPtr flow_root_model2;
+  GeRootModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
 
@@ -2893,7 +2843,7 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   // first model, malloc memory
   GraphId graph_id1 = 1001;
   GraphNodePtr graph_node1;
-  FlowModelPtr flow_root_model1;
+  GeRootModelPtr flow_root_model1;
   GeModelPtr ge_model1;
   (void)BuildGraphNode(graph_id1, graph_node1, flow_root_model1, ge_model1);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model1, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
@@ -2909,7 +2859,7 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   GetThreadLocalContext().SetGraphOption(options_map);
   GraphId graph_id2 = 1002;
   GraphNodePtr graph_node2;
-  FlowModelPtr flow_root_model2;
+  GeRootModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   // VarManagerPool::Instance().RemoveVarManager(session_id);
 
@@ -2926,7 +2876,7 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   // third model, not unload all model, molloc new memory
   GraphId graph_id3 = 1003;
   GraphNodePtr graph_node3;
-  FlowModelPtr flow_root_model3;
+  GeRootModelPtr flow_root_model3;
   GeModelPtr ge_model3;
   VarManager::Instance(session_id)->FreeVarMemory();
   VarManagerPool::Instance().RemoveVarManager(session_id);
@@ -3058,13 +3008,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
@@ -3118,12 +3066,10 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
+    ge_root_model->Initialize(graph);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -3168,7 +3114,7 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
@@ -3250,21 +3196,19 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}});
@@ -3377,24 +3321,22 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     OpDescPtr op_desc = nullptr;
     ErrorTracking::GetInstance().GetGraphTaskOpdescInfo(0, 0, op_desc);
     EXPECT_NE(op_desc, nullptr);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     op_desc = nullptr;
     ErrorTracking::GetInstance().GetGraphTaskOpdescInfo(0, 0, op_desc);
     EXPECT_TRUE(op_desc == nullptr);
@@ -3608,7 +3550,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_su
 
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
+  GeRootModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
@@ -3619,7 +3561,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_su
 
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3655,7 +3597,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_fa
 
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
+  GeRootModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
@@ -3666,7 +3608,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_fa
 
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3700,7 +3642,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
 
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
+  GeRootModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
@@ -3721,7 +3663,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
 
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3759,7 +3701,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_fai
 
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
+  GeRootModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
@@ -3770,7 +3712,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_fai
 
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3806,7 +3748,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_multi_model_stream
 
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
+  GeRootModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
@@ -3817,7 +3759,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_multi_model_stream
 
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3827,7 +3769,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_multi_model_stream
 
   GraphId graph_id_3 = 3;
   GraphNodePtr graph_node_3;
-  FlowModelPtr flow_root_model_3;
+  GeRootModelPtr flow_root_model_3;
   GeModelPtr ge_model_3;
   (void)BuildGraphNode(graph_id_3, graph_node_3, flow_root_model_3, ge_model_3);
 
@@ -3865,7 +3807,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
 
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
+  GeRootModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
@@ -3876,7 +3818,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
 
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3917,7 +3859,6 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
  // 构造包含hccl task的model1
   GraphId graph_id_1 = 1;
   GraphNodePtr graph_node_1;
-  FlowModelPtr flow_root_model_1;
   GeModelPtr ge_model_1;
 
   uint32_t mem_offset = 0;
@@ -3930,24 +3871,22 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
 
   auto ge_root_model = MakeShared<GeRootModel>();
   ge_root_model->Initialize(graph);
-  flow_root_model_1 = MakeShared<FlowModel>(graph);
-  flow_root_model_1->AddSubModel(ge_root_model);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model_1);
 
   graph_node_1 = MakeShared<GraphNode>(graph_id_1);
-  graph_node_1->SetFlowModel(flow_root_model_1);
+  graph_node_1->SetGeRootModel(ge_root_model);
   graph_node_1->SetLoadFlag(true);
   graph_node_1->SetAsync(true);
 
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_1, ATTR_MODEL_STREAM_NUM, 32));
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model_1, graph_node_1), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node_1), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
   model_mgr.model_map_.begin()->second->is_async_mode_ = true;
 
   // 构造model2
   GraphId graph_id_2 = 2;
   GraphNodePtr graph_node_2;
-  FlowModelPtr flow_root_model_2;
+  GeRootModelPtr flow_root_model_2;
   GeModelPtr ge_model_2;
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
@@ -3957,8 +3896,8 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), FAILED);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
 
-  EXPECT_EQ(model_executor.ReleaseMemory(flow_root_model_1, graph_node_1), false);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_1, graph_id_1), SUCCESS);
+  EXPECT_EQ(model_executor.ReleaseMemory(ge_root_model, graph_node_1), false);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id_1), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
 }
@@ -4081,22 +4020,20 @@ TEST_F(DavinciModelTest, davinci_model_execute_hcom_continuous_input) {
 
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->Initialize(graph);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }
@@ -4182,21 +4119,19 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}});
@@ -4276,12 +4211,10 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
+    ge_root_model->Initialize(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -4330,7 +4263,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   unsetenv(kEnvGeuseStaticMemory.c_str());
@@ -4650,21 +4583,19 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
 
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
@@ -4827,20 +4758,18 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
@@ -5009,20 +4938,18 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
@@ -5188,20 +5115,18 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
@@ -5244,12 +5169,10 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
+    ge_root_model->Initialize(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -5298,7 +5221,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   unsetenv(kEnvGeuseStaticMemory.c_str());
@@ -5378,8 +5301,6 @@ TEST_F(DavinciModelTest, TilingSink_From_OppPackage_Success) {
     dlog_setlevel(0, 0, 0);
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
     EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
     EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
@@ -5389,14 +5310,14 @@ TEST_F(DavinciModelTest, TilingSink_From_OppPackage_Success) {
     model_mgr.cust_aicpu_so_.clear();
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
     EXPECT_EQ(model_mgr.builtin_aicpu_so_.size(), 1UL);
     EXPECT_EQ(model_mgr.cust_aicpu_so_.size(), 1UL);
@@ -5427,8 +5348,6 @@ TEST_F(DavinciModelTest, TilingSink_From_Model_Success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
     EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
     EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
@@ -5482,8 +5401,6 @@ TEST_F(DavinciModelTest, TilingSink_From_Model_Failed) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
     EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
     EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
@@ -5536,8 +5453,6 @@ TEST_F(DavinciModelTest, FileConstant_Success_UserSetDeviceMem) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
     EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
     EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);

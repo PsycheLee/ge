@@ -35,9 +35,8 @@ class SessionManager {
 
   /// @ingroup ge_session
   /// @brief initialize session manager
-  /// @param [in] options session manager config options
   /// @return Status result of function
-  Status Initialize(const std::map<std::string, std::string> &options);
+  Status Initialize();
 
   /// @ingroup ge_session
   /// @brief finalize session manager

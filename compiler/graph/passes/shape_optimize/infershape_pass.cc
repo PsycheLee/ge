@@ -25,6 +25,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 
 #include "external/graph/operator_factory.h"
+#include "graph_metadef/graph/ge_context.h"
 
 namespace ge {
 namespace {
@@ -170,7 +171,7 @@ graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
       }
       if (resource_op_access_ctrl_ != nullptr && resource_context_mgr_ != nullptr) {
         // if resource_shapes changed, need add nodes which relied on this resource to repass
-        (void) RepassReliedNodeIfResourceChanged(ctx_after_infer, node);
+        GE_ASSERT_SUCCESS(RepassReliedNodeIfResourceChanged(ctx_after_infer, node));
         // if node relied on some resource ,register to mgr
         (void) RegisterNodesReliedOnResource(ctx_after_infer, node);
       }
@@ -484,6 +485,17 @@ Status InferShapePass::RepassReliedNodeIfResourceChanged(const InferenceContextP
         } else {
           // 3. node in other geop, need mark geop need rebuild
           auto graph_name = owner_root_graph->GetName();
+          std::string parallel_option;
+          (void)GetContext().GetOption("ge.AllowMultiGraphParallelCompile", parallel_option);
+          if (parallel_option == "1") {
+            REPORT_INNER_ERR_MSG("E19999", "Graph %s has node %s relied on resource %s. Resource changes trigger graph"
+                                 " rebuild, which is disabled when ge.AllowMultiGraphParallelCompile is set to \"1\".",
+                                 graph_name.c_str(), node->GetName().c_str(), key.GetString());
+            GELOGE(UNSUPPORTED, "Graph %s has node %s relied on resource %s. Resource changes trigger graph rebuild,"
+                   " which is disabled when ge.AllowMultiGraphParallelCompile is set to \"1\".",
+                   graph_name.c_str(), node->GetName().c_str(), key.GetString());
+            return UNSUPPORTED;
+          }
           GELOGI("Graph %s has node %s relied on resource %s, it will rebuild before next run", graph_name.c_str(),
                  node->GetName().c_str(), key.GetString());
           resource_op_access_ctrl_->SetStateChanged(GetResourceOpName(graph_name, node->GetName()));

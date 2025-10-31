@@ -17,9 +17,11 @@
 #include "graph/operator_factory.h"
 #include "graph/operator_reg.h"
 #include "graph_builder_utils.h"
+#include "common/mem_conflict_share_graph.h"
 #include "graph/resource_context_mgr.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "graph/debug/ge_attr_define.h"
+#include "stub/gert_runtime_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -415,6 +417,41 @@ TEST_F(UtestGraphInfershapePass, repass_relied_node_if_resource_changed) {
   auto global_need_repass_immediate_set = infershape_pass.GetGlobalNodesNeedRePassImmediately();
   EXPECT_EQ(global_need_repass_immediate_set.size(), 1);
   EXPECT_EQ((*global_need_repass_immediate_set.begin())->GetName(), "read");
+}
+
+TEST_F(UtestGraphInfershapePass, ForbiddenReCompile_WhenAllowMultiGraphParallelCompile) {
+  auto graph = BuildWhileGraph1();
+  ResourceContextMgr resource_context_mgr;
+  GraphRebuildStateCtrl resource_op_access_ctrl;
+  InferShapePass infershape_pass(&resource_op_access_ctrl, &resource_context_mgr);
+  auto read_node = graph->FindNode("read");
+  EXPECT_EQ(infershape_pass.Run(read_node), SUCCESS);
+  auto relied_nodes = resource_context_mgr.MutableNodesReliedOnResource("123");
+  EXPECT_EQ(relied_nodes.size(), 1);
+  EXPECT_EQ((*relied_nodes.begin())->GetName(), "read");
+
+  // test write1 change resource, read get repassed. both two node in curr graph
+  auto write1_node = graph->FindNode("write1");
+  EXPECT_EQ(infershape_pass.Run(write1_node), SUCCESS);
+  auto need_repass_immediate_set = infershape_pass.GetNodesNeedRePassImmediately();
+  EXPECT_EQ(need_repass_immediate_set.size(), 1);
+  EXPECT_EQ((*need_repass_immediate_set.begin())->GetName(), "read");
+
+  // test write2 change resource, read get repassed. they are in different graph
+  auto graph2 = BuildWhileGraph1();
+  graph2->SetName("i_am_a_new_graph, ha ha ha");
+  NodePtr write2_node = nullptr;
+  for (const auto &node : graph2->GetAllNodes()) {
+    if (node->GetName() == "write2") {
+      write2_node = node;
+    }
+  }
+  OptionSetter setter{{"ge.AllowMultiGraphParallelCompile", "1"}};
+  EXPECT_NE(write2_node, nullptr);
+  gert::GertRuntimeStub stub;
+  EXPECT_NE(infershape_pass.Run(write2_node), SUCCESS);
+  auto log_ret = stub.GetSlogStub().FindLog(DLOG_ERROR, "Graph g1 has node read relied on resource 123. Resource changes trigger graph rebuild, which is disabled when ge.AllowMultiGraphParallelCompile is set to \"1\"");
+  EXPECT_NE(log_ret, -1);
 }
 
 TEST_F(UtestGraphInfershapePass, update_output_from_subgraphs_for_subgraph_multiDims_success) {

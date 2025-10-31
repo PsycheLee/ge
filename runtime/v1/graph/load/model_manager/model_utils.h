@@ -17,7 +17,6 @@
 #include "graph/op_desc.h"
 #include "graph/utils/tensor_adapter.h"
 #include "common/model/ge_root_model.h"
-#include "dflow/inc/data_flow/model/pne_model.h"
 #include "framework/common/types.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 
@@ -243,7 +242,6 @@ class ModelUtils {
   static Status MallocExMem(const uint32_t device_id, RuntimeParam &runtime_param);
   static void FreeExMem(const uint32_t device_id, RuntimeParam &runtime_param,
                         const uint64_t session_id = 0UL, const bool is_online = true);
-  static void GetGeRootModels(const ge::PneModelPtr &flow_model, std::vector<std::shared_ptr<ge::PneModel>> &result);
   static bool IsSuppoprtAddrRefreshable(const uint64_t mem_types);
   static void GetAddrRefreshableFlagsByMemTypes(const std::vector<uint64_t> &mem_types, std::vector<uint8_t> &flags);
   static bool IsFeatureMapOrModelIoType(const uint64_t mem_type);

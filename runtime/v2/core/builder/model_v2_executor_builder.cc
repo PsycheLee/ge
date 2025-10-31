@@ -274,7 +274,7 @@ ge::graphStatus ModelV2ExecutorBuilder::RestoreDeviceVarMem(ModelV2Executor &exe
     const auto &graph = iter.second->GetGraph();
     GE_ASSERT_NOTNULL(graph);
     for (const auto &node : graph->GetAllNodes()) {
-      if (node->GetType() != ge::VARIABLE) {
+      if ((node->GetType() != ge::VARIABLE) && (node->GetType() != ge::CONSTANTOP)) {
         continue;
       }
       std::string placement;

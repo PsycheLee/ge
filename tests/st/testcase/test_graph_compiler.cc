@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "external/ge/ge_api.h"
+#include "external/ge/ge_api_v2.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "graph/utils/graph_utils.h"
@@ -1773,6 +1774,26 @@ TEST_F(GraphCompilerTest, test_graph_with_transdata) {
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto ret = graph_manager.OptimizeStage1(graph);
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->TopologicalSorting(), SUCCESS); // topo success, no cycle
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+}
+
+TEST_F(GraphCompilerTest, SetAllowMultiGraphParallelCompileTrue_Check_CloseVarialbePass) {
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("transdata_graph");
+  BuildGraphHasTrans(graph);
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  OptionSetter setter{{"ge.AllowMultiGraphParallelCompile", "1"}};
+  gert::GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevelInfo();
+  auto ret = graph_manager.OptimizeStage1(graph);
+  EXPECT_EQ(ret, SUCCESS);
+  auto log_check = stub.GetSlogStub().FindInfoLogRegex(
+    "get option ge.AllowMultiGraphParallelCompile = \"1\", turn off VariableOpPass");
+  EXPECT_NE(log_check, -1);
   EXPECT_EQ(graph->TopologicalSorting(), SUCCESS); // topo success, no cycle
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
@@ -5583,10 +5604,9 @@ TEST_F(GraphCompilerTest, hccl_sequence_adjust_succ) {
   auto graph = ToGeGraph(root_graph);
   map<AscendString, AscendString> options;
   options.emplace(AscendString(ge::OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION), AscendString("1"));
-  Session session(options);
+  GeSession session(options);
   session.AddGraph(1, graph, options);
-  std::vector<InputTensorInfo> inputs;
-  auto ret = session.BuildGraph(1, inputs);
+  auto ret = session.CompileGraph(1, {});
   EXPECT_EQ(ret, SUCCESS);
   uint64_t var_size = 0;
   std::map<uint32_t, std::vector<uint64_t>> graphs_mem_info;

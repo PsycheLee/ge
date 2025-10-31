@@ -56,8 +56,6 @@ graphengine:
       - python/llm_datadist/llm_datadist
       - parser/parser/
     unrelease:
-      - runner/client/ge_api_v2.cc
-      - runner/session_v2  
       - runtime/llm_datadist/v1/llm_error_codes.cc
       - python/llm_wrapper/CMakeLists.txt
       - python/llm_wrapper/llm_wrapper.cc

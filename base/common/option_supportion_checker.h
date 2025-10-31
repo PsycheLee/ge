@@ -21,5 +21,6 @@ namespace ge {
   Status GEAPICheckSupportedSessionOptions(const std::map<std::string, std::string> &input_options);
   Status GEAPICheckSupportedGraphOptions(const std::map<std::string, std::string> &input_options);
   const std::unordered_set<std::string> &GetAllGeOptionNames();
+  Status CheckAllowParallelCompile(const std::map<std::string, std::string> &options);
 } // namespace ge
 #endif

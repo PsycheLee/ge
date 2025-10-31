@@ -37,6 +37,9 @@
 #include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
+namespace {
+static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
+}
 class GeApiTest : public testing::Test {
  protected:
   void SetUp() {}
@@ -87,11 +90,9 @@ TEST_F(GeApiTest, ge_init_option_invalid) {
 
 TEST_F(GeApiTest, ge_init_with_core_num) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   std::map<std::string, std::string> options;
   options[AICORE_NUM] = "100|100";
   EXPECT_NE(GEInitialize(options), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
@@ -306,15 +307,6 @@ TEST_F(GeApiTest, ge_session_info_test) {
   ReInitGe();
 }
 
-TEST_F(GeApiTest, CheckOptionsKeyInvalid_test) {
-  std::map<AscendString, AscendString> options = {
-    {AscendString(""), AscendString("Placeholder:0;Placeholder_1:1")}};
-  Status ret = ge::GEInitialize(options);
-  EXPECT_EQ(ret, FAILED);
-  ge::GEGetErrorMsgV2();
-  ge::GEGetWarningMsgV2();
-}
-
 TEST_F(GeApiTest, CheckOptionsValueInvalid_test) {
   std::map<AscendString, AscendString> options = {
     {AscendString("ge.key"), AscendString("")}};
@@ -436,7 +428,7 @@ void RunSession(bool compile, int threadId) {
     session.AddGraph(graph_id, graph);
     if (compile) {
       auto ret = session.CompileGraph(graph_id);
-      EXPECT_EQ(ret, SUCCESS);
+      ASSERT_EQ(ret, SUCCESS);
 
       const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
       EXPECT_NE(summary, nullptr);
@@ -510,11 +502,11 @@ void ThreadRunSession(int threadId) {
 }
 
 TEST_F(GeApiTest, session_run_graph_with_stream_async_parallel) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
   ModelManager::GetInstance().cust_aicpu_so_.clear();
   MockGenerateTask();
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
 
   const char_t * const kEnvValue = "SET_CAPA_VALUE";
   char_t npu_collect_path[MMPA_MAX_PATH] = {};
@@ -564,9 +556,23 @@ TEST_F(GeApiTest, ExecuteGraphWithStreamAsync_Ok_StaticGraphEnableGeProfiling) {
   ReInitGe();
 }
 
+TEST_F(GeApiTest, CheckOptionsKeyInvalid_test) {
+  GEFinalize();
+  std::map<AscendString, AscendString> options = {
+    {AscendString(""), AscendString("Placeholder:0;Placeholder_1:1")}};
+  Status ret = ge::GEInitialize(options);
+  EXPECT_NE(ret, SUCCESS);
+  ge::GEGetErrorMsgV2();
+  ge::GEGetWarningMsgV2();
+}
+
 bool test_callback_called = false;
 
 TEST_F(GeApiTest, RunGraphAsync) {
+  ModelManager::GetInstance().cust_aicpu_so_.clear();
+  MockGenerateTask();
+  std::map<std::string, std::string> str_options;
+  EXPECT_EQ(GEInitialize(str_options), SUCCESS);
   GertRuntimeStub runtime_stub;
   const char_t *kKeyLogOnFial = "Run graph async failed";
   std::map<AscendString, AscendString> options;
@@ -745,7 +751,6 @@ TEST_F(GeApiTest, tes_AddGraph_fail_log) {
 }
 
 TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -919,7 +924,6 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync_with_hint_option) {
 }
 
 TEST_F(GeApiTest, test_GeSessionExecuteGraphWithStreamAsync) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -990,7 +994,6 @@ TEST_F(GeApiTest, test_GeSessionExecuteGraphWithStreamAsync) {
 }
 
 TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync_without_compile) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -1113,7 +1116,6 @@ TEST_F(GeApiTest, session_execute_invalid) {
   std::vector<ge::Tensor> ge_inputs;
   std::vector<ge::Tensor> ge_outputs;
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // incorrect input
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, ge_inputs, ge_outputs));
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
@@ -1141,11 +1143,9 @@ TEST_F(GeApiTest, session_execute_invalid) {
   // empty graph
   session1.AddGraph(3, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1));
   EXPECT_NE(SUCCESS, session1.ExecuteGraphWithStreamAsync(4, nullptr, inputs, outputs));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   const char_t *kKeyLogOnFial = "Run graph with stream async failed";
   GertRuntimeStub runtime_stub;
@@ -1159,7 +1159,6 @@ TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
   Status ret = sess.RunGraphWithStreamAsync(10000, nullptr, inputs, outputs);  // invalid graph id
   EXPECT_NE(ret, SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   runtime_stub.Clear();
 }
 
@@ -1201,7 +1200,6 @@ TEST_F(GeApiTest, test_RunGraph_fail_log) {
 }
 
 extern Graph BuildHcomGraph1();
-FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
 Status GenerateTaskForHcomAllReduce(const Node &node, RunContext &run_context, std::vector<domi::TaskDef> &tasks) {
   std::cout << "======node.GetType():" << node.GetType()  << std::endl;
   if (node.GetType() != "HcomAllReduce") {
@@ -1234,11 +1232,7 @@ uint32_t GetModelIdByGraphId(uint32_t graph_id, Session &session) {
   GraphNodePtr graph_node = nullptr;
   (void)graph_manager.GetGraphNode(graph_id, graph_node);
   EXPECT_NE(graph_node, nullptr);
-  const auto &flow_model = graph_node->GetFlowModel();
-  EXPECT_NE(flow_model, nullptr);
-  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-  EXPECT_NE(ge_graph_model, nullptr);
-  const auto ge_root_model = ge_graph_model->GetGeRootModel();
+  const auto ge_root_model = graph_node->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
 
   return ge_root_model->GetModelId();

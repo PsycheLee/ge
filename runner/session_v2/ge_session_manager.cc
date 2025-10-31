@@ -17,8 +17,7 @@
 #include "graph/manager/session_id_manager.h"
 
 namespace ge {
-Status GeSessionManager::Initialize(const std::map<std::string, std::string> &options) {
-  (void)options;
+Status GeSessionManager::Initialize() {
   if (init_flag_) {
     GELOGW("GeSession Manager has been initialized.");
     return SUCCESS;

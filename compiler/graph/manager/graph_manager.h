@@ -114,24 +114,30 @@ class GraphManager {
   /// @param [in] inputs input data
   /// @param [out] models build result
   /// @return Status result of function
+  Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, GeRootModelPtr &ge_root_model,
+                    uint64_t session_id = 0, bool async = false);
+  // delete after code sync
   Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                     uint64_t session_id = 0, bool async = false);
+
+  Status BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
+                               GeRootModelPtr &ge_root_model, uint64_t session_id = 0, bool async = false);
+  // delete after code sync
   Status BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                                uint64_t session_id = 0, bool async = false);
 
-  Status InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
+  Status InnerLoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                         const rtStream_t stream = nullptr) const;
-  
+
+  // delete after code sync
   Status LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
                    const GraphNodePtr &graph_node, const rtStream_t stream);
 
-  Status LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                   const rtStream_t stream) const;
+  Status LoadGraph(const uint32_t graph_id, const GeRootModelPtr &ge_root_model,
+                   const GraphNodePtr &graph_node, const rtStream_t stream);
 
   Status BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
-                                     FlowModelPtr &flow_model, uint64_t session_id);
-
-  FlowModelPtr GetFlowModel(const GraphId &graph_id) const;
+                                     GeRootModelPtr &ge_root_model, uint64_t session_id);
 
   /// @ingroup ge_graph
   /// @brief Save extra attribute to Model
@@ -183,8 +189,6 @@ class GraphManager {
 
   void SetOptionsRunGraphFlag(bool run_graph_flag);
 
-  bool GetOptionsRunGraphFlag() const;
-
   Status GenCheckPointGraph(const std::map<std::string, GeTensorDesc> &all_variables, Graph &graph) const;
 
   Status SaveVariables(const Graph &graph, const std::vector<std::string> &var_names,
@@ -213,7 +217,7 @@ class GraphManager {
 
   Status GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> &graphs_mem_info) const;
 
-  Status GetGraphModelId(uint32_t graph_id, uint32_t &model_id);
+  Status CompileGraph(uint32_t graph_id, uint64_t session_id, const vector<ge::Tensor> &inputs);
 
   Status CompileGraph(uint32_t graph_id, uint64_t session_id);
 
@@ -230,10 +234,6 @@ class GraphManager {
 
   Status UpdateRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size);
 
-  // 规避方案：配合loadGraph接口，将反序列化的flowmodel加载到graphnode中
-  Status CreateGraphNode(const uint32_t graph_id,
-                         const std::map<std::string, std::string> &options,
-                         const FlowModelPtr flow_model);
   static Status SetRunContext(const GraphNodePtr &graph_node);
   Status GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) const;
   const std::vector<GraphId> &GetOrderedGraphIds() const;
@@ -243,7 +243,7 @@ class GraphManager {
 
   // temporary solution, set rebuild_ctrl from external to share variable change between different graph_manager object
   void SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl);
-  Status SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) const;
+  Status SetFrozenInputAttrs(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node) const;
  private:
   struct CompilerStages {
     GraphPrepare preparer;
@@ -265,7 +265,7 @@ class GraphManager {
                                                 const GEThreadLocalContext &ge_context, int32_t device_id);
   Status CheckGraphExisted(const GraphId &graph_id, bool &is_added);
   Status RunCustomPass(ConstGraphPtr const_graph) const;
-  Status PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
+  Status PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs, GeRootModelPtr &ge_root_model,
                 uint64_t session_id = INVALID_SESSION_ID);
   Status SaveOriginCommunicationNodes(const ComputeGraphPtr &compute_graph) const;
   Status VerifyCommNodesOrderAfterEngineAssigned(const ComputeGraphPtr &compute_graph) const;
@@ -289,7 +289,7 @@ class GraphManager {
                GeRootModelPtr &ge_root_model, uint64_t session_id);
 
   Status StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
-                          FlowModelPtr &ge_root_model, uint64_t session_id = INVALID_SESSION_ID,
+                          GeRootModelPtr &ge_root_model, uint64_t session_id = INVALID_SESSION_ID,
                           const rtStream_t stream = nullptr);
 
   Status InnerRunGraph(const GraphNodePtr &graph_node, const GraphId &graph_id, const std::vector<GeTensor> &inputs,
@@ -378,7 +378,7 @@ class GraphManager {
 
   Status SubexpressionMigration(ComputeGraphPtr &compute_graph) const;
 
-  bool CheckModelLoad(const FlowModelPtr &flow_model, bool load_flag) const;
+  bool CheckModelLoad(const GeRootModelPtr &ge_root_model, bool load_flag) const;
 
   bool IsGraphNeedBuild(const GraphNodePtr &graph_node) const;
 
@@ -422,7 +422,7 @@ class GraphManager {
 
   Status SetStagesOptions(uint32_t graph_id);
 
-  Status UnloadModel(FlowModelPtr flow_model, uint32_t graph_id);
+  Status UnloadModel(GeRootModelPtr ge_root_model, uint32_t graph_id);
 
   void SetSessionGraphId(ComputeGraphPtr compute_graph, uint32_t graph_id) const;
 
