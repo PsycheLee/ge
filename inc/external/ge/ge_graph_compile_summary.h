@@ -15,6 +15,7 @@
 #include "ge_api_types.h"
 #include "ge_error_codes.h"
 #include "ge_feature_memory.h"
+#include "ge_external_weight_desc.h"
 
 namespace ge {
 class GE_FUNC_VISIBILITY CompiledGraphSummary {
@@ -97,6 +98,8 @@ class GE_FUNC_VISIBILITY CompiledGraphSummary {
   Status GetOutputDtypes(std::vector<ge::DataType> &dtypes) const;
 
   Status GetIOIndexesWithSameAddr(std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) const;
+
+  Status GetExternalWeightPaths(std::vector<ExternalWeightDescPtr> &paths) const;
 
  private:
   CompiledGraphSummary() = default;

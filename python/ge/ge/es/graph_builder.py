@@ -77,6 +77,7 @@ class GraphBuilder:
             TypeError: If name is not a string or None.
             RuntimeError: If graph builder creation fails.
         """
+        self._handle = None
         # Never store strong references to TensorHolder in GraphBuilder, now or in the future,
         # to avoid reference cycles.
         if name is not None and not isinstance(name, str):
@@ -201,6 +202,32 @@ class GraphBuilder:
         tensor_holder = TensorHolder._create_from(tensor_handle, self)
         self._apply_scope_infos_to_node(tensor_holder)
         return tensor_holder
+
+    def create_inputs(self, num: int, start_index: int = 0) -> List[TensorHolder]:
+        """Create multiple inputs.
+        
+        Args:
+            num: Number of inputs to create.
+            start_index: Start index of the inputs, if not 0 means other inputs have been created, 
+             the overall input node index should start from 0 and be continuous increment.
+
+        Returns:
+            List of TensorHolder representing the inputs. 
+            TensorHolder is DataType.DT_FLOAT and Format.FORMAT_ND and shape is [].
+
+        Raises:
+            TypeError: If arguments have incorrect types.
+            RuntimeError: If input creation fails.
+        """
+        self._check_usable("create inputs")
+
+        if not isinstance(num, int) or num <= 0:
+            raise TypeError("Number of inputs must be a positive integer")
+
+        if not isinstance(start_index, int) or start_index < 0:
+            raise TypeError("Start index must be a non-negative integer")
+
+        return [self.create_input(i) for i in range(start_index, start_index + num)]
 
     def create_const_int64(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
         """Create int64 constant tensor.

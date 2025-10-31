@@ -59,6 +59,22 @@ class TestGraphBuilder:
         assert isinstance(input_tensor, TensorHolder)
         assert input_tensor._handle is not None
 
+    def test_create_inputs_simple(self, builder):
+        """测试创建多个简单输入"""
+        input_tensors = builder.create_inputs(3)
+        assert isinstance(input_tensors, list)
+        assert len(input_tensors) == 3
+        for input_tensor in input_tensors:
+            assert isinstance(input_tensor, TensorHolder)
+            assert input_tensor._handle is not None
+
+    def test_create_inputs_invalid_args(self, builder):
+        """测试创建多个简单输入无效参数"""
+        with pytest.raises(TypeError, match="Number of inputs must be a positive integer"):
+            builder.create_inputs(0)
+        with pytest.raises(TypeError, match="Start index must be a non-negative integer"):
+            builder.create_inputs(1, start_index=-1)
+
     def test_create_input_with_details(self, builder):
         """测试创建详细输入"""
         input_tensor = builder.create_input(

@@ -117,7 +117,11 @@ Status ModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildStateCtrl
   const auto &external_weight_manager =
       ExternalWeightManagerPool::Instance().GetManager(GetContext().SessionId());
   GE_CHECK_NOTNULL(external_weight_manager);
-  external_weight_manager->SetWeightPath(cache_dir_ + kFinalWeightDirName);
+  std::string option_str = ExternalWeightManager::GetWeightPathFromOption();
+  if(option_str.empty()){
+    option_str = cache_dir_ + kFinalWeightDirName;
+  }
+  external_weight_manager->SetWeightPath(option_str);
   GELOGI("Init end, cache_dir=%s, graph_key=%s, cache_file=%s, index_file=%s, cache manual check = %d.",
          cache_dir_.c_str(), cache_index_.graph_key.c_str(), cache_index_.cache_file_name.c_str(),
          index_file_.c_str(), static_cast<int32_t>(cache_manual_check_));
@@ -406,7 +410,11 @@ Status ModelCache::TryLoadModelFromCache(const ComputeGraphPtr &root_graph, GeRo
   GE_TRACE_START(LoadModel);
   GE_CHK_STATUS_RET(LoadToGeRootModel(cache_index_.cache_file_name, ge_root_model),
                     "Failed to load model, cache_file:%s", cache_index_.cache_file_name.c_str());
-  GE_CHK_STATUS_RET(AssignConstantVarMem(ge_root_model, cache_dir_ + "/weight/", session_id_, graph_id_),
+  std::string option_external_weight_dir = ExternalWeightManager::GetWeightPathFromOption();
+  if(option_external_weight_dir.empty()){
+    option_external_weight_dir = cache_dir_ + "/weight/";
+  }
+  GE_CHK_STATUS_RET(AssignConstantVarMem(ge_root_model, option_external_weight_dir, session_id_, graph_id_),
       "Failed to assign constant mem for cache model, cache_file:%s", cache_index_.cache_file_name.c_str());
   GE_ASSERT_SUCCESS(UpdateGeModelSessionId(ge_root_model, session_id_), "Failed to update ge model session id");
   std::string session_graph_id;

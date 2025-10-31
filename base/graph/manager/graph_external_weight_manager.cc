@@ -32,7 +32,12 @@ void to_json(nlohmann::json &j, const FileConstantMeta &meta) {
 }
 
 ExternalWeightManager::ExternalWeightManager(const uint64_t session_id) : session_id_(session_id) {
-  weight_path_ = FileConstantUtils::GetTmpWeightDir(mmGetPid(), session_id_);
+  std::string option_str = ExternalWeightManager::GetWeightPathFromOption();
+  if(option_str.empty()){
+    weight_path_ = FileConstantUtils::GetTmpWeightDir(mmGetPid(), session_id_);
+  } else {
+    weight_path_ = option_str;
+  }
 }
 
 void ExternalWeightManager::Finalize() noexcept {
@@ -86,6 +91,13 @@ bool ExternalWeightManager::TryGetSlicedFileConstantInfo(const std::string &shar
     return true;
   }
   return false;
+}
+
+std::string ExternalWeightManager::GetWeightPathFromOption(){
+  std::string option_str;
+  std::string option_external_weight_dir = "ge.externalWeightDir";
+  (void)GetThreadLocalContext().GetOption(option_external_weight_dir, option_str);
+  return option_str;
 }
 
 ExternalWeightManagerPool &ExternalWeightManagerPool::Instance() {

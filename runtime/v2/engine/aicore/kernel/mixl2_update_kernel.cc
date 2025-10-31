@@ -12,7 +12,7 @@
 #include "common/sgt_slice_type.h"
 #include "aicore_update_kernel.h"
 #include "register/op_tiling.h"
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "kernel/kernel_log.h"
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/multi_stream_mem_block.h"
@@ -228,13 +228,15 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
 
   rtArgsSizeInfo_t rt_args_size{};
   auto &addr = rt_args_size.infoAddr;
-  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD - kFFTSDumpExtNum);
+  const size_t limit_adx_size = (Adx::DFX_MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD - kFFTSDumpExtNum);
   size = (size > limit_adx_size) ? limit_adx_size : size;
   size_t report_size = Adx::ADUMP_ARGS_EXCEPTION_HEAD + size + kFFTSDumpExtNum;
-  addr = Adx::AdumpGetSizeInfoAddr(report_size, rt_args_size.atomicIndex);
+  uint64_t atomicIndex64 = static_cast<uint64_t>(rt_args_size.atomicIndex);
+  addr = Adx::AdumpGetDFXInfoAddrForDynamic(report_size, atomicIndex64);
+  rt_args_size.atomicIndex = static_cast<uint32_t>(atomicIndex64);
   FE_ASSERT_NOTNULL(addr);
   size_t rep_num = 0;
-  static_cast<uint64_t *>(addr)[rep_num++] = static_cast<uint64_t>(rt_args_size.atomicIndex);
+  static_cast<uint64_t *>(addr)[rep_num++] = atomicIndex64;
   static_cast<uint64_t *>(addr)[rep_num++] = size + kFFTSDumpExtNum;
   uint64_t ctx_id = rt_args->NeedAtomicClean() ? 1UL : 0UL;
   static_cast<uint64_t *>(addr)[rep_num++] = ctx_id;

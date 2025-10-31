@@ -33,6 +33,8 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/operator_factory_impl.h"
 #include "ge_running_env/fake_op.h"
+#include "register/node_converter_registry.h"
+#include "register/kernel_registry.h"
 #include "graph/utils/tensor_adapter.h"
 
 using namespace std;
@@ -690,6 +692,36 @@ static Graph BuildGetNextSinkGraphWithSubgraph() {
   return ToGeGraph(g1);
 }
 
+static Graph CreateHybridGraph() {
+  DEF_GRAPH(test_graph) {
+    const auto data0 = OP_CFG(DATA)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1,3,3})
+        .Build("data0");
+    const auto data1 = OP_CFG(DATA)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1,3,3})
+        .Build("data1");
+    auto add0 = OP_CFG(ADD)
+        .InCnt(2)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {})
+        .Build("add0");
+
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .Build("net_output");
+
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(add0));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(add0));
+    CHAIN(NODE(add0)->EDGE(0, 0)->NODE(net_output));
+  };
+  return ToGeGraph(test_graph);
+}
+
 static Graph CreateDynamicDimsGraph() {
   DEF_GRAPH(test_graph) {
     const auto data0 = OP_CFG(DATA)
@@ -1185,6 +1217,79 @@ void FakeMultiDimsEngine(GeRunningEnvFaker &ge_env) {
   ge_env.Install(FakeOp(MUL).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
   ge_env.Install(FakeOp(DATA).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
   ge_env.Install(FakeOp(ADD).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+}
+
+TEST_F(OnlineInferTest, online_infer_hybrid_mode) {
+  GeRunningEnvFaker ge_env;
+  auto multi_dims = MakeShared<FakeMultiDimsOptimizer>();
+  ge_env.Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine").Priority(PriorityEnum::COST_0));
+  ge_env.Install(FakeEngine("VectorEngine").KernelInfoStore("VectorLib").GraphOptimizer("VectorEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU").KernelInfoStore("AicpuLib").GraphOptimizer("aicpu_tf_optimizer").Priority(PriorityEnum::COST_3));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU_ASCEND").KernelInfoStore("AicpuAscendLib").GraphOptimizer("aicpu_ascend_optimizer").Priority(PriorityEnum::COST_2));
+  ge_env.Install(FakeEngine("DNN_HCCL").KernelInfoStore("ops_kernel_info_hccl").GraphOptimizer("hccl_graph_optimizer").GraphOptimizer("hvd_graph_optimizer").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("RTSLib").GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_9));
+  ge_env.Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_10));
+  ge_env.Install(FakeEngine("DSAEngine").KernelInfoStore("DSAEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("AIcoreEngine").GraphOptimizer("MultiDims", multi_dims));
+  ge_env.Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CASE).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(EXIT).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SEND).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SENDNOTIFY).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(RECV).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("MapIndex").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("UpdateTensorDesc").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("LabelSet").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelSwitchByIndex").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelGotoEx").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(MUL).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(DATA).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(ADD).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("GetShape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCAT).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCATV2).InfoStoreAndBuilder("AiCoreLib"));
+  Graph graph = CreateHybridGraph();
+
+  // new session & add graph
+  map<AscendString, AscendString> empty_options;
+  Session session(empty_options);
+  map<AscendString, AscendString> options = {{"ge.compileHybridMode", "1"},
+      {"ge.inputShape", "data0:-1,3,3;data1:-1,3,3"}, {"ge.dynamicDims", "1,1;10,10"}, {"ge.dynamicNodeType", "1"}};
+  auto ret = session.AddGraph(10, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  vector<Tensor> inputs;
+  vector<Tensor> outputs;
+  ge::Tensor tensor;
+  TensorDesc tensor_desc(Shape({3, 3, 3}), FORMAT_ND, DT_FLOAT);
+  tensor.SetTensorDesc(tensor_desc);
+  std::vector<uint8_t> data(27 * 4, 1);
+  tensor.SetData(data);
+  inputs.emplace_back(tensor);
+  inputs.emplace_back(tensor);
+  outputs.emplace_back(tensor);
+  // build_graph through session
+  EXPECT_EQ(session.BuildGraph(10, inputs), SUCCESS);
+  EXPECT_FALSE(session.IsGraphNeedRebuild(10));
+  EXPECT_EQ(session.RunGraphAsync(10, inputs, nullptr), SUCCESS);
+
+  // dynamic gear execute
+  inputs.clear();
+  outputs.clear();
+  tensor_desc.SetShape(Shape({1,3,3}));
+  tensor.SetTensorDesc(tensor_desc);
+  inputs.emplace_back(tensor);
+  inputs.emplace_back(tensor);
+  outputs.emplace_back(tensor);
+  EXPECT_EQ(session.RunGraphAsync(10, inputs, nullptr), SUCCESS);
+
+  ge_env.Reset();
+  ge_env.InstallDefault();
 }
 
 TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph) {

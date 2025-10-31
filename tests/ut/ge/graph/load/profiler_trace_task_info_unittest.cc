@@ -33,7 +33,7 @@ TEST_F(UtestProfilerTraceTaskInfo, task_init_infer) {
   ProfilerTraceTaskInfo task_info;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -50,7 +50,7 @@ TEST_F(UtestProfilerTraceTaskInfo, test_init_train) {
   domi::GetContext().is_online_model = true;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   EXPECT_EQ(task_info.Init(*task, &model), SUCCESS);
@@ -67,7 +67,7 @@ TEST_F(UtestProfilerTraceTaskInfo, test_distribute) {
   domi::GetContext().is_online_model = false;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   task_info.Init(*task, &model);
@@ -87,7 +87,7 @@ TEST_F(UtestProfilerTraceTaskInfo, test_distribute_out_range) {
   ProfilerTraceTaskInfo task_info;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   task_info.Init(*task, &model);
@@ -104,7 +104,7 @@ TEST_F(UtestProfilerTraceTaskInfo, TestDistribute_MockFail) {
   ProfilerTraceTaskInfo task_info;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   task_info.Init(*task, &model);

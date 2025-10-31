@@ -35,6 +35,7 @@ class UserGraphsManager {
                    void *stream);
   Status ExecuteGraphWithStreamAsync(uint32_t user_graph_id, void *stream, const std::vector<gert::Tensor> &inputs,
                                      std::vector<gert::Tensor> &outputs);
+  Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
  private:
   UserGraphControl* GetUserGraphControl(uint32_t user_graph_id);
  private:

@@ -60,7 +60,7 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_init) {
   EXPECT_EQ(kernel_ex_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), FAILED);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   domi::KernelExDef *kernel_ex_def = task_def.mutable_kernel_ex();
@@ -138,7 +138,7 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_info_copy) {
   model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(new uint8_t[model.runtime_param_.mem_size]);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -220,7 +220,7 @@ TEST_F(UtestKernelExTaskInfo, init_with_zero_copy) {
     (uint64_t)ge::MemoryAppType::kMemoryTypeModelIo}};
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -277,7 +277,7 @@ TEST_F(UtestKernelExTaskInfo, init_for_known_node) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -362,7 +362,7 @@ TEST_F(UtestKernelExTaskInfo, init_for_known_node_host_only) {
   model.runtime_param_.memory_infos[RT_MEMORY_HOST_SVM] = std::move(host_svm_mem_info);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -693,7 +693,7 @@ TEST_F(UtestKernelExTaskInfo, testUpdateArgs) {
   model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(new uint8_t[model.runtime_param_.mem_size]);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 

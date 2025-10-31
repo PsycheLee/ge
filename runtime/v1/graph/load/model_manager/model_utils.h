@@ -226,7 +226,7 @@ class ModelUtils {
   /// @ingroup ge
   /// @brief Set device.
   /// @return Status
-  static Status SetDevice(const uint32_t device_id, const int64_t die_id);
+  static Status SetDevice(const uint32_t device_id);
 
   /// @ingroup ge
   /// @brief Reset device.

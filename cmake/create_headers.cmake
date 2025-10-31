@@ -90,9 +90,9 @@ target_include_directories(opcompiler_headers INTERFACE
 
 add_library(adump_headers INTERFACE)
 target_include_directories(adump_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/adump
-    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump/external
 )
 
 add_library(qos_manager_headers INTERFACE)

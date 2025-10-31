@@ -71,6 +71,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
         ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.87.0
         ${ASCEND_INSTALL_PATH}
+        ${ASCEND_INSTALL_PATH}/pkg_inc
     )
 endif()
 
@@ -294,6 +295,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_ST)
         add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
+    elseif(ENABLE_DFLOW_ST)
+        add_dependencies(select_targets graphtuner_executor)
     elseif(ENABLE_GE_UT AND NOT ENABLE_RT2_UT)
         add_dependencies(select_targets ut_libgraph
                 ut_libge_multiparts_utest
@@ -322,6 +325,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_UT)
         add_dependencies(select_targets ut_libgraph ut_parser ut_graph)
+    elseif(ENABLE_DFLOW_UT)
+        add_dependencies(select_targets ut_libgraph)
     elseif(ENABLE_GE_DT)
         add_dependencies(select_targets ge_manual_test)
     elseif(ENABLE_GE_C_LLT)

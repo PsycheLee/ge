@@ -89,7 +89,7 @@ TEST_F(UtestHcclTaskInfo, success_get_task_id) {
 TEST_F(UtestHcclTaskInfo, test_SetFollowStream) {
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.main_follow_stream_mapping_[0].emplace_back(stream);
 
@@ -118,7 +118,7 @@ TEST_F(UtestHcclTaskInfo, success_task_init_args) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   OpsKernelExecutorManager::GetInstance().Initialize({});
@@ -177,7 +177,7 @@ TEST_F(UtestHcclTaskInfo, success_task_init_args) {
 TEST_F(UtestHcclTaskInfo, success_task_init) {
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0, 0};
@@ -277,7 +277,7 @@ TEST_F(UtestHcclTaskInfo, hccl_task_overflow_dump) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0};
@@ -328,7 +328,7 @@ TEST_F(UtestHcclTaskInfo, fail_task_init) {
   EXPECT_EQ(hccl_task_info.Init(task_def, &model), FAILED);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0};
@@ -382,7 +382,7 @@ TEST_F(UtestHcclTaskInfo, success_hccl_get_private_def_by_task_def) {
   task7->set_type(RT_MODEL_TASK_HCCL);
   // for SetStream
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   model.stream_flag_list_.push_back(0);
@@ -560,7 +560,7 @@ TEST_F(UtestHcclTaskInfo, Calculate_Update_Args) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0};
@@ -631,7 +631,7 @@ TEST_F(UtestHcclTaskInfo, success_task_init_with_qos) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0};

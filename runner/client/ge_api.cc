@@ -44,7 +44,7 @@
 #include "runtime/v2/core/debug/kernel_tracing.h"
 #include "session/session_manager.h"
 #include "session/session_utils.h"
-#include "toolchain/plog.h"
+#include "plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "lib_qos_manager.h"
@@ -513,10 +513,10 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<s
   GELOGD("Adding graph to session, graph_id: %u", graph_id);
 
   Status ret = FAILED;
-  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
+  const UserHybridGraphManagerPtr user_hybrid_graph_manager = g_session_manager->GetUserHybridGraphManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_hybrid_graph_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
   const bool is_enable_slice_schedule = EnableSliceSchedule();
-  ret = user_graphs_manager->AddGraph(graph_id, graph, options);
+  ret = user_hybrid_graph_manager->AddGraph(graph_id, graph, options);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
 
@@ -555,9 +555,9 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<A
   GELOGD("Adding graph to session");
   Status ret = FAILED;
   auto isEnableSliceSchedule = EnableSliceSchedule();
-  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
-  ret = user_graphs_manager->AddGraph(graph_id, graph, str_options);
+  const UserHybridGraphManagerPtr user_hybrid_graph_manager = g_session_manager->GetUserHybridGraphManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_hybrid_graph_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
+  ret = user_hybrid_graph_manager->AddGraph(graph_id, graph, str_options);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
 
@@ -619,9 +619,9 @@ Status Session::RemoveGraph(uint32_t graph_id) {
   // call RemoveGraph
   Status ret = FAILED;
   auto isEnableSliceSchedule = EnableSliceSchedule();
-  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Remove graph failed, session_id:%lu.", sessionId_);
-  ret = user_graphs_manager->RemoveGraph(graph_id);
+  const UserHybridGraphManagerPtr user_hybrid_graph_manager = g_session_manager->GetUserHybridGraphManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_hybrid_graph_manager != nullptr, FAILED, "Remove graph failed, session_id:%lu.", sessionId_);
+  ret = user_hybrid_graph_manager->RemoveGraph(graph_id);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Remove graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
 
@@ -874,9 +874,9 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inp
 
   Status ret = FAILED;
   auto isEnableSliceSchedule = EnableSliceSchedule();
-  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Build graph failed, session_id:%lu.", sessionId_);
-  ret = user_graphs_manager->BuildGraph(graph_id, inputs);
+  const UserHybridGraphManagerPtr user_hybrid_graph_manager = g_session_manager->GetUserHybridGraphManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_hybrid_graph_manager != nullptr, FAILED, "Build graph failed, session_id:%lu.", sessionId_);
+  ret = user_hybrid_graph_manager->BuildGraph(graph_id, inputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Build graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
   GELOGD("BuildGraph finished in Session, graph_id: %u, isEnableSliceSchedule:%u", graph_id, isEnableSliceSchedule);
@@ -905,9 +905,9 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
 
   Status ret = FAILED;
   auto isEnableSliceSchedule = EnableSliceSchedule();
-  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Run graph async failed, session_id:%lu.", sessionId_);
-  ret = user_graphs_manager->RunGraphAsync(graph_id, inputs, callback_wrapper);
+  const UserHybridGraphManagerPtr user_hybrid_graph_manager = g_session_manager->GetUserHybridGraphManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_hybrid_graph_manager != nullptr, FAILED, "Run graph async failed, session_id:%lu.", sessionId_);
+  ret = user_hybrid_graph_manager->RunGraphAsync(graph_id, inputs, callback_wrapper);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   GELOGD("RunGraphAsync finished in Session, graph_id: %u, isEnableSliceSchedule:%u", graph_id, isEnableSliceSchedule);
@@ -993,9 +993,9 @@ bool Session::IsGraphNeedRebuild(uint32_t graph_id) {
     return false;
   }
 
-  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
-  return user_graphs_manager->IsGraphNeedRebuild(graph_id);
+  const UserHybridGraphManagerPtr user_hybrid_graph_manager = g_session_manager->GetUserHybridGraphManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_hybrid_graph_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
+  return user_hybrid_graph_manager->IsGraphNeedRebuild(graph_id);
 }
 
 uint64_t Session::GetSessionId() const {

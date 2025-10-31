@@ -157,4 +157,9 @@ bool UserGraphsManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
   return iter->second->IsUserGraphNeedRebuild();
 }
 
+Status UserGraphsManager::GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const {
+  GE_ASSERT_SUCCESS(inner_session_.GetOmeContextByGraphId(graph_id, ome_context));
+  return SUCCESS;
+}
+
 }  // namespace ge

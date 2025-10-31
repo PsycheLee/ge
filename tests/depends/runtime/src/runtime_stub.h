@@ -290,10 +290,6 @@ class RuntimeStub {
   virtual rtError_t rtCtxCreate(rtContext_t *ctx, uint32_t flags, int32_t device) {
     return RT_ERROR_NONE;
   }
-  virtual rtError_t rtSupportModelStreamReuse(bool *bSupport) {
-    (void)bSupport;
-    return RT_ERROR_NONE;
-  }
 
   virtual rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm);
 
@@ -430,7 +426,6 @@ RTS_STUB_RETURN_EXTERN(rtsMemcpyBatch, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtDatadumpInfoLoad, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtSetDeviceV2, rtError_t);
-RTS_STUB_RETURN_EXTERN(rtSetDie, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtDeviceReset, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtGetDeviceInfo, rtError_t);
 

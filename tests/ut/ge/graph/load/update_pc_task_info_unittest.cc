@@ -44,7 +44,7 @@ TEST_F(UtestUpdatePcTaskInfo, init_update_pc_mxil2_success) {
   task_def.mutable_update_pc_task()->set_op_index(op_desc->GetId());
   task_def.set_stream_id(0U);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -97,7 +97,7 @@ TEST_F(UtestUpdatePcTaskInfo, init_update_pc_custom_success) {
   TBEHandleStore::GetInstance().StoreTBEHandle(kernel_handle_name, handle, nullptr);
 
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 

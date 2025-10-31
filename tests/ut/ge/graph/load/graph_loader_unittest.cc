@@ -132,15 +132,14 @@ TEST_F(UtestGraphLoader, LoadModelOnline_Invalid) {
   GraphNodePtr graph_node;
   uint32_t device_id = 0U;
   error_message::ErrorManagerContext error_context;
-  int64_t die_id = 0;
 
-  auto ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, device_id, error_context, die_id);
+  auto ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, device_id, error_context);
   EXPECT_EQ(ret, GE_GRAPH_PARAM_NULLPTR);
 
   device_id = UINT32_MAX;
   ge_root_model = make_shared<ge::GeRootModel>();
-  ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, device_id, error_context, die_id);
-  EXPECT_EQ(ret, RT_FAILED);
+  ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, device_id, error_context);
+  EXPECT_EQ(ret, PARAM_INVALID);
 }
 
 TEST_F(UtestGraphLoader, GetMaxUsedMemory_Invalid) {

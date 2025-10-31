@@ -2463,7 +2463,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_WithDummyQ) {
   model.output_queue_attrs_.emplace_back(outputQueue1);
   model.output_data_info_[0] = zero_copy_offset;
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
@@ -2487,7 +2487,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_succ) {
   model.output_queue_attrs_.emplace_back(outputQueue1);
   model.output_data_info_[0] = zero_copy_offset;
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
@@ -2512,7 +2512,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_fail) {
   model.output_queue_attrs_.emplace_back(outputQueue1);
   model.output_data_info_[0] = zero_copy_offset;
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
@@ -2536,7 +2536,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlInput) {
   QueueAttrs inputQueue1 = {0, 0, 0, 0U};
   model.input_queue_attrs_.emplace_back(inputQueue1);
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
@@ -2554,7 +2554,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlOutput) {
   model.input_queue_attrs_.emplace_back(inputQueue1);
   model.output_queue_attrs_.emplace_back(outputQueue1);
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
@@ -2572,7 +2572,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlOutputWithDummyQ) {
   QueueAttrs outputQueue1 = {UINT32_MAX, 0, 0, 0U};
   model.output_queue_attrs_.emplace_back(outputQueue1);
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
@@ -2592,7 +2592,7 @@ TEST_F(UtestDavinciModel, CpuModelDequeue_WithInputAlignAttrs) {
   QueueAttrs output_queue_1 = {UINT32_MAX, 0, 0, 0U};
   model.output_queue_attrs_.emplace_back(output_queue_1);
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   model.model_queue_param_.input_align_attrs = {.align_max_cache_num = 4,
@@ -2635,7 +2635,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_succ) {
   model.input_mbuf_list_.emplace_back(0x999);
   model.copy_only_addrs_.Insert(0x2222);
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   EXPECT_EQ(model.CpuInputCopyProcess(), SUCCESS); // AddHeadStream
@@ -2670,7 +2670,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_with_desc) {
   model.input_mbuf_list_.emplace_back(0x888);
   model.copy_only_addrs_.Insert(0x10101010);
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   EXPECT_EQ(model.CpuInputCopyProcess(), SUCCESS); // AddHeadStream
@@ -2688,7 +2688,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_Fail) {
   model.input_fusion_offsets_.resize(model.input_queue_attrs_.size());
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
 
@@ -2756,7 +2756,7 @@ TEST_F(UtestDavinciModel, Helper_InputShapeValidate) {
   model.input_fusion_offsets_.resize(model.input_queue_attrs_.size());
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   rtStream_t active_stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
 
@@ -3813,7 +3813,7 @@ TEST_F(UtestDavinciModel, run_with_task) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -3853,7 +3853,7 @@ TEST_F(UtestDavinciModel, run_with_task_UpdateForExecute_failed) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -3893,7 +3893,7 @@ TEST_F(UtestDavinciModel, run_with_task_MallocPhysicalMemory_fail) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -3934,7 +3934,7 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -4028,7 +4028,7 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -4357,7 +4357,7 @@ TEST_F(UtestDavinciModel, TestAllocateChannelResources) {
 
   ASSERT_NE(model.AllocateResource(*node), SUCCESS);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   ASSERT_EQ(model.AllocateResource(*node), SUCCESS);
@@ -4424,7 +4424,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
   domi::FftsPlusAicAivCtxDef *aicaivdef = aicaivctx->mutable_aic_aiv_ctx();
   InitAicAivCtx(aicaivdef);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -4516,7 +4516,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<KernelTaskInfo> vector_task_info = MakeShared<KernelTaskInfo>();
@@ -4563,7 +4563,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<KernelTaskInfo> vector_task_info = MakeShared<KernelTaskInfo>();
@@ -4643,7 +4643,7 @@ TEST_F(UtestDavinciModel, save_aicpu_profile_task_info) {
   aicpudef->set_non_tail_block_dim(8);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -4690,7 +4690,7 @@ TEST_F(UtestDavinciModel, save_atomic_profile_task_info) {
   atomicdef->set_non_tail_block_dim(8);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -4731,7 +4731,7 @@ TEST_F(UtestDavinciModel, save_cmo_profile_task_info) {
   model.op_list_[0] = op_desc;
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -4766,7 +4766,7 @@ TEST_F(UtestDavinciModel, save_mix_profile_task_info) {
   mixaicaivdef->set_non_tail_block_dim(8);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -4814,7 +4814,7 @@ TEST_F(UtestDavinciModel, SaveProfileInfo_FftsPlusTask) {
   ctx_def->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
   ctx_def->set_uniq_ctx_name("test");
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -4844,7 +4844,7 @@ TEST_F(UtestDavinciModel, init_model_profile_ffts_plus) {
   ffts_plus_task_def->set_op_index(op_desc->GetId());
   ffts_plus_task_def->set_addr_size(2);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task_info = MakeShared<FftsPlusTaskInfo>();
@@ -5380,8 +5380,7 @@ TEST_F(UtestDavinciModel, IsInputOfNetoutputCanZeroCopy_fail) {
 
   EXPECT_EQ(model->copy_only_addrs_.copy_only_addrs.size(), 1);
 
-  model->die_id_ = 10;
-  g_runtime_stub_mock = "rtSetDie";
+  g_runtime_stub_mock = "";
   delete model;
 }
 
@@ -5974,7 +5973,7 @@ TEST_F(UtestDavinciModel, run_with_task_fail) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -8374,7 +8373,7 @@ TEST_F(UtestDavinciModel, run_with_task_no_data) {
     task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
     task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
-    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
     model.stream_list_ = { stream };
     TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();

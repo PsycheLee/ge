@@ -78,7 +78,7 @@ class ModelManager {
   /// @return Status run result
   /// @author @
   Status LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
-                         const uint32_t device_id, const int64_t die_id, const rtStream_t stream = nullptr);
+                         const uint32_t device_id, const rtStream_t stream = nullptr);
 
   Status DoLoadHybridModelOnline(const uint32_t model_id,
                                  const ModelData &model,

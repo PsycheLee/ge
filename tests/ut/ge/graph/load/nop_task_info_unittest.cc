@@ -27,7 +27,7 @@ TEST_F(UtestNopTaskInfo, init_and_distribute_nop_success) {
   NopTaskInfo task_info;
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;

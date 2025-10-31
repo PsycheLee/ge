@@ -305,7 +305,7 @@ TEST_F(UtestScatteredCollection, FusionStartTaskInfo_Success) {
   auto davinci_model = new DavinciModel(0, nullptr);
 
   rtStream_t stream = nullptr;
-  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model->reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model->stream_list_ = { stream };
 
@@ -341,7 +341,7 @@ TEST_F(UtestScatteredCollection, FusionStopTaskInfo_Init_Success) {
   auto davinci_model = new DavinciModel(0, nullptr);
 
   rtStream_t stream = nullptr;
-  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model->reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model->stream_list_ = { stream };
 
@@ -366,7 +366,7 @@ TEST_F(UtestScatteredCollection, init_label_switch_by_index_task_info) {
   DavinciModel model(0, nullptr);
   task_def.set_stream_id(0);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   rtLabel_t label = nullptr;
@@ -416,7 +416,7 @@ TEST_F(UtestScatteredCollection, LabelSwitchByIndexTaskInf_HBM_test) {
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_size = 0x40000;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   model.op_list_[op_desc->GetId()] = op_desc;
@@ -454,7 +454,7 @@ TEST_F(UtestScatteredCollection, LabelSwitchByIndexTaskInfo_test) {
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_size = 0x40000;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -499,7 +499,7 @@ TEST_F(UtestScatteredCollection, testStreamActiveTaskInfo) {
   DavinciModel model(0, nullptr);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   model.op_list_[0] = CreateOpDesc("data", DATA);

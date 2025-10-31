@@ -42,6 +42,7 @@ const char *GeApiWrapper_Graph_GetName(const Graph *graph) {
   GE_ASSERT_GRAPH_SUCCESS(graph->GetName(name));
   return AscendStringToChar(name);
 }
+
 graphStatus GeApiWrapper_Graph_GetAttr(const Graph *graph, const char *key, void *attr_value) {
   GE_ASSERT_NOTNULL(graph);
   GE_ASSERT_NOTNULL(key);
@@ -59,6 +60,7 @@ graphStatus GeApiWrapper_Graph_SetAttr(Graph *graph, const char *key, const void
   AscendString attr_name(key);
   return graph->SetAttr(attr_name, *av);
 }
+
 graphStatus GeApiWrapper_Graph_Dump_To_Onnx(Graph *graph, const char *path, const char *suffix) {
   GE_ASSERT_NOTNULL(graph);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
@@ -66,6 +68,58 @@ graphStatus GeApiWrapper_Graph_Dump_To_Onnx(Graph *graph, const char *path, cons
   ge::GraphUtils::DumpGrphToOnnx(*compute_graph, path, suffix);
   return ge::GRAPH_SUCCESS;
 }
+
+graphStatus GeApiWrapper_Graph_SaveToAir(Graph *graph, const char_t *file_name) {
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(file_name);
+  return graph->SaveToFile(file_name);
+}
+
+graphStatus GeApiWrapper_Graph_LoadFromAir(Graph *graph, const char_t *file_name) {
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(file_name);
+  return graph->LoadFromFile(file_name);
+}
+
+GNode **GeApiWrapper_Graph_GetDirectNode(Graph *graph, size_t *node_num) {
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(node_num);
+  return VecGNodesToArray(graph->GetDirectNode(), node_num);
+}
+
+graphStatus GeApiWrapper_Graph_RemoveEdge(Graph *graph, GNode &src_node, const int32_t src_port_index,
+                                          GNode &dst_node, const int32_t dst_port_index) {
+  GE_ASSERT_NOTNULL(graph);
+  return graph->RemoveEdge(src_node, src_port_index, dst_node, dst_port_index);
+}
+
+graphStatus GeApiWrapper_Graph_AddDataEdge(Graph *graph, GNode &src_node, const int32_t src_port_index,
+                                           GNode &dst_node, const int32_t dst_port_index) {
+  GE_ASSERT_NOTNULL(graph);
+  return graph->AddDataEdge(src_node, src_port_index, dst_node, dst_port_index);
+}
+
+graphStatus GeApiWrapper_Graph_AddControlEdge(Graph *graph, GNode &src_node, GNode &dst_node) {
+  GE_ASSERT_NOTNULL(graph);
+  return graph->AddControlEdge(src_node, dst_node);
+}
+
+graphStatus GeApiWrapper_Graph_RemoveNode(Graph *graph, GNode &node) {
+  GE_ASSERT_NOTNULL(graph);
+  return graph->RemoveNode(node);
+}
+
+graphStatus GeApiWrapper_Graph_FindNodeByName(Graph *graph, const char *name, GNode **node) {
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(name);
+  AscendString node_name(name);
+  auto node_found_ptr = graph->FindNodeByName(node_name);
+  GE_ASSERT_NOTNULL(node_found_ptr);
+  *node = new (std::nothrow) GNode(*node_found_ptr);
+  return ge::GRAPH_SUCCESS;
+}
+
+
 #ifdef __cplusplus
 }
 #endif

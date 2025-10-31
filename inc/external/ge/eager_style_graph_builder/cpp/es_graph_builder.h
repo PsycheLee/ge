@@ -100,10 +100,10 @@ class EsGraphBuilder {
       std::transform(value.begin(), value.end(), std::back_inserter(converted_value),
                      [](const bool &ele) { return ele ? 1 : 0; });
       ret_esc_tensor = EsCreateEsCTensor(converted_value.data(), dims.data(), static_cast<int64_t>(dims.size()),
-                                                static_cast<C_DataType>(DT), static_cast<C_Format>(format));
+                                         static_cast<C_DataType>(DT), static_cast<C_Format>(format));
     } else {
-      ret_esc_tensor = EsCreateEsCTensor(
-          value.data(), dims.data(), static_cast<int64_t>(dims.size()), static_cast<C_DataType>(DT), static_cast<C_Format>(format));
+      ret_esc_tensor = EsCreateEsCTensor(value.data(), dims.data(), static_cast<int64_t>(dims.size()),
+                                         static_cast<C_DataType>(DT), static_cast<C_Format>(format));
     }
 
     return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(ret_esc_tensor)));
@@ -118,8 +118,39 @@ class EsGraphBuilder {
    *
    * 创建具有指定名称和类型的图输入节点，使用默认的float数据类型和ND格式。
    */
-  EsTensorHolder CreateInput(int index, const char *name, const char *type) {
+  EsTensorHolder CreateInput(int64_t index, const char *name, const char *type) {
     return EsCreateGraphInputWithDetails(graph_builder_.get(), index, name, type, C_DT_FLOAT, C_FORMAT_ND, nullptr, 0);
+  }
+
+  /**
+   * @brief 创建指定数量的输入节点，返回数组，适用于编译时的结构化绑定
+   * @tparam inputs_num 输入节点数量
+   * @param start_index 输入节点起始索引, 如果不为0表示前面已经创建了其他输入节点, 整体输入节点的索引应该从0开始连续递增
+   * @return 返回创建的输入张量持有者数组
+   * 
+   * 创建默认数据类型是float，格式为ND的标量节点。
+   */
+
+  template <size_t inputs_num>
+  std::array<EsTensorHolder, inputs_num> CreateInputs(size_t start_index = 0) {
+    return CreateInputsImpl(std::make_index_sequence<inputs_num>(), start_index);
+  }
+
+  /**
+   * @brief 创建指定数量的输入节点，返回容器，适用于运行时动态绑定
+   * @param inputs_num 输入节点数量
+   * @param start_index 输入节点起始索引, 如果不为0表示前面已经创建了其他输入节点, 整体输入节点的索引应该从0开始连续递增
+   * @return 返回创建的输入张量持有者容器
+   * 
+   * 创建默认数据类型是float，格式为ND的标量节点。
+   */
+  std::vector<EsTensorHolder> CreateInputs(size_t inputs_num, size_t start_index = 0) {
+    std::vector<EsTensorHolder> inputs;
+    inputs.reserve(inputs_num);
+    for (size_t i = 0; i < inputs_num; ++i) {
+      inputs.emplace_back(CreateInput(static_cast<int64_t>(start_index + i)));
+    }
+    return inputs;
   }
 
   /**
@@ -129,7 +160,7 @@ class EsGraphBuilder {
    *
    * 创建默认数据类型是float，格式为ND的标量节点。
    */
-  EsTensorHolder CreateInput(int index) {
+  EsTensorHolder CreateInput(int64_t index) {
     return EsCreateGraphInput(graph_builder_.get(), index);
   }
 
@@ -141,7 +172,7 @@ class EsGraphBuilder {
    *
    * 创建具有指定名称的输入节点，使用默认的float数据类型和ND格式。
    */
-  EsTensorHolder CreateInput(int index, const char *name) {
+  EsTensorHolder CreateInput(int64_t index, const char *name) {
     return EsCreateGraphInputWithDetails(graph_builder_.get(), index, name, nullptr, C_DT_FLOAT, C_FORMAT_ND, nullptr,
                                          0);
   }
@@ -157,7 +188,7 @@ class EsGraphBuilder {
    *
    * 创建具有指定数据类型、格式和形状的输入节点。
    */
-  EsTensorHolder CreateInput(int index, const char *name, ge::DataType data_type, ge::Format format,
+  EsTensorHolder CreateInput(int64_t index, const char *name, ge::DataType data_type, ge::Format format,
                              const std::vector<int64_t> &shape) {
     return EsCreateGraphInputWithDetails(graph_builder_.get(), index, name, nullptr, static_cast<C_DataType>(data_type),
                                          static_cast<C_Format>(format), shape.data(), shape.size());
@@ -349,7 +380,7 @@ class EsGraphBuilder {
    * @param index 输出索引
    * @return 返回操作结果，成功为0，其他失败
    */
-  static int64_t SetOutput(const EsTensorHolder &tensor, int index) {
+  static int64_t SetOutput(const EsTensorHolder &tensor, int64_t index) {
     return EsSetGraphOutput(tensor.tensor_holder_, index);
   }
 
@@ -372,7 +403,7 @@ class EsGraphBuilder {
    */
   std::unique_ptr<Graph> Build(const std::vector<EsTensorHolder> &outputs) {
     for (size_t i = 0U; i < outputs.size(); ++i) {
-      SetOutput(outputs[i], static_cast<int>(i));
+      SetOutput(outputs[i], static_cast<int64_t>(i));
     }
     return Build();
   }
@@ -383,6 +414,12 @@ class EsGraphBuilder {
    */
   EsCGraphBuilder *GetCGraphBuilder() const {
     return graph_builder_.get();
+  }
+
+ private:
+  template <size_t... Indices>
+  std::array<EsTensorHolder, sizeof...(Indices)> CreateInputsImpl(std::index_sequence<Indices...>, size_t start_index) {
+    return {CreateInput(static_cast<int64_t>(Indices) + start_index)...};
   }
 
  private:

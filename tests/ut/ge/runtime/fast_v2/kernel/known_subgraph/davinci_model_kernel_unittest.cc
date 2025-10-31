@@ -150,7 +150,7 @@ class DavinciModelUt : public testing::Test {
     auto file_constant_weight_dir_data =
         static_cast<void *>(const_cast<char *>(file_constant_weight_dir.c_str()));
     context.value_holder[6].Set(file_constant_weight_dir_data, nullptr);
-    reusable_stream_allocator_.emplace_back(ge::ReusableStreamAllocator::Create(true));
+    reusable_stream_allocator_.emplace_back(ge::ReusableStreamAllocator::Create());
     context.value_holder[7].Set((void *)reusable_stream_allocator_.back().get(), nullptr);
     context.value_holder[8].Set((void *)1, nullptr);
     context.value_holder[9].Set((void *)1, nullptr);

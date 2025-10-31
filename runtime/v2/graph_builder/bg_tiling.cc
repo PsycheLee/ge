@@ -32,7 +32,7 @@
 #include "graph/ge_context.h"
 #include "common/op_tiling/tiling_dfx.h"
 #include "runtime/rt_model.h"
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "mmpa/mmpa_api.h"
 
 namespace gert {
@@ -516,7 +516,7 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
 
   bool is_mem_check_enable = false;
   (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
-  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION);
+  bool is_args_exception_enable = Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION);
   if (!is_mem_check_enable && !is_args_exception_enable) {
     return ge::SUCCESS;
   }

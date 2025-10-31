@@ -37,6 +37,29 @@ class TestGraph:
         """创建 Graph 实例的 fixture"""
         return Graph("test_graph")
 
+    @pytest.fixture
+    def graph_with_data(self):
+        """创建 含有实际数据的的 Graph 实例的 fixture"""
+        from ge.es.graph_builder import GraphBuilder
+        builder = GraphBuilder()
+        input_tensor = builder.create_input(
+            index=0,
+            name="test_input",
+            data_type=DataType.DT_FLOAT,
+            shape=[1, 3, 224, 224]
+        )
+
+        # 创建常量节点
+        const_tensor1 = builder.create_const_float(1.0)
+        const_tensor2 = builder.create_const_int64(10)
+        
+        # 设置输出
+        builder.set_graph_output(input_tensor, 0)
+        builder.set_graph_output(const_tensor1, 1)
+        builder.set_graph_output(const_tensor2, 2)
+
+        return builder.build()
+
     def test_graph_creation(self):
         """测试 Graph 创建"""
         graph = Graph("my_graph")
@@ -187,3 +210,154 @@ class TestGraph:
             graph._transfer_ownership_when_pass_as_subgraph(builder)
         # 还原为了避免内存泄漏
         graph._owns_handle = True
+
+    def test_get_direct_nodes(self, graph):
+        nodes = graph.get_direct_nodes()
+        assert isinstance(nodes, list)
+        # 新创建的图没有节点
+        assert len(nodes) == 0
+
+    def test_remove_node(self, graph_with_data):
+        """测试移除节点"""
+        
+        # 获取所有节点
+        nodes = graph_with_data.get_all_nodes()
+        node_count_before = len(nodes)
+        print(f"node_count_before = '{node_count_before}'")
+        assert node_count_before > 0 
+        
+        # 选取单个节点
+        node = nodes[-1]
+        graph_with_data.remove_node(node)
+        node_count_after = len(graph_with_data.get_all_nodes())
+        assert node_count_before - node_count_after == 1
+
+    def test_add_data_edge_invalid(self, graph_with_data):
+        """测试添加数据边"""
+        with pytest.raises(RuntimeError, match="Failed to add DataEdge from Node test_input, Port Index 0 to Node Const_0, Port Index 0"):
+            nodes = graph_with_data.get_all_nodes()
+            in_node = nodes[0]
+            out_node = nodes[1]
+            # 添加数据边
+            graph_with_data.add_data_edge(in_node, 0 , out_node, 0)
+
+    def test_add_control_edge(self, graph_with_data):
+        """测试添加控制边"""
+        nodes = graph_with_data.get_all_nodes()
+        for node in nodes:
+            print(f"Found node: name='{node.name}', type='{node.type}'")
+
+        in_node = nodes[0]
+        out_node = nodes[-1]
+        # 添加控制边
+        graph_with_data.add_control_edge(in_node, out_node)
+
+        # 移除控制边
+        graph_with_data.remove_edge(in_node, -1, out_node, -1)
+        assert True
+        
+    def test_find_node_by_name(self, graph_with_data):
+        """测试通过名字获取Node"""
+        # 获取单个节点
+        node = graph_with_data.get_all_nodes()[-1]
+        # 根据节点名字获取节点
+        node_found = graph_with_data.find_node_by_name(node.name)
+        assert node_found is not None
+
+    def test_find_node_by_name_invalid(self, graph_with_data):
+        """测试找不到Node名字"""
+        # 根据节点名字获取节点        
+        with pytest.raises(RuntimeError, match="Failed to find Node name invalid"):
+            graph_with_data.find_node_by_name("invalid")
+    
+    def test_find_node_by_name_invalid_name(self, graph_with_data):
+        """测试name必须为string"""
+        # 根据节点名字获取节点        
+        with pytest.raises(TypeError, match="name must be a string"):
+            graph_with_data.find_node_by_name(122)
+
+    def test_save_to_air_invalid_path(self, graph_with_data):
+        """测试path必须为string"""
+        with pytest.raises(TypeError, match="file_path must be a string"):
+            graph_with_data.save_to_air(233)
+
+    def test_save_to_air_error(self, graph_with_data):
+        """测试存成AIR时错误情况"""
+        handle = graph_with_data._handle
+        try:
+            with pytest.raises(RuntimeError, match="Failed to save graph to AIR format"):
+                graph_with_data._handle = ctypes.c_void_p(None)
+                graph_with_data.save_to_air("")
+        finally:
+            graph_with_data._handle = handle
+
+    def test_load_from_air_invalid_path(self, graph_with_data):
+        """测试path必须为string"""
+        with pytest.raises(TypeError, match="file_path must be a string"):
+            graph_with_data.load_from_air(233)
+
+    def test_load_from_air_error(self, graph_with_data):
+        """测试加载AIR时错误情况"""
+        handle = graph_with_data._handle
+        try:
+            with pytest.raises(RuntimeError, match="Failed to load graph from AIR format"):
+                graph_with_data._handle = ctypes.c_void_p(None)
+                graph_with_data.load_from_air("")
+        finally:
+            graph_with_data._handle = handle
+
+    def test_remove_edge_invalid_src_node(self, graph_with_data):
+        """测试src_node必须为Node"""
+        with pytest.raises(TypeError, match="src_node must be a Node"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.remove_edge(1, 2, node, 1)
+
+    def test_remove_edge_invalid_src_port_index(self, graph_with_data):
+        """测试src_port_index必须为string"""
+        with pytest.raises(TypeError, match="src_port_index must be an integer"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.remove_edge(node, "string", node, 1)
+            
+    def test_remove_edge_invalid_dst_node(self, graph_with_data):
+        """测试dst_node必须为Node"""
+        with pytest.raises(TypeError, match="dst_node must be a Node"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.remove_edge(node, 1, 1, 1)
+
+    def test_remove_edge_invalid_dst_port_index(self, graph_with_data):
+        """测试dst_port_index必须为string"""
+        with pytest.raises(TypeError, match="dst_port_index must be an integer"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.remove_edge(node, 1, node, "string")
+    
+
+    def test_add_data_edge_invalid_src_node(self, graph_with_data):
+        with pytest.raises(TypeError, match="src_node must be a Node"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.add_data_edge(1, 2, node, 1)
+
+    def test_add_data_edge_invalid_src_port_index(self, graph_with_data):
+        with pytest.raises(TypeError, match="src_port_index must be an integer"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.add_data_edge(node, "string", node, 1)
+            
+    def test_add_data_edge_invalid_dst_node(self, graph_with_data):
+        with pytest.raises(TypeError, match="dst_node must be a Node"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.add_data_edge(node, 1, 1, 1)
+
+    def test_add_data_edge_invalid_dst_port_index(self, graph_with_data):
+        with pytest.raises(TypeError, match="dst_port_index must be an integer"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.add_data_edge(node, 1, node, "string")
+        
+
+    def test_add_control_edge_invalid_src_node(self, graph_with_data):
+        with pytest.raises(TypeError, match="src_node must be a Node"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.add_control_edge(1, node)
+
+    def test_add_data_edge_invalid_dst_node(self, graph_with_data):
+        with pytest.raises(TypeError, match="dst_node must be a Node"):
+            node = graph_with_data.get_all_nodes()[-1]
+            graph_with_data.add_control_edge(node, 1)

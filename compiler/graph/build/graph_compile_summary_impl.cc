@@ -14,12 +14,15 @@
 #include "attr_utils.h"
 #include "common/checker.h"
 #include "common/plugin/ge_make_unique_util.h"
+#include "common/file_constant_utils.h"
+#include "common/memory/external_weight_desc_impl.h"
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/operator_reg.h"
 #include "util/mem_utils.h"
 #include "framework/common/types.h"
 #include "graph/utils/type_utils.h"
@@ -31,6 +34,7 @@ constexpr uint32_t kGetDynamicDimsCount = 1U;
 }
 
 CompiledGraphSummary::~CompiledGraphSummary() = default;
+ExternalWeightDesc::~ExternalWeightDesc() = default;
 
 bool CompiledGraphSummary::IsStatic() const {
   return data_->IsStatic();
@@ -134,6 +138,11 @@ Status CompiledGraphSummary::GetIOIndexesWithSameAddr(std::vector<std::pair<uint
   return SUCCESS;
 }
 
+Status CompiledGraphSummary::GetExternalWeightPaths(std::vector<ExternalWeightDescPtr> &paths) const {
+  paths = data_->GetExternalWeightPaths();
+  return SUCCESS;
+}
+
 CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &ge_model,
                                                              const GeRootModelPtr &ge_root_model) {
   CompiledGraphSummaryPtr summary(new (std::nothrow) CompiledGraphSummary());
@@ -161,6 +170,7 @@ CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &g
   GE_ASSERT_SUCCESS(summary->data_->SetEventNum(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetOutputTensorInfo(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetIOIndexesWithSameAddr(ge_model));
+  GE_ASSERT_SUCCESS(summary->data_->SetExternalWeightPaths(ge_model));
   GELOGI("Static graph summary build success, graph_name:%s, model_name:%s",
          root_graph->GetName().c_str(), ge_model->GetName().c_str());
   return summary;
@@ -376,6 +386,34 @@ Status CompiledGraphSummary::SummaryData::SetIOIndexesWithSameAddr(const GeModel
     }
   }
 
+  return SUCCESS;
+}
+
+Status CompiledGraphSummary::SummaryData::SetExternalWeightPaths(const GeModelPtr &ge_model) {
+  const auto compute_graph = ge_model->GetGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    if (node->GetType() == FILECONSTANT) {
+      auto op_desc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      std::string file_path_temp;
+      (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH, file_path_temp);
+      AscendString file_path = ConvertToAscendString(file_path_temp);
+      int32_t offset_temp = 0;
+      (void)ge::AttrUtils::GetInt(op_desc, ATTR_NAME_OFFSET, offset_temp);
+      const auto offset = static_cast<size_t>(offset_temp);
+      int32_t length_temp = 0;
+      (void)ge::AttrUtils::GetInt(op_desc, ATTR_NAME_LENGTH, length_temp);
+      const auto length = static_cast<size_t>(length_temp);
+      std::string file_id_temp;
+      (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, file_id_temp);
+      AscendString file_id = ConvertToAscendString(file_id_temp);
+      ExternalWeightDescPtr external_weight_desc = ExternalWeightDesc::Builder::Build(file_path, offset, length, file_id);
+      GE_ASSERT_NOTNULL(external_weight_desc);
+	  external_weight_paths_.emplace_back(std::move(external_weight_desc));
+    }
+  } 
   return SUCCESS;
 }
 }  // namespace ge

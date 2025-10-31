@@ -662,7 +662,7 @@ bool ModelManager::IsNeedHybridLoad(const GeRootModel &ge_root_model) const {
 /// @return Status run result
 ///
 Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model,
-                                     const GraphNodePtr &graph_node, const uint32_t device_id, const int64_t die_id,
+                                     const GraphNodePtr &graph_node, const uint32_t device_id,
                                      const rtStream_t stream) {
   std::shared_ptr<ModelListener> listener;
   if (graph_node->IsAsync()) {
@@ -700,7 +700,6 @@ Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &g
   GE_CHECK_NOTNULL(davinci_model);
   davinci_model->SetId(model_id);
   davinci_model->SetDeviceId(device_id);
-  davinci_model->SetDieId(die_id);
   davinci_model->SetRunContext(graph_node->GetOmeContext());
   davinci_model->SetFeatureBaseRefreshable(graph_node->IsFeatureBaseRefreshable());
 

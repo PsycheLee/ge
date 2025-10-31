@@ -202,6 +202,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/allocator/event_allocator.cc"
     "${AIR_CODE_DIR}/base/common/memory/mem_type_utils.cc"
     "${AIR_CODE_DIR}/base/common/memory/feature_memory_impl.cc"
+    "${AIR_CODE_DIR}/base/common/memory/external_weight_desc_impl.cc"
     "${AIR_CODE_DIR}/base/common/option_supportion_checker.cc"
     "${AIR_CODE_DIR}/base/common/host_resource_center/host_resource_center.cc"
     "${AIR_CODE_DIR}/base/common/host_resource_center/host_resource_serializer.cc"
@@ -488,6 +489,7 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_api.cc"
     "${AIR_CODE_DIR}/runner/common/plugin/tbe_plugin_manager.cc"
     "${AIR_CODE_DIR}/runner/session/inner_session.cc"
+    "${AIR_CODE_DIR}/runner/session/user_hybrid_graph_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/runner/session/session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
@@ -906,7 +908,6 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/notify_wait_task_unittest.cc"
     "graph/load/davinci_model_unittest.cc"
     "graph/load/memory_block_manager_unittest.cc"
-    "graph/load/reusable_stream_allocator_unittest.cc"
     "graph/load/kernel_handle_unittest.cc"
     "graph/load/tbe_handle_store_unittest.cc"
     "graph/load/super_kernel_factory_unittest.cc"
@@ -1167,6 +1168,7 @@ set(BASE_COMMON_TEST_FILES
     "common/ge_auth_file_saver_unittest.cc"
     "common/tbe_plugin_manager_unittest.cc"
     "common/file_constant_unittest.cc"
+    "common/graph_compile_summary_impl_unittest.cc"
     "common/profiling_definitions_unittest.cc"
     "common/dataslice_unittest.cc"
     "common/data_dependent_interpreter_unittest.cc"
@@ -1303,6 +1305,7 @@ set(MULTI_PARTS_TEST_FILES
     "session/single_op_parser_unittest.cc"
     "session/ge_api_unittest.cc"
     "session/inner_session_unittest.cc"
+    "session/user_hybrid_graph_manager_unittest.cc"
     "session/session_manager_unittest.cc"
     "pne/model/flow_model_builder_unittest.cc"
     "pne/model/flow_model_cache_unittest.cc"
@@ -1601,6 +1604,8 @@ add_library(ge_davinci_model STATIC ${GRAPH_DAVINCI_MODEL_SRC_FILES} ${PROTO_HDR
 
 target_include_directories(ge_davinci_model PRIVATE
         ${AIR_CODE_DIR}
+        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 target_compile_definitions(ge_davinci_model PRIVATE
@@ -1663,6 +1668,8 @@ target_include_directories(ge_build_common PRIVATE
     ${AIR_CODE_DIR}
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 # build graph pass common
@@ -1793,6 +1800,8 @@ target_include_directories(helper_ut_runtime PRIVATE
     ${AIR_CODE_DIR}/tests/ut/ge/runtime/stub
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 # ut binary

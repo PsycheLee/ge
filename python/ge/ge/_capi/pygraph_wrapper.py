@@ -161,6 +161,32 @@ graph_lib.GeApiWrapper_Graph_SetAttr.argtypes = [c_void_p, c_char_p, c_void_p]
 graph_lib.GeApiWrapper_Graph_Dump_To_Onnx.restype = c_int
 graph_lib.GeApiWrapper_Graph_Dump_To_Onnx.argtypes = [c_void_p, c_char_p, c_char_p]
 
+graph_lib.GeApiWrapper_Graph_SaveToAir.restype = c_int
+graph_lib.GeApiWrapper_Graph_SaveToAir.argtypes = [c_void_p, c_char_p]
+
+
+graph_lib.GeApiWrapper_Graph_LoadFromAir.restype = c_int
+graph_lib.GeApiWrapper_Graph_LoadFromAir.argtypes = [c_void_p, c_char_ptr]
+ 
+graph_lib.GeApiWrapper_Graph_GetDirectNode.restype = ctypes.POINTER(c_void_p)
+graph_lib.GeApiWrapper_Graph_GetDirectNode.argtypes = [c_void_p, ctypes.POINTER(c_size_t)]
+
+graph_lib.GeApiWrapper_Graph_RemoveEdge.restype = c_int
+graph_lib.GeApiWrapper_Graph_RemoveEdge.argtypes = [c_void_p, c_void_p, c_int32, c_void_p, c_int32]
+
+graph_lib.GeApiWrapper_Graph_AddDataEdge.restype = c_int
+graph_lib.GeApiWrapper_Graph_AddDataEdge.argtypes =  [c_void_p, c_void_p, c_int32, c_void_p, c_int32]
+
+graph_lib.GeApiWrapper_Graph_AddControlEdge.restype = c_int
+graph_lib.GeApiWrapper_Graph_AddControlEdge.argtypes = [c_void_p, c_void_p, c_void_p]
+
+graph_lib.GeApiWrapper_Graph_RemoveNode.restype = c_int
+graph_lib.GeApiWrapper_Graph_RemoveNode.argtypes = [c_void_p, c_void_p]
+
+
+graph_lib.GeApiWrapper_Graph_FindNodeByName.restype = int
+graph_lib.GeApiWrapper_Graph_FindNodeByName.argtypes = [c_void_p, c_char_p, ctypes.POINTER(c_void_p)]
+
 # ============ GNode C API ============
 # 销毁
 graph_lib.GeApiWrapper_GNode_DestroyGNode.restype = None
@@ -168,6 +194,9 @@ graph_lib.GeApiWrapper_GNode_DestroyGNode.argtypes = [c_void_p]
 
 graph_lib.GeApiWrapper_GNode_FreeGNodeArray.restype = None
 graph_lib.GeApiWrapper_GNode_FreeGNodeArray.argtypes = [ctypes.POINTER(c_void_p)]
+
+graph_lib.GeApiWrapper_GNode_FreeIntArray.restype = None
+graph_lib.GeApiWrapper_GNode_FreeIntArray.argtypes = [ctypes.POINTER(c_int32)]
 
 # 基本信息
 graph_lib.GeApiWrapper_GNode_GetName.restype = c_char_ptr
@@ -183,6 +212,22 @@ graph_lib.GeApiWrapper_GNode_GetInControlNodes.argtypes = [c_void_p, ctypes.POIN
 graph_lib.GeApiWrapper_GNode_GetInDataNodesAndPortIndexes.restype = c_int
 graph_lib.GeApiWrapper_GNode_GetInDataNodesAndPortIndexes.argtypes = [c_void_p, c_int32, ctypes.POINTER(c_void_p),
                                                                       ctypes.POINTER(c_int32)]
+
+graph_lib.GeApiWrapper_GNode_GetOutDataNodesAndPortIndexes.restype = c_int
+graph_lib.GeApiWrapper_GNode_GetOutDataNodesAndPortIndexes.argtypes = [c_void_p, c_int32, ctypes.POINTER(ctypes.POINTER(c_void_p)),
+ctypes.POINTER(ctypes.POINTER(c_int32)), ctypes.POINTER(c_int)]    
+
+graph_lib.GeApiWrapper_GNode_GetOutControlNodes.restype = ctypes.POINTER(c_void_p)
+graph_lib.GeApiWrapper_GNode_GetOutControlNodes.argtypes = [c_void_p, ctypes.POINTER(c_size_t)]   
+
+graph_lib.GeApiWrapper_GNode_GetInputsSize.restype = c_size_t
+graph_lib.GeApiWrapper_GNode_GetInputsSize.argtypes = [c_void_p]  
+
+graph_lib.GeApiWrapper_GNode_GetOutputsSize.restype = c_size_t
+graph_lib.GeApiWrapper_GNode_GetOutputsSize.argtypes = [c_void_p]                    
+
+graph_lib.GeApiWrapper_GNode_HasAttr.restype = c_bool
+graph_lib.GeApiWrapper_GNode_HasAttr.argtypes = [c_void_p, c_char_p]                      
 
 # 属性操作
 graph_lib.GeApiWrapper_GNode_GetAttr.restype = c_int
@@ -202,3 +247,28 @@ graph_lib.GeApiWrapper_GNode_GetOutputAttr.argtypes = [c_void_p, c_char_p, c_uin
 
 graph_lib.GeApiWrapper_GNode_SetOutputAttr.restype = c_int
 graph_lib.GeApiWrapper_GNode_SetOutputAttr.argtypes = [c_void_p, c_char_p, c_uint32, c_void_p]
+
+
+# ============ Tensor C API ============
+graph_lib.GeApiWrapper_Tensor_SetFormat.restype = c_int
+graph_lib.GeApiWrapper_Tensor_SetFormat.argtypes = [c_void_p, ctypes.POINTER(c_int)]
+
+graph_lib.GeApiWrapper_Tensor_GetFormat.restype = c_int
+graph_lib.GeApiWrapper_Tensor_GetFormat.argtypes = [c_void_p]
+
+graph_lib.GeApiWrapper_Tensor_SetDataType.restype = c_int
+graph_lib.GeApiWrapper_Tensor_SetDataType.argtypes = [c_void_p, ctypes.POINTER(c_int)]
+
+graph_lib.GeApiWrapper_Tensor_GetDataType.restype = c_int
+graph_lib.GeApiWrapper_Tensor_GetDataType.argtypes = [c_void_p]
+
+
+graph_lib.GeApiWrapper_Tensor_GetDataType.restype = c_int
+graph_lib.GeApiWrapper_Tensor_GetDataType.argtypes = [c_void_p]
+
+
+graph_lib.GeApiWrapper_Tensor_CreateTensor.restype = c_void_p
+graph_lib.GeApiWrapper_Tensor_CreateTensor.argtypes = []
+
+graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor.restype = None
+graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor.argtypes = [c_void_p]

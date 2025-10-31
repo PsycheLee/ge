@@ -1111,7 +1111,7 @@ Status DynamicModelExecutor::DoLoadModel(const shared_ptr<GeRootModel> &root_mod
   graph_node->SetAsync(false);
   // Will be changed to flow model api, use inner api(ModelManager) for now
   int32_t device_id = is_host_ ? GetContext().DeviceId() : device_id_;
-  GE_CHK_STATUS_RET(ModelManager::GetInstance().LoadModelOnline(model_id_, root_model, graph_node, device_id, 0),
+  GE_CHK_STATUS_RET(ModelManager::GetInstance().LoadModelOnline(model_id_, root_model, graph_node, device_id),
                     "Failed to load model");
   return SUCCESS;
 }

@@ -23,8 +23,13 @@ extern "C" {
 void GeApiWrapper_GNode_DestroyGNode(const GNode *node) {
   delete node;
 }
+
 void GeApiWrapper_GNode_FreeGNodeArray(GNode **nodes) {
   delete[] nodes;
+}
+
+void GeApiWrapper_GNode_FreeIntArray(int32_t *arrs) {
+  delete[] arrs;
 }
 
 const char *GeApiWrapper_GNode_GetName(const GNode *node) {
@@ -33,6 +38,7 @@ const char *GeApiWrapper_GNode_GetName(const GNode *node) {
   GE_ASSERT_GRAPH_SUCCESS(node->GetName(name));
   return AscendStringToChar(name);
 }
+
 const char *GeApiWrapper_GNode_GetType(const GNode *node) {
   GE_ASSERT_NOTNULL(node);
   AscendString type;
@@ -128,6 +134,46 @@ graphStatus GeApiWrapper_GNode_SetOutputAttr(GNode *node, const char *attr_name,
 
   AscendString name(attr_name);
   return node->SetOutputAttr(name, output_index, *av);
+}
+
+graphStatus GeApiWrapper_GNode_GetOutDataNodesAndPortIndexes(const GNode *node, int32_t out_index,
+GNode **&out_node, int32_t *&index, int* size) {
+  GE_ASSERT_NOTNULL(node);
+  auto out_nodes_and_indexes = node->GetOutDataNodesAndPortIndexs(out_index);
+  *size = out_nodes_and_indexes.size();
+  auto c_out_nodes = new (std::nothrow) GNode *[*size];
+  auto c_out_indexes = new (std::nothrow) int32_t [*size];
+  for(int i = 0; i < *size; ++i) {
+    auto node_index_pair = out_nodes_and_indexes.at(i);
+    GE_ASSERT_NOTNULL(node_index_pair.first);
+    c_out_nodes[i] = new (std::nothrow) GNode(*node_index_pair.first);
+    c_out_indexes[i] = node_index_pair.second;
+  }
+  out_node = c_out_nodes;
+  index = c_out_indexes;
+  return GRAPH_SUCCESS;
+}
+
+GNode **GeApiWrapper_GNode_GetOutControlNodes(const GNode *node, size_t *node_num) {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node_num);
+  return VecGNodesToArray(node->GetOutControlNodes(), node_num);
+}
+
+size_t GeApiWrapper_GNode_GetInputsSize(const GNode *node) {
+  GE_ASSERT_NOTNULL(node);
+  return node->GetInputsSize();
+}
+
+size_t GeApiWrapper_GNode_GetOutputsSize(const GNode *node) {
+  GE_ASSERT_NOTNULL(node);
+  return node->GetOutputsSize();
+}
+
+bool GeApiWrapper_GNode_HasAttr(GNode *node, const char *attr_name) {
+  GE_ASSERT_NOTNULL(node);
+  AscendString name(attr_name);
+  return node->HasAttr(name);
 }
 
 #ifdef __cplusplus
