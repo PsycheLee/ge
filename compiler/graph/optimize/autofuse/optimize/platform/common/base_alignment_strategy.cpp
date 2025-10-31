@@ -62,30 +62,45 @@ Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load) {
 }
 
 ge::Status BaseAlignmentStrategy::DefaultAlignmentInferFunc(const ge::AscNodePtr &node) {
-  const auto default_align_type = GetDefaultAlignmentType();
-  auto input_alignment = AlignmentType::kInvalid;
+  if (ge::ops::IsOps<ge::ascir_op::RemovePad>(node)) {
+    tensor_to_align_type_[&node->outputs[0].attr] = {AlignmentType::kFixedNotAligned};
+    return ge::SUCCESS;
+  }
+
+  bool has_aligned_input = false;
+  bool has_fix_unaligned = false;
+  auto out_type = AlignmentType::kNotAligned;
   for (const auto &input : node->inputs()) {
     auto alignment_iter = tensor_to_align_type_.find(&input->attr);
     if (alignment_iter == tensor_to_align_type_.end()) {
       continue;
     }
-    const auto curr_input_alignment = alignment_iter->second.align_type;
-    if (input_alignment == AlignmentType::kInvalid) {
-      input_alignment = curr_input_alignment;
-    } else if (input_alignment != curr_input_alignment) {
-      GELOGW("Found different input alignment types(%u and %u) for %s(%s), use default(%u)",
-             static_cast<uint32_t>(input_alignment), static_cast<uint32_t>(curr_input_alignment), node->GetTypePtr(),
-             node->GetNamePtr(), static_cast<uint32_t>(default_align_type));
-      input_alignment = default_align_type;
-      break;
+
+    const AlignmentType input_alignment = alignment_iter->second.align_type;
+    if (input_alignment == AlignmentType::kAligned || input_alignment == AlignmentType::kDiscontinuous) {
+      has_aligned_input = true;
+      out_type = std::max(out_type, input_alignment);
+    } else if (input_alignment == AlignmentType::kFixedNotAligned) {
+      has_fix_unaligned = true;
     }
   }
 
-  for (const auto &output : node->outputs()) {
-    tensor_to_align_type_[&output->attr] = {input_alignment};
+  if (has_aligned_input) {
+    for (const auto &output : node->outputs()) {
+      tensor_to_align_type_[&output->attr] = {out_type};
+    }
+    return BackPropagateAlignment(node, out_type);
   }
-  GELOGD("All output of %s(%s) use alignment: %u", node->GetTypePtr(), node->GetNamePtr(),
-         static_cast<uint32_t>(input_alignment));
+
+  if (has_fix_unaligned) {
+    // 反响传递fix
+    out_type = AlignmentType::kFixedNotAligned;
+    GE_ASSERT_SUCCESS(BackPropagateFixUnAlignType(node));
+  }
+
+  for (const auto &output : node->outputs()) {
+    tensor_to_align_type_[&output->attr] = {out_type};
+  }
   return ge::SUCCESS;
 }
 
@@ -106,7 +121,7 @@ ge::Status BaseAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &n
 }
 
 ge::Status BaseAlignmentStrategy::StoreAlignmentInferFunc(const ge::AscNodePtr &node) {
-  return DefaultAlignmentInferFunc(node);
+  return DefaultAlignmentInferFunc(node); // TO
 }
 
 ge::Status BaseAlignmentStrategy::SplitAlignmentInferFunc(const ge::AscNodePtr &node) {
