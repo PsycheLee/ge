@@ -30,8 +30,11 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
     if (attr1->HasFuseType(loop::FuseType::kTranspose) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
       return false;
     }
-    // transpose向后融合elementwise
+    // transpose融合elementwise
     if (attr1->HasFuseType(loop::FuseType::kTranspose) && (attr2->GetAllFuseType() == pointwise_type)) {
+      return true;
+    }
+    if ((attr1->GetAllFuseType() == pointwise_type) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
       return true;
     }
     GELOGI(

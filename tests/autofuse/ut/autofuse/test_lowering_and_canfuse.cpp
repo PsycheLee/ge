@@ -490,8 +490,8 @@ TEST_F(LoweringAndCanfuseUT, A5ElementwiseAndTransposeCanFuse) {
       non_asc_backend_node_count++;
     }
   }
-  EXPECT_EQ(asc_backend_node_count, 0);
-  EXPECT_EQ(non_asc_backend_node_count, 3);
+  EXPECT_EQ(asc_backend_node_count, 1);
+  EXPECT_EQ(non_asc_backend_node_count, 1);
 
   SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();

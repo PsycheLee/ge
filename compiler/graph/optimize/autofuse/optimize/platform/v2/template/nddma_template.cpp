@@ -95,10 +95,8 @@ Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node,
   while (!node_stack.empty()) {
     auto current_node = node_stack.top();
     node_stack.pop();
-
-    // 如果当前节点是Load节点，则不再向前遍历
+    // 如果当前节点是Load或Nddma节点，则不再向前遍历
     if (ge::ops::IsOps<ge::ascir_op::Load>(current_node)) {
-      // 对于Load节点
       current_node->GetOpDesc()->SetType("Nddma");
       current_node->attr.type = "Nddma";
       current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
@@ -141,9 +139,9 @@ Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node,
 
 /**
  * 生成NDDMA模版，具体逻辑如下：
- * 1. 遍历图找到Transpose节点，将load与transpose转为nddma节点
- * 2. 遍历图找到load节点，判断是否为输出多引用，若不是则继续执行步骤3
- * 3. 判断load节点的输出是否为brc节点，若是则将load和brc合并为nddma节点
+ * 1. 遍历图找到Transpose节点，将transpose前移并随路更新路过节点的属性，最终与load或nddma节点融合成新的nddma节点
+ * 2. 遍历图找到load/nddma节点，判断是否为输出多引用，若不是则继续执行步骤3
+ * 3. 判断load/nddma节点的输出是否为brc节点，若是则将load/nddma和brc继续合并为nddma节点
  */
 ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                                    ge::AscGraph &new_case) {
@@ -157,7 +155,7 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
   }
   for (const auto &node : new_case.GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
-    if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
+    if (!ge::ops::IsOps<ge::ascir_op::Load>(node) && !ge::ops::IsOps<ge::ascir_op::Nddma>(node)) {
       continue;
     }
     if (node->GetOutAllNodes().size() > 1UL) {
