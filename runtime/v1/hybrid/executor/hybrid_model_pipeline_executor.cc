@@ -132,19 +132,8 @@ Status StageExecutor::Start(const std::vector<TensorValue> &inputs, const std::v
       context_.iteration = task_info.iteration;
       GE_CHK_STATUS_RET_NOLOG(SetInputs(inputs, input_desc));
     }
-    const uint64_t index_id = static_cast<uint64_t>(context_.iteration) + 1U;
-    auto &prof_mgr = ProfilingManager::Instance();
     RECORD_MODEL_EXECUTION_EVENT(&context_, "[Stage = %d] PartialExecuteAsync Start", task_info.stage);
-    // tag_id 0 means step begin, 1 meas step end.
-    if (task_info.stage == 0) {
-      GE_CHK_STATUS_RET_NOLOG(prof_mgr.ProfileStepInfo(index_id, model_->GetModelId(), 0U,
-          stream_, pipe_config_->device_id));
-    }
     const auto ret = root_graph_executor_->PartialExecuteAsync(task_info.stage);
-    if (task_info.stage == (pipe_config_->num_stages - 1)) {
-      GE_CHK_STATUS_RET_NOLOG(prof_mgr.ProfileStepInfo(index_id, model_->GetModelId(), 1U,
-          stream_, pipe_config_->device_id));
-    }
     RECORD_MODEL_EXECUTION_EVENT(&context_, "[Stage = %d] PartialExecuteAsync End", task_info.stage);
     GELOGD("[Executor: %d] PartialExecuteAsync end, ret is %u", id_, ret);
     GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == END_OF_SEQUENCE, END_OF_SEQUENCE,

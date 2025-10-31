@@ -11,7 +11,7 @@
 #define GE_PROFILING_AUTO_CHECKER_H_
 #include "profiling_test_util.h"
 #include "runtime/subscriber/global_profiler.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include <iostream>
 namespace ge {
 inline void DefaultProfilingTest(void (*test_func)()) {

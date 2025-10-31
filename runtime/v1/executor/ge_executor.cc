@@ -327,7 +327,6 @@ Status GeExecutor::FinalizeEx() {
   GELOGI("Begin to finalize ge executor. Report uninit to MsProf while profiling status[%d] is on",
          static_cast<int32_t>(ProfilingProperties::Instance().ProfilingOn()));
   if (ProfilingProperties::Instance().ProfilingOn()) {
-    ProfilingManager::Instance().PluginUnInit();
     ProfilingProperties::Instance().ClearProperties();
   }
 
@@ -1268,12 +1267,10 @@ Status GeExecutor::ExecuteAsync(SingleOp *const executor, const std::vector<Data
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] param executor is nullptr");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
-  RT2_RECORD_SHELL_PROFILING_START(OpExecute);
   GE_PROFILING_START(kStaticSingleOpExecute);
   const auto ret = executor->ExecuteAsync(inputs, outputs);
   GE_PROFILING_END(static_cast<uint64_t>(executor->GetProfilingNodeIndex()), gert::profiling::kStaticSingleOpExecute,
                    kStaticSingleOpExecute);
-  RT2_RECORD_SHELL_PROFILING_END(executor->GetProfilingNodeIndex(), OpExecute);
   return ret;
 }
 
@@ -1282,9 +1279,7 @@ Status GeExecutor::ExecuteAsync(DynamicSingleOp *const executor, const std::vect
                                 std::vector<DataBuffer> &outputs) {
   GE_CHECK_NOTNULL(executor);
   PROFILING_SCOPE(executor->GetProfilingNodeIndex(), profiling::kOpExecute);
-  RECORD_SHELL_PROFILING_START(kOpExecute);
   const auto ret = executor->ExecuteAsync(input_desc, inputs, output_desc, outputs);
-  RECORD_SHELL_PROFILING_END(profiling::kOpExecute, executor->GetProfilingNodeIndex(), kOpExecute);
   return ret;
 }
 

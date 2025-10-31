@@ -27,7 +27,6 @@
 #include "graph/manager/graph_var_manager.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/dump/dump_manager.h"
-#include "toolchain/prof_data_config.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
@@ -556,7 +555,7 @@ static void ProfileCommandInit(GeExecutor &ge_executor) {
   actual_info_type.clear();
   ProfilingProperties::Instance().ClearProperties();
   {
-    Command command{"prof_init", {}, PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE};
+    Command command{"prof_init", {}, PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE_MASK};
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 }
@@ -565,7 +564,7 @@ static void ProfileCommandProf(GeExecutor &ge_executor, const uint32_t model_id)
   {
     Command command{.cmd_type = "prof_start",
                     .cmd_params = { "devNums", "1", "devIdList", "0", PROFILE_MODEL_ID, std::to_string(model_id) },
-                    .module_index = PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+                    .module_index = PROF_TRAINING_TRACE_MASK | PROF_OP_DETAIL_MASK };
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 
@@ -578,7 +577,7 @@ static void ProfileCommandProf(GeExecutor &ge_executor, const uint32_t model_id)
   {
     Command command{.cmd_type = "prof_model_subscribe",
                     .cmd_params = { PROFILE_MODEL_ID, std::to_string(model_id) },
-                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE_MASK | PROF_OP_DETAIL_MASK };
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 }
@@ -587,7 +586,7 @@ static void ProfileCommandFini(GeExecutor &ge_executor, const uint32_t model_id)
   {
     Command command{.cmd_type = "prof_stop",
                     .cmd_params = { "devNums", "1", "devIdList", "0", PROFILE_MODEL_ID, std::to_string(model_id) },
-                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE_MASK | PROF_OP_DETAIL_MASK };
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 

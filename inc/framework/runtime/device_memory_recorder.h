@@ -12,8 +12,7 @@
 #include <atomic>
 #include <queue>
 #include <mutex>
-#include "toolchain/prof_common.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 
 namespace gert {
   struct MemoryRecorder {

@@ -15,8 +15,7 @@
 #include "register/kernel_registry.h"
 #include "core/execution_data.h"
 #include "engine/aicore/fe_rt2_common.h"
-#include "toolchain/prof_common.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "subscriber/profiler/dfx_extend_info.h"
 
 namespace gert {

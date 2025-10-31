@@ -13,10 +13,8 @@
 
 #include "base_executor_profiler.h"
 #include "exe_graph/lowering/graph_frame.h"
-#include "toolchain/prof_common.h"
 #include "core/execution_data.h"
-#include "toolchain/prof_common.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 
 namespace gert {
 class CannMemoryProfiler : public BaseExecutorProfiler {

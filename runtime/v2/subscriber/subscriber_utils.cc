@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "subscriber_utils.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "core/builder/node_types.h"
 #include "runtime/subscriber/global_profiler.h"
 #include "external/utils/extern_math_util.h"

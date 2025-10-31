@@ -189,14 +189,9 @@ Status HybridModelRtV1Executor::ExecuteGraphInternal(SubgraphExecutor &executor,
   RECORD_MODEL_EXECUTION_EVENT(&context_, "[InitContext] End");
   GE_CHECK_NOTNULL(model_->GetRootGraph());
 
-  const uint64_t index_id = static_cast<uint64_t>(context_.iteration) + 1U;
-  auto &prof_mgr = ProfilingManager::Instance();
-  // tag_id 0 means step begin, 1 meas step end.
-  GE_CHK_STATUS_RET_NOLOG(prof_mgr.ProfileStepInfo(index_id, model_->GetModelId(), 0U, stream_, device_id_));
   HYBRID_CHK_STATUS_RET(executor.ExecuteAsync(args.inputs, args.input_desc, args.outputs),
                         "[Call][ExecuteAsync] Failed to execute partitioned call.");
   RECORD_MODEL_EXECUTION_EVENT(&context_, "[ExecuteAsync] End");
-  GE_CHK_STATUS_RET_NOLOG(prof_mgr.ProfileStepInfo(index_id, model_->GetModelId(), 1U, stream_, device_id_));
 
   const Status ret = executor.Synchronize();
   if (ret != ge::SUCCESS) {

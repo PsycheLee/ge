@@ -41,10 +41,9 @@
 #include "common/context/ome_context.h"
 #include "graph/load/model_manager/aicpu_resources.h"
 #include "graph/load/model_manager/cpu_queue_schedule.h"
-#include "toolchain/prof_common.h"
 #include "external/ge/ge_api_types.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "external/register/op_tiling_info.h"
@@ -993,7 +992,6 @@ class DavinciModel {
   DataInputer data_inputer_;
   uint64_t load_begin_time_{0U};
   uint64_t load_end_time_{0U};
-  struct MsprofGeProfInferData prof_infer_data_{};
   uint64_t execute_start_time_{0UL};
   uint64_t execute_end_time_{0UL};
   MsprofApi input_data_pre_{};

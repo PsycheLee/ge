@@ -23,7 +23,7 @@
 #include "external/utils/extern_math_util.h"
 #include "framework/runtime/device_memory_recorder.h"
 #include "graph/compute_graph.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace gert {

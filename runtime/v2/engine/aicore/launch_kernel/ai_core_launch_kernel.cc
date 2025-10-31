@@ -13,7 +13,6 @@
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
 #include "runtime/rt.h"
-#include "toolchain/prof_api.h"
 #include "adump_pub.h"
 #include "adump_api.h"
 #include "graph/ge_error_codes.h"
@@ -39,6 +38,7 @@
 #include "inc/graph/small_vector.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
+#include "aprof_pub.h"
 
 using namespace ge;
 
