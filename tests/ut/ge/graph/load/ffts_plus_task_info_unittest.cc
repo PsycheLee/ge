@@ -36,7 +36,7 @@
 
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
-#if 0
+
 using namespace ge;
 extern std::string g_qos_manager_stub_mock;
 extern std::string g_qos_manager_ret;
@@ -3982,4 +3982,3 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_with_l0_exception_dump
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
 }  // namespace ge
-#endif

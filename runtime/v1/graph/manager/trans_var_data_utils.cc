@@ -19,15 +19,10 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/kernel/kernel_executor.h"
-#include "checker.h"
-#include "opskernel/ops_kernel_info_store.h"
-#include "opskernel_executor/ops_kernel_executor_manager.h"
 
 namespace ge {
 namespace {
 constexpr uint32_t kDefaultVarTransThreadNum = 16U;
-const std::string kKernelLibName = "aicpu_ascend_kernel";
 
 class RtContextSwitchGuard {
  public:
@@ -168,39 +163,7 @@ bool IsNoNeedTrans(const std::string &node_type) {
   return (node_type == RESHAPE) || (node_type == REFORMAT) ||
          (node_type == SQUEEZEV2) || (node_type == UNSQUEEZEV2);
 }
-
-NodePtr MakeFakeTransNode(const NodePtr &node, const TransNodeInfo &trans_info, uint8_t *src_data,
-    std::vector<ConstGeTensorPtr> &inputs, std::vector<GeTensorPtr> &outputs) {
-  // 1. 封装数据到 GeTensor
-  int64_t var_size_bytes = CalcVarSizeInBytes(trans_info.input);
-  ConstGeTensorPtr const_tensor_ptr = std::make_shared<const GeTensor>(trans_info.input, src_data, static_cast<size_t>(var_size_bytes));
-
-  // 2. 准备 inputs 和 outputs
-  inputs.clear();
-  inputs.push_back(const_tensor_ptr);
-  outputs.clear();
-
-  // 3. 构造输入输出 TensorDesc
-  GeTensorDesc ge_tensor_desc_out;
-  GeTensorDesc ge_tensor_desc_in;
-  ge_tensor_desc_out.SetFormat(trans_info.output.GetFormat());
-  ge_tensor_desc_out.SetShape(trans_info.output.GetShape());
-  ge_tensor_desc_out.SetDataType(trans_info.output.GetDataType());
-  ge_tensor_desc_in.SetFormat(trans_info.input.GetFormat());
-  ge_tensor_desc_in.SetShape(trans_info.input.GetShape());
-  ge_tensor_desc_in.SetDataType(trans_info.input.GetDataType());
-  std::string node_name = node->GetOpDesc()->GetName() + "_trans_info_node";
-  OpDescPtr op_desc_ptr = std::make_shared<ge::OpDesc>(node_name, trans_info.node_type);
-  op_desc_ptr->SetType(trans_info.node_type);
-  op_desc_ptr->AddOutputDesc(ge_tensor_desc_out);
-  op_desc_ptr->AddInputDesc(ge_tensor_desc_in);
-
-  auto tmp_graph = std::make_shared<ge::ComputeGraph>("tmp");
-  NodePtr kernel_node = tmp_graph->AddNode(op_desc_ptr);
-  return kernel_node;
-}
-
-Status TransVarOnHost(const NodePtr &node, uint8_t *const var_data, const VarTransRoad &trans_road, formats::TransResult &result) {
+Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, formats::TransResult &result) {
   formats::TransResult result_last_time{};
   bool use_init_data = true;
   for (const auto &trans_info : trans_road) {
@@ -215,32 +178,49 @@ Status TransVarOnHost(const NodePtr &node, uint8_t *const var_data, const VarTra
     } else {
       src_data = result_last_time.data.get();
     }
+
     formats::TransResult tmp_result{};
     if ((trans_info.node_type == TRANSDATA) || (trans_info.node_type == TRANSPOSED)) {
-      std::vector<ConstGeTensorPtr> inputs;
-      std::vector<GeTensorPtr> outputs;
-      NodePtr kernel_node = MakeFakeTransNode(node, trans_info, src_data, inputs, outputs);
-      GE_ASSERT_NOTNULL(kernel_node);
-
-      // 调用kernel计算，优先走host cpu
-      GELOGD("Try to trans var data of trans_info node %s with host cpu in kernel, node_type: %s.",
-        kernel_node->GetName().c_str(), kernel_node->GetType().c_str());
-      Status compute_ret = FAILED;
-      OpsKernelExecutor *p_executor = nullptr;
-      OpsKernelExecutorManager::GetInstance().GetExecutor(kKernelLibName, p_executor);
-      compute_ret = HostKernelExecutor::Compute(kernel_node, inputs, outputs, p_executor);
-      // 5. 获取结果
-      if (compute_ret == SUCCESS) {
-        GE_ASSERT_TRUE(!outputs.empty());
-        GELOGD("Compute with kernel success, begin to copy data.");
-        // outputs只有一个元素，通过下标0获取
-        const auto &output_tensor = outputs[0];
-        const auto &tensor_data = output_tensor->GetData();
-        const auto &tensor_length = tensor_data.size();
-        tmp_result.data = std::shared_ptr<uint8_t>(output_tensor, const_cast<uint8_t *>(tensor_data.data()));
-        tmp_result.length = tensor_length;
-      } else {
-        return compute_ret;
+      const auto src_format = trans_info.input.GetFormat();
+      const auto src_shape = trans_info.input.GetShape().GetDims();
+      const auto dst_format = trans_info.output.GetFormat();
+      const auto dst_shape = trans_info.output.GetShape().GetDims();
+      const auto data_type = trans_info.input.GetDataType();
+      const Format src_primary_format = static_cast<Format>(GetPrimaryFormat(src_format));
+      const Format dst_primary_format = static_cast<Format>(GetPrimaryFormat(dst_format));
+      const Format src_sub_format = static_cast<Format>(GetSubFormat(src_format));
+      const Format dst_sub_format = static_cast<Format>(GetSubFormat(dst_format));
+      const int64_t src_c0_format = GetC0Value(static_cast<int32_t>(src_format));
+      const int64_t dst_c0_format = GetC0Value(static_cast<int32_t>(dst_format));
+      GELOGD("Trans format from %s to %s, primary formats from %s to %s, src c0 is %" PRId64 ", dts c0 is %" PRId64 ", "
+             "shape %s to %s, data-type %s",
+             TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(dst_format).c_str(),
+             TypeUtils::FormatToSerialString(src_primary_format).c_str(),
+             TypeUtils::FormatToSerialString(dst_primary_format).c_str(), src_c0_format, dst_c0_format,
+             ToString(src_shape).c_str(), ToString(dst_shape).c_str(),
+             TypeUtils::DataTypeToSerialString(data_type).c_str());
+      const Status ret = formats::TransDataFormat(
+          {src_data, src_format, dst_format, src_primary_format, dst_primary_format, src_sub_format, dst_sub_format,
+           src_c0_format, dst_c0_format, src_shape, dst_shape, data_type},
+          tmp_result);
+      if (ret != SUCCESS) {
+        REPORT_INNER_ERR_MSG("E19999", "Trans format from %s to %s, primary formats from %s to %s, src c0 is "
+                                    "[%" PRId64 "], dts c0 is [%" PRId64 "], shape %s to %s failed, "
+                                    "data type:%s, ret:%u,",
+                          TypeUtils::FormatToSerialString(src_format).c_str(),
+                          TypeUtils::FormatToSerialString(dst_format).c_str(),
+                          TypeUtils::FormatToSerialString(src_primary_format).c_str(),
+                          TypeUtils::FormatToSerialString(dst_primary_format).c_str(), src_c0_format, dst_c0_format,
+                          ToString(src_shape).c_str(), ToString(dst_shape).c_str(),
+                          TypeUtils::DataTypeToSerialString(data_type).c_str(), ret);
+        GELOGE(INTERNAL_ERROR, "[Trans][Format] from %s to %s, primary formats from %s to %s, shape %s to %s failed, "
+                               "src c0 is %" PRId64 ", dts c0 is %" PRId64 ", data type %s error code %u",
+               TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(dst_format).c_str(),
+               TypeUtils::FormatToSerialString(src_primary_format).c_str(),
+               TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
+               ToString(src_shape).c_str(), ToString(dst_shape).c_str(), src_c0_format, dst_c0_format,
+               TypeUtils::DataTypeToSerialString(data_type).c_str(), ret);
+        return ret;
       }
     } else if (trans_info.node_type == CAST) {
       const auto input_shape = trans_info.input.GetShape();
@@ -345,7 +325,7 @@ Status TransVarData(const NodePtr &var, const VarTransRoad &trans_road, const ui
   }
 
   formats::TransResult trans_result{};
-  ret = TransVarOnHost(var, var_data.get(), trans_road, trans_result);
+  ret = TransVarOnHost(var_data.get(), trans_road, trans_result);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Call][TransVarOnHost] failed, session_id:%" PRIu64 ", ret:%u", session_id, ret);
     return ret;

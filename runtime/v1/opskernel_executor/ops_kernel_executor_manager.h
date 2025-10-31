@@ -28,14 +28,14 @@ class OpsKernelExecutorManager {
     return instance;
   }
 
-  Status Initialize(const std::map<std::string, std::string> &options, const OpsKernelExecutorPtr &aicpu_host_kernel_store = nullptr);
+  Status Initialize(const std::map<std::string, std::string> &options);
   void Finalize();
   Status GetExecutor(const std::string &name, OpsKernelExecutor *&executor);
 
  private:
   OpsKernelExecutorManager() = default;
   static std::string GetHcclExecutorPluginLibPath();
-  static std::string GetExecutorPluginLibPaths(const std::map<std::string, std::string> &options, const OpsKernelExecutorPtr &aicpu_host_kernel_store = nullptr);
+  static std::string GetExecutorPluginLibPaths(const std::map<std::string, std::string> &options);
   static Status CheckExecutors(const std::map<std::string, OpsKernelExecutorPtr> &executors);
   Status InitializePlugin(PluginManager &plugin_manager, const std::string &plugin_paths);
 

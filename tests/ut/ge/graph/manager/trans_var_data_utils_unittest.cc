@@ -11,7 +11,6 @@
 #include <memory>
 
 #include "macro_utils/dt_public_scope.h"
-#include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "graph/manager/trans_var_data_utils.h"
 #include <framework/common/debug/log.h>
 #include "framework/common/debug/ge_log.h"
@@ -23,88 +22,7 @@
 #include "mmpa/mmpa_api.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/build/memory/var_mem_assign_util.h"
-#include "common/kernel/kernel_factory.h"
-#include "inc/kernel.h"
-#include "register.h"
-
 namespace ge {
-
-class MyFakeOpsKernelInfoStore : public OpsKernelInfoStore {
-public:
-  MyFakeOpsKernelInfoStore() = default;
-  Status Initialize(const std::map<std::string, std::string> &options) override { return SUCCESS; }
-  // close opsKernelInfoStore
-  Status Finalize() override { return SUCCESS; }
-  // get all opsKernelInfo
-  void GetAllOpsKernelInfo(std::map<std::string, OpInfo> &infos) const override {}
-  // whether the opsKernelInfoStore is supported based on the operator attribute
-  bool CheckSupported(const OpDescPtr &opDescPtr, std::string &un_supported_reason) const override { return true; }
-  Status UnloadTask(GETaskInfo &task) {
-    // g_unload_called_count++;
-    return SUCCESS;
-  }
-};
-class FailFakeOpsKernelInfoStore : public OpsKernelInfoStore {
-public:
-  FailFakeOpsKernelInfoStore() = default;
-  Status Initialize(const std::map<std::string, std::string> &options) override { return SUCCESS; }
-  // close opsKernelInfoStore
-  Status Finalize() override { return SUCCESS; }
-  // get all opsKernelInfo
-  void GetAllOpsKernelInfo(std::map<std::string, OpInfo> &infos) const override {}
-  // whether the opsKernelInfoStore is supported based on the operator attribute
-  bool CheckSupported(const OpDescPtr &opDescPtr, std::string &un_supported_reason) const override { return true; }
-  Status LoadTask(GETaskInfo &task) { return FAILED; }
-  Status UnloadTask(GETaskInfo &task) {
-    // g_unload_called_count++;
-    return FAILED;
-  }
-};
-
-class RealTransdataHostCpuOp : public HostCpuOp{
-public:
-  RealTransdataHostCpuOp() {};
-  virtual graphStatus Compute(Operator &op,
-                              const std::map<std::string, const Tensor> &inputs,
-                              std::map<std::string, Tensor> &outputs) {
-    GELOGI("RealTransdataHostCpuOp::Compute success");
-    return GRAPH_SUCCESS;
-  }
-};
-
-class TestTransdataKernel : public Kernel {
-public:
-  Status Compute(const ge::OpDescPtr op_desc_ptr, const std::vector<ge::ConstGeTensorPtr> &input,
-                 std::vector<ge::GeTensorPtr> &v_output) override {
-    auto output = std::make_shared<ge::GeTensor>();
-    std::vector<uint8_t> data(224 * 224 * sizeof(float));
-    std::vector<int64_t> shape{1, 1, 224, 224};
-    output->MutableTensorDesc().SetShape(ge::GeShape(shape));
-    output->SetData(data);
-    output->MutableTensorDesc().SetDataType(ge::DT_UINT8);
-    v_output.push_back(output);
-    return SUCCESS;
-  }
-};
-REGISTER_COMPUTE_NODE_KERNEL(TRANSDATA, TestTransdataKernel);
-
-class TestTransposeDKernel : public Kernel {
-public:
-  Status Compute(const ge::OpDescPtr op_desc_ptr, const std::vector<ge::ConstGeTensorPtr> &input,
-                 std::vector<ge::GeTensorPtr> &v_output) override {
-    auto output = std::make_shared<ge::GeTensor>();
-    std::vector<uint8_t> data(224 * 224 * sizeof(float));
-    // std::vector<int64_t> shape{3};
-    std::vector<int64_t> shape{1, 1, 224, 224};
-    output->MutableTensorDesc().SetShape(ge::GeShape(shape));
-    output->SetData(data);
-    output->MutableTensorDesc().SetDataType(ge::DT_UINT8);
-    v_output.push_back(output);
-    return SUCCESS;
-  }
-};
-REGISTER_COMPUTE_NODE_KERNEL(TRANSPOSED, TestTransposeDKernel);
-
 class UtestTransVarDataTest : public testing::Test {
  protected:
   void SetUp() {}
@@ -175,6 +93,7 @@ TEST_F(UtestTransVarDataTest, TransAllVarData) {
   EXPECT_EQ(TransVarDataUtils::TransAllVarData(variable_nodes, session_id, graph_id, device_id), INTERNAL_ERROR);
 }
 
+
 TEST_F(UtestTransVarDataTest, TransAllVarData_WithSkipNode) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("graph");
 
@@ -217,94 +136,6 @@ TEST_F(UtestTransVarDataTest, TransAllVarData_WithSkipNode) {
   VarManager::Instance(session_id)->SetMemManager(&ge::MemManager::Instance());
   VarMemAssignUtil::AssignStaticMemory2Node(graph);
   EXPECT_EQ(TransVarDataUtils::TransAllVarData(variable_nodes, session_id, graph_id, device_id), INTERNAL_ERROR);
-  VarManager::Instance(session_id)->FreeVarMemory();
-}
-
-TEST_F(UtestTransVarDataTest, TransAllVarData_WithSkipNode_UseHostCpuEngine) {
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("graph");
-
-  auto node_0 = UtAddNode(graph, "data1", VARIABLE, 1, 1);
-  auto node_1 = UtAddNode(graph, "data2", VARIABLE, 1, 1);
-  node_0->GetInDataAnchor(0)->LinkFrom(node_1->GetOutDataAnchor(0));
-  std::vector<NodePtr> variable_nodes { node_0, node_1 };
-
-  uint64_t session_id = 1;
-  uint32_t graph_id = 1;
-  uint32_t device_id = 1;
-
-  GeTensorDesc input_desc;
-
-  std::vector<int64_t> shape = {1, 1, 224, 224};
-  input_desc.SetShape(GeShape(shape));
-  input_desc.SetFormat(FORMAT_NCHW);
-  input_desc.SetDataType(DT_FLOAT);
-  input_desc.SetOriginFormat(FORMAT_NCHW);
-  input_desc.SetOriginShape(GeShape(shape));
-  input_desc.SetOriginDataType(DT_FLOAT);
-  GeTensorDesc output_desc = input_desc;
-
-  TransNodeInfo trans_node_info = {.node_type = TRANSDATA, .input = input_desc, .output = output_desc};
-  VarTransRoad fusion_road;
-  fusion_road.emplace_back(trans_node_info);
-  VarManagerPool::Instance().Destory();
-  VarManager::Instance(session_id)->Init(0, session_id, device_id, 1);
-  VarManager::Instance(session_id)->SetTransRoad(node_0->GetName(), fusion_road);
-  VarManager::Instance(session_id)->SetAllocatedGraphId(node_0->GetName(), 0);
-  VarManager::Instance(session_id)->SetChangedGraphId(node_0->GetName(), graph_id);
-  graph->SetSessionID(session_id);
-  VarManager::Instance(session_id)->SetMemManager(&ge::MemManager::Instance());
-  VarMemAssignUtil::AssignStaticMemory2Node(graph);
-  dlog_setlevel(0, 0, 0);
-  OpsKernelExecutorManager::GetInstance().Initialize({});
-  const std::string kKernelLibName = "aicpu_ascend_kernel";
-  auto fakeOpsKernelInfoStorePtr = std::make_shared<MyFakeOpsKernelInfoStore>();
-  OpsKernelExecutorManager::GetInstance().executors_[kKernelLibName] = fakeOpsKernelInfoStorePtr;
-  REGISTER_HOST_CPU_OP_BUILDER(TRANSDATA, RealTransdataHostCpuOp);
-  dlog_setlevel(0, 0, 0);
-  EXPECT_EQ(TransVarDataUtils::TransAllVarData(variable_nodes, session_id, graph_id, device_id), SUCCESS);
-  dlog_setlevel(0, 3, 0);
-  VarManager::Instance(session_id)->FreeVarMemory();
-}
-
-TEST_F(UtestTransVarDataTest, TransAllVarData_WithSkipNode_UseBuiltinEngine) {
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("graph");
-
-  auto node_0 = UtAddNode(graph, "data1", VARIABLE, 1, 1);
-  auto node_1 = UtAddNode(graph, "data2", VARIABLE, 1, 1);
-  node_0->GetInDataAnchor(0)->LinkFrom(node_1->GetOutDataAnchor(0));
-  std::vector<NodePtr> variable_nodes { node_0, node_1 };
-
-  uint64_t session_id = 1;
-  uint32_t graph_id = 1;
-  uint32_t device_id = 1;
-
-  GeTensorDesc input_desc;
-
-  std::vector<int64_t> shape = {1, 1, 224, 224};
-  input_desc.SetShape(GeShape(shape));
-  input_desc.SetFormat(FORMAT_NCHW);
-  input_desc.SetDataType(DT_FLOAT);
-  input_desc.SetOriginFormat(FORMAT_NCHW);
-  input_desc.SetOriginShape(GeShape(shape));
-  input_desc.SetOriginDataType(DT_FLOAT);
-  GeTensorDesc output_desc = input_desc;
-
-  TransNodeInfo trans_node_info = {.node_type = TRANSDATA, .input = input_desc, .output = output_desc};
-  VarTransRoad fusion_road;
-  fusion_road.emplace_back(trans_node_info);
-  VarManagerPool::Instance().Destory();
-  VarManager::Instance(session_id)->Init(0, session_id, device_id, 1);
-  VarManager::Instance(session_id)->SetTransRoad(node_0->GetName(), fusion_road);
-  VarManager::Instance(session_id)->SetAllocatedGraphId(node_0->GetName(), 0);
-  VarManager::Instance(session_id)->SetChangedGraphId(node_0->GetName(), graph_id);
-  graph->SetSessionID(session_id);
-  VarManager::Instance(session_id)->SetMemManager(&ge::MemManager::Instance());
-  VarMemAssignUtil::AssignStaticMemory2Node(graph);
-  dlog_setlevel(0, 0, 0);
-  OpsKernelExecutorManager::GetInstance().Initialize({});
-  const std::string kKernelLibName = "aicpu_ascend_kernel";
-  EXPECT_EQ(TransVarDataUtils::TransAllVarData(variable_nodes, session_id, graph_id, device_id), SUCCESS);
-  dlog_setlevel(0, 3, 0);
   VarManager::Instance(session_id)->FreeVarMemory();
 }
 

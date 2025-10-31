@@ -15,7 +15,6 @@
 #include "common/llm_utils.h"
 #include "slog/toolchain/slog.h"
 #include "common/llm_inner_types.h"
-#include "common/kernel/kernel_factory.h"
 #include "external/flow_graph/flow_graph.h"
 #include "slog/toolchain/slog.h"
 #include "llm_test_helper.h"

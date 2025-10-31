@@ -12,7 +12,7 @@
 #include <vector>
 #include "graph/utils/node_utils.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "graph/common/trans_op_creator.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "checker.h"

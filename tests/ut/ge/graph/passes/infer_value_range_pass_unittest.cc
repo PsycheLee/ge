@@ -20,7 +20,7 @@
 #include "external/graph/operator_factory.h"
 #include "graph/operator_factory_impl.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "common/ge_types.h"
 #include "compiler/init/gelib.h"
 

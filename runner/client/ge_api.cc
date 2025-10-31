@@ -68,7 +68,6 @@ constexpr size_t kGesizedouble = sizeof(double);
 constexpr size_t kGesizeuint64 = sizeof(uint64_t);
 constexpr size_t kGesizeuint16 = sizeof(uint16_t);
 constexpr size_t kGesizeuint32 = sizeof(uint32_t);
-const char *const kAicpuHostKernelLibName = "aicpu_ascend_kernel";
 
 std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
     {ge::DT_FLOAT, kGesizefloat},   {ge::DT_FLOAT16, kGesizehalffloat}, {ge::DT_INT8, kGesizeint8},
@@ -303,14 +302,10 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     return ret;
   }
 
-  std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
-  GE_ASSERT_TRUE((instance_ptr != nullptr && instance_ptr->InitFlag()), "[Check][Param] GE not initialized.");
-  std::shared_ptr<OpsKernelInfoStore> ops_kernel_executor_ptr = instance_ptr->OpsKernelManagerObj().GetOpsKernelInfoStore(kAicpuHostKernelLibName);
-
   // 9. init GeExecutor
   GELOGI("GeExecutor initial.");
   GE_TIMESTAMP_START(GeExecutorInitialize);
-  ret = GeExecutor::Initialize(options, ops_kernel_executor_ptr);
+  ret = GeExecutor::Initialize(options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GeExecutor] GeExecutor initialize failed.");
     REPORT_INNER_ERR_MSG("E19999", "GeExecutor initialize failed.");
@@ -617,7 +612,7 @@ Status Session::RemoveGraph(uint32_t graph_id) {
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
-
+  
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRemoveGraph);
   GELOGT(TRACE_INIT, "Session RemoveGraph start, graph_id: %u", graph_id);
 
@@ -1156,7 +1151,7 @@ CompiledGraphSummaryPtr Session::GetCompiledGraphSummary(uint32_t graph_id) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
   CompiledGraphSummaryPtr summary = nullptr;
   Status ret = FAILED;
-
+  
   const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
   GE_ASSERT_NOTNULL(user_graphs_manager, "[Get][User Graph]Failed, session_id:%lu.", sessionId_);
   auto is_enable_slice_schedule = EnableSliceSchedule();

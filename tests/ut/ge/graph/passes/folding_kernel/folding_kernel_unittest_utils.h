@@ -21,7 +21,7 @@
 #include "graph/operator.h"
 #include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
 #include "host_kernels/array_ops/broadcast_args_kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "shape_refiner.h"
 
 namespace ge {

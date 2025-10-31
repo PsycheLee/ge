@@ -21,14 +21,10 @@
 #include "graph/passes/standard_optimize/constant_folding/dimension_compute_pass.h"
 #include "graph_builder_utils.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "graph/utils/constant_utils.h"
 #include "init/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "common/kernel/kernel_executor.h"
-#include "opskernel_executor/ops_kernel_executor_manager.h"
-#include "ge_running_env/fake_ops_kernel_info_store.h"
-#include "op_kernel_registry.h"
 
 namespace ge {
 const char *AddYesDim = "AddYesDim";
@@ -44,17 +40,6 @@ const char *WrongYes2 = "WrongYes2";
 const char *WrongYes3 = "WrongYes3";
 const char *WhereDynamic2Static = "WhereDynamic2Static";
 const char *WhereDynamic = "WhereDynamic";
-
-class RealTestHostCpuOp : public HostCpuOp{
-public:
-  RealTestHostCpuOp() {};
-  virtual graphStatus Compute(Operator &op,
-                              const std::map<std::string, const Tensor> &inputs,
-                              std::map<std::string, Tensor> &outputs) {
-    GELOGI("RealTestHostCpuOp::Compute success");
-    return GRAPH_SUCCESS;
-  }
-};
 
 class TestAddNKernel : public Kernel {
  public:
@@ -488,46 +473,6 @@ ComputeGraphPtr BuildGraph10() {
   return builder.GetGraph();
 }
 
-
-/**
- *               netoutput1
- *                   ↑
- *                shape1
- *                   ↑
- *                addn2
- *               /     \
- *         addn1        const3
- *         /   \
- *    const1   const2
- */
-ComputeGraphPtr BuildGraph11() {
-  auto builder = ut::GraphBuilder("test");
-  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
-  auto const2 = builder.AddNode("const2", CONSTANT, 0, 1);
-  auto const3 = builder.AddNode("const3", CONSTANT, 0, 1);
-  SetWeightForConstNode(const1);
-  SetWeightForConstNode(const2);
-  SetWeightForConstNode(const3);
-  auto addn1 = builder.AddNode("addn1", AddNYes, 2, 1);
-  auto addn2 = builder.AddNode("addn2", AddNYes, 2, 1);
-  auto shape1 = builder.AddNode("shape1", ShapeNo, 1, 1);
-  auto netoutput1 = builder.AddNode("netoutput", NETOUTPUT, 1, 0);
-
-  builder.AddDataEdge(const1, 0, addn1, 0);
-  builder.AddDataEdge(const2, 0, addn1, 1);
-
-  builder.AddDataEdge(addn1, 0, addn2, 0);
-  builder.AddDataEdge(const3, 0, addn2, 1);
-
-  builder.AddDataEdge(addn2, 0, shape1, 0);
-
-  builder.AddDataEdge(shape1, 0, netoutput1, 0);
-  (void)AttrUtils::SetStr(addn1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "stream_label");
-  (void)AttrUtils::SetStr(addn2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "stream_label");
-
-  return builder.GetGraph();
-}
-
 /**
  *     netoutput1
  *        |
@@ -792,43 +737,6 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_folding_free_attrs) {
   EXPECT_EQ(constNode->GetOpDesc()->GetAllAttrs().size(), 0);
 }
 
-TEST_F(UtestGraphPassesConstantFoldingPass, test_folding_free_attrs_with_host_cpu) {
-  auto graph = BuildGraph1();
-  NodePtr constNode = graph->FindNode("const1");
-  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
-  map<string, string> options;
-  Status ret = ge::GELib::Initialize(options);
-  EXPECT_EQ(ret, SUCCESS);
-  OpsKernelInfoStorePtr kernel_ptr = std::make_shared<FakeOpsKernelInfoStore>();
-  OpsKernelManager::GetInstance().ops_kernel_store_["aicpu_ascend_kernel"] = kernel_ptr;
-  REGISTER_HOST_CPU_OP_BUILDER(AddNYes, RealTestHostCpuOp);
-  dlog_setlevel(0, 0, 0);
-  GEPass pass(graph);
-  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
-  EXPECT_EQ(graph->GetAllNodes().size(), 3);
-  EXPECT_EQ(constNode->GetOpDesc()->GetAllAttrs().size(), 0);
-  OpsKernelManager::GetInstance().ops_kernel_store_.erase("aicpu_ascend_kernel");
-}
-
-TEST_F(UtestGraphPassesConstantFoldingPass, test_folding_free_attrs_with_host_cpu2) {
-  auto graph = BuildGraph11();
-  NodePtr constNode = graph->FindNode("const1");
-  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
-  map<string, string> options;
-  Status ret = ge::GELib::Initialize(options);
-  EXPECT_EQ(ret, SUCCESS);
-  OpsKernelInfoStorePtr kernel_ptr = std::make_shared<FakeOpsKernelInfoStore>();
-  OpsKernelManager::GetInstance().ops_kernel_store_["aicpu_ascend_kernel"] = kernel_ptr;
-  REGISTER_HOST_CPU_OP_BUILDER(AddNYes, RealTestHostCpuOp);
-  dlog_setlevel(0, 0, 0);
-  GEPass pass(graph);
-  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
-  EXPECT_EQ(graph->GetAllNodes().size(), 3);
-  EXPECT_EQ(constNode->GetOpDesc()->GetAllAttrs().size(), 0);
-
-  OpsKernelManager::GetInstance().ops_kernel_store_.erase("aicpu_ascend_kernel");
-}
-
 TEST_F(UtestGraphPassesConstantFoldingPass, folding_addn) {
   auto graph = BuildGraph1();
   names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
@@ -1046,6 +954,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_run_unmark_potential_const) {
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(local_names_to_pass), SUCCESS);
   constant_folding_pass.GetGeConstantFoldingPerfStatistic();
+  constant_folding_pass.GetOpConstantFoldingPerfStatistic();
   EXPECT_EQ(graph->GetAllNodes().size(), 4);
   EXPECT_FALSE(ConstantUtils::IsPotentialConst(add_node->GetOpDesc()));
 }
@@ -1065,77 +974,26 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_kernel_computed_shape_changed_o
   EXPECT_EQ(netoutput_node->GetOpDesc()->GetInputDesc(0).GetShape().GetDim(0), 3);
 }
 
-TEST_F(UtestGraphPassesConstantFoldingPass, testComputeWithHostCpuKernelUnsupported) {
+TEST_F(UtestGraphPassesConstantFoldingPass, test_collect_cost_time_Of_OpConstant_Folding) {
+  auto builder = ut::GraphBuilder("test");
+  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
   ConstantFoldingPass pass;
-  OpDescPtr op_desc = std::make_shared<OpDesc>("name", CONSTANT);
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
-  NodePtr node = std::make_shared<Node>(op_desc, graph);
-  vector<ConstGeTensorPtr> inputs;
-  std::vector<GeTensorPtr> outputs;
-  map<string, string> options;
-  Status ret = ge::GELib::Initialize(options);
-  EXPECT_EQ(ret, SUCCESS);
-  OpsKernelExecutor *p_executor = nullptr;
-  const std::string kKernelLibName = "aicpu_ascend_kernel";
-  shared_ptr<OpsKernelInfoStore> fake_ops_kernel_info_store = std::make_shared<FakeOpsKernelInfoStore>();
-  OpsKernelExecutorManager::GetInstance().executors_[kKernelLibName] = fake_ops_kernel_info_store;
-  OpsKernelExecutorManager::GetInstance().GetExecutor(kKernelLibName, p_executor);
-  REGISTER_HOST_CPU_OP_BUILDER(CONSTANT, RealTestHostCpuOp);
-  ret = HostKernelExecutor::Compute(node, inputs, outputs, p_executor);
-  EXPECT_EQ(ret, SUCCESS);
+  // insert
+  pass.CollectCostTimeOfOpConstantFolding(const1, 1);
+  pass.CollectCostTimeOfOpConstantFolding(const1, 1);
+  auto map = pass.GetOpConstantFoldingPerfStatistic();
+  EXPECT_EQ(map.empty(), false);
 }
 
-TEST_F(UtestGraphPassesConstantFoldingPass, testComputeWithHostCpuKernelSupported) {
+TEST_F(UtestGraphPassesConstantFoldingPass, testComputeWithHostCpuKernel) {
   ConstantFoldingPass pass;
-  OpDescPtr op_desc = std::make_shared<OpDesc>("name", CONSTANT);
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
-  NodePtr node = std::make_shared<Node>(op_desc, graph);
+  NodePtr node;
   vector<ConstGeTensorPtr> inputs;
   std::vector<GeTensorPtr> outputs;
   map<string, string> options;
   Status ret = ge::GELib::Initialize(options);
   EXPECT_EQ(ret, SUCCESS);
-  OpsKernelExecutor *p_executor = nullptr;
-  const std::string kKernelLibName = "aicpu_ascend_kernel";
-  shared_ptr<OpsKernelInfoStore> fake_ops_kernel_info_store = std::make_shared<FakeOpsKernelInfoStore>();
-  OpsKernelExecutorManager::GetInstance().executors_[kKernelLibName] = fake_ops_kernel_info_store;
-  OpsKernelExecutorManager::GetInstance().GetExecutor(kKernelLibName, p_executor);
-  REGISTER_HOST_CPU_OP_BUILDER(CONSTANT, RealTestHostCpuOp);
-  ret = HostKernelExecutor::Compute(node, inputs, outputs, p_executor);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
-TEST_F(UtestGraphPassesConstantFoldingPass, testComputeWithHostCpuKernelNoExecutor) {
-  ConstantFoldingPass pass;
-  OpDescPtr op_desc = std::make_shared<OpDesc>("not_support_host_cpu", "type");
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
-  NodePtr node = std::make_shared<Node>(op_desc, graph);
-  vector<ConstGeTensorPtr> inputs;
-  std::vector<GeTensorPtr> outputs;
-  map<string, string> options;
-  Status ret = ge::GELib::Initialize(options);
-  EXPECT_EQ(ret, SUCCESS);
-  OpsKernelExecutor *p_executor = nullptr;
-  const std::string kKernelLibName = "aicpu_ascend_kernel";
-  shared_ptr<OpsKernelInfoStore> fake_ops_kernel_info_store = std::make_shared<FakeOpsKernelInfoStore>();
-  OpsKernelExecutorManager::GetInstance().executors_[kKernelLibName] = fake_ops_kernel_info_store;
-  OpsKernelExecutorManager::GetInstance().GetExecutor(kKernelLibName, p_executor);
-  ret = HostKernelExecutor::Compute(node, inputs, outputs, p_executor);
-  EXPECT_EQ(ret, UNSUPPORTED);
-}
-
-TEST_F(UtestGraphPassesConstantFoldingPass, testComputeWithBuiltinKernel) {
-  ConstantFoldingPass pass;
-  OpDescPtr op_desc = std::make_shared<OpDesc>("name", "type");
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
-  NodePtr node = std::make_shared<Node>(op_desc, graph);
-  vector<ConstGeTensorPtr> inputs;
-  std::vector<GeTensorPtr> outputs;
-  map<string, string> options;
-  Status ret = ge::GELib::Initialize(options);
-  EXPECT_EQ(ret, SUCCESS);
-  OpsKernelExecutor *p_executor = nullptr;
-  ret = HostKernelExecutor::Compute(node, inputs, outputs, p_executor);
+  ret = pass.ComputeWithHostCpuKernel(node, inputs, outputs);
   EXPECT_EQ(ret, UNSUPPORTED);
 }
 

@@ -20,8 +20,6 @@
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
 #include "register/op_kernel_registry.h"
 #include "common/op/transop_util.h"
-#include "common/kernel/kernel_factory.h"
-#include "common/kernel/kernel_executor.h"
 
 namespace ge {
 namespace {
@@ -84,11 +82,12 @@ Status CollectPeerCandidateNodesWithType(
     /// As the operator category has not been defined, we do not know what types of node can be processed by CSE.
     /// To avoid delete wrong nodes(e.g. stateful nodes),
     /// only nodes have folding kernel will be considered for the CSE process
-    if (!HostKernelExecutor::HasHostKernel(peer_in_node)) {
+    const auto &node_type = peer_in_node->GetType();
+    if (!OpKernelRegistry::GetInstance().IsRegistered(node_type) &&
+        (folding_pass::GetKernelByType(peer_in_node) == nullptr)) {
       continue;
     }
 
-    const auto &node_type = peer_in_node->GetType();
     const auto iter = nodes_2_topo_idx.find(peer_in_node);
     GE_ASSERT_TRUE(iter != nodes_2_topo_idx.cend());
     node_types_to_ordered_nodes[node_type].emplace(iter->second, peer_in_node);

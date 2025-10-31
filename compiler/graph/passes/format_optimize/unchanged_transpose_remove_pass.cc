@@ -14,7 +14,7 @@
 #include <vector>
 #include "graph/utils/node_utils.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 
 namespace ge {
 namespace {
