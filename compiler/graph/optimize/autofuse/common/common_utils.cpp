@@ -448,11 +448,11 @@ std::string FormatExpression(const std::string &expression) {
   return formatted_expression;
 }
 
-ge::Expression CalcReservedTmpBufSizeForAscGraph(const ascir::ImplGraph &graph) {
+int32_t CalcReservedTmpBufSizeForAscGraph(const ascir::ImplGraph &graph) {
   constexpr int32_t one_blk_size = 1024;
   uint32_t total_reserve_blk_num = 0U;
   GetApiSelectSet(graph, total_reserve_blk_num);
-  return ge::Symbol(total_reserve_blk_num * one_blk_size);
+  return total_reserve_blk_num * one_blk_size;
 }
 
 void GetApiSelectSet(const ascir::ImplGraph &graph, uint32_t& total_blk_num) {

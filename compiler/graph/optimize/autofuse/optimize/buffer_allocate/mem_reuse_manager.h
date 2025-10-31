@@ -16,8 +16,8 @@
 namespace optimize {
 class MemReuseManager {
  public:
-  MemReuseManager(TensorInfoMap &tensor_attr_to_tensor_info, size_t tque_threshold)
-      : tensor_attr_to_tensor_info_(tensor_attr_to_tensor_info), tque_threshold_(tque_threshold) {}
+  explicit MemReuseManager(TensorInfoMap &tensor_attr_to_tensor_info)
+      : tensor_attr_to_tensor_info_(tensor_attr_to_tensor_info) {}
   void AllocMemBlocks();
   void GetCopyInCopyOutQueNums(size_t &vecin_num, size_t &vecout_num);
 
@@ -29,7 +29,7 @@ class MemReuseManager {
   void CreateMemBlockByType(const TensorGroup *tensor, MemoryType mem_type);
   static bool IsLifetimeOverlap(int64_t start1, int64_t end1, int64_t start2, int64_t end2);
   static MemoryBlock *SelectBestMemoryBlock(const TensorGroup &tensor_group, int64_t last_mem_block_id,
-                                     std::vector<MemoryBlock> &memory_blocks);
+                                            std::vector<MemoryBlock> &memory_blocks);
   void FindCandidateQueBlockWithSizeCheck(MemoryType mem_type, const TensorGroup &tensor_group,
                                           std::vector<MemoryBlock *> &candidate_blocks);
   static void SetQueBufIdToTensorAttr(const MemoryBlock &block);
@@ -37,7 +37,6 @@ class MemReuseManager {
   std::unordered_map<MemoryType, std::vector<MemoryBlock>> type_blocks_;
 
   TensorInfoMap &tensor_attr_to_tensor_info_;
-  size_t tque_threshold_;
 };
 }  // namespace optimize
 

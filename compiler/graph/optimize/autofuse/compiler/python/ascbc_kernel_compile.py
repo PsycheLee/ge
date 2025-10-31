@@ -17,6 +17,7 @@ from tbe.common.platform import get_soc_spec
 from tbe.tikcpp import compile_op, get_code_channel, OpInfo
 from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
 from tbe.common.buildcfg import get_current_build_config
+import tbe.common.context.op_context as op_context
 
 
 def camel_to_snake(camel_str):
@@ -131,7 +132,8 @@ def ascbc_kernel_compile(
     temp_build_dir, 
     impl_mode,
     use_list_tensor_desc,
-    enable_parallel_compile
+    enable_parallel_compile,
+    tiling_key=-1
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
@@ -172,6 +174,9 @@ def ascbc_kernel_compile(
                      init_value_list=[], output_shape_depend_on_compute=[])
     extend_option = {}
     extend_option["enable_no_tiling_func_compile"] = "enable"
+
+    if tiling_key > -1:
+        op_context.get_context().add_addition("tiling_key", [str(tiling_key)])
     compile_op(src, origin_func_name, op_info, _options_, code_channel, '{}', extend_option)
     kernel_bin_name = kernel_name + ".o"
     kernel_json_name = kernel_name + ".json"

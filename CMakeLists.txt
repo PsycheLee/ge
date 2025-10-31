@@ -286,13 +286,14 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ut_jit_execution
                                         ut_eager_style_builder
                                         ut_libge_common_utest
+                                        ut_graph_construction
                                         graphtuner_executor)
     elseif(ENABLE_PYTHON_ST)
         add_dependencies(select_targets llm_wrapper
                                         graphtuner_executor
                                         install_ge_py_for_tests)
     elseif(ENABLE_PARSER_ST)
-        add_dependencies(select_targets graphtuner_executor st_parser)
+        add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
     elseif(ENABLE_GE_UT AND NOT ENABLE_RT2_UT)
         add_dependencies(select_targets ut_libgraph
                 ut_libge_multiparts_utest

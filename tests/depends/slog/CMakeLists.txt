@@ -14,6 +14,7 @@ target_compile_options(ascendalog PRIVATE -g -O0)
 target_link_libraries(ascendalog PRIVATE intf_pub
         PUBLIC slog_headers
         )
+stub_module(unified_dlog ascendalog)
 stub_module(slog ascendalog)
 stub_module(slog_stub ascendalog)
 stub_module(parser_slog_stub ascendalog)

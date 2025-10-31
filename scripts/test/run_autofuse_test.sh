@@ -549,7 +549,11 @@ codegen_e2e_st() {
                     load_logicalnot_store_e2e \
                     load_abs_store_expect_code_e2e_v2 \
                     load_scalar_abs_brc_store_expect_code_e2e_v2 \
-                    load_scalar_clip_store_expect_code_e2e_v2 "
+                    load_scalar_clip_store_expect_code_e2e_v2 \
+                    load_div_store_expect_code_e2e_v2 \
+                    load_scalar_sub_store_expect_code_e2e_v2 \
+                    load_scalar_div_store_expect_code_e2e_v2 \
+                    load_switch_scalar_sub_store_expect_code_e2e_v2"
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then
@@ -658,7 +662,8 @@ build_backend() {
                     load_where_x3_is_ubscalar_store_test_e2e_v2 \
                     load_tanh_store_test_e2e_v2 \
                     load_compare_store_test_e2e_v2 \
-                    load_compare_cast_sum_store_test_e2e_v2 "
+                    load_compare_cast_sum_store_test_e2e_v2 \
+                    scalar_div_inf_test_e2e_v2"
 
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]

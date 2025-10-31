@@ -619,7 +619,8 @@ def ascbc_cube_kernel_tiling_pro(
     input_num, 
     output_num, 
     use_list_tensor_desc,
-    cube_attrs
+    cube_attrs,
+    tiling_key_list
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
@@ -657,28 +658,16 @@ def ascbc_cube_kernel_tiling_pro(
         run_info = do_op_tiling("BatchMatMulV3", compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
         tiling_info.tiling_data = run_info["tiling_data"]
         tiling_info.tiling_key = run_info['tiling_key']
-        if tiling_info.tiling_key >= 10001900009002090000:
-            tiling_info.file_content = gen_static_shape_v2(
-                "BatchMatMulV3", "BatchMatMulV3BasicTilingData", run_info["tiling_data"])
-        elif tiling_info.tiling_key >= 10001900009000190000 and tiling_info.tiling_key < 10001900009002090000:
-            tiling_info.file_content = gen_static_shape_v2(
-                "BatchMatMulV3", "BatchMatMulV3IterBatchBasicTilingData", run_info["tiling_data"])
-        elif tiling_info.tiling_key >= 10001900009000090000 and tiling_info.tiling_key < 10001900009000190000:
-            tiling_info.file_content = gen_static_shape_v2(
-                "BatchMatMulV3", "BatchMatMulV3BasicTilingData", run_info["tiling_data"])
-        elif tiling_info.tiling_key < 10001900009000090000:
-            tiling_info.file_content = gen_static_shape_v2(
-                "BatchMatMulV3", "BatchMatMulV3TilingData", run_info["tiling_data"])
+        tiling_key_list[0] = tiling_info.tiling_key
+        tiling_info.file_content = gen_static_shape_v2(
+            "BatchMatMulV3", "BatchMatMulV3TilingData", run_info["tiling_data"])
     else:
         run_info = do_op_tiling("MatMulV3", compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
         tiling_info.tiling_data = run_info["tiling_data"]
         tiling_info.tiling_key = run_info['tiling_key']
-        if tiling_info.tiling_key >= 10001900009000090000:
-            tiling_info.file_content = gen_static_shape_v2(
-                "MatMulV3", "MatMulV3BasicTilingData", run_info["tiling_data"])
-        elif tiling_info.tiling_key < 10001900009000090000:
-            tiling_info.file_content = gen_static_shape_v2(
-                "MatMulV3", "MatMulV3TilingDataCopy", run_info["tiling_data"])
+        tiling_key_list[0] = tiling_info.tiling_key
+        tiling_info.file_content = gen_static_shape_v2(
+            "MatMulV3", "MatMulV3TilingData", run_info["tiling_data"])
 
     logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
         tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
@@ -696,6 +685,7 @@ def asc_graph_compile(*args, temp_dir, params):
     input_num = schedule_results.get_input_num()
     output_num = schedule_results.get_output_num()
     is_cube = schedule_results.is_cube_type()
+    tiling_key_list = [-1]
     cube_attrs = schedule_results.get_cube_attributes()
     kernel_name = args[-1]
     vector_core_num = params['vector_core_num']
@@ -723,7 +713,7 @@ def asc_graph_compile(*args, temp_dir, params):
     if (is_cube and static_compile_flag):
         ascbc_cube_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
             input_num=input_num, output_num=output_num,
-            use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs)
+            use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs, tiling_key_list=tiling_key_list)
     else:
         # 静态shape场景编译host so，并修改kernel代码和tiling_data代码
         if static_compile_flag:
@@ -734,7 +724,7 @@ def asc_graph_compile(*args, temp_dir, params):
             timestamp_set(True, graph_name, "CompileHost")
             static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
             timestamp_set(False, graph_name, "CompileHost")
-        replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
+    replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
 
     # 编译device代码
     timestamp_set(True, graph_name, "CompileDevice")
@@ -743,7 +733,7 @@ def asc_graph_compile(*args, temp_dir, params):
                                                   temp_build_dir=kernel_build_dir,
                                                   impl_mode=params.get('impl_mode'),
                                                   use_list_tensor_desc=use_list_tensor_desc,
-                                                  enable_parallel_compile=enable_parallel_compile)
+                                                  enable_parallel_compile=enable_parallel_compile, tiling_key=tiling_key_list[0])
     timestamp_set(False, graph_name, "CompileDevice")
 
     # 生成get_kernel.cpp代码

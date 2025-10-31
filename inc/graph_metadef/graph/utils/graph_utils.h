@@ -24,7 +24,7 @@
 #include "graph/model.h"
 #include "graph/node.h"
 #include "graph/utils/anchor_utils.h"
-#include "cycle_detector.h"
+#include "graph/utils/cycle_detector.h"
 
 /**
  * 图dump接口，用于把`compute_graph`对象序列化到文件，默认落盘到当前路径;

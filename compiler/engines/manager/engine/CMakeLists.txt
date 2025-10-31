@@ -51,7 +51,7 @@ target_link_libraries(engine PRIVATE
     error_manager
     -Wl,--no-as-needed
     c_sec
-    slog
+    unified_dlog
     -Wl,--as-needed
     -lrt
     -ldl

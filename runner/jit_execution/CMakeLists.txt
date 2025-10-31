@@ -41,7 +41,7 @@ target_link_libraries(jit_exe PRIVATE
         c_sec
         ascend_protobuf
         runtime
-        slog
+        unified_dlog
         json
         static_mmpa
         ge_compiler

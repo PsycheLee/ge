@@ -36,9 +36,6 @@ target_link_libraries(ge_runtime_stub PRIVATE
         runtime_headers
         opp_registry
         json
-        -Wl,--whole-archive
-        rt2_registry_static
-        -Wl,--no-whole-archive
         datagw_headers
         ${AIR_COMMON_LINK_OPTION}
         ge_runtime_stub_inc

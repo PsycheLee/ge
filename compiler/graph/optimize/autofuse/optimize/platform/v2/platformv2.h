@@ -15,12 +15,18 @@
 namespace optimize {
 class PlatformV2 : public BasePlatform {
  public:
+  PlatformV2();
   ~PlatformV2() override = default;
   ge::Status PartitionSubFunctions(ge::AscGraph &impl_graph) override;
   std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
   unique_ptr<BasePassRunner> GetPassRunner() override;
   std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
   std::unique_ptr<BackendSpec> GetBackendSpec() const override;
+
+  const PlatformConfig &GetPlatformConfig() const override;
+
+ private:
+  PlatformConfig config_;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V1_PLATFORM_V2_H

@@ -24,6 +24,7 @@ namespace att {
 namespace {
 const uint32_t kUBAlignValue = 32u;
 const uint32_t kConcatOuterDimAlign = 16u;
+const std::vector<std::string> white_list_heavy_op = {kPow}; // 耗时容易bound的api
 template <typename T>
 ge::Status UpdateLastTileAxisPromptAlign(const SubAxis *sub_axis, const AttAxis &arg_info, T &size) {
   GELOGD("UpdateLastTileAxisPromptAlign sub_axis=[%s]", sub_axis->ToString().c_str());
@@ -257,6 +258,15 @@ bool NeedUBMCTradeoff(TensorPtr tensor) {
 
 void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
   for (auto &node_info : tuning_space_->node_infos) {
+    GELOGD("Node %s %s begin to check heavy op list.", node_info.name.c_str(), node_info.node_type.c_str());
+    // 白名单命中
+    if (std::find(white_list_heavy_op.begin(), white_list_heavy_op.end(), node_info.node_type) !=
+        white_list_heavy_op.end()) {
+      model_info.enable_ub_mc_tradeoff = true;
+      model_info.contains_heavy_op = true;
+      GELOGD("tilingcaseid [%d] has heavy op in white list", model_info.tiling_case_id);
+      return;
+    }
     for (auto &output_tensor : node_info.outputs) {
       if (NeedUBMCTradeoff(output_tensor)) {
         GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);

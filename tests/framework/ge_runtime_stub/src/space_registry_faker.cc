@@ -250,25 +250,10 @@ void SpaceRegistryFaker::RestorePreRegisteredSpaceRegistry() {
     return;
   }
 
-  // 获取主进程里的注册算子
-  auto impl_num = GetRegisteredOpNum();
-  auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new(std::nothrow) TypesToImpl[impl_num]);
-  auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
-
-  if (ret !=  ge::GRAPH_SUCCESS) {
-    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
-    return;
-  }
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  for (size_t i = 0U; i < impl_num; ++i) {
-    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
-  }
-  GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
   std::string cmake_binary_path = CMAKE_BINARY_DIR;
   auto op_impl_path = cmake_binary_path + "/tests/depends/op_stub/libgert_op_impl2.so";
   GetAllOpImplFunctions(op_impl_path.c_str(), space_registry);
-  space_registry->AddRegistry(registry_holder);
+
   for (auto iter : *SavePreRegisteredSpaceRegistry()) {
     auto &merged_funcs = space_registry->impl_->merged_types_to_impl_[iter.first.GetString()];
     auto &src_funcs = iter.second;
@@ -306,20 +291,13 @@ void SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry() {
     }
   }
 
-  auto impl_num = GetRegisteredOpNum();
-  auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new(std::nothrow) TypesToImpl[impl_num]);
-  auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
-  if (ret !=  ge::GRAPH_SUCCESS) {
-    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  if (registry_holder->GetOpImplFunctionsByHandle(RTLD_DEFAULT, "main") != ge::GRAPH_SUCCESS) {
+    GELOGW("Failed to get funcs from so!");
     return;
   }
-
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
-  for (size_t i = 0U; i < impl_num; ++i) {
-    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
-  }
-  GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
+  GELOGI("main ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
 
   space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
@@ -381,6 +359,46 @@ void CreateBuiltInSplitAndUpgradedSo(std::vector<std::string> &paths) {
   std::string tiling_path = opp_path + "built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64";
   system(("mkdir -p " + tiling_path).c_str());
   tiling_path += "/b_rt.so";
+  paths.emplace_back(tiling_path);
+  system(("touch " + tiling_path).c_str());
+  system(("echo 'op tiling 456' > " + tiling_path).c_str());
+
+  std::string home_path = opp_path.substr(0, opp_path.rfind("/opp/"));
+  mmSetEnv(kAscendHomePath, home_path.c_str(), 1);
+  std::string opp_latest_path = home_path + "/opp_latest/";
+  system(("mkdir -p " + opp_latest_path).c_str());
+  paths.emplace_back(opp_latest_path);
+  system(("cp -rf " + opp_path + "built-in " + opp_latest_path).c_str());
+}
+
+void CreateBuiltInSubPkgSo(std::vector<std::string> &paths) {
+  auto path_infos = CreateSceneInfo();
+  auto opp_path = path_infos[1U];
+
+  std::string proto_path = opp_path + "built-in/op_proto/lib/linux/x86_64";
+  system(("mkdir -p " + proto_path).c_str());
+  proto_path += "/a_rt.so";
+  paths.emplace_back(proto_path);
+  system(("touch " + proto_path).c_str());
+  system(("echo 'ops proto 123' > " + proto_path).c_str());
+
+  std::string tiling_path = opp_path + "built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64";
+  system(("mkdir -p " + tiling_path).c_str());
+  tiling_path += "/b_rt.so";
+  paths.emplace_back(tiling_path);
+  system(("touch " + tiling_path).c_str());
+  system(("echo 'op tiling 456' > " + tiling_path).c_str());
+
+  proto_path = opp_path + "built-in/op_graph/lib/linux/x86_64";
+  system(("mkdir -p " + proto_path).c_str());
+  proto_path += "/libopgraph_math.so";
+  paths.emplace_back(proto_path);
+  system(("touch " + proto_path).c_str());
+  system(("echo 'ops proto 123' > " + proto_path).c_str());
+
+  tiling_path = opp_path + "built-in/op_impl/ai_core/tbe/op_host/lib/linux/x86_64";
+  system(("mkdir -p " + tiling_path).c_str());
+  tiling_path += "/libophost_math.so";
   paths.emplace_back(tiling_path);
   system(("touch " + tiling_path).c_str());
   system(("echo 'op tiling 456' > " + tiling_path).c_str());

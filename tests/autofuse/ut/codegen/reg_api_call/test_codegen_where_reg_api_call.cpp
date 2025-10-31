@@ -154,8 +154,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_Scalar_x2x3) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "auto local_0_bool = local_0.template ReinterpretCast<bool>();\n"
-      "Where(local_3[0], local_1, local_2, local_0_bool[0], local_0_actual_size);\n"
+      "Where(local_3[0], local_0[0], local_1, local_2, local_0_actual_size);\n"
     });
 }
 
@@ -312,8 +311,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_x2_x3_is_ub_scalar) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "auto local_0_bool = local_0.template ReinterpretCast<bool>();\n"
-    "Where(local_3[0], (float)local_1_ub_scalar, (float)local_2_ub_scalar, local_0_bool[0], local_0_actual_size);\n"
+    "Where(local_3[0], local_0[0], (float)local_1_ub_scalar, (float)local_2_ub_scalar, local_0_actual_size);\n"
   });
 }
 
@@ -467,8 +465,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_x2_is_ub_scalar) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "auto local_0_bool = local_0.template ReinterpretCast<bool>();\n"
-    "Where(local_3[0], (float)local_1_ub_scalar, local_2[0], local_0_bool[0], local_0_actual_size);\n"
+    "Where(local_3[0], local_0[0], (float)local_1_ub_scalar, local_2[0], local_0_actual_size);\n"
   });
 }
 
@@ -621,8 +618,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_x3_is_ub_scalar) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "auto local_0_bool = local_0.template ReinterpretCast<bool>();\n"
-    "Where(local_3[0], local_1[0], (float)local_2_ub_scalar, local_0_bool[0], local_0_actual_size);\n"
+    "Where(local_3[0], local_0[0], local_1[0], (float)local_2_ub_scalar, local_0_actual_size);\n"
   });
 }
 
@@ -765,8 +761,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-        "auto local_0_bool = local_0.template ReinterpretCast<bool>();\n"
-        "Where(local_3[0], local_1[0], local_2[0], local_0_bool[0], local_0_actual_size);\n"
+        "Where(local_3[0], local_0[0], local_1[0], local_2[0], local_0_actual_size);\n"
     });
 }
 
@@ -1323,7 +1318,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_throwfor) {
     codegen::ApiTensor x2;
     x2.id = load2->outputs[0].attr.mem.tensor_id;
     codegen::ApiTensor x3;
-    x3.id = load1->outputs[0].attr.mem.tensor_id;
+    x3.id = load3->outputs[0].attr.mem.tensor_id;
 
     codegen::WhereRegApiCall call("Where");
     EXPECT_EQ(call.Init(where), 0);
@@ -1335,6 +1330,6 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-        "Where<false, false>(local_3[0], local_0[0], local_1[0], local_0[0], {static_cast<uint16_t>(t->s1), static_cast<uint16_t>(t->s2)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)});\n"
+        "Where<false, false>(local_3[0], local_0[0], local_1[0], local_2[0], {static_cast<uint16_t>(t->s1), static_cast<uint16_t>(t->s2)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)});\n"
     });
 }

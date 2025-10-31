@@ -2120,6 +2120,7 @@ target_compile_definitions(ge_manual_test PRIVATE
 target_include_directories(ge_manual_test PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/meta
+        ${CMAKE_BINARY_DIR}/tests/depends/aihacb_autofusion
         ${ASCEND_INSTALL_PATH}/include
         ${ASCGEN_DIR}/inc
 )
@@ -2243,6 +2244,8 @@ target_link_libraries(ut_jit_execution
 add_executable(ut_eager_style_builder
         ${ES_GRAPH_BUILDER_TEST_SRCS}
         )
+# 防止外层make并发编译，导致二者依赖的公共静态库和cc的并发编译冲突问题
+add_dependencies(ut_eager_style_builder build_es_ut_test)
 target_compile_options(ut_eager_style_builder PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         -Werror=format
         -Wno-deprecated-declarations

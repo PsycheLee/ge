@@ -29,6 +29,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "common/share_graph.h"
 #include "proto/task.pb.h"
+#include "faker/space_registry_faker.h"
 
 using namespace std;
 extern std::string g_runtime_stub_mock;
@@ -274,13 +275,8 @@ TEST_F(UtestModelHelper, GetWeightDataTest) {
 
 TEST_F(UtestModelHelper, CheckOsCpuInfoAndOppVersion)
 {
-  std::string path ="./../../opp";
-  system(("mkdir -p " + path).c_str());
-  path += "/scene.info";
-  system(("touch " + path).c_str());
-  system(("echo 'os=linux' > " + path).c_str());
-  system(("echo 'arch=x86_64' >> " + path).c_str());
-  system("pwd");
+  auto paths = gert::CreateSceneInfo();
+  auto path = paths[0];
   system(("realpath " + path).c_str());
 
   ModelHelper model_helper;
@@ -1201,5 +1197,44 @@ TEST_F(UtestModelHelper, SaveAndLoadOfflineAutofuseSo) {
   EXPECT_EQ(so_list.size(), 2UL);
   EXPECT_EQ(so_list[0UL]->GetSoBinType(), SoBinType::kOpMasterDevice);
   system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, SaveToOm_for_SubPkg_Opp) {
+  auto options = GetThreadLocalContext().GetAllGlobalOptions();
+  std::vector<std::string> paths;
+  gert::CreateBuiltInSubPkgSo(paths);
+  for (const auto &path : paths) {
+    GELOGI("Subpkg so:%s", path.c_str());
+  }
+
+  GeModelPtr ge_model = ge::MakeShared<GeModel>();
+  ComputeGraphPtr graph = ge::MakeShared<ComputeGraph>("g1");
+  ge_model->SetGraph(graph);
+  std::string output_file{"subpkg_opp.om"};
+  ModelBufferData buffer_data;
+  GeRootModelPtr ge_root_model = ge::MakeShared<GeRootModel>();
+  ComputeGraphPtr root_graph = ge::MakeShared<ComputeGraph>("subgraph");
+  (void)AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  ge_root_model->SetRootGraph(root_graph);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
+
+  std::map<string, string> env_options;
+  env_options["ge.host_env_os"] = "linux";
+  env_options["ge.host_env_cpu"] = "x86_64";
+  (void)GetThreadLocalContext().SetGlobalOption(env_options);
+
+  ModelHelper model_helper;
+  (void)model_helper.SaveToOmModel(ge_model, output_file, buffer_data, ge_root_model);
+  const auto so_bins = model_helper.op_so_store_.GetSoBin();
+  EXPECT_EQ(so_bins.size(), 4);
+  EXPECT_NE(so_bins[0]->GetSoName().find("libopgraph_math.so"), std::string::npos);
+  EXPECT_NE(so_bins[1]->GetSoName().find("libophost_math.so"), std::string::npos);
+  EXPECT_NE(so_bins[2]->GetSoName().find("libopgraph_math.so"), std::string::npos);
+  EXPECT_NE(so_bins[3]->GetSoName().find("libophost_math.so"), std::string::npos);
+  (void)GetThreadLocalContext().SetGlobalOption(options);
+  for (const auto &path : paths) {
+    ge::PathUtils::RemoveDirectories(path);
+  }
 }
 }  // namespace ge

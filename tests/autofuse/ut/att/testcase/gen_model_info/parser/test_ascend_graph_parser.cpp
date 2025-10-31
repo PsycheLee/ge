@@ -494,4 +494,23 @@ TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_symbol_zero)
   EXPECT_EQ(model_info.enable_ub_mc_tradeoff, false);
 }
 
+TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_pow)
+{
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  NodeInfo node;
+  node.node_type = "Pow";
+  tuning_space->node_infos.emplace_back(node);
+  EXPECT_NE(tuning_space, nullptr);
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->loc = HardwareDef::GM;
+  Expr dim1 = CreateExpr("s0");
+  Expr dim2 = CreateExpr("s1");
+  Expr dim3 = CreateExpr("s2");
+  tensor->repeat = {dim1, dim2, dim3};
+  tensor->gm_stride = {dim2 * dim3, dim3 * dim2, ge::sym::kSymbolOne};
+  att::GenerateTilingExpr tiling_expr(tuning_space);
+  ModelInfo model_info;
+  tiling_expr.UpdateNeedUBMCTradeoff(model_info);
+  EXPECT_EQ(model_info.contains_heavy_op, true);
+}
 }

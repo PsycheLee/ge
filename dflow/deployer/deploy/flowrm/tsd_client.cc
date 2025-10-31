@@ -22,6 +22,7 @@
 
 namespace ge {
 namespace {
+#define LOG_SAVE_MODE_SEP (0xFE736570U)  // LOG_SAVE_MODE_SEP在unified_dlog.so中不再使用，为保持兼容临时宏定义，中间态过渡用，后续需移除
 using TsdFileLoad = uint32_t(*)(const uint32_t device_id,
                                 const char_t *file_path,
                                 const uint64_t path_len,

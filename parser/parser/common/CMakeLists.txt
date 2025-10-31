@@ -77,7 +77,7 @@ target_link_libraries(parser_common
         ascend_protobuf
         register
         c_sec
-        slog
+        unified_dlog
         error_manager
         -Wl,--as-needed
         json

@@ -728,7 +728,12 @@ TEST_F(LoopNodeLoweringUTV2, LoweringSplitInt32) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"x:0\")\n"
-            "tmp1 = ops.StoreSplit([\"Split_1:0\", \"Split_1:1\"], [tmp0], split_dim=1)\n");
+            "tmp1 = ops.StoreSplit([\"Split_1:0\"], [tmp0], split_dim=1)\n");
+  auto kernel1 = ge::loop::GetKernelBox(split->GetOutDataAnchor(1));
+  ASSERT_FALSE(kernel1.IsExternKernel());
+  EXPECT_EQ(kernel1.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.StoreSplit([\"Split_1:1\"], [tmp0], split_dim=1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringReduceSumSupportedMultiAxis) {

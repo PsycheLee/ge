@@ -209,15 +209,15 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
 
   const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);
   GE_ASSERT_NOTNULL(node);
-  const auto &pre_in_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0UL));
-  GE_ASSERT_NOTNULL(pre_in_node);
-  // Stage1，step2: Broadcast+RemovePad 或 Broadcast场景，判断是否需要缓存
-  if ((ScheduleUtils::IsRemovePad(node) && ScheduleUtils::IsBroadcast(pre_in_node)) || ScheduleUtils::IsBroadcast(node)) {
+  // Stage1，step2: Broadcast场景，判断是否需要缓存
+  if (ScheduleUtils::IsBroadcast(node)) {
     const auto condition = DoesNodeNeedCache(node);
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node, condition);
       MarkNodesCacheableBottomUp(node);
-      GELOGD("Graph(%s) RemovePad(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
+      // 把 Broadcast 重新刷成 kCacheBlockSplitFusedBroadcastAxis，解决核内首次循环是尾块场景导致的精度问题
+      MarkNodeCacheable(node, ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+      GELOGD("Graph(%s) Broadcast(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
       return ge::SUCCESS;
     }
   }
@@ -229,8 +229,7 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node->GetInDataNodes().at(brc_idx), condition);
       MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx));
-      GELOGD("Graph(%s) BrcInline(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(),
-             node->GetNamePtr());
+      GELOGD("Graph(%s) %s(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(), node->GetNamePtr());
       return ge::SUCCESS;
     }
   }

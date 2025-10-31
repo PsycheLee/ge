@@ -545,7 +545,7 @@ TEST_F(CommonUtilsTest, CalcReservedTmpBufSizeForAscGraphTest) {
   where_op.x2 = load_op2.y;
   where_op.x3 = load_op3.y;
   auto expr = CalcReservedTmpBufSizeForAscGraph(graph);
-  EXPECT_EQ(expr, ge::Symbol(8 * 1024));
+  EXPECT_EQ(expr, 8 * 1024);
 }
 
 TEST_F(CommonUtilsTest, CalcExtraTmpBufForAscGraphTest) {

@@ -175,7 +175,7 @@ TEST(CodegenKernel, BroadcastRegApiCallUBScalar) {
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"Duplicate(local_1[0], local_0_ub_scalar, local_1_actual_size, tmp_buf);\n"});
+  EXPECT_EQ(result, std::string{"Duplicate(local_1[0], local_0_ub_scalar, local_1_actual_size);\n"});
 }
 
 TEST(CodegenKernel, BroadcastRegApiCallVectorizedSizeInvalid) {

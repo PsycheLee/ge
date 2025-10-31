@@ -79,8 +79,8 @@ Status WhereRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
                           x3.Str();
   // 参考cast
   if (param.outer_repeats.size() == 0) {  // 没有loop，调用一维where接口
-    ss << "auto " << x1 << "_bool = " << x1 << ".template ReinterpretCast<bool>();" << std::endl;
-    ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";  // 输出  
+    ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";  // 输出
+    ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";       // mask
     if (x2_is_scalar_scene) {
       ss << x2_scalar << ", ";  // 输入1
     } else {
@@ -91,7 +91,6 @@ Status WhereRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
     } else {
       ss << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], ";  // 输入2
     }
-    ss << x1 << "_bool[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";       // mask
     ss << x1.actual_size << ");" << std::endl;
   } else {  // 有loop，调用两根轴输入的where接口
     std::stringstream ss1;

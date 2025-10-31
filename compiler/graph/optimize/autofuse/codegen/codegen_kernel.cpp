@@ -3449,13 +3449,21 @@ std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_s
 std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
                                       const ascir::FusedScheduledResult &fused_schedule_result, bool use_list_tensor,
                                       bool is_inductor) {
-  const char *flags[] = {"extern \"C\"", "__global__", "__aicore__"};
-  const char *return_type = "void";
-
   std::stringstream ss;
-  for (auto flag : flags) {
-    ss << flag << " ";
+  if (ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
+    ss << "template <int8_t API_LEVEL, int8_t A_TRANS, int8_t B_TRANS, int8_t BATCH_MODEL, int8_t MODEL, int8_t "
+          "FULL_LOAD, int8_t L0C2OUT_MODEL>" << std::endl;
+    const char *flags[] = {"__global__", "__aicore__"};
+    for (auto flag : flags) {
+      ss << flag << " ";
+    }
+  } else {
+    const char *flags[] = {"extern \"C\"", "__global__", "__aicore__"};
+    for (auto flag : flags) {
+      ss << flag << " ";
+    }
   }
+  const char *return_type = "void";
   ss << return_type << " ";
   ss << CamelToLowerSneak(graph_name) << "(";
 
@@ -3749,7 +3757,8 @@ std::string Kernel::GenCubeTilingFuncCall(const std::string &impl_graph_name, co
   std::string output_dtype_name;
   GE_CHK_STATUS(Tensor::DtypeName(output_tensors[0].get().dtype, output_dtype_name), "Codegen get data type:%d failed",
                 static_cast<int32_t>(output_tensors[0].get().dtype));
-  ss << input_dtype_name << ", " << input_dtype_name << ", " << output_dtype_name << ", " << output_dtype_name << ">(";
+  ss << input_dtype_name << ", " << input_dtype_name << ", " << output_dtype_name << ", " << output_dtype_name << ", "
+      << "API_LEVEL, A_TRANS, B_TRANS, BATCH_MODEL, MODEL, FULL_LOAD, L0C2OUT_MODEL>(";
 
   if (use_list_tensor_) {
     ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
@@ -4107,14 +4116,35 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcTanhRegBaseStr = {
     #include "tanh_reg_base.h"
   };
+  const string kAscendcSubRegBaseStr = {
+    #include "sub_reg_base.h"
+  };
+  const string kAscendcDivRegBaseStr = {
+    #include "div_reg_base.h"
+  };
+  const string kAscendcSplitRegBaseStr = {
+    #include "split_reg_base.h"
+  };
   const string kAscendcMatmulStr = {
     #include "matmul_str.h"
+  };
+  const string kAscendcmat_mul_v3_tiling_key_public = {
+    #include "mat_mul_v3_tiling_key_public_str.h"
+  };
+  const string kAscendctemplate_argument = {
+    #include "template_argument_str.h"
+  };
+  const string kAscendcmat_mul_tiling_key = {
+    #include "mat_mul_tiling_key_str.h"
   };
   const string kAscendcmat_mul_v3_common = {
     #include "mat_mul_v3_common_str.h"
   };
   const string kAscendcmat_mul_tiling_data = {
     #include "mat_mul_tiling_data_str.h"
+  };
+  const string kAscendcbatch_mat_mul_v3_tiling_key = {
+    #include "batch_mat_mul_v3_tiling_key_str.h"
   };
   const string kAscendcmat_mul_asw_block = {
     #include "mat_mul_asw_block_str.h"
@@ -4152,15 +4182,14 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcblock_scheduler_streamk = {
     #include "block_scheduler_streamk_str.h"
   };
+  const string kAscendcmat_mul_fixpipe_opti_basic_act = {
+    #include "mat_mul_fixpipe_opti_basic_act_str.h"
+  };
   const string kAscendcmat_mul_pingpong_basic_act = {
     #include "mat_mul_pingpong_basic_act_str.h"
   };
   const string kAscendcmat_mul_streamk_basic_act = {
     #include "mat_mul_streamk_basic_act_str.h"
-  };
-
-  const string kAscendcSplitRegBaseStr = {
-    #include "split_reg_base.h"
   };
   const string kAscendcbatch_mat_mul_v3_asw_kernel_advanced = {
     #include "batch_mat_mul_v3_asw_kernel_advanced_str.h"
@@ -4241,9 +4270,15 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
       {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
       {"split_reg_base.h", kAscendcSplitRegBaseStr},
+      {"sub_reg_base.h", kAscendcSubRegBaseStr},
+      {"div_reg_base.h", kAscendcDivRegBaseStr},
       {"matmul.h", kAscendcMatmulStr},
+      {"mat_mul_v3_tiling_key_public.h", kAscendcmat_mul_v3_tiling_key_public},
+      {"template_argument.h", kAscendctemplate_argument},
+      {"mat_mul_tiling_key.h", kAscendcmat_mul_tiling_key},
       {"mat_mul_v3_common.h", kAscendcmat_mul_v3_common},
       {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},
+      {"batch_mat_mul_v3_tiling_key.h", kAscendcbatch_mat_mul_v3_tiling_key},
       {"mat_mul_asw_block.h", kAscendcmat_mul_asw_block},
       {"mat_mul_dasw_block.h", kAscendcmat_mul_dasw_block},
       {"mat_mul_asw_kernel.h", kAscendcmat_mul_asw_kernel},
@@ -4256,6 +4291,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"mat_mul_fixpipe_opti.h", kAscendcmat_mul_fixpipe_opti},
       {"block_scheduler_aswt.h", kAscendcblock_scheduler_aswt},
       {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
+      {"mat_mul_fixpipe_opti_basic_act.h", kAscendcmat_mul_fixpipe_opti_basic_act},
       {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
       {"mat_mul_streamk_basic_act.h", kAscendcmat_mul_streamk_basic_act},
       {"batch_mat_mul_v3_asw_kernel_advanced.h", kAscendcbatch_mat_mul_v3_asw_kernel_advanced},

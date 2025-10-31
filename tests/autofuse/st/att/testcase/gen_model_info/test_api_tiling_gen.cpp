@@ -136,7 +136,7 @@ Status BuildTransposeAscendGraph(
 
       auto store = Store("store", transpose);
       GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0t, z1, z2}, {store}, 1));
-      
+
       auto output = Output("output", store);
 
       // 内存重用ID分配
@@ -1415,7 +1415,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
   EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
   // 若优先切R则A为100，R为216，否则切A的话，at为16， rt为1024
   EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_at_size = 100"), true);
-  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_rt_size = 195"), true);
+  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_rt_size = 216"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 

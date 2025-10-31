@@ -227,6 +227,7 @@ void MemReuseManager::AllocForCalc(std::vector<TensorGroup> &calc_groups) {
     // 尝试找到合适的分组
     std::vector<MemoryBlock *> candidate_blocks;
     FindCandidateQueBlockWithSizeCheck(MemoryType::kCopyIn, tensor_group, candidate_blocks);
+    FindCandidateQueBlockWithSizeCheck(MemoryType::kCopyOut, tensor_group, candidate_blocks);
     // vecout 暂不支持
     for (auto &block : type_blocks_[MemoryType::kCalc]) {
       bool is_reuse_ok =

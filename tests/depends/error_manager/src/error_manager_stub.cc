@@ -14,7 +14,7 @@
 #include <sstream>
 #include <securec.h>
 #include "mmpa/mmpa_api.h"
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 #include "graph/def_types.h"
 #include "base/err_msg.h"
 

@@ -626,7 +626,7 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
     return CalcDivTmpSize(node);
   }
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Div";
@@ -655,7 +655,7 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
     return CalcSubTmpSize(node);
   }
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Sub";
@@ -681,7 +681,7 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
 class AddAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Add";
@@ -707,7 +707,7 @@ class AddAscIrCodegenImpl : public AscIrCodegen {
 class MulAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Mul";
@@ -736,7 +736,7 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
     return CalcTrueDivTmpSize(node);
   }
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "Div";
@@ -762,7 +762,7 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
 class MinimumAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "AscendC::Min";
@@ -788,7 +788,7 @@ class MinimumAscIrCodegenImpl : public AscIrCodegen {
 class MaximumAscIrCodegenImpl : public AscIrCodegen {
  public:
   std::string GetApiCallName() const override {
-    return "BinaryApicall";
+    return "BinaryApiCall";
   }
   std::string GetApiName() const override {
     return "AscendC::Max";
@@ -1131,7 +1131,10 @@ class MatMulAscIrCodegenImpl : public AscIrCodegen {
     return "MatMul";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"mat_mul_v3_common.h",
+    return {"mat_mul_v3_tiling_key_public.h",
+            "template_argument.h",
+            "mat_mul_tiling_key.h",
+            "mat_mul_v3_common.h",
             "mat_mul_tiling_data.h",
             "mat_mul_asw_block.h",
             "mat_mul_dasw_block.h",
@@ -1147,6 +1150,7 @@ class MatMulAscIrCodegenImpl : public AscIrCodegen {
             "block_scheduler_streamk.h",
             "mat_mul_pingpong_basic_act.h",
             "mat_mul_streamk_basic_act.h",
+            "mat_mul_fixpipe_opti_basic_act.h",
             "matmul.h"};
   }
 };
@@ -1162,6 +1166,8 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"mat_mul_v3_common.h",
             "mat_mul_tiling_data.h",
+            "template_argument.h",
+            "batch_mat_mul_v3_tiling_key.h",
             "mat_mul_v3_full_load_kernel_helper.h",
             "batch_mat_mul_v3_asw_block_advanced.h",
             "batch_mat_mul_v3_asw_kernel_advanced.h",

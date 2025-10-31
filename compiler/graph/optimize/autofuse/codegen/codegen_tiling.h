@@ -3,7 +3,6 @@
 #include <sstream>
 #include "ascir.h"
 #include "schedule_result.h"
-#include "common_utils.h"
 
 namespace codegen {
 const std::string kTilingHeadIdentify = "TilingHead";
@@ -172,9 +171,6 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string GenFindBestTilingKeyFunc(const ascir::FusedScheduledResult &fused_schedule_result,
                                          const std::string &tiling_data_name) const;
     std::string GenGetTilingKeyKernelTypeForStatic(const ascir::FusedScheduledResult &fused_schedule_result) const;
-    std::string GenCubeTilingFunc(const std::map<std::string, std::string> &shape_info,
-                                  const ascir::FusedScheduledResult &fused_schedule_result, const std::string &func,
-                                  const std::string &tiling) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
     bool enable_autofuse_pgo{false};
   };

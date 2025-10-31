@@ -847,7 +847,7 @@ ge::Status AscendGraphParser::CheckGraphInputInfos() {
   uint32_t axis_map_num = 0U;
   uint32_t origin_var_axis_num = 0U;
   for (auto &pair : sub_axes_info_) {
-    if ((pair.second->axis_type == AxisPosition::ORIGIN) && 
+    if ((pair.second->axis_type == AxisPosition::ORIGIN) &&
         (!pair.second->repeat.IsConstExpr())) {
       origin_var_axis_num++;
       if (!pair.second->axis_continuous_map.empty()) {
@@ -927,9 +927,8 @@ ge::Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
 }
 
 ge::Status AscendGraphParser::CalculateReservedUbSize(const ge::AscGraph &graph) {
-  constexpr int32_t kAscendCKernelInitBufferSize = 8 * 1024;
   constexpr int32_t kSimtDcacheSize = 32 * 1024;
-  tuning_space_->reserve_ub["ascendc"] = kAscendCKernelInitBufferSize;
+  tuning_space_->reserve_ub["ascendc"] = ascgen_utils::CalcReservedTmpBufSizeForAscGraph(graph);
   for (const auto &node : graph.GetAllNodes()) {
     if (node->GetType() == kGather) {
       tuning_space_->reserve_ub["simt_dcache"] = kSimtDcacheSize;

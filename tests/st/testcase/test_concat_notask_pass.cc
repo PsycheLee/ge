@@ -27,6 +27,7 @@
 #include "register/node_converter_registry.h"
 #include "exe_graph/lowering/lowering_global_data.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
+#include "ge_running_env/op_reg.h"
 
 namespace ge {
 FakeOpsKernelInfoStore g_fake_ops_kernel_info_store;

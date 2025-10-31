@@ -5849,7 +5849,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerBroadcast) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_brc0_node = impl0.FindNode("brc0");
   EXPECT_NE(impl0_brc0_node, nullptr);
-  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
   EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -5863,7 +5863,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerBroadcast) {
   EXPECT_EQ(impl1_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl1_brc0_node = impl1.FindNode("brc0");
   EXPECT_NE(impl1_brc0_node, nullptr);
-  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl1_brc1_node = impl1.FindNode("brc1");
   EXPECT_NE(impl1_brc1_node, nullptr);
   EXPECT_EQ(impl1_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
@@ -5991,10 +5991,10 @@ TEST_F(OptimizerSt, NodeCacheMarkerRemovepad) {
   EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
-  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_remove_pad_node = impl0.FindNode("remove_pad");
   EXPECT_NE(impl0_remove_pad_node, nullptr);
-  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_add0_node = impl0.FindNode("add0");
   EXPECT_NE(impl0_add0_node, nullptr);
   EXPECT_EQ(impl0_add0_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -6434,7 +6434,7 @@ TEST_F(OptimizerSt, JustMutmul) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -6443,7 +6443,7 @@ TEST_F(OptimizerSt, JustMutmul) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -6482,7 +6482,7 @@ TEST_F(OptimizerSt, JustMutmul) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -6495,7 +6495,8 @@ TEST_F(OptimizerSt, JustMutmul) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMul");
     }
@@ -6528,7 +6529,7 @@ TEST_F(OptimizerSt, MutmulAndAdd) {
   data0.y.dtype = ge::DT_FLOAT;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -6537,7 +6538,7 @@ TEST_F(OptimizerSt, MutmulAndAdd) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -6597,7 +6598,7 @@ TEST_F(OptimizerSt, MutmulAndAdd) {
   store_op.x = add_op.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
 
   Output output_op("output");
@@ -6609,12 +6610,14 @@ TEST_F(OptimizerSt, MutmulAndAdd) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMul");
     }
   }
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
     }
@@ -6636,7 +6639,7 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   data0.y.dtype = ge::DT_FLOAT;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -6645,7 +6648,7 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -6679,7 +6682,7 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   load2.attr.sched.axis = {z0.id, z1.id, z2.id};
   load2.y.dtype = ge::DT_FLOAT;
   *load2.y.axis = {z0.id, z1.id, z2.id};
-  *load2.y.strides = {s1*s2, s2, ge::ops::One};
+  *load2.y.strides = {s1 * s2, s2, ge::ops::One};
   *load2.y.repeats = {s0, s1, s2};
 
   MatMul matmul("matmul");
@@ -6697,7 +6700,7 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   brc.y.dtype = ge::DT_FLOAT16;
   *brc.y.axis = {z0.id, z1.id, z2.id};
   *brc.y.repeats = {s0, s1, s2};
-  *brc.y.strides = {s1*s2, s2, ge::ops::One};
+  *brc.y.strides = {s1 * s2, s2, ge::ops::One};
 
   ascir_op::Add add_op("add");
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id};
@@ -6705,7 +6708,7 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   add_op.x2 = load2.y;
   add_op.y.dtype = ge::DT_FLOAT;
   *add_op.y.axis = {z0.id, z1.id, z2.id};
-  *add_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *add_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *add_op.y.repeats = {s0, s1, s2};
 
   Store store_op("store");
@@ -6713,7 +6716,7 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   store_op.x = add_op.y;
   *store_op.y.axis = {z0.id, z1.id, z2.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *store_op.y.repeats = {s0, s1, s2};
 
   Output output_op("output");
@@ -6725,12 +6728,14 @@ TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMul");
     }
   }
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 5) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
     }
@@ -6750,7 +6755,7 @@ TEST_F(OptimizerSt, JustMutmulBias) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -6759,7 +6764,7 @@ TEST_F(OptimizerSt, JustMutmulBias) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -6816,7 +6821,7 @@ TEST_F(OptimizerSt, JustMutmulBias) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -6829,7 +6834,8 @@ TEST_F(OptimizerSt, JustMutmulBias) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 6) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMulBias");
     }
@@ -6862,7 +6868,7 @@ TEST_F(OptimizerSt, JustMutmulOffset) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -6871,7 +6877,7 @@ TEST_F(OptimizerSt, JustMutmulOffset) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -6928,7 +6934,7 @@ TEST_F(OptimizerSt, JustMutmulOffset) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -6941,7 +6947,8 @@ TEST_F(OptimizerSt, JustMutmulOffset) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 6) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMulOffset");
     }
@@ -6974,7 +6981,7 @@ TEST_F(OptimizerSt, JustMutmulBaisOffset) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -6983,7 +6990,7 @@ TEST_F(OptimizerSt, JustMutmulBaisOffset) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7058,7 +7065,7 @@ TEST_F(OptimizerSt, JustMutmulBaisOffset) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -7071,7 +7078,8 @@ TEST_F(OptimizerSt, JustMutmulBaisOffset) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 8) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "MatMulOffsetBias");
     }
@@ -7104,7 +7112,7 @@ TEST_F(OptimizerSt, JustBatchMutmul) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -7113,7 +7121,7 @@ TEST_F(OptimizerSt, JustBatchMutmul) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7152,7 +7160,7 @@ TEST_F(OptimizerSt, JustBatchMutmul) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -7165,7 +7173,8 @@ TEST_F(OptimizerSt, JustBatchMutmul) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMul");
     }
@@ -7198,7 +7207,7 @@ TEST_F(OptimizerSt, BatchMutmulAndAdd) {
   data0.y.dtype = ge::DT_FLOAT;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -7207,7 +7216,7 @@ TEST_F(OptimizerSt, BatchMutmulAndAdd) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7267,7 +7276,7 @@ TEST_F(OptimizerSt, BatchMutmulAndAdd) {
   store_op.x = add_op.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
 
   Output output_op("output");
@@ -7279,12 +7288,14 @@ TEST_F(OptimizerSt, BatchMutmulAndAdd) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMul");
     }
   }
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
     }
@@ -7306,7 +7317,7 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   data0.y.dtype = ge::DT_FLOAT;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -7315,7 +7326,7 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7349,7 +7360,7 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   load2.attr.sched.axis = {z0.id, z1.id, z2.id};
   load2.y.dtype = ge::DT_FLOAT;
   *load2.y.axis = {z0.id, z1.id, z2.id};
-  *load2.y.strides = {s1*s2, s2, ge::ops::One};
+  *load2.y.strides = {s1 * s2, s2, ge::ops::One};
   *load2.y.repeats = {s0, s1, s2};
 
   BatchMatMul matmul("matmul");
@@ -7367,7 +7378,7 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   brc.y.dtype = ge::DT_FLOAT16;
   *brc.y.axis = {z0.id, z1.id, z2.id};
   *brc.y.repeats = {s0, s1, s2};
-  *brc.y.strides = {s1*s2, s2, ge::ops::One};
+  *brc.y.strides = {s1 * s2, s2, ge::ops::One};
 
   ascir_op::Add add_op("add");
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id};
@@ -7375,7 +7386,7 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   add_op.x2 = load2.y;
   add_op.y.dtype = ge::DT_FLOAT;
   *add_op.y.axis = {z0.id, z1.id, z2.id};
-  *add_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *add_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *add_op.y.repeats = {s0, s1, s2};
 
   Store store_op("store");
@@ -7383,7 +7394,7 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   store_op.x = add_op.y;
   *store_op.y.axis = {z0.id, z1.id, z2.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *store_op.y.repeats = {s0, s1, s2};
 
   Output output_op("output");
@@ -7395,12 +7406,14 @@ TEST_F(OptimizerSt, BatchMutmulAndBroadcastAdd) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMul");
     }
   }
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 5) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
     }
@@ -7420,7 +7433,7 @@ TEST_F(OptimizerSt, JustBatchMutmulBias) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -7429,7 +7442,7 @@ TEST_F(OptimizerSt, JustBatchMutmulBias) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7486,7 +7499,7 @@ TEST_F(OptimizerSt, JustBatchMutmulBias) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -7499,7 +7512,8 @@ TEST_F(OptimizerSt, JustBatchMutmulBias) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 6) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMulBias");
     }
@@ -7532,7 +7546,7 @@ TEST_F(OptimizerSt, JustBatchMutmulOffset) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -7541,7 +7555,7 @@ TEST_F(OptimizerSt, JustBatchMutmulOffset) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7598,7 +7612,7 @@ TEST_F(OptimizerSt, JustBatchMutmulOffset) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -7611,7 +7625,8 @@ TEST_F(OptimizerSt, JustBatchMutmulOffset) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 6) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMulOffset");
     }
@@ -7629,6 +7644,119 @@ TEST_F(OptimizerSt, JustBatchMutmulOffset) {
   tiling_func << result.tiling;
   tiling_data << result.tiling_data;
   kernel_func << result.kernel;
+}
+
+TEST_F(OptimizerSt, vecoutCanBeReuse) {
+  ge::AscGraph graph("reuse");
+
+  auto s0 = graph.CreateSizeVar(31);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {One};
+
+  Abs abs0("abs0");
+  abs0.attr.sched.axis = {z0.id};
+  abs0.x = data0.y;
+  *abs0.y.axis = {z0.id};
+  *abs0.y.repeats = {s0};
+  *abs0.y.strides = {One};
+
+  Store store0("store0");
+  store0.attr.sched.axis = {z0.id};
+  store0.x = abs0.y;
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {One};
+
+  Output out0("out0");
+  out0.x = store0.y;
+  out0.ir_attr.SetIndex(0);
+
+  Abs abs1("abs1");
+  abs1.attr.sched.axis = {z0.id};
+  abs1.x = abs0.y;
+  *abs1.y.axis = {z0.id};
+  *abs1.y.repeats = {s0};
+  *abs1.y.strides = {One};
+
+  Sigmoid sigmoid0("sigmoid0");
+  sigmoid0.attr.sched.axis = {z0.id};
+  sigmoid0.x = abs1.y;
+  *sigmoid0.y.axis = {z0.id};
+  *sigmoid0.y.repeats = {s0};
+  *sigmoid0.y.strides = {One};
+
+  Abs abs2("abs2");
+  abs2.attr.sched.axis = {z0.id};
+  abs2.x = sigmoid0.y;
+  *abs2.y.axis = {z0.id};
+  *abs2.y.repeats = {s0};
+  *abs2.y.strides = {One};
+
+  Abs abs3("abs3");
+  abs3.attr.sched.axis = {z0.id};
+  abs3.x = abs2.y;
+  *abs3.y.axis = {z0.id};
+  *abs3.y.repeats = {s0};
+  *abs3.y.strides = {One};
+
+  Store store1("store1");
+  store1.attr.sched.axis = {z0.id};
+  store1.x = abs3.y;
+  *store1.y.axis = {z0.id};
+  *store1.y.repeats = {s0};
+  *store1.y.strides = {One};
+
+  Output out1("out1");
+  out1.x = store1.y;
+  out1.ir_attr.SetIndex(1);
+
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+
+  // abs1 reuse load0
+  auto load0_node = impl_graph.FindNode("load0");
+  ASSERT_NE(load0_node, nullptr);
+  auto abs1_node = impl_graph.FindNode("abs1");
+  ASSERT_NE(abs1_node, nullptr);
+  int64_t que_id = load0_node->outputs[0].attr.que.id;
+  EXPECT_EQ(load0_node->outputs[0].attr.mem.position, ge::Position::kPositionVecIn);
+  EXPECT_EQ(abs1_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(abs1_node->outputs[0].attr.que.id, que_id);
+  EXPECT_NE(abs1_node->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  // sigmoid0 reuse abs0, abs2 inplace resue sigmoid0
+  auto abs0_node = impl_graph.FindNode("abs0");
+  ASSERT_NE(abs0_node, nullptr);
+  auto sigmoid0_node = impl_graph.FindNode("sigmoid0");
+  ASSERT_NE(sigmoid0_node, nullptr);
+  auto abs2_node = impl_graph.FindNode("abs2");
+  ASSERT_NE(abs2_node, nullptr);
+
+  int64_t que1_id = abs0_node->outputs[0].attr.que.id;
+  EXPECT_EQ(abs0_node->outputs[0].attr.mem.position, ge::Position::kPositionVecOut);
+  EXPECT_EQ(sigmoid0_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(sigmoid0_node->outputs[0].attr.que.id, que1_id);
+  EXPECT_NE(sigmoid0_node->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  EXPECT_EQ(abs2_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(abs2_node->outputs[0].attr.que.id, que1_id);
+  EXPECT_NE(abs2_node->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 }
 
 TEST_F(OptimizerSt, JustBatchMutmulBaisOffset) {

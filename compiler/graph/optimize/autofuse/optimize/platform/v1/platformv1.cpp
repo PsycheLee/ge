@@ -11,9 +11,13 @@
 #include "alignment_strategy.h"
 #include "pass_runner_v1.h"
 #include "template_generator_v1.h"
-#include "ascir/meta/ascir_utils.h"
-
 namespace optimize {
+constexpr size_t kMaxVecQueNum = 4UL;
+
+PlatformV1::PlatformV1() {
+  config_.max_que_num = kMaxVecQueNum;
+}
+
 ge::Status PlatformV1::PartitionSubFunctions(ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
@@ -40,13 +44,18 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   ret->lowering_split = false;
   ret->current_soc_version = SocVersion::V1;
   ret->max_load_num = kMaxLoadNum;
-  GELOGD("platform_v1, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
-         "enable_reduce_concat_fusion = %d, max load_num = %u",
-         ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
-         ret->gather_spec.enable_reduce_concat_fusion, ret->max_load_num);
+  GELOGD(
+      "platform_v1, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
+      "enable_reduce_concat_fusion = %d, max load_num = %u",
+      ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
+      ret->gather_spec.enable_reduce_concat_fusion, ret->max_load_num);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_NORMAL);
   ret->set_local_memory_size = 0;
   return ret;
+}
+
+const PlatformConfig &PlatformV1::GetPlatformConfig() const {
+  return config_;
 }
 
 #define REGISTER_PLATFORM_V1(platform_name, suffix) \

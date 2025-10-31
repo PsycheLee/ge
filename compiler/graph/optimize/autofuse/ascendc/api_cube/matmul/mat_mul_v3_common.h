@@ -68,7 +68,7 @@ constexpr MatmulConfig MM_CFG_PRELOAD_NK = GetMDLConfig(false, false, 1);
 constexpr MatmulBatchParams batchBiasParams{false, BatchMode::BATCH_LESS_THAN_L1, true, BatchOutMode::DYNAMIC};
 constexpr MatmulBatchParams singBiasParams{false, BatchMode::BATCH_LESS_THAN_L1, false, BatchOutMode::DYNAMIC};
 
-#ifdef IS_ENABLE_RELU
+#ifdef IS_ENABLE_RELU // 自动融合新增
 template<typename T>
 __aicore__ inline constexpr MatmulConfig CreatMatmulConfigWithRelu(T baseConfig) {
     auto mmCfg = baseConfig;
@@ -78,6 +78,9 @@ __aicore__ inline constexpr MatmulConfig CreatMatmulConfigWithRelu(T baseConfig)
 // set enUnitFlag
 constexpr MatmulConfig MM_CFG_NO_PRELOAD_TMP = GetMDLConfig(false, false, 0, false, false, false, true);
 constexpr MatmulConfig MM_CFG_NO_PRELOAD = CreatMatmulConfigWithRelu(MM_CFG_NO_PRELOAD_TMP);
+// set enUnitFlag false for split k n template
+constexpr MatmulConfig MM_CFG_NO_PRELOAD_TMP_WITH_SPLIT_K_N = GetMDLConfig(false, false, 0, false, false, false, false);
+constexpr MatmulConfig MM_CFG_NO_PRELOAD_WITH_SPLIT_K_N = CreatMatmulConfigWithRelu(MM_CFG_NO_PRELOAD_TMP_WITH_SPLIT_K_N);
 // set enMultiBatch Info
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS_TMP = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(batchBiasParams);
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS = CreatMatmulConfigWithRelu(MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS_TMP);
@@ -86,6 +89,7 @@ constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_SING_BIAS = CreatMatmulConfigWithR
 #else
 // set enUnitFlag
 constexpr MatmulConfig MM_CFG_NO_PRELOAD = GetMDLConfig(false, false, 0, false, false, false, true);
+constexpr MatmulConfig MM_CFG_NO_PRELOAD_WITH_SPLIT_K_N = GetMDLConfig(false, false, 0, false, false, false, false);
 // set enMultiBatch Info
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(batchBiasParams);
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_SING_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(singBiasParams);
@@ -201,6 +205,8 @@ __aicore__ inline void WaitFlagDevLocal(int64_t flagID)
     CrossCoreWaitFlag(flagID);
 }
 
+// supportMmadS8S4平台无L2cacheUseInfo，用宏隔离
+#if !(defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102))
 template <class A_T, class B_T, class C_T, class BiasT>
 __aicore__ inline void SetL2CacheEnable(const L2cacheUseInfo& l2EnableInfo,
     GlobalTensor<A_T> &aGlobal, GlobalTensor<B_T> &bGlobal,
@@ -212,6 +218,7 @@ __aicore__ inline void SetL2CacheEnable(const L2cacheUseInfo& l2EnableInfo,
         }
     }
 }
+#endif
 
 template <class T>
 __aicore__ inline void CopyGmToUbufAlign(const LocalTensor<T>& dst, const GlobalTensor<T>& src,

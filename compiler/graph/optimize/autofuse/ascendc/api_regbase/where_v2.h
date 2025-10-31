@@ -14,6 +14,54 @@
 
 #include "kernel_operator.h"
 using namespace AscendC;
+
+/**
+ * 场景1： src0和src1都是标量，输出Shape与mask相同
+ */
+template <typename T>
+inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask, T src0,
+                                   T src1, const uint32_t size) {
+  auto mask_tmp = mask.template ReinterpretCast<bool>();
+  Where(dst, src0, src1, mask_tmp, size);
+}
+
+/**
+ * 场景2： src0是标量，src1及输出的Shape与mask相同
+ */
+template <typename T>
+inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask, T src0,
+                                   const AscendC::LocalTensor<T> &src1, const uint32_t size) {
+  auto mask_tmp = mask.template ReinterpretCast<bool>();
+  Where(dst, src0, src1, mask_tmp, size);
+}
+
+inline __aicore__ void WhereExtend(const AscendC::LocalTensor<int64_t> &dst, const AscendC::LocalTensor<uint8_t> &mask,
+                                   float src0, const AscendC::LocalTensor<int64_t> &src1, const uint32_t size) {
+  auto mask_tmp = mask.template ReinterpretCast<bool>();
+  Where(dst, static_cast<int64_t>(src0), src1, mask_tmp, size);
+}
+
+/**
+ * 场景3： src1是标量，src0及输出的Shape与mask相同
+ */
+template <typename T>
+inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask,
+                                   const AscendC::LocalTensor<T> &src0, T src1, const uint32_t size) {
+  auto mask_tmp = mask.template ReinterpretCast<bool>();
+  Where(dst, src0, src1, mask_tmp, size);
+}
+
+/**
+ * 场景4: src0和src1都不是标量，且Shape均与mask相同，且不需要广播。
+ */
+template <typename T>
+inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask,
+                                   const AscendC::LocalTensor<T> &src0, const AscendC::LocalTensor<T> &src1,
+                                   const uint32_t size) {
+  auto mask_tmp = mask.template ReinterpretCast<bool>();
+  Where(dst, src0, src1, mask_tmp, size);
+}
+
 template <bool isBcastSrc0 = false, bool isBcastSrc1 = false, typename T, const MicroAPI::RegTrait& regTrait = MicroAPI::RegTraitNumOne>
 __simd_vf__ inline void WhereNormal2DVecImpl(__local_mem__ T *dstUb,__local_mem__ uint8_t *maskUb,
     __local_mem__ T *src0Ub,__local_mem__ T *src1Ub, const uint16_t dstStride, const uint16_t maskStride,
@@ -59,7 +107,7 @@ __simd_vf__ inline void WhereNormal2DVecImpl(__local_mem__ T *dstUb,__local_mem_
 }
 
 template <bool isBcastSrc0 = false, bool isBcastSrc1 = false, uint8_t dim, typename T, typename T1, typename T2>
-inline __aicore__  void Where(const LocalTensor<T> &dst, const LocalTensor<uint8_t> &mask,
+inline __aicore__  void WhereExtend(const LocalTensor<T> &dst, const LocalTensor<uint8_t> &mask,
     const LocalTensor<T1> &src0, const LocalTensor<T2> &src1, const uint16_t (&output_dims)[dim],
     const uint16_t (&output_stride)[dim], const uint16_t (&mask_stride)[dim], const uint16_t (&input_stride)[dim]) 
 {

@@ -37,7 +37,7 @@ ge::MemBlock *CachingMemAllocator::AllocateWithTryRecycle(size_t size) {
          "%s Failed to apply for memory. We will try to free memory from memory pool, the above or this error log can "
          "be ignored. Try to free cached memory...",
          memory_pool_->GetId().c_str());
-  memory_pool_->PrintDetails(DLOG_EVENT);
+  memory_pool_->PrintDetails(DLOG_INFO);
   GELOGI("will synchronize on stream %p", stream_);
   GE_ASSERT_SUCCESS(Synchronize());
   Recycle();

@@ -1,7 +1,11 @@
 set(ascendc_api_cube_src
     matmul.h
+    matmul/mat_mul_v3_tiling_key_public.h
+    matmul/template_argument.h
+    matmul/mat_mul_tiling_key.h
     matmul/mat_mul_v3_common.h
     matmul/mat_mul_tiling_data.h
+    matmul/batch_mat_mul_v3_tiling_key.h
     matmul/mat_mul_asw_block.h
     matmul/mat_mul_dasw_block.h
     matmul/mat_mul_asw_kernel.h
@@ -14,6 +18,7 @@ set(ascendc_api_cube_src
     matmul/mat_mul_fixpipe_opti.h
     matmul/block_scheduler_aswt.h
     matmul/block_scheduler_streamk.h
+    matmul/mat_mul_fixpipe_opti_basic_act.h
     matmul/mat_mul_pingpong_basic_act.h
     matmul/mat_mul_streamk_basic_act.h
     matmul/batch_mat_mul_v3_asw_kernel_advanced.h
