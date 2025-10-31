@@ -17,14 +17,13 @@
 #include "init/gelib.h"
 #include "register/op_kernel_registry.h"
 #include "graph/ge_context.h"
-#include "common/kernel/kernel_executor.h"
-#include "common/kernel/kernel_factory.h"
-#include "graph/passes/pass_utils.h"
 
 namespace ge {
 namespace {
 const int64_t kStartCallNum = 1;
 const int64_t kShapeCalNum = 8;
+const char *const kKernelLibName = "aicpu_ascend_kernel";
+const char *const kOpsFlagClose = "0";
 const char *const kPassName = "ConstantFoldingPass";
 }
 
@@ -81,19 +80,70 @@ Status ConstantFoldingPass::ComputePotentialWeight(NodePtr &node, std::vector<Ge
       }
     }
   }
-
-  OpsKernelInfoStorePtr aicpu_kernel_info = PassUtils::GetAicpuOpsKernelInfoStore();
-  ComputeResult result;
-  Status compute_ret = HostKernelExecutor::Compute(node, inputs, outputs, aicpu_kernel_info.get(), result);
-  if (result.host_kernel_type == HostKernelType::HOST_CPU) {
-    CollectCostTimeOfOpConstantFolding(node, result.cost_time);
+  // Try to run kernel on host cpu
+  uint64_t start_time = GetCurrentTimestamp();
+  Status compute_ret = ComputeWithHostCpuKernel(node, inputs, outputs);
+  if (compute_ret == SUCCESS) {
+    CollectCostTimeOfOpConstantFolding(node, start_time);
   } else {
-    CollectCostTimeOfGeConstantFolding(node, result.cost_time);
+    // If computation on AICPU is not possible, try running the host kernel within GE.
+    GELOGD("Try to compute weight of %s with built-in kernel.", node->GetName().c_str());
+    compute_ret = ComputeWithBuiltInKernel(node, inputs, outputs);
   }
-
   GELOGD("Constant folding computation for node %s (type: %s) finished, return code: %u.", node->GetName().c_str(),
          node->GetType().c_str(), compute_ret);
   return compute_ret;
+}
+
+Status ConstantFoldingPass::ComputeWithBuiltInKernel(NodePtr &node, const vector<ConstGeTensorPtr> &inputs,
+                                                     std::vector<GeTensorPtr> &outputs) {
+  auto op_kernel = folding_pass::GetKernelByType(node);
+  if (op_kernel == nullptr) {
+    GELOGD("No op kernel for node %s type %s, skip the constant folding", node->GetName().c_str(),
+           node->GetType().c_str());
+    return NOT_CHANGED;
+  }
+
+  // Statistic of ge constant folding kernel
+  uint64_t start_time = GetCurrentTimestamp();
+  auto ret = op_kernel->Compute(node->GetOpDesc(), inputs, outputs);
+  CollectCostTimeOfGeConstantFolding(node, start_time);
+  return ret;
+}
+
+Status ConstantFoldingPass::ComputeWithHostCpuKernel(const NodePtr &node, const vector<ConstGeTensorPtr> &inputs,
+                                                     std::vector<GeTensorPtr> &outputs) {
+  std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
+  if ((instance_ptr == nullptr) || (!instance_ptr->InitFlag())) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Check][Param] GE is not initialized or is finalized.");
+    return UNSUPPORTED;
+  }
+  OpsKernelInfoStorePtr kernel_info = instance_ptr->OpsKernelManagerObj().GetOpsKernelInfoStore(kKernelLibName);
+  if (kernel_info == nullptr) {
+    GELOGE(FAILED, "[Get][OpsKernelInfoStore] %s failed", kKernelLibName);
+    return UNSUPPORTED;
+  }
+
+  std::string ops_flag;
+  kernel_info->opsFlagCheck(*node, ops_flag);
+  if (ops_flag == kOpsFlagClose) {
+    return UNSUPPORTED;
+  }
+  return RunOpKernel(node, inputs, outputs);
+}
+
+Status ConstantFoldingPass::RunOpKernel(const NodePtr &node,
+                                        const std::vector<ConstGeTensorPtr> &inputs,
+                                        std::vector<GeTensorPtr> &outputs) {
+  const std::string op_type = NodeUtils::GetNodeType(node);
+  auto kernel = OpKernelRegistry::GetInstance().CreateHostCpuOp(op_type);
+  if (kernel == nullptr) {
+    GELOGD("Op of type %s is not supported by host cpu engine", op_type.c_str());
+    return UNSUPPORTED;
+  }
+
+  GELOGD("Successfully created op kernel. op type = %s", op_type.c_str());
+  return HostCpuEngine::GetInstance().Run(node, *kernel, inputs, outputs);
 }
 
 const std::map<std::string, std::pair<uint64_t, uint64_t>> &ConstantFoldingPass::GetGeConstantFoldingPerfStatistic()
@@ -102,11 +152,12 @@ const std::map<std::string, std::pair<uint64_t, uint64_t>> &ConstantFoldingPass:
 }
 
 const std::map<std::string, std::pair<uint64_t, uint64_t>> &ConstantFoldingPass::GetOpConstantFoldingPerfStatistic()
-    const{
+    const {
   return statistic_of_op_constant_folding_;
 }
 
-void ConstantFoldingPass::CollectCostTimeOfGeConstantFolding(const NodePtr &node, uint64_t cost_time) {
+void ConstantFoldingPass::CollectCostTimeOfGeConstantFolding(const NodePtr &node, uint64_t start_time) {
+  uint64_t cost_time = GetCurrentTimestamp() - start_time;
   if (statistic_of_ge_constant_folding_.find(node->GetType()) != statistic_of_ge_constant_folding_.end()) {
     uint64_t &cnt = statistic_of_ge_constant_folding_[node->GetType()].first;
     uint64_t &cur_cost_time = statistic_of_ge_constant_folding_[node->GetType()].second;
@@ -117,14 +168,15 @@ void ConstantFoldingPass::CollectCostTimeOfGeConstantFolding(const NodePtr &node
   }
 }
 
-void ConstantFoldingPass::CollectCostTimeOfOpConstantFolding(const NodePtr &node, uint64_t cost_time) {
+void ConstantFoldingPass::CollectCostTimeOfOpConstantFolding(const NodePtr &node, uint64_t start_time) {
   if (statistic_of_op_constant_folding_.find(node->GetType()) != statistic_of_op_constant_folding_.end()) {
     uint64_t &cnt = statistic_of_op_constant_folding_[node->GetType()].first;
-    uint64_t &cur_cost_time = statistic_of_op_constant_folding_[node->GetType()].second;
+    uint64_t &cost_time = statistic_of_op_constant_folding_[node->GetType()].second;
     cnt++;
-    cur_cost_time += cost_time;
+    cost_time += GetCurrentTimestamp() - start_time;
   } else {
-    statistic_of_op_constant_folding_[node->GetType()] = std::pair<uint64_t, uint64_t>(kStartCallNum, cost_time);
+    statistic_of_op_constant_folding_[node->GetType()] =
+        std::pair<uint64_t, uint64_t>(kStartCallNum, GetCurrentTimestamp() - start_time);
   }
 }
 

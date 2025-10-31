@@ -22,7 +22,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/constant_utils.h"
 #include "graph/utils/op_type_utils.h"
@@ -30,6 +30,25 @@
 
 namespace ge {
 namespace folding_pass {
+shared_ptr<Kernel> GetKernelByType(const NodePtr &node) {
+  if (node == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+    GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
+    return nullptr;
+  }
+  KernelFactory &factory = KernelFactory::Instance();
+  std::string type = node->GetType();
+  if (type == FRAMEWORKOP) {
+    if (!ge::AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, type)) {
+      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed",
+                        ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE.c_str(),
+                        node->GetName().c_str(), node->GetType().c_str());
+      return nullptr;
+    }
+  }
+
+  return factory.Create(type);
+}
 bool IsNoNeedConstantFolding(const NodePtr &node) {
   auto node_desc = node->GetOpDesc();
   return node_desc == nullptr || node_desc->HasAttr(ATTR_NO_NEED_CONSTANT_FOLDING);

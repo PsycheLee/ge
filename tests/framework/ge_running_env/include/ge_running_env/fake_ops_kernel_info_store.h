@@ -27,7 +27,6 @@ struct FakeOpsKernelInfoStore : OpsKernelInfoStore, InfoStoreHolder {
   bool CheckSupported(const OpDescPtr &op_desc, std::string &reason) const override;
   bool CheckSupported(const NodePtr &node, std::string &reason, CheckSupportFlag &flag) const override;
   void GetAllOpsKernelInfo(std::map<std::string, ge::OpInfo> &infos) const override;
-  void opsFlagCheck(const ge::Node &node, std::string &opsFlag) override;
 };
 
 FAKE_NS_END

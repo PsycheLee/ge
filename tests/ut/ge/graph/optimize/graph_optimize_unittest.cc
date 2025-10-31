@@ -19,7 +19,7 @@
 #include "graph/preprocess/graph_prepare.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "register/op_impl_space_registry.h"
 
 using namespace std;

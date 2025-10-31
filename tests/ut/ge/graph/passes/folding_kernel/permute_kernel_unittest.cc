@@ -25,7 +25,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

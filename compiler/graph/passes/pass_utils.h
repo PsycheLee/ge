@@ -15,7 +15,6 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/compute_graph.h"
 #include "base/err_msg.h"
-#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 
 namespace ge {
 class PassUtils {
@@ -60,8 +59,6 @@ class PassUtils {
   static bool IsOptimizationDisabled(const std::set<std::string> &disabled_optimizations,
                                      const std::string &optimization_name);
   static bool GetPerm(const NodePtr &node, const uint32_t kTransposeInputPerm, std::vector<int64_t> &perm);
-
-  static OpsKernelInfoStorePtr GetAicpuOpsKernelInfoStore();
 };
 }  // namespace ge
 

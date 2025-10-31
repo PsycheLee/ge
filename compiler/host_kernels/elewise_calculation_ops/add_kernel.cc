@@ -11,7 +11,7 @@
 #include "common/math/math_util.h"
 #include "common/b_cast.h"
 #include "graph/utils/type_utils.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "inc/common/checker.h"
 
 namespace ge {

@@ -23,7 +23,6 @@
 #include "graph/tensor.h"
 #include "graph/ge_tensor.h"
 #include "framework/common/ge_model_inout_types.h"
-#include "common/opskernel/ops_kernel_info_store.h"
 
 namespace ge {
 class SingleOp;
@@ -67,20 +66,6 @@ class GE_FUNC_VISIBILITY GeExecutor {
   /// @return init result
   ///
   static Status Initialize(const std::map<std::string, std::string> &options);
-
-  ///
-  /// @ingroup ge
-  /// @brief Initialize global execute environment.
-  /// 在线场景中GELib初始化时OpsKernelManager会加载aicpu的so并初始化，然后传递给GeExecutor；
-  /// 离线场景中，GeExecutor初始化时由OpsKernelExecutorManager自行加载aicpu的so并初始化，然后获取aicpu的OpsKernelInfoStore；
-  /// 在线场景OpsKernelExecutorManager不加载aicpu的so是为了防止GeExecutor和OpsKernelExecutorManager提前finalize,
-  /// 导致aicpu optimizer不可用（如量化场景在GeExecutor finalize后还会有图编译流程）
-  /// @param [in] options: environment variables.
-  /// @param [in] aicpu_host_kernel_store: ops kernel info created when gelib init
-  /// @return init result
-  ///
-  static Status Initialize(const std::map<std::string, std::string> &options,
-      const std::shared_ptr<OpsKernelInfoStore> &aicpu_host_kernel_store);
 
   ///
   /// @ingroup ge

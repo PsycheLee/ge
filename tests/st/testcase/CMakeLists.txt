@@ -287,7 +287,6 @@ target_include_directories(llm_engine_test PRIVATE
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${ASCGEN_DIR}/inc
         ${AIR_CODE_DIR}/runner
-        ${AIR_CODE_DIR}/base
 )
 
 target_link_libraries(llm_engine_test

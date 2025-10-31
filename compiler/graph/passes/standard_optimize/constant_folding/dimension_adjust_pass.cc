@@ -15,7 +15,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "inc/kernel.h"
-#include "common/kernel/kernel_factory.h"
+#include "inc/kernel_factory.h"
 #include "folding_pass.h"
 
 namespace ge {

@@ -265,12 +265,6 @@ static void InitOpsProtoManager() {
 GeExecutor::GeExecutor() {}
 
 Status GeExecutor::Initialize(const std::map<std::string, std::string> &options) {
-  // 默认调用新版本
-  return Initialize(options, nullptr);
-}
-
-Status GeExecutor::Initialize(const std::map<std::string, std::string> &options,
-    const std::shared_ptr<OpsKernelInfoStore> &aicpu_host_kernel_store) {
   if (is_inited_) {
     GELOGW("Already initialized, no need to be initialized again.");
     return SUCCESS;
@@ -293,7 +287,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options,
     return rt_plugin_status;
   }
 
-  GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options, aicpu_host_kernel_store));
+  GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
   InitOpsProtoManager();
   OppSoManager::GetInstance().LoadOppPackage();
 

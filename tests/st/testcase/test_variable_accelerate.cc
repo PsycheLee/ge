@@ -38,7 +38,6 @@
 #include "ut/ge/test_tools_task_info.h"
 #include "graph/manager/mem_manager.h"
 #include "common/math/hif8_t.h"
-#include "opskernel_executor/ops_kernel_executor_manager.h"
 
 using namespace std;
 using namespace ge;

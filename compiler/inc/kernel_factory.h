@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_COMMON_KERNEL_FACTORY_H_
-#define GE_COMMON_KERNEL_FACTORY_H_
+#ifndef GE_INC_KERNEL_FACTORY_H_
+#define GE_INC_KERNEL_FACTORY_H_
 
 #include <functional>
 #include <map>
@@ -28,7 +28,7 @@ class Kernel;
 /// @brief kernel create factory
 /// @author
 ///
-class GE_FUNC_VISIBILITY KernelFactory {
+class GE_OBJECT_VISIBILITY KernelFactory {
  public:
   // KernelCreator（function）, type definition
   using KERNEL_CREATOR_FUN = std::function<std::shared_ptr<Kernel>(void)>;
@@ -48,10 +48,9 @@ class GE_FUNC_VISIBILITY KernelFactory {
   std::shared_ptr<Kernel> Create(const std::string &op_type) {
     const std::map<std::string, KERNEL_CREATOR_FUN>::iterator &iter = creator_map_.find(op_type);
     if (iter != creator_map_.end()) {
-      GELOGD("Get kernel: %s", op_type.c_str());
       return iter->second();
     }
-    GELOGD("Not find kernel: %s", op_type.c_str());
+
     return nullptr;
   }
 
@@ -81,7 +80,7 @@ class GE_FUNC_VISIBILITY KernelFactory {
       GELOGD("KernelFactory::RegisterCreator: %s creator already exist", type.c_str());
       return;
     }
-    GELOGD("KernelFactory::RegisterCreator register new creator: %s", type.c_str());
+
     creator_map_[type] = fun;
   }
 
