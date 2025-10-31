@@ -14,9 +14,9 @@
 #include <mutex>
 #include <map>
 
+#include "adump_api.h"
 #include "adump_pub.h"
 #include "exe_graph/runtime/tensor.h"
-#include "nlohmann/json.hpp"
 
 namespace ge {
 
@@ -139,7 +139,7 @@ class DumpStub {
     return default_ret;
   }
 
-  int32_t SetDump(const char *configPath);
+  int32_t SetDumpConfig(Adx::DumpType dump_type, const Adx::DumpConfig &dump_config);
   bool IsDumpEnable(Adx::DumpType dump_type) {
     std::lock_guard<std::mutex> lk(mu_);
     return (dump_configs_.find(dump_type) != dump_configs_.end());
@@ -148,7 +148,7 @@ class DumpStub {
   bool GetDumpPath(Adx::DumpType dump_type, std::string &dump_path) {
     std::lock_guard<std::mutex> lk(mu_);
     if (dump_configs_.find(dump_type) != dump_configs_.end()) {
-      dump_path = dump_configs_[dump_type]["dump"]["dump_path"].get<std::string>();
+      dump_path = dump_configs_[dump_type].dumpPath;
       return true;
     }
     return false;
@@ -170,7 +170,6 @@ class DumpStub {
   }
 
   uint64_t AdumpGetDumpSwitch(const Adx::DumpType dumpType);
-  int32_t AdumpUnSetDump();
 
  private:
   DumpStub() = default;
@@ -181,7 +180,7 @@ class DumpStub {
   std::vector<Adx::OperatorInfo> dump_op_infos_;            // for exception dump
   std::vector<std::vector<gert::Tensor>> dump_op_tensors_;  // for exception dump
   std::map<std::string, int32_t> stub_func_ret_;
-  std::map<Adx::DumpType, nlohmann::json> dump_configs_;
+  std::map<Adx::DumpType, Adx::DumpConfig> dump_configs_;
   bool is_enable_ {true};
 };
 }  // namespace ge
