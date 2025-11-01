@@ -367,7 +367,11 @@ SKIP_METHODS = [
     "MergeCtFunctions",
     "CopyGraphImpl",
     "PrintInOutTensorShape",
-    "PostProcessAfterInfershape"
+    "PostProcessAfterInfershape",
+    "FeedStreamCtrlMap",
+    "GenerateStreamCtrlMap",
+    "ConvertPartitionCalledOp",
+    "StridedOptimize"
 ]
 
 """

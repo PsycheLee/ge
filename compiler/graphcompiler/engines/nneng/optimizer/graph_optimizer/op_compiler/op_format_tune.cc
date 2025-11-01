@@ -15,7 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "graph/utils/type_utils_inner.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
-#include "cann_kb_api.h"
+#include "common/cann_kb_adapter.h"
 
 namespace {
 constexpr const char* kCannKbOpFormatType = "format_type";
@@ -729,9 +729,13 @@ bool OpCompilerFormatTune::GetTuneKnowledgeResult(const ge::NodePtr &node,
                                                   const std::map<std::string, std::string> &search_config,
                                                   std::string &kb_result_str) {
   bool kb_hit = false;
+  if (!CannKBUtils::Instance().InitCannKb()){
+    FE_LOGE("OP[%s][%s] failed to init cannkb.", node->GetNamePtr(), node->GetTypePtr());
+    return false;
+  }
   for (const auto &op_unique_key : op_unique_keys) {
     std::vector<std::map<std::string, std::string>> result;
-    CannKb::CANN_KB_STATUS cann_kb_status = CannKb::CannKbSearch(op_unique_key, search_config, result);
+    CannKb::CANN_KB_STATUS cann_kb_status = CannKBUtils::Instance().RunCannKbSearch(op_unique_key, search_config, result);
     if (cann_kb_status != CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
       // kb_hit log can not be deleted, other components are already in use.
       FE_LOGD("[op_kb_hit][%s][%d][%s]", node->GetName().c_str(), kb_hit, node->GetType().c_str());

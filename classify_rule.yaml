@@ -141,6 +141,7 @@ fe:
       - cmake
       - scripts/build.sh
       - scripts/build_fe.sh
+      - compiler/graphcompiler/engines/nneng/utils/common/cann_kb_adapter.cc
   llt:
     ut_check:true
     st_check:true
