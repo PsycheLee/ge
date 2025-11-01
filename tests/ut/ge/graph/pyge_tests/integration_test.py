@@ -342,3 +342,57 @@ class TestIntegration:
             graph.dump_to_onnx(path="/invalid/path/that/does/not/exist")
         except RuntimeError as e:
             assert "Failed to dump graph" in str(e)
+
+    def test_save_to_air(self, builder):
+        # 创建简单的图
+        input_tensor = builder.create_input(0)
+        builder.set_graph_output(input_tensor, 0)
+        graph = builder.build()
+        
+
+        # 测试 dump 到 AIR 功能
+        import tempfile
+        import os
+        import re
+          # 创建临时目录进行测试
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # 测试指定路径和后缀
+            filename = f"{temp_dir}/ut_graph1.txt"
+            graph.save_to_air(filename)
+
+            # 在指定目录中查找文件
+            temp_dir_files = [f for f in os.listdir(temp_dir) if f.endswith("ut_graph1.txt")]
+            assert len(
+                temp_dir_files) > 0, f"Expected file not found in {temp_dir}. Found: {os.listdir(temp_dir)}"
+            # 验证文件内容不为空
+            with open(filename, 'rb') as f:
+                content = f.read()
+                assert len(content) > 0, "Dumped AIR file should not be empty"
+                
+    def test_load_from_air(self, builder):
+        # 创建简单的图
+        input_tensor = builder.create_input(0)
+        builder.set_graph_output(input_tensor, 0)
+        graph = builder.build()
+        
+
+        # 测试 dump 到 AIR 功能
+        import tempfile
+        import os
+        import re
+          # 创建临时目录进行测试
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # 测试指定路径和后缀
+            filename = f"{temp_dir}/ut_graph2.txt"
+            graph.save_to_air(filename)
+
+            # 在指定目录中查找文件
+            temp_dir_files = [f for f in os.listdir(temp_dir) if f.endswith("ut_graph2.txt")]
+            assert len(
+                temp_dir_files) > 0, f"Expected file not found in {temp_dir}. Found: {os.listdir(temp_dir)}"
+            with open(filename, 'rb') as f:
+                content = f.read()
+                assert len(content) > 0, "Dumped AIR file should not be empty"
+            tmp_graph = Graph("tmp_graph_name")
+            tmp_graph.load_from_air(filename)
+            assert tmp_graph.name == "integration_test_graph"

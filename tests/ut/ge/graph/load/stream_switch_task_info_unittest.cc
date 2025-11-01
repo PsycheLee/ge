@@ -40,7 +40,7 @@ TEST_F(UtestStreamSwitchTaskInfo, stream_switch_task_success) {
   model.runtime_param_.mem_size = 0x40000;
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -87,7 +87,7 @@ TEST_F(UtestStreamSwitchTaskInfo, stream_switch_task_fail) {
   model.runtime_param_.mem_size = 0x40000;
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 

@@ -16,6 +16,7 @@
 #include "framework/common/types.h"
 #include "mmpa/mmpa_api.h"
 #include "adump_api.h"
+#include "adump_pub.h"
 #include "common/checker.h"
 #include <regex>
 #include "base/err_msg.h"
@@ -470,7 +471,7 @@ void DumpManager::RemoveDumpProperties(uint64_t session_id) {
     GELOGI("Remove dump properties set by acl, session id:%lu", session_id);
   }
 
-  if (dump_properties_map_.empty() && Adx::AdumpIsDumpEnable(Adx::DumpType::OPERATOR)) {
+  if (dump_properties_map_.empty() && Adx::AdumpGetDumpSwitch(Adx::DumpType::OPERATOR)) {
     Adx::DumpConfig config;
     config.dumpStatus = "off";
     const auto adx_ret = Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config);

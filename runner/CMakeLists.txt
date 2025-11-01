@@ -12,6 +12,7 @@ set(RUNNER_SRC_LIST
     "client/ge_api.cc"
     "session/inner_session.cc"
     "session/session_manager.cc"
+    "session/user_hybrid_graph_manager.cc"
     "common/plugin/tbe_plugin_manager.cc"
 )
 
@@ -51,6 +52,8 @@ target_include_directories(ge_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
     )
 
 target_link_options(ge_runner PRIVATE
@@ -82,7 +85,7 @@ target_link_libraries(ge_runner
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         static_mmpa
-        slog
+        unified_dlog
         c_sec
         ascend_protobuf
         json

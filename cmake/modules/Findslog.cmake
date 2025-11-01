@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS slog alog slog_headers)
+foreach(_cmake_expected_target IN ITEMS slog alog old_slog_headers)
     list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
     if(TARGET "${_cmake_expected_target}")
         list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -81,19 +81,19 @@ if(slog_FOUND)
     add_library(slog SHARED IMPORTED)
     set_target_properties(slog PROPERTIES
         INTERFACE_COMPILE_DEFINITIONS "LOG_CPP;PROCESS_LOG"
-        INTERFACE_LINK_LIBRARIES "slog_headers"
+        INTERFACE_LINK_LIBRARIES "old_slog_headers"
         IMPORTED_LOCATION "${slog_SHARED_LIBRARY}"
     )
 
     add_library(alog SHARED IMPORTED)
     set_target_properties(alog PROPERTIES
         INTERFACE_COMPILE_DEFINITIONS "LOG_CPP;PROCESS_LOG"
-        INTERFACE_LINK_LIBRARIES "slog_headers"
+        INTERFACE_LINK_LIBRARIES "old_slog_headers"
         IMPORTED_LOCATION "${alog_SHARED_LIBRARY}"
     )
 
-    add_library(slog_headers INTERFACE IMPORTED)
-    set_target_properties(slog_headers PROPERTIES
+    add_library(old_slog_headers INTERFACE IMPORTED)
+    set_target_properties(old_slog_headers PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${slog_INCLUDE_DIR};${slog_INCLUDE_DIR}/slog;${slog_INCLUDE_DIR}/slog/toolchain"
     )
 
@@ -104,7 +104,7 @@ if(slog_FOUND)
     cmake_print_properties(TARGETS alog
         PROPERTIES INTERFACE_COMPILE_DEFINITIONS INTERFACE_LINK_LIBRARIES IMPORTED_LOCATION
     )
-    cmake_print_properties(TARGETS slog_headers
+    cmake_print_properties(TARGETS old_slog_headers
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )
 endif()

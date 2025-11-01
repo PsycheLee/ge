@@ -60,7 +60,6 @@ class GraphLoader {
   static Status LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model,
                                 const GraphNodePtr &graph_node, const uint32_t device_id,
                                 const error_message::ErrorManagerContext &error_context,
-                                const int64_t die_id = std::numeric_limits<int64_t>::max(),
                                 const rtStream_t stream = nullptr);
 
   static Status GetModelDescInfoFromMem(const ModelData &model_data, ModelInOutInfo &info);

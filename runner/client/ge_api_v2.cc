@@ -43,7 +43,7 @@
 #include "register/op_registry.h"
 #include "runtime/v2/core/debug/kernel_tracing.h"
 #include "session_v2/ge_session_manager.h"
-#include "toolchain/plog.h"
+#include "plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "dflow/base/model/flow_model_om_loader.h"

@@ -405,6 +405,50 @@ TEST_F(UtestFileConstantUtilTransfer, test_convert_const_to_file_const_specify_f
   (void)mmRmdir("om_out");
 }
 
+TEST_F(UtestFileConstantUtilTransfer, test_convert_const_to_file_const_specify_file_path_reuse_external_weight_dir) {
+  ge::ut::GraphBuilder builder("graph");
+  auto const1 = builder.AddNode("const1", "Const", 0, 1);
+  auto const2 = builder.AddNode("const2", "Const", 0, 1);
+  auto netoutput = builder.AddNode("Node_OutPut", "NetOutPut", 1, 0);
+  ge::GeTensorPtr tensor = std::make_shared<GeTensor>();
+  std::vector<uint8_t> value(4 * 8 * 8);
+  std::vector<int64_t> shape{1, 4, 8, 8};
+  tensor->MutableTensorDesc().SetShape(GeShape(shape));
+  tensor->SetData(value);
+  tensor->MutableTensorDesc().SetDataType(DT_UINT8);
+  ConstantUtils::SetWeight(const1->GetOpDesc(), 0, tensor);
+  ConstantUtils::SetWeight(const2->GetOpDesc(), 0, tensor);
+  (void)AttrUtils::SetStr(const1->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
+  (void)AttrUtils::SetStr(const2->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
+
+  builder.AddDataEdge(const1, 0, netoutput, 0);
+  auto graph = builder.GetGraph();
+  const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(GetContext().SessionId());
+  EXPECT_EQ(external_weight_manager != nullptr, true);
+  std::string option_str = ExternalWeightManager::GetWeightPathFromOption();
+  std::cout << "test_convert_const_to_file_const_specify_file_path_reuse_external_weight_dir GetWeightPathFromOption option_str: " << option_str << "end" << std::endl;
+  std::cout << "test_convert_const_to_file_const_specify_file_path_reuse_external_weight_dir weightPath begin." << std::endl;
+  std::string weightPath = ExternalWeightManager::GetWeightPathFromOption();
+  std::cout << "test_convert_const_to_file_const_specify_file_path_reuse_external_weight_dir GetWeightPathFromOption weightPath: " << weightPath << "end" << std::endl;
+  external_weight_manager->SetWeightPath("ge.externalWeightDir");
+  auto ret = FileConstantUtils::ConvertConstToFileConst(graph);
+  EXPECT_EQ(ret, SUCCESS);
+  auto fileconstant1 = graph->FindFirstNodeMatchType(FILECONSTANT);
+  ASSERT_NE(fileconstant1, nullptr);
+
+  // reuse with meta.json
+  ge::ut::GraphBuilder builder1("graph");
+  auto const1_reuse = builder1.AddNode("const3", "Const", 0, 1);
+  auto netoutput1 = builder1.AddNode("Node_OutPut", "NetOutPut", 1, 0);
+  ConstantUtils::SetWeight(const1_reuse->GetOpDesc(), 0, tensor);
+  (void)AttrUtils::SetStr(const1_reuse->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
+  builder1.AddDataEdge(const1_reuse, 0, netoutput1, 0);
+  auto graph1 = builder1.GetGraph();
+  ret = FileConstantUtils::ConvertConstToFileConst(graph1);
+  EXPECT_EQ(ret, SUCCESS);
+  (void)mmRmdir("om_out");
+}
+
 TEST_F(UtestFileConstantUtilTransfer, test_convert_const_to_file_const_small_weight_size) {
   ge::ut::GraphBuilder builder("graph");
   auto const1 = builder.AddNode("const1", "Const", 0, 1);

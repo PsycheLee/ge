@@ -31,7 +31,7 @@
 #include "common/dump/dump_utils.h"
 #include "runtime/kernel.h"
 #include "register/op_tiling_registry.h"
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "register/op_tiling/op_tiling_constants.h"
 
 namespace {
@@ -204,7 +204,7 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
                             std::string &dfx_info) {
   bool is_mem_check_enable = false;
   (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
-  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION);
+  bool is_args_exception_enable = Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION);
   if (!is_mem_check_enable && !is_args_exception_enable) {
     return ge::SUCCESS;
   }
@@ -1200,7 +1200,7 @@ Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynami
 }
 
 Status KernelTaskInfo::GetTilingSinkAtomicIndex(bool &is_args_exception_enable, uint64_t &atomic_index) {
-  if (!(Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION))) {
+  if (!(Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION))) {
     GELOGI("args exception is not enable");
     return SUCCESS;
   }

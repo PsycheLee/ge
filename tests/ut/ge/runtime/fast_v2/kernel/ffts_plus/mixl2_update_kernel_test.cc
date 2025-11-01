@@ -137,9 +137,9 @@ TEST_F(MixL2KernelTestUT, test_mixl2_update_args) {
   ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateMixL2Args")->run_func(run_context),
       ge::GRAPH_SUCCESS);
   EXPECT_FALSE(registry.FindKernelFuncs("FFTSUpdateMixL2Args")->trace_printer(run_context).empty());
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 12);
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits()[11][0], 12); // 5 +  input size(2) + output size(2) + ws size(3)
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits()[11][1], 10);
+  EXPECT_EQ(DumpStub::GetInstance().GetDynamicUnits().size(), 1);
+  EXPECT_EQ(DumpStub::GetInstance().GetDynamicUnits()[0][0], 1); // 5 +  input size(2) + output size(2) + ws size(3)
+  EXPECT_EQ(DumpStub::GetInstance().GetDynamicUnits()[0][1], 10);
   delete[] mem_1;
   delete[] mem_2;
 }

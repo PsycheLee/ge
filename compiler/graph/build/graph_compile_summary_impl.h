@@ -48,6 +48,7 @@ class CompiledGraphSummary::SummaryData {
   std::vector<ge::Shape> GetOutputShapes() { return netoutput_shapes_; }
   std::vector<ge::DataType> GetOutputDtypes() { return netoutput_dtypes_;}
   std::vector<std::pair<uint32_t, uint32_t>> GetIOIndexesWithSameAddr() const { return io_indexes_with_same_addr_; }
+  std::vector<ExternalWeightDescPtr> GetExternalWeightPaths() const {return external_weight_paths_; }
 
  private:
   friend class CompiledGraphSummary::Builder;
@@ -63,6 +64,7 @@ class CompiledGraphSummary::SummaryData {
   Status ConstructIoOffsetToRoleToIndex(const ComputeGraphPtr &compute_graph,
     std::map<int64_t, map<int32_t, std::vector<uint32_t>>> &io_offset_to_role_to_index) const;
   Status SetIOIndexesWithSameAddr(const GeModelPtr &ge_model);
+  Status SetExternalWeightPaths(const GeModelPtr &ge_model);
 
   bool is_static_{false};
   bool is_feature_mem_refreshable_{false};
@@ -80,6 +82,7 @@ class CompiledGraphSummary::SummaryData {
   std::vector<ge::Shape> netoutput_shapes_;
   std::vector<ge::DataType> netoutput_dtypes_;
   std::vector<std::pair<uint32_t, uint32_t>> io_indexes_with_same_addr_;
+  std::vector<ExternalWeightDescPtr> external_weight_paths_;
 };
 }  // namespace ge
 

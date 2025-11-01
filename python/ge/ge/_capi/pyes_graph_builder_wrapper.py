@@ -79,10 +79,14 @@ class EsCGraphBuilder(ctypes.Structure):
 class EsCGraph(ctypes.Structure):
     """C层 struct EsCGraph"""
     pass
+class EsCTensor(ctypes.Structure):
+    """C层 struct EsCTensor"""
+    pass
 
 # 指针类型定义
 EsCTensorHolderPtr = ctypes.POINTER(EsCTensorHolder)
 EsCGraphBuilderPtr = ctypes.POINTER(EsCGraphBuilder)
+EsCTensorPtr = ctypes.POINTER(EsCTensor)
 
 # ============ GraphBuilder C API ============
 # 创建/销毁
@@ -232,3 +236,10 @@ def get_generated_lib():
     if not _generated_lib_available:
         raise RuntimeError(f"Generated library {GENERATED_LIB_NAME} is not available")
     return esb_generated_lib
+
+# ============ Tensor C API ============
+esb_lib.EsCreateEsCTensor.restype = c_void_p
+esb_lib.EsCreateEsCTensor.argtypes = [c_void_p, ctypes.POINTER(c_int64), c_int64, c_int, c_int]
+
+esb_lib.EsCreateEsCTensorFromFile.restype = c_void_p
+esb_lib.EsCreateEsCTensorFromFile.argtypes = [c_char_p, ctypes.POINTER(c_int64), c_int64, c_int, c_int]

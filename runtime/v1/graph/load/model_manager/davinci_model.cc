@@ -293,9 +293,6 @@ DavinciModel::~DavinciModel() noexcept {
 void DavinciModel::DestroyResources() {
   GELOGD("Npu model: %u start to destroy resources.", model_id_);
   GE_CHK_STATUS(ModelRunStop());
-  if (GetDieId() != std::numeric_limits<int64_t>::max()) {
-    GE_CHK_RT(rtSetDie(static_cast<int32_t>(GetDieId())));
-  }
   data_dumper_.UnloadDumpInfo();
 
   LogModelDevMemInfo();
@@ -1272,7 +1269,7 @@ Status DavinciModel::InitStreamInfoOfTask(const ComputeGraphPtr &compute_graph) 
 
   // nullptr means it is static model
   if (reusable_stream_allocator_ == nullptr) {
-    reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
   }
 
@@ -1582,48 +1579,42 @@ void DavinciModel::PrintHcclOps(const std::vector<std::pair<std::string, std::st
 Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_START(InitNodes);
   GE_TIMESTAMP_CALLNUM_START(InitTbeHandle);
-
-  ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum, false);
-  std::vector<std::future<Status>> fut_rets;
-  const auto &thread_local_context = GetThreadLocalContext();
-  const auto &error_manager_context = error_message::GetErrMgrContext();
   using OpDescCall = std::function<Status(DavinciModel *, const OpDescPtr &)>;
-  static std::map<std::string, OpDescCall> op_desc_handle = {
+  static const std::map<std::string, OpDescCall> op_desc_handle = {
       {STREAMACTIVE, &DavinciModel::InitStreamActive},
       {STREAMSWITCH, &DavinciModel::InitStreamSwitch},
       {LABELSET, &DavinciModel::InitLabelSet},
       {CASE, &DavinciModel::InitCase},
   };
+  std::vector<NodePtr> nodes_init_by_thread;
   std::map<std::string, OpDescPtr> variable_by_name;
-  const auto &nodes = compute_graph->GetAllNodes();
   std::vector<std::pair<std::string, std::string>> hccl_ops;
-  for (size_t i = 0UL; i < nodes.size(); ++i) {
-    const auto &node = nodes.at(i);
+
+  for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
+
     if (op_desc->GetOpKernelLibName() == ge::kEngineNameHccl) {
       has_hccl_task_ = true;
       hccl_ops.emplace_back(std::make_pair(op_desc->GetName(), op_desc->GetType()));
     }
 
     std::vector<std::string> hccl_group_id_list;
-    const bool has_gropu_id_list = (AttrUtils::GetListStr(op_desc, ATTR_NAME_HCCL_GROUP_ID_LIST, hccl_group_id_list) &&
-      !hccl_group_id_list.empty());
-    if (has_gropu_id_list) {
-      for (const auto &group_id : hccl_group_id_list) {
-        hccl_group_id_set_.insert(group_id);
-      }
+    if (AttrUtils::GetListStr(op_desc, ATTR_NAME_HCCL_GROUP_ID_LIST, hccl_group_id_list) && !hccl_group_id_list.empty()) {
+      hccl_group_id_set_.insert(hccl_group_id_list.begin(), hccl_group_id_list.end());
     }
 
     SaveSpecifyAttrValues(op_desc);
     GE_ASSERT_SUCCESS(DisableZeroCopyNode(op_desc));
     operator_list_[op_desc->GetId()] = MakeShared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
 
-    const auto op_type = op_desc->GetType();
+    const auto &op_type = op_desc->GetType();
+    // 跳过Data类型及IO类型节点
     if (OpTypeUtils::IsDataNode(op_type) || (kIoNodeTypes.count(op_type) > 0U)) {
       continue;
     }
 
+    // 处理 SuperKernel
     if (op_type == "SuperKernel") {
       GELOGI("find sk node %s", op_desc->GetNamePtr());
       ComputeGraphPtr sub_ext_graph = nullptr;
@@ -1639,39 +1630,21 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
       }
     }
 
+    // 处理变量节点
     if (op_type == VARIABLE) {
       GE_CHK_STATUS_RET_NOLOG(InitVariable(op_desc, variable_by_name));
       continue;
     }
 
-    if (op_type == FILECONSTANT) {
-      auto fut = thread_pool.commit([this, node, thread_local_context, error_manager_context]() -> Status {
-        GetThreadLocalContext() = thread_local_context;
-        error_message::SetErrMgrContext(error_manager_context);
-        GE_CHK_RT_RET(rtSetDevice(device_id_));
-        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
-        GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
-        return SUCCESS;
-      });
-      fut_rets.emplace_back(std::move(fut));
-      continue;
-    }
-
-    if (op_type == CONSTANTOP) {
-      auto fut = thread_pool.commit([this, op_desc, thread_local_context, error_manager_context]() -> Status {
-        GetThreadLocalContext() = thread_local_context;
-        error_message::SetErrMgrContext(error_manager_context);
-        GE_CHK_RT_RET(rtSetDevice(device_id_));
-        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
-        GE_CHK_STATUS_RET_NOLOG(InitConstant(op_desc));
-        return SUCCESS;
-      });
-      fut_rets.emplace_back(std::move(fut));
+    // FILECONSTANT/CONSTANTOP节点先on-thread处理
+    if ((op_type == FILECONSTANT) || (op_type == CONSTANTOP)) {
+      nodes_init_by_thread.emplace_back(node);
       continue;
     }
 
     GE_CHK_STATUS_RET_NOLOG(AllocateResource(*node));
 
+    // 特定算子类型op_desc_handle处理
     const auto it = op_desc_handle.find(op_type);
     if (it != op_desc_handle.end()) {
       if ((it->second)(this, op_desc) != SUCCESS) {
@@ -1691,9 +1664,35 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     GE_CHK_STATUS_RET(InitTbeHandle(op_desc), "[Init][TbeHandle] failed. op: %s", op_desc->GetName().c_str());
     GE_TIMESTAMP_ADD(InitTbeHandle);
   }
-  for (auto &fut : fut_rets) {
-    GE_CHK_STATUS_RET(fut.get(), "Failed to init nodes, graph:%s", compute_graph->GetName().c_str());
+
+  if (!nodes_init_by_thread.empty()) {
+    ThreadPool thread_pool("ge.fileconst", kDefaultThreadNum, false);
+    std::vector<std::future<Status>> fut_rets;
+    auto thread_local_context = GetThreadLocalContext();
+    auto error_manager_context = error_message::GetErrMgrContext();
+
+    for(const auto &node : nodes_init_by_thread) {
+      auto op_type = node->GetType();
+      auto fut = thread_pool.commit([this, node, op_type, thread_local_context, error_manager_context]() -> Status {
+        GetThreadLocalContext() = thread_local_context;
+        error_message::SetErrMgrContext(error_manager_context);
+        GE_CHK_RT_RET(rtSetDevice(device_id_));
+        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
+        if (op_type == FILECONSTANT) {
+          GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
+        } else if (op_type == CONSTANTOP) {
+          auto op_desc = node->GetOpDesc();
+          GE_CHK_STATUS_RET_NOLOG(InitConstant(op_desc));
+        }
+        return SUCCESS;
+      });
+      fut_rets.emplace_back(std::move(fut));
+    }
+    for (auto &fut : fut_rets) {
+      GE_CHK_STATUS_RET(fut.get(), "Failed to init nodes, graph:%s", compute_graph->GetName().c_str());
+    }
   }
+
   PrintHcclOps(hccl_ops);
   GE_CHK_STATUS_RET(SetDataDumperArgs(compute_graph, variable_by_name), "[Set][DataDumperArgs] failed, graph: %s",
                     compute_graph->GetName().c_str());
@@ -4987,11 +4986,8 @@ void DavinciModel::Run() {
   error_message::SetErrMgrContext(error_message::GetErrMgrContext());
 
   GELOGI("Model Run thread start, model_id:%u.", model_id_);
-  if (ModelUtils::SetDevice(run_dev_id, GetDieId()) != SUCCESS) {
-    GELOGE(FAILED, "[Run][Setdevice] failed, model_id:%u, device_id:%u die_id:%" PRId64 ".",
-      model_id_, run_dev_id, GetDieId());
-    return;
-  }
+  ModelUtils::SetDevice(run_dev_id);
+
   // set graphLevelSat
   if (isGraphLevelSat_) {
     (void)ge::rtSetStreamTag(rt_model_stream_, model_id_);

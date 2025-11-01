@@ -1128,27 +1128,9 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
 /// @brief Set device.
 /// @return Status
 ///
-Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
-  if ((device_id != kInvalidDeviceId) && (die_id != std::numeric_limits<int64_t>::max())) {
-    rtError_t rt_ret = rtSetDeviceV2(static_cast<int32_t>(device_id), RT_DEVICE_MODE_MULTI_DIE);
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
-      GELOGE(RT_FAILED, "[Call][rtSetDevice] failed, device_id:%u, ret:%d", device_id, rt_ret);
-      return RT_FAILED;
-    }
-    rt_ret = rtSetDie(static_cast<int32_t>(die_id));
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
-      return RT_FAILED;
-    }
-  } else if (device_id != kInvalidDeviceId) {
-    GE_ASSERT_RT_OK(rtSetDevice(static_cast<int32_t>(device_id)));
-  } else {
-    REPORT_INNER_ERR_MSG("E19999", "Call SetDevice failed, device_id:%u, die_id:%" PRId64 "", device_id, die_id);
-    GELOGE(RT_FAILED, "[Call][SetDevice] failed, device_id:%u, die_id:%" PRId64, device_id, die_id);
-    return RT_FAILED;
-  }
+Status ModelUtils::SetDevice(const uint32_t device_id) {
+  GE_ASSERT_TRUE(device_id != kInvalidDeviceId);
+  GE_ASSERT_RT_OK(rtSetDevice(static_cast<int32_t>(device_id)), "Call rtSetDevice failed, device_id:%u", device_id);
   return SUCCESS;
 }
 

@@ -19,11 +19,13 @@
 #include "external/ge/ge_api_types.h"
 #include "session/inner_session.h"
 #include "jit_execution/user_graphs_manager.h"
+#include "session/user_hybrid_graph_manager.h"
 #include "runtime/base.h"
 
 namespace ge {
 using SessionPtr = std::shared_ptr<InnerSession>;
 using UserGraphsManagerPtr = std::shared_ptr<UserGraphsManager>;
+using UserHybridGraphManagerPtr = std::shared_ptr<UserHybridGraphManager>;
 
 class SessionManager {
  public:
@@ -67,6 +69,8 @@ class SessionManager {
   /// @return UserGraphsManagerPtr userGraphManager
   UserGraphsManagerPtr GetUserGraphsManager(SessionId session_id);
 
+  UserHybridGraphManagerPtr GetUserHybridGraphManager(SessionId session_id);
+
   /// @ingroup ge_graph
   /// @brief get variables in the session with specific session id
   /// @param [in] session_id: sssion id
@@ -84,6 +88,7 @@ class SessionManager {
 
   std::map<SessionId, SessionPtr> session_manager_map_;
   std::map<SessionId, UserGraphsManagerPtr> user_graphs_manager_map_;
+  std::map<SessionId, UserHybridGraphManagerPtr> user_hybrid_graph_manager_map_;
   std::mutex mutex_;
   bool init_flag_ = false;
 };

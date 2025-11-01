@@ -4231,9 +4231,11 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
     ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   }
-  EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits().size(), 12);
-  EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][0], 12);
-  EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][1], 4);
+  // 1 4 401408 200704 401408 288230376151711748
+  // 2 4 401408 200704 401408 288230376151711748
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetStaticUnits().size(), 2);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetStaticUnits()[1][0], 2);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetStaticUnits()[1][1], 4);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
 }
@@ -5636,7 +5638,7 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);

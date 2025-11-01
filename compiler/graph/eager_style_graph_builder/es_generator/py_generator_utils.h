@@ -85,7 +85,7 @@ class PythonTypeMapper {
         {"VT_LIST_INT", {PyGenConstants::kCtypesInt64, "List[int]", "list of integers"}},
         {"VT_LIST_FLOAT", {PyGenConstants::kCtypesFloat, "List[float]", "list of floats"}},
         {"VT_LIST_BOOL", {PyGenConstants::kCtypesBool, "List[bool]", "list of booleans"}},
-        {"VT_TENSOR", {PyGenConstants::kEsCTensor, "EsCTensor", "EsCTensor value"}},
+        {"VT_TENSOR", {PyGenConstants::kEsCTensor, "Tensor", "Tensor value"}},
         {"VT_LIST_DATA_TYPE", {PyGenConstants::kCtypesInt64, "List[DataType]", "list of DataType"}},
         {"VT_LIST_LIST_INT", {PyGenConstants::kCtypesFloat, "List[List[int]]", "list of list of integers"}},
         {"VT_LIST_STRING", {PyGenConstants::kCtypesBool, "List[str]", "list of strings"}}};
@@ -512,11 +512,17 @@ class StringConverter {
       return ConvertCppListToPython(default_val);
     } else if (av_type == "VT_LIST_BOOL") {
       return ConvertCppBoolListToPython(default_val);
+    } else if (av_type == "VT_TENSOR"){
+      return ConvertCppTensorToPython();
     }
     return default_val;
   }
 
  private:
+   static std::string ConvertCppTensorToPython() {
+    return "Tensor()";
+  }
+
   static std::string ConvertStringToPython(const std::string &default_val) {
     // 如果已经有双引号且引号内字符合法
     if (default_val.length() >= 2U && default_val.front() == '"' && default_val.back() == '"') {

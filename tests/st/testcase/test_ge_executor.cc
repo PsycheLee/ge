@@ -2291,7 +2291,7 @@ TEST_F(GeExecutorTest, run_with_fail) {
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   //task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -2419,7 +2419,7 @@ TEST_F(GeExecutorTest, run_with_task_0_iterator) {
     task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
     task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
-    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
     model.stream_list_ = { stream };
     TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
@@ -2475,7 +2475,7 @@ TEST_F(GeExecutorTest, testConstructActiveMemBaseAddrs) {
     domi::TaskDef *task = model_task_def.add_task();
     task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
     rtStream_t stream = nullptr;
-    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
     model.stream_list_ = { stream };
     TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();

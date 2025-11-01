@@ -32,7 +32,7 @@ Status GraphLoader::UnloadModel(const uint32_t model_id) {
 
 Status GraphLoader::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model,
                                     const GraphNodePtr &graph_node, const uint32_t device_id,
-                                    const error_message::ErrorManagerContext &error_context, const int64_t die_id,
+                                    const error_message::ErrorManagerContext &error_context,
                                     const rtStream_t stream) {
   error_message::SetErrMgrContext(error_context);
   GELOGI("Load model online begin.");
@@ -42,13 +42,13 @@ Status GraphLoader::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge
     return GE_GRAPH_PARAM_NULLPTR;
   }
 
-  GE_CHK_STATUS_RET(ModelUtils::SetDevice(device_id, die_id), "[Call][SetDevice] failed, device_id:%u", device_id);
+  GE_CHK_STATUS_RET(ModelUtils::SetDevice(device_id), "[Call][SetDevice] failed, device_id:%u", device_id);
   GE_MAKE_GUARD(reset_device, [&device_id]() {
     GE_CHK_STATUS(ModelUtils::ResetDevice(device_id));
   });
 
   auto &model_mgr = ModelManager::GetInstance();
-  GE_CHK_STATUS_RET_NOLOG(model_mgr.LoadModelOnline(model_id, ge_root_model, graph_node, device_id, die_id, stream));
+  GE_CHK_STATUS_RET_NOLOG(model_mgr.LoadModelOnline(model_id, ge_root_model, graph_node, device_id, stream));
 
   ge_root_model->SetModelId(model_id);
   if (ge_root_model->IsSpecificStream()) {

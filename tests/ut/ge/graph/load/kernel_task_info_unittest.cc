@@ -81,7 +81,7 @@ TEST_F(UtestKernelTaskInfo, success_kernel_taskInfo_not_te) {
 
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -135,7 +135,7 @@ TEST_F(UtestKernelTaskInfo, success_init_kernel_task_info_fail) {
   model.operator_list_[op_desc->GetId()] = operator_info;
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -170,7 +170,7 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU);
@@ -243,7 +243,7 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_zero_copy_var_input) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU);
@@ -313,7 +313,7 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_and_memset) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   model.SetFeatureBaseRefreshable(true);
@@ -397,7 +397,7 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_known) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU);
@@ -454,7 +454,7 @@ TEST_F(UtestKernelTaskInfo, init_tvm_task_info_with_te_kernel_type) {
   EXPECT_EQ(kernel_task_info.Init(task_def, nullptr, args, persistant_workspace, iow_addrs), PARAM_INVALID);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -506,7 +506,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_task_info_with_customized_kernel_type) {
   DavinciModel model(0, nullptr);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -556,7 +556,7 @@ TEST_F(UtestKernelTaskInfo, init_aicpu_custom_task_failed) {
   DavinciModel model(0, nullptr);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -589,7 +589,7 @@ TEST_F(UtestKernelTaskInfo, init_aicpu_custom_task_failed2) {
   DavinciModel model(0, nullptr);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -618,7 +618,7 @@ TEST_F(UtestKernelTaskInfo, init_aicpu_custom_task_failed3) {
   DavinciModel model(0, nullptr);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -646,7 +646,7 @@ TEST_F(UtestKernelTaskInfo, init_task_customized) {
   DavinciModel model(0, nullptr);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -726,7 +726,7 @@ TEST_F(UtestKernelTaskInfo, init_task_customized_known) {
   model.SetFeatureBaseRefreshable(true);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -783,7 +783,7 @@ TEST_F(UtestKernelTaskInfo, init_task_customized_known) {
 TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type) {
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -860,7 +860,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_host_onl
   model.runtime_param_.host_mem_base = PtrToValue(host_svm_mem_info.memory_base);
   model.runtime_param_.memory_infos[RT_MEMORY_HOST_SVM] = std::move(host_svm_mem_info);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp", 1, 1);
@@ -923,7 +923,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_host_onl
 TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail) {
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -986,7 +986,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail) {
 TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail2) {
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -1123,7 +1123,7 @@ TEST_F(UtestKernelTaskInfo, success_distribute_dump_task) {
 
   // for SetStream
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -1254,7 +1254,7 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_init_success) {
   model.ge_model_ = MakeShared<GeModel>();
   model.ge_model_->SetModelTaskDef(model_def);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -1395,7 +1395,7 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
   model.ge_model_ = MakeShared<GeModel>();
   model.ge_model_->SetModelTaskDef(model_task_def);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -1475,7 +1475,7 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu_known) {
   model.ge_model_ = MakeShared<GeModel>();
   model.ge_model_->SetModelTaskDef(model_task_def);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 
@@ -2116,7 +2116,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   model_helper.HandleDeviceInfo(model.platform_infos_);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   auto op_desc = CreateOpDesc("relu", RELU);
@@ -2273,7 +2273,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   aicpu_kernel->set_args_size(aicpu_args_size);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -2327,7 +2327,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   auto op_desc = CreateOpDesc("relu", RELU);
   op_desc->SetId(0);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   MemAllocation fm_mem_allocation = {0, 0U, 2048U, ge::MemAllocation::Type::FEATURE_MAP, 0U};
@@ -2406,7 +2406,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   model_helper.HandleDeviceInfo(model.platform_infos_);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   auto op_desc = CreateOpDesc("relu", RELU);
@@ -2495,7 +2495,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
   model_helper.HandleDeviceInfo(model.platform_infos_);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   auto op_desc = CreateOpDesc("relu", RELU);
@@ -2584,7 +2584,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
   model_helper.HandleDeviceInfo(model.platform_infos_);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   auto op_desc = CreateOpDesc("relu", RELU);
@@ -2705,7 +2705,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_atomic) {
   model_helper.HandleDeviceInfo(model.platform_infos_);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   auto op_desc = CreateOpDesc("relu", RELU);
@@ -2820,7 +2820,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU, 2, 1);
@@ -2904,7 +2904,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_WithoutEnableExcept
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU, 2, 1);
@@ -3062,7 +3062,7 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -3397,7 +3397,7 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
   model.logical_mem_allocations_.emplace_back(not_change_mem_item);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -3677,7 +3677,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -3862,7 +3862,7 @@ TEST_F(UtestKernelTaskInfo, sk_sub_task_load_and_success) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -4030,7 +4030,7 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -4154,7 +4154,7 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -4255,7 +4255,7 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   aicpu_kernel->set_args_size(aicpu_args_size);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -4503,7 +4503,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -4677,7 +4677,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
@@ -4948,7 +4948,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_by_insta
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   rtStream_t stream1 = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
   rtStream_t stream2 = nullptr;
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);

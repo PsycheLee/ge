@@ -9,9 +9,10 @@
 
 #include <memory>
 #include "adx_datadump_server.h"
-#include "adump_api.h"
 
 #include "dump_stub.h"
+#include "adump_pub.h"
+#include "adump_api.h"
 
 namespace ge {
 DumpStub &DumpStub::GetInstance() {
@@ -111,14 +112,11 @@ int AdxDataDumpServerInit() {
 }
 
 namespace Adx {
-void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {
-  (void)space;
-  return ge::DumpStub::GetInstance().Get(space, atomicIndex);
-}
 
 int32_t AdumpSetDumpConfig(DumpType dumpType, const DumpConfig &dumpConfig) {
   return ge::DumpStub::GetInstance().SetDumpConfig(dumpType, dumpConfig);
 }
+
 void AdumpPrintWorkSpace(const void *work_addr, const size_t work_size, rtStream_t stream, const char *opType) {
   (void)work_addr;
   (void)work_size;
@@ -137,15 +135,9 @@ void *AdumpGetDFXInfoAddrForDynamic(uint32_t space, uint64_t &atomicIndex) {
   return ge::DumpStub::GetInstance().GetDynamic(space, atomicIndex);
 }
 
-bool AdumpIsDumpEnable(DumpType dumpType) {
+uint64_t AdumpGetDumpSwitch(const Adx::DumpType dumpType) {
   (void)dumpType;
   return ge::DumpStub::GetInstance().GetEnableFlag();
-}
-
-bool AdumpIsDumpEnable(DumpType dumpType, uint64_t &dumpSwitch) {
-  (void)dumpType;
-  dumpSwitch = 0x4;
-  return true;
 }
 
 int32_t AdumpAddExceptionOperatorInfo(const OperatorInfo &opInfo) {

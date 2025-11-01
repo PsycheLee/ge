@@ -160,6 +160,8 @@ target_include_directories(helper_runtime PUBLIC
     ${CMAKE_BINARY_DIR}/proto/ge
     ${CMAKE_BINARY_DIR}/proto/ge/proto
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 target_compile_options(helper_runtime PRIVATE

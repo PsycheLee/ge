@@ -64,7 +64,8 @@ graph TB
 **功能**: 图构建器类，用于构建和管理计算图
 
 **主要方法**:
-- `CreateInput()` - 创建图输入节点
+- `CreateInput()`  - 创建图输入节点
+- `CreateInputs()` - 批量创建图默认格式的输入节点
 - `CreateVector()` - 创建向量常量
 - `CreateScalar()` - 创建标量常量
 - `CreateVariable()` - 创建变量

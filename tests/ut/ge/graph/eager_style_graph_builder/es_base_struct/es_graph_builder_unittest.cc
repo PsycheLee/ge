@@ -23,6 +23,18 @@
 
 using namespace ge::es;
 namespace fs = std::experimental::filesystem;
+namespace {
+// 检查默认的Tensor格式
+auto check = [](EsTensorHolder &t) {
+  ge::TensorDesc td1;
+  t.GetProducer()->GetOutputDesc(0, td1);
+  EXPECT_EQ(td1.GetDataType(), ge::DT_FLOAT);
+  EXPECT_EQ(td1.GetFormat(), ge::FORMAT_ND);
+  EXPECT_EQ(td1.GetOriginFormat(), ge::FORMAT_ND);
+  EXPECT_EQ(td1.GetShape().GetDims(), std::vector<int64_t>());
+  EXPECT_EQ(td1.GetOriginShape().GetDims(), std::vector<int64_t>());
+};
+}  // namespace
 class EsGraphBuilderLLT : public ::testing::Test {
  protected:
   void SetUp() override {}
@@ -44,7 +56,7 @@ class EsGraphBuilderLLT : public ::testing::Test {
     }
   }
 
-  void CreateBinaryFile(const std::vector<char>& data) {
+  void CreateBinaryFile(const std::vector<char> &data) {
     std::ofstream file(file_path, std::ios::binary);
     EXPECT_TRUE(file.is_open()) << "Failed to create file: " << file_path;
     file.write(data.data(), data.size());
@@ -63,8 +75,7 @@ TEST_F(EsGraphBuilderLLT, CreateTensorFromFileTest) {
   EXPECT_TRUE(fs::exists(file_path));
 
   std::vector<int64_t> dims = {1};
-  auto tensor =
-      CreateTensorFromFile<int64_t, ge::DT_INT64>(file_path.c_str(), dims, ge::FORMAT_ALL);
+  auto tensor = CreateTensorFromFile<int64_t, ge::DT_INT64>(file_path.c_str(), dims, ge::FORMAT_ALL);
   EXPECT_EQ(tensor->GetSize(), 8);
   auto tensor_data = reinterpret_cast<const char *>(tensor->GetData());
   EXPECT_NE(tensor_data, nullptr);
@@ -81,13 +92,9 @@ TEST_F(EsGraphBuilderLLT, CreateInputs) {
   EXPECT_NE(t2.GetCTensorHolder(), nullptr);
   EXPECT_NE(t3.GetCTensorHolder(), nullptr);
   EXPECT_NE(t4.GetCTensorHolder(), nullptr);
-  ge::TensorDesc td1;
-  t1.GetProducer()->GetOutputDesc(0, td1);
-  EXPECT_EQ(td1.GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(td1.GetFormat(), ge::FORMAT_ND);
-  EXPECT_EQ(td1.GetOriginFormat(), ge::FORMAT_ND);
-  EXPECT_EQ(td1.GetShape().GetDims(), std::vector<int64_t>());
-  EXPECT_EQ(td1.GetOriginShape().GetDims(), std::vector<int64_t>());
+  check(t1);
+  check(t2);
+  check(t3);
 
   ge::TensorDesc td4;
   t4.GetProducer()->GetOutputDesc(0, td4);
@@ -96,6 +103,45 @@ TEST_F(EsGraphBuilderLLT, CreateInputs) {
   EXPECT_EQ(td4.GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(td4.GetShape().GetDims(), std::vector<int64_t>({2, 2}));
   EXPECT_EQ(td4.GetOriginShape().GetDims(), std::vector<int64_t>({2, 2}));
+}
+
+TEST_F(EsGraphBuilderLLT, CreateInputsV2) {
+  EsGraphBuilder builder("test_graph");
+  auto t1 = builder.CreateInput(0, "input0", "Data");
+  auto [t2, t3, t4] = builder.CreateInputs<3>(1);
+  EXPECT_NE(t1.GetCTensorHolder(), nullptr);
+  EXPECT_NE(t2.GetCTensorHolder(), nullptr);
+  EXPECT_NE(t3.GetCTensorHolder(), nullptr);
+  EXPECT_NE(t4.GetCTensorHolder(), nullptr);
+  check(t1);
+  check(t2);
+  check(t3);
+  check(t4);
+  auto [t5, t6] = builder.CreateInputs<2>(1);  // 指定错误的索引
+  EXPECT_EQ(t5.GetCTensorHolder(), nullptr);
+  EXPECT_EQ(t6.GetCTensorHolder(), nullptr);
+}
+
+TEST_F(EsGraphBuilderLLT, CreateInputsV3) {
+  EsGraphBuilder builder("test_graph");
+  auto inputs = builder.CreateInputs(4);
+  EXPECT_EQ(inputs.size(), 4U);
+  auto t1 = inputs[0];
+  auto t2 = inputs[1];
+  auto t3 = inputs[2];
+  auto t4 = inputs[3];
+  EXPECT_NE(t1.GetCTensorHolder(), nullptr);
+  EXPECT_NE(t2.GetCTensorHolder(), nullptr);
+  EXPECT_NE(t3.GetCTensorHolder(), nullptr);
+  EXPECT_NE(t4.GetCTensorHolder(), nullptr);
+  check(t1);
+  check(t2);
+  check(t3);
+  check(t4);
+  inputs = builder.CreateInputs(2, 1);  // 指定错误的索引
+  EXPECT_EQ(inputs.size(), 2U);
+  EXPECT_EQ(inputs[0].GetCTensorHolder(), nullptr);
+  EXPECT_EQ(inputs[1].GetCTensorHolder(), nullptr);
 }
 
 TEST_F(EsGraphBuilderLLT, CreateConsts) {
@@ -409,7 +455,7 @@ TEST_F(EsGraphBuilderLLT, EsSetStringAndBoolAttrForGraph) {
 }
 
 TEST_F(EsGraphBuilderLLT, ListListTypeToPtrAndCounts) {
-  const std::vector<std::vector<int64_t>> list_list_type = {{1,2,3}, {2,3}, {3}};
+  const std::vector<std::vector<int64_t>> list_list_type = {{1, 2, 3}, {2, 3}, {3}};
   auto list_int_ptr = ListListTypeToPtrAndCounts(list_list_type);
   EXPECT_EQ(list_int_ptr.first.size(), 3);
   EXPECT_EQ(list_int_ptr.first.at(1)[1], 3);

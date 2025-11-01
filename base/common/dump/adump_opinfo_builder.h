@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "adump_api.h"
+#include "adump_pub.h"
 #include "framework/common/debug/ge_log.h"
 
 namespace ge {

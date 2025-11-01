@@ -59,7 +59,7 @@ TEST_F(UtestMemcpyAsyncTaskInfo, success_memcpy_async_task_init) {
 
   // GetOpByIndex src failed
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   EXPECT_EQ(memcpy_async_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), INTERNAL_ERROR);
@@ -154,7 +154,7 @@ TEST_F(UtestMemcpyAsyncTaskInfo, success_memcpy_async_task_init_failed) {
 
   // GetOpByIndex failed
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   EXPECT_EQ(memcpy_async_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), INTERNAL_ERROR);
@@ -269,7 +269,7 @@ TEST_F(UtestMemcpyAsyncTaskInfo, success_memcpy_async_task_distribute) {
 
   // GetOpByIndex src failed
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   EXPECT_EQ(memcpy_async_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), INTERNAL_ERROR);
@@ -317,7 +317,7 @@ TEST_F(UtestMemcpyAsyncTaskInfo, success_distribute) {
   EXPECT_EQ(task_info->Init(*task_def, &model, {}, {}, {{}, {}, {}}), FAILED);  // stream empty
 
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
 
@@ -431,7 +431,7 @@ TEST_F(UtestMemcpyAsyncTaskInfo, init_with_qos) {
   //TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def->type()));
   MemcpyAsyncTaskInfo task_info;
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   MemAllocation not_change_mem_item = {0, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};

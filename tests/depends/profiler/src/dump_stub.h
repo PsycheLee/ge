@@ -15,6 +15,7 @@
 #include <map>
 
 #include "adump_api.h"
+#include "adump_pub.h"
 #include "exe_graph/runtime/tensor.h"
 
 namespace ge {
@@ -167,6 +168,8 @@ class DumpStub {
   bool GetEnableFlag() {
     return is_enable_;
   }
+
+  uint64_t AdumpGetDumpSwitch(const Adx::DumpType dumpType);
 
  private:
   DumpStub() = default;

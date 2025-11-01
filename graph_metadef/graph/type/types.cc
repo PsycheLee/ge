@@ -69,6 +69,9 @@ const char_t *GetFormatName(Format format) {
       "C1HWC0",
       "FRACTAL_NZ_C0_16",
       "FRACTAL_NZ_C0_32",
+      "FRACTAL_NZ_C0_2",
+      "FRACTAL_NZ_C0_4",
+      "FRACTAL_NZ_C0_8",
   };
   if (format >= FORMAT_END) {
     return "UNKNOWN";

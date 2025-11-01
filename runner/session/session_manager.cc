@@ -33,6 +33,10 @@ Status SessionManager::Finalize() {
     return SUCCESS;
   }
   const std::lock_guard<std::mutex> lock(mutex_);
+  for (auto iter = user_hybrid_graph_manager_map_.cbegin(); iter != user_hybrid_graph_manager_map_.cend(); ++iter) {
+    (void)iter->second->Finalize();
+  }
+  user_hybrid_graph_manager_map_.clear();
   for (auto iter = user_graphs_manager_map_.cbegin(); iter != user_graphs_manager_map_.cend(); ++iter) {
     (void)iter->second->Finalize();
   }
@@ -80,6 +84,10 @@ Status SessionManager::CreateSession(const std::map<std::string, std::string> &o
   if (userGraphsManagerPtr == nullptr) {
     return MEMALLOC_FAILED;
   }
+  UserHybridGraphManagerPtr user_hybrid_graph_manager_ptr = MakeShared<UserHybridGraphManager>(*userGraphsManagerPtr);
+  if (user_hybrid_graph_manager_ptr == nullptr) {
+    return MEMALLOC_FAILED;
+  }
   Status ret = sessionPtr->Initialize();
   if (ret != SUCCESS) {
     return ret;
@@ -87,6 +95,8 @@ Status SessionManager::CreateSession(const std::map<std::string, std::string> &o
 
   (void)session_manager_map_.emplace(std::pair<SessionId, SessionPtr>(next_session_id, sessionPtr));
   (void)user_graphs_manager_map_.emplace(std::pair<SessionId, UserGraphsManagerPtr>(next_session_id, userGraphsManagerPtr));
+  (void)user_hybrid_graph_manager_map_.emplace(std::pair<SessionId, UserHybridGraphManagerPtr>
+      (next_session_id, user_hybrid_graph_manager_ptr));
   session_id = next_session_id;
 
   // create a context
@@ -101,6 +111,7 @@ Status SessionManager::DestroySession(SessionId session_id) {
     return SUCCESS;
   }
   const std::lock_guard<std::mutex> lock(mutex_);
+  (void)user_hybrid_graph_manager_map_.erase(session_id);
   const auto iter = user_graphs_manager_map_.find(session_id);
   if (iter != user_graphs_manager_map_.cend()) {
     (void)user_graphs_manager_map_.erase(session_id);
@@ -134,6 +145,23 @@ SessionPtr SessionManager::GetSession(SessionId session_id) {
   if (it == session_manager_map_.end()) {
     GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerSession] fail for %lu does not exist", session_id);
     REPORT_INNER_ERR_MSG("E19999", "GetSession fail for InnerSession does not exist, session_id:%lu.", session_id);
+    return nullptr;
+  }
+  return it->second;
+}
+
+UserHybridGraphManagerPtr SessionManager::GetUserHybridGraphManager(SessionId session_id) {
+  if (!init_flag_) {
+    GELOGE(GE_SESSION_MANAGER_NOT_INIT, "[Get][UserHybridGraphManager]fail for Session manager is not initialized, session_id:%lu.",
+           session_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetUserHybridGraphManager fail for Session manager is not initialized, session_id:%lu.", session_id);
+    return nullptr;
+  }
+  const std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = user_hybrid_graph_manager_map_.find(session_id);
+  if (it == user_hybrid_graph_manager_map_.cend()) {
+    GELOGE(GE_SESSION_NOT_EXIST, "[Find][UserHybridGraphManager] fail for %lu does not exist", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetUserHybridGraphManager fail for UserHybridGraphManager does not exist, session_id:%lu.", session_id);
     return nullptr;
   }
   return it->second;

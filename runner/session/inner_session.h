@@ -138,6 +138,7 @@ class InnerSession {
   void UpdateThreadContext(const std::map<std::string, std::string> &options) const;
   void UpdateThreadContext(uint32_t graph_id);
   void UpdateGlobalSessionContext() const;
+  Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
 
  private:
   Status InnerInitialize();

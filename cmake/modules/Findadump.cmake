@@ -43,16 +43,11 @@ unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
-find_path(_INCLUDE_DIR
-    NAMES experiment/adump/external/adump_api.h
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
-
 find_library(adump_server_STATIC_LIBRARY
-    NAMES libadump_server.a
-    PATH_SUFFIXES lib64
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+        NAMES libadump_server.a
+        PATH_SUFFIXES lib64
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
 
 find_library(adcore_STATIC_LIBRARY
     NAMES libadcore.a
@@ -71,14 +66,13 @@ find_package_handle_standard_args(adump
     FOUND_VAR
         adump_FOUND
     REQUIRED_VARS
-        _INCLUDE_DIR
         adump_server_STATIC_LIBRARY
         adcore_STATIC_LIBRARY
         ascend_dump_SHARED_LIBRARY
 )
 
 if(adump_FOUND)
-    set(adump_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
+    set(adump_PKG_INC_DIR "${ASCEND_INSTALL_PATH}/pkg_inc")
     include(CMakePrintHelpers)
     message(STATUS "Variables in adump module:")
     cmake_print_variables(adump_INCLUDE_DIR)
@@ -94,7 +88,7 @@ if(adump_FOUND)
 
     add_library(adump_headers INTERFACE IMPORTED)
     set_target_properties(adump_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${adump_INCLUDE_DIR};${adump_INCLUDE_DIR}/adump;${adump_INCLUDE_DIR}/adump/external"
+        INTERFACE_INCLUDE_DIRECTORIES "${adump_PKG_INC_DIR}/adump"
     )
 
     add_library(adcore STATIC IMPORTED)
@@ -124,6 +118,3 @@ if(adump_FOUND)
         PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LINK_DEPENDENT_LIBRARIES IMPORTED_LOCATION
     )
 endif()
-
-# Cleanup temporary variables.
-set(_INCLUDE_DIR)

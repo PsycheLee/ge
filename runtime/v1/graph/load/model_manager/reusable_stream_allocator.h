@@ -53,7 +53,7 @@ struct StreamCompareKey {
 
 class ReusableStreamAllocator {
  public:
-  static ReusableStreamAllocator *Create(const bool need_reuse_stream);
+  static ReusableStreamAllocator *Create();
   Status GetOrCreateRtStream(rtStream_t &stream, const uint32_t rt_model_id, const int32_t priority,
                              const uint32_t stream_flag, const uint32_t task_num = 0U);
   Status DestroyStream(rtStream_t &stream, const bool is_force_destroy = false);
@@ -65,12 +65,8 @@ class ReusableStreamAllocator {
   ReusableStreamAllocator operator=(const ReusableStreamAllocator &) = delete;
   ReusableStreamAllocator operator=(ReusableStreamAllocator &&) = delete;
 
-  bool CanStreamBeReused(const RtStreamStatusPtr &stream_status, const uint32_t rt_model_id,
-                         const uint32_t task_num) const;
   RtStreamStatusPtr CreateNewStream(rtStream_t &stream, const uint32_t rt_model_id, const int32_t priority,
                                     const uint32_t stream_flag, const uint32_t task_num = 0U) const;
-  uint32_t max_task_num_{0U};
-  bool is_support_reuse_stream_{false};
   // <<priority, stream_flag>, std::set<RtStreamStatus>>
   std::map<std::pair<int32_t, uint32_t>, std::set<RtStreamStatusPtr, StreamCompareKey>> rt_stream_list_{};
   // to get stream_status easier

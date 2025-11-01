@@ -577,11 +577,7 @@ TEST_F(UtestModelUtils, GetGeRootModels_Suspend) {
   EXPECT_NO_THROW(ModelUtils::GetGeRootModels(flow_model, result));
 }
 
-TEST_F(UtestModelUtils, SetDevice_ResetDevice_failure) {
-  RTS_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t, -1);
-  EXPECT_NE(ModelUtils::SetDevice(0, 0), SUCCESS);
-  RTS_STUB_RETURN_VALUE(rtSetDie, rtError_t, -1);
-  EXPECT_NE(ModelUtils::SetDevice(0, 0), SUCCESS);
+TEST_F(UtestModelUtils, ResetDevice_failure) {
   RTS_STUB_RETURN_VALUE(rtDeviceReset, rtError_t, -1);
   EXPECT_NE(ModelUtils::ResetDevice(0), SUCCESS);
 }

@@ -5886,6 +5886,45 @@ TEST_F(GraphCompilerTest, test_convert_const_to_file_const) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(GraphCompilerTest, test_convert_const_to_file_const_weight) {
+  std::vector<uint8_t> value{1, 2, 3};
+  std::vector<int64_t> shape{3};
+  ge::GeTensorPtr tensor1 = std::make_shared<GeTensor>();
+  tensor1->MutableTensorDesc().SetShape(GeShape(shape));
+  tensor1->SetData(value);
+  tensor1->MutableTensorDesc().SetDataType(DT_UINT8);
+  ge::GeTensorPtr tensor2 = std::make_shared<GeTensor>();
+  tensor2->MutableTensorDesc().SetShape(GeShape(shape));
+  tensor2->SetData(value);
+  tensor2->MutableTensorDesc().SetDataType(DT_UINT8);
+
+  DEF_GRAPH(g1) {
+    auto const1 = OP_CFG(CONSTANT).Weight(tensor1).TensorDesc(FORMAT_ND, DT_UINT8, {3}).Build("const1");
+    auto const2 = OP_CFG(CONSTANT).Weight(tensor2).TensorDesc(FORMAT_ND, DT_UINT8, {3}).Build("const2");
+    auto add = OP_CFG(ADD).TensorDesc(FORMAT_ND, DT_UINT8, {3}).Build("add");
+    CHAIN(NODE(const1)->EDGE(0, 0)->NODE(add));
+    CHAIN(NODE(const1)->EDGE(0, 1)->NODE(add));
+    CHAIN(NODE(add)->NODE("output", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  map<std::string, std::string> options{{EXTERNAL_WEIGHT, "1"}, {"ge.variableMemoryMaxSize", "536028564"},
+    {ge::VARIABLE_MEMORY_MAX_SIZE, "12800"}};
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  auto ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(1);
+  EXPECT_NE(summary, nullptr);
+  std::vector<ExternalWeightDescPtr> externalWeightPaths;
+  summary->GetExternalWeightPaths(externalWeightPaths);
+  EXPECT_EQ(externalWeightPaths.size(), 1);
+  ExternalWeightDescPtr externalWeightPath = externalWeightPaths[0];
+  EXPECT_EQ(externalWeightPath->GetSize(), 0);
+  EXPECT_EQ(externalWeightPath->GetOffset(), 3);
+}
+
 TEST_F(GraphCompilerTest, test_convert_const_to_constant) {
   std::vector<uint8_t> value{1, 2, 3};
   std::vector<int64_t> shape{3};

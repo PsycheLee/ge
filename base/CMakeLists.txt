@@ -144,6 +144,7 @@ set(SRC_BASE_LIST
     "common/allocator/stream_allocator.cc"
     "common/allocator/notify_allocator.cc"
     "common/allocator/event_allocator.cc"
+    "common/memory/external_weight_desc_impl.cc"
     "common/memory/mem_type_utils.cc"
     "common/memory/feature_memory_impl.cc"
     "common/memory/tensor_trans_utils.cc"
@@ -431,6 +432,8 @@ target_include_directories(ge_common_base PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
+    ${ASCEND_INSTALL_PATH}/include/external
+    ${ASCEND_INSTALL_PATH}/include/experiment/runtime
 )
 
 target_link_options(ge_common_base PRIVATE

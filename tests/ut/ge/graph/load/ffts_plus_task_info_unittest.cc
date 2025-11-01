@@ -78,7 +78,7 @@ class UtestFftsPlusTaskInfo : public testing::Test {
 TEST_F(UtestFftsPlusTaskInfo, invalid_ffts_plus_task_info_model_param) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -92,7 +92,7 @@ TEST_F(UtestFftsPlusTaskInfo, invalid_ffts_plus_task_info_model_param) {
 TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_start) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -131,7 +131,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_start) {
 TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_software_start) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -175,7 +175,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_software_start) {
 TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_software_end) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -214,7 +214,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_software_end) {
 TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_software_end_label) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -255,7 +255,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_software_end_label) {
 TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_software_end) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -298,7 +298,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_software_end) {
 TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_software_ctx_lable) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -338,7 +338,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_software_ctx_lable) {
 TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_software_ctx) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -394,7 +394,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_notify_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -432,7 +432,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_notify_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -468,7 +468,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_sdma_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -506,7 +506,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_sdma_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -553,7 +553,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_writeval_ctx) 
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -591,7 +591,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_writeval_ctx)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -627,7 +627,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_aicpu_ctx_id) 
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -665,7 +665,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_aicpu_fwk_ctx)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.logic_mem_base = 0x1;
@@ -717,7 +717,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_aicpu_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 512;
@@ -758,7 +758,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_data_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -796,7 +796,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_data_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -833,7 +833,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_caseswitch_ctx
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -871,7 +871,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_caseswitch_ct
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -910,7 +910,7 @@ TEST_F(UtestFftsPlusTaskInfo, ffts_plus_task_info_hardware_candswitch_ctx_param)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -948,7 +948,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_candswitch_ctx
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -989,7 +989,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_candswitch_ctx
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1027,7 +1027,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_aicaiv_ctx_1) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1068,7 +1068,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_aicaiv_ctx_2) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1111,7 +1111,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_cache_persistent_ctx) 
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1166,7 +1166,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_aicaiv_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1217,7 +1217,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_aicaiv_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aictest"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -1263,7 +1263,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_aicaiv_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1306,7 +1306,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_aicaiv_ctx_wit
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aictest"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -1394,7 +1394,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_mixaicaiv_ctx_1)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["mixaic_a"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -1437,7 +1437,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1514,7 +1514,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_mixaicaiv_ctx_2)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["mixaic_a"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -1560,7 +1560,7 @@ TEST_F(UtestFftsPlusTaskInfo, failed_ffts_plus_task_info_hardware_mixaicaiv_ctx)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["mixaic_a"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -1614,7 +1614,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1676,7 +1676,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_auto_mixaicaiv
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   //  davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["mixaic_a"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -1747,7 +1747,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -1817,7 +1817,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_ctx_ex) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -1855,7 +1855,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_ctx_ex) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -1923,7 +1923,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_distribute) {
   DavinciModel davinci_model(0, nullptr);
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   task_info.op_desc_ = std::make_shared<OpDesc>();
   task_info.stream_ = stream;
@@ -1967,7 +1967,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_aicpu_fwk_ctx_copy_worksp
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
@@ -2010,7 +2010,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_aicpu_fwk_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
 
@@ -2063,7 +2063,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx) {
   std::shared_ptr<FftsPlusTaskInfo> ffts_task_info = std::make_shared<FftsPlusTaskInfo>();
   FftsPlusTaskInfo &task_info = *ffts_task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
@@ -2150,7 +2150,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx_2) {
   std::shared_ptr<FftsPlusTaskInfo> ffts_task_info = std::make_shared<FftsPlusTaskInfo>();
   FftsPlusTaskInfo &task_info = *ffts_task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
@@ -2220,7 +2220,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_stateless_dsa_ctx) {
   std::shared_ptr<FftsPlusTaskInfo> ffts_task_info = std::make_shared<FftsPlusTaskInfo>();
   FftsPlusTaskInfo &task_info = *ffts_task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
@@ -2287,7 +2287,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_aicpu_fwk_ctx_with_io)
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
@@ -2336,7 +2336,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_aicpu_op_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   task_def.set_stream_id(0);
   davinci_model.stream_list_ = {stream};
@@ -2378,7 +2378,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_aicpu_block_op_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   task_def.set_stream_id(0);
   davinci_model.stream_list_ = {stream};
@@ -2421,7 +2421,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_aicpu_block_op_ctx_rts) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   task_def.set_stream_id(0);
   davinci_model.stream_list_ = {stream};
@@ -2463,7 +2463,7 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_aicpu_block_op_ctx_not_su
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   task_def.set_stream_id(0);
   davinci_model.stream_list_ = {stream};
@@ -2509,7 +2509,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_custom_aicpu_op_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   task_def.set_stream_id(0);
   davinci_model.stream_list_ = {stream};
@@ -2551,7 +2551,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_aicpu_op_ctx_with_io) 
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x4000000;
@@ -2606,7 +2606,7 @@ TEST_F(UtestFftsPlusTaskInfo, update_ctx_level1_addr_success) {
   auto &task_def = *model_task_def.add_task();
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -2678,7 +2678,7 @@ TEST_F(UtestFftsPlusTaskInfo, test_qos_fail) {
   auto &task_def = *model_task_def.add_task();
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -2919,7 +2919,7 @@ TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -2991,7 +2991,7 @@ TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
 TEST_F(UtestFftsPlusTaskInfo, ffts_plus_task_info_get_block_dim) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -3038,7 +3038,7 @@ TEST_F(UtestFftsPlusTaskInfo, ffts_plus_task_info_get_block_dim) {
 TEST_F(UtestFftsPlusTaskInfo, ffts_plus_task_info_get_thread) {
   DavinciModel davinci_model(0, nullptr);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   domi::TaskDef task_def;
@@ -3086,7 +3086,7 @@ TEST_F(UtestFftsPlusTaskInfo, FftsPlusTaskInfo_MixAicAiv_MixEnhanced_Init_Succes
   domi::TaskDef task_def;
   FftsPlusTaskInfo ffts_plus_task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.device_id_ = 0U;
@@ -3149,7 +3149,7 @@ TEST_F(UtestFftsPlusTaskInfo, FftsPlusTaskInfo_MixAicAiv_MixEnhanced_Init_Succes
   domi::TaskDef task_def;
   FftsPlusTaskInfo ffts_plus_task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.device_id_ = 0U;
@@ -3213,7 +3213,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_aicaiv_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aictest"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -3261,7 +3261,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_cmo_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aictest"].emplace_back(std::make_pair((void *)(0x1245), 1));
@@ -3311,7 +3311,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaiv_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -3377,7 +3377,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaic_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -3440,7 +3440,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_aicpu_ctx) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 512;
@@ -3637,7 +3637,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
@@ -3750,7 +3750,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_ifa_with_tiling_dependence_successfully) {
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
 
   davinci_model.stream_list_ = {stream};
@@ -3873,7 +3873,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_with_l0_exception_dump
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
 
   davinci_model.stream_list_ = {stream};

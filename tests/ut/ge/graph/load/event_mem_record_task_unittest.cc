@@ -33,7 +33,7 @@ TEST_F(UtestEventMemRecordTask, init_and_distribute_event_record_task_info) {
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
 

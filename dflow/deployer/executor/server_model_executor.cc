@@ -64,8 +64,7 @@ Status ServerModelExecutor::DoLoadModelOnline(const shared_ptr<GeRootModel> &roo
                                                  root_model,
                                                  graph_node,
                                                  device_id_,
-                                                 error_message::GetErrMgrContext(),
-                                                 std::numeric_limits<int64_t>::max()),
+                                                 error_message::GetErrMgrContext()),
                     "Failed to load model");
   return SUCCESS;
 }

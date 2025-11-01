@@ -577,8 +577,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
 
   GE_TIMESTAMP_START(LoadModelOnline);
   ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
-                                     error_message::GetErrMgrContext(),
-                                     std::numeric_limits<int64_t>::max(), stream);
+                                     error_message::GetErrMgrContext(), stream);
   GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
 
   if (ret != SUCCESS) {

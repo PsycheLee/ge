@@ -192,6 +192,9 @@ static graphStatus CalcTensorElementCnt(const std::vector<int64_t> &dims, const 
     case FORMAT_FRACTAL_NZ:
     case FORMAT_FRACTAL_NZ_C0_16:
     case FORMAT_FRACTAL_NZ_C0_32:
+    case FORMAT_FRACTAL_NZ_C0_2:
+    case FORMAT_FRACTAL_NZ_C0_4:
+    case FORMAT_FRACTAL_NZ_C0_8:
     case FORMAT_FRACTAL_ZZ:
     case FORMAT_NDHWC:
     case FORMAT_NCDHW:

@@ -379,7 +379,7 @@ TEST_F(VectorizedAlignmentUTV2, align_vectorized_strides_by_repeat) {
   load1.attr.api.compute_type = ComputeType::kComputeLoad;
   load1.y.dtype = ge::DT_FLOAT;
   *load1.y.axis = {z0.id, z1.id};
-  *load1.y.repeats = {s0, Zero};
+  *load1.y.repeats = {s0, One};
   *load1.y.strides = {One, Zero};
 
   ge::ascir_op::Concat concat("concat");
@@ -416,6 +416,7 @@ TEST_F(VectorizedAlignmentUTV2, align_vectorized_strides_by_repeat) {
 
   AlignmentHandler handler;
   EXPECT_EQ(handler.AlignVectorizedStrides(graph), SUCCESS);
+  ::ascir::utils::DumpImplGraphs({graph}, "xxx");
 
   auto load1_node = graph.FindNode("load1");
   EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");

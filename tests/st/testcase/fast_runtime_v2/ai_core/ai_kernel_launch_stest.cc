@@ -732,9 +732,9 @@ TEST_F(AiKernelLaunchST, AiCoreLaunchKernelWithHandle_Success_EnableLiteExeption
   ASSERT_EQ(launch_args->GetStream(), context.stream);
   auto io_addrs = reinterpret_cast<uint64_t *>(launch_args->GetArgsEx()->args);
   ASSERT_EQ(io_addrs[0], 0x11);
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 8);
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits()[7][0], 8); // 2 + dy_desc(1) + input size(2) + output size(1) + ws size(2)
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits()[7][1], 6); // input size(1) + output size(1)
+  EXPECT_EQ(DumpStub::GetInstance().GetDynamicUnits().size(), 1);
+  EXPECT_EQ(DumpStub::GetInstance().GetDynamicUnits()[0][0], 1); // 2 + dy_desc(1) + input size(2) + output size(1) + ws size(2)
+  EXPECT_EQ(DumpStub::GetInstance().GetDynamicUnits()[0][1], 6); // input size(1) + output size(1)
 }
 
 TEST_F(AiKernelLaunchST, test_AiCoreLaunchMixKernelWithHandle_run_mix_success) {
