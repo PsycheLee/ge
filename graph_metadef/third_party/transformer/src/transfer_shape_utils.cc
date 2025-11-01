@@ -38,6 +38,7 @@ namespace {
   const int64_t SHAPE_NUMBER_16 = 16;
   const int64_t SHAPE_NUMBER_8 = 8;
   const int64_t SHAPE_NUMBER_4 = 4;
+  const int64_t SHAPE_NUMBER_2 = 2;
   const int64_t NI = 16;
   const int64_t LSTM_NI = 4;
   const int64_t GROUPS_DEFAULT_VALUE = 1;
@@ -296,8 +297,14 @@ bool TransferShapeUtils::CheckInputParam(const ge::Format &origin_format, const 
 int64_t TransferShapeUtils::GetC0Value(const ge::DataType &data_type, const ge::Format &format) {
   // The value of C0 should be 4 while format is 5HD-4 or FRAZ-4
   ge::Format primary_format = static_cast<ge::Format>(GetPrimaryFormat(format));
-  if (primary_format == ge::FORMAT_NC1HWC0_C04) {
+  if (primary_format == ge::FORMAT_FRACTAL_NZ_C0_2) {
+    return SHAPE_NUMBER_2;
+  }
+  if (primary_format == ge::FORMAT_NC1HWC0_C04 || primary_format == ge::FORMAT_FRACTAL_NZ_C0_4) {
     return SHAPE_NUMBER_4;
+  }
+  if (primary_format == ge::FORMAT_FRACTAL_NZ_C0_8) {
+    return SHAPE_NUMBER_8;
   }
   if (primary_format == ge::FORMAT_FRACTAL_NZ_C0_16) {
     return SHAPE_NUMBER_16;
@@ -330,6 +337,9 @@ bool TransferShapeUtils::TransferShapeByFormat(const ge::Format &primary_format,
     case ge::FORMAT_FRACTAL_Z:
       return GetFzShapeByAxisValue(axis_value, shape);
     case ge::FORMAT_FRACTAL_NZ:
+    case ge::FORMAT_FRACTAL_NZ_C0_2:
+    case ge::FORMAT_FRACTAL_NZ_C0_4:
+    case ge::FORMAT_FRACTAL_NZ_C0_8:
     case ge::FORMAT_FRACTAL_NZ_C0_16:
     case ge::FORMAT_FRACTAL_NZ_C0_32:
       return GetNzShapeByAxisValue(axis_value, shape); // need c0
@@ -398,6 +408,9 @@ bool TransferShapeUtils::TransferShapeByOriginShape(const ge::Format &primary_fo
     case ge::FORMAT_FRACTAL_Z:
       return GetFractalZShape(c0, origin_shape, shape);
     case ge::FORMAT_FRACTAL_NZ:
+    case ge::FORMAT_FRACTAL_NZ_C0_2:
+    case ge::FORMAT_FRACTAL_NZ_C0_4:
+    case ge::FORMAT_FRACTAL_NZ_C0_8:
     case ge::FORMAT_FRACTAL_NZ_C0_16:
     case ge::FORMAT_FRACTAL_NZ_C0_32:
       return GetFractalNzShape(c0, m0, origin_shape, shape); // need c0
