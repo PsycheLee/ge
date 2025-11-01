@@ -23,6 +23,7 @@
 #include "graph/utils/node_utils.h"
 #include "common/debug/ge_log.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
+#include "transfer_shape_utils.h"
 
 using namespace std;
 using namespace ge;
@@ -736,6 +737,8 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw) {
   auto reshape1 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,256,100,190});
   auto conv2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {8,32,100,190});
   auto const1 = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, ge::DT_FLOAT, {4});
+  transformer::TransferShapeUtils::GetC0Value(DT_FLOAT, ge::FORMAT_FRACTAL_NZ_C0_2);
+  transformer::TransferShapeUtils::GetC0Value(DT_FLOAT, ge::FORMAT_FRACTAL_NZ_C0_8);
 
   DEF_GRAPH(g1) {
     CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("conv1", conv1)->EDGE(0, 0)->NODE("reshape1", reshape1)

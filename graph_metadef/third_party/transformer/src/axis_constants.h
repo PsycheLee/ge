@@ -82,8 +82,9 @@ extern const int32_t AXIS_C1HWNCoC0_DIM_W;
 extern const int32_t AXIS_C1HWNCoC0_DIM_N;
 extern const int32_t AXIS_C1HWNCoC0_DIM_Co;
 
-const std::set<ge::Format> kFormatNZSet = {ge::FORMAT_FRACTAL_NZ, ge::FORMAT_FRACTAL_NZ_C0_16,
-                                           ge::FORMAT_FRACTAL_NZ_C0_32};
+const std::set<ge::Format> kFormatNZSet = {ge::FORMAT_FRACTAL_NZ, ge::FORMAT_FRACTAL_NZ_C0_2,
+                                           ge::FORMAT_FRACTAL_NZ_C0_4, ge::FORMAT_FRACTAL_NZ_C0_8,
+                                           ge::FORMAT_FRACTAL_NZ_C0_16, ge::FORMAT_FRACTAL_NZ_C0_32};
 
 } // namespace transformer
 
