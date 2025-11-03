@@ -1162,7 +1162,7 @@ static Status SetAttrsGroup(const NodePtr &node) {
   } else if (node->GetName().find("Slice") != std::string::npos) {
     attr->SetAscGraph(CreatStridedSliceAscGraph(add_graph));
   } else if (node->GetName().find("Split") != std::string::npos) {
-    attr->SetAscGraph(CreatSplitAscGraph(add_graph));
+    attr->SetAscGraph(CreatSplitAscGraph(add_graph), loop::FuseType::kSplit);
   } else {
     attr->SetAscGraph(CreatAddAscGraph(add_graph));
   }
@@ -1375,6 +1375,40 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_SplitAndConcat_Ok) {
 
   AscBackendFusionDecider decider;
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
+
+// split和reduce不可以融合
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_SplitAndReduce_Ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto split1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(3).InNames({"x"})
+                   .OutNames({"y"}).Build("Split1");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(split1));
+    CHAIN(NODE(split1)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+  auto node1 = graph->FindNode("Split1");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("Reduce");
+  ASSERT_NE(node2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseVertical(node1, node2), false);
+
+  ASSERT_EQ(decider.CanFuseVertical(node2, node1), false);  
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
