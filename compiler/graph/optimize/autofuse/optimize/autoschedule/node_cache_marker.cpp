@@ -144,14 +144,18 @@ ge::ExecuteCondition NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr 
 void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    asc_node->attr.sched.exec_condition = condition;
+    if (ge::ops::IsOps<ge::ascir_op::Broadcast>(asc_node)) {
+      asc_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+    } else {
+      asc_node->attr.sched.exec_condition = condition;
+    }
   }
 }
 
 /**
  * 把node及node的所有父节点标记为可缓存
  */
-void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node) {
+void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node, const ge::ExecuteCondition condition) {
   std::queue<ge::NodePtr> queue;
   queue.push(node);
   while (!queue.empty()) {
@@ -162,17 +166,17 @@ void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node) {
       AddToCacheStartSet(tmp_node);
       continue;
     }
-    MarkNodeCacheable(tmp_node, node->attr.sched.exec_condition);
+    MarkNodeCacheable(tmp_node, condition);
     for (const auto &in_node : tmp_node->GetInDataNodes()) {
       queue.push(in_node);
     }
   }
 }
 
-void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::NodePtr &node) {
+void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    MarkNodesCacheableBottomUp(asc_node);
+    MarkNodesCacheableBottomUp(asc_node, condition);
   }
 }
 
@@ -214,9 +218,7 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
     const auto condition = DoesNodeNeedCache(node);
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node, condition);
-      MarkNodesCacheableBottomUp(node);
-      // 把 Broadcast 重新刷成 kCacheBlockSplitFusedBroadcastAxis，解决核内首次循环是尾块场景导致的精度问题
-      MarkNodeCacheable(node, ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+      MarkNodesCacheableBottomUp(node, condition);
       GELOGD("Graph(%s) Broadcast(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
       return ge::SUCCESS;
     }
@@ -228,7 +230,7 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
     const auto condition = DoesInlineNodeNeedCache(node, brc_idx);
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node->GetInDataNodes().at(brc_idx), condition);
-      MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx));
+      MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx), condition);
       GELOGD("Graph(%s) %s(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(), node->GetNamePtr());
       return ge::SUCCESS;
     }

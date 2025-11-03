@@ -33,8 +33,8 @@ class NodeCacheMarker {
 
   static void MarkNodeCacheable(const ge::NodePtr &node, ge::ExecuteCondition condition);
 
-  void MarkNodesCacheableBottomUp(const ge::AscNodePtr &node);
-  void MarkNodesCacheableBottomUp(const ge::NodePtr &node);
+  void MarkNodesCacheableBottomUp(const ge::AscNodePtr &node, ge::ExecuteCondition condition);
+  void MarkNodesCacheableBottomUp(const ge::NodePtr &node, ge::ExecuteCondition condition);
   static void MarkNodesCacheableUpBottom(const ge::NodePtr &node);
 
   ge::Status ReverseDfsCacheNode(const ge::NodePtr &ge_node);
