@@ -31,15 +31,15 @@ void OpBankKeyFuncInfo::SetOpLoadFunc(const OpBankLoadFun &load_func) {
 
 // v2
 void OpBankKeyFuncInfoV2::SetOpConvertFuncV2(const OpBankKeyConvertFunV2 &convert_funcV2) {
-  convert_funcV2_ = *(convert_funcV2.target<OpBankKeyConvertFunV2Ptr>());
+  convert_funcV2_ = convert_funcV2;
 }
 
 void OpBankKeyFuncInfoV2::SetOpParseFuncV2(const OpBankParseFunV2 &parse_funcV2) {
-  parse_funcV2_ = *(parse_funcV2.target<OpBankParseFunV2Ptr>());
+  parse_funcV2_ = parse_funcV2;
 }
 
 void OpBankKeyFuncInfoV2::SetOpLoadFuncV2(const OpBankLoadFunV2 &load_funcV2) {
-  load_funcV2_ = *(load_funcV2.target<OpBankLoadFunV2Ptr>());
+  load_funcV2_ = load_funcV2;
 }
 
 // v1兼容老版本om
@@ -56,15 +56,15 @@ const OpBankLoadFun& OpBankKeyFuncInfo::GetBankKeyLoadFunc() const {
 }
 
 // v2
-const OpBankKeyConvertFunV2 OpBankKeyFuncInfoV2::OpBankKeyFuncInfoV2::GetBankKeyConvertFuncV2() const {
+const OpBankKeyConvertFunV2& OpBankKeyFuncInfoV2::OpBankKeyFuncInfoV2::GetBankKeyConvertFuncV2() const {
   return convert_funcV2_;
 }
 
-const OpBankParseFunV2 OpBankKeyFuncInfoV2::GetBankKeyParseFuncV2() const {
+const OpBankParseFunV2& OpBankKeyFuncInfoV2::GetBankKeyParseFuncV2() const {
   return parse_funcV2_;
 }
 
-const OpBankLoadFunV2 OpBankKeyFuncInfoV2::GetBankKeyLoadFuncV2() const {
+const OpBankLoadFunV2& OpBankKeyFuncInfoV2::GetBankKeyLoadFuncV2() const {
   return load_funcV2_;
 }
 
