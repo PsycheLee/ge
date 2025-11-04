@@ -76,8 +76,8 @@ class MatchResultImpl {
       GE_ASSERT_TRUE(AttrUtils::GetInt(p_node->GetOpDesc(), ATTR_NAME_INDEX, data_index));
       GELOGD("[MATCH][NODE] %s(%s) as %d input of match ret.", t_node->GetNamePtr(), t_node->GetTypePtr(), data_index);
       in_idx_2_out_data_anchor_[data_index] = t_out_anchor;
-    } else if (pattern_outputs_.IsPatternOutput(p_node)) {
-      size_t pattern_out_idx = 0U;
+    } else if (pattern_outputs_.IsPatternOutput(p_node->GetOutDataAnchor(p_out_anchor.index))) {
+      size_t pattern_out_idx = UINT64_MAX;
       GE_ASSERT_SUCCESS(pattern_outputs_.GetOutputIdx(p_node->GetOutDataAnchor(p_out_anchor.index), pattern_out_idx));
       out_idx_2_out_data_anchor_[pattern_out_idx] = t_out_anchor;
     }
@@ -138,9 +138,16 @@ class MatchResultImpl {
     bool IsPatternOutput(const NodePtr &node) const {
       return output_nodes_.count(node) > 0;
     }
+    bool IsPatternOutput(const OutDataAnchorPtr &out_anchor) const {
+      auto iter = output_anchors_.find(out_anchor->GetOwnerNode());
+      if (iter == output_anchors_.end()) {
+        return false;
+      }
+      return (iter->second.count(out_anchor->GetIdx()) > 0);
+    }
 
     bool IsEmpty() const {
-      return output_nodes_.empty();
+      return output_anchors_.empty();
     }
 
     Status GetOutputIdx(const OutDataAnchorPtr &output_anchor, size_t &output_idx) {
@@ -163,11 +170,13 @@ class MatchResultImpl {
         auto peer_out_anchor= netoutput->GetInDataAnchor(output_idx)->GetPeerOutAnchor();
         out_data_anchor_2_out_idx_[peer_out_anchor] = output_idx;
         output_nodes_.emplace(peer_out_anchor->GetOwnerNode());
+        output_anchors_[peer_out_anchor->GetOwnerNode()].emplace(peer_out_anchor->GetIdx());
       }
       return SUCCESS;
     }
    private:
     std::set<NodePtr> output_nodes_;
+    std::map<NodePtr, std::set<size_t>> output_anchors_;
     std::map<OutDataAnchorPtr, size_t> out_data_anchor_2_out_idx_;
   };
 

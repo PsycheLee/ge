@@ -19,9 +19,11 @@ Status FusionUtils::MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> 
                                                    const std::string &pass_name) {
   const auto replacement_graph = GraphUtilsEx::GetComputeGraph(*replacement);
   InnerSubgraphBoundary inner_boundary;
-  GE_ASSERT_SUCCESS(inner_boundary.Init(*subgraph));
+  std::string boundary_invalid_reason;
+  GE_ASSERT_SUCCESS(inner_boundary.Init(*subgraph, boundary_invalid_reason), boundary_invalid_reason.c_str());
   for (const auto &node : replacement_graph->GetAllNodes()) {
-    GE_ASSERT_SUCCESS(fe::GraphPassUtil::StoreAndUpdataOriginFusionPassName(node->GetOpDesc(), inner_boundary.GetNodes(), pass_name));
+    GE_ASSERT_SUCCESS(
+        fe::GraphPassUtil::StoreAndUpdataOriginFusionPassName(node->GetOpDesc(), inner_boundary.GetNodes(), pass_name));
   }
   return SUCCESS;
 }

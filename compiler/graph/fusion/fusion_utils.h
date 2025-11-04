@@ -27,9 +27,9 @@ class FusionUtils {
 };
 
 struct InnerSubgraphBoundary {
-  Status Init(const SubgraphBoundary &subgraph_boundary) {
-    GE_ASSERT_SUCCESS(ToInnerBoundary(subgraph_boundary));
-    GE_ASSERT_SUCCESS(CollectNodesInSubgraph());
+  Status Init(const SubgraphBoundary &subgraph_boundary, std::string &failed_reason) {
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ToInnerBoundary(subgraph_boundary));
+    GE_WARN_ASSERT_GRAPH_SUCCESS(CollectNodesInSubgraph(failed_reason));
     return SUCCESS;
   };
   /**
@@ -96,7 +96,7 @@ struct InnerSubgraphBoundary {
  private:
   Status ToInnerBoundary(const SubgraphBoundary &boundary) {
     std::vector<SubgraphInput> subgraph_inputs;
-    GE_ASSERT_SUCCESS(boundary.GetAllInputs(subgraph_inputs));
+    GE_WARN_ASSERT_GRAPH_SUCCESS(boundary.GetAllInputs(subgraph_inputs));
     std::set<NodePtr> subgraph_input_producer;
     for (const auto &subgraph_input : subgraph_inputs) {
       auto node_inputs = subgraph_input.GetAllInputs();
@@ -115,10 +115,10 @@ struct InnerSubgraphBoundary {
     }
 
     std::vector<SubgraphOutput> subgraph_outputs;
-    GE_ASSERT_SUCCESS(boundary.GetAllOutputs(subgraph_outputs));
+    GE_WARN_ASSERT_GRAPH_SUCCESS(boundary.GetAllOutputs(subgraph_outputs));
     for (const auto &subgraph_output : subgraph_outputs) {
       NodeIo node_output;
-      GE_ASSERT_SUCCESS(subgraph_output.GetOutput(node_output));
+      GE_WARN_ASSERT_GRAPH_SUCCESS(subgraph_output.GetOutput(node_output));
       auto out_node = NodeAdapter::GNode2Node(node_output.node);
       GE_ASSERT_NOTNULL(out_node);
       outputs_out_anchor_.emplace_back(out_node->GetOutDataAnchor(static_cast<int32_t>(node_output.index)));
@@ -126,8 +126,8 @@ struct InnerSubgraphBoundary {
     return SUCCESS;
   }
 
-  bool IsSubgraphBoundaryValid(const std::set<NodePtr> &nodes_set,
-                               const std::set<NodePtr> &output_nodes_set) {
+  bool IsSubgraphBoundaryValid(const std::set<NodePtr> &nodes_set, const std::set<NodePtr> &output_nodes_set,
+                               std::string &failed_reason) {
     ComputeGraphPtr owner_graph = nullptr;
     // check output data in same graph
     for (const auto &out_data_anchor : outputs_out_anchor_) {
@@ -150,9 +150,11 @@ struct InnerSubgraphBoundary {
       }
       for (const auto &out_node : node->GetOutDataNodes()) {
         if (nodes_set.count(out_node) == 0) {
-          GELOGE(FAILED,
-                 "Node [%s][%s] as output of Node [%s][%s] is not inside boundary, Boundary is not self contained.",
-                 out_node->GetNamePtr(), out_node->GetTypePtr(), node->GetNamePtr(), node->GetTypePtr());
+          std::stringstream ss;
+          ss << "Node [" << out_node->GetNamePtr() << "][" << out_node->GetTypePtr() << "] as output of Node ["
+             << node->GetNamePtr() << "][" << node->GetTypePtr()
+             << "] is not inside boundary, Boundary is not self contained.";
+          failed_reason = ss.str();
           return false;
         }
       }
@@ -160,7 +162,7 @@ struct InnerSubgraphBoundary {
     return true;
   }
 
-  Status CollectNodesInSubgraph() {
+  Status CollectNodesInSubgraph(std::string &failed_reason) {
     std::set<NodePtr> subgraph_input_producer;
     for (const auto &out_anchor : producer_out_anchor_) {
       subgraph_input_producer.emplace(out_anchor->GetOwnerNode());
@@ -191,7 +193,7 @@ struct InnerSubgraphBoundary {
         node_queue.emplace(in_node);
       }
     }
-    GE_ASSERT_TRUE(IsSubgraphBoundaryValid(nodes_set, output_nodes));
+    GE_WARN_ASSERT(IsSubgraphBoundaryValid(nodes_set, output_nodes, failed_reason));
     return SUCCESS;
   }
   std::vector<OutDataAnchorPtr> producer_out_anchor_;

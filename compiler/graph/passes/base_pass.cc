@@ -296,7 +296,7 @@ Status BaseNodePass::DeleteUselessConstAxisNode(NodePtr &axis_node) {
   return SUCCESS;
 }
 
-Status GEPass::Run(const NamesToPass &names_to_passes) {
+Status GEPass::Run(const NamesToPass &names_to_passes, bool with_filter) {
   if (graph_ == nullptr || repass_nodes_on_root_graph_ == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "graph_ or repass_nodes_on_root_graph_ is nullptr, check invalid.");
     GELOGE(INTERNAL_ERROR, "[Check][Param] The graph or repass_nodes_on_root_graph_ is nullptr");
@@ -313,11 +313,13 @@ Status GEPass::Run(const NamesToPass &names_to_passes) {
       return INTERNAL_ERROR;
     }
   }
-
-  const auto &filtered_names_to_passes = FilterDisabledOptimizations(names_to_passes);
-  if (filtered_names_to_passes.empty()) {
-    GELOGI("No passes after filtering by disable optimization, the GEPass will do nothing");
-    return SUCCESS;
+  NamesToPass filtered_names_to_passes = names_to_passes;
+  if (with_filter) {
+    filtered_names_to_passes = FilterDisabledOptimizations(names_to_passes);
+    if (filtered_names_to_passes.empty()) {
+      GELOGI("No passes after filtering by disable optimization, the GEPass will do nothing");
+      return SUCCESS;
+    }
   }
 
   if (depth_ > kMaxRecursiveDepth) {
