@@ -68,7 +68,7 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
 
   std::string new_api_name = this->api_name_ == "Mean" ? "Sum" : this->api_name_;
-  if (!IsNeedMultiReduce(tpipe.tiler, y, current_axis.back())) {
+  if (!IsNeedMultiReduce(tpipe.tiler, x, y, current_axis.back())) {
     ss << "Reduce" << new_api_name << "<" << dtype_name << ", " << reduce_pattern << ", " << is_reuse_source_ << ">("
        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
        << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";

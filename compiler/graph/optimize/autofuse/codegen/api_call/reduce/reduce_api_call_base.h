@@ -25,7 +25,7 @@ static std::map<std::string, std::pair<int, std::string>> reduce_type_map = {
 void GetIsArAndPattern(const Tensor &y, bool &isAr, std::string &reduce_pattern);
 void ReduceMergedSizeCodeGen(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst,
                              bool is_tail = false);
-bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &tensor, ascir::AxisId axis_id);
+bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &input, const Tensor &output, ascir::AxisId axis_id);
 void ReduceMeanCodeGen(std::string &dtype_name, const TPipe &tpipe, const Tensor &src, const Tensor &dst,
                        std::stringstream &ss);
 void ReduceInitCodeGen(const Tensor &x, const Tensor &y, const int &type_value,

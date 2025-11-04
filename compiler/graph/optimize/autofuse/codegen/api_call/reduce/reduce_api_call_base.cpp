@@ -79,26 +79,26 @@ void ReduceMergedSizeCodeGen(const TPipe &tpipe, std::stringstream &ss, const Te
   ss << first.str() << ";\n" << first_actual.str() << ";\n" << last.str() << ";\n" << last_actual.str() << ";\n";
 }
 
-bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &tensor, ascir::AxisId axis_id) {
+bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &input, const Tensor &output, ascir::AxisId axis_id) {
   int64_t total_count = 0;
   int64_t valid_count = 0;
   std::function<void(ascir::AxisId)> recursive_functor = [&](ascir::AxisId id) {
     Axis axis = tiler.GetAxis(id);
-    auto pos = std::find(tensor.axis.begin(), tensor.axis.end(), id);
-    if (pos != tensor.axis.end()) {
-      size_t diff = pos - tensor.axis.begin();
+    auto pos = std::find(output.axis.begin(), output.axis.end(), id);
+    if (pos != output.axis.end()) {
+      size_t diff = pos - output.axis.begin();
       total_count++;
-      valid_count = tensor.axis_strides[diff] == Zero ? valid_count + 1 : valid_count;
+      valid_count = output.axis_strides[diff] == Zero && input.axis_strides[diff] != Zero ? valid_count + 1 : valid_count;
       return;
     }
     for (size_t i = 0; i < axis.from.size(); i++) {
       auto from_axis = tiler.GetAxis(axis.from[i]);
       bool need_recursive = from_axis.type != Axis::Type::kAxisTypeOriginal;
-      auto pos = std::find(tensor.axis.begin(), tensor.axis.end(), axis.from[i]);
-      if (pos != tensor.axis.end()) {
-        size_t diff = pos - tensor.axis.begin();
+      auto pos = std::find(output.axis.begin(), output.axis.end(), axis.from[i]);
+      if (pos != output.axis.end()) {
+        size_t diff = pos - output.axis.begin();
         total_count++;
-        valid_count = tensor.axis_strides[diff] == Zero ? valid_count + 1 : valid_count;
+        valid_count = output.axis_strides[diff] == Zero && input.axis_strides[diff] != Zero ? valid_count + 1 : valid_count;
         return;
       }
       if (need_recursive) {

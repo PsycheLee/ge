@@ -56,7 +56,7 @@ Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
 
   std::string new_api_name = this->api_name_ == "Mean" ? "Sum" : this->api_name_;
-  if (!IsNeedMultiReduce(tpipe.tiler, y, current_axis.back())) {
+  if (!IsNeedMultiReduce(tpipe.tiler, x, y, current_axis.back())) {
     if (new_api_name == "Sum" && dtype_name == "int32_t") {
       ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
