@@ -677,7 +677,7 @@ TEST_F(BufQueAllocatorUT, test_shorten_load_lifetime) {
   BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
   BufQueAllocator().SetOutputTensorAttr(graph);
   EXPECT_EQ(total_vecin_nums, 6UL);
-  EXPECT_EQ(BufQueAllocator().ShortenVecinLifetime(graph), ge::SUCCESS);
+  EXPECT_EQ(BufQueAllocator().ShortenVecinLifetime(graph, 4), ge::SUCCESS);
 
   ScheduleUtils::TopologicalSorting(graph);
   size_t new_vecin_nums = 0UL;
@@ -820,7 +820,7 @@ TEST_F(BufQueAllocatorUT, test_shorten_vecin_lifecycle_with_sorting) {
   eg.Build();
 
   ScheduleUtils::TopologicalSorting(graph);
-  EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph), ge::SUCCESS);
+  EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph, 4), ge::SUCCESS);
 
   std::set<uint32_t> vecin_ids;
   std::set<uint32_t> vecout_ids;
@@ -1126,7 +1126,7 @@ TEST_F(BufQueAllocatorUT, test_shorten_vecout_lifetime) {
   output10.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ScheduleUtils::TopologicalSorting(graph);
-  EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph), ge::SUCCESS);
+  EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph, 4), ge::SUCCESS);
 
   std::set<uint32_t> vecin_ids;
   std::set<uint32_t> vecout_ids;

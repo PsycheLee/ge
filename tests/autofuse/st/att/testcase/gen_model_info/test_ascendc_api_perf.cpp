@@ -6029,7 +6029,16 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   auto iter = replace_vars.find(res);
   EXPECT_TRUE(iter != replace_vars.end());
   EXPECT_EQ(Str(iter->second),
-            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, TenaryOp(IsEqual(False, 0), ((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((512 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, TenaryOp(IsEqual(False, 0), ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((512 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
+            "TenaryOp(z1t_size < z0t_size, (TenaryOp((4 * z0t_size * z1t_size) < 25000, TenaryOp(IsEqual(False, 0), "
+            "((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (4 * z0t_size * z1t_size / "
+            "(((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((512 * z0t_size / "
+            "(((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.0700000002980232 * "
+            "Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (4 * z0t_size * z1t_size / (((15.8959999084473 / "
+            "(block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, "
+            "TenaryOp(IsEqual(False, 0), ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + "
+            "27.0100002288818), ((512 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + "
+            "27.0100002288818)), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + "
+            "27.0100002288818)) * z0t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {  
@@ -6067,7 +6076,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   auto tenary_ops = perf_res.tenary_ops; 
   auto ret = ConcursiveReplaceVars(tenary_ops);
   EXPECT_EQ(Str(res.Replace(ret)),
-            "TenaryOp(34 < (7 * z0z1t_size), (34 * TenaryOp((392 * z0z1t_size * z4t_size) < 25000, TenaryOp(IsEqual(False, 0), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * z0z1t_size * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((3584 * z0z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * z0z1t_size * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TenaryOp((1904 * z4t_size) < 25000, TenaryOp(IsEqual(False, 0), ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((17408 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
+            "TenaryOp(34 < (7 * z0z1t_size), (34 * TenaryOp((1904 * z0z1t_size) < 25000, TenaryOp(IsEqual(False, 0), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (1904 * z0z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((3584 * z0z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (1904 * z0z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TenaryOp((1904 * z4t_size) < 25000, TenaryOp(IsEqual(False, 0), ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((17408 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
@@ -6102,7 +6111,7 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   EXPECT_FALSE(tenary_ops.empty());
   auto iter = tenary_ops.find(res);
   EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(), 
+  EXPECT_EQ(iter->second.GetTenaryOpStr(),
             "TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7 * z0z1t_size) + 12.0900001525879), ((952.0 * z0z1t_size * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))");
 }
 

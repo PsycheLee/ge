@@ -9,11 +9,84 @@
 
 #include "un_alignment_strategy.h"
 #include "common_utils.h"
+#include "can_fuse/backend/backend_utils.h"
 #include "platform/v1/alignment_strategy.h"
 
 namespace optimize {
 AlignmentType UnAlignmentStrategy::GetDefaultAlignmentType() {
   return AlignmentType::kNotAligned;
+}
+
+bool HasMoreThanOneDiscontinuousAxis(const ge::AscTensorAttr &output_tensor) {
+  auto &axis = output_tensor.axis;
+  auto &repeats = output_tensor.repeats;
+  auto &strides = output_tensor.strides;
+  auto &vectorized_axis = output_tensor.vectorized_axis;
+  int32_t total_discontinuous_cnt = 0;
+  ge::Expression res = ge::sym::kSymbolOne;
+  for (auto axis_it = vectorized_axis.rbegin(); axis_it != vectorized_axis.rend(); ++axis_it) {
+    const auto axis_id = *axis_it;
+    auto axis_tensor_iter = std::find(axis.begin(), axis.end(), axis_id);
+    if (axis_tensor_iter != axis.end()) {
+      const int64_t axis_index = std::distance(axis.begin(), axis_tensor_iter);
+      const auto &stride = strides[axis_index];
+      const auto &repeat = repeats[axis_index];
+
+      if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::kTrue) {
+        if (axis_it == vectorized_axis.rbegin()) {
+          --total_discontinuous_cnt;
+        }
+        continue;
+      }
+      if (ge::SymbolicUtils::StaticCheckEq(stride, res) != ge::kTrue) {
+        ++total_discontinuous_cnt;
+        res = stride;
+      }
+      res = res * repeat;
+    }
+  }
+  return total_discontinuous_cnt > 1;
+}
+
+ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &node) {
+  const auto &output_attr = node->outputs[0].attr;
+  if (ge::ops::IsOps<ge::ascir_op::Load>(node) && HasMoreThanOneDiscontinuousAxis(output_attr)) {
+    // vectorized_axis 在gm上非连续,需要尾轴对齐搬运
+    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
+  } else {
+    GELOGD("Node[%s] is continuous loading, input tensor does not needs to be aligned.", node->GetNamePtr());
+    // vectorized_axis连续则可以连续搬运
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status UnAlignmentStrategy::StoreAlignmentInferFunc(const ge::AscNodePtr &node) {
+  const auto &output_attr = node->outputs[0].attr;
+  AlignmentType input_align = tensor_to_align_type_[&node->inputs[0].attr].align_type;
+  tensor_to_align_type_[&output_attr] = {input_align};
+  node->inputs[0].attr.vectorized_axis;
+  auto owner_graph = node->GetOwnerComputeGraphBarePtr();
+  GE_ASSERT_NOTNULL(owner_graph);
+  auto graph_attr = owner_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  const auto &axis = graph_attr->axis;
+  size_t tile_inner_axis_size = 0UL;
+  for (auto axis_id : node->inputs[0].attr.vectorized_axis) {
+    auto iter =
+        std::find_if(axis.begin(), axis.end(), [axis_id](const ge::AxisPtr &axis) { return axis->id == axis_id; });
+    if (iter != axis.end() && (*iter)->type == ge::Axis::kAxisTypeTileInner) {
+      ++tile_inner_axis_size;
+    }
+  }
+
+  if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) && (tile_inner_axis_size > 1UL)) {
+    GELOGD("Node[%s] is discontinuous writing, input tensor needs to be aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
+    GE_ASSERT_SUCCESS(BackPropagateAlignment(node, AlignmentType::kAligned));
+  }
+  return ge::SUCCESS;
 }
 
 bool IsTailBroadcastNode(ge::AscNode &node) {

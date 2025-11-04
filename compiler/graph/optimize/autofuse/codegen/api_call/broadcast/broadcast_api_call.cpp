@@ -237,10 +237,10 @@ bool IsBroadcastConstantTensor(const Tensor &tensor) {
 }
 
 void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &in,
-                     const Tensor &out, std::string &result) {
+                     const Tensor &out, std::string &result, bool need_tmp_buf) {
   std::stringstream ss;
   std::string int64_tmp_buf;
-  if (in.dtype == ge::DT_INT64 || in.dtype == ge::DT_UINT64) {
+  if ((in.dtype == ge::DT_INT64 || in.dtype == ge::DT_UINT64) && need_tmp_buf) {
     int64_tmp_buf = ", " + tpipe.tmp_buf.name;
   }
   if (in.is_constant) {

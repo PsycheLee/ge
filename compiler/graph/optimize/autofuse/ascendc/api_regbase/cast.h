@@ -274,7 +274,7 @@ inline __aicore__ void CastExtendB64(__local_mem__ OutT* dstUb, __local_mem__ In
 
             MicroAPI::DeInterleave((MicroAPI::RegTensor<uint32_t> &)dstVreg, tmpVreg, 
                                    (MicroAPI::RegTensor<uint32_t> &)dstVreg, zeroVreg);
-            // MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_STORE>();
+            MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_STORE>();
             MicroAPI::DataCopy((__local_mem__ uint32_t *&)dstUb + innerLoopStride * i,
                                (MicroAPI::RegTensor<uint32_t> &)dstVreg, b64MaskReg);
         }

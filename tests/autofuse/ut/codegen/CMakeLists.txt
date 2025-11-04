@@ -12,6 +12,7 @@ target_include_directories(test_codegen PRIVATE
 )
 target_link_libraries(test_codegen
     -Wl,--no-as-needed
+    optimize
     codegen
     ascir_builtin_ops
     ascir_ops_headers

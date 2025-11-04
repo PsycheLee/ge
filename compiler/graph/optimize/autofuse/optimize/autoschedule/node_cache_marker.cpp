@@ -144,14 +144,18 @@ ge::ExecuteCondition NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr 
 void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    asc_node->attr.sched.exec_condition = condition;
+    if (ge::ops::IsOps<ge::ascir_op::Broadcast>(asc_node)) {
+      asc_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+    } else {
+      asc_node->attr.sched.exec_condition = condition;
+    }
   }
 }
 
 /**
  * 把node及node的所有父节点标记为可缓存
  */
-void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node) {
+void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node, const ge::ExecuteCondition condition) {
   std::queue<ge::NodePtr> queue;
   queue.push(node);
   while (!queue.empty()) {
@@ -162,17 +166,17 @@ void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node) {
       AddToCacheStartSet(tmp_node);
       continue;
     }
-    MarkNodeCacheable(tmp_node, node->attr.sched.exec_condition);
+    MarkNodeCacheable(tmp_node, condition);
     for (const auto &in_node : tmp_node->GetInDataNodes()) {
       queue.push(in_node);
     }
   }
 }
 
-void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::NodePtr &node) {
+void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    MarkNodesCacheableBottomUp(asc_node);
+    MarkNodesCacheableBottomUp(asc_node, condition);
   }
 }
 
@@ -209,15 +213,13 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
 
   const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);
   GE_ASSERT_NOTNULL(node);
-  const auto &pre_in_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0UL));
-  GE_ASSERT_NOTNULL(pre_in_node);
-  // Stage1，step2: Broadcast+RemovePad 或 Broadcast场景，判断是否需要缓存
-  if ((ScheduleUtils::IsRemovePad(node) && ScheduleUtils::IsBroadcast(pre_in_node)) || ScheduleUtils::IsBroadcast(node)) {
+  // Stage1，step2: Broadcast场景，判断是否需要缓存
+  if (ScheduleUtils::IsBroadcast(node)) {
     const auto condition = DoesNodeNeedCache(node);
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node, condition);
-      MarkNodesCacheableBottomUp(node);
-      GELOGD("Graph(%s) RemovePad(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
+      MarkNodesCacheableBottomUp(node, condition);
+      GELOGD("Graph(%s) Broadcast(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
       return ge::SUCCESS;
     }
   }
@@ -228,9 +230,8 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
     const auto condition = DoesInlineNodeNeedCache(node, brc_idx);
     if (condition != ge::ExecuteCondition::kNoCache) {
       MarkNodeCacheable(node->GetInDataNodes().at(brc_idx), condition);
-      MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx));
-      GELOGD("Graph(%s) BrcInline(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(),
-             node->GetNamePtr());
+      MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx), condition);
+      GELOGD("Graph(%s) %s(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(), node->GetNamePtr());
       return ge::SUCCESS;
     }
   }
@@ -257,7 +258,8 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
  */
 ge::Status NodeCacheMarker::MarkIfNodeNeedsCache() {
   // 若子图里有Transpose节点，则不缓存，否则后续transpose双切分会有精度问题
-  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose)) {
+  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose) ||
+      ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce)) {
     return ge::SUCCESS;
   }
   // Stage1，step1: 倒序查找，先收集所有的Store节点，因为Output只有1个输入且必定是Store

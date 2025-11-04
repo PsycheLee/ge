@@ -22,7 +22,8 @@ class BufQueAllocator {
   Status AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result);
 
  private:
-  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph, bool is_reduce_mem_reuse = false) const;
+  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph, size_t max_que_num,
+                                       bool is_reduce_mem_reuse = false) const;
   Status AllocateForIoNodes(::ascir::FusedScheduledResult &fused_scheduled_result);
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
@@ -39,8 +40,8 @@ class BufQueAllocator {
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
   Status AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
                              bool is_reduce_mem_reuse = false) const;
-  static Status ShortenVecinLifetime(ge::AscGraph &graph);
-  static Status ShortenVecoutLifetime(ge::AscGraph &graph);
+  static Status ShortenVecinLifetime(ge::AscGraph &graph, size_t max_que_num);
+  static Status ShortenVecoutLifetime(ge::AscGraph &graph, size_t max_que_num);
   static Status GetAndSetNodeTempBuffer(const ge::AscNodePtr &node);
   static Status TopoSortByLoadPriority(ge::AscGraph &graph);
 

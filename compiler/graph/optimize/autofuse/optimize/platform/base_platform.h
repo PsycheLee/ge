@@ -16,6 +16,10 @@
 #include "backend/backend_spec.h"
 
 namespace optimize {
+struct PlatformConfig {
+  size_t max_que_num = 4U;
+};
+
 class BasePlatform {
  public:
   virtual ~BasePlatform() = default;
@@ -30,6 +34,8 @@ class BasePlatform {
   virtual std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() = 0;
   // 获取平台相关规格
   virtual std::unique_ptr<BackendSpec> GetBackendSpec() const = 0;
+
+  virtual const PlatformConfig& GetPlatformConfig() const = 0;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_BASE_PLATFORM_H

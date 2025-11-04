@@ -913,8 +913,10 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "    " + class_name + " solver(input);\n";
   std::string high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
-  const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
 
+  // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能
+  std::string enable_block_loop_trade_off_by_perf =
+      (enable_contains_heavy_op_ || (enable_multicore_ub_tradeoff_)) ? "false" : "true";
   // 使能PGO时再修改对应代码
   // 仅显式指定为0时为剪枝算法，默认为控核
   if (enable_high_perf_) {
@@ -924,16 +926,14 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
     codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
     codes += "      input.ub_threshold = 0;\n";
     codes += "      input.corenum_threshold = 1;\n";
-    codes += "      if (!solver.Run(true, " + high_perf_val + ")) { \n";
+    codes += "      if (!solver.Run(true, false, " + high_perf_val + ")) { \n";
     codes += "        return false;\n";
     codes += "      }\n";
     codes += "    } else {\n";
   }
-  if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
-    codes += "    if (!solver.Run(false, " + high_perf_val + ")) {\n";
-  } else {
-    codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
-  }
+  std::string enable_multicore_ub_tradeoff = (enable_multicore_ub_tradeoff_ && hit_pattern) ? "true" : "false";
+  codes += "    if (!solver.Run(" + enable_multicore_ub_tradeoff + ", " + enable_block_loop_trade_off_by_perf + ", " +
+           high_perf_val + ")) {\n";
   GELOGD("Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d",
          high_perf_val.c_str(), hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_);
   // 使能高性能tiling模式并且命中ub多核可调优patterns

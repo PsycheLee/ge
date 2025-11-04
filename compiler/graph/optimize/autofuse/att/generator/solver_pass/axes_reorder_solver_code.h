@@ -171,7 +171,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  explicit AxesReorderSolver(const AxesReorderSolverInput &input) : input_(input) {}\n";
   codes += GenDestructor();
   std::string function_define = R"(
-  bool Run(const bool is_trade_off, const bool enable_auto_tune);
+  bool Run(const bool is_trade_off, const bool block_loop_auto_tune, const bool enable_auto_tune);
   bool PgoSolverGenerateAllTilingData();
   std::vector<std::vector<uint32_t>> GetTilingDataList() {return availiable_tiling_data_list_;}
 protected:
@@ -182,7 +182,7 @@ protected:
   AxesReorderSolverInput input_;
   std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;
 private:
-  inline bool GetTiling(const bool is_tuning, const bool enable_workload_balance);
+  inline bool GetTiling(const bool is_tuning, const bool block_loop_auto_tune, const bool enable_workload_balance);
   inline bool GetMaxBlockDimTiling(const uint32_t block_dim);
   inline bool AutoTuning(const bool is_trade_off);
   inline bool FindNextUpperBlockDim(const uint32_t block_dim, uint32_t &next_lower_block_dim) const;
@@ -201,11 +201,11 @@ private:
   bool InitLocalBufferVars();
   bool InitMulticoreVars();
   bool GetMinMulticoreVars();
-  bool MulticoreTiling(bool enable_workload_balance=false);
-  bool NaiveLocalBufTiling();
+  bool MulticoreTiling(bool block_loop_auto_tune, bool enable_workload_balance=false);
+  bool NaiveLocalBufTiling(bool block_loop_auto_tune);
   bool BinaryLocalBufTiling();
   void ApplyPromptAlign(TilingVariable *var);
-  bool LocalBufTiling(const bool is_tuning);
+  bool LocalBufTiling(const bool is_tuning, const bool block_loop_auto_tune);
   void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item,
                                            std::vector<std::vector<uint32_t>> &ans, int64_t step_max = 16);
 )";
@@ -424,7 +424,7 @@ inline std::string GenApplyPromptAlign() {
 
 inline std::string GenMulticoreTiling() {
   std::string codes = R"(
-bool AxesReorderSolver::MulticoreTiling(bool enable_workload_balance) {
+bool AxesReorderSolver::MulticoreTiling(bool block_loop_auto_tune, bool enable_workload_balance) {
   if (!InitMulticoreVars()) {
     OP_LOGW(OP_NAME, "multicore tiling failed");
     return false;
@@ -442,20 +442,31 @@ bool AxesReorderSolver::MulticoreTiling(bool enable_workload_balance) {
     auto init_val = var->value;
     int64_t last_boundary = -1;
     int64_t last_val = -1;
-    double pre_obj = GetPerf();
+    double pre_obj = -1.0;
+    double cur_obj = -1.0;
+    double next_obj = -1.0;
+    if (block_loop_auto_tune) {
+      pre_obj = GetPerf();
+    }
     while (!(last_boundary == boundary && last_val == var->value)) {
       last_boundary = boundary;
       last_val = var->value;
       var->value = CeilDiv((boundary + var->value) / 2, var->align);
-      double cur_obj = GetPerf();
-      var->value += 1;
-      double next_obj = GetPerf();
-      var->value -= 1;
-      if (!SatisfyMCCons() || cur_obj > pre_obj || cur_obj > next_obj) {
+      bool not_satisfied_mc_cons = !SatisfyMCCons();
+      if (block_loop_auto_tune) {
+        cur_obj = GetPerf();
+        var->value += 1;
+        next_obj = GetPerf();
+        var->value -= 1;
+        not_satisfied_mc_cons = not_satisfied_mc_cons || cur_obj > pre_obj || cur_obj > next_obj;
+      }
+      if (not_satisfied_mc_cons) {
         boundary = var->value;
         var->value = last_val;
       } else {
-        pre_obj = cur_obj;
+        if (block_loop_auto_tune) {
+          pre_obj = cur_obj;
+        }
       }
     }
     if (!SatisfyMCCons()) {
@@ -501,7 +512,7 @@ inline std::string GenNaiveLocalBufTilingImpl() {
       var->SetValue(val);
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
         if (var->mc_related && SatisfyThresholdUBSize()) {
-          if (!MulticoreTiling(false)) {
+          if (!MulticoreTiling(block_loop_auto_tune, false)) {
             OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
                     input_.DebugString().c_str());
             return false;
@@ -544,7 +555,7 @@ inline std::string GenNaiveLocalBufTilingImpl() {
 // 2.最大使用核数不大于总CORENUM*corenum_threshold
 inline std::string GenNaiveLocalBufTiling() {
   std::string codes;
-  codes += "bool AxesReorderSolver::NaiveLocalBufTiling() {\n";
+  codes += "bool AxesReorderSolver::NaiveLocalBufTiling(const bool block_loop_auto_tune) {\n";
   codes += GenInitLocalMCVars();
   codes += GenNaiveLocalBufTilingImpl();
   return codes;
@@ -600,14 +611,15 @@ inline std::string GenBinaryLocalBufTiling() {
 
 
 inline std::string GenLocalBufTiling() {
-  std::string codes = "";
-  codes += "bool AxesReorderSolver::LocalBufTiling(const bool is_tuning) {\n";
-  codes += "  if (is_tuning) {\n";
-  codes += "    return NaiveLocalBufTiling();\n";
-  codes += "  } else {\n";
-  codes += "    return BinaryLocalBufTiling();\n";
-  codes += "  }\n}\n";
-  return codes;
+  return R"(
+bool AxesReorderSolver::LocalBufTiling(const bool is_tuning, const bool block_loop_auto_tune) {
+  if (is_tuning) {
+    return NaiveLocalBufTiling(block_loop_auto_tune);
+  } else {
+    return BinaryLocalBufTiling();
+  }
+}
+)";
 }
 
 inline std::string GenPgoSolverGenerateAllTilingDataHead() {
@@ -720,13 +732,16 @@ inline std::string GenPgoSolverGenerateAllTilingData() {
 
 inline std::string GenGetTiling() {
   return R"(
-inline bool AxesReorderSolver::GetTiling(const bool is_tuning, const bool enable_workload_balance) {
-  if (!LocalBufTiling(is_tuning)) {
-    OP_LOGW(OP_NAME, "local buffer tiling failed, input: %s", input_.DebugString().c_str());
+inline bool AxesReorderSolver::GetTiling(const bool is_tuning,
+                                         const bool block_loop_auto_tune,
+                                         const bool enable_workload_balance) {
+  if (!LocalBufTiling(is_tuning, block_loop_auto_tune)) {
+    OP_LOGW(OP_NAME, "local buffer tiling failed, is_tuning: %d, block_loop_auto_tune: %d, input: %s",
+      is_tuning, block_loop_auto_tune, input_.DebugString().c_str());
     return false;
   }
   OP_LOGI(OP_NAME, "local buffer tiling success, input: %s", input_.DebugString().c_str());
-  if (!MulticoreTiling(enable_workload_balance)) {
+  if (!MulticoreTiling(block_loop_auto_tune, enable_workload_balance)) {
     OP_LOGW(OP_NAME, "multicore tiling failed, input: %s", input_.DebugString().c_str());
     return false;
   }
@@ -744,7 +759,7 @@ inline bool AxesReorderSolver::GetMaxBlockDimTiling(const uint32_t block_dim) {
   input_.ub_threshold = 0.0;
   input_.corenum_threshold = 1;
   // 按照约束规则求解不需要开启负载均衡
-  auto ret = GetTiling(true, false);
+  auto ret = GetTiling(true, true, false);
   input_.core_num = save_block_dim;
   return ret;
 }
@@ -1046,7 +1061,7 @@ inline bool AxesReorderSolver::WorkloadBalance() {
     OP_LOGI(OP_NAME, "used_corenum is 1, start to tune corenum_threshold");
     input_.ub_threshold = 0.0;
     input_.corenum_threshold = 0.05;
-    if (!GetTiling(false, true)) {
+    if (!GetTiling(false, true, true)) {
       OP_LOGW(OP_NAME, "Get tiling failed.");
       return false;
     }
@@ -1080,9 +1095,15 @@ inline std::string GenObjDrivenOptimize() {
 
 inline std::string GenAxesReorderRun() {
   std::string codes = R"(
-bool AxesReorderSolver::Run(const bool is_trade_off, const bool enable_auto_tune) {
+// is_trade_off 描述:表示是否使能根据ub占用率/多核占用率双阈值调优的策略
+//              使用说明：默认打开，关闭场景：1)Vector重型算子 2)att_enable_multicore_ub_tradeoff开启
+// is_block_loop_auto_tune 描述：表示多核调优时是否根据性能公式权衡核数和核内循环
+//                         使用说明：默认关闭，通过att_enable_multicore_ub_tradeoff=true打开
+// enable_auto_tune 描述：表示是否使能自动核数调优
+//                  使用说明：默认开启，通过att_accuracy_level=0关闭
+bool AxesReorderSolver::Run(const bool is_trade_off, const bool is_block_loop_auto_tune, const bool enable_auto_tune) {
   // 初始解默认会占满UB，核数使用较少
-  if (!GetTiling(is_trade_off, false)) {
+  if (!GetTiling(is_trade_off, is_block_loop_auto_tune, false)) {
     OP_LOGW(OP_NAME, "Get default tiling failed");
     return false;
   }

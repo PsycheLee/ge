@@ -92,7 +92,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
   x2.id = constant_node->outputs[0].attr.mem.tensor_id;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Div");
+  codegen::BinaryApiCall call("Div");
   EXPECT_EQ(call.Init(div), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -202,7 +202,7 @@ TEST(CodegenKernel, DivWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Div");
+  codegen::BinaryApiCall call("Div");
   EXPECT_EQ(call.Init(div), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -287,7 +287,7 @@ TEST(CodegenKernel, Subs) {
   x2.id = constant_node->outputs[0].attr.mem.tensor_id;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Sub");
+  codegen::BinaryApiCall call("Sub");
   EXPECT_EQ(call.Init(sub), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -372,7 +372,7 @@ TEST(CodegenKernel, SubWithFirstInputIsScalar) {
   x1.id = constant_node->outputs[0].attr.mem.tensor_id;
   x2.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Sub");
+  codegen::BinaryApiCall call("Sub");
   EXPECT_EQ(call.Init(sub), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -441,7 +441,7 @@ TEST(CodegenKernel, SubWithDoubleInputIsScalar) {
   x1.id = constant_node_0->outputs[0].attr.mem.tensor_id;
   x2.id = constant_node_1->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Sub");
+  codegen::BinaryApiCall call("Sub");
   EXPECT_EQ(call.Init(sub), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -551,7 +551,7 @@ TEST(CodegenKernel, SubWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Sub");
+  codegen::BinaryApiCall call("Sub");
   EXPECT_EQ(call.Init(sub), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -663,7 +663,7 @@ TEST(CodegenKernel, addsApicallWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Add");
+  codegen::BinaryApiCall call("Add");
   EXPECT_EQ(call.Init(add), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -748,7 +748,7 @@ TEST(CodegenKernel, AddWithSecondInputIsScalar) {
   x2.id = constant_node->outputs[0].attr.mem.tensor_id;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Add");
+  codegen::BinaryApiCall call("Add");
   EXPECT_EQ(call.Init(add), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -834,7 +834,7 @@ TEST(CodegenKernel, GtWithSecondInputIsScalar) {
   x2.id = constant_node->outputs[0].attr.mem.tensor_id;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("gt");
+  codegen::BinaryApiCall call("gt");
   EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -941,7 +941,7 @@ TEST(CodegenKernel, MulsApicallWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Mul");
+  codegen::BinaryApiCall call("Mul");
   EXPECT_EQ(call.Init(mul), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1053,7 +1053,7 @@ TEST(CodegenKernel, MaxApicallWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("AscendC::Max");
+  codegen::BinaryApiCall call("AscendC::Max");
   EXPECT_EQ(call.Init(max), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1138,7 +1138,7 @@ TEST(CodegenKernel, MaxWithSecondInputIsScalar) {
   x2.id = constant_node->outputs[0].attr.mem.tensor_id;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("AscendC::Max");;
+  codegen::BinaryApiCall call("AscendC::Max");;
   EXPECT_EQ(call.Init(max), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1250,7 +1250,7 @@ TEST(CodegenKernel, MinApicallWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("AscendC::Min");
+  codegen::BinaryApiCall call("AscendC::Min");
   EXPECT_EQ(call.Init(min), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1335,7 +1335,7 @@ TEST(CodegenKernel, MinWithSecondInputIsScalar) {
   x2.id = constant_node->outputs[0].attr.mem.tensor_id;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("AscendC::Min");;
+  codegen::BinaryApiCall call("AscendC::Min");;
   EXPECT_EQ(call.Init(min), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1445,7 +1445,7 @@ TEST(CodegenKernel, brc_inline_apicall_test) {
   x1.id = load1->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("Add");
+  codegen::BinaryApiCall call("Add");
   EXPECT_EQ(call.Init(add), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1457,7 +1457,7 @@ TEST(CodegenKernel, brc_inline_apicall_test) {
   });
 }
 
-TEST(CodegenKernel, BinaryApicallLogicalOrWhenBothAreTensor) {
+TEST(CodegenKernel, BinaryApiCallLogicalOrWhenBothAreTensor) {
   ge::AscGraph graph("test_graph");
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -1552,7 +1552,7 @@ TEST(CodegenKernel, BinaryApicallLogicalOrWhenBothAreTensor) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("LogicalOrExtend");
+  codegen::BinaryApiCall call("LogicalOrExtend");
   EXPECT_EQ(call.Init(logical_or), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1564,7 +1564,7 @@ TEST(CodegenKernel, BinaryApicallLogicalOrWhenBothAreTensor) {
   });
 }
 
-TEST(CodegenKernel, BinaryApicallLogicalOrWithFloatUbScalar) {
+TEST(CodegenKernel, BinaryApiCallLogicalOrWithFloatUbScalar) {
   ge::AscGraph graph("test_graph");
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -1667,7 +1667,7 @@ TEST(CodegenKernel, BinaryApicallLogicalOrWithFloatUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("LogicalOrExtend");
+  codegen::BinaryApiCall call("LogicalOrExtend");
   EXPECT_EQ(call.Init(logical_or), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1679,7 +1679,7 @@ TEST(CodegenKernel, BinaryApicallLogicalOrWithFloatUbScalar) {
   });
 }
 
-TEST(CodegenKernel, BinaryApicallLogicalAndWhenBothAreTensor) {
+TEST(CodegenKernel, BinaryApiCallLogicalAndWhenBothAreTensor) {
   ge::AscGraph graph("test_graph");
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -1774,7 +1774,7 @@ TEST(CodegenKernel, BinaryApicallLogicalAndWhenBothAreTensor) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("LogicalAndExtend");
+  codegen::BinaryApiCall call("LogicalAndExtend");
   EXPECT_EQ(call.Init(logical_and), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1786,7 +1786,7 @@ TEST(CodegenKernel, BinaryApicallLogicalAndWhenBothAreTensor) {
   });
 }
 
-TEST(CodegenKernel, BinaryApicallLogicalAndWithFloatUbScalar) {
+TEST(CodegenKernel, BinaryApiCallLogicalAndWithFloatUbScalar) {
   ge::AscGraph graph("test_graph");
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -1889,7 +1889,7 @@ TEST(CodegenKernel, BinaryApicallLogicalAndWithFloatUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::BinaryApicall call("LogicalAndExtend");
+  codegen::BinaryApiCall call("LogicalAndExtend");
   EXPECT_EQ(call.Init(logical_and), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);

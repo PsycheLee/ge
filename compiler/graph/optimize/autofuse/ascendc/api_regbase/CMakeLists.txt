@@ -17,6 +17,8 @@ set(ascendc_api_regbase_extend_src
         where_v2.h
         erf.h
         tanh.h
+        sub.h
+        div.h
 )
 
 set(generated_regbase_files)

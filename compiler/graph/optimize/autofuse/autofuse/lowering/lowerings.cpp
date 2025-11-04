@@ -188,6 +188,7 @@ static std::vector<std::string> view_type = {"ExpandDims", "Reshape", "Squeeze",
 std::vector<const ge::Node *> GetComputeOps(const std::vector<const ge::Node *> &nodes) {
   std::vector<const ge::Node *> compute_ops;
   for (auto &node : nodes) {
+    GELOGD("check %s(%s) ComputeOps", node->GetType().c_str(), node->GetName().c_str());
     if (find(view_type.begin(), view_type.end(), node->GetType()) == view_type.end()) {
       compute_ops.emplace_back(node);
     }
@@ -523,7 +524,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-  if (!kernel_box.IsCube()) {
+  if (!kernel_box.IsCube() && !(kernel_box.Type() == ge::loop::FuseType::kSliceSplit)) {
     GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
                    "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
                    kernel_box.DebugString().c_str(), kernel_box.Name().c_str());

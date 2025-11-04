@@ -5355,10 +5355,32 @@ static void CreateLoadCompareCastSumStoreAscGraph(ge::AscGraph &graph, size_t di
   *cast0.y.repeats = {s0, s1, s2};
   *cast0.y.strides = {s1*s2, s2, One};
   cast0.attr.api.unit = ComputeUnit::kUnitVector;
-  cast0.y.dtype = ge::DT_FLOAT;
+  cast0.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Cast cast1("cast1");
+  cast1.x = cast0.y;
+  cast1.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  cast1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *cast1.y.axis = {z0.id, z1.id, z2.id};
+  *cast1.y.repeats = {s0, s1, s2};
+  *cast1.y.strides = {s1*s2, s2, One};
+  cast1.attr.api.unit = ComputeUnit::kUnitVector;
+  cast1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Cast cast2("cast2");
+  cast2.x = cast1.y;
+  cast2.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  cast2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *cast2.y.axis = {z0.id, z1.id, z2.id};
+  *cast2.y.repeats = {s0, s1, s2};
+  *cast2.y.strides = {s1*s2, s2, One};
+  cast2.attr.api.unit = ComputeUnit::kUnitVector;
+  cast2.y.dtype = ge::DT_FLOAT;
 
   ge::ascir_op::Sum sum0("sum0");
-  sum0.x = cast0.y;
+  sum0.x = cast2.y;
   sum0.attr.sched.axis = {z0.id, z1.id, z2.id};
   *sum0.y.axis = {z0.id, z1.id, z2.id};
   *sum0.y.repeats = {s0, One, s2};

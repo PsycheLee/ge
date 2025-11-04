@@ -39,6 +39,7 @@ struct BackendSpec {
   SocVersion current_soc_version;
   uint32_t max_load_num;
   uint32_t transpose_mode; // 0: normal模式（A2/3不走NDDMA模板）; 1: 非normal模式 A5
+  uint32_t set_local_memory_size = 8 * 1024;
 };
 }  // namespace optimize
 

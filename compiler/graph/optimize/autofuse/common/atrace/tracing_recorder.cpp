@@ -121,6 +121,8 @@ void TracingRecorder::Report() {
   if (module_ >= TracingModule::kTracingModuleEnd) {
     GELOGW("Report tracing record failed, as module id is %u", module_);
   }
+  // 保证进程内Report多并发安全
+  std::lock_guard guard(mu_);
   auto records_num = static_cast<int32_t>(records_.size());
   int32_t offset = 0;
   while (records_num > 0) {
@@ -140,7 +142,6 @@ void TracingRecorder::Report() {
       break;
     }
   }
-  std::lock_guard guard(mu_);
   records_.clear();
 }
 

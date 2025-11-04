@@ -14,6 +14,12 @@
 #include "partition/vector_func_partitioner.h"
 
 namespace optimize {
+constexpr size_t kMaxVecQueNum = 14UL;
+
+PlatformV2::PlatformV2() {
+  config_.max_que_num = kMaxVecQueNum;
+}
+
 ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
   // 待codegen上库之后使能
   if (getenv("AUTOFUSE_DISABLE_VF") == nullptr) {
@@ -47,12 +53,18 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   ret->lowering_split = true;
   ret->current_soc_version = SocVersion::V2;
   ret->max_load_num = kMaxLoadNum;
-  GELOGD("platform_v2, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
-         "enable_reduce_concat_fusion = %d, max load_num = %u",
-         ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
-         ret->gather_spec.enable_reduce_concat_fusion, ret->max_load_num);
+  GELOGD(
+      "platform_v2, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
+      "enable_reduce_concat_fusion = %d, max load_num = %u",
+      ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
+      ret->gather_spec.enable_reduce_concat_fusion, ret->max_load_num);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_UNNORMAL);
+  ret->set_local_memory_size = 256 * 1024 - 8 * 1024 - 32 * 1024;
   return ret;
+}
+
+const PlatformConfig &PlatformV2::GetPlatformConfig() const {
+  return config_;
 }
 
 #define REGISTER_PLATFORM_V2(platform_name, suffix) \

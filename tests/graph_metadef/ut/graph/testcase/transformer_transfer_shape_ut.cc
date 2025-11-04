@@ -671,6 +671,8 @@ TEST_F(TransformerTransferShapeUT, transfer_shape_from_nd_to_nz_C0_32) {
   RunTransferShapeWithExtAxis(nullptr, ge::FORMAT_NCHW, ge::FORMAT_FRACTAL_NZ_C0_32, DT_FLOAT16, true,
                               {8, 1000}, {32, 8, 1, 32}, 1);
   transformer::TransferShapeUtils::m0_list_.fill(16);
+  transformer::TransferShapeUtils::GetC0Value(DT_FLOAT, ge::FORMAT_FRACTAL_NZ_C0_2);
+  transformer::TransferShapeUtils::GetC0Value(DT_FLOAT, ge::FORMAT_FRACTAL_NZ_C0_8);
 }
 
 TEST_F(TransformerTransferShapeUT, transfer_shape_from_nd_to_fz) {

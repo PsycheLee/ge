@@ -201,7 +201,7 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
           },
       },
       {
-          kTrueDiv,
+          kDiv,
           {
               {VfInstructPerf{{kFloat16}, 19, 8}},
               {VfInstructPerf{{kFloat32}, 14, 4}},
@@ -222,19 +222,7 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
           },
       },
       {
-          kPor,
-          {
-              {VfInstructPerf{{kUInt8}, 4, 2}},
-          },
-      },
-      {
-          kPsel,
-          {
-              {VfInstructPerf{{kUInt8}, 4, 2}},
-          },
-      },
-      {
-          kPand,
+          kMaskSel,
           {
               {VfInstructPerf{{kUInt8}, 4, 2}},
           },
@@ -278,6 +266,12 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
           },
       },
       {
+          kCompareScalarGT,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
           kAnd,
           {
               {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
@@ -299,6 +293,63 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
           kVshrs,
           {
               {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kTruncate,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 5, 2}},
+          },
+      },
+      {
+          kMulAddDst,
+          {
+              {VfInstructPerf{{kUInt16, kInt16, kUInt32, kInt32}, 6, 2}},
+              {VfInstructPerf{{kFloat16, kFloat32}, 6, 1}},
+          },
+      },
+      {
+          kUpdateMask,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kMaskPack,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 8, 1}},
+          },
+      },
+      {
+          kMaskAnd,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 4, 2}},
+          },
+      },
+      {
+          kMaskOr,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 4, 2}},
+          },
+      },
+      {
+          // 当前已覆盖 DIST_NORM,DIST_BRC_B8,DIST_BRC_B16,DIST_UNPACK_B8,DIST_UNPACK_B16,DIST_UNPACK_B32, DataCopyGather
+          kLoad,
+          {
+              {VfInstructPerf{
+                  {kUInt8, kInt8, kUInt16, kInt16, kBfloat16, kFloat16, kUInt32, kInt32, kFloat32, kUInt64, kInt64},
+                  0,
+                  0}},
+          },
+      },
+      {
+          // 当前已覆盖
+          // DIST_NORM_B8,DIST_NORM_B16,DIST_NORM_B32,DIST_FIRST_ELEMENT_B8,DIST_FIRST_ELEMENT_B16
+          // DIST_FIRST_ELEMENT_B32,DIST_PACK_B16,DIST_PACK_B32,DIST_PACK_B64,DIST_PACK4_B32
+          kStore,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kBfloat16, kFloat16}, 0, 5}},
+              {VfInstructPerf{{kUInt32, kInt32, kFloat32, kUInt64, kInt64}, 0, 1}},
           },
       },
   };

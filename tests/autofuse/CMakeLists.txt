@@ -178,7 +178,6 @@ else ()
             $<BUILD_INTERFACE:intf_pub_cxx17>
             $<BUILD_INTERFACE:mmpa_headers>
             $<BUILD_INTERFACE:msprof_headers>
-            $<BUILD_INTERFACE:slog_headers>
             $<BUILD_INTERFACE:runtime_headers>
             $<BUILD_INTERFACE:atrace_headers>
             mmpa
@@ -298,7 +297,6 @@ target_link_libraries(att PRIVATE
 if (DEFINED ENABLE_OPEN_SRC)
     target_link_libraries(att PUBLIC
             $<BUILD_INTERFACE:mmpa_headers>
-            $<BUILD_INTERFACE:slog_headers>
             $<BUILD_INTERFACE:runtime_headers>
             mmpa
             slog
@@ -365,6 +363,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/micro_api_call/micro_scalar_broadcast_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_where_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/compare_v2_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/cast_v2_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
@@ -401,7 +400,6 @@ else ()
     target_link_libraries(codegen PUBLIC
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:msprof_headers>
-        $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:runtime_headers>
         $<BUILD_INTERFACE:atrace_headers>
         mmpa
@@ -482,7 +480,6 @@ target_compile_options(autofuse PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloa
 if (ENABLE_OPEN_SRC)
     target_link_libraries(autofuse PUBLIC
         -lgcov
-        slog_headers
         mmpa_headers
         metadef_headers
         ascir_ops_headers
@@ -506,7 +503,6 @@ else ()
         slog
         atrace_share
         graph_base
-        slog_headers
         mmpa_headers
         metadef_headers
         ascir_ops_headers
@@ -563,7 +559,6 @@ else ()
             $<BUILD_INTERFACE:atrace_headers>
             $<BUILD_INTERFACE:ascir_ops_headers>
             $<BUILD_INTERFACE:c_sec_headers>
-            $<BUILD_INTERFACE:slog_headers>
             atrace_share
             ascgen_common
             att
