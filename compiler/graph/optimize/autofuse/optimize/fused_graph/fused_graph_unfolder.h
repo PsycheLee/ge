@@ -28,6 +28,7 @@ class FusedGraphUnfolder {
     }
   };
   using ConcatDimAxisMap = std::unordered_map<ge::Expression, ge::AxisId, ge::ExpressionHash, ExpressionStaticCheckEq>;
+
  public:
   static Status UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_graph,
                                  std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
@@ -58,7 +59,6 @@ class FusedGraphUnfolder {
   static Status ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused_graph,
                                      const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph);
   static Status ReAssembleOutputIndex(const ge::ComputeGraphPtr &fused_graph);
-  static Status ReAssembleDataIndex(const ge::AscGraph &unfolded_asc_graph);
 
   static Status TransferInControlEdges(const std::set<ge::NodePtr> &src_nodes, ge::Node *const &asc_backend);
   static Status MergeInputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
@@ -67,6 +67,14 @@ class FusedGraphUnfolder {
   static bool IsSameLoadNode(const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs);
   static Status RemoveRedundantLoads(const ge::ComputeGraphPtr &graph);
   static Status RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node, const bool force = false);
+  static Status CollectPostConcatAscGraphs(ge::Node *concat_ascbc_node,
+                                           const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                           const std::vector<ge::AxisPtr> &new_loop_axes,
+                                           const std::vector<ge::AxisId> &loop_axis_ids,
+                                           std::map<ge::Node *, ge::AscGraph> &post_concat_node_to_asc_graph);
+  static Status DoAxisMappingForConstPostAscGraph(const ge::AscGraph &graph,
+                                                  const std::vector<ge::AxisPtr> &new_loop_axes,
+                                                  const std::vector<ge::AxisId> &loop_axis_ids);
 };
 }  // namespace optimize
 

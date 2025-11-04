@@ -117,7 +117,9 @@ class GraphBuilder {
 };
 
 /**
- *          NetOutput
+*          NetOutput
+ *            |
+ *          AscBc4
  *            |
  *          AscBc3
  *        /       / \
@@ -139,6 +141,7 @@ ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
   auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
   auto ascbc3 = builder.AddNode("ascbc3", kAscGraphNodeType, 3, 1);
+  auto ascbc4 = builder.AddNode("ascbc4", kAscGraphNodeType, 1, 1);
 
   auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 2, 0);
 
@@ -151,7 +154,8 @@ ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   builder.AddDataEdge(ascbc2, 0, ascbc3, 1);
   builder.AddDataEdge(ascbc2, 1, ascbc3, 2);
 
-  builder.AddDataEdge(ascbc3, 0, netoutput1, 0);
+  builder.AddDataEdge(ascbc3, 0, ascbc4, 0);
+  builder.AddDataEdge(ascbc4, 0, netoutput1, 0);
 
   return builder.GetGraph();
 }
@@ -699,7 +703,7 @@ void CreateAddAscGraph3SameData(ge::AscGraph &graph, const int64_t load1_offset 
   y2.ir_attr.SetIndex(1);
 }
 
-void CreatConcatAscGraph(ge::AscGraph &graph) {
+void CreateConcatAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s1 = graph.CreateSizeVar("s1");
@@ -771,12 +775,57 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
   y.ir_attr.SetIndex(0);
+
+  AscGraphInfoComplete::CompleteApiInfo(graph);
+}
+
+void CreatePostAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x1("post_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.attr.sched.axis = {z0.id};
+  *x1.y.axis = {z0.id};
+  *x1.y.repeats = {s0};
+  *x1.y.strides = {ONE};
+
+  ge::ascir_op::Load load0("post_load0");
+  load0.x = x1.y;
+  load0.attr.sched.axis = {z0.id};
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {ONE};
+
+  ge::ascir_op::Abs abs("post_abs");
+  abs.x = load0.y;
+  abs.attr.sched.axis = {z0.id};
+  *abs.y.axis = {z0.id};
+  *abs.y.repeats = {s0};
+  *abs.y.strides = {ONE};
+
+  ge::ascir_op::Store x_out("post_store");
+  x_out.x = abs.y;
+  x_out.attr.sched.axis = {z0.id};
+  *x_out.y.axis = {z0.id};
+  *x_out.y.repeats = {s0};
+  *x_out.y.strides = {ONE};
+
+  ge::ascir_op::Output y("post_out");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  AscGraphInfoComplete::CompleteApiInfo(graph);
 }
 
 }  // namespace
 
 /**
- *          NetOutput
+*          NetOutput
+ *            |
+ *          AscBc4
  *            |
  *          AscBc3
  *        /       / \
@@ -795,22 +844,28 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
   ASSERT_NE(ascbc2, nullptr);
   auto ascbc3 = compute_graph->FindNode("ascbc3");
   ASSERT_NE(ascbc3, nullptr);
+  auto ascbc4 = compute_graph->FindNode("ascbc4");
+  ASSERT_NE(ascbc4, nullptr);
 
   ge::AscGraph add_sub_graph1("add1");
   ge::AscGraph add_sub_graph2("add2");
   ge::AscGraph concat_sub_graph("concat");
+  ge::AscGraph concat_post_sub_graph("concat_post");
 
   CreateAddAscGraph(add_sub_graph1);
   CreateAddAscGraph2(add_sub_graph2);
-  CreatConcatAscGraph(concat_sub_graph);
+  CreateConcatAscGraph(concat_sub_graph);
+  CreatePostAscGraph(concat_post_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
   asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);
   asc_backend_to_asc_graph.emplace(ascbc3.get(), concat_sub_graph);
+  asc_backend_to_asc_graph.emplace(ascbc4.get(), concat_post_sub_graph);
 
   AscGraph unfolded_asc_graph("unfolded_asc_graph");
   Status ret = FusedGraphUnfolder::UnfoldFusedGraph(compute_graph, asc_backend_to_asc_graph, unfolded_asc_graph);
   ASSERT_EQ(ret, 0);
+  ::ascir::utils::DumpGraph(unfolded_asc_graph, "after_unfold");
 
   auto axis = unfolded_asc_graph.GetAllAxis();
   ASSERT_EQ(axis.size(), 4);
@@ -818,7 +873,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
   EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 13UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
 }
 
 /**
@@ -848,7 +903,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Repeats) {
 
   CreateAddAscGraph(add_sub_graph1);
   CreateAddAscGraph2(add_sub_graph2);
-  CreatConcatAscGraph(concat_sub_graph);
+  CreateConcatAscGraph(concat_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
   asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);
@@ -894,7 +949,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Offset) {
 
   CreateAddAscGraph(add_sub_graph1);
   CreateAddAscGraph2(add_sub_graph2, 1);
-  CreatConcatAscGraph(concat_sub_graph);
+  CreateConcatAscGraph(concat_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
   asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);
@@ -940,7 +995,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
 
   CreateAddAscGraph(add_sub_graph1);
   CreateAddAscGraph3SameData(add_sub_graph2);
-  CreatConcatAscGraph(concat_sub_graph);
+  CreateConcatAscGraph(concat_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
   asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);
@@ -1069,7 +1124,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Reuse_Output) {
 
   CreateAddAscGraph(add_sub_graph1);
   CreateAddAscGraph2(add_sub_graph2);
-  CreatConcatAscGraph(concat_sub_graph);
+  CreateConcatAscGraph(concat_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
   asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);
