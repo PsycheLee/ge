@@ -562,23 +562,28 @@ void GraphPassUtil::RecordOriginalNames(const std::vector<ge::NodePtr> &original
     const ge::OpDescPtr origin_op_desc_ptr = original_node->GetOpDesc();
     std::vector<std::string> names_tmp;
     std::vector<std::string> types_tmp;
-    const bool is_has_attr =
+    const bool is_has_name_attr =
         ge::AttrUtils::GetListStr(origin_op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, names_tmp) &&
         !names_tmp.empty();
-    (void)ge::AttrUtils::GetListStr(origin_op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, types_tmp);
-    if (is_has_attr) {
+    const bool is_has_type_attr =
+        ge::AttrUtils::GetListStr(origin_op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, types_tmp) &&
+        !types_tmp.empty();
+    if (is_has_name_attr) {
       for (const auto &node_name : names_tmp) {
         if (!node_name.empty()) {
           original_names.push_back(node_name);
         }
       }
+    } else {
+      original_names.push_back(origin_op_desc_ptr->GetName());
+    }
+    if (is_has_type_attr) {
       for (const auto &node_type : types_tmp) {
         if (!node_type.empty()) {
           original_types.push_back(node_type);
         }
       }
     } else {
-      original_names.push_back(origin_op_desc_ptr->GetName());
       original_types.push_back(origin_op_desc_ptr->GetType());
     }
   }
