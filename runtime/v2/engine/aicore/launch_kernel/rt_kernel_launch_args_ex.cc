@@ -307,6 +307,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
   size_t host_mem_offset = args_desc_.GetOffset(ArgsType::kHostInputData);
   auto host_inputs_info = GetArgsPointer<rtHostInputInfo_t>(ArgsType::kHostInputInfo);
   void *const data_addr = ge::ValueToPtr(ge::PtrToValue(host_data_base_addr) + host_input_data_size_);
+  GELOGD("data_addr is %p, host_input_addr is %p", data_addr, host_mem_input.host_input_addr);
   if ((tensor_size > 0U) && (memcpy_s(data_addr, dst_len_left, host_mem_input.host_input_addr, tensor_size) != EOK)) {
     GELOGE(ge::FAILED, "dst length is %zu, src length is %zu", dst_len_left, tensor_size);
     return ge::GRAPH_FAILED;
