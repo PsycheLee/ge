@@ -37,7 +37,6 @@
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
-
 #include <init/gelib.h>
 
 namespace ge {
@@ -410,7 +409,7 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
     }
   }
 
-  FlowModelPtr ge_root_model = graph_node->GetFlowModel();
+  GeRootModelPtr ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(graph_options);
   const auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
@@ -703,8 +702,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<InputTensor
     ret = dflow_session_impl_->BuildGraph(graph_id, ge_inputs);
   } else {
     UpdateThreadContext(graph_id);
-    FlowModelPtr flow_model = nullptr;
-    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
+    GeRootModelPtr ge_root_model = nullptr;
+    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
   }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
@@ -728,8 +727,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
     ret = dflow_session_impl_->BuildGraph(graph_id, ge_inputs);
   } else {
     UpdateThreadContext(graph_id);
-    FlowModelPtr flow_model = nullptr;
-    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
+    GeRootModelPtr ge_root_model = nullptr;
+    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
   }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
@@ -1059,8 +1058,8 @@ Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &i
   for (const auto &input : inputs) {
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
   }
-  FlowModelPtr flow_model = nullptr;
-  const Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, flow_model, session_id_, true);
+  GeRootModelPtr ge_root_model = nullptr;
+  const Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, ge_root_model, session_id_, true);
   GE_ASSERT_SUCCESS(ret, "[CompileGraph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
   GELOGI("[InnerSession:%lu] CompileGraph success, graph_id=%u.", session_id_, graph_id);
   return ret;

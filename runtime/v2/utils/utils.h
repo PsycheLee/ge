@@ -19,6 +19,8 @@ ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream);
 
 ge::Status GetKernelStream(const Node *node, rtStream_t &stream);
 
+bool IsInputPlacementOnDeviceHbm();
+
 bool IsEnableRmLaunchFreeEdge();
 }  // namespace gert
 

@@ -536,21 +536,6 @@ Status FileConstantUtils::ChangeFilePath(const ComputeGraphPtr &compute_graph, c
   return MoveFilePath(old_file_to_new_file);
 }
 
-Status FileConstantUtils::ChangeFilePath(const FlowModelPtr &flow_model, const std::string &om_path) {
-  GE_CHECK_NOTNULL(flow_model);
-  std::map<std::string, std::string> old_file_to_new_file;
-  for (const auto &name_to_submodel : flow_model->GetSubmodels()) {
-    const auto &pne_model = name_to_submodel.second;
-    GE_CHECK_NOTNULL(pne_model);
-    const auto &compute_graph = pne_model->GetRootGraph();
-    GE_CHECK_NOTNULL(compute_graph);
-    GE_CHK_STATUS_RET(ChangeFilePathAttr(compute_graph, om_path, old_file_to_new_file),
-                      "Failed to change file path attribute, graph name:%s", compute_graph->GetName().c_str());
-  }
-  GE_CHK_STATUS_RET(MoveFilePath(old_file_to_new_file), "Failed to change file path");
-  return SUCCESS;
-}
-
 std::string FileConstantUtils::GetTmpWeightDir(const int32_t pid, const uint64_t session_id) {
   std::string dir = kTmpWeightDir + std::to_string(pid) + "_" + std::to_string(session_id) + "/";
   std::string ascend_work_path;

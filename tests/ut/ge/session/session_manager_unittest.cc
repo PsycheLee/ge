@@ -24,10 +24,9 @@ class Utest_SessionManager : public testing::Test {
 };
 
 TEST_F(Utest_SessionManager, Initialize) {
-  map<string, string> session_manager_option;
   auto sm = std::make_shared<SessionManager>();
   sm->init_flag_ = true;
-  EXPECT_EQ(sm->Initialize(session_manager_option), SUCCESS);
+  EXPECT_EQ(sm->Initialize(), SUCCESS);
 }
 
 TEST_F(Utest_SessionManager, Finalize) {

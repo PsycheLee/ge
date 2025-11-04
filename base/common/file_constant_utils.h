@@ -16,7 +16,8 @@
 #include "ge/ge_api_error_codes.h"
 #include "graph/op_desc.h"
 #include "graph/ge_tensor.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
+#include "graph/node.h"
+#include "common/ge_common/ge_types.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "nlohmann/json.hpp"
 
@@ -137,12 +138,6 @@ class FileConstantUtils {
   /// @param [in] om_path
   /// @return Status
   static Status ChangeFilePath(const ComputeGraphPtr &compute_graph, const std::string &om_path);
-
-  /// @brief move weight files from tmp_weight to om_path/weight
-  /// @param [in] flow_model
-  /// @param [in] om_path
-  /// @return Status
-  static Status ChangeFilePath(const FlowModelPtr &flow_model, const std::string &om_path);
 
   /// @brief get tmp weight dir
   /// @param [in] pid

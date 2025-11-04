@@ -576,50 +576,6 @@ TEST_F(UtestGeHybrid, unfold_subgraphs_success) {
   EXPECT_EQ(hybrid_model_builder.UnfoldSubgraphs(root_graph, merged_graph), SUCCESS);
 }
 
-TEST_F(UtestGeHybrid, TestTaskProfiling) {
-  auto graph = make_shared<ComputeGraph>("graph");
-  OpDescPtr op_desc = CreateOpDesc("Add", "Add");
-  GeShape shape({2, 16});
-  GeTensorDesc tensor_desc(shape);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-  auto node = graph->AddNode(op_desc);
-  std::unique_ptr<NodeItem> node_item;
-  NodeItem::Create(node, node_item);
-  node_item->input_start = 0;
-  node_item->output_start = 0;
-
-  GraphExecutionContext execution_context;
-  GraphItem graph_item;
-  graph_item.node_items_.emplace_back(node_item.get());
-  SubgraphContext subgraph_context(&graph_item, &execution_context);
-  ASSERT_EQ(subgraph_context.Init(), SUCCESS);
-  subgraph_context.all_inputs_.resize(2);
-  subgraph_context.all_outputs_.resize(1);
-  auto node_state = subgraph_context.GetNodeState(node_item.get());
-  auto task_context = node_state->GetTaskContext();
-  ASSERT_TRUE(task_context != nullptr);
-  // profiling off record profiling
-  ProfilingProperties::Instance().SetOpDetailProfiling(true);
-  uint32_t record_profiling_num = 0U;
-  const mmTimespec ts = mmGetTickCount();
-  int64_t start_time = 0;
-  int64_t end_time = (ts.tv_sec * 1000 * 1000 * 1000) + ts.tv_nsec;
-  auto func = [&](uint32_t a, uint32_t b, void *c, uint32_t d)->int32_t {
-    record_profiling_num++;
-    return 0;
-  };
-  ProfilingTestUtil::Instance().SetProfFunc(func);
-  ProfilingManager::Instance().Record(0, kInferShape, start_time, end_time);
-  ProfilingManager::Instance().Record(0, kTiling, start_time, end_time);
-  ProfilingManager::Instance().Record(0, kPrepareTask, start_time, end_time);
-  ProfilingManager::Instance().Record(0, kLaunchTask, start_time, end_time);
-  EXPECT_EQ(record_profiling_num, 4);
-  record_profiling_num = 0;
-  ProfilingProperties::Instance().SetOpDetailProfiling(false);
-}
-
 TEST_F(UtestGeHybrid, TestTaskContext) {
   auto graph = make_shared<ComputeGraph>("graph");
   OpDescPtr op_desc = CreateOpDesc("Add", "Add");

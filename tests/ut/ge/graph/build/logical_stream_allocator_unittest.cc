@@ -25,6 +25,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "common/share_graph.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 using namespace std;
 
@@ -629,6 +630,35 @@ TEST_F(UtestLogicalStreamAllocator, test_vector_engine_assign_stream) {
   EXPECT_EQ(GetStream(subgraph2), 1);
   EXPECT_EQ(GetStream(subgraph3), 0);
   EXPECT_EQ(GetStream(subgraph4), 0);
+}
+
+TEST_F(UtestLogicalStreamAllocator, test_while_body_netoutput_on_stream_0) {
+  SubGraphInfoPtr data = CreateDataSubgraph();
+  SubGraphInfoPtr subgraph1 = CreateSubgraphWithName("graph1", "VectorEngine", "");
+  SubGraphInfoPtr subgraph2 = CreateSubgraphWithName("graph2", "VectorEngine", "");
+  SubGraphInfoPtr subgraph3 = CreateSubgraphWithName("graph3", "aicore", "");
+  SubGraphInfoPtr subgraph4 = CreateSubgraphWithName("graph4", "aicore", "");
+  auto while_graph = gert::ShareGraph::WhileGraphInPartitionCall(true);
+  auto body_graph = while_graph->GetSubgraph("body_instance");
+  SubGraphInfoPtr subgraph5 = BuildSubGraph(body_graph, "VectorEngine", "");
+  body_graph->SetExtAttr("part_src_graph", body_graph);
+  AddPlaceHolderAndEnd(subgraph5, 1, 1);
+  LinkSubGraph(data, "end", subgraph1, "placeholder");
+  LinkSubGraph(subgraph1, "end", subgraph2, "placeholder");
+  LinkSubGraph(subgraph2, "end", subgraph3, "placeholder");
+  LinkSubGraph(subgraph3, "end", subgraph4, "placeholder");
+  LinkSubGraph(subgraph4, "end", subgraph5, "placeholder");
+
+  std::map<std::string, int> max_parallel_num;
+  max_parallel_num["aicore"] = 1;
+  max_parallel_num["VectorEngine"] = 1;
+
+  Status status = AssignLogicalStreams({subgraph1, subgraph2, subgraph3, subgraph4, subgraph5}, max_parallel_num);
+  EXPECT_EQ(status, ge::SUCCESS);
+  auto body_netoutput = body_graph->FindFirstNodeMatchType("NetOutput");
+  ASSERT_NE(body_netoutput, nullptr);
+  EXPECT_EQ(body_netoutput->GetOpDesc()->GetStreamId(), 0);
+  body_graph->DelExtAttr("part_src_graph");
 }
 
 //  if the subgraphs are with different engine and different control uint, then unreues stream

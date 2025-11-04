@@ -126,11 +126,6 @@ using OpBankLoadFun = std::function<bool(std::shared_ptr<void> &, size_t &, cons
 using OpBankKeyConvertFunV2 = std::function<bool(const gert::TilingContext *, std::shared_ptr<void> &, size_t &)>;
 using OpBankParseFunV2 = std::function<bool(const std::shared_ptr<void> &, size_t, ge::AscendString &)>;
 using OpBankLoadFunV2 = std::function<bool(std::shared_ptr<void> &, size_t &, const ge::AscendString &)>;
-
-using OpBankKeyConvertFunV2Ptr = bool (*)(const gert::TilingContext *, std::shared_ptr<void> &, size_t &);
-using OpBankParseFunV2Ptr = bool (*)(const std::shared_ptr<void> &, size_t, ge::AscendString &);
-using OpBankLoadFunV2Ptr = bool (*)(std::shared_ptr<void> &, size_t &, const ge::AscendString &);
-
 // v1兼容老版本om
 class FMK_FUNC_HOST_VISIBILITY OpBankKeyFuncInfo {
 public:
@@ -164,18 +159,18 @@ public:
   void SetOpConvertFuncV2(const OpBankKeyConvertFunV2 &convert_funcV2);
   void SetOpParseFuncV2(const OpBankParseFunV2 &parse_funcV2);
   void SetOpLoadFuncV2(const OpBankLoadFunV2 &load_funcV2);
-  const OpBankKeyConvertFunV2 GetBankKeyConvertFuncV2() const;
-  const OpBankParseFunV2 GetBankKeyParseFuncV2() const;
-  const OpBankLoadFunV2 GetBankKeyLoadFuncV2() const;
+  const OpBankKeyConvertFunV2& GetBankKeyConvertFuncV2() const;
+  const OpBankParseFunV2& GetBankKeyParseFuncV2() const;
+  const OpBankLoadFunV2& GetBankKeyLoadFuncV2() const;
   const ge::AscendString& GetOpTypeV2() const {
     return optypeV2_;
   }
 
 private:
   ge::AscendString optypeV2_;
-  OpBankKeyConvertFunV2Ptr convert_funcV2_;
-  OpBankParseFunV2Ptr parse_funcV2_;
-  OpBankLoadFunV2Ptr load_funcV2_;
+  OpBankKeyConvertFunV2 convert_funcV2_;
+  OpBankParseFunV2 parse_funcV2_;
+  OpBankLoadFunV2 load_funcV2_;
 };
 
 // v1兼容老版本om

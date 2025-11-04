@@ -483,7 +483,6 @@ TEST_F(TestOptimizer, SplitMultiOutputsData) {
   output3.ir_attr.SetIndex(2);
   EXPECT_EQ(optimizer.GraphPass(graph), 0);
 
-
   auto load0_node = graph.FindNode("a");
   auto load1_node = graph.FindNode("d");
   ASSERT_NE(load0_node, nullptr);
@@ -1776,8 +1775,8 @@ TEST_F(TestOptimizer, OptimizeWithFusedTailPack) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-//  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
-//  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1UL);
+  //  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
+  //  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
@@ -2124,7 +2123,7 @@ TEST_F(TestOptimizer, TailAxisSliceDoNotMerge) {
   data0.ir_attr.SetIndex(0);
 
   ge::ascir_op::Load load("load");
-  load.x= data0.y;
+  load.x = data0.y;
   load.attr.api.compute_type = ComputeType::kComputeLoad;
   load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   load.y.dtype = ge::DT_FLOAT16;
@@ -4888,6 +4887,421 @@ TEST_F(TestOptimizer, NodeCacheMarkerConcat) {
   const auto &impl6_brc0 = impl_graphs[2].FindNode("brc0");
   EXPECT_NE(impl6_brc0, nullptr);
   EXPECT_EQ(impl6_brc0->attr.sched.exec_condition, ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+}
+
+TEST_F(TestOptimizer, NodeCacheMarkerBroadcast) {
+  ge::AscGraph graph("NodeCacheMarkerBroadcast");
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.y.dtype = ge::DT_INT8;
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.y.dtype = ge::DT_INT8;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load0.y.repeats = {One, One, One, s3};
+  *load0.y.strides = {Zero, Zero, Zero, One};
+
+  Cast cast0("cast0");
+  cast0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast0.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast0.x = load0.y;
+  cast0.y.dtype = ge::DT_FLOAT;
+  *cast0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast0.y.repeats = {One, One, One, s3};
+  *cast0.y.strides = {Zero, Zero, Zero, One};
+
+  Relu relu0("relu0");
+  relu0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  relu0.attr.api.compute_type = ComputeType::kComputeElewise;
+  relu0.x = cast0.y;
+  relu0.y.dtype = ge::DT_FLOAT;
+  *relu0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *relu0.y.repeats = {One, One, One, s3};
+  *relu0.y.strides = {Zero, Zero, Zero, One};
+
+  Abs abs0("abs0");
+  abs0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs0.x = relu0.y;
+  abs0.y.dtype = ge::DT_FLOAT;
+  *abs0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs0.y.repeats = {One, One, One, s3};
+  *abs0.y.strides = {Zero, Zero, Zero, One};
+
+  Sqrt sqrt0("sqrt0");
+  sqrt0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sqrt0.attr.api.compute_type = ComputeType::kComputeElewise;
+  sqrt0.x = abs0.y;
+  sqrt0.y.dtype = ge::DT_FLOAT;
+  *sqrt0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sqrt0.y.repeats = {One, One, One, s3};
+  *sqrt0.y.strides = {Zero, Zero, Zero, One};
+
+  Exp exp0("exp0");
+  exp0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  exp0.attr.api.compute_type = ComputeType::kComputeElewise;
+  exp0.x = sqrt0.y;
+  exp0.y.dtype = ge::DT_FLOAT;
+  *exp0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp0.y.repeats = {One, One, One, s3};
+  *exp0.y.strides = {Zero, Zero, Zero, One};
+
+  ge::ascir_op::Broadcast brc00("brc00");
+  brc00.x = exp0.y;
+  brc00.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc00.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc00.y.dtype = ge::DT_INT8;
+  *brc00.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc00.y.repeats = {One, One, s2, s3};
+  *brc00.y.strides = {Zero, Zero, s3, One};
+
+  ge::ascir_op::Broadcast brc01("brc01");
+  brc01.x = brc00.y;
+  brc01.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc01.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc01.y.dtype = ge::DT_INT8;
+  *brc01.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc01.y.repeats = {One, s1, s2, s3};
+  *brc01.y.strides = {Zero, s2 * s3, s3, One};
+
+  ge::ascir_op::Broadcast brc02("brc02");
+  brc02.x = brc01.y;
+  brc02.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc02.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc02.y.dtype = ge::DT_INT8;
+  *brc02.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc02.y.repeats = {s0, s1, s2, s3};
+  *brc02.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  // ------
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  data1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data1.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_INT8;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load1.y.repeats = {One, One, s2, One};
+  *load1.y.strides = {Zero, Zero, One, Zero};
+
+  Cast cast1("cast1");
+  cast1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast1.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast1.x = load1.y;
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast1.y.repeats = {One, One, s2, One};
+  *cast1.y.strides = {Zero, Zero, One, Zero};
+
+  Sigmoid sigmoid1("sigmoid1");
+  sigmoid1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sigmoid1.attr.api.compute_type = ComputeType::kComputeElewise;
+  sigmoid1.x = cast1.y;
+  sigmoid1.y.dtype = ge::DT_FLOAT;
+  *sigmoid1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sigmoid1.y.repeats = {One, One, s2, One};
+  *sigmoid1.y.strides = {Zero, Zero, One, Zero};
+
+  Sign sign1("sign1");
+  sign1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sign1.attr.api.compute_type = ComputeType::kComputeElewise;
+  sign1.x = sigmoid1.y;
+  sign1.y.dtype = ge::DT_FLOAT;
+  *sign1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sign1.y.repeats = {One, One, s2, One};
+  *sign1.y.strides = {Zero, Zero, One, Zero};
+
+  Mul mul1("mul1");
+  mul1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  mul1.attr.api.compute_type = ComputeType::kComputeElewise;
+  mul1.x1 = sign1.y;
+  mul1.x2 = sign1.y;
+  mul1.y.dtype = ge::DT_FLOAT;
+  *mul1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *mul1.y.repeats = {One, One, s2, One};
+  *mul1.y.strides = {Zero, Zero, One, Zero};
+
+  Exp exp1("exp1");
+  exp1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  exp1.attr.api.compute_type = ComputeType::kComputeElewise;
+  exp1.x = mul1.y;
+  exp1.y.dtype = ge::DT_FLOAT;
+  *exp1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp1.y.repeats = {One, One, s2, One};
+  *exp1.y.strides = {Zero, Zero, One, Zero};
+
+  ge::ascir_op::Broadcast brc10("brc10");
+  brc10.x = exp1.y;
+  brc10.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc10.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc10.y.dtype = ge::DT_INT8;
+  *brc10.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc10.y.repeats = {One, One, s2, s3};
+  *brc10.y.strides = {Zero, Zero, s3, One};
+
+  ge::ascir_op::Broadcast brc11("brc11");
+  brc11.x = brc10.y;
+  brc11.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc11.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc11.y.dtype = ge::DT_INT8;
+  *brc11.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc11.y.repeats = {One, s1, s2, s3};
+  *brc11.y.strides = {Zero, s2 * s3, s3, One};
+
+  ge::ascir_op::Broadcast brc12("brc12");
+  brc12.x = brc11.y;
+  brc12.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc12.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc12.y.dtype = ge::DT_INT8;
+  *brc12.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc12.y.repeats = {s0, s1, s2, s3};
+  *brc12.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add add0("add0");
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.x1 = brc12.y;
+  add0.x2 = brc02.y;
+  add0.y.dtype = ge::DT_FLOAT;
+  *add0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add0.y.repeats = {s0, s1, s2, s3};
+  *add0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  // ------
+  ge::ascir_op::Data data2("data2", graph);
+  data2.ir_attr.SetIndex(2);
+  data2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data2.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.y.dtype = ge::DT_INT8;
+  *load2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load2.y.repeats = {One, s1, s2, One};
+  *load2.y.strides = {Zero, s2, One, Zero};
+
+  Cast cast2("cast2");
+  cast2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast2.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast2.x = load2.y;
+  cast2.y.dtype = ge::DT_FLOAT;
+  *cast2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast2.y.repeats = {One, s1, s2, One};
+  *cast2.y.strides = {Zero, s2, One, Zero};
+
+  Abs abs2("abs2");
+  abs2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs2.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs2.x = cast2.y;
+  abs2.y.dtype = ge::DT_FLOAT;
+  *abs2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs2.y.repeats = {One, s1, s2, One};
+  *abs2.y.strides = {Zero, s2, One, Zero};
+
+  Sign sign2("sign2");
+  sign2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sign2.attr.api.compute_type = ComputeType::kComputeElewise;
+  sign2.x = abs2.y;
+  sign2.y.dtype = ge::DT_FLOAT;
+  *sign2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sign2.y.repeats = {One, s1, s2, One};
+  *sign2.y.strides = {Zero, s2, One, Zero};
+
+  Exp exp2("exp2");
+  exp2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  exp2.attr.api.compute_type = ComputeType::kComputeElewise;
+  exp2.x = sign2.y;
+  exp2.y.dtype = ge::DT_FLOAT;
+  *exp2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp2.y.repeats = {One, s1, s2, One};
+  *exp2.y.strides = {Zero, s2, One, Zero};
+
+  ge::ascir_op::Broadcast brc20("brc20");
+  brc20.x = exp2.y;
+  brc20.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc20.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc20.y.dtype = ge::DT_INT8;
+  *brc20.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc20.y.repeats = {One, s1, s2, s3};
+  *brc20.y.strides = {Zero, s2 * s3, s3, One};
+
+  ge::ascir_op::Broadcast brc21("brc21");
+  brc21.x = brc20.y;
+  brc21.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc21.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc21.y.dtype = ge::DT_INT8;
+  *brc21.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc21.y.repeats = {s0, s1, s2, s3};
+  *brc21.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add add1("add1");
+  add1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add1.attr.api.compute_type = ComputeType::kComputeElewise;
+  add1.x1 = brc21.y;
+  add1.x2 = add0.y;
+  add1.y.dtype = ge::DT_FLOAT;
+  *add1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add1.y.repeats = {s0, s1, s2, s3};
+  *add1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  // ------
+  ge::ascir_op::Data data3("data3", graph);
+  data3.ir_attr.SetIndex(3);
+  data3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  data3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data3.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = data3.y;
+  load3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load3.attr.api.compute_type = ComputeType::kComputeLoad;
+  load3.y.dtype = ge::DT_INT8;
+  *load3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load3.y.repeats = {s0, One, One, s3};
+  *load3.y.strides = {s3, Zero, Zero, One};
+
+  Cast cast3("cast3");
+  cast3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast3.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast3.x = load3.y;
+  cast3.y.dtype = ge::DT_FLOAT;
+  *cast3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast3.y.repeats = {s0, One, One, s3};
+  *cast3.y.strides = {s3, Zero, Zero, One};
+
+  Abs abs3("abs3");
+  abs3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs3.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs3.x = cast3.y;
+  abs3.y.dtype = ge::DT_FLOAT;
+  *abs3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs3.y.repeats = {s0, One, One, s3};
+  *abs3.y.strides = {s3, Zero, Zero, One};
+
+  Sign sign3("sign3");
+  sign3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sign3.attr.api.compute_type = ComputeType::kComputeElewise;
+  sign3.x = abs3.y;
+  sign3.y.dtype = ge::DT_FLOAT;
+  *sign3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sign3.y.repeats = {s0, One, One, s3};
+  *sign3.y.strides = {s3, Zero, Zero, One};
+
+  Exp exp3("exp3");
+  exp3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  exp3.attr.api.compute_type = ComputeType::kComputeElewise;
+  exp3.x = sign3.y;
+  exp3.y.dtype = ge::DT_FLOAT;
+  *exp3.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *exp3.y.repeats = {s0, One, One, s3};
+  *exp3.y.strides = {s3, Zero, Zero, One};
+
+  ge::ascir_op::Broadcast brc30("brc30");
+  brc30.x = exp3.y;
+  brc30.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc30.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc30.y.dtype = ge::DT_INT8;
+  *brc30.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc30.y.repeats = {s0, One, s2, s3};
+  *brc30.y.strides = {s2 * s3, Zero, s3, One};
+
+  ge::ascir_op::Broadcast brc31("brc31");
+  brc31.x = brc30.y;
+  brc31.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc31.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc31.y.dtype = ge::DT_INT8;
+  *brc31.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc31.y.repeats = {s0, s1, s2, s3};
+  *brc31.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add add2("add2");
+  add2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add2.attr.api.compute_type = ComputeType::kComputeElewise;
+  add2.x1 = brc31.y;
+  add2.x2 = add1.y;
+  add2.y.dtype = ge::DT_FLOAT;
+  *add2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add2.y.repeats = {s0, s1, s2, s3};
+  *add2.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  // -----
+  Cast cast4("cast4");
+  cast4.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast4.attr.api.compute_type = ComputeType::kComputeElewise;
+  cast4.x = add2.y;
+  cast4.y.dtype = ge::DT_FLOAT16;
+  *cast4.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast4.y.repeats = {s0, s1, s2, s3};
+  *cast4.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = cast4.y;
+  store0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store0.y.repeats = {s0, s1, s2, s3};
+  *store0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Output y0("y0");
+  y0.ir_attr.SetIndex(0);
+  y0.x = store0.y;
+  y0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y0.y.dtype = ge::DT_FLOAT16;
+  *y0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_TRUE(!fused_scheduled_result.node_idx_to_scheduled_results.empty());
+  auto &schedule_results = fused_scheduled_result.node_idx_to_scheduled_results[0];
+
+  for (auto const &result : schedule_results) {
+    for (auto const &group : result.schedule_groups) {
+      for (auto const &impl_graph : group.impl_graphs) {
+        for (auto const &node : impl_graph.GetAllNodes()) {
+          if (node != nullptr && IsOps<Broadcast>(node)) {
+            bool condition =
+                node->attr.sched.exec_condition == ge::ExecuteCondition::kNoCache ||
+                node->attr.sched.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+            if (!condition) {
+              printf("Graph: %s, Broadcast %s", impl_graph.GetName().c_str(), node->GetNamePtr());
+            }
+            EXPECT_EQ(condition, true);
+          }
+        }
+      }
+    }
+  }
 }
 
 void Construct_Enable_Cache_Max_Struct(ge::AscGraph &graph) {

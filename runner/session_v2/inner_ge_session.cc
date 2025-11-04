@@ -37,7 +37,8 @@
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
-
+#include "common/model/ge_root_model.h"
+#include "common/model/ge_model.h"
 #include <init/gelib.h>
 
 namespace ge {
@@ -252,18 +253,7 @@ Status InnerGeSession::Finalize() {
   return ret;
 }
 
-Status InnerGeSession::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
-  static std::mutex mu;
-  std::lock_guard<std::mutex> lk(mu);
-  const auto is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
-  if (is_heterogeneous && (ExecutionRuntime::GetInstance() == nullptr)) {
-    GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
-  }
-  return SUCCESS;
-}
-
 Status InnerGeSession::InnerInitialize() {
-  GE_CHK_STATUS_RET(InitializeExecutionRuntime(options_), "Failed to init execution runtime");
   Status ret = model_executor_.Initialize(options_, session_id_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GraphExecutor] failed, InnerGeSession:%lu.", session_id_);
@@ -359,16 +349,16 @@ Status InnerGeSession::LoadGraph(const uint32_t graph_id,
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
 
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be loaded again, graph_id:%u, check invalid",
                          graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
   if (!graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph must be compiled before loaded, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompileFlag] Graph must be compiled before loaded, graph_id = %u", graph_id);
-    return GE_GRAPH_NOT_BUILT;
+    GELOGI("Graph is not compiled, start to compile graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
+    GE_ASSERT_SUCCESS(CompileGraph(graph_id, {}));
+    GELOGI("Graph compiled successfully, continue to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
   }
 
   if (graph_node->GetLoadFlag()) {
@@ -385,7 +375,7 @@ Status InnerGeSession::LoadGraph(const uint32_t graph_id,
     }
   }
 
-  FlowModelPtr ge_root_model = graph_node->GetFlowModel();
+  auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(graph_options);
   const auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
@@ -428,17 +418,41 @@ Status InnerGeSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
   return SUCCESS;
 }
 
-Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
+Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<ge::GeTensor> &inputs,
+  std::vector<ge::GeTensor> &outputs) {
   GELOGI("[InnerGeSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = graph_manager_.GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (!graph_node->GetLoadFlag()) {
+    GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
+    GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
+    GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
+  }
+
   if (mutex_.try_lock()) {
     std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
     UpdateThreadContext(graph_id);
-    std::vector<GeTensor> geInputs;
-    for (auto &item : inputs) {
-      geInputs.push_back(TensorAdapter::AsGeTensor(item));
-    }
-    std::vector<GeTensor> geOutputs;
-    Status ret = graph_manager_.RunGraph(graph_id, geInputs, geOutputs, session_id_);
+    graph_node->SetCompiledFlag(false);
+    Status ret = graph_manager_.RunGraph(graph_id, inputs, outputs);
     domi::GetContext().out_nodes_map.clear();
     domi::GetContext().user_out_nodes.clear();
     if (ret != SUCCESS) {
@@ -447,11 +461,6 @@ Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &in
                         "GraphManager RunGraph failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
       return ret;
     }
-    outputs.clear();
-    for (auto &item : geOutputs) {
-      outputs.push_back(TensorAdapter::AsTensor(item));
-    }
-
     GELOGI("[InnerGeSession:%lu] run graph success, graph_id=%u.", session_id_, graph_id);
     return SUCCESS;
   } else {
@@ -639,10 +648,48 @@ void InnerGeSession::SetTrainFlagOption() {
 
 Status InnerGeSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
   UpdateThreadContext(graph_id);
-  const auto ret = graph_manager_.CompileGraph(graph_id, session_id_);
-  GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerGeSession:%lu, graph_id:%u.", session_id_, graph_id);
-  GELOGI("[InnerGeSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
+  const auto ret = graph_manager_.CompileGraph(graph_id, session_id_, inputs);
+  GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerGeSession:%lu, graph_id:%u, inputs size:%zu.",
+                    session_id_, graph_id, inputs.size());
+  GELOGI("[InnerGeSession:%lu]Compile graph success, session_id:%lu, graph_id:%u, inputs size:%zu.",
+         session_id_, graph_id, inputs.size());
   return SUCCESS;
+}
+
+Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer) {
+  GELOGI("Start to get the compiled model. graph_id: %u.", graph_id);
+  UpdateThreadContext(graph_id);
+  GraphNodePtr graph_node = nullptr;
+  Status ret = graph_manager_.GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+  if (!graph_node->GetCompiledFlag()) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph is not compiled, session_id:%lu, graph_id:%u", session_id_, graph_id);
+    GELOGE(PARAM_INVALID, "[Check][CompileFlag] Graph is not compiled session_id:%lu, graph_id:%u",
+      session_id_, graph_id);
+    return PARAM_INVALID;
+  }
+  std::string options;
+  (void)GetContext().GetOption("ge.exec.variable_acc", options);
+  if (options == "1") {
+    REPORT_INNER_ERR_MSG("E19999", "This interface is incompatible with the configuration where"
+        " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
+    GELOGE(GE_GRAPH_UNSUPPORTED, "This interface is incompatible with the configuration where"
+        " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
+    return GE_GRAPH_UNSUPPORTED;
+  }
+  const auto ge_root_model = graph_node->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
+  const std::map<std::string, GeModelPtr> &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
+  GE_ASSERT_TRUE(!name_to_ge_model.empty());
+  const GeModelPtr &ge_model = name_to_ge_model.begin()->second;
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);
+  return model_helper.SaveToOmModel(ge_model, "temp", model_buffer);
 }
 
 Status InnerGeSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {

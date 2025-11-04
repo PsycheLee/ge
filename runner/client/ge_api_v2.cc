@@ -11,6 +11,7 @@
 #include <atomic>
 #include <iostream>
 #include <malloc.h>
+#include "ge_is_initialize.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/plugin/datatype_util.h"
 #include "common/plugin/plugin_manager.h"
@@ -35,7 +36,6 @@
 #include "graph/opsproto_manager.h"
 #include "register/opp_so_manager.h"
 #include "register/op_lib_register_impl.h"
-#include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
 #include "init/gelib.h"
 #include "ir_build/option_utils.h"
@@ -51,6 +51,7 @@
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
 #include "base/err_msg.h"
+#include "common/memory/tensor_trans_utils.h"
 
 namespace {
 constexpr int32_t kMaxStrLen = 128;
@@ -68,8 +69,6 @@ constexpr size_t kGesizedouble = sizeof(double);
 constexpr size_t kGesizeuint64 = sizeof(uint64_t);
 constexpr size_t kGesizeuint16 = sizeof(uint16_t);
 constexpr size_t kGesizeuint32 = sizeof(uint32_t);
-constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
-constexpr char const *kSliceScheduleOption = "--experimental_enable_jit_executor_v2";
 
 std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
     {ge::DT_FLOAT, kGesizefloat},        {ge::DT_FLOAT16, kGesizehalffloat},  {ge::DT_INT8, kGesizeint8},
@@ -105,14 +104,16 @@ void ShutDownProfiling() {
 
 // dfx for RunGraphAsync, log error on error return
 void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<ge::Tensor> &outputs,
-                           ge::RunAsyncCallback callback) {
+                           ge::RunAsyncCallbackV2 callback) {
   if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
     GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret,
                          session_id, graph_id);
   }
   if (callback != nullptr) {
-    callback(ret, outputs);
+    std::vector<gert::Tensor> gert_tensors;
+    (void) ge::TensorTransUtils::Tensors2GertTensors(outputs, gert_tensors);
+    callback(ret, gert_tensors);
   }
   GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
 }
@@ -140,6 +141,9 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
   // call Initialize
   if (GEAPICheckSupportedSessionOptions(options) != SUCCESS) {
     GELOGW("[Check][Param] Check supported options failed.");
+  }
+  if (CheckAllowParallelCompile(options) != SUCCESS) {
+    return;
   }
   uint64_t tmp_session_id = 0UL;
   const Status ret = g_ge_session_manager->CreateSession(options, tmp_session_id);
@@ -189,6 +193,7 @@ static Status CheckOptionsValid(const std::map<std::string, std::string> &option
   GE_ASSERT_SUCCESS(CheckOptionValidThreshold(options, OPTION_HOST_SCHEDULING_MAX_THRESHOLD));
   GE_ASSERT_SUCCESS(CheckOptionValidValues(options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
   GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(options));
+  GE_ASSERT_SUCCESS(CheckAllowParallelCompile(options));
   return SUCCESS;
 }
 
@@ -285,15 +290,15 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   }
 
   // 8. init session manager
-  GELOGI("sessionManager initial.");
-  GE_TIMESTAMP_START(SessionManagerInitialize);
+  GELOGI("GeSessionManager initial.");
+  GE_TIMESTAMP_START(GeSessionManagerInitialize);
   g_ge_session_manager = MakeShared<ge::GeSessionManager>();
   if (g_ge_session_manager == nullptr) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][Create]GeSessionManager failed");
     return FAILED;
   }
-  ret = g_ge_session_manager->Initialize(options);
-  GE_TIMESTAMP_EVENT_END(SessionManagerInitialize, "InnerInitialize::SessionManagerInitialize");
+  ret = g_ge_session_manager->Initialize();
+  GE_TIMESTAMP_EVENT_END(GeSessionManagerInitialize, "InnerInitialize::GeSessionManagerInitialize");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GeSessionManager] GE session manager initial failed.");
     REPORT_INNER_ERR_MSG("E19999", "GeSessionManager initialize failed.");
@@ -346,6 +351,10 @@ Status GEInitializeV2(const std::map<AscendString, AscendString> &options) {
     REPORT_INNER_ERR_MSG("E19999", "GEInitialize failed.");
   }
   return ret;
+}
+
+bool GEIsInitialize() {
+  return g_ge_initialized;
 }
 
 // GE finalize, releasing all resources
@@ -647,16 +656,19 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
 
   GELOGI("GeSession RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu", session_id_,
          graph_id, inputs.size(), outputs.size());
-
+  std::vector<ge::GeTensor> ge_tensor_inputs;
+  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GertTensors2GeTensors(inputs, ge_tensor_inputs));
+  std::vector<ge::GeTensor> ge_tensor_outputs;
   // call RunGraph
-  Status ret = GRAPH_SUCCESS;  // todo inner_session->RunGraph(graph_id, inputs, outputs);
+  Status ret = inner_session->RunGraph(graph_id, ge_tensor_inputs, ge_tensor_outputs);
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, status, "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          session_id_, graph_id);
-
+  outputs.clear();
+  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GeTensors2GertTensors(ge_tensor_outputs, outputs));
   // print output
   if (outputs.size() > 0) {
     PrintOutputResult(outputs);
@@ -691,7 +703,7 @@ Status GeSession::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const
     ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
-                         "Execute graph with stream async failed, error code:%u,"
+                         "Run graph with stream async failed, error code:%u,"
                          " session_id:%lu, graph_id:%u, stream:%p, isEnableSliceSchedule:%d.",
                          ret, session_id_, graph_id, stream, is_enable_slice_schedule);
   return SUCCESS;
@@ -711,7 +723,20 @@ Status GeSession::RegisterCallBackFunc(const char *key, const RunCallback &callb
 
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
-  return SUCCESS;
+
+  auto callback_func = [callback] (uint32_t graph_id, const std::map<AscendString, ge::Tensor>& params_list) {
+    std::map<AscendString, gert::Tensor> gert_para_map;
+    for (const auto &item : params_list) {
+      gert::Tensor gert_tensor;
+      if (ge::TensorTransUtils::Tensor2GertTensor(item.second, gert_tensor) != SUCCESS) {
+        GELOGE(FAILED, "convert ge::Tensor to gert::Tensor failed");
+        return FAILED;
+      }
+      gert_para_map[item.first] = std::move(gert_tensor);
+    }
+    return callback(graph_id, gert_para_map);
+  };
+  return inner_session->RegisterCallBackFunc(str_key, callback_func);
 }
 
 Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
@@ -743,7 +768,8 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
 }
 
 // Run Graph Asynchronously
-Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallback callback) {
+Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+                                RunAsyncCallbackV2 callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][GeSession]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
@@ -770,9 +796,15 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
     RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
   };
 
+  std::vector<ge::Tensor> ge_tensors;
+  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GertTensors2Tensors(inputs, ge_tensors));
   Status ret = FAILED;
   auto isEnableSliceSchedule = EnableSliceSchedule();
-  (void)isEnableSliceSchedule;
+  if (isEnableSliceSchedule) {
+    ret = user_graphs_manager->RunGraphAsync(graph_id, ge_tensors, callback_wrapper);
+  } else {
+    ret = inner_session->RunGraphAsync(graph_id, ge_tensors, callback_wrapper);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, session_id_, graph_id);
   GELOGD("RunGraphAsync finished in GeSession, graph_id: %u, isEnableSliceSchedule:%u", graph_id,
@@ -814,7 +846,8 @@ Status GeSession::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> 
   const auto inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][GeSession]Failed, session_id:%lu.", session_id_);
 
-  GELOGT(TRACE_INIT, "Start to compile graph, graph_id: %u", graph_id);
+  GELOGT(TRACE_INIT, "Start to compile graph, session_id:%lu, graph_id:%u, inputs size:%zu",
+         session_id_, graph_id, inputs.size());
 
   Status ret = FAILED;
   auto is_enable_slice_schedule = EnableSliceSchedule();
@@ -829,7 +862,8 @@ Status GeSession::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> 
       ret,
       "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
       ret, session_id_, graph_id, is_enable_slice_schedule);
-  GELOGT(TRACE_STOP, "Compile graph success, graph_id: %u.", graph_id);
+  GELOGT(TRACE_STOP, "Compile graph success, session_id:%lu, graph_id:%u, inputs size:%zu",
+         session_id_, graph_id, inputs.size());
   return SUCCESS;
 }
 
@@ -981,6 +1015,17 @@ Status GetSessionMemInfo(const uint64_t session_id, uint64_t &var_size,
   var_size = static_cast<uint64_t>(var_manager->GetVarMemSize(RT_MEMORY_HBM));
   GELOGD("GeSession memory info:var_size:%lu", var_size);
   return SUCCESS;
+}
+
+Status GeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer) {
+  if (!g_ge_initialized) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "Construct session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERR_MSG("E19999", "Construct session failed because lack GEInitialize call before.");
+    return FAILED;
+  }
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
+  return inner_session->GetCompiledModel(graph_id, model_buffer);
 }
 }  // namespace ge
 

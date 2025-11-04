@@ -50,7 +50,8 @@ enum class NotFuseReason : uint32_t {
   kReduceCanOnlyBackwardFuse3Elementwise,
   kElementwiseHasMoreThanOneInput,
   kElementwiseOnlyOneInDataAnchorButOtherInputIsScalar,
-  kSplitCanNotFuseSplitHorizontal
+  kSplitCanNotFuseSplitHorizontal,
+  kSplitCanNotFuseReduction
 };
 
 inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
@@ -129,6 +130,8 @@ inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
       return "NF1036";
     case NotFuseReason::kSplitCanNotFuseSplitHorizontal:
       return "NF1037";
+    case NotFuseReason::kSplitCanNotFuseReduction:
+      return "NF1038";      
   }
   return "NF9999";  // unknown
 }

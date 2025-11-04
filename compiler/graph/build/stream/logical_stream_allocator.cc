@@ -12,6 +12,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "init/gelib.h"
 #include "base/err_msg.h"
@@ -19,6 +20,8 @@
 namespace {
 constexpr const char_t *kHcomParallelGroupName = "-1";
 constexpr const char_t kNewStreamId[] = "NewStreamId";
+constexpr int64_t kMainStreamId = 0;
+constexpr uint32_t kWhileBodyIndex = 1;
 
 // 逻辑流分配pass内打印info日志使用，可默认将pass name打印出来
 #define GE_STREAM_PASS_LOGI(fmt, ...) \
@@ -27,6 +30,24 @@ constexpr const char_t kNewStreamId[] = "NewStreamId";
 bool HasUserStreamLabel(const ge::NodePtr &node) {
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   return ge::AttrUtils::HasAttr(node->GetOpDesc(), ge::public_attr::USER_STREAM_LABEL);
+}
+
+const std::set<std::string> kWhileOpTypes{"While"};
+bool IsWhileBodyNetOutput(const ge::NodePtr &node) {
+  if (node->GetType() == "NetOutput") {
+    const auto owner_graph = node->GetOwnerComputeGraph();
+    GE_ASSERT_NOTNULL(owner_graph);
+    const auto parent_node = owner_graph->GetParentNode();
+    if ((parent_node != nullptr) && (kWhileOpTypes.count(parent_node->GetType()) > 0)) {
+      // index of body_subgraph is 1
+      auto body_graph = ge::NodeUtils::GetSubgraph(*parent_node, kWhileBodyIndex);
+      ge::ComputeGraphPtr origin_owner_graph = owner_graph->TryGetExtAttr("part_src_graph", ge::ComputeGraphPtr());
+      if (origin_owner_graph == body_graph) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 }  // namespace
 namespace ge {
@@ -365,8 +386,14 @@ Status NodeStreamUpdatePass::Run(ComputeGraphPtr graph, const std::vector<Subgra
                node->GetType().c_str(), subgraph->name.c_str(), context.default_stream, engine_name.c_str());
       } else {
         node->GetOpDesc()->SetStreamId(stream_id);
-        GELOGD("[Assign][StreamId]id:%ld for Node %s of type %s in subgraph %s (engine: %s).", stream_id,
-               node->GetName().c_str(), node->GetType().c_str(), subgraph->name.c_str(), engine_name.c_str());
+        // 静态子图while body的NetOutput需要在stream id 0上，否则可能会引入动态shape多流构图的bug
+        if (IsWhileBodyNetOutput(node)) {
+          node->GetOpDesc()->SetStreamId(kMainStreamId);
+          GELOGI("node %s set stream id from %ld to %ld", node->GetNamePtr(), stream_id, kMainStreamId);
+        }
+        GELOGD("[Assign][StreamId]id:%ld for Node %s of type %s in subgraph %s (engine: %s).",
+               node->GetOpDesc()->GetStreamId(), node->GetName().c_str(), node->GetType().c_str(),
+               subgraph->name.c_str(), engine_name.c_str());
       }
     }
   }

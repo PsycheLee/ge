@@ -10,7 +10,7 @@
 #include "profiling_test_util.h"
 #include "mmpa/mmpa_api.h"
 #include "runtime/base.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 
 rtError_t rtSetMsprofReporterCallback(MsprofReporterCallback callback) {
   return 0;
@@ -51,8 +51,8 @@ int32_t MsprofSetDeviceIdByGeModelIdx(const uint32_t geModelIdx, const uint32_t 
   return 0;
 }
 
-int32_t MsprofReportData(uint32_t moduleId, uint32_t type, void *data, uint32_t len) {
-  return ge::ProfilingTestUtil::Instance().RunProfFunc(moduleId, type, data, len);
+int32_t MsprofSetConfig(uint32_t configType, const char *config, size_t configLength) {
+  return 0;
 }
 
 int32_t MsprofReportApi(uint32_t agingFlag, const MsprofApi *api) {
@@ -89,10 +89,6 @@ uint64_t MsprofGetHashId(const char *hashInfo, size_t length) {
   std::hash<std::string> hs;
   ++ge::ProfilingTestUtil::Instance().GetHashCount();
   return hs(name);
-}
-
-int32_t MsprofSetConfig(uint32_t configType, const char *config, size_t configLength) {
-  return 0;
 }
 
 int32_t MsprofStart(uint32_t dataType, const void *data, uint32_t dataLen) {

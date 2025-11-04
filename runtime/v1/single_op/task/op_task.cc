@@ -726,18 +726,14 @@ Status TbeOpTask::LaunchKernel(const std::vector<GeTensorDesc> &input_desc,
   GELOGD("[%s] Start to launch kernel", node_->GetName().c_str());
   GE_CHK_STATUS_RET(UpdateIoAddr(input_buffers, output_buffers), "[Update][IoAddr] failed.");
   GE_CHK_STATUS_RET_NOLOG(UpdateNodeByShape(input_desc, output_desc));
-  RECORD_PROFILING_START(kTiling);
   GE_CHK_STATUS_RET_NOLOG(UpdateRunInfo());
-  RECORD_PROFILING_END(profiling::kTiling, kTiling);
   GE_CHK_STATUS_RET(CheckAndExecuteAtomic(input_desc, input_buffers, output_desc, output_buffers, stream),
                     "[Execute][AtomicTask] failed.");
   GE_CHK_STATUS_RET(UpdateArgsItem(input_buffers, output_buffers),
                     "[Update][ArgsItem] failed of %s", node_->GetName().c_str());
 
   GELOGD("[%s] Start to invoke rtKernelLaunch", node_->GetName().c_str());
-  RECORD_PROFILING_START(kLaunchTask);
   GE_CHK_STATUS_RET(DoLaunchKernel(stream), "Failed to do launch kernel.");
-  RECORD_PROFILING_END(profiling::kTiling, kLaunchTask);
   return SUCCESS;
 }
 
@@ -1514,9 +1510,7 @@ Status AiCpuTask::LaunchKernel(const std::vector<GeTensorDesc> &input_desc,
     GE_CHK_STATUS_RET_NOLOG(UpdateIoAddr(input_buffers, output_buffers));
   }
 
-  RECORD_PROFILING_START(kLaunchTask);
   GE_CHK_STATUS_RET_NOLOG(LaunchKernel(stream));
-  RECORD_PROFILING_END(profiling::kLaunchTask, kLaunchTask);
   if (unknown_type_ == DEPEND_SHAPE_RANGE) {
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
     GE_CHK_STATUS_RET_NOLOG(UpdateOutputShape(output_desc));

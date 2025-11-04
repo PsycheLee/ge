@@ -16,7 +16,12 @@
 
 #include "common/profiling/profiling_properties.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
+
+struct MsprofOptions {
+  char jobId[2048];
+  char options[2048];
+};
 
 namespace ge {
 class ProfilingInit {
@@ -32,7 +37,7 @@ class ProfilingInit {
   ProfilingInit() = default;
   ~ProfilingInit() = default;
   Status InitProfOptions(const std::map<std::string, std::string> &options,
-                         MsprofGeOptions &prof_conf,
+                         MsprofOptions &prof_conf,
                          bool &is_execute_profiling);
   Status ParseOptions(const std::string &options);
 };

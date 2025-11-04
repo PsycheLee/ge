@@ -19,11 +19,16 @@ std::string LoadToNddmaTemplate::GenName(const std::string &general_case_name) {
 
 /**
  * 生成NDDMA模版，具体逻辑如下：
- * 1. 遍历图上所有节点，找到load节点时，判断是否为输出多引用，若不是则继续执行步骤2
- * 2. 判断load节点的尾轴是否做了transpose，若是则将load替换为nddma节点
+ * 1. 首先判断原图是否包含transpose节点，若包含则不能生成nddma模板
+ * 2. 遍历图上所有节点，找到load节点时，判断是否为输出多引用，若不是则继续执行步骤2
+ * 3. 判断load节点的尾轴是否做了transpose，若是则将load替换为nddma节点
  */
 ge::Status LoadToNddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                                    ge::AscGraph &new_case) {
+  if (ScheduleUtils::HasComputeType(origin_graph, ge::ComputeType::kComputeTranspose)) {
+    GELOGD("No load_to_nddma template generated because origin_graph contains Transpose nodes.");
+    return ge::FAILED;
+  }
   bool is_nddma_generated = false;
   for (const auto &node : new_case.GetAllNodes()) {
     GE_CHECK_NOTNULL(node);

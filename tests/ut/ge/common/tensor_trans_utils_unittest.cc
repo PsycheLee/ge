@@ -9,6 +9,9 @@
 
 #include <gtest/gtest.h>
 #include "common/memory/tensor_trans_utils.h"
+#include "../../../graph_metadef/depends/checker/tensor_check_utils.h"
+#include "ge/ge_api_error_codes.h"
+#include "graph_metadef/graph/utils/tensor_adapter.h"
 
 namespace ge {
 namespace {
@@ -84,5 +87,87 @@ TEST_F(UtestTensorTransUtils, TransDeviceRtTensorToHostTensor_empty_rttensor_wit
   EXPECT_EQ(srcs[0].GetFormat().GetStorageFormat(), dst_tensor_desc.GetFormat());
   EXPECT_EQ(srcs[0].GetFormat().GetOriginFormat(), dst_tensor_desc.GetOriginFormat());
   EXPECT_EQ(dsts[0].GetTensorDesc().GetSize(), 0);
+}
+
+TEST_F(UtestTensorTransUtils, GertTensors2GeTensors) {
+  std::vector<gert::Tensor> gert_tensors;
+  gert_tensors.resize(2);
+  TensorCheckUtils::ConstructGertTensor(gert_tensors[0]);
+  TensorCheckUtils::ConstructGertTensor(gert_tensors[1]);
+
+  std::vector<GeTensor> ge_tensors;
+  ASSERT_EQ(TensorTransUtils::GertTensors2GeTensors(gert_tensors, ge_tensors), SUCCESS);
+  ASSERT_EQ(ge_tensors.size(), gert_tensors.size());
+  for (size_t i = 0; i < gert_tensors.size(); i++) {
+    EXPECT_EQ(TensorCheckUtils::CheckGeTensorEqGertTensor(ge_tensors[i], gert_tensors[i]), SUCCESS);
+  }
+  ge_tensors.clear();
+  gert_tensors.clear();
+}
+
+TEST_F(UtestTensorTransUtils, GertTensors2Tensors) {
+  std::vector<gert::Tensor> gert_tensors;
+  gert_tensors.resize(2);
+  TensorCheckUtils::ConstructGertTensor(gert_tensors[0]);
+  TensorCheckUtils::ConstructGertTensor(gert_tensors[1]);
+
+  std::vector<Tensor> tensors;
+  ASSERT_EQ(TensorTransUtils::GertTensors2Tensors(gert_tensors, tensors), SUCCESS);
+  ASSERT_EQ(tensors.size(), gert_tensors.size());
+  for (size_t i = 0; i < gert_tensors.size(); i++) {
+    EXPECT_EQ(TensorCheckUtils::CheckTensorEqGertTensor(tensors[i], gert_tensors[i]), SUCCESS);
+  }
+  tensors.clear();
+  gert_tensors.clear();
+}
+
+TEST_F(UtestTensorTransUtils, GeTensors2GertTensors_CheckDataAfterFreeGeTensors) {
+  std::vector<GeTensor> ge_tensors;
+  ge_tensors.resize(2);
+  TensorCheckUtils::ConstructGeTensor(ge_tensors[0]);
+  TensorCheckUtils::ConstructGeTensor(ge_tensors[1]);
+
+  std::vector<gert::Tensor> gert_tensors;
+  ASSERT_EQ(TensorTransUtils::GeTensors2GertTensors(ge_tensors, gert_tensors), SUCCESS);
+  ASSERT_EQ(ge_tensors.size(), gert_tensors.size());
+  for (size_t i = 0; i < gert_tensors.size(); i++) {
+    EXPECT_EQ(TensorCheckUtils::CheckGeTensorEqGertTensor(ge_tensors[i], gert_tensors[i]), SUCCESS);
+  }
+  const auto buffer_size = ge_tensors[0].MutableData().GetSize();
+  auto buffer = new (std::nothrow) uint32_t [buffer_size];
+  ASSERT_NE(buffer, nullptr);
+  memccpy(buffer, ge_tensors[0].MutableData().GetData(), buffer_size, buffer_size);
+  ge_tensors.clear();
+
+  auto dst_data = reinterpret_cast<uint32_t *>(gert_tensors[0].MutableTensorData().GetAddr());
+  ASSERT_EQ(buffer_size, gert_tensors[0].GetSize());
+
+  for (size_t i = 0; i < buffer_size / sizeof(uint32_t); i++) {
+    EXPECT_EQ(buffer[i], dst_data[i]);
+  }
+  delete [] buffer;
+  gert_tensors.clear();
+}
+
+TEST_F(UtestTensorTransUtils, Tensors2GertTensors) {
+  std::vector<GeTensor> ge_tensors;
+  ge_tensors.resize(2);
+  TensorCheckUtils::ConstructGeTensor(ge_tensors[0]);
+  TensorCheckUtils::ConstructGeTensor(ge_tensors[1]);
+
+  std::vector<Tensor> tensors;
+  tensors.resize(ge_tensors.size());
+  for (size_t i = 0; i < ge_tensors.size(); i++) {
+    tensors[i] = TensorAdapter::AsTensor(ge_tensors[i]);
+  }
+  std::vector<gert::Tensor> gert_tensors;
+  ASSERT_EQ(TensorTransUtils::Tensors2GertTensors(tensors, gert_tensors), SUCCESS);
+  ASSERT_EQ(tensors.size(), gert_tensors.size());
+  for (size_t i = 0; i < gert_tensors.size(); i++) {
+    EXPECT_EQ(TensorCheckUtils::CheckTensorEqGertTensor(tensors[i], gert_tensors[i]), SUCCESS);
+  }
+  ge_tensors.clear();
+  tensors.clear();
+  gert_tensors.clear();
 }
 }

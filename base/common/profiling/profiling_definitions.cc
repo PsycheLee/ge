@@ -13,7 +13,7 @@
 #include "runtime/dev.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/def_types.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 namespace ge {
 namespace profiling {
 ProfilingContext &ProfilingContext::GetInstance()  {

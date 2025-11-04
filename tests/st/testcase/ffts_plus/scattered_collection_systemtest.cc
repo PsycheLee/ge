@@ -170,21 +170,19 @@ TEST_F(StestScatteredCollection, mixl2_graph_load_and_success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
@@ -315,21 +313,19 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
@@ -488,22 +484,20 @@ TEST_F(StestScatteredCollection, mixl2_mem_check_success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
@@ -645,21 +639,19 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_succ
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
@@ -820,20 +812,18 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
@@ -1007,21 +997,19 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
@@ -1152,21 +1140,19 @@ TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();

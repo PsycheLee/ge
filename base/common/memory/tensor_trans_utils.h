@@ -29,6 +29,28 @@ class TensorTransUtils {
   // before call this, make sure device tensor is ready, which means stream has been syncronized
   static Status TransRtTensorToTensor(const std::vector<gert::Tensor> &srcs, std::vector<Tensor> &dsts,
                                       bool with_value);
+
+  // gert::Tensor -> GeTensor
+  // gert_tensor会增加引用计数，ge_tensor会设置deleter，各自析构时触发引用计数减一，减到零就释放内存
+  static Status GertTensor2GeTensor(const gert::Tensor &gert_tensor, GeTensor &ge_tensor);
+  static Status GertTensors2GeTensors(const std::vector<gert::Tensor> &gert_tensors, std::vector<GeTensor> &ge_tensors);
+
+  // gert::Tensor -> Tensor
+  // gert_tensor会增加引用计数，ge_tensor会设置deleter，各自析构时触发引用计数减一，减到零就释放内存
+  static Status GertTensor2Tensor(const gert::Tensor &gert_tensor, Tensor &ge_tensor);
+  static Status GertTensors2Tensors(const std::vector<gert::Tensor> &gert_tensors, std::vector<Tensor> &ge_tensors);
+
+  // GeTensor -> gert::Tensor
+  // GeTensor底层使用shared_ptr管理内存，首先通过TensorUtils::ShareTensor获取ge_tensor_copy，
+  // 然后将ge_tensor_copy作为gert_tensor的data，ge_tensor和gert_tensor可单独安全释放
+  static Status GeTensor2GertTensor(const GeTensor &ge_tensor, gert::Tensor &gert_tensor);
+  static Status GeTensors2GertTensors(const std::vector<GeTensor> &ge_tensors,
+    std::vector<gert::Tensor> &gert_tensors);
+
+  // Tensor -> gert::Tensor
+  static Status Tensor2GertTensor(const Tensor &ge_tensor, gert::Tensor &gert_tensor);
+  static Status Tensors2GertTensors(const std::vector<Tensor> &ge_tensors,
+    std::vector<gert::Tensor> &gert_tensors);
 };
 } // ge
 #endif  // CANN_GRAPH_ENGINE_TENSOR_TRANS_UTILS_H

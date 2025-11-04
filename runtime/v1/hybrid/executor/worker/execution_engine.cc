@@ -21,7 +21,6 @@ namespace ge {
 namespace hybrid {
 namespace {
 constexpr int64_t kMaxPaddings = 63;
-constexpr uint32_t kInvalidModelIds = 0xFFFFFFFFU;
 constexpr int32_t kDefaultTimeOut = -1;
 
 Status LogInputs(const NodeItem &node_item, const TaskContext &task_context) {
@@ -56,26 +55,6 @@ Status LogOutputs(const NodeItem &node_item, const TaskContext &task_context) {
   return SUCCESS;
 }
 }  // namespace
-
-static void ReportModelIdMapData(const uint32_t model_id, const uint64_t session_id, const uint32_t graph_id,
-                                 MsprofGeProfIdMapData &id_map_data) {
-  id_map_data.modelId = model_id;
-  id_map_data.sessionId = static_cast<uint32_t>(session_id);
-  id_map_data.graphId = graph_id;
-  const mmTimespec time_spec = mmGetTickCount();
-  id_map_data.timeStamp =
-      (static_cast<uint64_t>(time_spec.tv_sec) * 1000U * 1000U * 1000U) + static_cast<uint64_t>(time_spec.tv_nsec);
-  int32_t logic_device_id = 0;
-  const rtError_t rt_ret = rtGetDevice(&logic_device_id);
-  if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
-    return;
-  }
-  const std::string tag_name = "id_map_info";
-  auto &prof_mgr = ProfilingManager::Instance();
-  prof_mgr.ReportData(logic_device_id, &id_map_data, sizeof(id_map_data), tag_name);
-}
 
 NodeDoneCallback::NodeDoneCallback(GraphExecutionContext *const graph_context,
                                    const std::shared_ptr<TaskContext> task_context)
@@ -158,48 +137,6 @@ Status NodeDoneCallback::GetTaskDescInfo(TaskContext &context, const NodePtr nod
   return SUCCESS;
 }
 
-Status NodeDoneCallback::ReportTaskDetailInfo(TaskContext &context,
-                                              const GraphExecutionContext *const graph_context) {
-  const auto node = context.GetNodeItem().node;
-  if (node == nullptr) {
-    GELOGE(PARAM_INVALID, "[Get][Node] value is nullptr.");
-    REPORT_INNER_ERR_MSG("E19999", "TaskContext GetNodeItem value is nullptr.");
-    return PARAM_INVALID;
-  }
-
-  const auto &op_type = node->GetType();
-  if (op_type == PARTITIONEDCALL) {
-    return SUCCESS;
-  }
-
-  GE_CHECK_NOTNULL(graph_context);
-  const HybridModel *const model = graph_context->model;
-  GE_CHECK_NOTNULL(model);
-
-  GELOGD("ProfilingReport of node [%s] model [%s] start.", node->GetName().c_str(), model->GetModelName().c_str());
-  std::vector<TaskDescInfo> task_desc_info;
-  const auto profiling_ret = GetTaskDescInfo(context, node, task_desc_info);
-  if (profiling_ret != static_cast<uint32_t>(RT_ERROR_NONE)) {
-    GELOGE(profiling_ret, "[Get][TaskDescInfo] of node:%s(%s) failed.",
-           node->GetName().c_str(), node->GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GetTaskDescInfo of node:%s(%s) failed.",
-                      node->GetName().c_str(), node->GetType().c_str());
-    return profiling_ret;
-  }
-  const uint32_t model_id = (model->IsSingleOp()) ? kInvalidModelIds : model->GetModelId();
-  GELOGD("The model is online:%d, model id is %u",
-         static_cast<int32_t>(domi::GetContext().is_online_model), model_id);
-  auto &prof_mgr = ProfilingManager::Instance();
-  prof_mgr.ReportProfilingData(model_id, task_desc_info);
-  if (domi::GetContext().is_online_model) {
-    // only online model need to report the map of graph id and model id
-    MsprofGeProfIdMapData id_map_data{};
-    const uint32_t graph_id = model->GetRootGraph()->GetGraphID();
-    const uint64_t session_id = graph_context->session_id;
-    ReportModelIdMapData(model_id, session_id, graph_id, id_map_data);
-  }
-  return SUCCESS;
-}
 
 Status NodeDoneCallback::DumpDynamicNode() {
   const auto &node = context_->GetNodeItem().node;
@@ -315,11 +252,6 @@ Status NodeDoneCallback::OnNodeDone() {
     GE_CHK_STATUS_RET(SaveDumpOpInfo(), "[Save][DumpOpInfo] Failed to dump op info.");
   }
 
-  if (ProfilingManager::Instance().ProfilingModelLoadOn() || ProfilingManager::Instance().ProfilingSubscribeOn()) {
-    GE_CHK_STATUS_RET(ReportTaskDetailInfo(*(context_.get()), graph_context_),
-                      "[Report][Profiling] of node[%s(%s)] failed.",
-                      node_item.NodeName().c_str(), node_item.NodeType().c_str());
-  }
 
   // release workspace
   context_->ReleaseWorkspace();
@@ -386,11 +318,9 @@ Status ExecutionEngine::DoExecuteAsync(const NodeState &node_state,
   const auto executor = node_item.node_executor;
   GE_CHECK_NOTNULL(executor);
   PROFILING_START(node_state.GetProfilingIndex(), profiling::kPrepareTask);
-  RECORD_SHELL_PROFILING_START(kPrepareTask);
   node_state.UpdatePersistTensor();
   GE_CHK_STATUS_RET(executor->PrepareTask(*task, task_context), "[Prepare][Task] for [%s(%s)] failed.",
                     node_state.GetName().c_str(), node_state.GetType().c_str());
-  RECORD_SHELL_PROFILING_END(profiling::kPrepareTask, node_state.GetProfilingIndex(), kPrepareTask);
   PROFILING_END(node_state.GetProfilingIndex(), profiling::kPrepareTask);
   GELOGD("[%s] Done task preparation successfully.", node_state.GetName().c_str());
 
@@ -408,12 +338,9 @@ Status ExecutionEngine::DoExecuteAsync(const NodeState &node_state,
   RECORD_EXECUTION_EVENT(&context, task_context.GetNodeName(), "[ValidateInputTensors] End");
 
   PROFILING_START(node_state.GetProfilingIndex(), profiling::kLaunchTask);
-  RECORD_SHELL_PROFILING_START(kLaunchTask);
   HYBRID_CHK_STATUS_RET(node_item.node_executor->ExecuteTask(*task, task_context, callback),
                         "[Call][ExecuteTask] [%s(%s)] Failed to execute task",
                         node_state.GetName().c_str(), node_state.GetType().c_str());
-  RECORD_SHELL_PROFILING_END(profiling::kLaunchTask, node_state.GetProfilingIndex(), kLaunchTask);
-  REPORT_TASK_PROFILING_DETAIL(task_context, &context);
   PROFILING_END(node_state.GetProfilingIndex(), profiling::kLaunchTask);
 
   GELOGD("[%s] Done task launch successfully.", node_state.GetName().c_str());

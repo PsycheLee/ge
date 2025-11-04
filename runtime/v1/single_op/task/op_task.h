@@ -38,7 +38,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "framework/runtime/subscriber/global_dumper.h"
 
 namespace ge {

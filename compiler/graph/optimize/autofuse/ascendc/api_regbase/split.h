@@ -63,7 +63,8 @@ __aicore__ inline void DataCopyGatherVf(__ubuf__ T *dst_addr, __ubuf__ T *src_ad
     uint32_t tail = (rows - size0 - times * size0) * dst_cols;
     uint32_t mask1 = num;
     uint32_t mask2 = tail;
-    __ubuf__ T *curDstPtr = (__ubuf__ U *)dst_addr + num;
+
+    __ubuf__ T *curDstPtr = (__ubuf__ T *)((uint64_t)dst_addr + (uint64_t)(num * sizeof(T)));
     __ubuf__ U *dstPtr = (__ubuf__ U *)dst_addr;
 
     __VEC_SCOPE__ {

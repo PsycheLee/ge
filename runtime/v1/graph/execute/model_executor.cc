@@ -21,18 +21,12 @@
 #include "hybrid/common/npu_memory_allocator.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/tensor_adapter.h"
-#include "dflow/inc/data_flow/model/graph_model.h"
 namespace ge {
 namespace {
 constexpr uint8_t kNeverLoaded = 0U;
 constexpr uint32_t kExecuteStreamNumPerModel = 1U;
 
-ge::GeModelPtr GetGeModel(const std::shared_ptr<ge::PneModel> &pne_model) {
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
-  if (graph_model == nullptr) {
-    return nullptr;
-  }
-  const auto ge_root_model = graph_model->GetGeRootModel();
+ge::GeModelPtr GetGeModel(const GeRootModelPtr &ge_root_model) {
   if (ge_root_model == nullptr) {
     return nullptr;
   }
@@ -150,18 +144,15 @@ void ModelExecutor::RemoveGraphNode(const GraphId graph_id) {
 ///
 /// @ingroup ge
 /// @brief Load mode for graph.
-/// @param [in] FlowModel: root model of graph compiled.
+/// @param [in] ge_root_model: root model of graph compiled.
 /// @param [in] GraphNode: node of graph.
 /// @return Status result of function
 ///
-Status ModelExecutor::LoadGraph(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
+Status ModelExecutor::LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                                 const rtStream_t stream) {
   GE_CHECK_NOTNULL(graph_node);
-  GE_CHECK_NOTNULL(flow_model);
-  if (flow_model->GetSubmodels().empty()) {
-    return SUCCESS;
-  }
-  return ModelLoad(flow_model, graph_node, stream);
+  GE_CHECK_NOTNULL(ge_root_model);
+  return ModelLoad(ge_root_model, graph_node, stream);
 }
 
 ///
@@ -171,11 +162,11 @@ Status ModelExecutor::LoadGraph(const FlowModelPtr &flow_model, const GraphNodeP
 /// @param [in] graph_id: graph identifier.
 /// @return Status result of function
 ///
-Status ModelExecutor::UnloadGraph(const FlowModelPtr &flow_model, const uint32_t graph_id) {
-  GE_CHECK_NOTNULL(flow_model);
+Status ModelExecutor::UnloadGraph(const GeRootModelPtr &ge_root_model, const uint32_t graph_id) {
+  GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
   RemoveGraphNode(graph_id);
-  const Status ret = UnloadModel(flow_model, graph_id);
+  const Status ret = UnloadModel(ge_root_model, graph_id);
   if (ret != SUCCESS) {
     GELOGW("[GraphExecutor] unload model failed, graph_id=%u.", graph_id);
   }
@@ -184,26 +175,15 @@ Status ModelExecutor::UnloadGraph(const FlowModelPtr &flow_model, const uint32_t
   return ret;
 }
 
-Status ModelExecutor::UnloadModel(const FlowModelPtr &flow_model, const uint32_t graph_id) {
-  for (auto &pne_model_pair : flow_model->GetSubmodels()) {
-    const auto pne_model = pne_model_pair.second;
-    if (pne_model != nullptr) {
-      auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
-      if (graph_model == nullptr) {
-        (void)GraphLoader::UnloadModel(pne_model->GetModelId());
-      } else {
-        const auto ge_root_model = graph_model->GetGeRootModel();
-        // GeRootModel process
-        for (const uint32_t &model_id : ge_root_model->GetAllModelId()) {
-          GELOGI("Unload model %u.", model_id);
-          GE_CHK_STATUS_RET(GraphLoader::UnloadModel(model_id),
-                            "[GraphExecutor] unload model failed, modelId=%u, graphId=%u.",
-                            model_id, graph_id);
-        }
-        GE_ASSERT_SUCCESS(FreeFixedFeatureMemoryIfNeed(ge_root_model));
-      }
-    }
+Status ModelExecutor::UnloadModel(const GeRootModelPtr &ge_root_model, const uint32_t graph_id) {
+  GE_CHECK_NOTNULL(ge_root_model);
+  // GeRootModel process
+  for (const uint32_t &model_id : ge_root_model->GetAllModelId()) {
+    GELOGI("Unload model %u.", model_id);
+    GE_CHK_STATUS_RET(GraphLoader::UnloadModel(model_id),
+                      "[GraphExecutor] unload model failed, modelId=%u, graphId=%u.", model_id, graph_id);
   }
+  GE_ASSERT_SUCCESS(FreeFixedFeatureMemoryIfNeed(ge_root_model));
 
   return SUCCESS;
 }
@@ -277,37 +257,25 @@ void ModelExecutor::RunThread() {
       continue;
     }
 
-    FlowModelPtr flow_model = args->graph_node->GetFlowModel();
-    if ((flow_model == nullptr) || flow_model->GetSubmodels().empty()) {
-      ReturnError(args->callback, PARAM_INVALID, "flow_model is invalid, thread exit.");
+    auto ge_root_model = args->graph_node->GetGeRootModel();
+    if (ge_root_model == nullptr) {
+      ReturnError(args->callback, PARAM_INVALID, "ge_root_model is invalid, thread exit.");
       continue;
     }
     Status ret = SUCCESS;
     args->graph_node->UpdateLoadFlag();
     if (!args->graph_node->GetLoadFlag()) {
       args->graph_node->SetAsync(true);
-      ret = ModelLoad(flow_model, args->graph_node);
+      ret = ModelLoad(ge_root_model, args->graph_node);
       if (ret != SUCCESS) {
         ReturnError(args->callback, ret, "LoadGraphAsync failed, thread exit.");
         continue;
       }
       GELOGI("LoadGraph[%u], model[%u] success and set LoadFlag to true.", args->graph_node->GetGraphId(),
-             flow_model->GetModelId());
+             ge_root_model->GetModelId());
     }
 
-    // callback should have same life with shared_args
-    // input should release when callback is called
-    const auto wrapper_callback = [args](Status status, std::vector<ge::Tensor> &outputs) mutable {
-      args->callback(status, outputs);
-      args->input_tensor.clear();
-    };
-
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-    if (graph_model != nullptr) {
-      const auto ge_root_model = graph_model->GetGeRootModel();
-      ret = graph_executor_.ExecuteGraphAsync(ge_root_model, args);
-    }
-
+    ret = graph_executor_.ExecuteGraphAsync(ge_root_model, args);
     args->graph_node->SetRunFlag(false);
     if (ret != SUCCESS) {
       ReturnError(args->callback, ret, "ExecuteGraphAsync failed, thread exit.");
@@ -329,16 +297,7 @@ void ModelExecutor::RunThread() {
 ///
 Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                                const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
-  const auto &flow_model = graph_node->GetFlowModel();
-  const bool has_model = (flow_model != nullptr) && (!flow_model->GetSubmodels().empty());
-  if (!has_model) {
-    GELOGW("ge_root_model is null, graph_id:%u", graph_id);
-    return FAILED;
-  }
-
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-  GE_CHECK_NOTNULL(graph_model);
-  const auto ge_root_model = graph_model->GetGeRootModel();
+  const auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   Status ret = graph_executor_.ExecuteGraph(graph_id, ge_root_model, inputs, outputs);
   graph_node->SetRunFlag(false);
@@ -361,14 +320,8 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
 Status ModelExecutor::RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
                                          rtStream_t const stream, const std::vector<GeTensor> &inputs,
                                          std::vector<GeTensor> &outputs) {
-  if ((graph_node->GetFlowModel() == nullptr) || (graph_node->GetFlowModel()->GetSubmodels().empty())) {
-    GELOGW("ge_root_model is null, graph_id:%u", graph_id);
-    return FAILED;
-  }
-
-  const auto graph_model = std::dynamic_pointer_cast<GraphModel>(graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  GE_CHECK_NOTNULL(graph_model);
-  const auto ge_root_model = graph_model->GetGeRootModel();
+  const auto ge_root_model = graph_node->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
   const auto ret = graph_executor_.ExecuteGraphWithStream(stream, graph_node, ge_root_model, inputs, outputs);
   graph_node->SetRunFlag(false);
   graph_node->SetIsSpecificStream(false);
@@ -382,14 +335,7 @@ Status ModelExecutor::RunGraphWithStream(const GraphNodePtr &graph_node, const G
 Status ModelExecutor::ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
                                          rtStream_t const stream, const std::vector<gert::Tensor> &inputs,
                                          std::vector<gert::Tensor> &outputs) {
-  if ((graph_node->GetFlowModel() == nullptr) || (graph_node->GetFlowModel()->GetSubmodels().empty())) {
-    GELOGW("ge_root_model is null, graph_id:%u", graph_id);
-    return FAILED;
-  }
-  const auto graph_model =
-      std::dynamic_pointer_cast<GraphModel>(graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  GE_CHECK_NOTNULL(graph_model);
-  auto ge_root_model = graph_model->GetGeRootModel();
+  auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   auto model_id = ge_root_model->GetModelId();
   const auto ret = ModelManager::GetInstance().ExecuteModelWithStreamAsync(model_id, graph_node, inputs,
@@ -406,12 +352,7 @@ Status ModelExecutor::ExecuteGraphWithStream(const GraphNodePtr &graph_node, con
 Status ModelExecutor::UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, const uintptr_t mem_base,
                                               const size_t size) {
   const auto graph_id = graph_node->GetGraphId();
-  const auto &flow_model = graph_node->GetFlowModel();
-  GE_ASSERT_NOTNULL(flow_model);
-  GE_ASSERT(!flow_model->GetSubmodels().empty());
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-  GE_ASSERT_NOTNULL(graph_model);
-  const auto &ge_root_model = graph_model->GetGeRootModel();
+  const auto &ge_root_model = graph_node->GetGeRootModel();
   GE_ASSERT_NOTNULL(ge_root_model);
   const auto model_id = ge_root_model->GetModelId();
   GE_ASSERT_SUCCESS(ModelManager::GetInstance().UpdateFeatureMemoryBase(model_id, mem_base, size),
@@ -551,21 +492,17 @@ Status ModelExecutor::FreeFixedFeatureMemoryIfNeed(const GeRootModelPtr &ge_root
   return SUCCESS;
 }
 
-Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
+Status ModelExecutor::ModelLoad(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                                 const rtStream_t stream) {
-  Status ret;
   uint32_t model_id = INVALID_MODEL_ID;
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-  GE_CHECK_NOTNULL(graph_model);
-  const auto ge_root_model = graph_model->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   const auto root_graph = ge_root_model->GetRootGraph();
   bool is_unknown_shape = false;
   GE_CHK_STATUS_RET(ge_root_model->CheckIsUnknownShape(is_unknown_shape));
   if (!is_unknown_shape) {
-    GE_CHK_STATUS_RET(CheckAndReleaseMemory(flow_model, graph_node));
-    GE_CHK_STATUS_RET(CheckAndReleaseStream(flow_model, graph_node));
-    GE_CHK_STATUS_RET(CheckAndReleaseEvent(flow_model, graph_node));
+    GE_CHK_STATUS_RET(CheckAndReleaseMemory(ge_root_model, graph_node));
+    GE_CHK_STATUS_RET(CheckAndReleaseStream(ge_root_model, graph_node));
+    GE_CHK_STATUS_RET(CheckAndReleaseEvent(ge_root_model, graph_node));
   }
 
   // 申请fix feature内存
@@ -576,7 +513,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
   }
 
   GE_TIMESTAMP_START(LoadModelOnline);
-  ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
+  Status ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
                                      error_message::GetErrMgrContext(), stream);
   GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
 
@@ -591,26 +528,20 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
   return SUCCESS;
 }
 
-bool ModelExecutor::ReleaseMemory(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const {
-  auto graph_model =
-      std::dynamic_pointer_cast<GraphModel>(loaded_graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  if (graph_model == nullptr) {
-    return false;
-  }
-  const auto loaded_model = graph_model->GetGeRootModel();
-  if (loaded_model == nullptr) {
+bool ModelExecutor::ReleaseMemory(const GeRootModelPtr &ge_root_model, const GraphNodePtr &loaded_graph_node) const {
+  if (ge_root_model == nullptr) {
     return false;
   }
 
   // unload model not release
   bool is_unknown_shape = false;
-  (void)loaded_model->CheckIsUnknownShape(is_unknown_shape);
+  (void)ge_root_model->CheckIsUnknownShape(is_unknown_shape);
   if (is_unknown_shape) {
     return false;
   }
 
   // unload static shape model
-  const auto current_ge_model = GetGeModel(current_flow_model->GetSubmodels().begin()->second);
+  const auto current_ge_model = GetGeModel(ge_root_model);
   if (current_ge_model == nullptr) {
     return false;
   }
@@ -619,7 +550,7 @@ bool ModelExecutor::ReleaseMemory(const FlowModelPtr &current_flow_model, const 
   uint64_t session_id =
       AttrUtils::GetInt(current_ge_model, MODEL_ATTR_SESSION_ID, value) ? static_cast<uint64_t>(value) : 0U;
   GEEVENT("Start to release static model memory.");
-  const auto &model_ids = loaded_model->GetAllModelId();
+  const auto &model_ids = ge_root_model->GetAllModelId();
   const uint32_t graph_id = loaded_graph_node->GetGraphId();
 
   // 如果model中包含有hccl task，不做卸载
@@ -651,22 +582,16 @@ bool ModelExecutor::ReleaseMemory(const FlowModelPtr &current_flow_model, const 
   return true;
 }
 
-bool ModelExecutor::ReleaseModel(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const {
-  auto graph_model =
-      std::dynamic_pointer_cast<GraphModel>(loaded_graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  if (graph_model == nullptr) {
-    return false;
-  }
-  const auto loaded_model = graph_model->GetGeRootModel();
-  if (loaded_model == nullptr) {
+bool ModelExecutor::ReleaseModel(const GeRootModelPtr &ge_root_model, const GraphNodePtr &loaded_graph_node) const {
+  if (ge_root_model == nullptr) {
     return false;
   }
 
-  const auto current_ge_model = GetGeModel(current_flow_model->GetSubmodels().begin()->second);
+  const auto current_ge_model = GetGeModel(ge_root_model);
   if (current_ge_model == nullptr) {
     return false;
   }
-  const auto &model_ids = loaded_model->GetAllModelId();
+  const auto &model_ids = ge_root_model->GetAllModelId();
   const uint32_t graph_id = loaded_graph_node->GetGraphId();
 
   // 如果model中包含有hccl task，不做卸载
@@ -694,7 +619,7 @@ bool ModelExecutor::ReleaseModel(const FlowModelPtr &current_flow_model, const G
     (void)GraphLoader::UnloadModel(model_id);
     GEEVENT("Unload graph[%u], model[%u] finished.", graph_id, model_id);
   }
-  loaded_model->ClearAllModelId();
+  ge_root_model->ClearAllModelId();
 
   return true;
 }
@@ -768,25 +693,20 @@ Status ModelExecutor::GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_
   return SUCCESS;
 }
 
-Status ModelExecutor::CheckFreeMemory(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
+Status ModelExecutor::CheckFreeMemory(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                                       bool &is_enough, bool &release_all) const {
   is_enough = false;
   release_all = false;
   size_t free_memory = 0U;
   GE_CHK_STATUS_RET(GetMemoryInfo(free_memory));
-
-  std::vector<std::shared_ptr<PneModel>> pne_models;
-  ModelUtils::GetGeRootModels(flow_model, pne_models);
-  std::vector<GeModelPtr> ge_models;
-  for (const auto &pne_model : pne_models) {
-    const GeModelPtr ge_model = GetGeModel(pne_model);
-    GE_CHECK_NOTNULL(ge_model);
-    ge_models.emplace_back(ge_model);
-  }
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-  GE_CHECK_NOTNULL(graph_model);
-  const auto ge_root_model = graph_model->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
+  std::vector<GeModelPtr> ge_models;
+  const GeModelPtr ge_model = GetGeModel(ge_root_model);
+  if (ge_model == nullptr) {
+    return SUCCESS;
+  }
+  ge_models.emplace_back(ge_model);
+
   int64_t sum_size = 0;
   const auto feature_mem = graph_node->GetFeatureMemoryBase();
   const auto const_mem = graph_node->GetConstMemoryBase();
@@ -861,10 +781,10 @@ Status ModelExecutor::CheckFreeMemory(const FlowModelPtr &flow_model, const Grap
   return SUCCESS;
 }
 
-Status ModelExecutor::CheckAndReleaseMemory(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) {
+Status ModelExecutor::CheckAndReleaseMemory(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node) {
   bool is_enough = false;
   bool release_all = false;
-  GE_CHK_STATUS_RET(CheckFreeMemory(flow_model, graph_node, is_enough, release_all));
+  GE_CHK_STATUS_RET(CheckFreeMemory(ge_root_model, graph_node, is_enough, release_all));
   if ((!release_all) && is_enough) {
     GELOGI("graph id[%u] no need to unload other models, release_all[%d], is_enough[%d]",
            graph_node->GetGraphId(), static_cast<int32_t>(release_all), static_cast<int32_t>(is_enough));
@@ -879,25 +799,18 @@ Status ModelExecutor::CheckAndReleaseMemory(const FlowModelPtr &flow_model, cons
       GELOGI("CheckAndReleaseMemory graph[%u] has not been loaded.", it.first);
       continue;
     }
-    if (!DoReleaseModel(flow_model, it.second)) {
+    GeRootModelPtr tmp_ge_root_model = it.second->GetGeRootModel();
+    if (!DoReleaseModel(tmp_ge_root_model, it.second)) {
       continue;
     }
     it.second->SetLoadFlag(false);
     // Allow model to be loaded agagin without adding graph again
     it.second->SetLoadCount(it.second->GetLoadRecord());
     it.second->SetLoadRecord(kNeverLoaded);
-    for (const auto &iter : it.second->GetFlowModel()->GetSubmodels()) {
-      const auto graph_model = std::dynamic_pointer_cast<GraphModel>(iter.second);
-      if (graph_model != nullptr) {
-        const auto loaded_submodel = graph_model->GetGeRootModel();
-        if (loaded_submodel != nullptr) {
-          loaded_submodel->ClearAllModelId();
-        }
-      }
-    }
+    tmp_ge_root_model->ClearAllModelId();
 
     if ((!release_all)) {
-      GE_CHK_STATUS_RET(CheckFreeMemory(flow_model, graph_node, is_enough, release_all));
+      GE_CHK_STATUS_RET(CheckFreeMemory(ge_root_model, graph_node, is_enough, release_all));
     }
     if ((!release_all) && is_enough) {
       return SUCCESS;
@@ -910,19 +823,14 @@ Status ModelExecutor::CheckAndReleaseMemory(const FlowModelPtr &flow_model, cons
   return SUCCESS;
 }
 
-bool ModelExecutor::DoReleaseModel(const FlowModelPtr &current_flow_model,
+bool ModelExecutor::DoReleaseModel(const GeRootModelPtr &ge_root_model,
                                    const GraphNodePtr &loaded_graph_node) const {
-  const auto &flow_model = loaded_graph_node->GetFlowModel();
-  if ((flow_model == nullptr) || flow_model->GetSubmodels().empty()) {
-    return false;
-  }
-
-  return ReleaseMemory(current_flow_model, loaded_graph_node);
+  return ReleaseMemory(ge_root_model, loaded_graph_node);
 }
 
-Status ModelExecutor::GetStreamNum(const FlowModelPtr &flow_model, uint32_t &stream_num,
+Status ModelExecutor::GetStreamNum(const GeRootModelPtr &ge_root_model, uint32_t &stream_num,
                                    uint64_t &hccl_follow_stream) const {
-  const auto ge_model = GetGeModel(flow_model->GetSubmodels().begin()->second);
+  const auto ge_model = GetGeModel(ge_root_model);
   GE_CHECK_NOTNULL(ge_model);
 
   uint32_t model_stream_num = 0U;
@@ -940,10 +848,10 @@ Status ModelExecutor::GetStreamNum(const FlowModelPtr &flow_model, uint32_t &str
   return SUCCESS;
 }
 
-Status ModelExecutor::CheckAndReleaseStream(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) {
+Status ModelExecutor::CheckAndReleaseStream(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node) {
   uint32_t required_stream_num = 0U;
   uint64_t hccl_follow_stream_num = 0U;
-  if (GetStreamNum(flow_model, required_stream_num, hccl_follow_stream_num) != SUCCESS) {
+  if (GetStreamNum(ge_root_model, required_stream_num, hccl_follow_stream_num) != SUCCESS) {
     return FAILED;
   }
 
@@ -968,7 +876,7 @@ Status ModelExecutor::CheckAndReleaseStream(const FlowModelPtr &flow_model, cons
       continue;
     }
 
-    if (!ReleaseModel(flow_model, it.second)) {
+    if (!ReleaseModel(it.second->GetGeRootModel(), it.second)) {
       continue;
     }
 
@@ -993,8 +901,8 @@ Status ModelExecutor::CheckAndReleaseStream(const FlowModelPtr &flow_model, cons
   return FAILED;
 }
 
-Status ModelExecutor::GetEventNum(const FlowModelPtr &flow_model, uint32_t &event_num) const {
-  const auto ge_model = GetGeModel(flow_model->GetSubmodels().begin()->second);
+Status ModelExecutor::GetEventNum(const GeRootModelPtr &ge_root_model, uint32_t &event_num) const {
+  const auto ge_model = GetGeModel(ge_root_model);
   GE_CHECK_NOTNULL(ge_model);
 
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_EVENT_NUM, event_num);
@@ -1012,9 +920,9 @@ Status ModelExecutor::GetEventNum(const FlowModelPtr &flow_model, uint32_t &even
   return SUCCESS;
 }
 
-Status ModelExecutor::CheckAndReleaseEvent(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) {
+Status ModelExecutor::CheckAndReleaseEvent(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node) {
   uint32_t required_event_num = 0U;
-  if (GetEventNum(flow_model, required_event_num) != SUCCESS) {
+  if (GetEventNum(ge_root_model, required_event_num) != SUCCESS) {
     return FAILED;
   }
 
@@ -1039,7 +947,7 @@ Status ModelExecutor::CheckAndReleaseEvent(const FlowModelPtr &flow_model, const
       continue;
     }
 
-    if (!ReleaseModel(flow_model, it.second)) {
+    if (!ReleaseModel(it.second->GetGeRootModel(), it.second)) {
       continue;
     }
 
@@ -1068,12 +976,7 @@ void ModelExecutor::StartRunThread() {
 
 Status ModelExecutor::PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
                                  const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) {
-  const auto &flow_model = graph_node->GetFlowModel();
-  GE_ASSERT_NOTNULL(flow_model);
-  GE_ASSERT(!flow_model->GetSubmodels().empty());
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-  GE_ASSERT_NOTNULL(graph_model);
-  const auto &ge_root_model = graph_model->GetGeRootModel();
+  const auto &ge_root_model = graph_node->GetGeRootModel();
   GE_ASSERT_NOTNULL(ge_root_model);
   const auto model_id = ge_root_model->GetModelId();
   if (model_id == INVALID_MODEL_ID) {

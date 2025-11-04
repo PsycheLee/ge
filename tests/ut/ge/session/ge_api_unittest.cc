@@ -222,6 +222,14 @@ TEST_F(UtestGeApi, ge_initialize_modify_mixlist) {
   ASSERT_NE(ret, SUCCESS);
 }
 
+TEST_F(UtestGeApi, InitError_EmptyString) {
+  std::map<std::string, std::string> options = {
+    {"", "/mixlist.json"}
+  };
+  auto ret = GEInitialize(options);
+  ASSERT_NE(ret, SUCCESS);
+}
+
 TEST_F(UtestGeApi, ge_initialize_fail) {
   std::map<std::string, std::string> options = {
     {"ge.optionInvalid", "Invalid"}
@@ -235,6 +243,7 @@ TEST_F(UtestGeApi, ge_initialize_fail) {
   auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by global level, Please check!");
   EXPECT_TRUE(find_log > -1);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
+  GEFinalize();
 }
 
 TEST_F(UtestGeApi, execute_graph_with_stream) {

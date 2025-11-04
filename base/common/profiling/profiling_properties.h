@@ -16,7 +16,7 @@
 #include <atomic>
 
 #include "framework/common/ge_types.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "common/profiling_definitions.h"
 
 namespace ge {

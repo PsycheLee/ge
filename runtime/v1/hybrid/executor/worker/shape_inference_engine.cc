@@ -177,12 +177,10 @@ Status ShapeInferenceEngine::DoInferShape(const NodeState &node_state) const {
     Operator *const op = node_state.GetOperator(execution_context_->stage_id);
     GE_CHECK_NOTNULL(op);
     RECORD_SHAPE_INFERENCE_EVENT(execution_context_, node_item.NodeName().c_str(), "[InferShapeAndType] Start");
-    RECORD_SHELL_PROFILING_START(kInferShape);
     PROFILING_START(node_state.GetProfilingIndex(), profiling::kInferShape);
     GE_CHK_STATUS_RET(ShapeRefiner::InferShapeAndTypeForRunning(node_item.node, *op, true),
         "[Invoke][InferShapeAndType] for %s failed.", node_item.NodeName().c_str());
     PROFILING_END(node_state.GetProfilingIndex(), profiling::kInferShape);
-    RECORD_SHELL_PROFILING_END(profiling::kInferShape, node_state.GetProfilingIndex(), kInferShape);
     RECORD_SHAPE_INFERENCE_EVENT(execution_context_, node_item.NodeName().c_str(), "[InferShapeAndType] End");
   }
 

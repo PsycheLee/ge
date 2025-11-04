@@ -1755,6 +1755,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2d_RecycleWhenEOS) {
 
   std::map<std::string, std::string> options;
   options["ge.inputBatchCpy"] = "1";
+  options["ge.inputPlacement"] = "DeviceHbm";
   ge::GetThreadLocalContext().SetSessionOption(options);
   ge::GetThreadLocalContext().SetGraphOption(options);
 

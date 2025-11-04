@@ -82,11 +82,6 @@ __aicore__ inline void CompareExtend(const LocalTensor<uint8_t> &dst,
                                      const uint16_t (&output_stride)[dim],
                                      const uint16_t (&input_stride)[dim]) 
 {
-    constexpr bool int32ModeIsValid = (IsSameType<InT, int32_t>::value && mode != CMPMODE::EQ &&mode != CMPMODE::GT);
-    constexpr bool int64ModeIsValid = (IsSameType<InT, int64_t>::value && mode != CMPMODE::EQ &&mode != CMPMODE::GT && 
-                                       mode != CMPMODE::GE && mode != CMPMODE::NE && mode != CMPMODE::LE);
-    static_assert(!int32ModeIsValid,"CompareExtend mode only support EQ/GT when DataType is int32");
-    static_assert(!int64ModeIsValid,"CompareExtend mode only support EQ/NE/GT/GE/LE when DataType is int64");
     CheckTensorPosition(dst, "dst", "VECIN, VECOUT, VECCALC");
     CheckTensorPosition(src0, "src0", "VECIN, VECOUT, VECCALC");
     CheckTensorPosition(src1, "src1", "VECIN, VECOUT, VECCALC");
@@ -127,11 +122,6 @@ __aicore__ inline void CompareScalarExtend(const LocalTensor<uint8_t> &dst,
                                            const uint16_t (&output_stride)[dim],
                                            const uint16_t (&input_stride)[dim]) 
 {
-    constexpr bool int32ModeIsValid = (IsSameType<InT, int32_t>::value && mode != CMPMODE::EQ && mode != CMPMODE::GT);
-    constexpr bool int64ModeIsValid = (IsSameType<InT, int64_t>::value && mode != CMPMODE::EQ && mode != CMPMODE::GT && 
-                                       mode != CMPMODE::GE && mode != CMPMODE::NE && mode != CMPMODE::LE);
-    static_assert(!int32ModeIsValid, "CompareExtend mode only support EQ/GT when DataType is int32");
-    static_assert(!int64ModeIsValid, "CompareExtend mode only support EQ/NE/GT/GE/LE when DataType is int64");
     CheckTensorPosition(dst, "dst", "VECIN, VECOUT, VECCALC");
     CheckTensorPosition(src0, "src0", "VECIN, VECOUT, VECCALC");
     bool src1IsScalar = true;

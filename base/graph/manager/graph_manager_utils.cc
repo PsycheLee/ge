@@ -13,7 +13,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
-#include "dflow/inc/data_flow/model/graph_model.h"
 #include "base/err_msg.h"
 
 namespace ge {
@@ -135,17 +134,10 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   graph_node->async_ = this->async_;
   graph_node->is_specific_stream_ = this->is_specific_stream_;
   // todo GeModelPtr ge_model_;
-  // todo FlowModelPtr flow_model_的fork, not support helper
-  const auto origin_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model_->GetSubmodels().begin()->second);
-  GE_ASSERT_NOTNULL(origin_graph_model);
-  const auto origin_ge_root_model = origin_graph_model->GetGeRootModel();
-  GE_ASSERT_NOTNULL(origin_ge_root_model);
-  auto forked_root_model = origin_ge_root_model->Fork();
+  GE_ASSERT_NOTNULL(ge_root_model_);
+  auto forked_root_model = ge_root_model_->Fork();
   GE_ASSERT_NOTNULL(forked_root_model);
-  FlowModelPtr fork_flow_model = MakeShared<FlowModel>(origin_ge_root_model->GetRootGraph());
-  GE_ASSERT_NOTNULL(fork_flow_model);
-  fork_flow_model->AddSubModel(forked_root_model);
-  graph_node->flow_model_ = fork_flow_model;
+  graph_node->ge_root_model_ = forked_root_model;
   graph_node->is_feature_base_refreshable_ = this->is_feature_base_refreshable_;
   // 如下三个数据结构跨越了编译与加载， first是地址属于加载阶段数据，second是size属于编译阶段数据（虽然是在loadgraph接口中生成的）
   // 在当前的实现中， loadgraph接口生成compile summary，并将如下三个数据结构中的size字段设置好。在加载时分配内存的时候，直接读数据结构中的size字段

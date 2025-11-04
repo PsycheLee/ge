@@ -12,7 +12,7 @@
 
 #include "base_executor_profiler.h"
 #include "core/execution_data.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 
 namespace gert {
 class CannHostProfiler : public BaseExecutorProfiler {

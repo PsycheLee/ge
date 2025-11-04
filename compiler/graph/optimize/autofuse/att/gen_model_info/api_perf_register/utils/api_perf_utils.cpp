@@ -292,15 +292,18 @@ ge::Status GetDmaParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Exp
     // outer_repeat = 0 * 1 * 2
     outer_repeat = accumulate(dims.begin(), (dims.end() - supported_max_dma_len - 1), CreateExpr(1),
                               [](const Expr &a, const Expr &b) { return ge::sym::Mul(a, b); });
+    size_t first_dim_index;
     if (need_swap) {
-      used_dims.emplace_back(dims[dim_size - supported_max_dma_len - 1]);
+      first_dim_index = dim_size - supported_max_dma_len - 1;
+      used_dims.emplace_back(dims[first_dim_index]);
       outer_repeat = outer_repeat * dims[dim_size - supported_max_dma_len];
     } else {
-      used_dims.emplace_back(dims[dim_size - supported_max_dma_len]);
-      outer_repeat = outer_repeat * dims[dim_size - supported_max_dma_len - 1];
+      first_dim_index = dim_size - supported_max_dma_len;
+      used_dims.emplace_back(dims[first_dim_index]);
+      outer_repeat = outer_repeat * dims[first_dim_index - 1];
     }
-    for (int32_t i = 0; i < (supported_max_dma_len - 1); i++) {
-      used_dims.emplace_back(dims[dim_size - supported_max_dma_len - i + 1]);
+    for (int32_t i = 1; i < supported_max_dma_len; i++) {
+      used_dims.emplace_back(dims[first_dim_index + i]);
     }
 
     GELOGD("Got dim outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());

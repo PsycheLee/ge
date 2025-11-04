@@ -16,7 +16,7 @@
 #include "common/profiling/command_handle.h"
 #include "common/profiling/profiling_manager.h"
 #include "mmpa/mmpa_api.h"
-#include "prof_api.h"
+#include "aprof_pub.h"
 #include "base/err_msg.h"
 
 namespace {
@@ -36,7 +36,7 @@ ProfilingInit &ProfilingInit::Instance() {
 ge::Status ProfilingInit::Init(const std::map<std::string, std::string> &options) {
   GELOGI("Profiling init start.");
 
-  struct MsprofGeOptions prof_conf = {};
+  struct MsprofOptions prof_conf = {};
   bool is_execute_profiling = false;
   const Status ret = InitProfOptions(options, prof_conf, is_execute_profiling);
   if (ret != SUCCESS) {
@@ -46,7 +46,7 @@ ge::Status ProfilingInit::Init(const std::map<std::string, std::string> &options
   ProfRegisterCtrlCallback();
   if (is_execute_profiling) {
     int32_t cb_ret = MsprofInit(static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS), &prof_conf,
-                                sizeof(MsprofGeOptions));
+                                sizeof(MsprofOptions));
     if (cb_ret != 0) {
       GELOGE(FAILED, "[Call][MsprofInit]Failed, type %u, return %d",
              static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS), cb_ret);
@@ -78,7 +78,7 @@ ge::Status ProfilingInit::ProfRegisterCtrlCallback() {;
   return SUCCESS;
 }
 
-ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::string> &options, MsprofGeOptions &prof_conf,
+ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::string> &options, MsprofOptions &prof_conf,
                                           bool &is_execute_profiling) {
   std::string prof_mode;
   std::string prof_option;
@@ -192,7 +192,6 @@ ge::Status ProfilingInit::ParseOptions(const std::string &options) {
 void ProfilingInit::ShutDownProfiling() {
   if (ge::ProfilingProperties::Instance().ProfilingOn()) {
     GELOGI("Begin to shut down profiling. Report uinit to msprof");
-    ProfilingManager::Instance().PluginUnInit();
     ProfilingProperties::Instance().ClearProperties();
   }
 

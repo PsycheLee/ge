@@ -37,7 +37,6 @@
 #include "common/share_graph.h"
 #include "base/common/model/external_allocator_manager.h"
 #include "runtime/v1/graph/manager/mem_manager.h"
-#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace std;
 using namespace testing;
@@ -267,97 +266,6 @@ void LoadStandardModelData(ModelData &data, const uint64_t model_len = 1024, con
   SetPartitionTables(data, partition_infos, model_len, model_num);
 }
 
-void SaveStandardOmToFile(const std::string &path) {
-  ModelData data;
-  LoadStandardModelData(data);
-
-  ofstream ofs(path);
-  if (ofs.is_open()) {
-    ofs.write(static_cast<char *>(data.model_data), data.model_len);
-  }
-  ofs.close();
-}
-
-class MockModelDeployer : public ModelDeployer {
- public:
-  Status DeployModel(const FlowModelPtr &flow_model,
-                     DeployResult &deploy_result) override {
-    deploy_result.model_id = 1;
-    return SUCCESS;
-  }
-
-  MOCK_METHOD1(Undeploy, Status(uint32_t));
-};
-
-class MockExchangeService : public ExchangeService {
- public:
-  Status CreateQueue(int32_t device_id,
-                     const string &name,
-                     const MemQueueAttr &mem_queue_attr,
-                     uint32_t &queue_id) override {
-    return SUCCESS;
-  }
-  Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
-    return SUCCESS;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, const void *data, size_t size,
-                 const ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                 const ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, const FillFunc &fill_func,
-                 const ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                 const ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
-    return SUCCESS;
-  }
-  Status Dequeue(int32_t device_id, uint32_t queue_id, void *data, size_t size, ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
-                           const size_t size, ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
-  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-    return;
-  }
-};
-
-class MockExecutionRuntime : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return SUCCESS;
-  }
-  Status Finalize() override {
-    return SUCCESS;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
-
- private:
-  MockModelDeployer model_deployer_;
-  MockExchangeService exchange_service_;
-};
-
 class DModelListener : public ModelListener {
  public:
   DModelListener() {};
@@ -367,12 +275,12 @@ class DModelListener : public ModelListener {
 
 class StubExecutor : public Executor {
  public:
-  Status LoadGraph(const FlowModelPtr &ge_root_model, const GraphNodePtr &graph_node,
+  Status LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                    const rtStream_t stream = nullptr) override {
     return SUCCESS;
   }
 
-  Status UnloadGraph(const FlowModelPtr &ge_root_model, const uint32_t graph_id) override {
+  Status UnloadGraph(const GeRootModelPtr &ge_root_model, const uint32_t graph_id) override {
     return SUCCESS;
   }
 
@@ -807,12 +715,10 @@ TEST_F(UtestModelManagerModelManager, test_load_model_online) {
   ge_model->SetGraph(graph);
   const auto model_def = MakeShared<domi::ModelTaskDef>();
   ge_model->SetModelTaskDef(model_def);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model);
   const auto graph_node2 = MakeShared<GraphNode>(graph->GetGraphID());
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
   ge_root_model->SetIsSpecificStream(true); // For not start DavinciModel thread.
-  graph_node2->SetFlowModel(flow_root_model);
+  graph_node2->SetGeRootModel(ge_root_model);
   graph_node2->SetLoadFlag(true);
   graph_node2->SetAsync(true);
   graph_node2->GetFrozenInputIndex().insert(0);
@@ -1578,10 +1484,6 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   auto compute_graph = CreateGraphWithConstOutput();
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
-  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
-  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
@@ -1590,7 +1492,7 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
 
   GraphId graph_id = 1;
   graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetComputeGraph(compute_graph);
 
   AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, 512);

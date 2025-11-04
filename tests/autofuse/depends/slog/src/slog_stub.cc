@@ -9,7 +9,6 @@
 
 #include "slog_stub.h"
 #include "toolchain/slog.h"
-#include "toolchain/plog.h"
 
 #include <stdarg.h>
 #include <stdio.h>

@@ -211,7 +211,7 @@ bool NddmaTemplate::IsSecondaryTailAxisAligned(const ge::AscNodePtr &node) {
 ge::Status NddmaTemplate::SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load,
   ge::AscGraph &new_case) {
   // 针对cast输出多引用的场景不做处理
-  if (node_cast->GetAllOutDataAnchors().size() != 1UL) {
+  if (node_cast->GetOutNodesSize() != 1UL) {
     GELOGD("Node %s with single output and multiple refs, do not support gen nddma.", node_cast->GetNamePtr());
     return ge::FAILED;
   }

@@ -55,8 +55,7 @@
 #include "model_args_layout_planner.h"
 #include "proto/task.pb.h"
 #include "task_args_refresh_type_classifier.h"
-#include "toolchain/prof_api.h"
-#include "toolchain/prof_common.h"
+#include "aprof_pub.h"
 
 namespace ge {
 constexpr uint32_t kAddrRefreshOpParamOffset = 48U;

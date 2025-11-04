@@ -12,4 +12,6 @@ target_link_libraries(graph_wrapper PRIVATE
         graph_base
         -lrt
         -ldl
+        air_headers
+        ge_runner
 )

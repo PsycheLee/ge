@@ -68,12 +68,12 @@ class ExternalAllocatorUtStub : public Allocator {
 
 class StubExecutor : public Executor {
  public:
-  Status LoadGraph(const FlowModelPtr &ge_root_model, const GraphNodePtr &graph_node,
+  Status LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                    const rtStream_t stream = nullptr) override {
     return SUCCESS;
   }
 
-  Status UnloadGraph(const FlowModelPtr &ge_root_model, const uint32_t graph_id) override {
+  Status UnloadGraph(const GeRootModelPtr &ge_root_model, const uint32_t graph_id) override {
     return SUCCESS;
   }
 
@@ -173,14 +173,14 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test) {
   uint32_t graph_id = 1;
   std::map<std::string, std::string> options_init = {};
   uint64_t session_id = 1;
-  dlog_setlevel(0, 0, 0);
   InnerSession inner_session(session_id, options_init);
   std::map<AscendString, AscendString> options = {};
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->flow_model_ = MakeShared<FlowModel>(compute_graph);
+  graph_node->ge_root_model_ = MakeShared<GeRootModel>();
+  graph_node->ge_root_model_->Initialize(compute_graph);
   inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
   // not compiled
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
@@ -193,11 +193,9 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test) {
   graph_node->SetRunFlag(false);
   graph_node->SetCompiledFlag(true);
   options.emplace("ge.exec.frozenInputIndexes", "1;2");
-  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
-  
-  // graph has been loaded
+  // ge root model with out ge_model
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
-  
+
   // without executor
   inner_session.graph_manager_.executor_ = nullptr;
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
@@ -217,7 +215,8 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test_with_invalid_frozenInputIndexes) {
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->flow_model_ = MakeShared<FlowModel>(compute_graph);
+  graph_node->ge_root_model_ = MakeShared<GeRootModel>();
+  graph_node->ge_root_model_->Initialize(compute_graph);
   inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
 
   // graph compiled
@@ -230,7 +229,8 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test_with_invalid_frozenInputIndexes) {
   auto iter = options.find("ge.exec.frozenInputIndexes");
   options.erase(iter);
   options.emplace("ge.exec.frozenInputIndexes", "");
-  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  // ge root model with out ge_model
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
@@ -673,10 +673,7 @@ TEST_F(UtestInnerSession, PaRemapped_Match) {
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
 
-  auto flow_root_model = MakeShared<FlowModel>(compute_graph);
-  flow_root_model->AddSubModel(ge_root_model);
-
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetComputeGraph(compute_graph);
   graph_node->SetRunFlag(false);
   graph_node->SetBuildFlag(true);
@@ -685,7 +682,6 @@ TEST_F(UtestInnerSession, PaRemapped_Match) {
   // Graph not load
   EXPECT_EQ(inner_session.PaRemapped(100UL, 0UL, 50UL), PARAM_INVALID);
   ge_root_model->SetModelId(model_id);
-  flow_root_model->SetModelId(model_id);
 
   shared_ptr<DavinciModel> model = MakeShared<DavinciModel>(0, nullptr);
   model->SetId(model_id);
@@ -735,12 +731,9 @@ TEST_F(UtestInnerSession, PaRemapped_UnknownCheck) {
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
 
-  auto flow_root_model = MakeShared<FlowModel>(compute_graph);
   ge_root_model->SetModelId(model_id);
-  flow_root_model->AddSubModel(ge_root_model);
-  flow_root_model->SetModelId(model_id);
 
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetComputeGraph(compute_graph);
   graph_node->SetRunFlag(false);
   graph_node->SetBuildFlag(true);
@@ -770,12 +763,9 @@ TEST_F(UtestInnerSession, PaRemapped_hybrid_FAILED) {
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
 
-  auto flow_root_model = MakeShared<FlowModel>(compute_graph);
   ge_root_model->SetModelId(model_id);
-  flow_root_model->AddSubModel(ge_root_model);
-  flow_root_model->SetModelId(model_id);
 
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetComputeGraph(compute_graph);
   graph_node->SetRunFlag(false);
   graph_node->SetBuildFlag(true);

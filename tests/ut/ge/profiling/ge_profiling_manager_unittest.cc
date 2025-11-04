@@ -64,35 +64,7 @@ enum ProfCommandHandleType {
   };
   constexpr int32_t TMP_ERROR = -1;       // RT_ERROR
 
-  int32_t ReporterCallback2(uint32_t moduleId, uint32_t type, void *data, uint32_t len) {
-      ReporterData *report_data = reinterpret_cast<ReporterData *>(data);
-      std::string tag(report_data->tag);
-      if (tag == "task_desc_info") {
-        MsprofGeProfTaskData *task_data_ptr = reinterpret_cast<MsprofGeProfTaskData *>(report_data->data);
-        EXPECT_EQ(1, task_data_ptr->opName.type);
-        EXPECT_STREQ("test", task_data_ptr->opName.data.dataStr);
-        EXPECT_EQ(0, task_data_ptr->opType.type);
-        EXPECT_NE(0, task_data_ptr->opType.data.hashId);
-      } else {
-        MsprofGeProfTensorData *tensor_data_ptr = reinterpret_cast<MsprofGeProfTensorData *>(report_data->data);
-        if (tensor_data_ptr->tensorNum == 5) {
-          EXPECT_EQ(tensor_data_ptr->tensorData[0].dataType, DT_INT8);
-          std::vector<int64_t> expect_shape = {1, 1};
-          for (size_t i = 0U; i < expect_shape.size(); ++i) {
-            EXPECT_EQ(tensor_data_ptr->tensorData[0].shape[i], expect_shape[i]);
-          }
-          EXPECT_EQ(tensor_data_ptr->tensorData[0].format, FORMAT_NCHW);
-        } else {
-          EXPECT_EQ(tensor_data_ptr->tensorData[0].dataType, DT_INT8);
-          std::vector<int64_t> expect_shape = {1, 2};
-          for (size_t i = 0U; i < expect_shape.size(); ++i) {
-            EXPECT_EQ(tensor_data_ptr->tensorData[0].shape[i], expect_shape[i]);
-          }
-          EXPECT_EQ(tensor_data_ptr->tensorData[0].format, FORMAT_NCHW);
-        }
-      }
-    return 0;
-  }
+
 }
 
 class UtestGeProfilingManager : public testing::Test {
@@ -130,22 +102,12 @@ void CreateGraph(Graph &graph) {
   graph.SetInputs(inputs).SetOutputs(outputs).SetTargets(targets);
 }
 
-TEST_F(UtestGeProfilingManager, plungin_init_) {
-  Status ret = ProfilingManager::Instance().PluginInit();
-  EXPECT_EQ(ret, SUCCESS);
-}
 
 TEST_F(UtestGeProfilingManager, Prof_finalize_) {
   Status ret = ProfilingManager::Instance().ProfFinalize();
   EXPECT_EQ(ret, ge::SUCCESS);
 }
 
-TEST_F(UtestGeProfilingManager, report_data_) {
-  std::string data = "ge is better than tensorflow.";
-  std::string tag_name = "fmk";
-  EXPECT_NO_THROW(ProfilingManager::Instance().ReportData(0,
-    reinterpret_cast<unsigned char *>(const_cast<char *>(data.c_str())), sizeof(data), tag_name));
-}
 
 TEST_F(UtestGeProfilingManager, get_fp_bp_point_) {
   map<std::string, string> options_map = {
@@ -175,22 +137,6 @@ TEST_F(UtestGeProfilingManager, get_fp_bp_point_empty) {
   ProfilingProperties::Instance().GetFpBpPoint(fp_point, bp_point);
   EXPECT_EQ(fp_point, "");
   EXPECT_EQ(bp_point, "");
-}
-
-TEST_F(UtestGeProfilingManager, set_step_info_success) {
-  uint64_t index_id = 0;
-  auto stream = (rtStream_t)0x1;
-  Status ret = ProfSetStepInfo(index_id, 0, stream);
-  EXPECT_EQ(ret, ge::SUCCESS);
-  ret = ProfSetStepInfo(index_id, 1, stream);
-  EXPECT_EQ(ret, ge::SUCCESS);
-}
-
-TEST_F(UtestGeProfilingManager, set_step_info_failed) {
-  uint64_t index_id = 0;
-  auto stream = (rtStream_t)0x1;
-  Status ret = ProfSetStepInfo(index_id, 2, stream);
-  EXPECT_EQ(ret, ge::FAILED);
 }
 
 TEST_F(UtestGeProfilingManager, handle_subscribe_info) {
@@ -360,16 +306,7 @@ TEST_F(UtestGeProfilingManager, start_profiling_failed) {
   Status ret = ProfilingManager::Instance().ProfStartProfiling(module, cmd_params_map);
   EXPECT_EQ(ret, ge::FAILED);
 }
-TEST_F(UtestGeProfilingManager, prof_step_info_success) {
-  ProfilingProperties::Instance().SetLoadProfiling(true);
-  uint32_t device_id = 0;
-  uint64_t index_id = 1U;
-  uint16_t tag_id = 1;
-  uint32_t model_id = 1U;
-  rtStream_t stream = nullptr;
-  const auto ret =  ProfilingManager::Instance().ProfileStepInfo(index_id, model_id, tag_id, stream, device_id);
-  EXPECT_EQ(ge::SUCCESS, ret);
-}
+
 
 void BuildTaskDescInfo(TaskDescInfo &task_info) {
   task_info.op_name = "test";
@@ -382,47 +319,7 @@ void BuildTaskDescInfo(TaskDescInfo &task_info) {
   task_info.task_type = "AI_CPU";
 }
 
-TEST_F(UtestGeProfilingManager, prof_task_info_success) {
-  TaskDescInfo task_info_1{};
-  BuildTaskDescInfo(task_info_1);
-  TaskDescInfo task_info_2{};
-  BuildTaskDescInfo(task_info_2);
-  task_info_2.op_name = "test2";
-  task_info_2.shape_type = "test";
-  task_info_2.task_type = "test";
-  auto &prof_mgr = ProfilingManager::Instance();
-  ProfilingTestUtil::Instance().SetProfFunc(ReporterCallback2);
-  uint32_t model_id =1;
-  uint32_t device_id = 1;
-  std::vector<TaskDescInfo> task_info_lst;
-  task_info_lst.emplace_back(task_info_1);
-  task_info_lst.emplace_back(task_info_2);
-  prof_mgr.ProfilingTaskDescInfo(model_id, device_id, task_info_lst);
-  EXPECT_NO_THROW(ProfilingTestUtil::Instance().Clear());
-}
 
-TEST_F(UtestGeProfilingManager, prof_op_info_success) {
-  TaskDescInfo task_info{};
-  BuildTaskDescInfo(task_info);
-  std::vector<DataType> data_type(6,DT_INT8);
-  task_info.input_data_type = data_type;
-  task_info.output_data_type = data_type;
-  std::vector<std::vector<int64_t>> shape1 = {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}};
-  std::vector<std::vector<int64_t>> shape2 = {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 2}, {1, 3}};
-  task_info.input_shape = shape1;
-  task_info.output_shape = shape2;
-  std::vector<Format> format(6, FORMAT_NCHW);
-  task_info.input_format = format;
-  task_info.output_format = format;
-  auto &prof_mgr = ProfilingManager::Instance();
-  ProfilingTestUtil::Instance().SetProfFunc(ReporterCallback2);
-  const uint32_t model_id = 1;
-  const uint32_t device_id = 1;
-  std::vector<TaskDescInfo> task_info_lst;
-  task_info_lst.emplace_back(task_info);
-  prof_mgr.ProfilingOpInputOutInfo(task_info, model_id, device_id, 0UL, "tensor_data_info");
-  EXPECT_NO_THROW(ProfilingTestUtil::Instance().Clear());
-}
 
 
 class DModelListener : public ge::ModelListener {

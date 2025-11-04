@@ -83,7 +83,6 @@ void SetOptionNameMap(std::map<std::string, std::string> &options) {
     (void)ge::GetContext().SetOptionNameMap(iter->second);
   }
 }
-
 }  // namespace
 static std::shared_ptr<GELib> instancePtr_ = nullptr;
 

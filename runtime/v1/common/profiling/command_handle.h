@@ -11,7 +11,6 @@
 #define GE_COMMON_PROFILING_COMMAND_HANDLE_H_
 
 #include "runtime/base.h"
-#include "toolchain/prof_common.h"
 
 namespace ge {
 // RTS Callback(runtime/base.h): typedef rtError_t (*rtProfCtrlHandle)(uint32_t type, void *data, uint32_t len)

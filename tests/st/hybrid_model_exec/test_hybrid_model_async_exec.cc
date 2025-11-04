@@ -1020,6 +1020,7 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2
 
   std::map<std::string, std::string> options;
   options["ge.inputBatchCpy"] = "1";
+  options["ge.inputPlacement"] = "DeviceHbm";
   ge::GetThreadLocalContext().SetSessionOption(options);
   ge::GetThreadLocalContext().SetGraphOption(options);
 

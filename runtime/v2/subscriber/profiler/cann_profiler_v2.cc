@@ -20,7 +20,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "subscriber/subscriber_utils.h"
 #include "aicore/launch_kernel/ai_core_launch_kernel.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "engine/node_converter_utils.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "common/sgt_slice_type.h"
