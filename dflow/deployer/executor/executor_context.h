@@ -21,7 +21,6 @@
 #include "framework/common/helper/om_file_helper.h"
 #include "common/model/ge_root_model.h"
 #include "executor/dynamic_model_executor.h"
-#include "executor/server_model_executor.h"
 #include "executor/proxy_dynamic_model_executor.h"
 #include "proto/deployer.pb.h"
 #include "common/model/model_deploy_resource.h"
@@ -80,19 +79,15 @@ class ExecutorContext {
                                const LoadParam &params);
     virtual Status DoLoadModelWithQ(const std::shared_ptr<GeRootModel> &root_model,
                                     const LoadParam &params);
-    virtual Status DoLoadModelWithData(const std::shared_ptr<GeRootModel> &root_model,
-                                       const LoadParam &params);
 
     virtual Status DoUnloadModel(uint32_t model_id) const;
     virtual std::unique_ptr<DynamicModelExecutor> CreateDynamicModelExecutor(bool is_host);
     virtual std::unique_ptr<ProxyDynamicModelExecutor> CreateProxyDynamicModelExecutor();
-    virtual std::unique_ptr<ServerModelExecutor> CreateServerModelExecutor();
 
    private:
     static Status CheckAicpuAlignTask(const InputAlignAttrs &input_align_attrs);
     uint32_t inner_model_id_ = UINT32_MAX;
     std::unique_ptr<DynamicModelExecutor> dynamic_model_executor_;
-    std::unique_ptr<ServerModelExecutor> server_model_executor_;
     bool loaded_ = false;
     int32_t esched_process_priority_ = -1;  // -1 is user unset eshced priority
     int32_t esched_event_priority_ = -1;

@@ -65,11 +65,9 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/device_info.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/node_info.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/heterogeneous_deploy_planner.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/model_load_planner.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/rank_deploy_planner.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/resource_allocator.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/resource_manager.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/spmd_deploy_planner.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_id_resource_manager.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_event_dispatcher.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_model.cc
@@ -81,7 +79,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/executor/model_events_builder.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/engine_daemon.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/engine_thread.cc
-    ${AIR_CODE_DIR}/dflow/deployer/executor/server_model_executor.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/sched_task_info.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_loader.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model.cc

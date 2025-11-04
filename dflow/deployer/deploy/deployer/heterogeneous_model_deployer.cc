@@ -21,7 +21,6 @@
 #include "deploy/flowrm/flow_route_planner.h"
 #include "deploy/model_send/flow_model_sender.h"
 #include "graph/debug/ge_attr_define.h"
-#include "deploy/resource/model_load_planner.h"
 #include "deploy/resource/rank_deploy_planner.h"
 
 namespace ge {

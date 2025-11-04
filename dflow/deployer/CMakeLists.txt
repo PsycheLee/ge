@@ -117,12 +117,10 @@ set(HELPER_RESOURCE_MANAGER_SRC_LIST
         deploy/resource/deployer_port_distributor.cc
         deploy/resource/device_info.cc
         deploy/resource/heterogeneous_deploy_planner.cc
-        deploy/resource/model_load_planner.cc
         deploy/resource/node_info.cc
         deploy/resource/rank_deploy_planner.cc
         deploy/resource/resource_allocator.cc
         deploy/resource/resource_manager.cc
-        deploy/resource/spmd_deploy_planner.cc
         )
 
 set(HELPER_DEPLOYER_SRC_LIST
@@ -163,7 +161,6 @@ set(HELPER_EXECUTOR_SRC_LIST
         executor/event_handler.cc
         executor/executor_context.cc
         executor/model_events_builder.cc
-        executor/server_model_executor.cc
         executor/proxy_dynamic_model_executor.cc)
 
 set(LIB_MODEL_DEPLOYER_SRC_LIST
@@ -354,7 +351,6 @@ set(NPU_EXECUTOR_SRC_LIST
         executor/event_handler.cc
         executor/executor_context.cc
         executor/model_events_builder.cc
-        executor/server_model_executor.cc
         executor/npu_executor.cc
         executor/proxy_dynamic_model_executor.cc
         )
@@ -449,7 +445,6 @@ set(HOST_CPU_EXECUTOR_SRC_LIST
         executor/event_handler.cc
         executor/executor_context.cc
         executor/model_events_builder.cc
-        executor/server_model_executor.cc
         executor/host_cpu_executor.cc
         executor/proxy_dynamic_model_executor.cc
         )
