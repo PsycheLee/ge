@@ -1114,7 +1114,7 @@ Status TbeJsonFileParse::ParseFatbinInfo() {
     return SUCCESS;
   }
   std::string op_type = op_desc_->GetType();
-  if (FatbinInfo::Instance().CheckFatbinInfo(op_type)) {
+  if (TileFwkOpInfo::Instance().CheckFatbinInfo(op_type)) {
     FE_LOGD("Node[%s, %s]: hit fatbin info cache, no need to parse fatbin.",
             op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return SUCCESS;
@@ -1133,7 +1133,7 @@ Status TbeJsonFileParse::ParseFatbinInfo() {
                     op_desc_->GetName().c_str());
     return FAILED;
   }
-  FatbinInfo::Instance().SetFatbinInfo(op_type, fatbin_kernel_info_map);
+  TileFwkOpInfo::Instance().SetFatbinInfo(op_type, fatbin_kernel_info_map);
   return SUCCESS;
 }
 }  // namespace fe

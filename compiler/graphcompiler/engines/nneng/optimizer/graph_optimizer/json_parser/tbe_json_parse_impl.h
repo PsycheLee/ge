@@ -19,7 +19,7 @@
 #include "common/fe_log.h"
 #include "common/util/op_info_util.h"
 #include "graph/compute_graph.h"
-#include "common/fatbin_info.h"
+#include "common/tile_fwk_op_info.h"
 
 namespace fe {
 using JsonExpcetion = nlohmann::json::exception;

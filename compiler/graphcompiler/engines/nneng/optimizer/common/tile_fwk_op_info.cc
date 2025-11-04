@@ -7,19 +7,19 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/fatbin_info.h"
+#include "common/tile_fwk_op_info.h"
 #include "common/fe_log.h"
 
 namespace fe {
-FatbinInfo::FatbinInfo() {}
-FatbinInfo::~FatbinInfo() {}
+TileFwkOpInfo::TileFwkOpInfo() {}
+TileFwkOpInfo::~TileFwkOpInfo() {}
 
-FatbinInfo& FatbinInfo::Instance() {
-  static FatbinInfo fatbin_info;
-  return fatbin_info;
+TileFwkOpInfo& TileFwkOpInfo::Instance() {
+  static TileFwkOpInfo tile_fwk_op_info;
+  return tile_fwk_op_info;
 }
 
-bool FatbinInfo::CheckFatbinInfo(const std::string &op_type) const {
+bool TileFwkOpInfo::CheckFatbinInfo(const std::string &op_type) const {
   std::lock_guard<std::mutex> lock_guard(fatbin_info_mutex_);
   auto iter = fatbin_info_map_.find(op_type);
   if (iter == fatbin_info_map_.end()) {
@@ -29,7 +29,7 @@ bool FatbinInfo::CheckFatbinInfo(const std::string &op_type) const {
   return true;
 }
 
-Status FatbinInfo::GetFatbinInfo(const std::string &op_type, const uint64_t &config_key,
+Status TileFwkOpInfo::GetFatbinInfo(const std::string &op_type, const uint64_t &config_key,
                                  SubkernelInfo &subkernel_info) const {
   std::lock_guard<std::mutex> lock_guard(fatbin_info_mutex_);
   FE_LOGD("Node[type=%s]: config key is %lu, fatbin_info_map_ size is %zu.", op_type.c_str(),
@@ -50,7 +50,7 @@ Status FatbinInfo::GetFatbinInfo(const std::string &op_type, const uint64_t &con
   return SUCCESS;
 }
 
-void FatbinInfo::SetFatbinInfo(const std::string &op_type, const FatbinKernelInfoMap &fatbin_kernel_info_map) {
+void TileFwkOpInfo::SetFatbinInfo(const std::string &op_type, const FatbinKernelInfoMap &fatbin_kernel_info_map) {
   std::lock_guard<std::mutex> lock_guard(fatbin_info_mutex_);
   auto iter = fatbin_info_map_.find(op_type);
   if (iter != fatbin_info_map_.end()) {
@@ -58,5 +58,26 @@ void FatbinInfo::SetFatbinInfo(const std::string &op_type, const FatbinKernelInf
     return;
   }
   fatbin_info_map_.emplace(op_type, fatbin_kernel_info_map);
+}
+
+bool TileFwkOpInfo::GetTileFwkOpFlag(const std::string &op_type, bool &tile_fwk_op_flag) const {
+  std::lock_guard<std::mutex> lock_guard(tile_fwk_op_flag_mutex_);
+  auto iter = tile_fwk_op_flag_map_.find(op_type);
+  if (iter == tile_fwk_op_flag_map_.end()) {
+    FE_LOGD("Node[type=%s]: failed to match the op type from tile_fwk_op_flag_map.", op_type.c_str());
+    return false;
+  }
+  tile_fwk_op_flag = iter->second;
+  return true;
+}
+
+void TileFwkOpInfo::SetTileFwkOpFlag(const std::string &op_type, const bool &tile_fwk_op_flag) {
+  std::lock_guard<std::mutex> lock_guard(tile_fwk_op_flag_mutex_);
+  auto iter = tile_fwk_op_flag_map_.find(op_type);
+  if (iter != tile_fwk_op_flag_map_.end()) {
+    FE_LOGD("Node[type=%s]: fatbin_kernel_info_map has been set.", op_type.c_str());
+    return;
+  }
+  tile_fwk_op_flag_map_.emplace(op_type, tile_fwk_op_flag);
 }
 }  // namespace fe

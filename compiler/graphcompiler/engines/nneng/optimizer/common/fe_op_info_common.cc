@@ -25,7 +25,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "graph/utils/op_type_utils.h"
-#include "common/fatbin_info.h"
+#include "common/tile_fwk_op_info.h"
 namespace fe {
 std::mutex run_info_map_mutex;
 std::unordered_map<std::string, RunInfoPtr> run_info_map;
@@ -302,14 +302,13 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   SetTilingResult(op_desc, tiling_info);
   FE_LOGD("Success do Tiling for node:%s, tiling_data size:%zu, blockdim:%u.", node->GetName().c_str(),
           tiling_info->GetAllTilingData().str().size(), tiling_info->GetBlockDim());
-  if (UpdateTileFwkKernelInfo(op_desc, tiling_info) != SUCCESS) {
-    FE_LOGE("Node[%s, %s]: failed to update tile fwk kernel info.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-    return FAILED;
-  }
   return SUCCESS;
 }
 
-Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info) {
+Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc) {
+  RunInfoPtr tiling_info = nullptr;
+  tiling_info = op_desc->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, tiling_info);
+  FE_CHECK_NOTNULL(tiling_info);
   bool tile_fwk_op_flag = false;
   (void)ge::AttrUtils::GetBool(op_desc, kAttrTileFwkOpStr, tile_fwk_op_flag);
   if (!tile_fwk_op_flag) {
@@ -319,7 +318,7 @@ Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &t
   FE_LOGD("Node[%s, %s]: config_key is %lu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), config_key);
 
   SubkernelInfo subkernel_info;
-  if (FatbinInfo::Instance().GetFatbinInfo(op_desc->GetType(), config_key, subkernel_info) != SUCCESS) {
+  if (TileFwkOpInfo::Instance().GetFatbinInfo(op_desc->GetType(), config_key, subkernel_info) != SUCCESS) {
     FE_LOGE("Node[%s, %s]: failed to get subkernel info by config key %lu.",
             op_desc->GetNamePtr(), op_desc->GetTypePtr(), config_key);
     return FAILED;
@@ -330,7 +329,7 @@ Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &t
   if (!workspaces.empty()) {
     subkernel_info.workspace_size += workspaces[0];
   } else {
-    FE_LOGW("Node[%s, %s]: workspace list is empty.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    FE_LOGD("Node[%s, %s]: workspace list is empty.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   }
   FE_LOGD("Node[%s, %s]: block dim is %ld, workspace size is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
           subkernel_info.block_dim, subkernel_info.workspace_size);
@@ -349,8 +348,6 @@ Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &t
       subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::Kernel)],
       subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::Kernel)] +
       kernel_header.dataSize[static_cast<size_t>(KernelContextType::Kernel)]);
-  FE_LOGD("Node[%s, %s]: op binary size is %zu, kernel size is %zu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-          op_binary_bin.size(), kernel_bin.size());
   ge::Buffer op_binary_buffer =
       ge::Buffer::CopyFrom(reinterpret_cast<uint8_t*>(op_binary_bin.data()), op_binary_bin.size());
   (void)ge::AttrUtils::SetBytes(op_desc, kAttrSubkernelOpBinaryStr, op_binary_buffer);
@@ -362,8 +359,17 @@ Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &t
   FE_MAKE_SHARED(kernel_bin_ptr =
       std::make_shared<ge::OpKernelBin>(kernel_name, std::move(kernel_bin)), return FAILED);
   (void)op_desc->SetExtAttr(attr_prefix + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
-  (void)ge::AttrUtils::SetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, subkernel_info.block_dim);
+
+  int32_t block_dim = 0;
+  (void)ge::AttrUtils::GetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
+  if (subkernel_info.block_dim < block_dim) {
+    FE_LOGD("Node[%s, %s]: block dim changes from %ld to %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+            block_dim, subkernel_info.block_dim);
+    (void)ge::AttrUtils::SetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, subkernel_info.block_dim);
+  }
   op_desc->SetWorkspaceBytes({subkernel_info.workspace_size});
+  FE_LOGD("Node[%s, %s]: op binary size is %zu, kernel size is %ld.", op_desc->GetNamePtr(),
+          op_desc->GetTypePtr(), op_binary_bin.size(), kernel_bin_ptr->GetBinDataSize());
   return SUCCESS;
 }
 }  // namespace fe
