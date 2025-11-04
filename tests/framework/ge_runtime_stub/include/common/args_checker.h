@@ -280,10 +280,7 @@ private:
       GELOGE(FAILED, "get graph node failed, graph id:%u", graph_id_);
       return FAILED;
     }
-    FlowModelPtr flow_model = graph_node->GetFlowModel();
-    const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-    GE_CHECK_NOTNULL(ge_graph_model);
-    const auto ge_root_model = ge_graph_model->GetGeRootModel();
+    const auto ge_root_model = graph_node->GetGeRootModel();
     GE_CHECK_NOTNULL(ge_root_model);
 
     const auto &root_graph = ge_root_model->GetRootGraph();

@@ -341,17 +341,17 @@ void BuildGraphModel4(const ComputeGraphPtr &graph, const uint32_t mem_offset, G
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 0));
 }
 
-Status KnownDynamicExecute(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root_model, const FlowModelPtr &flow_root_model) {
+Status KnownDynamicExecute(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root_model) {
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   //-- Run Asynchronous
   TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
@@ -398,23 +398,23 @@ Status KnownDynamicExecute(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root
   EXPECT_EQ(run_status, SUCCESS);
   EXPECT_EQ(run_outputs.size(), 2U);
 
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   ge_root_model->ClearAllModelId();
   return run_status;
 }
 
-Status KnownDynamicRunSync(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root_model, const FlowModelPtr &flow_root_model) {
+Status KnownDynamicRunSync(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root_model) {
   GraphId graph_id = 2001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(false);
 
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   //-- Run Synchronous
   GeTensorDesc sync_tensor_desc(GeShape(), FORMAT_ND, DT_INT64);
@@ -435,7 +435,7 @@ Status KnownDynamicRunSync(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root
   EXPECT_NE(model_executor.RunGraphWithStream(graph_node, graph_id, run_stream, sync_input_tensors, sync_outputs),
 	    SUCCESS);
 
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   ge_root_model->ClearAllModelId();
   return SUCCESS;
@@ -451,16 +451,14 @@ TEST_F(DynamicKnownTest, execute_known_from_dynamic) {
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
   BuildGraphModel2(dynamic, mem_offset, ge_root_model);
   BuildGraphModel3(davinci, mem_offset, ge_root_model, then_branch, else_branch);
   BuildGraphModel4(collect, mem_offset, ge_root_model);
 
   {
     // Test LoadModelOnline: -> DoLoadHybridModelOnline.
-    EXPECT_EQ(KnownDynamicExecute(graph, ge_root_model, flow_root_model), SUCCESS);
-    EXPECT_EQ(KnownDynamicRunSync(graph, ge_root_model, flow_root_model), SUCCESS);
+    EXPECT_EQ(KnownDynamicExecute(graph, ge_root_model), SUCCESS);
+    EXPECT_EQ(KnownDynamicRunSync(graph, ge_root_model), SUCCESS);
   }
   runtime2_env[0] = {'1'};
   mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));

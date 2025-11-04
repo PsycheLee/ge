@@ -65,7 +65,7 @@ ge::Status ModelRtVarManager::RestoreDeviceVariables(const std::vector<ge::NodeP
   for (const auto &node : variables) {
     auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
-    if (op_desc->GetType() != ge::VARIABLE) {
+    if ((op_desc->GetType() != ge::VARIABLE) && (op_desc->GetType() != ge::CONSTANTOP)) {
       continue;
     }
     const auto &var_desc = op_desc->GetOutputDesc(0U);

@@ -8,6 +8,96 @@
 # ======================================================================================================================
 add_subdirectory(jit_execution)
 
+if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
+    message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")
+
+set(RUNNER_SRC_LIST_V2
+    "client/ge_api_v2.cc"
+    "session_v2/inner_ge_session.cc"
+    "session_v2/ge_session_manager.cc"
+    "common/plugin/tbe_plugin_manager.cc"
+)
+
+############ libge_runner_v2.so ############
+add_library(ge_runner_v2 SHARED
+    ${RUNNER_SRC_LIST_V2}
+)
+
+target_compile_definitions(ge_runner_v2 PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    REUSE_MEMORY=1
+    FMK_SUPPORT_DUMP
+    DAVINCI_CLOUD
+    google=ascend_private
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_compile_options(ge_runner_v2 PRIVATE
+    -O2
+    -fno-common
+    -Werror
+    -Wextra
+    -Wfloat-equal
+    -fvisibility=default
+)
+
+target_include_directories(ge_runner_v2 SYSTEM PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/base
+    ${AIR_CODE_DIR}/compiler
+    ${AIR_CODE_DIR}/runtime/v1
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
+    )
+
+target_link_options(ge_runner_v2 PRIVATE
+    -Wl,-Bsymbolic
+)
+
+target_link_libraries(ge_runner_v2
+    PRIVATE
+        intf_pub
+        cce_headers
+        ge_compiler
+        ge_executor_shared
+        davinci_executor
+        hybrid_executor
+        gert
+        -Wl,--as-needed
+        graph
+        graph_base
+        ge_common
+        ge_common_base
+        register
+        opp_registry
+        runtime
+        dflow_runner
+        error_manager
+        ascend_hal_stub
+        msprofiler_fwk_share
+        profapi_share
+        adump_server
+        $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
+        static_mmpa
+        slog
+        c_sec
+        ascend_protobuf
+        json
+        qos_manager
+        jit_exe
+        -Wl,--no-as-needed
+        -lrt
+        -ldl
+    PUBLIC
+        air_headers
+)
+
 set(RUNNER_SRC_LIST
     "client/ge_api.cc"
     "session/inner_session.cc"
@@ -16,8 +106,6 @@ set(RUNNER_SRC_LIST
     "common/plugin/tbe_plugin_manager.cc"
 )
 
-if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
-message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")
 ############ libge_runner.so ############
 add_library(ge_runner SHARED
     ${RUNNER_SRC_LIST}
@@ -64,6 +152,7 @@ target_link_libraries(ge_runner
     PRIVATE
         intf_pub
         cce_headers
+        ge_runner_v2
         ge_compiler
         ge_executor_shared
         davinci_executor

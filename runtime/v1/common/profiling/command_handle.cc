@@ -15,7 +15,7 @@
 #include "framework/omg/omg_inner_types.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "toolchain/prof_api.h"
+#include "aprof_pub.h"
 #include "graph/ge_context.h"
 
 namespace ge {

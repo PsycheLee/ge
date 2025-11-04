@@ -145,8 +145,6 @@ TEST_F(UtestGraphExecuteTest, test_with_subscribe_success) {
   uint32_t model_id = 2001U;
   GraphNodePtr graph_node = std::make_shared<GraphNode>(graph_id);
   DavinciModel model(model_id, nullptr);
-  auto &profiling_manager = ProfilingManager::Instance();
-  profiling_manager.reporter_max_len_ = 1024;
   ProfilingProperties::Instance().SetSubscribeInfo(0, 1, true);
   ProfilingManager::Instance().SetGraphIdToModelMap(graph_id, model_id);
   auto ret = ModelManager::GetInstance().ModelSubscribe(graph_id);

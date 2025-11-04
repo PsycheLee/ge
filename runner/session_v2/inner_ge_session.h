@@ -44,7 +44,7 @@ class InnerGeSession {
 
   Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream);
 
-  Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);
+  Status RunGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
 
   Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback);
 
@@ -78,6 +78,8 @@ class InnerGeSession {
   Status RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const;
 
   Status UnregisterExternalAllocator(const void * const stream) const;
+
+  Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
 
   /*
    * @brief 将origin_graph_id图的fork一份，fork出的图与原始图共享编译model，fork出的图可以独立加载出新实例并执行

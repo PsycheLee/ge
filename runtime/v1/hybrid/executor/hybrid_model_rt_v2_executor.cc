@@ -31,6 +31,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "common/profiling/profiling_manager.h"
 #include "ge/ge_api_types.h"
+#include "utils/utils.h"
 #include "runtime/rt_error_codes.h"
 #include "core/utils/tensor_utils.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -139,6 +140,12 @@ ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
   }
   GE_ASSERT_RT_OK(rt_ret, "SyncStream return %d", rt_ret);
   return ge::SUCCESS;
+}
+
+bool IsInputPlacementOnDeviceHbm() {
+  std::string input_placement;
+  (void)ge::GetThreadLocalContext().GetOption("ge.inputPlacement", input_placement);
+  return input_placement == "DeviceHbm";
 }
 }  // namespace
 
@@ -1313,6 +1320,10 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
       }
 
       input_mem_block.emplace_back(mem_block_to_keep);
+    }
+    // 如果输入Data是kOnDeviceHbm，后续rt2 lowering时就会减少构图，避免执行时判断是否需要H2D
+    if (!run_ctx_.host_exec_flag_ && IsInputPlacementOnDeviceHbm()) {
+      GE_ASSERT_TRUE(input->GetPlacement() == gert::kOnDeviceHbm);
     }
     GELOGI("  Input %zu %s", i, DebugString(*input).c_str());
   }

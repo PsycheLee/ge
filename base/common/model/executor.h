@@ -37,21 +37,21 @@ class Executor {
   /**
    * @ingroup ge
    * @brief Load mode from graph.
-   * @param [in] FlowModel: root model of graph compiled.
+   * @param [in] GeRootModel: root model of graph compiled.
    * @param [in] GraphNode: node of graph.
    * @return Status result of function
    */
-  virtual Status LoadGraph(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node,
+  virtual Status LoadGraph(const GeRootModelPtr &root_model, const GraphNodePtr &graph_node,
                            const rtStream_t stream = nullptr) = 0;
 
   /**
    * @ingroup ge
    * @brief Unload mode.
-   * @param [in] FlowModel: root model of graph compiled.
+   * @param [in] root_model: root model of graph compiled.
    * @param [in] graph_id: graph identifier.
    * @return Status result of function
    */
-  virtual Status UnloadGraph(const FlowModelPtr &flow_model, const uint32_t graph_id) = 0;
+  virtual Status UnloadGraph(const GeRootModelPtr &root_model, const uint32_t graph_id) = 0;
 
   /**
    * @ingroup ge

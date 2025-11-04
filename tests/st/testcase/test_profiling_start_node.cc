@@ -177,11 +177,9 @@ TEST_F(ProfilingStartNodeTest, test_execute_graph_with_profiling_success) {
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetAsync(true);
   ProfilingProperties::Instance().SetLoadProfiling(true);
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
@@ -191,14 +189,14 @@ TEST_F(ProfilingStartNodeTest, test_execute_graph_with_profiling_success) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   // Test for Execute.
   GeTensor input0, input1;
   std::vector<GeTensor> inputs{input0, input1};
   std::vector<GeTensor> outputs;
   EXPECT_EQ(model_executor.RunGraph(graph_node, graph_id, inputs, outputs), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
   runtime2_env[1] = {'1'};
   mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));

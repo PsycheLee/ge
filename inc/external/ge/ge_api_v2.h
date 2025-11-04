@@ -21,10 +21,9 @@
  *    - SetGraphFixedFeatureMemoryBase/GetVariables/PaRemapped
  *    - AddGraphWithCopy renamed to AddGraphClone
  *
- * 2. RELOCATED INTERFACES (from ge_api.h to this header):
- *    - GEInitialize, GEFinalize
- *    - GEGetErrorMsgV2, GEGetWarningMsgV2
- *    Implementation moved from libge_runner.so to libge_runner_v2.so
+ * 2. UPGRADED INTERFACES:
+ *    - GEInitializeV2, GEFinalizeV2 (replace GEInitialize, GEFinalize)
+ *    - GEGetErrorMsgV3, GEGetWarningMsgV3 (replace GEGetErrorMsgV2, GEGetWarningMsgV2)
  *
  * 3. SESSION CLASS REPLACEMENT:
  *    - Session class replaced by new GeSession class
@@ -38,7 +37,7 @@
  *      Status CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs)
  *      Status LoadGraph(uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream) const
  *      Status RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
- *      Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallback callback)
+ *      Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallbackV2 callback)
  *      Status RunGraphWithStreamAsync(uint32_t graph_id, void *stream,
  *                                     const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
  *
@@ -62,6 +61,7 @@
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_graph_compile_summary.h"
+#include "ge/ge_ir_build.h"
 #include "graph/graph.h"
 #include "graph/tensor.h"
 #include "ge/ge_allocator.h"
@@ -199,7 +199,7 @@ class GE_FUNC_VISIBILITY GeSession {
   ///                        Please ensure that the implementation of the function is trusted.
   /// @return Status result of function
   ///
-  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallback callback);
+  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallbackV2 callback);
 
   ///
   /// @ingroup ge_graph
@@ -274,6 +274,14 @@ class GE_FUNC_VISIBILITY GeSession {
   /// @param [in] stream stream handle
   /// @return Status result of function
   Status UnregisterExternalAllocator(const void *const stream) const;
+
+  /// @ingroup ge_graph
+  /// @brief obtain the compiled model
+  /// @param [in] graph_id the graph id
+  /// @param [in] model_buffer the modelbufferdata
+  /// @return Status result of function
+  ///
+  Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
 
  private:
   uint64_t session_id_{0};

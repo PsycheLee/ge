@@ -20,7 +20,6 @@
 #include "depends/profiler/src/profiling_auto_checker.h"
 #include "runtime/v2/lowering/model_converter.h"
 #include "runtime/v2/lowering/graph_converter.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/execute/model_executor.h"
 #include "graph/load/model_manager/model_manager.h"
@@ -291,14 +290,12 @@ void TestStaticFftsPlusGraphLoad() {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -308,8 +305,8 @@ void TestStaticFftsPlusGraphLoad() {
   model_executor.StartRunThread();
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
       gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::ProfilingType>({gert::ProfilingType::kTaskTime}));
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 

@@ -13,6 +13,7 @@
 #include "common/ge_common/ge_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/tuning_utils.h"
+#include "graph_metadef/graph/ge_context.h"
 
 namespace ge {
 // todo llm的option不應該傳給GE，後續刪除
@@ -394,6 +395,7 @@ const std::set<std::string> ge_init_global_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
   configure_option::INPUT_BATCH_CPY,
+  "ge.AllowMultiGraphParallelCompile",
   OPTIMIZATION_SWITCH
 };
 
@@ -576,6 +578,7 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   "inf_nan",
   "ge.exec.hccl_tailing_optimize",
   "ge.autoMultistreamParallelMode",
+  "ge.inputPlacement",
   OPTION_EXEC_RANK_TABLE,
   OPTION_EXEC_HCOM_GROUPLIST,
   OPTION_EXEC_HCOM_RANK_MAPPING,
@@ -593,6 +596,7 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
   configure_option::INPUT_BATCH_CPY,
+  "ge.AllowMultiGraphParallelCompile",
   OPTIMIZATION_SWITCH
 };
 
@@ -821,5 +825,25 @@ const std::unordered_set<std::string> &GetAllGeOptionNames() {
     return tmp_set;
   }();
   return ge_option_set;
+}
+
+Status CheckAllowParallelCompile(const std::map<std::string, std::string> &options) {
+  const auto &value_iter = options.find("ge.AllowMultiGraphParallelCompile");
+  std::string parallel_option;
+  (void)ge::GetContext().GetOption("ge.AllowMultiGraphParallelCompile", parallel_option);
+  const auto parallel_compile = ((value_iter != options.end()) && (value_iter->second == "1")) ||
+                                (parallel_option == "1");
+  const auto &var_iter = options.find(ge::OPTION_EXEC_VARIABLE_ACC);
+  std::string var_acc_option;
+  (void)ge::GetContext().GetOption(ge::OPTION_EXEC_VARIABLE_ACC, var_acc_option);
+  const auto variable_acc = (((var_iter != options.end()) && (var_iter->second == "1"))) ||
+                            (var_acc_option == "1");
+  if (parallel_compile && variable_acc) {
+    REPORT_INNER_ERR_MSG("E19999",
+        "The options ge.AllowMultiGraphParallelCompile and ge.exec.variable_acc cannot both be set to \"1\""
+        " simultaneously.");
+    return ge::UNSUPPORTED;
+  }
+  return ge::SUCCESS;
 }
 }

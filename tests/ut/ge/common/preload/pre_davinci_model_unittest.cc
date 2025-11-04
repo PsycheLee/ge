@@ -68,7 +68,6 @@ TEST_F(PreDavinciModelUnittest, DoTaskSinkDefaultTaskSuccess) {
   SetKnownOpKernel(graph, mem_offset);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);

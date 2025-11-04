@@ -148,7 +148,6 @@ TEST_F(UtestNanoModelSaveHelper, RepackSoToOm)
   SetKnownOpKernel(graph, mem_offset);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
@@ -240,7 +239,6 @@ TEST_F(UtestNanoModelSaveHelper, GenHostFuncExeom)
   SetKnownOpKernel(graph, mem_offset);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
@@ -360,7 +358,6 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
   AttrUtils::SetInt(graph, "globalworkspace_size", 1);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
@@ -534,7 +531,6 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
   AttrUtils::SetInt(graph, "globalworkspace_size", 1);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
@@ -808,7 +804,6 @@ TEST_F(UtestNanoModelSaveHelper, GenWindowCacheExeom)
   AttrUtils::SetInt(graph, "globalworkspace_size", 1);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
@@ -951,7 +946,6 @@ TEST_F(UtestNanoModelSaveHelper, NanoEnablePrefetchTest)
   AttrUtils::SetBool(graph, "_is_graph_prefetch", true);
 
   ProfilingProperties::Instance().is_load_profiling_ = true;
-  ProfilingManager::Instance().reporter_max_len_ = 1024;
 
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);

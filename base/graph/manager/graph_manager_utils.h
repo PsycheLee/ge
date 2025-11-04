@@ -31,7 +31,6 @@
 #include "graph/model.h"
 #include "common/model/ge_model.h"
 #include "common/model/ge_root_model.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
 #include "external/register/register_fmk_types.h"
 #include "external/ge/ge_api_types.h"
 #include "external/ge/ge_graph_compile_summary.h"
@@ -133,6 +132,7 @@ class GraphNode {
   ComputeGraphPtr GetComputeGraph() const { return compute_graph_; }
   void SetComputeGraph(const ComputeGraphPtr &compute_graph) { compute_graph_ = compute_graph; }
 
+  // True for active states (compiling/loading/running), otherwise false.
   bool GetRunFlag() const { return run_flag_; }
   void SetRunFlag(const bool flag) { run_flag_ = flag; }
 
@@ -144,7 +144,7 @@ class GraphNode {
 
   bool GetCompiledFlag() const { return compiled_flag_; }
   void SetCompiledFlag(const bool flag) { compiled_flag_ = flag; }
-  bool GetBuildFlag() const { return build_flag_; }
+  bool GetBuildFlag() const { return build_flag_; } // CompileGraph/BuildGraph both set build_flag_ true
   void SetBuildFlag(const bool buildFlag) { build_flag_ = buildFlag; }
   bool GetLoadFlag() const { return load_flag_; }
   // allow repeatively load graph owns same graph id
@@ -152,8 +152,8 @@ class GraphNode {
   void SetLoadFlag(const bool load_flag) { load_flag_ = load_flag; }
   void SetIsSpecificStream(const bool specific_stream) { is_specific_stream_ = specific_stream; }
   bool IsSpecificStream() const { return is_specific_stream_; }
-  void SetFlowModel(const FlowModelPtr &flow_model) { flow_model_ = flow_model; }
-  FlowModelPtr GetFlowModel() const { return flow_model_; }
+  void SetGeRootModel(const GeRootModelPtr &ge_root_model) { ge_root_model_ = ge_root_model; }
+  GeRootModelPtr GetGeRootModel() const { return ge_root_model_; }
   const std::map<std::string, std::string>& GetOptions() const { return options_; }
   void SetOptions(const std::map<std::string, std::string> &options) { options_ = options; }
   void Lock();
@@ -275,7 +275,7 @@ class GraphNode {
   bool async_{false};
   bool is_specific_stream_{false};
   GeModelPtr ge_model_;
-  FlowModelPtr flow_model_;
+  GeRootModelPtr ge_root_model_;
   BlockingQueue<uint8_t> sem_;
   // consist with graph_count of same graph_id in graph_manager
   uint32_t load_count_{0U};

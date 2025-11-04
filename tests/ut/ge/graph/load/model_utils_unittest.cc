@@ -570,15 +570,4 @@ TEST_F(UtestModelUtils, MallocFreeP2pMem_Success_WhenUserNotSetFixedP2pMem) {
   ModelUtils::FreeExMem(0U, runtime_param, 0);
   EXPECT_EQ(runtime_param.memory_infos[RT_MEMORY_P2P_DDR].memory_base, nullptr);
 }
-
-TEST_F(UtestModelUtils, GetGeRootModels_Suspend) {
-  ge::PneModelPtr flow_model = nullptr;
-  std::vector<std::shared_ptr<ge::PneModel>> result;
-  EXPECT_NO_THROW(ModelUtils::GetGeRootModels(flow_model, result));
-}
-
-TEST_F(UtestModelUtils, ResetDevice_failure) {
-  RTS_STUB_RETURN_VALUE(rtDeviceReset, rtError_t, -1);
-  EXPECT_NE(ModelUtils::ResetDevice(0), SUCCESS);
-}
 }  // namespace ge

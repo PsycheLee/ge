@@ -110,7 +110,7 @@ TEST_F(UtestGeProfilingInit, test_unset_deviceId) {
 
 TEST_F(UtestGeProfilingInit, InitProfOptions) {
   Status ret;
-  struct MsprofGeOptions prof_conf = {{ 0 }};
+  struct MsprofOptions prof_conf = {{ 0 }};
   bool is_execute_profiling = false;
   unsetenv("PROFILING_MODE");
   unsetenv("PROFILING_OPTIONS");
@@ -146,7 +146,7 @@ TEST_F(UtestGeProfilingInit, InitProfOptions) {
 
   // enable prof from env
   is_execute_profiling = false;
-  struct MsprofGeOptions prof_conf2 = {{ 0 }};
+  struct MsprofOptions prof_conf2 = {{ 0 }};
   options[ge::OPTION_EXEC_PROFILING_MODE] = "";
   char_t npu_collect_path[MMPA_MAX_PATH] = "true";
   mmSetEnv("PROFILING_MODE", &npu_collect_path[0U], MMPA_MAX_PATH);

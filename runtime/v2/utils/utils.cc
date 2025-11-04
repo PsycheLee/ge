@@ -12,6 +12,7 @@
 #include "runtime/rt_error_codes.h"
 #include "runtime/rt.h"
 #include "graph/ge_context.h"
+#include "graph/ge_local_context.h"
 #include "common/debug/ge_log.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"
@@ -62,6 +63,12 @@ ge::Status GetKernelStream(const Node *node, rtStream_t &stream) {
     GE_ASSERT_SUCCESS(GetStreamByIndex(node, stream, 1U));
   }
   return ge::SUCCESS;
+}
+
+bool IsInputPlacementOnDeviceHbm() {
+  std::string input_placement;
+  (void)ge::GetThreadLocalContext().GetOption("ge.inputPlacement", input_placement);
+  return input_placement == "DeviceHbm";
 }
 
 bool IsEnableRmLaunchFreeEdge() {

@@ -13,7 +13,6 @@
 #include <limits>
 #include "graph/fast_graph/fast_node.h"
 #include "utils/execute_graph_utils.h"
-#include "toolchain/prof_common.h"
 
 namespace gert {
 constexpr uint32_t kInvalidProfKernelType = std::numeric_limits<uint32_t>::max();

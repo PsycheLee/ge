@@ -22,7 +22,6 @@ class NodeDoneCallback {
   ~NodeDoneCallback() = default;
   Status OnNodeDone();
   static Status GetTaskDescInfo(TaskContext &context, const NodePtr node, std::vector<TaskDescInfo> &task_desc_info);
-  static Status ReportTaskDetailInfo(TaskContext &context, const GraphExecutionContext *const graph_context);
 
  private:
   Status PrepareConstInputs(const NodeItem &node_item) const;

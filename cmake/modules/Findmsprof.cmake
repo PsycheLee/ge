@@ -44,7 +44,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_INCLUDE_DIR
-    NAMES experiment/msprof/toolchain/prof_api.h
+    NAMES prof/aprof_pub.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -71,7 +71,7 @@ find_package_handle_standard_args(msprof
 )
 
 if(msprof_FOUND)
-    set(msprof_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
+    set(msprof_INCLUDE_DIR "${_INCLUDE_DIR}")
     include(CMakePrintHelpers)
     message(STATUS "Variables in msprof module:")
     cmake_print_variables(msprof_INCLUDE_DIR)
@@ -92,7 +92,7 @@ if(msprof_FOUND)
 
     add_library(msprof_headers INTERFACE IMPORTED)
     set_target_properties(msprof_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${msprof_INCLUDE_DIR};${msprof_INCLUDE_DIR}/msprof;${msprof_INCLUDE_DIR}/msprof/toolchain"
+        INTERFACE_INCLUDE_DIRECTORIES "${msprof_INCLUDE_DIR}/prof;${msprof_INCLUDE_DIR}/experiment;${msprof_INCLUDE_DIR}/experiment/msprof;${msprof_INCLUDE_DIR}/experiment/msprof/toolchain"
     )
 
     include(CMakePrintHelpers)

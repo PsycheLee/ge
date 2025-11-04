@@ -577,13 +577,11 @@ Status OnlineInferDynamic(const ComputeGraphPtr &graph, const GeModelPtr &ge_mod
                           const DynamicAttribute &dynamic_callback, const bool sink_dynamic = false) {
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  auto flow_root_model = MakeShared<FlowModel>(graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
   graph_node->SetOmeContext(ome_context);
@@ -591,7 +589,7 @@ Status OnlineInferDynamic(const ComputeGraphPtr &graph, const GeModelPtr &ge_mod
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
   int64_t value_0 = 127;
@@ -639,7 +637,7 @@ Status OnlineInferDynamic(const ComputeGraphPtr &graph, const GeModelPtr &ge_mod
   EXPECT_EQ(run_outputs.size(), sink_dynamic ? 1U : 2U);  // GETDYNAMICDIMS no output.
 
   dynamic_callback(ge_root_model->GetModelId());
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   return run_status;
 }
@@ -1118,14 +1116,12 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
     ome_context.getnext_nosink_nodes.clear();
 
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     graph_node->SetOmeContext(ome_context);
@@ -1133,7 +1129,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
     TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
     int64_t value_0 = 127;
@@ -1177,7 +1173,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
     EXPECT_NE(run_status, SUCCESS);
 
     TestDynamicBatchSize(ge_root_model->GetModelId());
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }

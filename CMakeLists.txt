@@ -158,12 +158,11 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_subdirectory(${METADEF_DIR})
     endif ()
 
-    if (NOT EXISTS ${AIR_CODE_DIR}/inc/graph_metadef/external/graph/operator.h)
-        message(STATUS "copy head files from ${METADEF_DIR}/inc to ${AIR_CODE_DIR}/inc/graph_metadef")
-        # 兼容以./方式包含其他头文件，如#include "./operator.h"
-        file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
-        file(COPY ${METADEF_HEAD_FILES} DESTINATION ${AIR_CODE_DIR}/inc/graph_metadef/external/graph)
-    endif ()
+    message(STATUS "copy head files from ${METADEF_DIR}/inc to ${AIR_CODE_DIR}/inc/graph_metadef")
+    # 兼容以./方式包含其他头文件，如#include "./operator.h"
+    file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
+    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${AIR_CODE_DIR}/inc/graph_metadef/external/graph)
+
 else ()
     # 黄区编译
     set(PARSER_DIR ${TOP_DIR}/parser)
@@ -367,6 +366,7 @@ else ()
                                         engine_conf.json
                                         optimizer_priority.pbtxt
                                         ge_runner
+                                        ge_runner_v2
                                         jit_exe
                                         ge_compiler
                                         fwk_atc.bin
@@ -396,7 +396,8 @@ endif ()
 if (NOT BUILD_OPEN_PROJECT)
     # blue zone for ge
     if (ENABLE_OPEN_SRC)
-        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner dflow_runner
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+                ge_runner_v2 dflow_runner
                 ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
@@ -405,7 +406,8 @@ if (NOT BUILD_OPEN_PROJECT)
                 )
     # yellow zone for ge/fe/others
     else ()
-        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner dflow_runner
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+                ge_runner_v2 dflow_runner
                 ge_compiler aicore_utils slice air_headers
                 # 黄区某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
@@ -427,6 +429,12 @@ if (NOT BUILD_OPEN_PROJECT)
     endif ()
 
     install(TARGETS fwk_stub_ge_runner
+        EXPORT air-targets
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
+        RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub OPTIONAL COMPONENT opensdk
+    )
+    install(TARGETS fwk_stub_ge_runner_v2
         EXPORT air-targets
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
         ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
@@ -521,6 +529,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         atc_atc.bin
                         ge_compiler
                         ge_runner
+                        ge_runner_v2
                         dflow_runner
                         slice
                         llm_engine
@@ -575,6 +584,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         COMMAND rm -rf ${install_script_dir}
         COMMAND cp -rf ${ASCEND_INSTALL_PATH}/toolkit/tools/ascend_project/open_install_scripts ${install_script_dir}
         COMMAND chmod -R u+w ${install_script_dir}
+        COMMAND cp -rf ${CMAKE_CURRENT_LIST_DIR}/scripts/install.sh ${install_script_dir}
         COMMAND echo "base_package=runtime\;compiler" > ${install_script_dir}/version.info
         COMMAND echo "backup_dir=air" >> ${install_script_dir}/version.info
         COMMAND grep -iE "'^(version|version_dir)='" ${version_info} >> ${install_script_dir}/version.info

@@ -403,14 +403,12 @@ static void RunPureStaticFftsPlusGraph(const ComputeGraphPtr &root_graph, const 
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -419,12 +417,12 @@ static void RunPureStaticFftsPlusGraph(const ComputeGraphPtr &root_graph, const 
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
   if (g_qos_manager_ret == "ERROR") {
-    EXPECT_NE(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   } else {
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   }
 
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -444,9 +442,7 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   };
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetModelName(root_graph->GetName());
   GeModelPtr ge_sub_model = MakeShared<GeModel>();
   ge_sub_model->SetModelTaskDef(model_task_def);
@@ -462,7 +458,7 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->IncreaseLoadCount();
   graph_node->SetAsync(true);
@@ -472,7 +468,7 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   // Execute for Dynamic Graph.
   int64_t value_0 = 110;
   int64_t value_1 = 110;
@@ -499,7 +495,7 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
   EXPECT_EQ(run_status, SUCCESS);
   // unload
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
   ge_root_model->ClearAllModelId();
 }
@@ -571,9 +567,7 @@ TEST_F(FftsPlusTest, dsa_graph) {
 
   // Build GeModel.
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
 
   const auto model_task_def = MakeShared<domi::ModelTaskDef>();
   const auto ge_model = MakeShared<GeModel>();
@@ -597,7 +591,7 @@ TEST_F(FftsPlusTest, dsa_graph) {
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -606,8 +600,8 @@ TEST_F(FftsPlusTest, dsa_graph) {
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
   ASSERT_EQ(model_executor.Initialize({{VARIABLE_MEMORY_MAX_SIZE, "12800"}}, 0), SUCCESS);
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -633,14 +627,12 @@ TEST_F(FftsPlusTest, dsa_graph_set_input1_value) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
+  ge_root_model->Initialize(root_graph);;
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -648,8 +640,8 @@ TEST_F(FftsPlusTest, dsa_graph_set_input1_value) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -674,14 +666,12 @@ TEST_F(FftsPlusTest, dsa_graph_with_dump) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -696,8 +686,8 @@ TEST_F(FftsPlusTest, dsa_graph_with_dump) {
   dump_properties.is_train_op_debug_ = true;
   DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
 
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -798,14 +788,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
     RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+    ge_root_model->Initialize(root_graph);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
@@ -820,8 +808,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
     ModelExecutor model_executor;
     ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
     DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -842,14 +830,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
     RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-    auto flow_root_model = MakeShared<FlowModel>(root_graph);
-    flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+    ge_root_model->Initialize(root_graph);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
 
@@ -865,8 +851,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
     ModelExecutor model_executor;
     ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
     DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -948,14 +934,12 @@ TEST_F(FftsPlusTest, ffts_plus_error_tracking_test) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -970,7 +954,7 @@ TEST_F(FftsPlusTest, ffts_plus_error_tracking_test) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   rtExceptionInfo rt_exception_info;
   rt_exception_info.streamid = 0xFFFFFFFFU;
   rt_exception_info.taskid = 0xFFFFFFFFU;
@@ -978,7 +962,7 @@ TEST_F(FftsPlusTest, ffts_plus_error_tracking_test) {
   rt_exception_info.expandInfo.u.fftsPlusInfo.contextId = 0;
   rt_exception_info.expandInfo.u.fftsPlusInfo.threadId = 1;
   ErrorTrackingCallback(&rt_exception_info);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -1016,14 +1000,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_manual_load_success) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1037,8 +1019,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_manual_load_success) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -1084,14 +1066,12 @@ TEST_F(FftsPlusTest, FftsPlusGraphLoad_SaveFftsProfileInfo) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1099,10 +1079,10 @@ TEST_F(FftsPlusTest, FftsPlusGraphLoad_SaveFftsProfileInfo) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
   EXPECT_EQ(davinci_model->node_basic_infos_.size(), 4);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -1146,14 +1126,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success_with_tiling_data) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1167,8 +1145,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success_with_tiling_data) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
@@ -1205,14 +1183,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_exceptiondump) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1220,12 +1196,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_exceptiondump) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   unsetenv(kEnvRecordPath);
   remove("valid_path");
 
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -1285,14 +1261,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_with_aicpu_load_no_block_sucess) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
   RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_AICPU_BLOCKING_OP_NOT_SUPPORT);
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1300,8 +1274,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_with_aicpu_load_no_block_sucess) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -1335,14 +1309,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_with_aicpu_load_failed) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
   RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_MODE_NO_FFTS);
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1350,8 +1322,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_with_aicpu_load_failed) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_NE(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -1555,14 +1527,12 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_auto_graph_with_mix_load_fail) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1571,8 +1541,8 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_auto_graph_with_mix_load_fail) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_NE(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -1609,14 +1579,12 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_auto_graph_with_mix_load_success) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1624,8 +1592,8 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_auto_graph_with_mix_load_success) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -1706,14 +1674,12 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_graph_mix_prof_Test) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1735,8 +1701,8 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_graph_mix_prof_Test) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
   ProfilingProperties::Instance().SetLoadProfiling(false);
   ProfilingTestUtil::Instance().Clear();
@@ -1776,14 +1742,12 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_level1update) {
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->Initialize(root_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -1791,7 +1755,7 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_level1update) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
   ASSERT_NE(davinci_model, nullptr);
@@ -1801,7 +1765,7 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_level1update) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   EXPECT_EQ(davinci_model->UpdateKnownNodeArgs(inputs, outputs), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 } // namespace ge

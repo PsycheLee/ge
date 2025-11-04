@@ -49,7 +49,6 @@
 #include "graph/utils/op_type_utils.h"
 #include "exec_runtime/execution_runtime.h"
 #include "register/custom_pass_helper.h"
-#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace {
 
@@ -405,7 +404,7 @@ class GeGenerator::Impl {
   explicit Impl(OmgContext &omg_context) : omg_context_(omg_context) {}
   ~Impl() = default;
 
-  Status BuildModel(const Graph &graph, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model);
+  Status BuildModel(const Graph &graph, const std::vector<GeTensor> &inputs, GeRootModelPtr &ge_root_model);
   Status SaveModel(const std::string &file_name_prefix, GeModelPtr &model, ModelBufferData &model_buff) const;
 
   Status SaveRootModel(const std::string &file_name_prefix, const GeRootModelPtr &ge_root_model,
@@ -429,7 +428,7 @@ class GeGenerator::Impl {
 
  private:
   Status BuildModelWithGraphId(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
-                          FlowModelPtr &flow_model, const std::map<std::string, std::string> &options);
+                               GeRootModelPtr &ge_root_model, const std::map<std::string, std::string> &options);
   bool SetAtcVersionInfo(AttrHolder &obj) const;
   void SetOmSystemInfo(AttrHolder &obj) const;
   void SetHostEnvOsCpuInfo(const GeRootModelPtr &ge_root_model, AttrHolder &obj) const;
@@ -631,10 +630,10 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
                                   const std::vector<GeTensor> &inputs,
                                   ModelBufferData &model, bool is_offline,
                                   OfflineModelFormat om_format) {
-  FlowModelPtr flow_model = nullptr;
+  GeRootModelPtr ge_root_model = nullptr;
   GE_CHECK_NOTNULL_EXEC(impl_, return PARAM_INVALID);
   impl_->is_offline_ = is_offline;
-  Status ret = impl_->BuildModel(graph, inputs, flow_model);
+  Status ret = impl_->BuildModel(graph, inputs, ge_root_model);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Model] failed, ret:%u.", ret);
     if (impl_->graph_manager_.Finalize() != SUCCESS) {
@@ -655,19 +654,14 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
     return SUCCESS;
   }
 
-  GE_CHECK_NOTNULL(flow_model);
-  GE_CHECK_SIZE(flow_model->GetSubmodels().size());
-  const auto &pne_model = (flow_model->GetSubmodels().cbegin())->second;
+  GE_CHECK_NOTNULL(ge_root_model);
   // Move weight files from "./tmp_weight" to "om_path + /weight" before generate om file
   if (is_offline) {
-    const auto &compute_graph = pne_model->GetRootGraph();
+    const auto &compute_graph = ge_root_model->GetRootGraph();
     GE_CHECK_NOTNULL(compute_graph);
     GE_CHK_STATUS_RET(FileConstantUtils::ChangeFilePath(compute_graph, file_name_prefix),
                       "Failed to change file path, graph name:%s", compute_graph->GetName().c_str());
   }
-  auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
-  GE_CHECK_NOTNULL(graph_model);
-  auto ge_root_model = graph_model->GetGeRootModel();
   ret = SetModelNameForDump(ge_root_model);
   if (ret != SUCCESS) {
     return ret;
@@ -1069,10 +1063,10 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
 
   GELOGI("ATC parser success in single op build.");
 
-  FlowModelPtr ge_flow_root_model = nullptr;
+  GeRootModelPtr ge_root_model = nullptr;
   std::vector<GeTensor> data_inputs;
   RemoveConst(inputs, data_inputs);
-  GE_CHK_STATUS_RET_NOLOG(impl_->BuildModel(graph, data_inputs, ge_flow_root_model));
+  GE_CHK_STATUS_RET_NOLOG(impl_->BuildModel(graph, data_inputs, ge_root_model));
   if (comp_graph != nullptr) {
     int64_t graph_stage_tmp = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
     (void)AttrUtils::GetInt(comp_graph, kGraphDumpStage, graph_stage_tmp);
@@ -1083,15 +1077,6 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
   }
 
   std::map<std::string, GeAttrValue> op_attrs = op_desc_tmp->GetAllAttrs();
-  GE_CHECK_NOTNULL(ge_flow_root_model);
-  if (ge_flow_root_model->GetSubmodels().empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "GetSubmodels failed.");
-    GELOGE(PARAM_INVALID, "[Get][Submodels] is empty.");
-    return PARAM_INVALID;
-  }
-  auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(ge_flow_root_model->GetSubmodels().begin()->second);
-  GE_CHECK_NOTNULL(ge_graph_model);
-  auto ge_root_model = ge_graph_model->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
   std::map<std::string, GeModelPtr> name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
@@ -1536,7 +1521,7 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
 }
 
 Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTensor> &inputs,
-                                     FlowModelPtr &flow_model) {
+                                     GeRootModelPtr &ge_root_model) {
   static std::atomic<GraphId> atomic_graph_id(0);
   auto graph_id = atomic_graph_id.fetch_add(1);
   const std::map<std::string, std::string> options = GetThreadLocalContext().GetAllGraphOptions();
@@ -1549,11 +1534,11 @@ Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTen
   }
 
   graph_manager_.SetOptionsRunGraphFlag(false);
-  return BuildModelWithGraphId(graph_id, inputs, flow_model, options);
+  return BuildModelWithGraphId(graph_id, inputs, ge_root_model, options);
 }
 
 Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
-                                                FlowModelPtr &flow_model,
+                                                GeRootModelPtr &ge_root_model,
                                                 const std::map<std::string, std::string> &options) {
   // if session_id_ is default value, current session_id need to be generated internal
   SessionId session_id = (session_id_ == UINT64_MAX) ? SessionIdManager::GetNextSessionId() : session_id_;
@@ -1571,9 +1556,9 @@ Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const s
     GELOGW("Failed SetAllMemoryMaxValue, session_id %lu", session_id);
   }
   if (is_singleop_unregistered_) {
-    ret = graph_manager_.BuildGraphForUnregisteredOp(graph_id, inputs, flow_model, session_id);
+    ret = graph_manager_.BuildGraphForUnregisteredOp(graph_id, inputs, ge_root_model, session_id);
   } else {
-    ret = graph_manager_.BuildGraph(graph_id, inputs, flow_model, session_id);
+    ret = graph_manager_.BuildGraph(graph_id, inputs, ge_root_model, session_id);
   }
 
   if (ret != SUCCESS) {

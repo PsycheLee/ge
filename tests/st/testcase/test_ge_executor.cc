@@ -27,7 +27,6 @@
 #include "graph/manager/graph_var_manager.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/dump/dump_manager.h"
-#include "toolchain/prof_data_config.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
@@ -337,6 +336,24 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     var2->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
     ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
     var2->GetOpDescBarePtr()->SetOutputOffset({137438956472U});
+
+    const auto &_cst_string = graph->FindNode("_cst_string");
+    ASSERT_NE(_cst_string, nullptr);
+    _cst_string->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*_cst_string->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    _cst_string->GetOpDescBarePtr()->SetOutputOffset({137438959472U});
+
+    const auto &const_f = graph->FindNode("Less/StreamSwitch_Const_f");
+    ASSERT_NE(const_f, nullptr);
+    const_f->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*const_f->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    const_f->GetOpDescBarePtr()->SetOutputOffset({137438962472U});
+
+    const auto &const_t = graph->FindNode("Less/StreamSwitch_Const_t");
+    ASSERT_NE(var2, nullptr);
+    const_t->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*const_t->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    const_t->GetOpDescBarePtr()->SetOutputOffset({137438965472U});
   }
   SetUnknownOpKernel(graph, mem_offset, true);
   {
@@ -556,7 +573,7 @@ static void ProfileCommandInit(GeExecutor &ge_executor) {
   actual_info_type.clear();
   ProfilingProperties::Instance().ClearProperties();
   {
-    Command command{"prof_init", {}, PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE};
+    Command command{"prof_init", {}, PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE_MASK};
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 }
@@ -565,7 +582,7 @@ static void ProfileCommandProf(GeExecutor &ge_executor, const uint32_t model_id)
   {
     Command command{.cmd_type = "prof_start",
                     .cmd_params = { "devNums", "1", "devIdList", "0", PROFILE_MODEL_ID, std::to_string(model_id) },
-                    .module_index = PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+                    .module_index = PROF_TRAINING_TRACE_MASK | PROF_OP_DETAIL_MASK };
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 
@@ -578,7 +595,7 @@ static void ProfileCommandProf(GeExecutor &ge_executor, const uint32_t model_id)
   {
     Command command{.cmd_type = "prof_model_subscribe",
                     .cmd_params = { PROFILE_MODEL_ID, std::to_string(model_id) },
-                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE_MASK | PROF_OP_DETAIL_MASK };
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 }
@@ -587,7 +604,7 @@ static void ProfileCommandFini(GeExecutor &ge_executor, const uint32_t model_id)
   {
     Command command{.cmd_type = "prof_stop",
                     .cmd_params = { "devNums", "1", "devIdList", "0", PROFILE_MODEL_ID, std::to_string(model_id) },
-                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+                    .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE_MASK | PROF_OP_DETAIL_MASK };
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 
@@ -786,14 +803,12 @@ TEST_F(GeExecutorTest, dvpp_graph) {
   AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 5120);
 
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-    EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetGeRootModel(ge_root_model);;
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
 
@@ -801,8 +816,8 @@ TEST_F(GeExecutorTest, dvpp_graph) {
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
@@ -916,11 +931,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -968,7 +981,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     EXPECT_EQ(ModelManager::GetInstance().ClearAicpuSo(), SUCCESS);
     EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph.
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -977,11 +990,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // Test LoadModelOnline: GraphModelListener
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 960)); // set max stream
@@ -997,7 +1008,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // Execute Synchronous
@@ -1013,7 +1024,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     ProfilingManager::Instance().ProfFinalize();
     EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph(leave as max stream model for follow test)
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -1021,12 +1032,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // Test LoadModelOnline: RunGraphWithStream
     const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
     ge_root_model->SetIsSpecificStream(true); // For not start DavinciModel thread.
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
@@ -1040,7 +1049,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // NnExecute with stream.
@@ -1049,7 +1058,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     model_ids.emplace_back(ge_root_model->GetModelId());
     EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph(leave as max event model for follow test).
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -1067,11 +1076,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
 
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->IncreaseLoadCount();
 
     // Setup SuperKernel
@@ -1122,7 +1129,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     model_ids.emplace_back(ge_root_model->GetModelId());
     EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph.
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
     DumpManager::GetInstance().RemoveDumpProperties(session_id);
   }
@@ -1173,11 +1180,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_recover_single_model) {
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
     ge_root_model->SetIsSpecificStream(true); // For not start DavinciModel thread.
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
 
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
@@ -1191,7 +1196,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_recover_single_model) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // NnExecute with stream.
@@ -1212,7 +1217,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_recover_single_model) {
    EXPECT_EQ(model_executor.RunGraphWithStream(graph_node, graph->GetGraphID(), run_stream, sync_inputs, nn_outputs), SUCCESS);
 
     // Unload model of graph(leave as max event model for follow test).
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -1254,12 +1259,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
     // Test LoadModelOnline: RunGraphWithStream
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
     ge_root_model->SetIsSpecificStream(true);  // For not start DavinciModel thread.
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
@@ -1273,7 +1276,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // NnExecute with stream.
@@ -1282,7 +1285,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
               SUCCESS);
 
     // Unload model of graph(leave as max event model for follow test).
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   // model 2 with format ND
@@ -1302,12 +1305,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
     // Test LoadModelOnline: RunGraphWithStream
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
     ge_root_model->SetIsSpecificStream(true);  // For not start DavinciModel thread.
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
@@ -1321,7 +1322,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // NnExecute with stream.
@@ -1330,7 +1331,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
               SUCCESS);
 
     // Unload model of graph(leave as max event model for follow test).
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   dlog_setlevel(3, 3, 0);
@@ -1364,11 +1365,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -1412,7 +1411,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph.
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -1485,18 +1484,16 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     // Test LoadModelOnline: GraphModelListener
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 256 * 1024 * 1024));
     InitAippNodeRelated(graph, "_arg_3", "_arg_2");
 
     // Load model of graph
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Execute Synchronous
@@ -1505,7 +1502,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     EXPECT_EQ(sync_outputs.size(), 1U);
 
     // Unload model of graph(leave as max memory model for follow test)
-    //EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    // EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     CleanAippNodeInfo(graph, "_arg_3");
   }
 
@@ -1513,11 +1510,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->IncreaseLoadCount();
     const size_t k512MegaBytes = 512 * 1024 * 1024;
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, k512MegaBytes)); // Will unload last model.
@@ -1561,7 +1556,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     CleanAippNodeInfo(graph, "_arg_3");
   }
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -1572,12 +1567,21 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
   {
     auto var1 = ge_model->GetGraph()->FindNode("var1");
     auto var2 = ge_model->GetGraph()->FindNode("var2");
+    auto var3 = ge_model->GetGraph()->FindNode("_cst_string");
+    auto var4 = ge_model->GetGraph()->FindNode("Less/StreamSwitch_Const_f");
+    auto var5 = ge_model->GetGraph()->FindNode("Less/StreamSwitch_Const_t");
     ASSERT_NE(var1, nullptr);
     ASSERT_NE(var2, nullptr);
     ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
     var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
     ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
     var2->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
+    ge::TensorUtils::SetSize(*var3->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var3->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
+    ge::TensorUtils::SetSize(*var4->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var4->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
+    ge::TensorUtils::SetSize(*var5->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var5->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
 
     // Test LoadModelOffline
     ModelHelper model_helper;
@@ -2068,12 +2072,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.
@@ -2118,7 +2120,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph.
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -2126,12 +2128,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
   {
     // Test LoadModelOnline: GraphModelListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 960)); // set max stream
@@ -2147,7 +2147,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // Execute Synchronous
@@ -2163,7 +2163,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     ProfilingManager::Instance().ProfFinalize();
 
     // Unload model of graph(leave as max stream model for follow test)
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -2171,12 +2171,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     // Test LoadModelOnline: RunGraphWithStream
     const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
     ge_root_model->SetIsSpecificStream(true); // For not start DavinciModel thread.
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(true);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
@@ -2190,7 +2188,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     // Load model of graph
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
-    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
     model_executor.StartRunThread();
 
     // NnExecute with stream.
@@ -2199,7 +2197,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph(leave as max event model for follow test).
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
@@ -2209,11 +2207,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     // Test LoadModelOnline: for SuperKernel
     const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetGeRootModel(ge_root_model);;
     graph_node->IncreaseLoadCount();
 
     // Setup SuperKernel
@@ -2264,7 +2260,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     // Unload model of graph.
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 

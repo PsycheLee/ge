@@ -26,7 +26,7 @@ TEST_F(Utest_GeSessionManager, Initialize) {
   map<string, string> session_manager_option;
   auto sm = std::make_shared<GeSessionManager>();
   sm->init_flag_ = true;
-  EXPECT_EQ(sm->Initialize(session_manager_option), SUCCESS);
+  EXPECT_EQ(sm->Initialize(), SUCCESS);
 }
 
 TEST_F(Utest_GeSessionManager, Finalize) {

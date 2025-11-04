@@ -1500,25 +1500,6 @@ bool ModelUtils::IsFeatureMapOrModelIoType(const uint64_t mem_type) {
           (mem_type == static_cast<uint64_t>(RT_MEMORY_DEFAULT)));
 }
 
-void ModelUtils::GetGeRootModels(const ge::PneModelPtr &flow_model,
-                                 std::vector<std::shared_ptr<ge::PneModel>> &result) {
-  std::vector<std::shared_ptr<ge::PneModel>> stack;
-  stack.emplace_back(flow_model);
-  while (!stack.empty()) {
-    const auto &tmp = stack.back();
-    stack.pop_back();
-    if (tmp == nullptr) {
-      continue;
-    }
-    const auto &submodels = tmp->GetSubmodels();
-    if (submodels.empty()) {
-      result.emplace_back(tmp);
-    }
-    for (const auto &submodel : submodels) {
-      stack.emplace_back(submodel.second);
-    }
-  }
-}
 bool ModelUtils::CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, const OpDescPtr &op_desc) {
   bool reserved = false;
   const QosErrorCode qos_ret = RT_IS_PAR_GID_RESERVED(parallel_group_id, &reserved);

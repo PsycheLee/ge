@@ -20,7 +20,6 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
-#include "toolchain/prof_common.h"
 #include "ffts_plus_proto_tools.h"
 
 namespace ge {

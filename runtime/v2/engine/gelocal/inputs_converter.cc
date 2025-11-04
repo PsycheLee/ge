@@ -32,6 +32,7 @@
 #include "common/host_resource_center/host_resource_center.h"
 #include "common/host_resource_center/weight_manager.h"
 #include "engine/node_converter_utils.h"
+#include "utils/utils.h"
 
 namespace gert {
 using namespace bg;
@@ -242,7 +243,11 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
   CONVERTER_CHECK_HOLDERS_ALL_OK(split_outputs, static_cast<size_t>(kernel::SplitTensorOutputs::kNum));
   auto address = split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kTensorData)];
   // unknown placement when lowering data node
-  address->SetPlacement(kTensorPlacementEnd);
+  if (IsInputPlacementOnDeviceHbm()) {
+    address->SetPlacement(kOnDeviceHbm);
+  } else {
+    address->SetPlacement(kTensorPlacementEnd);
+  }
   return {HyperStatus::Success(),
           {},
           {split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kShape)]},

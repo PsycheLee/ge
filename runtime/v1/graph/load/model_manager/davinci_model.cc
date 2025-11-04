@@ -1406,7 +1406,7 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
     } else if (op_desc->GetType() == NETOUTPUT) {
       GE_CHK_STATUS_RET_NOLOG(InitNetOutput(compute_graph, node, output_op_list, output_outside_addrs));
       GE_CHK_STATUS_RET_NOLOG(InitRealSizeAndShapeInfo(compute_graph, node));
-    } else if (op_desc->GetType() == VARIABLE || op_desc->GetType() == CONSTPLACEHOLDER) {
+    } else if ((op_desc->GetType() == VARIABLE) || (op_desc->GetType() == CONSTANTOP) || (op_desc->GetType() == CONSTPLACEHOLDER)) {
       variable_nodes.emplace_back(node);
     } else if (op_desc->GetType() == QUEUE_DATA) {
       queue_data_nodes.emplace_back(node);

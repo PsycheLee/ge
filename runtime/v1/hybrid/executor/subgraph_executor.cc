@@ -455,9 +455,7 @@ Status SubgraphExecutor::PrepareForExecution(const GraphExecutionContext *const 
   PROFILING_END(node_state.GetProfilingIndex(), profiling::kSelectBin);
 
   PROFILING_START(node_state.GetProfilingIndex(), profiling::kTiling);
-  RECORD_SHELL_PROFILING_START(kTiling);
   GE_CHK_STATUS_RET_NOLOG(task->UpdateTilingData(*node_state.GetTaskContext()));
-  RECORD_SHELL_PROFILING_END(profiling::kTiling, node_state.GetProfilingIndex(), kTiling);
   PROFILING_END(node_state.GetProfilingIndex(), profiling::kTiling);
   return SUCCESS;
 }
