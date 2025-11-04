@@ -17,7 +17,7 @@ set(GRAPH_BASE_SOURCE_LIST
     "utils/args_format_desc.cc"
     "normal_graph/operator.cc"
     "normal_graph/operator_impl.cc"
-    "${METADEF_DIR}/base/attr/attr_store.cc"
+    "attr/attr_store.cc"
     "attr/attr_group_serialize.cc"
     "attr/attr_group_base.cc"
     "attr/attr_group_serializer_registry.cc"
@@ -322,11 +322,11 @@ endif()
 ##############################################################
 set(STUB_HEADER_LIST
     ${METADEF_DIR}/inc/external/graph/ascend_string.h
-    ${METADEF_DIR}/inc/external/graph/attr_value.h
+    ${GE_METADEF_INC_DIR}/external/graph/attr_value.h
     ${GE_METADEF_INC_DIR}/external/graph/gnode.h
     ${GE_METADEF_INC_DIR}/external/graph/graph.h
-    ${METADEF_DIR}/inc/external/graph/inference_context.h
-    ${METADEF_DIR}/inc/external/graph/operator_factory.h
+    ${GE_METADEF_INC_DIR}/external/graph/inference_context.h
+    ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
     ${METADEF_DIR}/inc/external/graph/types.h
     ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
@@ -348,9 +348,9 @@ set(STUB_HEADER_LIST
 # 故目前先做隔离，在ascend031下不将这些打到libgraph桩包内。
 if (NOT "${PRODUCT}" STREQUAL "ascend031")
     list(APPEND STUB_HEADER_LIST
-        ${METADEF_DIR}/inc/external/graph/operator.h
+        ${GE_METADEF_INC_DIR}/external/graph/operator.h
         ${METADEF_DIR}/inc/external/graph/tensor.h
-        ${METADEF_DIR}/inc/graph/ge_tensor.h
+        ${GE_METADEF_INC_DIR}/graph/ge_tensor.h
     )
 endif ()
 

@@ -47,12 +47,11 @@ target_include_directories(metadef_headers INTERFACE
 
 message(STATUS "inc gaph_metadef")
 #恢复原有metadef头文件，减少依赖组件的修改
-if (NOT EXISTS ${GE_METADEF_INC_DIR}/external/graph/operator.h)
-    message(STATUS "copy head files from ${GE_METADEF_INC_DIR} to ${METADEF_DIR}/inc")
-    # 兼容以./方式包含其他头文件，如#include "./operator.h"
-    file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
-    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
-endif ()
+
+message(STATUS "copy head files from ${GE_METADEF_INC_DIR} to ${METADEF_DIR}/inc")
+# 兼容以./方式包含其他头文件，如#include "./operator.h"
+file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
+file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
 
 get_target_property(INCLUDE_PATHS metadef_headers INTERFACE_INCLUDE_DIRECTORIES)
 foreach(line IN LISTS INCLUDE_PATHS)
