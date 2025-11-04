@@ -379,6 +379,106 @@ void Construct_Enable_Cache_Max_Struct(ge::AscGraph &graph) {
   output_0.ir_attr.SetIndex(0);
 }
 
+void Construct_All_Reduce_Max_Struct(ge::AscGraph &graph) {
+  static ge::Expression Zero = ge::Symbol(0);
+  static ge::Expression One = ge::Symbol(1);
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  auto axis = {z0.id, z1.id, z2.id, z3.id};
+
+  Data data_0("data_0", graph);
+  data_0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data_0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data_0.y.dtype = ge::DT_FLOAT16;
+  data_0.ir_attr.SetIndex(0);
+
+  Load b0_load("b0_load");
+  b0_load.x = data_0.y;
+  b0_load.attr.sched.axis = axis;
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT16;
+  *b0_load.y.axis = axis;
+  *b0_load.y.repeats = {s0, s1, s2, s3};
+  *b0_load.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Broadcast b0_broadcast("b0_broadcast");
+  b0_broadcast.x = b0_load.y;
+  b0_broadcast.attr.sched.axis = axis;
+  b0_broadcast.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  b0_broadcast.y.dtype = ge::DT_FLOAT16;
+  *b0_broadcast.y.axis = axis;
+  *b0_broadcast.y.repeats = {s0, s1, s2, s3};
+  *b0_broadcast.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Data data_1("data_1", graph);
+  data_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data_1.y.dtype = ge::DT_FLOAT16;
+  data_1.ir_attr.SetIndex(1);
+
+  Load b1_load("b1_load");
+  b1_load.x = data_1.y;
+  b1_load.attr.sched.axis = axis;
+  b1_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b1_load.y.dtype = ge::DT_FLOAT16;
+  *b1_load.y.axis = axis;
+  *b1_load.y.repeats = {s0, s1, One, s3};
+  *b1_load.y.strides = {s1 * s3, s3, Zero, One};
+
+  Broadcast b1_broadcast("b1_broadcast");
+  b1_broadcast.x = b1_load.y;
+  b1_broadcast.attr.sched.axis = axis;
+  b1_broadcast.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  b1_broadcast.y.dtype = ge::DT_FLOAT16;
+  *b1_broadcast.y.axis = axis;
+  *b1_broadcast.y.repeats = {s0, s1, s2, s3};
+  *b1_broadcast.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add b0_add("b0_add");
+  b0_add.x1 = b0_broadcast.y;
+  b0_add.x2 = b1_broadcast.y;
+  b0_add.attr.sched.axis = axis;
+  b0_add.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_add.y.dtype = ge::DT_FLOAT16;
+  *b0_add.y.axis = axis;
+  *b0_add.y.repeats = {s0, s1, s2, s3};
+  *b0_add.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = b0_add.y;
+  b0_max.attr.sched.axis = axis;
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT16;
+  *b0_max.y.axis = axis;
+  *b0_max.y.repeats = {One, One, One, One};
+  *b0_max.y.strides = {Zero, Zero, Zero, Zero};
+
+  Store b0_store("b0_store");
+  b0_store.x = b0_max.y;
+  b0_store.attr.sched.axis = axis;
+  b0_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b0_store.y.dtype = ge::DT_FLOAT16;
+  *b0_store.y.axis = axis;
+  *b0_store.y.repeats = {One, One, One, One};
+  *b0_store.y.strides = {Zero, Zero, Zero, Zero};
+
+  Output output_0("output_0");
+  output_0.x = b0_store.y;
+  output_0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output_0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  output_0.y.dtype = ge::DT_FLOAT;
+  output_0.ir_attr.SetIndex(0);
+}
+
 void Construct_Enable_Cache_Sum_Struct(ge::AscGraph &graph) {
   static ge::Expression Zero = ge::Symbol(0);
   static ge::Expression One = ge::Symbol(1);

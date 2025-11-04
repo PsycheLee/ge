@@ -97,6 +97,28 @@ TEST_F(LoadMaxMinStoreUT, EnableCacheMax) {
   EXPECT_EQ(gen_success, true);
 }
 
+TEST_F(LoadMaxMinStoreUT, AllReduceMax) {
+  bool gen_success = true;
+  ge::AscGraph test_graph("all_reduce_max");
+  Construct_All_Reduce_Max_Struct(test_graph);
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
+                                                            .tiling_lib_path = ATT_SO_NAME,
+                                                            .tiling_lib_codegen_symbol = "CodegenTiling",
+                                                            .using_att_calc_qbt_size = false});
+    ascir::FusedScheduledResult fused_schedule_result;
+    optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+    optimizer.Optimize(test_graph, fused_schedule_result);
+
+    codegen::CodegenResult result;
+    codegen.Generate(fused_schedule_result, result);
+  } catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}
+
 TEST_F(LoadMaxMinStoreUT, EnableCacheSum) {
   bool gen_success = true;
   ge::AscGraph test_graph("enable_cache_sum");
