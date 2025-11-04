@@ -21,7 +21,6 @@
 #include "ops_store/op_kernel_info.h"
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"
-#include "runtime/aicore_runtime.h"
 #undef protected
 #undef private
 
@@ -991,7 +990,8 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_fail4) {
 
   RunInfoPtr run_info = nullptr;
   run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
-  Status ret = UpdateTileFwkKernelInfo(op_desc_ptr, run_info);
+  op_desc_ptr->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, run_info);
+  Status ret = UpdateTileFwkKernelInfo(op_desc_ptr);
   EXPECT_EQ(ret, fe::FAILED);
 }
 
@@ -1011,49 +1011,14 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_suc1) {
 
   RunInfoPtr run_info = nullptr;
   run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
-  ret = UpdateTileFwkKernelInfo(op_desc_ptr, run_info);
+  op_desc_ptr->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetInt(op_desc_ptr, ge::TVM_ATTR_NAME_BLOCKDIM, 24);
+  ret = UpdateTileFwkKernelInfo(op_desc_ptr);
   EXPECT_EQ(ret, fe::SUCCESS);
-  ret = UpdateTileFwkKernelInfo(op_desc_ptr, run_info);
+  ret = UpdateTileFwkKernelInfo(op_desc_ptr);
   EXPECT_EQ(ret, fe::SUCCESS);
-  std::vector<void *> contexts;
-  AicoreRtManager::Instance().TileFwkHiddenInput(op_desc_ptr, contexts);
+
   std::string fatbin_path =
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add.json";
   system(("rm -rf " + fatbin_path).c_str());
-}
-
-TEST_F(STEST_FE_TBE_JSON_PARSER, test_tile_fwk_hidden_input) {
-  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
-  NodePtr node = graph->AddNode(op_desc_ptr);
-
-  DevAscendProgram args;
-  args.devArgs.nrAic = 0;
-  args.devArgs.nrAiv = 0;
-  args.devArgs.nrAicpu = 0;
-  args.devArgs.nrValidAic = 0;
-  args.devArgs.opaque = 0;
-  args.devArgs.devQueueAddr = 0;
-  args.devArgs.sharedBuffer = 0;
-  args.devArgs.coreRegAddr = 0;
-  args.devArgs.corePmuRegAddr = 0;
-  args.devArgs.corePmuAddr = 0;
-  args.devArgs.pmuEventAddr = 0;
-  args.devArgs.taskType = 0;
-  args.devArgs.machineConfig = 0;
-  args.devArgs.taskId = 0;
-  args.devArgs.taskData = 0;
-  args.workspaceSize = 0;
-
-  std::vector<uint8_t> op_binary_bin(sizeof(args), 0);
-  memcpy_s(op_binary_bin.data(), sizeof(args), &args, sizeof(args));
-  ge::Buffer op_binary_buffer =
-      ge::Buffer::CopyFrom(reinterpret_cast<uint8_t*>(op_binary_bin.data()), op_binary_bin.size());
-  ge::AttrUtils::SetBytes(op_desc_ptr, "_subkernel_op_binary", op_binary_buffer);
-  (void)ge::AttrUtils::SetInt(op_desc_ptr, "tvm_blockdim", 24);
-  op_desc_ptr->SetWorkspaceBytes({100});
-  std::vector<void *> contexts;
-  AicoreRtManager::Instance().TileFwkHiddenInput(op_desc_ptr, contexts);
-  AicoreRtManager::Instance().TileFwkHiddenInput(op_desc_ptr, contexts);
 }

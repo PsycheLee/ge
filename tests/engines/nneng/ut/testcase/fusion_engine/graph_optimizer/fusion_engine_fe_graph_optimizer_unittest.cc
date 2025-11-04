@@ -4336,7 +4336,7 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, op_tiling) {
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
   ge::AttrUtils::SetStr(mul, "compile_info_json", json_str);
   ge::AttrUtils::SetStr(mul, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
-  
+
   ge::NodePtr pld1 = graph->AddNode(const1);
   ge::NodePtr pld2 = graph->AddNode(const2);
   ge::NodePtr mul_node = graph->AddNode(mul);
@@ -4355,6 +4355,40 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, op_tiling) {
   graph->SetGraphUnknownFlag(true);
   ret = fe_graph_optimizer_ptr->OptimizeGraphForTiling(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, op_tiling_failed) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr const1 = std::make_shared<OpDesc>("const1", CONSTANT);
+  OpDescPtr const2 = std::make_shared<OpDesc>("const2", CONSTANT);
+  OpDescPtr mul = std::make_shared<OpDesc>("mul", "Mul");
+  OpDescPtr reduce_sum = std::make_shared<OpDesc>("sum", "ReduceSumD");
+  const1->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  const2->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  reduce_sum->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  reduce_sum->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  ge::AttrUtils::SetStr(mul, "compile_info_json", json_str);
+  ge::AttrUtils::SetStr(mul, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  ge::AttrUtils::SetBool(mul, kAttrTileFwkOpStr, true);
+
+  ge::NodePtr pld1 = graph->AddNode(const1);
+  ge::NodePtr pld2 = graph->AddNode(const2);
+  ge::NodePtr mul_node = graph->AddNode(mul);
+  ge::NodePtr reduce_sum_node = graph->AddNode(reduce_sum);
+
+  ge::GraphUtils::AddEdge(pld1->GetOutDataAnchor(0), mul_node->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(pld2->GetOutDataAnchor(0), mul_node->GetInDataAnchor(1));
+  ge::GraphUtils::AddEdge(mul_node->GetOutDataAnchor(0), reduce_sum_node->GetInDataAnchor(0));
+
+  FEOpsKernelInfoStorePtr ops_info_store = std::make_shared<FEOpsKernelInfoStore>();
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_info_store, AI_CORE_NAME);
+  Status ret = fe_graph_optimizer_ptr->OptimizeGraphForTiling(*graph);
+  EXPECT_EQ(ret, fe::FAILED);
 }
 
 TEST_F(UTEST_fusion_engine_fe_graph_optimizer, match_skp_case1) {

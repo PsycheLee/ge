@@ -72,7 +72,6 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "cmo/*.cc"
         "trace_handle_manager/*.cc"
         "trace_handle_manager/trace_msg/*.cc"
-        "runtime/*.cc"
         ${ENG_DIR}/fftseng/utils/param_calculate/ffts_param_calculator.cc)
 
 add_library(fe SHARED

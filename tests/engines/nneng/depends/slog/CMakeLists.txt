@@ -47,4 +47,7 @@ target_link_libraries(slog_stub
                 intf_pub
         PUBLIC
                 slog_headers
+                unified_dlog_headers
         )
+
+stub_module(unified_dlog slog_stub)

@@ -7,7 +7,7 @@
     "dynamicParamMode": "folded_with_desc",
     "kernelList": [
         {
-            "blockDim": 24,
+            "blockDim": 10,
             "configKey": 0,
             "kernelName": "ast_main_0",
             "workspaceSize": 6291456

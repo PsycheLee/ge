@@ -176,7 +176,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/adapter/ffts_adapter/ffts_task_builder_adapter.cc
         ${FE_ROOT_PATH}/optimizer/common/dump_util.cc
         ${FE_ROOT_PATH}/optimizer/common/fe_thread_pool.cc
-        ${FE_ROOT_PATH}/optimizer/common/fatbin_info.cc
+        ${FE_ROOT_PATH}/optimizer/common/tile_fwk_op_info.cc
         ${FE_ROOT_PATH}/optimizer/common/fe_op_info_common.cc
         ${FE_ROOT_PATH}/optimizer/common/update_tensor_desc.cc
         ${FE_ROOT_PATH}/optimizer/format_selector/builtin/format_dtype_op_builtin_selector.cc
@@ -291,8 +291,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_handle_manager.cc
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_msg/compile_process_trace_msg.cc
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_msg/long_time_trace_msg.cc
-        ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc
-        ${FE_ROOT_PATH}/optimizer/runtime/aicore_runtime.cc)
+        ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc)
 
 set(FFTS_SRC_CC_LIST
         ${FFTS_ROOT_PATH}/common/ffts_configuration.cc

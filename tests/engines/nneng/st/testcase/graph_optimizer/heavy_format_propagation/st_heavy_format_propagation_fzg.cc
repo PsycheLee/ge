@@ -38,8 +38,14 @@ protected:
   bool static SelectTbeOpFormatStub(const te::TbeOpInfo &tbe_op_info, string &op_format_dtype_str) {
     std::vector<te::TbeOpParam> inputs;
     tbe_op_info.GetInputs(inputs);
+    if (inputs.empty()) {
+      return false;
+    }
     vector<te::TbeOpTensor> tensors;
     inputs[0].GetTensors(tensors);
+    if (tensors.empty()) {
+      return false;
+    }
     int32_t sub_format = 0;
     tensors[0].GetSubFormat(sub_format);
       if (sub_format == 0 || sub_format == 2) {

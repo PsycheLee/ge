@@ -326,7 +326,12 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   static void DealOpDebugDir(std::map<std::string, std::string> &new_options);
 
   template <typename T>
+  Status ParseJsonByKey(const std::string &json_str, const std::string &key, T &value) const;
+
+  template <typename T>
   Status GetOpSpecificInfoByKey(const te::TbeOpInfo &op_info, const std::string &key, T &value) const;
+
+  bool GetSelectOpFormat(const ge::NodePtr &node, std::string &op_select_format_str) const;
 
   void SetPrebuildPattern(const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &op_info) const;
 

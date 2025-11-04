@@ -51,11 +51,11 @@ struct KernelHeader
 };
 #pragma pack()
 
-class FatbinInfo {
+class TileFwkOpInfo {
  public:
-  FatbinInfo(const FatbinInfo &) = delete;
-  FatbinInfo &operator=(const FatbinInfo &) = delete;
-  static FatbinInfo& Instance();
+  TileFwkOpInfo(const TileFwkOpInfo &) = delete;
+  TileFwkOpInfo &operator=(const TileFwkOpInfo &) = delete;
+  static TileFwkOpInfo& Instance();
 
   bool CheckFatbinInfo(const std::string &op_type) const;
 
@@ -64,11 +64,17 @@ class FatbinInfo {
 
   void SetFatbinInfo(const std::string &op_type, const FatbinKernelInfoMap &fatbin_kernel_info_map);
 
+  bool GetTileFwkOpFlag(const std::string &op_type, bool &tile_fwk_op_flag) const;
+  
+  void SetTileFwkOpFlag(const std::string &op_type, const bool &tile_fwk_op_flag);
+
  private:
-  FatbinInfo();
-  ~FatbinInfo();
+  TileFwkOpInfo();
+  ~TileFwkOpInfo();
   mutable std::mutex fatbin_info_mutex_;
+  mutable std::mutex tile_fwk_op_flag_mutex_;
   std::map<std::string, FatbinKernelInfoMap> fatbin_info_map_;
+  std::map<std::string, bool> tile_fwk_op_flag_map_;
 };
 }  // namespace fe
 

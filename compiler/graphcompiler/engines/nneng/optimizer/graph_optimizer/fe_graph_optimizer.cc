@@ -1831,6 +1831,10 @@ Status FEGraphOptimizer::OptimizeGraphForTiling(ge::ComputeGraph& graph) const {
     if (TilingForOneNode(node) != SUCCESS) {
       return FAILED;
     }
+    if (UpdateTileFwkKernelInfo(node->GetOpDesc()) != SUCCESS) {
+      FE_LOGE("Node[%s, %s]: failed to update tile fwk kernel info.", node->GetNamePtr(), node->GetTypePtr());
+      return FAILED;
+    }
   }
   return SUCCESS;
 }

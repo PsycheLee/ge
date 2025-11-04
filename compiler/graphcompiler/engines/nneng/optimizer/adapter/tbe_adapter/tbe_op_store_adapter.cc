@@ -28,13 +28,17 @@
 #include "graph/tuning_utils.h"
 #include "graph/ge_context.h"
 #include "common/ffts_plus_type.h"
+#include "common/tile_fwk_op_info.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "framework/common/ge_types.h"
 #include "trace_handle_manager/trace_handle_manager.h"
 #include "trace_handle_manager/trace_msg/compile_process_trace_msg.h"
 #include "trace_handle_manager/trace_msg/long_time_trace_msg.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "register/op_impl_space_registry.h"
 #include "graph/utils/op_type_utils.h"
+#include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
+#include "external/graph/ascend_string.h"
 
 namespace fe {
 namespace {
@@ -2219,6 +2223,18 @@ bool TbeOpStoreAdapter::ConvertCheckSupportResult(const ge::NodePtr &node,
 }
 
 template <typename T>
+Status TbeOpStoreAdapter::ParseJsonByKey(const std::string &json_str, const std::string &key, T &value) const {
+  try {
+    nlohmann::json specific_info = nlohmann::json::parse(json_str);
+    value = specific_info.at(key).get<T>();
+  } catch (std::exception &e) {
+    FE_LOGW("Parse json_str failed, string is %s and the reason is %s.", json_str.c_str(), e.what());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+template <typename T>
 Status TbeOpStoreAdapter::GetOpSpecificInfoByKey(const te::TbeOpInfo &op_info, const std::string &key,
                                                  T &value) const {
   FE_CHECK(GetOpSpecificInfo == nullptr,
@@ -2229,17 +2245,35 @@ Status TbeOpStoreAdapter::GetOpSpecificInfoByKey(const te::TbeOpInfo &op_info, c
     FE_LOGW("[AssembleTbeInfo][GetOpSpecificInfoByKey] Failed to call GetOpSpecificInfo function.");
     return FAILED;
   }
+  return ParseJsonByKey(specific_info_str, key, value);
+}
 
-  try {
-    nlohmann::json specific_info = nlohmann::json::parse(specific_info_str);
-    value = specific_info.at(key).get<T>();
-  } catch (std::exception &e) {
-    FE_LOGW("[AssembleTbeInfo][GetOpSpecificInfoByKey] parse json_str failed, string is %s and the reason is %s",
-            specific_info_str.c_str(), e.what());
-    return FAILED;
+bool TbeOpStoreAdapter::GetSelectOpFormat(const ge::NodePtr &node, std::string &op_select_format_str) const {
+  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+  auto res_ptr_holder = exe_ctx_builder.CreateOpCheckContext(*node.get());
+  FE_CHECK(res_ptr_holder == nullptr,
+           FE_LOGW("Node[%s, %s] res_ptr_holder is null.", node->GetNamePtr(), node->GetTypePtr()),
+           return false);
+  auto op_check_content = reinterpret_cast<gert::OpCheckContext *>(res_ptr_holder->context_);
+  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+      .GetDefaultSpaceRegistry(node->GetOpDesc()->GetOppImplVersion());
+  FE_CHECK(space_registry == nullptr,
+           FE_LOGW("Node[%s, %s] space_registry is null.", node->GetNamePtr(), node->GetTypePtr()),
+           return false);
+  auto funcs = space_registry->GetOpCtImpl(node->GetType());
+  FE_CHECK(funcs == nullptr,
+           FE_LOGW("Node[%s, %s] funcs is null.", node->GetNamePtr(), node->GetTypePtr()),
+           return false);
+  FE_CHECK(funcs->op_select_format == nullptr,
+           FE_LOGW("Node[%s, %s] op_select_format func is null.", node->GetNamePtr(), node->GetTypePtr()),
+           return false);
+  ge::AscendString result;
+  if (funcs->op_select_format(op_check_content, result) != ge::GRAPH_SUCCESS) {
+    FE_LOGW("Node[%s, %s]: can not call op_select_format func.", node->GetNamePtr(), node->GetTypePtr());
+    return false;
   }
-
-  return SUCCESS;
+  op_select_format_str = result.GetString();
+  return true;
 }
 
 void TbeOpStoreAdapter::SetPrebuildPattern(const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &op_info) const {
@@ -2991,30 +3025,33 @@ bool TbeOpStoreAdapter::IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKerne
   FE_CHECK(node == nullptr, FE_LOGE("Node is nullptr!"), return false);
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   FE_CHECK(op_desc_ptr == nullptr, FE_LOGE("Op desc is nullptr!"), return false);
+  std::string op_type = node->GetType();
   bool tile_fwk_op_flag = false;
-  (void)ge::AttrUtils::GetBool(op_desc_ptr, kAttrTileFwkOpStr, tile_fwk_op_flag);
-  if (tile_fwk_op_flag) {
-    return true;
+  if (TileFwkOpInfo::Instance().GetTileFwkOpFlag(op_type, tile_fwk_op_flag)) {
+    if (tile_fwk_op_flag) {
+      (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+    }
+    return tile_fwk_op_flag;
   }
-  std::string op_dsl_file_path;
-  if (!GetOpDslFilePath(op_desc_ptr, op_kernel_info_ptr, op_dsl_file_path)) {
-    FE_LOGW("[GraphOpt][Setcheck][IsNeedSkipOpJudge][%s, %s]: failed to get op dsl file path.",
-            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+  std::string op_select_format_str;
+  if (!GetSelectOpFormat(node, op_select_format_str) || op_select_format_str.empty()) {
+    FE_LOGW("Node[%s, %s]: can not get op_select_format_str.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    TileFwkOpInfo::Instance().SetTileFwkOpFlag(op_type, false);
     return false;
   }
-  te::TbeOpInfo op_info(op_desc_ptr->GetName(), op_dsl_file_path, op_desc_ptr->GetType(), engine_name_);
-  op_info.SetNode(node);
-
   std::string tile_fwk_op_flag_str;
-  if (GetOpSpecificInfoByKey(op_info, kTileFwkOpFlag, tile_fwk_op_flag_str) != SUCCESS) {
-    FE_LOGD("Node[%s, %s]: can not get tileFwkOp from op specific info.",
-            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+  if (ParseJsonByKey(op_select_format_str,  kTileFwkOpFlag, tile_fwk_op_flag_str) != SUCCESS) {
+    FE_LOGW("Node[%s, %s]: can not get tileFwkOp from op_select_format_str[%s].",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), op_select_format_str.c_str());
     return false;
   }
   FE_LOGD("Node[%s, %s]: tile_fwk_op_flag_str is %s.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(),
-          tile_fwk_op_flag_str);
+          tile_fwk_op_flag_str.c_str());
   tile_fwk_op_flag = tile_fwk_op_flag_str == "true";
-  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (tile_fwk_op_flag) {
+    (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  }
+  TileFwkOpInfo::Instance().SetTileFwkOpFlag(op_type, tile_fwk_op_flag);
   return tile_fwk_op_flag;
 }
 }  // namespace fe

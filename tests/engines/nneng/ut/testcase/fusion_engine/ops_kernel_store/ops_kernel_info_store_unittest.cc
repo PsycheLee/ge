@@ -140,12 +140,6 @@ bool GetOpSpecificInfoStub(const TbeOpInfo &tbeOpInfo, std::string &opSpecificIn
   opSpecificInfo = json_str;
   return true;
 }
-
-bool GetOpSpecificInfoStub2(const TbeOpInfo &tbeOpInfo, std::string &opSpecificInfo) {
-  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore", "promoteType": "x1,x2", "tileFwkOp": "true"})";
-  opSpecificInfo = json_str;
-  return true;
-}
 }
 
 class OptimizeUtilityStubST: public ge::OptimizeUtility {
@@ -1682,22 +1676,20 @@ TEST_F(FEOpsKernelInfoStoreTest, feed_promote_info){
   SupportedFormatAndDtype info_2(op_kernel_info_ptr_2, "");
   sub_ops_store_ptr->FeedPromoteInfo(test_node_2, info_2);
   std::string promote_str;
-  tbe_adapter_ptr_->GetDynamicPromoteType(test_node_2, op_kernel_info_ptr, promote_str);
+  tbe_adapter_ptr_->GetDynamicPromoteType(test_node_2, op_kernel_info_ptr_2, promote_str);
   EXPECT_EQ(promote_str, "x1,x2");
-  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_2, op_kernel_info_ptr), false);
 
+  TileFwkOpInfo::Instance().SetTileFwkOpFlag("Mul_Dynamic", true);
   ge::OpDescPtr op_desc_ptr_3 = make_shared<ge::OpDesc>("mul_3", "Mul_Dynamic");
   op_desc_ptr_3->AddInputDesc("x1", tensor_desc);
   op_desc_ptr_3->AddInputDesc("x2", tensor_desc1);
   op_desc_ptr_3->AddOutputDesc("y", tensor_desc);
   ge::NodePtr test_node_3 = graph->AddNode(op_desc_ptr_3);
-  tbe_adapter_ptr_->GetOpSpecificInfo = GetOpSpecificInfoStub2;
   OpKernelInfoPtr op_kernel_info_ptr_3=
       OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "Mul_Dynamic");
   SupportedFormatAndDtype info_3(op_kernel_info_ptr_3, "");
-  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_3, op_kernel_info_ptr), true);
-  tbe_adapter_ptr_->GetOpSpecificInfo = GetOpSpecificInfoStub;
-  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_3, op_kernel_info_ptr), true);
+  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_3, op_kernel_info_ptr_3), true);
+  
 
   FEOpsStoreInfo fe_store_info;
   fe_store_info.op_impl_type = EN_IMPL_CUSTOM_TBE;

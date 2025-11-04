@@ -35,7 +35,7 @@ using RunInfoPtr = std::shared_ptr<optiling::utils::OpRunInfo>;
 
 Status TilingForOneNode(const ge::NodePtr &node);
 
-Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
+Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc);
 
 void GetCoreTypeAndRatio(const ge::OpDescPtr &op_desc, const int64_t cube_ratio, const int64_t vector_ratio,
                          std::string &core_type, int32_t &ratio);
