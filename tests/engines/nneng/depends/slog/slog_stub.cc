@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 #include <stdio.h>
 #include <fstream>
 #include <string.h>
