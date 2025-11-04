@@ -10,25 +10,25 @@
 #ifndef __ASCENDC_API_POW_H__
 #define __ASCENDC_API_POW_H__
 
-static constexpr AscendC::PowerConfig config = {PowerAlgo::DOUBLE_FLOAT_TECH};
+static constexpr AscendC::PowerConfig pow_config = {PowerAlgo::DOUBLE_FLOAT_TECH};
 
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
                            const AscendC::LocalTensor<T> &src2, const uint32_t calCount,
                            AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Power<T, false, config>(dst, src1, src2, tmp_buf, calCount);
+  Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
 }
 
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1, const T &src2,
                            const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Power<T, false, config>(dst, src1, src2, tmp_buf, calCount);
+  Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
 }
 
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, const AscendC::LocalTensor<T> &src2,
                            const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Power<T, false, config>(dst, src1, src2, tmp_buf, calCount);
+  Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
 }
 
 template <typename T>
@@ -44,7 +44,7 @@ inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, co
   LocalTensor<uint8_t> left_tmp_buf = tmp_buf[2*ONE_BLK_SIZE].template ReinterpretCast<uint8_t>();
   Duplicate(src1_buf, src1, block_cnt);
   // 调用Power基础API：tensor(block size) + scalar
-  Power<T, false, config>(dst_buf, src1_buf, src2, left_tmp_buf, block_cnt);
+  Power<T, false, pow_config>(dst_buf, src1_buf, src2, left_tmp_buf, block_cnt);
   // 取block tensor中的一个scalar元素，扩充为dst size长度的tensor
   Duplicate(dst, dst_buf.GetValue(0), dst.GetSize());
 }

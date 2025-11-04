@@ -13,11 +13,11 @@
 #include "kernel_operator.h"
 
 static constexpr AscendC::TanhAlgo algo = AscendC::TanhAlgo::SUBSECTION_COMPENSATION;
-static constexpr AscendC::TanhConfig tanhconfig = {algo};
+static constexpr AscendC::TanhConfig tanh_config = {algo};
 
 template <typename T>
 inline __aicore__ void TanhExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
                                  AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t calCount) {
-  Tanh<T, false, tanhconfig>(dst, src1, tmp_buf, calCount);
+  Tanh<T, false, tanh_config>(dst, src1, tmp_buf, calCount);
 }
 #endif  // __ASCENDC_API_REGBASE_TANH_H__
