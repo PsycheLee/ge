@@ -24,7 +24,8 @@ namespace att {
 namespace {
 const uint32_t kUBAlignValue = 32u;
 const uint32_t kConcatOuterDimAlign = 16u;
-const std::vector<std::string> white_list_heavy_op = {kPow}; // 耗时容易bound的api
+// 耗时容易bound的api
+const std::vector<std::string> white_list_heavy_op = {kPow, kProd, kSum, kMin, kMean, kMax, kAny, kAll};
 template <typename T>
 ge::Status UpdateLastTileAxisPromptAlign(const SubAxis *sub_axis, const AttAxis &arg_info, T &size) {
   GELOGD("UpdateLastTileAxisPromptAlign sub_axis=[%s]", sub_axis->ToString().c_str());
