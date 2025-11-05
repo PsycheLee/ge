@@ -115,9 +115,9 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const T &
                                    const T &src_max) {
   T val;
   uint32_t count = dst.GetSize();
-  if (src_x < src_min) {
+  if (static_cast<float>(src_x) < static_cast<float>(src_min)) {
     val = src_min;
-  } else if (src_x > src_max) {
+  } else if (static_cast<float>(src_x) > static_cast<float>(src_max)) {
     val = src_max;
   } else {
     val = src_x;

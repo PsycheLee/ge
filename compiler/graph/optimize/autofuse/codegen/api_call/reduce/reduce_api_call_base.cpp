@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include <sstream>
+#include <string>
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "common_utils.h"
@@ -20,6 +21,27 @@ using namespace codegen;
 using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
+
+// 用于将代码中的"first"和"last"相互替换
+static void ReplaceSS(std::string& str, const std::string& oldSubStr, const std::string& newSubStr)
+{
+  size_t pos = 0;
+  while ((pos = str.find(oldSubStr, pos)) != std::string::npos) {
+    str.replace(pos, oldSubStr.length(), newSubStr);
+    pos += newSubStr.length();
+  }
+  return;
+}
+
+static void ReplaceSSWithSwappingFirstAndLast(std::string firstAndFirst_actual, std::string lastAndLast_actual, const bool &isAllAxisReduce, std::stringstream &ss)
+{
+  if (isAllAxisReduce) {
+    ReplaceSS(firstAndFirst_actual, "first", "last");
+    ReplaceSS(lastAndLast_actual, "last", "first");
+  }
+  ss << firstAndFirst_actual << ";\n" << lastAndLast_actual << ";\n";
+  return;
+}
 
 /*  
   返回AR或者RA的fist_size和last_size；
@@ -38,15 +60,16 @@ void ReduceMergedSizeCodeGen(const TPipe &tpipe, std::stringstream &ss, const Te
   last_actual << "uint32_t " << (is_tail ? "last_tail_actual" : "last_actual") << " = 1";
   std::string dtype_name;
   Tensor::DtypeName(dst.dtype, dtype_name);
-  bool is_last  = false;
   bool is_first = true;
   const size_t num_axes = src.vectorized_axis.size();
   ascir::SizeExpr lastNonZeroStride = Zero;
   size_t last_not_1_axis_size_index = 0xFFFFFFFF;
+  bool isAllAxisReduce = true;
   for (size_t i = 0; i < num_axes; ++i) {
+    isAllAxisReduce &= dst.vectorized_strides[i] == 0;
     const auto axis      = tpipe.tiler.GetAxis(src.vectorized_axis[i]);
     const auto axis_size = tpipe.tiler.AxisSize(src.vectorized_axis[i]);
-    if (i == num_axes - 1U) {
+    if (i == num_axes - 1U && !isAllAxisReduce) {
       if (is_first) {
         last << " * " << KernelUtils::SizeAlign() << "(" << axis_size << ", 32/sizeof(" << dtype_name << "))";
         last_actual << " * " << KernelUtils::SizeAlign() << "(" << axis.actual_size << ", 32/sizeof(" << dtype_name << "))";
@@ -59,15 +82,14 @@ void ReduceMergedSizeCodeGen(const TPipe &tpipe, std::stringstream &ss, const Te
     if (axis_size == "1") {
       continue;
     }
-    if (!is_last && last_not_1_axis_size_index != 0xFFFFFFFF) {
-      is_last = (dst.vectorized_strides[i] == 0 && dst.vectorized_strides[last_not_1_axis_size_index] != 0) ||
-                (dst.vectorized_strides[i] != 0 && dst.vectorized_strides[last_not_1_axis_size_index] == 0);
+    if (is_first && last_not_1_axis_size_index != 0xFFFFFFFF) {
+      is_first = !((dst.vectorized_strides[i] == 0 && dst.vectorized_strides[last_not_1_axis_size_index] != 0) ||
+                (dst.vectorized_strides[i] != 0 && dst.vectorized_strides[last_not_1_axis_size_index] == 0));
     }
-    if (is_last) {
+    if (!is_first) {
       if (src.vectorized_strides[i] != Zero) {
         lastNonZeroStride = src.vectorized_strides[i];
       }
-      is_first = false;
       last << " * " << axis_size;
       last_actual << " * " << axis.actual_size;
     } else {
@@ -76,29 +98,29 @@ void ReduceMergedSizeCodeGen(const TPipe &tpipe, std::stringstream &ss, const Te
       last_not_1_axis_size_index = i;
     }
   }
-  ss << first.str() << ";\n" << first_actual.str() << ";\n" << last.str() << ";\n" << last_actual.str() << ";\n";
+  ReplaceSSWithSwappingFirstAndLast(first.str() + ";\n" + first_actual.str(), last.str() + ";\n" + last_actual.str(), isAllAxisReduce, ss);
 }
 
-bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &tensor, ascir::AxisId axis_id) {
+bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &input, const Tensor &output, ascir::AxisId axis_id) {
   int64_t total_count = 0;
   int64_t valid_count = 0;
   std::function<void(ascir::AxisId)> recursive_functor = [&](ascir::AxisId id) {
     Axis axis = tiler.GetAxis(id);
-    auto pos = std::find(tensor.axis.begin(), tensor.axis.end(), id);
-    if (pos != tensor.axis.end()) {
-      size_t diff = pos - tensor.axis.begin();
+    auto pos = std::find(output.axis.begin(), output.axis.end(), id);
+    if (pos != output.axis.end()) {
+      size_t diff = pos - output.axis.begin();
       total_count++;
-      valid_count = tensor.axis_strides[diff] == Zero ? valid_count + 1 : valid_count;
+      valid_count = output.axis_strides[diff] == Zero && input.axis_strides[diff] != Zero ? valid_count + 1 : valid_count;
       return;
     }
     for (size_t i = 0; i < axis.from.size(); i++) {
       auto from_axis = tiler.GetAxis(axis.from[i]);
       bool need_recursive = from_axis.type != Axis::Type::kAxisTypeOriginal;
-      auto pos = std::find(tensor.axis.begin(), tensor.axis.end(), axis.from[i]);
-      if (pos != tensor.axis.end()) {
-        size_t diff = pos - tensor.axis.begin();
+      auto pos = std::find(output.axis.begin(), output.axis.end(), axis.from[i]);
+      if (pos != output.axis.end()) {
+        size_t diff = pos - output.axis.begin();
         total_count++;
-        valid_count = tensor.axis_strides[diff] == Zero ? valid_count + 1 : valid_count;
+        valid_count = output.axis_strides[diff] == Zero && input.axis_strides[diff] != Zero ? valid_count + 1 : valid_count;
         return;
       }
       if (need_recursive) {
