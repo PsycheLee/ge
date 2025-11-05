@@ -144,7 +144,7 @@ ge::ExecuteCondition NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr 
 void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    if (ge::ops::IsOps<ge::ascir_op::Broadcast>(asc_node)) {
+    if (!ge::ops::IsOps<ge::ascir_op::Load>(asc_node)) {
       asc_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
     } else {
       asc_node->attr.sched.exec_condition = condition;
@@ -220,18 +220,6 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
       MarkNodeCacheable(node, condition);
       MarkNodesCacheableBottomUp(node, condition);
       GELOGD("Graph(%s) Broadcast(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
-      return ge::SUCCESS;
-    }
-  }
-  // Stage1，step3: 处理brc
-  // inline节点（本功能执行是在生成通用模板之后，生成inline模板之前，因此实际暂无inline场景，此处先支持。）
-  const int32_t brc_idx = ascgen_utils::GetBrcInlineIndex(node);
-  if (brc_idx != ascgen_utils::NOT_SUPPORT_BRC_INLINE) {
-    const auto condition = DoesInlineNodeNeedCache(node, brc_idx);
-    if (condition != ge::ExecuteCondition::kNoCache) {
-      MarkNodeCacheable(node->GetInDataNodes().at(brc_idx), condition);
-      MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx), condition);
-      GELOGD("Graph(%s) %s(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(), node->GetNamePtr());
       return ge::SUCCESS;
     }
   }
