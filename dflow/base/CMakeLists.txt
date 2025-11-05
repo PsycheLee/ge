@@ -42,7 +42,6 @@ target_compile_options(data_flow_base PRIVATE
 )
 
 target_include_directories(data_flow_base SYSTEM PRIVATE
-        ../../base/dflow/compiler/data_flow
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
 )

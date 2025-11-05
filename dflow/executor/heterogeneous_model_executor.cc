@@ -18,7 +18,6 @@
 #include "graph/ge_global_options.h"
 #include "framework/common/types.h"
 #include "common/model/ge_root_model.h"
-#include "common/utils/executor_utils.h"
 #include "external/runtime/rt_error_codes.h"
 #include "graph/ge_context.h"
 #include "graph/execute/graph_executor.h"
@@ -27,6 +26,7 @@
 #include "data_flow_info_utils.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "data_flow_executor_utils.h"
 
 namespace ge {
 namespace {
@@ -611,14 +611,14 @@ Status HeterogeneousModelExecutor::EnqueueInputTensor(const GeTensor &input, con
     GE_DISMISSABLE_GUARD(m_buf, ([m_buf]() { GE_CHK_RT(rtMbufFree(m_buf)); }));
     // Fill RuntimeTensorDesc information
     RuntimeTensorDesc *const mbuf_tensor_desc = PtrToPtr<void, RuntimeTensorDesc>(buffer);
-    GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor_desc, *mbuf_tensor_desc));
+    GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor_desc, *mbuf_tensor_desc));
     GE_CHK_STATUS_RET(exchange_service_->Enqueue(device_id, queue_id,
                                                  tensor_size + sizeof(RuntimeTensorDesc), m_buf, control_info),
                       "Failed to enqueue input[%zu], model id = %u, queue id = %u", index, model_id_, queue_id);
     GE_DISMISS_GUARD(m_buf);
   } else {
     RuntimeTensorDesc runtime_tensor_desc = {};
-    GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor_desc, runtime_tensor_desc));
+    GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor_desc, runtime_tensor_desc));
     const ExchangeService::BuffInfo tensor_desc_buff = {.addr = &runtime_tensor_desc, .len = sizeof(RuntimeTensorDesc)};
     const ExchangeService::BuffInfo data_buff = {.addr = ValueToPtr(PtrToValue(tensor_data)), .len = tensor_size};
     const std::vector<ExchangeService::BuffInfo> buffs = {tensor_desc_buff, data_buff};
@@ -672,7 +672,7 @@ Status HeterogeneousModelExecutor::FillFusionInput(const std::vector<GeTensor> &
     const auto &tensor_data = fusion_inputs[i].GetData().GetData();
     const auto &tensor_size = fusion_inputs[i].GetData().GetSize();
     RuntimeTensorDesc *const runtime_desc = PtrToPtr<void, RuntimeTensorDesc>(fusion_buffer);
-    GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor_desc, *runtime_desc));
+    GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor_desc, *runtime_desc));
     auto *const mbuf_tensor_data = PtrAdd<uint8_t>(fusion_buffer, fusion_size, sizeof(RuntimeTensorDesc));
     fusion_size -= sizeof(RuntimeTensorDesc);
     const size_t dst_size = (fusion_size > SECUREC_MEM_MAX_LEN) ? SECUREC_MEM_MAX_LEN : fusion_size;
@@ -739,7 +739,7 @@ Status HeterogeneousModelExecutor::EnqueueInputTensors(const std::vector<GeTenso
     if (input_is_no_tiling_[i] || ExecutionRuntime::IsHeterogeneous()) {
       const auto &tensor_desc = input.GetTensorDesc();
       RuntimeTensorDesc runtime_tensor_desc = {};
-      GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor_desc, runtime_tensor_desc));
+      GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor_desc, runtime_tensor_desc));
       const ExchangeService::BuffInfo tensor_desc_buff = {.addr = &runtime_tensor_desc,
                                                           .len = sizeof(RuntimeTensorDesc)};
       const ExchangeService::BuffInfo data_buff = {.addr = ValueToPtr(PtrToValue(tensor_data)), .len = tensor_size};
@@ -1701,7 +1701,7 @@ Status HeterogeneousModelExecutor::FeedEmptyEosData(ExchangeService::ControlInfo
     for (size_t i = 0U; i < input_queue_attrs_.size(); ++i) {
       const auto &queue_attr = input_queue_attrs_[i];
       RuntimeTensorDesc runtime_tensor_desc = {};
-      GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(empty_tensor_desc, runtime_tensor_desc));
+      GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(empty_tensor_desc, runtime_tensor_desc));
       const ExchangeService::BuffInfo tensor_desc_buff = {.addr = &runtime_tensor_desc,
                                                           .len = sizeof(RuntimeTensorDesc)};
       const std::vector<ExchangeService::BuffInfo> buffs = {tensor_desc_buff};

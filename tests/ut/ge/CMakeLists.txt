@@ -433,7 +433,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/model_utils.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/zero_copy_offset.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/tbe_kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/continuous_tensor_list_impl.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_format/args_format_utils.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_task_info.cc"
@@ -475,6 +474,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/task_info_factory.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_io_addrs_updater.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc"
+    "${AIR_CODE_DIR}/dflow/executor/data_flow_executor_utils.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_info_impl.cc"
     "${AIR_CODE_DIR}/dflow/executor/flow_msg.cc"
     "${AIR_CODE_DIR}/dflow/executor/heterogeneous_model_executor.cc"
@@ -483,6 +483,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc"
     "${AIR_CODE_DIR}/dflow/executor/flow_model_manager.cc"
+    "${AIR_CODE_DIR}/dflow/executor/continuous_tensor_list_impl.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES

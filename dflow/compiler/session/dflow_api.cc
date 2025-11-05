@@ -75,6 +75,7 @@ Status DFlowInitialize(const std::map<AscendString, AscendString> &options) {
     GE_CHK_STATUS_RET(ge::ExecutionRuntime::InitHeterogeneousRuntime(str_options), "Failed to init execution runtime");
   }
   GE_TIMESTAMP_EVENT_END(InitializeExecutionRuntime, "InitializeExecutionRuntime");
+  GE_CHK_STATUS_RET(ge::DFlowInitializeInner(options), "Failed to call dflow initialize inner");
   g_dflow_ge_initialized = true;
   GELOGT(TRACE_STOP, "DFlowInitialize finished");
   GE_TIMESTAMP_EVENT_END(DflowInitializeAll, "DflowInitialize::All");
@@ -98,6 +99,7 @@ Status DFlowFinalize() {
   }
   (void)malloc_trim(0);
   g_dflow_ge_initialized = false;
+  ge::DFlowFinalizeInner();
   // todo GEFinalize
   GELOGT(TRACE_STOP, "DFlowFinalize finished");
   return SUCCESS;

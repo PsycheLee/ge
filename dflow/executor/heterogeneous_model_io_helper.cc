@@ -10,9 +10,9 @@
 #include "heterogeneous_model_io_helper.h"
 #include "framework/common/ge_types.h"
 #include "exec_runtime/execution_runtime.h"
-#include "common/utils/executor_utils.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "graph/utils/tensor_adapter.h"
+#include "data_flow_executor_utils.h"
 
 namespace ge {
 namespace {
@@ -64,7 +64,7 @@ Status HeterogeneousModelIoHelper::FillBuffInfos(const GeTensor &tensor,
                                                  RuntimeTensorDesc &tensor_desc,
                                                  std::vector<ExchangeService::BuffInfo> &buffs) {
   ExchangeService::BuffInfo desc = {};
-  GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor.GetTensorDesc(), tensor_desc, false),
+  GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor.GetTensorDesc(), tensor_desc, false),
                     "Failed to fill runtime tensor desc");
   tensor_desc.data_size = static_cast<uint64_t>(tensor.GetData().GetSize());
   desc.len = sizeof(tensor_desc);

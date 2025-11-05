@@ -265,43 +265,6 @@ bool ExecutorUtils::GetOpIndex(const domi::TaskDef &task_def, uint32_t &op_index
   return true;
 }
 
-Status ExecutorUtils::FillRuntimeTensorDesc(const GeTensorDesc &tensor_desc,
-                                            RuntimeTensorDesc &runtime_tensor_desc,
-                                            const bool calc_size) {
-  const auto &shape = tensor_desc.GetShape();
-  // if original shape is not set, it's a scalar
-  const auto &original_shape = tensor_desc.IsOriginShapeInitialized() ? tensor_desc.GetOriginShape() : shape;
-  GELOGD("type = %d, shape = %s, has_origin_shape = %d, original shape = %s",
-         static_cast<int32_t>(tensor_desc.GetDataType()),
-         ToString(shape.GetDims()).c_str(),
-         static_cast<int32_t>(tensor_desc.IsOriginShapeInitialized()),
-         ToString(original_shape.GetDims()).c_str());
-  size_t num_dims = shape.GetDimNum();
-  GE_CHECK_LE(num_dims, static_cast<size_t>(kMaxDimSize));
-  runtime_tensor_desc.shape[0U] = static_cast<int64_t>(num_dims);
-  for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
-    runtime_tensor_desc.shape[i + 1U] = shape.GetDim(i);
-  }
-
-  num_dims = original_shape.GetDimNum();
-  GE_CHECK_LE(num_dims, static_cast<size_t>(kMaxDimSize));
-  runtime_tensor_desc.original_shape[0U] = static_cast<int64_t>(num_dims);
-  for (size_t i = 0U; i < original_shape.GetDimNum(); ++i) {
-    runtime_tensor_desc.original_shape[i + 1U] = original_shape.GetDim(i);
-  }
-  runtime_tensor_desc.dtype = static_cast<int64_t>(tensor_desc.GetDataType());
-  if (calc_size) {
-    int64_t tensor_raw_size = -1;
-    GE_CHK_GRAPH_STATUS_RET(TensorUtils::CalcTensorMemSize(tensor_desc.GetShape(),
-                                                           tensor_desc.GetFormat(),
-                                                           tensor_desc.GetDataType(),
-                                                           tensor_raw_size),
-                            "Failed to calc tensor raw size");
-    runtime_tensor_desc.data_size = static_cast<uint64_t>(tensor_raw_size);
-  }
-  return SUCCESS;
-}
-
 /*
  * 静态shape复用二进制args组成：
  *   |inputs-addr|

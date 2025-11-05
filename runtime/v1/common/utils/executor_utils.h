@@ -34,9 +34,6 @@ class ExecutorUtils {
                                            std::vector<int32_t> &atomic_workspace_indices);
   static bool GetOpIndex(const domi::TaskDef &task_def, uint32_t &op_index);
 
-  static Status FillRuntimeTensorDesc(const GeTensorDesc &tensor_desc,
-                                      RuntimeTensorDesc &runtime_tensor_desc,
-                                      const bool calc_size = true);
   static Status AssembleReuseBinaryArgs(const OpDescPtr &op_desc,
                                         optiling::utils::OpRunInfo &run_info,
                                         rtArgsEx_t &args_ex);

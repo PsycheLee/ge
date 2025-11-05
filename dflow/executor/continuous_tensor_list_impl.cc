@@ -15,11 +15,9 @@
 #include "common/util/mem_utils.h"
 #include "common/debug/ge_log.h"
 #include "common/debug/log.h"
-#include "common/utils/executor_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/tensor_utils.h"
-#include "framework/common/util.h"
-
+#include "data_flow_executor_utils.h"
 
 namespace ge {
 namespace {
@@ -113,7 +111,7 @@ class ContinuousTensorListImpl {
       const GeTensorDesc ge_tensor_desc = TensorAdapter::TensorDesc2GeTensorDesc(tensor_desc);
       const auto tensor_base = PtrAdd(buffer_addr, buff_size_, data_offset_list_[i]);
       auto runtime_desc = PtrToPtr<uint8_t, RuntimeTensorDesc>(tensor_base);
-      const auto ret = ExecutorUtils::FillRuntimeTensorDesc(ge_tensor_desc, *runtime_desc);
+      const auto ret = DataFlowExecutorUtils::FillRuntimeTensorDesc(ge_tensor_desc, *runtime_desc);
       runtime_desc->data_size = static_cast<uint64_t>(data_padded_size_list_[i]);
       GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ge::GRAPH_FAILED, "Failed to fill runtime tensor desc.");
       auto tensor_data = PtrAdd(tensor_base, buff_size_ - data_offset_list_[i], sizeof(RuntimeTensorDesc));

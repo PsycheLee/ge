@@ -28,7 +28,6 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
-#include "dflow/compiler/pne/process_node_engine_manager.h"
 
 namespace ge {
 namespace {
@@ -201,16 +200,6 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
       global_options[option.first] = option.second;
     }
     GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-  }
-
-  GE_TRACE_START(ProcessNodeEngine);
-  Status initProcessNodeEngineStatus = ProcessNodeEngineManager::GetInstance().Initialize(options);
-  GE_INIT_TRACE_TIMESTAMP_END(ProcessNodeEngine, "InnerInitialize::ProcessNodeEngine");
-  if (initProcessNodeEngineStatus != SUCCESS) {
-    GELOGE(initProcessNodeEngineStatus, "[Init][EngineManager]GE process node engine manager initial failed.");
-    REPORT_INNER_ERR_MSG("E19999", "Process node engine manager initial failed.");
-    RollbackInit();
-    return initProcessNodeEngineStatus;
   }
 
   GELOGI("engineManager initial.");
@@ -393,8 +382,6 @@ Status GELib::Finalize() {
   GELOGI("Analyzer finalization");
   Analyzer::GetInstance()->Finalize();
 
-  (void)ProcessNodeEngineManager::GetInstance().Finalize();
-
   (void)SystemFinalize();
 
   {
@@ -427,7 +414,6 @@ void GELib::RollbackInit() {
   if (OpsKernelManager::GetInstance().init_flag_) {
     (void)OpsKernelManager::GetInstance().Finalize();
   }
-  (void)ProcessNodeEngineManager::GetInstance().Finalize();
   VarManagerPool::Instance().Destory();
   ExternalWeightManagerPool::Instance().Destroy();
 }
