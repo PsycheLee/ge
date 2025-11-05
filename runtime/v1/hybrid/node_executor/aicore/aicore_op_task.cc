@@ -300,7 +300,7 @@ Status AiCoreOpTask::InitWithTaskDef(const NodePtr &node, const domi::TaskDef &t
   }
 
   KernelLaunchBinType bin_type = KernelLaunchBinType::kBinTypeEnd;
-  if (task_def.type() != RT_MODEL_TASK_ALL_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def.type()) != ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     bin_type = KernelLaunchBinType::kStubFunc;
     GE_CHK_STATUS_RET(InitWithKernelDef(op_desc, task_def));
   } else {
@@ -338,13 +338,13 @@ Status AiCoreOpTask::AddCompileCacheItem(const KernelLaunchBinType bin_type, con
 }
 
 Status AiCoreOpTask::ValidateTaskDef(const domi::TaskDef &task_def) {
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-  if ((task_type != RT_MODEL_TASK_KERNEL) && (task_type != RT_MODEL_TASK_ALL_KERNEL)) {
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
+  if ((task_type != ModelTaskType::MODEL_TASK_KERNEL) && (task_type != ModelTaskType::MODEL_TASK_ALL_KERNEL)) {
     GELOGE(INTERNAL_ERROR,
            "[Check][TaskType]Invalid task type (%d) in AiCore CreateTask.", static_cast<int32_t>(task_type));
     return INTERNAL_ERROR;
   }
-  const auto &context = (task_type == RT_MODEL_TASK_KERNEL) ? task_def.kernel().context() :
+  const auto &context = (task_type == ModelTaskType::MODEL_TASK_KERNEL) ? task_def.kernel().context() :
       task_def.kernel_with_handle().context();
   const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
   if (kernel_type != ccKernelType::TE) {

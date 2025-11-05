@@ -300,8 +300,8 @@ void CollectStreamIdToTaskSize(const std::vector<domi::TaskDef> &task_defs,
     auto task_sqe_num = GetTaskSqeNum(task);
     stream_id_to_task_size[stream_id] += task_sqe_num;
     // event_wait在Distribute时下了wait和reset两个任务
-    auto task_type = static_cast<rtModelTaskType_t>(task.type());
-    if (task_type == RT_MODEL_TASK_EVENT_WAIT) {
+    auto task_type = static_cast<ge::ModelTaskType>(task.type());
+    if (task_type == ge::ModelTaskType::MODEL_TASK_EVENT_WAIT) {
       stream_id_to_task_size[stream_id]++;
     }
   }

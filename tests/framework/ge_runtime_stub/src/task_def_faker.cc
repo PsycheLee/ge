@@ -9,6 +9,8 @@
 
 #include "faker/task_def_faker.h"
 #include "framework/common/taskdown_common.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+
 namespace gert {
 namespace {
 std::array<ge::ccKernelType, TaskDefFaker::kKernelTypeEnd> kernel_types_map = {
@@ -16,17 +18,17 @@ std::array<ge::ccKernelType, TaskDefFaker::kKernelTypeEnd> kernel_types_map = {
     ge::ccKernelType::CUST_AI_CPU, ge::ccKernelType::DVPP,   ge::ccKernelType::CCE_AI_CORE,
 };
 
-std::array<tagModelTaskType, TaskDefFaker::kTaskTypeEnd> task_types_map = {
-    RT_MODEL_TASK_ALL_KERNEL,
-    RT_MODEL_TASK_KERNEL,
-    RT_MODEL_TASK_KERNEL_EX,
-    RT_MODEL_TASK_KERNEL,
-    RT_MODEL_TASK_KERNEL,
-    RT_MODEL_TASK_DSA_TASK,
-    RT_MODEL_TASK_HCCL,
-    RT_MODEL_TASK_MEMCPY_ASYNC,                  // kRts
-    RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX,  // kLabelSwitch
-    RT_MODEL_TASK_EVENT_RECORD, // kEvent
+std::array<ge::ModelTaskType, TaskDefFaker::kTaskTypeEnd> task_types_map = {
+    ge::ModelTaskType::MODEL_TASK_ALL_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_KERNEL_EX,
+    ge::ModelTaskType::MODEL_TASK_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_DSA,
+    ge::ModelTaskType::MODEL_TASK_HCCL,
+    ge::ModelTaskType::MODEL_TASK_MEMCPY_ASYNC,                  // kRts
+    ge::ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX,  // kLabelSwitch
+    ge::ModelTaskType::MODEL_TASK_EVENT_RECORD, // kEvent
 };
 }  // namespace
 
@@ -40,7 +42,7 @@ std::vector<domi::TaskDef> TaskDefFaker::CreateTaskDef(uint64_t op_index) {
   for (size_t i = 0; i < task_defs.size(); ++i) {
     auto task_type = task_infos[i].task_type;
     auto kernel_type = task_infos[i].kernel_type;
-    task_defs[i].set_type(task_types_map[task_type]);
+    task_defs[i].set_type(static_cast<uint32_t>(task_types_map[task_type]));
     uint16_t offset = 0;
     uint64_t addrs[20] = {0};
     if (task_type == kWithHandle) {

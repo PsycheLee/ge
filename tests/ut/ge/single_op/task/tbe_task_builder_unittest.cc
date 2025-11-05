@@ -29,6 +29,7 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace ge;
@@ -203,7 +204,7 @@ void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func =
   ge::NodePtr node = graph->AddNode(op_desc);
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(op_desc->GetId());
   ffts_plus_task_def->set_addr_size(20);

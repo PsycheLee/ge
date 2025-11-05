@@ -32,6 +32,7 @@
 #include "graph/utils/graph_dump_utils.h"
 #include "graph/ge_local_context.h"
 #include "depends/runtime/src/runtime_stub.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 namespace bg {
@@ -653,7 +654,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->set_stub_func("stub_func");
   kernel_def->set_args_size(64);
@@ -719,7 +720,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->set_args_size(64);
   string args(64, '1');
@@ -784,7 +785,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->set_args_size(64);
   string args(64, '1');

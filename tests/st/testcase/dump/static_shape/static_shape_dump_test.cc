@@ -11,7 +11,7 @@
 #include "dump/utils/dump_session_wrapper.h"
 #include "dump/utils/dump_config_builder.h"
 #include "ut/ge/test_tools_task_info.h"
-
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "engine/aicore/fe_rt2_common.h"
 
 using namespace ge;
@@ -24,7 +24,7 @@ extern void SetAicAivOpKernel(const ComputeGraphPtr &, const std::string, TBEKer
 namespace {
 Status GenerateTaskForHccl(const Node &node, RunContext &, std::vector<domi::TaskDef> &tasks) {
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   task_def.set_stream_id(0);
   auto &kernel_hccl_def = *task_def.mutable_kernel_hccl();
   auto op_desc = node.GetOpDesc();

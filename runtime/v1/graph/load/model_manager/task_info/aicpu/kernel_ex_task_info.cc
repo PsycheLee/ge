@@ -517,5 +517,5 @@ int64_t KernelExTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
   return static_cast<int64_t>(kernel_ex_def.op_index());
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_KERNEL_EX, KernelExTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_KERNEL_EX, KernelExTaskInfo);
 }  // namespace ge

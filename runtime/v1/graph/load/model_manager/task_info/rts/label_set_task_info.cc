@@ -70,5 +70,5 @@ Status LabelSetTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_LABEL_SET, LabelSetTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_LABEL_SET, LabelSetTaskInfo);
 }  // namespace ge

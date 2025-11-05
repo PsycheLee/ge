@@ -37,6 +37,7 @@
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "depends/profiler/src/dump_stub.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -92,7 +93,7 @@ void LaunchKernelTask() {
   SingleOp single_op(&stream_resource, &stream_mu_, stream_);
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_with_handle = task_def.mutable_kernel_with_handle();
   kernel_with_handle->set_original_kernel_key("");
   kernel_with_handle->set_node_info("");

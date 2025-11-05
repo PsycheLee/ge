@@ -255,7 +255,7 @@ TEST_F(DumpTest, LoadDumpInfoForPreprocessTask_success) {
   data_dumper.SetModelId(233);
   std::shared_ptr<OpDesc> op_desc(new OpDesc());
   op_desc->AddOutputDesc("test1", GeTensorDesc());
-  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0, {}, {}, RT_MODEL_TASK_PREPROCESS_KERNEL);
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0, {}, {}, ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL);
   string dump_mode = "output";
   data_dumper.is_op_debug_ = true;
   data_dumper.dump_properties_.SetDumpMode(dump_mode);
@@ -287,7 +287,7 @@ TEST_F(DumpTest, DumpWorkspaceForPreprocessTask_success) {
   DataDumper::InnerDumpInfo inner_dump_info;
   inner_dump_info.op = op_desc;
   (void)data_dumper.DumpOutputWithTask(inner_dump_info, task);
-  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0, {}, {}, RT_MODEL_TASK_PREPROCESS_KERNEL);
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0, {}, {}, ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL);
   std::vector<uint64_t> space_addr = {23333U};
   data_dumper.SetWorkSpaceAddr(op_desc, space_addr);
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);

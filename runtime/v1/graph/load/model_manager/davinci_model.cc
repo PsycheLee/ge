@@ -129,7 +129,6 @@ const char *GetModelProfStageStr(ModelProfStage stage_name) {
   }
   return kModelProfStageStr[stage_name];
 }
-
 const std::map<rtFftsPlusContextType_t, MsprofGeTaskType> ctx_type_to_task_types{
     {RT_CTX_TYPE_AICORE, MSPROF_GE_TASK_TYPE_AI_CORE},
     {RT_CTX_TYPE_AIV, MSPROF_GE_TASK_TYPE_AIV},
@@ -140,15 +139,16 @@ const std::map<rtFftsPlusContextType_t, MsprofGeTaskType> ctx_type_to_task_types
     {RT_CTX_TYPE_INVALIDATE_DATA, MSPROF_GE_TASK_TYPE_INVALID},
     {RT_CTX_TYPE_DSA, MSPROF_GE_TASK_TYPE_DSA}};
 
-const std::map<rtModelTaskType_t, MsprofGeTaskType> model_task_type_to_task_types {
-    { RT_MODEL_TASK_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
-    { RT_MODEL_TASK_VECTOR_KERNEL, MSPROF_GE_TASK_TYPE_AIV},
-    { RT_MODEL_TASK_VECTOR_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AIV},
-    { RT_MODEL_TASK_KERNEL_EX, MSPROF_GE_TASK_TYPE_AI_CPU},
-    { RT_MODEL_TASK_DSA_TASK, MSPROF_GE_TASK_TYPE_DSA},
-    {RT_MODEL_TASK_HCCL, MSPROF_GE_TASK_TYPE_HCCL},
-    {RT_MODEL_TASK_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
-    {RT_MODEL_TASK_SUPER_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE}
+const std::map<ModelTaskType, MsprofGeTaskType> model_task_type_to_task_types {
+    {ModelTaskType::MODEL_TASK_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
+    {ModelTaskType::MODEL_TASK_VECTOR_KERNEL, MSPROF_GE_TASK_TYPE_AIV},
+    {ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AIV},
+    {ModelTaskType::MODEL_TASK_KERNEL_EX, MSPROF_GE_TASK_TYPE_AI_CPU},
+    {ModelTaskType::MODEL_TASK_DSA, MSPROF_GE_TASK_TYPE_DSA},
+    {ModelTaskType::MODEL_TASK_HCCL, MSPROF_GE_TASK_TYPE_HCCL},
+    {ModelTaskType::MODEL_TASK_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
+    {ModelTaskType::MODEL_TASK_SUPER_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
+    {ModelTaskType::MODEL_TASK_KERNEL_LAUNCH_V2, MSPROF_GE_TASK_TYPE_AI_CORE}
 };
 
 inline bool IsNoTaskAndDumpNeeded(const OpDescPtr &op_desc) {
@@ -217,7 +217,7 @@ MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::Task
     return is_mix_aiv ? MSPROF_GE_TASK_TYPE_MIX_AIV : MSPROF_GE_TASK_TYPE_MIX_AIC;
   }
 
-  const auto model_task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  const auto model_task_type = static_cast<ModelTaskType>(task_def.type());
   const auto it = model_task_type_to_task_types.find(model_task_type);
   if (it == model_task_type_to_task_types.end()) {
     GELOGW("Skip unsupported model task type: %d", static_cast<int32_t>(model_task_type));
@@ -225,7 +225,7 @@ MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::Task
   }
 
   MsprofGeTaskType task_type;
-  if (model_task_type == RT_MODEL_TASK_KERNEL) {
+  if (model_task_type == ModelTaskType::MODEL_TASK_KERNEL) {
     const auto &context = task_def.kernel().context();
     const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
     if (kernel_type == ccKernelType::TE) {
@@ -245,6 +245,7 @@ MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::Task
 
   return task_type;
 }
+
 struct PlatformInfosLaunchArgs {
   uint64_t proto_ptr{0UL};
   uint64_t proto_len{0UL};
@@ -1200,7 +1201,7 @@ int32_t DavinciModel::GetTaskNumOfStream(const uint32_t stream_id) const {
 Status DavinciModel::GetTaskNumOfTaskdef(
     const domi::TaskDef &task_def, int32_t &task_num,
     std::map<std::pair<int64_t, int32_t>, std::set<uint32_t>> &taskdef_task_num) const {
-  const auto &task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def.type()));
+  const auto &task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task_def.type()));
   GE_ASSERT_NOTNULL(task_info);
   const int64_t op_index = task_info->ParseOpIndex(task_def);
   if (op_index == kInvalidOpIndex) {
@@ -1220,8 +1221,8 @@ Status DavinciModel::GetTaskNumOfTaskdef(
              AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_TASK_NUM, task_num)) {
     GELOGD("Node: %s, type: %s, hccl task num: %d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   } else {
-    auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-    if (task_type == RT_MODEL_TASK_EVENT_WAIT) {
+    auto task_type = static_cast<ModelTaskType>(task_def.type());
+    if (task_type == ModelTaskType::MODEL_TASK_EVENT_WAIT) {
       task_num = kDefaultEventWaitTaskNum;
     } else {
       task_num = GetTaskSqeNum(task_def);
@@ -5364,7 +5365,7 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
     gert::GlobalProfilingWrapper::BuildContextIdInfo(prof_api.end_time, {0}, op_desc->GetName(), context_id_infos_);
   }
 
-  uint32_t block_dim = GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, op_desc);
+  uint32_t block_dim = GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, op_desc);
   GELOGI("Save task info of op name %s, op type %s, task type %u, core type %s, block dim %u, is_fftsplus_task: %d",
          op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<uint32_t>(task_type), core_type.c_str(),
          block_dim, static_cast<int32_t>(is_fftsplus_task));
@@ -5505,18 +5506,18 @@ MsprofGeTaskType DavinciModel::GetTaskType(const domi::FftsPlusCtxDef &ctx_def) 
   return it->second;
 }
 
-uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def,
+uint32_t DavinciModel::GetBlockDim(const ModelTaskType type, const domi::TaskDef &task_def,
   const OpDescPtr &op_desc) const {
   uint32_t block_dim = 0;
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
 
-  if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL) || (type == RT_MODEL_TASK_SUPER_KERNEL)) {
+  if ((type == ModelTaskType::MODEL_TASK_KERNEL) || (type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL) || (type == ModelTaskType::MODEL_TASK_SUPER_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
     block_dim = task_def.kernel().block_dim();
   }
-  if ((type == RT_MODEL_TASK_ALL_KERNEL) || (type == RT_MODEL_TASK_VECTOR_ALL_KERNEL)) {
+  if ((type == ModelTaskType::MODEL_TASK_ALL_KERNEL) || (type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL)) {
     const auto &context = task_def.kernel_with_handle().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
     block_dim = task_def.kernel_with_handle().block_dim();
@@ -5787,7 +5788,7 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
     const bool call_dump = (OpNeedDump(op_desc) || OpNeedDumpOnWatcherModel(op_desc->GetName())) &&
       task_info.CallSaveDumpInfo();
     if (call_dump || is_op_debug_reg_) {
-      const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+      const auto task_type = static_cast<ModelTaskType>(task_def.type());
       GELOGI("Start to SaveDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
              static_cast<uint32_t>(task_type));
       SaveDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(),
@@ -5805,7 +5806,7 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
   }
 
   if (OpNeedPrint(op_desc)) {
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     GELOGI("Start to SavePrintDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
            static_cast<uint32_t>(task_type));
     SavePrintDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(), {},

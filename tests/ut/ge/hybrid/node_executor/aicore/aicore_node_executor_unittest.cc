@@ -25,6 +25,7 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/graph.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -52,7 +53,7 @@ class FakeOpsKernelInfoStore : public OpsKernelInfoStore {
 };
 
 void BuildDefaultTaskDef(domi::TaskDef & task_def) {
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   std::vector<uint8_t> args(100, 0);
   task_def.mutable_kernel()->set_args(args.data(), args.size());
   task_def.mutable_kernel()->set_args_size(100);

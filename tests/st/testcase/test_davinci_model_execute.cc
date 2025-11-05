@@ -55,6 +55,7 @@
 #include "hcom/hcom_topo_info.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -344,7 +345,7 @@ void ConstructTilingSinkGeModel(const std::vector<std::pair<ccKernelType, const 
 
     // aicpu kernel
     auto &aicpu_task = *model_task_def->add_task();
-    aicpu_task.set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+    aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL));
     auto aicpu_kernel = aicpu_task.mutable_kernel();
     aicpu_kernel->set_so_name(kernel_type_so_names[i].second);
     domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
@@ -4525,7 +4526,7 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &skt_task = *model_task_def->add_task();
 
-  skt_task.set_type(RT_MODEL_TASK_SUPER_KERNEL);
+  skt_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_SUPER_KERNEL));
   skt_task.set_stream_id(0);
 
   auto aicore_kernel = skt_task.mutable_kernel();
@@ -4545,14 +4546,14 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   aicore_kernel->set_args_size(args_size);
 
   auto &event_mem_record_task = *model_task_def->add_task();
-  event_mem_record_task.set_type(static_cast<rtModelTaskType_t>(45));
+  event_mem_record_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEM_EVENT_RECORD));
   event_mem_record_task.set_stream_id(0);
   event_mem_record_task.set_event_id(1);
   auto event_ex = event_mem_record_task.mutable_event_ex();
   event_ex->set_op_index(super_node->GetOpDescBarePtr()->GetId());
 
   auto &event_mem_wait_task = *model_task_def->add_task();
-  event_mem_wait_task.set_type(static_cast<rtModelTaskType_t>(46));
+  event_mem_wait_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEM_EVENT_WAIT));
   event_mem_wait_task.set_stream_id(0);
   event_mem_wait_task.set_event_id(1);
   auto event_wait_ex = event_mem_record_task.mutable_event_ex();
@@ -4694,7 +4695,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -4710,7 +4711,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   aicpu_kernel->set_args_size(aicpu_args_size);
   // aicore_kenrel
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def.set_stream_id(0);
   auto aicore_kernel = task_def.mutable_kernel_with_handle();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -4730,12 +4731,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   kernel_store.AddTBEKernel(test_kernel);
   // update_pc_kenrel
   auto &rts_task_def = *model_task_def->add_task();
-  rts_task_def.set_type(RT_MODEL_TASK_UPDATE);
+  rts_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_UPDATE));
   rts_task_def.mutable_update_pc_task()->set_stream_id(1);
   rts_task_def.mutable_update_pc_task()->set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
   // nop_kernel
   auto &rts_nop_task_def = *model_task_def->add_task();
-  rts_nop_task_def.set_type(RT_MODEL_TASK_NOP);
+  rts_nop_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOP));
   rts_nop_task_def.set_stream_id(0);
 
   ge_model->SetGraph(root_graph);
@@ -4874,7 +4875,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(kernel_type_so_names[0].first));
@@ -4890,7 +4891,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   aicpu_kernel->set_args_size(aicpu_args_size);
   // aicore_kenrel
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def.set_stream_id(0);
   auto aicore_kernel = task_def.mutable_kernel_with_handle();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -4910,12 +4911,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   kernel_store.AddTBEKernel(test_kernel);
   // update_pc_kenrel
   auto &rts_task_def = *model_task_def->add_task();
-  rts_task_def.set_type(RT_MODEL_TASK_UPDATE);
+  rts_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_UPDATE));
   rts_task_def.mutable_update_pc_task()->set_stream_id(1);
   rts_task_def.mutable_update_pc_task()->set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
   // nop_kernel
   auto &rts_nop_task_def = *model_task_def->add_task();
-  rts_nop_task_def.set_type(RT_MODEL_TASK_NOP);
+  rts_nop_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOP));
   rts_nop_task_def.set_stream_id(0);
 
   ge_model->SetGraph(root_graph);
@@ -5052,7 +5053,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -5068,7 +5069,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   aicpu_kernel->set_args_size(aicpu_args_size);
   // aicore_kenrel
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def.set_stream_id(0);
   auto aicore_kernel = task_def.mutable_kernel_with_handle();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -5088,12 +5089,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   kernel_store.AddTBEKernel(test_kernel);
   // update_pc_kenrel
   auto &rts_task_def = *model_task_def->add_task();
-  rts_task_def.set_type(RT_MODEL_TASK_UPDATE);
+  rts_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_UPDATE));
   rts_task_def.mutable_update_pc_task()->set_stream_id(1);
   rts_task_def.mutable_update_pc_task()->set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
   // nop_kernel
   auto &rts_nop_task_def = *model_task_def->add_task();
-  rts_nop_task_def.set_type(RT_MODEL_TASK_NOP);
+  rts_nop_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOP));
   rts_nop_task_def.set_stream_id(0);
 
   ge_model->SetGraph(root_graph);
@@ -5525,7 +5526,7 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));

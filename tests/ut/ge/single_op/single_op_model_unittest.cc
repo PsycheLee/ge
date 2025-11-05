@@ -29,6 +29,7 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "framework/ge_runtime_stub/include/faker/fake_allocator.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -111,7 +112,7 @@ TEST_F(UtestSingleOpModel, test_init_model) {
   ge_model->SetGraph(compute_graph);
   std::shared_ptr<domi::ModelTaskDef> tasks = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *task = tasks->add_task();
-  task->set_type(RT_MODEL_TASK_KERNEL);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto context = task->mutable_kernel()->mutable_context();
   ge_model->task_ = tasks;
 
@@ -149,13 +150,13 @@ TEST_F(UtestSingleOpModel, test_init_model) {
   context->set_kernel_type(static_cast<uint32_t>(ccKernelType::INVALID));
   ASSERT_NE(model.BuildTaskList(*stream_resource, single_op), SUCCESS);
 
-  task->set_type(RT_MODEL_TASK_KERNEL_EX);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
   ASSERT_EQ(model.BuildTaskList(*stream_resource, single_op), SUCCESS);
 
-  task->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   ASSERT_NE(model.BuildTaskList(*stream_resource, single_op), SUCCESS);
 
-  task->set_type(RT_MODEL_TASK_EVENT_WAIT);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_WAIT));
   ASSERT_EQ(model.BuildTaskList(*stream_resource, single_op), SUCCESS);
   delete stream_resource;
 }
@@ -252,7 +253,7 @@ TEST_F(UtestSingleOpModel, test_BuildOp) {
   ge_model->SetGraph(compute_graph);
   std::shared_ptr<domi::ModelTaskDef> tasks = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *task = tasks->add_task();
-  task->set_type(RT_MODEL_TASK_KERNEL);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   ge_model->task_ = tasks;
 
   ModelHelper model_helper;
@@ -295,7 +296,7 @@ TEST_F(UtestSingleOpModel, test_build_soft_sync_op) {
   ge_model->SetGraph(compute_graph);
   std::shared_ptr<domi::ModelTaskDef> tasks = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *atomic_task = tasks->add_task();
-  atomic_task->set_type(RT_MODEL_TASK_KERNEL);
+  atomic_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto atomic_kernel = atomic_task->mutable_kernel();
   std::vector<uint8_t> args_info(24, 0);
   atomic_kernel->set_args(args_info.data(), args_info.size());
@@ -304,7 +305,7 @@ TEST_F(UtestSingleOpModel, test_build_soft_sync_op) {
   atomic_context->set_op_index(0);
   atomic_context->set_kernel_type(2);    // ccKernelType::TE
   domi::TaskDef *tbe_task = tasks->add_task();
-  tbe_task->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  tbe_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   auto tbe_context = tbe_task->mutable_kernel_with_handle()->mutable_context();
   tbe_context->set_op_index(0);
   tbe_context->set_kernel_type(2);    // ccKernelType::TE
@@ -351,7 +352,7 @@ TEST_F(UtestSingleOpModel, test_build_soft_sync_mix_op) {
   ge_model->SetGraph(compute_graph);
   std::shared_ptr<domi::ModelTaskDef> tasks = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *atomic_task = tasks->add_task();
-  atomic_task->set_type(RT_MODEL_TASK_KERNEL);
+  atomic_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto atomic_kernel = atomic_task->mutable_kernel();
   std::vector<uint8_t> args_info(24, 0);
   atomic_kernel->set_args(args_info.data(), args_info.size());
@@ -360,7 +361,7 @@ TEST_F(UtestSingleOpModel, test_build_soft_sync_mix_op) {
   atomic_context->set_op_index(0);
   atomic_context->set_kernel_type(2);    // ccKernelType::TE
   domi::TaskDef *tbe_task = tasks->add_task();
-  tbe_task->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  tbe_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   auto tbe_context = tbe_task->mutable_kernel_with_handle()->mutable_context();
   tbe_context->set_op_index(0);
   tbe_context->set_kernel_type(2);    // ccKernelType::TE
@@ -457,7 +458,7 @@ TEST_F(UtestSingleOpModel, test_build_dynamic_op) {
   // set task_def
   auto model_task_def = make_shared<domi::ModelTaskDef>();
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def->mutable_kernel();
   domi::KernelContext *context = kernel_def->mutable_context();
   context->set_kernel_type(2);    // ccKernelType::TE
@@ -521,7 +522,7 @@ TEST_F(UtestSingleOpModel, BuildTaskList) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(0);
     memcpy_async->set_dst(0);
@@ -558,10 +559,10 @@ TEST_F(UtestSingleOpModel, build_dynamic_task01) {
   ge_model->SetModelTaskDef(model_task_def);
 
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_KERNEL_EX);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
 
   domi::TaskDef *task_def2 = model_task_def->add_task();
-  task_def2->set_type(RT_MODEL_TASK_KERNEL);
+  task_def2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def2->mutable_kernel();
   std::vector<uint8_t> args_info(150U, 0U);
   kernel_def->set_args(args_info.data(), args_info.size());
@@ -570,13 +571,13 @@ TEST_F(UtestSingleOpModel, build_dynamic_task01) {
   context->set_kernel_type(6);    // ccKernelType::AI_CPU
 
   domi::TaskDef *task_def3 = model_task_def->add_task();
-  task_def3->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def3->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   auto kernel_def3 = task_def3->mutable_kernel_with_handle();
   auto context3 = kernel_def3->mutable_context();
   context3->set_kernel_type(2);    // ccKernelType::TE
 
   domi::TaskDef *task_def4 = model_task_def->add_task();
-  task_def4->set_type(RT_MODEL_TASK_KERNEL);
+  task_def4->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def4 = task_def4->mutable_kernel();
   std::vector<uint8_t> args_info2(150U, 0U);
   kernel_def4->set_args(args_info2.data(), args_info2.size());
@@ -585,7 +586,7 @@ TEST_F(UtestSingleOpModel, build_dynamic_task01) {
   context4->set_kernel_type(2);    // ccKernelType::TE
 
   domi::TaskDef *task_def5 = model_task_def->add_task();
-  task_def5->set_type(RT_MODEL_TASK_KERNEL);
+  task_def5->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def5 = task_def5->mutable_kernel();
   domi::KernelContext *context5 = kernel_def5->mutable_context();
   context5->set_op_index(0);
@@ -643,7 +644,7 @@ TEST_F(UtestSingleOpModel, build_dynamic_task02) {
   args.head.length = sizeof(args);
   args.head.ioAddrNum = 6;
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def->mutable_kernel();
   kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   kernel_def->set_args_size(args.head.length);
@@ -717,7 +718,7 @@ TEST_F(UtestSingleOpModel, build_mixl2_task) {
   ge::NodePtr node = graph->AddNode(op_desc);
 
   domi::TaskDef task;
-  task.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   domi::FftsPlusTaskDef *ffts_plus_task_def = task.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(op_desc->GetId());
   OpTask * mixl2_task = nullptr;
@@ -773,7 +774,7 @@ TEST_F(UtestSingleOpModel, BuildClearFloatTask) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_NPU_CLEAR_FLOAT_STATUS);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_CLEAR_FLOAT_STATUS));
     domi::NpuClearFloatStatusDef *clear_float = task_def->mutable_npu_clear_float_status();
     clear_float->set_mode(0);
     clear_float->set_op_index(0);
@@ -819,7 +820,7 @@ TEST_F(UtestSingleOpModel, BuildGetFloatTask) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_NPU_GET_FLOAT_STATUS);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_GET_FLOAT_STATUS));
     domi::NpuGetFloatStatusDef *get_float = task_def->mutable_npu_get_float_status();
     get_float->set_mode(0);
     get_float->set_output_addr(0);
@@ -865,7 +866,7 @@ TEST_F(UtestSingleOpModel, BuildClearFloatDugStatusTask) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_NPU_CLEAR_DEBUG_FLOAT_STATUS);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_CLEAR_DEBUG_FLOAT_STATUS));
     domi::NpuClearFloatDebugStatusDef *clear_float = task_def->mutable_npu_clear_float_debug_status();
     clear_float->set_mode(0);
     clear_float->set_op_index(0);
@@ -911,7 +912,7 @@ TEST_F(UtestSingleOpModel, BuildGetFloatDebugStatusTask) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_NPU_GET_DEBUG_FLOAT_STATUS);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_GET_DEBUG_FLOAT_STATUS));
     domi::NpuGetFloatDebugStatusDef *get_float = task_def->mutable_npu_get_float_debug_status();
     get_float->set_mode(0);
     get_float->set_output_addr(0);
@@ -963,7 +964,7 @@ TEST_F(UtestSingleOpModel, BuildDsaTask_no_state) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_DSA_TASK);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
     domi::DSATaskDef *dsa_task = task_def->mutable_dsa_task();
     dsa_task->set_op_index(0);
     dsa_task->set_start(1);
@@ -1020,7 +1021,7 @@ TEST_F(UtestSingleOpModel, BuildDsaTask_has_state) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_DSA_TASK);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
     domi::DSATaskDef *dsa_task = task_def->mutable_dsa_task();
     dsa_task->set_op_index(0);
     dsa_task->set_start(1);

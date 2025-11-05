@@ -37,6 +37,7 @@
 #include "graph_tuner/rt2_src/graph_tunner_rt2_stub.h"
 #include "runtime/subscriber/global_dumper.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace ge;
 using namespace gert::bg;
@@ -165,7 +166,7 @@ static void BuildFftsPlusSingleOpGraph(ComputeGraphPtr &root_graph, ComputeGraph
 }
 
 extern ge::graphStatus LoadSgtKernelBinToOpDesc(const ge::NodePtr &node, const ge::ComputeGraphPtr &graph,
-                                                 const ge::GeModelPtr &ge_model, const rtModelTaskType_t task_type);
+                                                 const ge::GeModelPtr &ge_model, const ModelTaskType task_type);
 TEST_F(FFTSGraphLoweringUT, load_ffts_bin_success) {
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_plus_graph;
@@ -173,7 +174,7 @@ TEST_F(FFTSGraphLoweringUT, load_ffts_bin_success) {
   BuildFftsPlusSingleOpGraph(root_graph, ffts_plus_graph, &tbe_kernel_store);
   ge::GeModelPtr ge_model = std::make_shared<ge::GeModel>();
   auto part_node = root_graph->FindNode("PartitionedCall_0");
-  auto ret = LoadSgtKernelBinToOpDesc(part_node, root_graph, ge_model, RT_MODEL_TASK_FFTS_PLUS_TASK);
+  auto ret = LoadSgtKernelBinToOpDesc(part_node, root_graph, ge_model, ModelTaskType::MODEL_TASK_FFTS_PLUS);
   ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
 }
 

@@ -33,6 +33,7 @@
 #include "adump_pub.h"
 #include "register/op_tiling/op_tiling_constants.h"
 
+namespace ge {
 namespace {
 constexpr uint8_t kL2LoadToDdr = 1U;
 constexpr uint8_t kL2NotLoadToDdr = 0U;
@@ -66,8 +67,8 @@ constexpr uint64_t kLevel2BitFlagCustom = 0x0100000000000000UL;
 constexpr uint64_t kLevel2BitFlagWithShape = 0x0200000000000000UL;
 constexpr uint64_t kLevel2BitFlagTilingData = 0x0300000000000000UL;
 
-bool IsAllKernel(const rtModelTaskType_t task_type) {
-  return (task_type == RT_MODEL_TASK_ALL_KERNEL) || (task_type == RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+bool IsAllKernel(const ModelTaskType task_type) {
+  return (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) || (task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL);
 }
 
 void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
@@ -276,7 +277,6 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
 }
 }  // namespace
 
-namespace ge {
 static bool IsSeparatelyCleanTask(const OpDescPtr &op_desc, const std::string &kernel_name) {
   const std::string attr_key_kernel_name = op_desc->GetName() + "_atomic_kernelname";
   std::string attr_val_kernel_name;
@@ -757,18 +757,18 @@ Status KernelTaskInfo::DistributeAicoreTask() {
     GELOGI("op %s type %s set never timeout", op_name.c_str(), op_desc_->GetTypePtr());
   }
   switch (task_type_) {
-    case RT_MODEL_TASK_KERNEL:
+    case ModelTaskType::MODEL_TASK_KERNEL:
       GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
                                              stream_, dump_flag_, &cfg_));
       break;
-    case RT_MODEL_TASK_ALL_KERNEL:
+    case ModelTaskType::MODEL_TASK_ALL_KERNEL:
       GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
       break;
-    case RT_MODEL_TASK_VECTOR_KERNEL:
+    case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
       GE_CHK_RT_RET(rtVectorCoreKernelLaunch(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
                                              stream_, dump_flag_, &cfg_));
       break;
-    case RT_MODEL_TASK_VECTOR_ALL_KERNEL:
+    case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
       GE_CHK_RT_RET(
           rtVectorCoreKernelLaunchWithHandle(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
       break;
@@ -1324,7 +1324,7 @@ Status KernelTaskInfo::AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefr
   io_addrs_.resize(addr_num);
   io_addr_mem_types_.resize(addr_num, kAbsoluteMemType);
   size_t tensor_cnt = 0UL;
-  const auto args = (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL)
+  const auto args = (task_type_ != ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL)
                         ? PtrToValue(args_)
                         : (PtrToValue(args_) + sizeof(aicpu::AicpuParamHead));
   GELOGI("tiling sink task[%u] args[0x%" PRIx64 "] for [%s]",
@@ -1365,7 +1365,7 @@ Status KernelTaskInfo::AppendWorkspaceAddr(int32_t ir_idx) {
     AppendIoAddr(workspace_addrs_[idx], workspace_mem_types_[idx]);
     GELOGI("op[%s], workspace_addrs_[%zu] = 0x%" PRIx64 ", workspace_mem_types_[%zu] = %" PRIu64,
       op_desc_->GetName().c_str(), idx, workspace_addrs_[idx], idx, workspace_mem_types_[idx]);
-    if (task_type_ == RT_MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    if (task_type_ == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
       const std::vector<int64_t> v_workspace_bytes = op_desc_->GetWorkspaceBytes();
       GE_ASSERT(idx < v_workspace_bytes.size(), "workspace index[%zu] is output of workspace bytes range[%zu]",
                 idx, v_workspace_bytes.size());
@@ -1907,7 +1907,7 @@ Status KernelTaskInfo::PreprocessForSkNode() {
 
 Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                          TaskRunParam &task_run_param) {
-  task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+  task_type_ = static_cast<ModelTaskType>(task_def.type());
   GE_CHECK_NOTNULL(davinci_model);
   domi::KernelContext context;
   bool sm_desc_empty = false;
@@ -1945,7 +1945,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
       "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
     const size_t format_args_size = GetArgsSizeByFormat() + extra_name_size;
     args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));
-    if (task_type_ == RT_MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    if (task_type_ == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
       // Used for the length of the workspace where logs are dumped by the custom sink operator.
       args_size_ += sizeof(uint64_t);
     }
@@ -2390,7 +2390,7 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
 }
 
 Status KernelTaskInfo::InitPreprocessTask(const OpDescPtr &op_desc) {
-  if (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL) {
+  if (task_type_ != ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL) {
     return SUCCESS;
   }
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
@@ -2788,7 +2788,7 @@ Status KernelTaskInfo::LaunchAicpuKernelWithArgs() {
 }
 
 int64_t KernelTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
   domi::KernelContext context;
   if (!IsAllKernel(task_type)) {
     const domi::KernelDef &kernel_def = task_def.kernel();
@@ -2886,9 +2886,9 @@ Status KernelTaskInfo::ParseAicpuExtInfoHandler(const OpDescPtr &op_desc, const 
   return SUCCESS;
 };
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_KERNEL, KernelTaskInfo);
-REGISTER_TASK_INFO(RT_MODEL_TASK_ALL_KERNEL, KernelTaskInfo);
-REGISTER_TASK_INFO(RT_MODEL_TASK_VECTOR_KERNEL, KernelTaskInfo);
-REGISTER_TASK_INFO(RT_MODEL_TASK_VECTOR_ALL_KERNEL, KernelTaskInfo);
-REGISTER_TASK_INFO(RT_MODEL_TASK_PREPROCESS_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_ALL_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_VECTOR_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_VECTOR_ALL_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_PREPROCESS_KERNEL, KernelTaskInfo);
 }  // namespace ge

@@ -1574,8 +1574,8 @@ Status HybridModelBuilder::InitHcclExecutorOnDemand(const GeModelPtr &ge_model) 
   const auto &tasks = ge_model->GetModelTaskDefPtr()->task();
   for (int32_t i = 0; i < tasks.size(); ++i) {
     const domi::TaskDef &task_def = tasks[i];
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-    if (task_type == RT_MODEL_TASK_HCCL) {
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
+    if (task_type == ModelTaskType::MODEL_TASK_HCCL) {
       const NodeExecutor *unused = nullptr;
       return NodeExecutorManager::GetInstance().GetOrCreateExecutor(NodeExecutorManager::ExecutorType::HCCL, unused);
     }
@@ -1604,17 +1604,17 @@ Status HybridModelBuilder::IndexTaskDefs(const ComputeGraphPtr &sub_graph, const
   for (int32_t i = 0; i < tasks.size(); ++i) {
     const domi::TaskDef &task_def = tasks[i];
     GELOGI("Task id = %d, task type = %d", i, task_def.type());
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     uint32_t op_index = std::numeric_limits<uint32_t>::max();
-    if (task_type == RT_MODEL_TASK_KERNEL) {
+    if (task_type == ModelTaskType::MODEL_TASK_KERNEL) {
       op_index = task_def.kernel().context().op_index();
-    } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+    } else if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
       op_index = task_def.kernel_ex().op_index();
-    } else if (task_type == RT_MODEL_TASK_HCCL) {
+    } else if (task_type == ModelTaskType::MODEL_TASK_HCCL) {
       op_index = task_def.kernel_hccl().op_index();
-    } else if (task_type == RT_MODEL_TASK_ALL_KERNEL) {
+    } else if (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) {
       op_index = task_def.kernel_with_handle().context().op_index();
-    } else if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+    } else if (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
       op_index = task_def.ffts_plus_task().op_index();
     } else {
       GELOGD("Skip task type: %d", static_cast<int32_t>(task_type));
@@ -2064,7 +2064,7 @@ Status HybridModelBuilder::GenerateFpProfilingTask(const OpDescPtr &op_desc,
   GELOGD("The first FP operator is %s", op_desc->GetName().c_str());
 
   domi::TaskDef fp_task_def;
-  fp_task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  fp_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   fp_task_def.set_stream_id(static_cast<uint32_t>(op_desc->GetStreamId()));
   domi::LogTimeStampDef *const fp_log_def = fp_task_def.mutable_log_timestamp();
   if (fp_log_def != nullptr) {
@@ -2079,7 +2079,7 @@ Status HybridModelBuilder::GenerateFpProfilingTask(const OpDescPtr &op_desc,
 Status HybridModelBuilder::GenerateArProfilingTask(const OpDescPtr &op_desc, const int64_t profiling_log_id,
                                                    std::vector<domi::TaskDef> &task_def_list) {
   domi::TaskDef ar_task_def;
-  ar_task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  ar_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   ar_task_def.set_stream_id(static_cast<uint32_t>(op_desc->GetStreamId()));
   domi::LogTimeStampDef *const ar_log_def = ar_task_def.mutable_log_timestamp();
   if (ar_log_def != nullptr) {
@@ -2094,7 +2094,7 @@ Status HybridModelBuilder::GenerateArProfilingTask(const OpDescPtr &op_desc, con
 Status HybridModelBuilder::GenerateBpProfilingTask(const OpDescPtr &op_desc,
                                                    std::vector<domi::TaskDef> &task_def_list) {
   domi::TaskDef bp_task_def;
-  bp_task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  bp_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   bp_task_def.set_stream_id(static_cast<uint32_t>(op_desc->GetStreamId()));
   domi::LogTimeStampDef *const bp_log_def = bp_task_def.mutable_log_timestamp();
   GE_CHECK_NOTNULL(bp_log_def);
@@ -2108,7 +2108,7 @@ Status HybridModelBuilder::GenerateBpProfilingTask(const OpDescPtr &op_desc,
 Status HybridModelBuilder::GenerateEndProfilingTask(const OpDescPtr &op_desc,
                                                     std::vector<domi::TaskDef> &task_def_list) {
   domi::TaskDef end_task_def;
-  end_task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  end_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   end_task_def.set_stream_id(static_cast<uint32_t>(op_desc->GetStreamId()));
   domi::LogTimeStampDef *const end_log_def = end_task_def.mutable_log_timestamp();
   GE_CHECK_NOTNULL(end_log_def);
@@ -3020,10 +3020,10 @@ Status HybridModelBuilder::RecoverShapeConsistency(const ComputeGraph &root_grap
 
   return SUCCESS;
 }
-void HybridModelBuilder::LoadTbeKernelBinToOpDesc(const rtModelTaskType_t task_type, const GeModelPtr &ge_model,
+void HybridModelBuilder::LoadTbeKernelBinToOpDesc(const ModelTaskType task_type, const GeModelPtr &ge_model,
                                                   const NodePtr &node) {
-  if ((task_type == RT_MODEL_TASK_KERNEL) || (task_type == RT_MODEL_TASK_ALL_KERNEL) ||
-      (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK)) {
+  if ((task_type == ModelTaskType::MODEL_TASK_KERNEL) || (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
+      (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS)) {
     ge_model->GetTBEKernelStore().LoadTBEKernelBinToOpDesc(node->GetOpDesc());
   }
 }

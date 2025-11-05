@@ -17,16 +17,16 @@ namespace gert {
 class TaskDefFaker {
  public:
   enum TaskType {
-    kWithHandle,     // RT_MODEL_TASK_ALL_KERNEL
-    kWithoutHandle,  // RT_MODEL_TASK_KERNEL
-    kTfAicpu,        // RT_MODEL_TASK_KERNEL_EX
-    kCCAicpu,        // RT_MODEL_TASK_KERNEL
-    kDvppTask,       // RT_MODEL_TASK_KERNEL
-    kDsaRandomNormal, // RT_MODEL_TASK_DSA_TASK
-    kHccl, // RT_MODEL_TASK_HCCL
-    kRts, // RT_MODEL_TASK_MEMCPY_ASYNC
-    kLabelSwitch, // RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX
-    kEvent, // RT_MODEL_TASK_EVENT_RECORD
+    kWithHandle,     // ModelTaskType::MODEL_TASK_ALL_KERNEL
+    kWithoutHandle,  // ModelTaskType::MODEL_TASK_KERNEL
+    kTfAicpu,        // ModelTaskType::MODEL_TASK_KERNEL_EX
+    kCCAicpu,        // ModelTaskType::MODEL_TASK_KERNEL
+    kDvppTask,       // ModelTaskType::MODEL_TASK_KERNEL
+    kDsaRandomNormal, // ModelTaskType::MODEL_TASK_DSA_TASK
+    kHccl, // ModelTaskType::MODEL_TASK_HCCL
+    kRts, // ModelTaskType::MODEL_TASK_MEMCPY_ASYNC
+    kLabelSwitch, // ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX
+    kEvent, // ModelTaskType::MODEL_TASK_EVENT_RECORD
     kTaskTypeEnd
   };
 

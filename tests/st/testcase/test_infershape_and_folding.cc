@@ -36,6 +36,7 @@
 #include "ge_running_env/tensor_utils.h"
 #include "common/ge_types.h"
 #include "graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace ge;
 using namespace std;
@@ -1093,7 +1094,7 @@ TEST_F(InferAndFoldingTest, test_If_InferShape_change_rank_in_branch) {
      size_t arg_size = 100;
      std::vector<uint8_t> args(arg_size, 0);
      domi::TaskDef task_def;
-     task_def.set_type(RT_MODEL_TASK_KERNEL);
+     task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
      auto kernel_info = task_def.mutable_kernel();
      kernel_info->set_args(args.data(), args.size());
      kernel_info->set_args_size(arg_size);

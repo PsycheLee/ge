@@ -59,6 +59,7 @@
 #include "common/error_tracking/error_tracking.h"
 #include "session/inner_session.h"
 #include "common/dump/dump_manager.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 USING_FAKE_NS
 namespace ge {
@@ -264,7 +265,7 @@ Status GenerateTaskForMemcpyAsync(const Node &node,
     return SUCCESS;
   }
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   auto kernel_def = task_def.mutable_memcpy_async();
   kernel_def->set_op_index(node.GetOpDesc()->GetId());
   kernel_def->set_count(64);
@@ -282,7 +283,7 @@ Status GenerateTaskForNpuClearFloatStatus(const Node &node, RunContext &run_cont
     return SUCCESS;
   }
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_NPU_CLEAR_FLOAT_STATUS);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_CLEAR_FLOAT_STATUS));
   auto kernel_def = task_def.mutable_npu_clear_float_status();
   kernel_def->set_mode(0);
   kernel_def->set_op_index(1);
@@ -296,7 +297,7 @@ Status GenerateTaskForNpuGetFloatStatus(const Node &node, RunContext &run_contex
     return SUCCESS;
   }
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_NPU_GET_FLOAT_STATUS);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_GET_FLOAT_STATUS));
   auto kernel_def = task_def.mutable_npu_get_float_status();
   kernel_def->set_mode(0);
   kernel_def->set_output_addr(0);
@@ -311,7 +312,7 @@ Status GenerateTaskForNpuClearFloatDebugStatus(const Node &node, RunContext &run
     return SUCCESS;
   }
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_NPU_CLEAR_DEBUG_FLOAT_STATUS);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_CLEAR_DEBUG_FLOAT_STATUS));
   auto kernel_def = task_def.mutable_npu_clear_float_debug_status();
   kernel_def->set_mode(0);
   kernel_def->set_op_index(1);
@@ -325,7 +326,7 @@ Status GenerateTaskForNpuGetFloatDebugStatus(const Node &node, RunContext &run_c
     return SUCCESS;
   }
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_NPU_GET_DEBUG_FLOAT_STATUS);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_GET_DEBUG_FLOAT_STATUS));
   auto kernel_def = task_def.mutable_npu_get_float_debug_status();
   kernel_def->set_mode(0);
   kernel_def->set_output_addr(0);
@@ -337,7 +338,7 @@ Status GenerateTaskForNpuGetFloatDebugStatus(const Node &node, RunContext &run_c
 Status GenerateTaskForDsa(const Node &node, RunContext &run_context,
                           std::vector<domi::TaskDef> &tasks) {
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_DSA_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
   auto dsa_task = task_def.mutable_dsa_task();
   dsa_task->set_op_index(node.GetOpDesc()->GetId());
   dsa_task->set_start(1);

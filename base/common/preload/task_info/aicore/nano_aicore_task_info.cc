@@ -12,6 +12,7 @@
 #include "common/preload/model/pre_model_utils.h"
 #include "common/preload/model/pre_model_types.h"
 #include "common/preload/task_info/pre_task_status.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -95,7 +96,7 @@ void GenParamBufDesc(const OpDescPtr &op_desc, const PreTaskInput &pre_task_inpu
 }
 
 void GenerateNanoAiCoreStaticTaskDesc(rtHwtsStaticTaskDesc_t &hwts_static_task_desc,
-                                      const OpDescPtr &op_desc, rtModelTaskType_t task_type) {
+                                      const OpDescPtr &op_desc, ModelTaskType task_type) {
   hwts_static_task_desc.type = static_cast<uint16_t>(NanoTaskDescType::NANO_AI_CORE);
   bool sw_enable = false;
   (void)ge::AttrUtils::GetBool(op_desc, "_slow_context_switch", sw_enable);
@@ -107,7 +108,7 @@ void GenerateNanoAiCoreStaticTaskDesc(rtHwtsStaticTaskDesc_t &hwts_static_task_d
     hwts_static_task_desc.uf = static_cast<uint16_t>(switch_buffer_type.compare("UF") == 0 ? 1U : 0U);
   }
 
-  if ((task_type == RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) || (task_type == RT_MODEL_TASK_STREAM_LABEL_GOTO)) {
+  if ((task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) || (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO)) {
     hwts_static_task_desc.conds = static_cast<uint16_t>(DEFAULT_INFO_VALUE_ONE);
   }
 
@@ -129,7 +130,7 @@ PreTaskResult GenerateNanoAiCoreTask(const domi::TaskDef &task_def, const OpDesc
   GELOGD("Init generate nano aicore task %s.", op_desc->GetName().c_str());
   PreTaskDescInfo pre_task_desc_info;
   const domi::KernelDef &kernel_def = task_def.kernel();
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
   // step1. static task desc
   pre_task_desc_info.seq_info.taskType = RT_TASK_TYPE_KERNEL_NANO_AICORE;
   pre_task_desc_info.seq_info.streamId = static_cast<uint16_t>(task_def.stream_id());

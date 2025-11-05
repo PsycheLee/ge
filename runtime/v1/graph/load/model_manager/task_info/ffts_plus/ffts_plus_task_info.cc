@@ -561,7 +561,7 @@ void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
     davinci_model_->SaveFftsExceptionDumpInfo(ctx_def, op_desc, *this, std::make_pair(dump_args, args_size),
                                               ffts_flus_args_helper_->GetCustToRelevantOffset());
     davinci_model_->SaveFftsDfxInfo(ctx_def, op_desc, *this);
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     SavePrintOrDumpTask(op_desc, ctx_def, dump_args, task_type);
     GELOGD("ffts dump, ctx id:%u, ctx type:%u, op index:%u, op name:%s, task id:%u, stream id:%u, args_size:[%zu]",
            context_id, ctx_type, ctx_def.op_index(), op_name.c_str(), task_id_, stream_id_, args_size);
@@ -571,7 +571,7 @@ void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
 }
 
 void FftsPlusTaskInfo::SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi::FftsPlusCtxDef &ctx_def,
-                                           const uintptr_t &dump_args, const rtModelTaskType_t task_type) {
+                                           const uintptr_t &dump_args, const ModelTaskType task_type) {
   bool need_dump = OpNeedDump(op_desc);
   bool need_print = davinci_model_->OpNeedPrint(op_desc);
   if (!need_dump && !need_print) {
@@ -737,5 +737,5 @@ Status FftsPlusTaskInfo::InitArgsBaseInfo(const PisToArgs &args) {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_FFTS_PLUS_TASK, FftsPlusTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_FFTS_PLUS, FftsPlusTaskInfo);
 }  // namespace ge

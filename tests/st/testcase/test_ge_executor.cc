@@ -37,6 +37,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "stub/gert_runtime_stub.h"
 #include "framework/runtime/model_rt_var_manager.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -2009,7 +2010,7 @@ TEST_F(GeExecutorTest, get_model_desc_info_from_mem) {
     BuildComputeGraph(graph, dynamic_type[i]);
     GeModelPtr ge_model = std::make_shared<GeModel>();
     std::shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
-    model_task_def->add_task()->set_type(RT_MODEL_TASK_MODEL_END_GRAPH);
+    model_task_def->add_task()->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH));
     std::vector<uint64_t> weights_value(64, 1024);
     size_t weight_size = weights_value.size() * sizeof(uint64_t);
 
@@ -2278,7 +2279,7 @@ TEST_F(GeExecutorTest, run_with_fail) {
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   //task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -2342,7 +2343,7 @@ TEST_F(GeExecutorTest, run_with_task_2_iterator) {
     model.data_inputer_.Push(data);
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
-    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
     task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -2406,7 +2407,7 @@ TEST_F(GeExecutorTest, run_with_task_0_iterator) {
     auto data = MakeShared<InputDataWrapper>(input_data, output_data);
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
-    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
     task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -2463,7 +2464,7 @@ TEST_F(GeExecutorTest, testConstructActiveMemBaseAddrs) {
 
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
-    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);

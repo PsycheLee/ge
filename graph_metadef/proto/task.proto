@@ -29,7 +29,6 @@ message ModelTaskDef {
     uint32 batch_num = 18;
 }
 
-
 message TaskDef {
     uint32 id = 1;
     uint32 type = 2;

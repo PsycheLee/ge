@@ -1495,8 +1495,8 @@ Status ModelArgsManager::ParseModelTaskDef(domi::ModelTaskDef &model_task_def,
   davinci_model_->ResetDumpFsmState();
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def.mutable_task(static_cast<int32_t>(i));
-    auto &task_info = task_list_ptr_->at(i);
-    task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def->type()));
+    auto &task_info = task_list_ptr_->at(i);  
+    task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task_def->type()));
     GE_ASSERT_NOTNULL(task_info, "Failed to create task info from type %d, task index %zu", task_def->type(), i);
     GE_ASSERT_SUCCESS(task_info->ParseTaskRunParam(*task_def, davinci_model_, task_indexes_to_run_param[i]),
                       "task index:%zu ParseTaskRunParam failed", i);
@@ -1510,7 +1510,7 @@ Status ModelArgsManager::ParseModelTaskDef(domi::ModelTaskDef &model_task_def,
     const OpDescPtr op_desc = davinci_model_->GetOpByIndex(static_cast<uint32_t>(op_index));
     if (op_desc != nullptr) {
       GE_ASSERT_SUCCESS(
-        davinci_model_->SetDumpFsmState(op_desc->GetName(),static_cast<rtModelTaskType_t>(task_def->type())));
+        davinci_model_->SetDumpFsmState(op_desc->GetName(),static_cast<ModelTaskType>(task_def->type())));
     }
 
     if (need_log) {

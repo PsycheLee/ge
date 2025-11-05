@@ -248,14 +248,14 @@ Status ExecutorUtils::InitAtomicAddrCleanIndices(const OpDescPtr &op_desc, std::
 }
 
 bool ExecutorUtils::GetOpIndex(const domi::TaskDef &task_def, uint32_t &op_index) {
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-  if (task_type == RT_MODEL_TASK_KERNEL) {
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
+  if (task_type == ModelTaskType::MODEL_TASK_KERNEL) {
     op_index = task_def.kernel().context().op_index();
-  } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+  } else if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
     op_index = task_def.kernel_ex().op_index();
-  } else if (task_type == RT_MODEL_TASK_ALL_KERNEL) {
+  } else if (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     op_index = task_def.kernel_with_handle().context().op_index();
-  } else if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+  } else if (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
     op_index = task_def.ffts_plus_task().op_index();
   } else {
     GELOGD("Skip task type: %d", static_cast<int32_t>(task_type));

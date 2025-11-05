@@ -43,7 +43,7 @@
 #include "ge/ge_api_types.h"
 #include "kernel/common_kernel_impl/tiling.h"
 #include "base/err_msg.h"
-
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 namespace {
@@ -501,7 +501,7 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
   }
 
   std::vector<bg::ValueHolderPtr> rt_arg;
-  if (task_def->type() == RT_MODEL_TASK_ALL_KERNEL) {
+  if (static_cast<ge::ModelTaskType>(task_def->type()) == ge::ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     GELOGD("Node %s executed AllocRtArg with all kernels.", node->GetName().c_str());
     rt_arg = bg::AllocRtArg(node, task_def->kernel_with_handle(), bg::kMaxAtomicCleanTilingSize);
   } else {
@@ -1145,7 +1145,8 @@ LowerResult LoweringAiCoreNode(const ge::NodePtr &node, const LowerInput &lower_
   tiling_info = op_desc->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, tiling_info);
   LowerResult lower_ret;
   // todo max_size用在申请args内存
-  if (task_def->type() == RT_MODEL_TASK_ALL_KERNEL || task_def->type() == RT_MODEL_TASK_VECTOR_ALL_KERNEL) {
+  if (static_cast<ge::ModelTaskType>(task_def->type()) == ge::ModelTaskType::MODEL_TASK_ALL_KERNEL ||
+      static_cast<ge::ModelTaskType>(task_def->type()) == ge::ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL) {
     lower_ret = LoweringAiCoreNodeWithHandle(node, lower_input);
   } else {
     if (bg::IsUnkownShape(op_desc) || tiling_info != nullptr) {

@@ -37,6 +37,7 @@
 #include "common/host_resource_center/host_resource_serializer.h"
 #include "graph/utils/math_util.h"
 #include "ge_context.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -2082,7 +2083,7 @@ Status ModelHelper::UpdateModelTaskAddr(const GeRootModelPtr &ge_root_model, con
     if (model_task_def != nullptr) {
       for (int32_t task_idx = 0; task_idx < model_task_def->task_size(); ++task_idx) {
         auto *task_def = model_task_def->mutable_task(task_idx);
-        if (task_def->type() == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+        if (static_cast<ModelTaskType>(task_def->type()) == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
           UpdateFftsPlusTaskAddr(*task_def, logical_addr_mapping);
         }
       }

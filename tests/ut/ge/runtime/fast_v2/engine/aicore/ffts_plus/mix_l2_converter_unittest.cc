@@ -32,6 +32,7 @@
 #include "register/op_tiling_info.h"
 #include "register/op_tiling/op_tiling_constants.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace ge;
 using namespace gert::bg;
@@ -338,7 +339,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_1_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -382,7 +383,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_2_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -426,7 +427,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_optional_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -471,7 +472,7 @@ TEST_F(MixL2LoweringUT, lowering_static_mix_l2_2_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -518,7 +519,7 @@ TEST_F(MixL2LoweringUT, lowering_static_mix_l2_reuse_binary_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -559,7 +560,7 @@ TEST_F(MixL2LoweringUT, lowering_static_mix_l2_new_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -598,7 +599,7 @@ TEST_F(MixL2LoweringUT, Node_With_Original_Fusion_Graph_Set_Priority_Success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -675,7 +676,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_dynamic_new_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -717,7 +718,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_mix_ratio_kernel_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -768,7 +769,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_mix_ratio_kernel_failed) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -822,7 +823,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_output_optional_success) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -875,7 +876,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_output_optional_anchor_null_success
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
@@ -932,7 +933,7 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_output_optional_failed) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();

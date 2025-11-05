@@ -192,5 +192,5 @@ int64_t MemcpyAsyncTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
   return static_cast<int64_t>(memcpy_async.op_index());
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_MEMCPY_ASYNC, MemcpyAsyncTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_MEMCPY_ASYNC, MemcpyAsyncTaskInfo);
 }  // namespace ge

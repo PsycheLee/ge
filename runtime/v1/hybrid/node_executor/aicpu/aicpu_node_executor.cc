@@ -1438,18 +1438,18 @@ Status AiCpuNodeExecutor::LoadTask(const HybridModel &model,
   }
   const auto &task_def = (*task_defs)[0UL];
   std::shared_ptr<AicpuNodeTaskBase> aicpu_task;
-  if (task_def.type() == RT_MODEL_TASK_KERNEL_EX) {
+  if (static_cast<ModelTaskType>(task_def.type()) == ModelTaskType::MODEL_TASK_KERNEL_EX) {
     GELOGI("Node[%s] task type=%u is AicpuTfNodeTask.", node->GetName().c_str(), task_def.type());
     aicpu_task = MakeShared<AicpuTfNodeTask>(node_item, task_def);
-  } else if (task_def.type() == RT_MODEL_TASK_KERNEL) {
+  } else if (static_cast<ModelTaskType>(task_def.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     GELOGI("Node[%s] task type=%u is AicpuNodeTask.", node->GetName().c_str(), task_def.type());
     aicpu_task = MakeShared<AicpuNodeTask>(node_item, task_def);
   } else {
     GELOGE(UNSUPPORTED, "[Check][Type] Node[%s(%s)] task type = %u is not supported by aicpu node executor,"
-           "RT_MODEL_TASK_KERNEL_EX or RT_MODEL_TASK_KERNEL is supported.",
+           "ModelTaskType::MODEL_TASK_KERNEL_EX or ModelTaskType::MODEL_TASK_KERNEL is supported.",
            node->GetName().c_str(), node->GetType().c_str(), task_def.type());
     REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] task type = %u is not supported by aicpu node executor,"
-                       "RT_MODEL_TASK_KERNEL_EX or RT_MODEL_TASK_KERNEL is supported.",
+                       "ModelTaskType::MODEL_TASK_KERNEL_EX or ModelTaskType::MODEL_TASK_KERNEL is supported.",
                        node->GetName().c_str(), node->GetType().c_str(), task_def.type());
     return UNSUPPORTED;
   }

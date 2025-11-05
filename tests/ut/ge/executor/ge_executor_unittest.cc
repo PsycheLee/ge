@@ -48,6 +48,7 @@
 #include "graph/manager/mem_manager.h"
 #include "v2/kernel/memory/caching_mem_allocator.h"
 #include "depends/runtime/src/runtime_stub.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -280,7 +281,7 @@ TEST_F(UtestGeExecutor, load_model_with_Q) {
 
   GeModelPtr ge_model = std::make_shared<GeModel>();
   std::shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
-  model_task_def->add_task()->set_type(RT_MODEL_TASK_MODEL_END_GRAPH);
+  model_task_def->add_task()->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH));
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
 
@@ -1091,7 +1092,7 @@ TEST_F(UtestGeExeWithDavModel, get_model_desc_info_from_mem) {
 TEST_F(UtestGeExeWithDavModel, get_model_desc_info_from_mem_success) {
   GeModelPtr ge_model = std::make_shared<GeModel>();
   std::shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
-  model_task_def->add_task()->set_type(RT_MODEL_TASK_MODEL_END_GRAPH);
+  model_task_def->add_task()->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH));
   std::vector<uint64_t> weights_value(64, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
 
@@ -1247,7 +1248,7 @@ TEST_F(UtestGeExecutor, execute_graph_with_stream) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
     kernel_def->set_args_size(64);
@@ -1270,7 +1271,7 @@ TEST_F(UtestGeExecutor, execute_graph_with_stream) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(5120);
@@ -1361,7 +1362,7 @@ TEST_F(UtestGeExecutor, execute_graph_sync) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
     kernel_def->set_args_size(64);
@@ -1384,7 +1385,7 @@ TEST_F(UtestGeExecutor, execute_graph_sync) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(5120);
@@ -1510,7 +1511,7 @@ TEST_F(UtestGeExecutor, execute_graph_async_multi) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
     kernel_def->set_args_size(64);
@@ -1533,7 +1534,7 @@ TEST_F(UtestGeExecutor, execute_graph_async_multi) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(5120);

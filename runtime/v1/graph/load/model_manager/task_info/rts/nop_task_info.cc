@@ -31,5 +31,5 @@ Status NopTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_NOP, NopTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_NOP, NopTaskInfo);
 }  // namespace ge

@@ -88,5 +88,5 @@ Status LabelGotoExTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_STREAM_LABEL_GOTO, LabelGotoExTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_STREAM_LABEL_GOTO, LabelGotoExTaskInfo);
 }  // namespace ge

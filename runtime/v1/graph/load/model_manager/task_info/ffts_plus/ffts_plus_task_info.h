@@ -60,7 +60,7 @@ class FftsPlusTaskInfo : public TaskInfo {
   uintptr_t FindDumpArgs(const std::string &op_name) const;
   bool OpNeedDump(const OpDescPtr &op_desc) const;
   void SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi::FftsPlusCtxDef &ctx_def, const uintptr_t &dump_args,
-                           const rtModelTaskType_t task_type);
+                           const ModelTaskType task_type);
   Status CreateAicpuSession(STR_FWK_OP_KERNEL &fwk_op_kernel) const;
   Status LoadCustAicpuSo(const OpDescPtr &op_desc, const domi::FftsPlusAicpuCtxDef &ctx_def) const;
   Status InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def) const;

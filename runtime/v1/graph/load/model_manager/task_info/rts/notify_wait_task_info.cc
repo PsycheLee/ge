@@ -77,5 +77,5 @@ Status NotifyWaitTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_NOTIFY_WAIT, NotifyWaitTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_NOTIFY_WAIT, NotifyWaitTaskInfo);
 }  // namespace ge

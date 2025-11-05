@@ -32,6 +32,7 @@
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "common/share_graph.h"
 #include "graph/args_format_desc.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -140,7 +141,7 @@ TEST_F(StestScatteredCollection, mixl2_graph_load_and_success) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
 
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(reduce_node->GetOpDesc()->GetId());
@@ -282,7 +283,7 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
 
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(ifa_node->GetOpDesc()->GetId());
@@ -372,7 +373,7 @@ TEST_F(StestScatteredCollection, mixl2_mem_check_success) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
 
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(ifa_node->GetOpDesc()->GetId());
@@ -601,7 +602,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_succ
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
 
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   task_def.set_stream_id(0);
@@ -765,7 +766,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -782,7 +783,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   // aicore_kenrel
 
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(ifa_node->GetOpDesc()->GetId());
@@ -796,7 +797,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   kernel_store.AddTBEKernel(test_kernel);
   // update_pc_kenrel
   auto &rts_task_def = *model_task_def->add_task();
-  rts_task_def.set_type(RT_MODEL_TASK_UPDATE);
+  rts_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_UPDATE));
   rts_task_def.mutable_update_pc_task()->set_stream_id(1);
   rts_task_def.mutable_update_pc_task()->set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
   ge_model->SetGraph(root_graph);
@@ -942,7 +943,7 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
   AttrUtils::SetInt(mc2_node->GetOpDescBarePtr(), RECV_ATTR_NOTIFY_ID, 0);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
 
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
@@ -962,7 +963,7 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
 
   // mixl2 task
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(mc2_node->GetOpDesc()->GetId());
@@ -1085,7 +1086,7 @@ TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
   mc2_node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
 
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
@@ -1105,7 +1106,7 @@ TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
 
   // mixl2 task
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(mc2_node->GetOpDesc()->GetId());

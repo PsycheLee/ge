@@ -152,5 +152,5 @@ int64_t CmoAddrTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
   return static_cast<int64_t>(cmo_addr_task.op_index());
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_CMO_ADDR, CmoAddrTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_CMO_ADDR, CmoAddrTaskInfo);
 }  // namespace ge

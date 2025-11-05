@@ -38,6 +38,7 @@
 #include "common/dump/dump_utils.h"
 #include "graph/manager/mem_manager.h"
 #include "base/registry/op_impl_space_registry_v2.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -72,8 +73,8 @@ TEST_F(UtestKernelTaskInfo, success_kernel_taskInfo_not_te) {
   DavinciModel model(0, nullptr);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_KERNEL);
-  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task->type()));
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task->type()));
 
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
@@ -200,7 +201,7 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm) {
     int64_t op_index = kernel_task_info.ParseOpIndex(task_def);
     EXPECT_EQ(op_index, op_desc->GetId());
 
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
     EXPECT_EQ(kernel_task_info.input_data_addrs_[0], input_addr);
     EXPECT_EQ(kernel_task_info.output_data_addrs_[0], output_addr);
@@ -273,7 +274,7 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_zero_copy_var_input) {
     int64_t op_index = kernel_task_info.ParseOpIndex(task_def);
     EXPECT_EQ(op_index, op_desc->GetId());
 
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     model.runtime_param_.session_id = 0;
     ZeroCopyOffset zero_copy_offset;
     std::map<uintptr_t, std::vector<uintptr_t>> addr_map;
@@ -793,7 +794,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type) {
   domi::TaskDef &task_def = *model_task_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
 
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   string args;
   args.append(100, '1');
   kernel_def.set_so_name("libDvpp.so");
@@ -812,7 +813,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type) {
     // rtMalloc -> RT_ERROR_NONE
     // rtMemcpy -> RT_ERROR_NONE
     KernelTaskInfo kernel_task_info;
-    kernel_task_info.task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+    kernel_task_info.task_type_ = static_cast<ModelTaskType>(task_def.type());
     kernel_task_info.args_size_ = 120;
     kernel_task_info.args_addr_.resize(kernel_task_info.args_size_);
 
@@ -871,7 +872,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_host_onl
   domi::TaskDef &task_def = *model_task_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
 
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   string args;
   args.append(100, '1');
   kernel_def.set_so_name("libDvpp.so");
@@ -893,7 +894,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_host_onl
     // rtMemcpy -> RT_ERROR_NONE
     KernelTaskInfo kernel_task_info;
     kernel_task_info.deploy_type_flag_ = RT_KERNEL_HOST_ONLY;
-    kernel_task_info.task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+    kernel_task_info.task_type_ = static_cast<ModelTaskType>(task_def.type());
     kernel_task_info.args_size_ = 120;
     kernel_task_info.args_addr_.resize(kernel_task_info.args_size_);
     TaskRunParam task_run_param = {};
@@ -935,7 +936,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail) {
   domi::TaskDef &task_def = *model_task_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
 
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   string args;
   args.append(100, '1');
   kernel_def.set_so_name("libDvpp.so");
@@ -996,7 +997,7 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail2) {
   domi::TaskDef &task_def = *model_task_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
 
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   string args;
   args.append(100, '1');
   kernel_def.set_so_name("libDvpp.so");
@@ -1138,8 +1139,8 @@ TEST_F(UtestKernelTaskInfo, success_distribute_dump_task) {
 TEST_F(UtestKernelTaskInfo, success_get_task_id) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_KERNEL);
-  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task->type()));
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task->type()));
 
   EXPECT_EQ(task_info->GetTaskID(), 0);
 
@@ -1401,7 +1402,7 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
   MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
   model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   domi::TaskDef &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(op_desc->GetStreamId());
 
   std::vector<char> args_info(64U, '0');
@@ -1420,7 +1421,7 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
     KernelTaskInfo kernel_task_info;
     kernel_task_info.args_size_ = 120;
     kernel_task_info.args_addr_.resize(kernel_task_info.args_size_);
-    kernel_task_info.task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+    kernel_task_info.task_type_ = static_cast<ModelTaskType>(task_def.type());
     TaskRunParam task_run_param = {};
     EXPECT_EQ(kernel_task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
     PisToArgs args;
@@ -1440,7 +1441,7 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
     KernelTaskInfo kernel_task_info;
     kernel_task_info.args_size_ = 120;
     kernel_task_info.args_addr_.resize(kernel_task_info.args_size_);
-    kernel_task_info.task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+    kernel_task_info.task_type_ = static_cast<ModelTaskType>(task_def.type());
     TaskRunParam task_run_param = {};
     EXPECT_EQ(kernel_task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
     PisToArgs args;
@@ -1481,7 +1482,7 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu_known) {
   MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
   model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   domi::TaskDef &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(op_desc->GetStreamId());
 
   std::vector<char> args_info(64U, '0');
@@ -1531,7 +1532,7 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_calculate_args_custom_aicpu) {
 
   KernelTaskInfo kernel_task_info;
   kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.task_type_ = ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.op_desc_ = std::make_shared<OpDesc>("concat", "TensorArrayWrite");
   model.op_list_[kernel_task_info.op_desc_->GetId()] = kernel_task_info.op_desc_;
@@ -1973,7 +1974,7 @@ TEST_F(UtestKernelTaskInfo, test_SetIoAddr) {
   (void)AttrUtils::SetNamedAttrs(op_desc, EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspaces);
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   domi::KernelContext *ctx = kernel_def->mutable_context();
   ctx->set_op_index(op_desc->GetId());
@@ -2034,7 +2035,7 @@ TEST_F(UtestKernelTaskInfo, test_SetIoAddrWithTilingData) {
   }
   (void)AttrUtils::SetNamedAttrs(op_desc, EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspaces);
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   domi::KernelContext *ctx = kernel_def->mutable_context();
   ctx->set_op_index(op_desc->GetId());
@@ -2047,7 +2048,7 @@ TEST_F(UtestKernelTaskInfo, test_SetIoAddrWithTilingData) {
   kernel_task_info.is_separately_clean_task_ = false;
   kernel_task_info.kernel_type_ = ccKernelType::TE;
   kernel_task_info.args_size_ = 16;
-  kernel_task_info.task_type_ = RT_MODEL_TASK_ALL_KERNEL;
+  kernel_task_info.task_type_ = ModelTaskType::MODEL_TASK_ALL_KERNEL;
   kernel_task_info.is_addrs_folded_ = true;
   TaskRunParam task_run_param = {};
   EXPECT_EQ(kernel_task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
@@ -2149,7 +2150,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   kernel_def->mutable_context()->set_op_index(op_desc->GetId());
@@ -2253,7 +2254,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -2331,7 +2332,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &atomic_task = *model_task_def.add_task();
-  atomic_task.set_type(RT_MODEL_TASK_KERNEL);
+  atomic_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto atomic_kernel = atomic_task.mutable_kernel();
   std::vector<uint8_t> atomic_args(1, 0);
   atomic_kernel->set_args(atomic_args.data(), atomic_args.size());
@@ -2343,7 +2344,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   atomic_context->set_args_offset(&atomic_offset, sizeof(uint16_t));
 
   domi::TaskDef &task_def = *model_task_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   kernel_def->mutable_context()->set_op_index(op_desc->GetId());
@@ -2446,7 +2447,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   kernel_def->mutable_context()->set_op_index(op_desc->GetId());
@@ -2536,7 +2537,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   kernel_def->mutable_context()->set_op_index(op_desc->GetId());
@@ -2623,7 +2624,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::MIX_VECTOR_CORE));
   kernel_def->mutable_context()->set_op_index(op_desc->GetId());
@@ -2635,7 +2636,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
   kernel_def->set_args(args_info.data(), args_info.size());
 
   domi::TaskDef &task_def1 = *model_task_def.add_task();
-  task_def1.set_type(RT_MODEL_TASK_VECTOR_KERNEL);
+  task_def1.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_KERNEL));
   domi::KernelDef *kernel_def1 = task_def1.mutable_kernel();
   kernel_def1->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::MIX_VECTOR_CORE));
   kernel_def1->mutable_context()->set_op_index(op_desc->GetId());
@@ -2684,7 +2685,7 @@ TEST_F(UtestKernelTaskInfo, distribute_ai_core_misra) {
   DavinciModel model(0, nullptr);
   KernelTaskInfo task_info;
   task_info.op_desc_ = op_desc;
-  task_info.task_type_ = RT_MODEL_TASK_CMO;
+  task_info.task_type_ = ModelTaskType::MODEL_TASK_CMO;
   task_info.davinci_model_ = &model;
   EXPECT_EQ(task_info.DistributeAicoreTask(), SUCCESS);
 }
@@ -2745,7 +2746,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_atomic) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
   kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   kernel_def->mutable_context()->set_op_index(op_desc->GetId());
@@ -3011,7 +3012,7 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -3319,7 +3320,7 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &skt_task = *model_task_def->add_task();
 
-  skt_task.set_type(RT_MODEL_TASK_SUPER_KERNEL);
+  skt_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_SUPER_KERNEL));
   skt_task.set_stream_id(0);
 
   auto aicore_kernel = skt_task.mutable_kernel();
@@ -3580,7 +3581,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
 
   auto &ifa_task = *model_task_def->add_task();
 
-  ifa_task.set_type(RT_MODEL_TASK_KERNEL);
+  ifa_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   ifa_task.set_stream_id(0);
   auto aicore_kernel = ifa_task.mutable_kernel();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -3767,7 +3768,7 @@ TEST_F(UtestKernelTaskInfo, sk_sub_task_load_and_success) {
 
   auto &ifa_task = *model_task_def->add_task();
 
-  ifa_task.set_type(RT_MODEL_TASK_KERNEL);
+  ifa_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   ifa_task.set_stream_id(0);
   auto aicore_kernel = ifa_task.mutable_kernel();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -3931,7 +3932,7 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
 
   auto &ifa_task = *model_task_def->add_task();
 
-  ifa_task.set_type(RT_MODEL_TASK_KERNEL);
+  ifa_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   ifa_task.set_stream_id(0);
   auto aicore_kernel = ifa_task.mutable_kernel();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -4078,7 +4079,7 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -4185,7 +4186,7 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").compile_info_creator = CompileInfoCreator;
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -4396,7 +4397,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
 
   auto &ifa_task = *model_task_def->add_task();
 
-  ifa_task.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  ifa_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   ifa_task.set_stream_id(0);
   auto aicore_kernel = ifa_task.mutable_kernel_with_handle();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -4578,7 +4579,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx
 
   auto &ifa_task = *model_task_def->add_task();
 
-  ifa_task.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  ifa_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   ifa_task.set_stream_id(0);
   auto aicore_kernel = ifa_task.mutable_kernel_with_handle();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -4651,7 +4652,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx
   space_registry->AddRegistry(registry_holder);
 
   auto &aicpu_task = *model_task_def->add_task();
-  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto aicpu_kernel = aicpu_task.mutable_kernel();
   domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
@@ -4841,7 +4842,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_by_insta
 
   auto &ifa_task = *model_task_def->add_task();
 
-  ifa_task.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  ifa_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   ifa_task.set_stream_id(0);
   auto aicore_kernel = ifa_task.mutable_kernel_with_handle();
   domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
@@ -4945,7 +4946,7 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_dump_flag_Success) {
   data_dumper.SetComputeGraph(graph);
   DavinciModel model(0, nullptr);
   KernelTaskInfo kernel_task_info;
-  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.task_type_ = ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
   kernel_task_info.davinci_model_ = &model;
@@ -4964,7 +4965,7 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_dump_flag_Success) {
 
 TEST_F(UtestKernelTaskInfo, AssembleTilingSinkTensors_PreprocessKernel_Success) {
   KernelTaskInfo kernel_task_info;
-  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.task_type_ = ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.args_format_holder_.tiling_depends_input_idx.emplace_back(0);
   kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
@@ -4976,7 +4977,7 @@ TEST_F(UtestKernelTaskInfo, AssembleTilingSinkTensors_PreprocessKernel_Success) 
 
 TEST_F(UtestKernelTaskInfo, AssembleTilingSinkTensors_Sk_PreprocessKernel_Success) {
   SuperKernelV2TaskInfo sk_task_info;
-  sk_task_info.task_type_ = RT_MODEL_TASK_SUPER_KERNEL;
+  sk_task_info.task_type_ = ModelTaskType::MODEL_TASK_SUPER_KERNEL;
   sk_task_info.kernel_type_ = ccKernelType::MIX_VECTOR_CORE;
   sk_task_info.sub_node_op_index_list_.emplace_back(0);
 
@@ -5001,7 +5002,7 @@ TEST_F(UtestKernelTaskInfo, AssembleTilingSinkTensors_Sk_PreprocessKernel_Succes
 
 TEST_F(UtestKernelTaskInfo, AppendWorkspaceAddr_PreprocessKernel_Success) {
   KernelTaskInfo kernel_task_info;
-  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.task_type_ = ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
   kernel_task_info.op_desc_->SetWorkspaceBytes({100, 100});
@@ -5026,7 +5027,7 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_Success) {
   KernelTaskInfo kernel_task_info;
   kernel_task_info.so_name_ = so_name;
   kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.task_type_ = ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
   EXPECT_EQ(kernel_task_info.InitPreprocessTask(kernel_task_info.op_desc_), SUCCESS);

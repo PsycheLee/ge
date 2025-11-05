@@ -21,6 +21,7 @@
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "ffts_plus_proto_tools.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 std::set<std::string> actual_info_type = {};
@@ -348,7 +349,7 @@ void InitKernelTaskDef_TE(const ComputeGraphPtr &graph, domi::ModelTaskDef &mode
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_stub_func("stub_func");
@@ -380,7 +381,7 @@ void InitKernelWithHandleTaskDef_TE(const ComputeGraphPtr &graph, domi::ModelTas
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel_with_handle();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_args_size(64);
@@ -411,7 +412,7 @@ void InitKernelWithHandleTaskDef_Attached(const ComputeGraphPtr &graph, domi::Mo
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_VECTOR_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_args_size(64);
@@ -428,7 +429,7 @@ void InitKernelWithHandleTaskDef_Attached(const ComputeGraphPtr &graph, domi::Mo
   auto &vector_task_def = *model_def.add_task();
   auto &vector_kernel_def = *vector_task_def.mutable_kernel_with_handle();
   auto &vector_context = *vector_kernel_def.mutable_context();
-  vector_task_def.set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+  vector_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL));
   vector_task_def.set_stream_id(1);
 
   vector_kernel_def.set_args_size(64);
@@ -480,7 +481,7 @@ void InitKernelTaskDef_Atomic(const ComputeGraphPtr &graph, domi::ModelTaskDef &
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_stub_func("stub_func");
@@ -509,7 +510,7 @@ void InitKernelTaskDef_TE_SM(const ComputeGraphPtr &graph, domi::ModelTaskDef &m
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   rtSmDesc_t l2CtrlInfo;
@@ -539,7 +540,7 @@ void InitKernelTaskDef_CUSTOM(const ComputeGraphPtr &graph, domi::ModelTaskDef &
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_stub_func("stub_func");
@@ -564,7 +565,7 @@ void InitKernelTaskDef_AI_CPU(const ComputeGraphPtr &graph, domi::ModelTaskDef &
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_stub_func("stub_func");
@@ -590,7 +591,7 @@ void InitKernelTaskDef_CPU_AllShape(const ComputeGraphPtr &graph, domi::ModelTas
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_stub_func("stub_func");
@@ -619,7 +620,7 @@ void InitKernelTaskDef_CPU_Blocking(const ComputeGraphPtr &graph, domi::ModelTas
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
 
   kernel_def.set_stub_func("stub_func");
@@ -659,7 +660,7 @@ void InitKernelTaskDef_CUST_CPU(const ComputeGraphPtr &graph, domi::ModelTaskDef
   domi::TaskDef &task_def = *model_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
   domi::KernelContext &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(0);
   kernel_def.set_so_name("cust_ai_cpu_" + std::to_string(kernel_store.DataSize()));
   kernel_def.set_kernel_name("cust_ai_cpu_kernel");
@@ -708,7 +709,7 @@ void InitKernelTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_d
   auto &task_def = *model_def.add_task();
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.set_stream_id(stream_id);
 
   kernel_def.set_stub_func("stub_func");
@@ -736,7 +737,7 @@ void InitKernelExTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model
 
   auto &task_def = *model_def.add_task();
   auto &kernel_ex_def = *task_def.mutable_kernel_ex();
-  task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
   task_def.set_stream_id(0);
   kernel_ex_def.set_op_index(op_desc->GetId());
 
@@ -764,7 +765,7 @@ void InitKernelExTaskDef_AllShape(const ComputeGraphPtr &graph, domi::ModelTaskD
 
   auto &task_def = *model_def.add_task();
   auto &kernel_ex_def = *task_def.mutable_kernel_ex();
-  task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
   task_def.set_stream_id(0);
   kernel_ex_def.set_op_index(op_desc->GetId());
 
@@ -792,7 +793,7 @@ void InitKernelExTaskDef_Blocking(const ComputeGraphPtr &graph, domi::ModelTaskD
 
   auto &task_def = *model_def.add_task();
   auto &kernel_ex_def = *task_def.mutable_kernel_ex();
-  task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
   task_def.set_stream_id(0);
   kernel_ex_def.set_op_index(op_desc->GetId());
 
@@ -816,7 +817,7 @@ void InitStreamActiveDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
   task_def.set_stream_id(0);
 
   auto &stream_active_def = *task_def.mutable_stream_active();
@@ -830,7 +831,7 @@ void InitStreamSwitchDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_STREAM_SWITCH);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_SWITCH));
   task_def.set_stream_id(stream_id);
 
   auto &stream_switch_def = *task_def.mutable_stream_switch();
@@ -843,7 +844,7 @@ void InitStreamSwitchNDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &mode
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_STREAM_SWITCH_N);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_SWITCH_N));
   task_def.set_stream_id(0);
 
   auto &stream_switch_def = *task_def.mutable_stream_switch();
@@ -857,7 +858,7 @@ void InitStreamMergeDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_
   NodeUtils::AppendOutputAnchor(node, 2);
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   task_def.set_stream_id(0);
 
   auto &memcpy_async = *task_def.mutable_memcpy_async();
@@ -877,7 +878,7 @@ void InitLabelSwitchDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_
   EXPECT_TRUE(AttrUtils::GetListInt(op_desc, ATTR_NAME_LABEL_SWITCH_LIST, label_idx_list));
 
   domi::TaskDef &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
   task_def.set_stream_id(op_desc->GetStreamId());
 
   domi::LabelSwitchByIndexDef &label_task_def = *task_def.mutable_label_switch_by_index();
@@ -891,7 +892,7 @@ void InitLabelSetDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def
   const auto op_desc = node->GetOpDesc();
 
   domi::TaskDef &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_LABEL_SET);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
   task_def.set_stream_id(op_desc->GetStreamId());
 
   domi::LabelSetDef &label_task_def = *task_def.mutable_label_set();
@@ -904,7 +905,7 @@ void InitLabelGotoDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_de
   const auto op_desc = node->GetOpDesc();
 
   domi::TaskDef &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_STREAM_LABEL_GOTO);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
   task_def.set_stream_id(op_desc->GetStreamId());
 
   domi::LabelGotoExDef &label_task_def = *task_def.mutable_label_goto_ex();
@@ -917,7 +918,7 @@ void InitMemcpyAsyncDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   task_def.set_stream_id(0);
 
   auto &memcpy_async = *task_def.mutable_memcpy_async();
@@ -936,7 +937,7 @@ void InitMemcpyAddrAsyncDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &mo
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_MEMCPY_ADDR_ASYNC);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC));
   task_def.set_stream_id(stream_id);
 
   auto &memcpy_async = *task_def.mutable_memcpy_async();
@@ -954,7 +955,7 @@ void InitEndGraphDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_MODEL_END_GRAPH);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH));
   task_def.set_stream_id(0);
   task_def.set_id(op_desc->GetId());
 }
@@ -965,7 +966,7 @@ void InitNpuGetFloatStatusTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskD
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_NPU_GET_FLOAT_STATUS);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_GET_FLOAT_STATUS));
   task_def.set_stream_id(0);
 
   domi::NpuGetFloatStatusDef *npu_get_float_status = task_def.mutable_npu_get_float_status();
@@ -980,7 +981,7 @@ void InitNpuClearFloatStatusTaskDef(const ComputeGraphPtr &graph, domi::ModelTas
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_NPU_CLEAR_FLOAT_STATUS);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NPU_CLEAR_FLOAT_STATUS));
   task_def.set_stream_id(0);
 
   domi::NpuClearFloatStatusDef *npu_clear_float_status = task_def.mutable_npu_clear_float_status();
@@ -994,7 +995,7 @@ void InitHcclTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def
   const auto op_desc = node->GetOpDesc();
 
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   task_def.set_stream_id(0);
   OpsKernelInfoStore *ptr = &g_fake_ops_kernel_info_store;
   op_desc->SetExtAttr("OpsKernelInfoStorePtr", ptr);
@@ -1006,7 +1007,7 @@ void InitHcclTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def
 
 void InitProfilerTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task_def.set_stream_id(0);
 
   auto &log_timestamp_def = *task_def.mutable_log_timestamp();
@@ -1018,7 +1019,7 @@ void InitProfilerTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model
 void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
   {
     auto &task_def = *model_def.add_task();
-    task_def.set_type(RT_MODEL_TASK_EVENT_RECORD);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_RECORD));
     task_def.set_stream_id(0);
     task_def.set_event_id(0);
     task_def.mutable_event_ex()->set_event_type(0);
@@ -1026,7 +1027,7 @@ void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_de
 
   {
     auto &task_def = *model_def.add_task();
-    task_def.set_type(RT_MODEL_TASK_EVENT_WAIT);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_WAIT));
     task_def.set_stream_id(0);
     task_def.set_event_id(0);
     task_def.mutable_event_ex()->set_event_type(0);
@@ -1036,7 +1037,7 @@ void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_de
 void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id, const std::string &group_name) {
   {
     auto &task_def = *model_def.add_task();
-    task_def.set_type(RT_MODEL_TASK_NOTIFY_RECORD);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
     task_def.set_stream_id(0);
     task_def.set_notify_id(notify_id);
     task_def.set_private_def(group_name);
@@ -1047,7 +1048,7 @@ void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_d
 
 void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id, const std::string &group_name) {
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_NOTIFY_WAIT);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   task_def.set_stream_id(0);
   task_def.set_notify_id(notify_id);
   if (!group_name.empty()) {
@@ -1058,19 +1059,19 @@ void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &mod
 void InitFusionTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
   {
     auto &task_def = *model_def.add_task();
-    task_def.set_type(RT_MODEL_TASK_FUSION_START);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_START));
     task_def.set_stream_id(0);
   }
 
   {
     auto &task_def = *model_def.add_task();
-    task_def.set_type(RT_MODEL_TASK_FUSION_END);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_END));
     task_def.set_stream_id(0);
   }
 }
 
 void InitFftsplusTaskDef(const ComputeGraphPtr &graph, domi::TaskDef &task_def) {
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
   ffts_plus_task_def.set_op_index(graph->GetParentNode()->GetOpDesc()->GetId());
   (void)AttrUtils::SetStr(graph->GetParentNode()->GetOpDesc(), ATTR_NAME_FFTS_PLUS_SUB_GRAPH, "test");
@@ -2004,7 +2005,7 @@ void InitFftsPlusAicpuFwkCtxDef(const ComputeGraphPtr &graph, domi::FftsPlusCtxD
 
 void InitCmoTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_CMO);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CMO));
   auto &cmo_task_def = *task_def.mutable_cmo_task();
   cmo_task_def.set_cmo_type(1);
   cmo_task_def.set_logic_id(0);
@@ -2032,7 +2033,7 @@ void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_
     AttrUtils::SetInt(cmo->GetOpDesc(), "offset", 512);
     cmo->GetOpDesc()->UpdateInputDesc(0, tensor);
     auto &task_def = *model_def.add_task();
-    task_def.set_type(RT_MODEL_TASK_CMO_ADDR);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CMO_ADDR));
     auto &cmo_task_def = *task_def.mutable_cmo_addr_task();
     cmo_task_def.set_op_index(cmo->GetOpDescBarePtr()->GetId());
     cmo_task_def.set_cmo_op_code(6);
@@ -2046,7 +2047,7 @@ void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_
 
 void InitCmoBarrierTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_BARRIER);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_BARRIER));
   auto &cmo_barrier_task_def = *task_def.mutable_cmo_barrier_task();
   cmo_barrier_task_def.set_logic_id_num(0);
   domi::CmoBarrierInfoDef &cmo_barrier_info_def = *cmo_barrier_task_def.add_barrier_info();
@@ -2057,7 +2058,7 @@ void InitCmoBarrierTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &mod
 void InitDSATaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, const std::string &op_name,
                     const bool set_ptr_or_value) {
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_DSA_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
   task_def.set_stream_id(0);
 
   domi::DSATaskDef *dsa_task = task_def.mutable_dsa_task();
@@ -2123,7 +2124,7 @@ void InitDSATaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def,
 
 void InitDvppTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, const std::string &op_name) {
   auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_DVPP);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DVPP));
   task_def.set_stream_id(0);
 
   domi::DvppTaskDef *dvpp_task = task_def.mutable_dvpp_task();
