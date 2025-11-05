@@ -14,6 +14,7 @@
 #include "graph/op_desc.h"
 #include "generator_interface.h"
 #include "c_generator.h"
+#include "graph/utils/default_attr_utils.h"
 
 namespace ge {
 namespace es {

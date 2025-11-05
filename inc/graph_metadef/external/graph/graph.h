@@ -164,7 +164,8 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY Graph {
 
   enum class DumpFormat : uint32_t {
     kOnnx,
-    kTxt
+    kTxt,
+    kReadable
   };
   /**
    * 将graph序列化到ostream中

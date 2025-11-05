@@ -9,6 +9,7 @@
 #include "utils.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/type_utils.h"
+#include "graph/utils/default_attr_utils.h"
 namespace ge {
 namespace es {
 namespace {
@@ -34,91 +35,6 @@ struct IsVectorHelper : std::false_type {};
 template <typename T, typename Alloc>
 struct IsVectorHelper<std::vector<T, Alloc>> : std::true_type {};
 
-class DefaultAttrString {
- public:
-  static std::string GetDefaultValueString(const OpDescPtr &op_desc, const std::string &attr_name,
-                                           const std::string &av_type) {
-    std::unordered_map<std::string, std::function<std::string(const OpDescPtr &, const std::string &)>>
-        av_types_to_default{
-            {"VT_INT", GetInt},  //
-            {"VT_FLOAT", GetFloat},
-            {"VT_STRING", GetStr},
-            {"VT_BOOL", GetBool},
-            {"VT_DATA_TYPE", GetDataType},
-            {"VT_TENSOR", GetTensor},
-
-            {"VT_LIST_INT", GetListInt},
-            {"VT_LIST_FLOAT", GetListFloat},
-            {"VT_LIST_BOOL", GetListBool},
-            {"VT_LIST_DATA_TYPE", GetListDataType},
-            {"VT_LIST_LIST_INT", GetListListInt},
-            {"VT_LIST_STRING", GetListStr},
-        };
-    const auto iter = av_types_to_default.find(av_type);
-    if (iter == av_types_to_default.end()) {
-      throw std::runtime_error("Unsupported attr type: " + av_type);
-    }
-    return iter->second(op_desc, attr_name);
-  }
-
- private:
-  template <typename T>
-  static std::string ToString(const T &value) {
-    if constexpr (IsVectorHelper<std::decay_t<T>>::value) {
-      std::stringstream ss;
-      ss << "{";
-      bool first = true;
-      for (const auto &v : value) {
-        if (first) {
-          first = false;
-        } else {
-          ss << ", ";
-        }
-        ss << ToString(v);
-      }
-      ss << "}";
-      return ss.str();
-    } else {
-      if constexpr (std::is_same_v<std::decay_t<T>, std::string>) {
-        return "\"" + value + "\"";
-      } else if constexpr (std::is_same_v<std::decay_t<T>, bool>) {
-        return value != 0U ? "true" : "false";
-      } else if constexpr (std::is_same_v<std::decay_t<T>, ge::DataType>) {
-        auto dt_str = TypeUtils::DataTypeToSerialString(value);
-        if (dt_str == "UNDEFINED") {
-          throw std::runtime_error("Unexpected data type: " + std::to_string(static_cast<int>(value)));
-        }
-        return "ge::" + dt_str;
-      } else if constexpr (std::is_same_v<std::decay_t<T>, ge::ConstGeTensorPtr>) {
-        return "std::make_unique<ge::Tensor>(ge::Tensor())";
-      } else {
-        return std::to_string(value);
-      }
-    }
-  }
-
-#define GetFunc(AttrUtilType, CppType)                                                           \
-  static std::string Get##AttrUtilType(const OpDescPtr &op_desc, const std::string &attr_name) { \
-    CppType default_value;                                                                       \
-    if (!AttrUtils::Get##AttrUtilType(op_desc, attr_name, default_value)) {                      \
-      throw std::runtime_error("Failed to get default value of attr: " + attr_name);             \
-    }                                                                                            \
-    return ToString(default_value);                                                              \
-  }
-  GetFunc(Int, int64_t);
-  GetFunc(Float, float);
-  GetFunc(Str, std::string);
-  GetFunc(Bool, bool);
-  GetFunc(DataType, ge::DataType);
-  GetFunc(Tensor, ge::ConstGeTensorPtr);
-
-  GetFunc(ListInt, std::vector<int64_t>);
-  GetFunc(ListFloat, std::vector<float>);
-  GetFunc(ListBool, std::vector<bool>);
-  GetFunc(ListDataType, std::vector<ge::DataType>);
-  GetFunc(ListListInt, std::vector<std::vector<int64_t>>);
-  GetFunc(ListStr, std::vector<std::string>);
-};
 }  // namespace
 const TypeInfo &GetTypeInfoByAvType(const std::string &av_type) {
   const auto iter = kAvToTypesInfo.find(av_type);
@@ -128,7 +44,7 @@ const TypeInfo &GetTypeInfoByAvType(const std::string &av_type) {
   return iter->second;
 }
 std::string GetDefaultValueString(const OpDescPtr &op_desc, const std::string &attr_name, const std::string &av_type) {
-  return DefaultAttrString::GetDefaultValueString(op_desc, attr_name, av_type);
+  return AttrString::GetDefaultValueString(op_desc, attr_name, av_type);
 }
 bool IsOpSkip(const string &op_type) {
   if (OpTypeUtils::IsDataNode(op_type)) {

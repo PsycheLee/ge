@@ -27,6 +27,7 @@
 #include "utils/tensor_adapter.h"
 #include "proto/onnx/ge_onnx.pb.h"
 #include "utils/ge_ir_utils.h"
+#include "graph/utils/readable_dump.h"
 
 namespace ge {
 class GraphImpl {
@@ -984,10 +985,18 @@ graphStatus ConvertComputeGraphToProto(Graph::DumpFormat format, const ComputeGr
       GE_ASSERT_GRAPH_SUCCESS(model.Save(*model_proto, true));
       break;
     }
+    case Graph::DumpFormat::kReadable: {
+      break;
+    }
   }
   return SUCCESS;
 }
+
+graphStatus ConvertComputeGraphToReadableStr(std::stringstream &readable_ss, const ComputeGraphPtr &compute_graph) {
+  return ReadableDump::GenReadableDump(readable_ss, compute_graph) == SUCCESS ? GRAPH_SUCCESS : GRAPH_FAILED;
 }
+
+}  // namespace
 
 graphStatus Graph::Dump(Graph::DumpFormat format, std::ostream &o_stream) const {
   GE_ASSERT_TRUE(IsValid());
@@ -1000,16 +1009,25 @@ graphStatus Graph::Dump(Graph::DumpFormat format, std::ostream &o_stream) const 
   switch (format) {
     case DumpFormat::kOnnx: {
       proto = &onnx_model_proto;
+      GE_ASSERT_NOTNULL(proto);
+      GE_ASSERT_GRAPH_SUCCESS(ConvertComputeGraphToProto(format, compute_graph, proto));
+      GraphUtils::WriteProtoToOStream(*proto, o_stream);
       break;
     }
     case DumpFormat::kTxt: {
       proto = &txt_model_proto;
+      GE_ASSERT_NOTNULL(proto);
+      GE_ASSERT_GRAPH_SUCCESS(ConvertComputeGraphToProto(format, compute_graph, proto));
+      GraphUtils::WriteProtoToOStream(*proto, o_stream);
       break;
     }
+    case DumpFormat::kReadable: {
+      std::stringstream readable_ss;
+      GE_ASSERT_SUCCESS(ConvertComputeGraphToReadableStr(readable_ss, compute_graph));
+      GraphUtils::WriteReadableDumpToOStream(readable_ss, o_stream);
+    }
   }
-  GE_ASSERT_NOTNULL(proto);
-  GE_ASSERT_GRAPH_SUCCESS(ConvertComputeGraphToProto(format, compute_graph, proto));
-  GraphUtils::WriteProtoToOStream(*proto, o_stream);
+
   return GRAPH_SUCCESS;
 }
 
@@ -1027,17 +1045,28 @@ graphStatus Graph::DumpToFile(Graph::DumpFormat format, const AscendString &suff
     case DumpFormat::kOnnx: {
       proto = &onnx_model_proto;
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::GenDumpOnnxFileName(compute_graph, suffix.GetString(), file_absolut_name));
+      GE_ASSERT_NOTNULL(proto);
+      GE_ASSERT_GRAPH_SUCCESS(ConvertComputeGraphToProto(format, compute_graph, proto));
+      GraphUtils::WriteProtoToTextFile(*proto, file_absolut_name.c_str());
       break;
     }
     case DumpFormat::kTxt: {
       proto = &txt_model_proto;
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::GenDumpTxtFileName(compute_graph, suffix.GetString(), "", file_absolut_name));
+      GE_ASSERT_NOTNULL(proto);
+      GE_ASSERT_GRAPH_SUCCESS(ConvertComputeGraphToProto(format, compute_graph, proto));
+      GraphUtils::WriteProtoToTextFile(*proto, file_absolut_name.c_str());
+      break;
+    }
+    case DumpFormat::kReadable: {
+      std::stringstream readable_ss;
+      GE_ASSERT_GRAPH_SUCCESS(
+          GraphUtils::GenDumpReadableTxtFileName(compute_graph, suffix.GetString(), "", file_absolut_name));
+      GE_ASSERT_SUCCESS(ConvertComputeGraphToReadableStr(readable_ss, compute_graph));
+      GraphUtils::WriteReadableDumpToTextFile(readable_ss, file_absolut_name.c_str());
       break;
     }
   }
-  GE_ASSERT_NOTNULL(proto);
-  GE_ASSERT_GRAPH_SUCCESS(ConvertComputeGraphToProto(format, compute_graph, proto));
-  GraphUtils::WriteProtoToTextFile(*proto, file_absolut_name.c_str());
   return SUCCESS;
 #else
   (void)format;
