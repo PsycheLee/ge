@@ -22,12 +22,8 @@
 #include "graph/compute_graph.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "array_ops.h"
-#include "selection_ops.h"
-#include "matrix_calculation_ops.h"
-#include "elewise_calculation_ops.h"
-#include "reduce_ops.h"
 #include "common/util/op_info_util.h"
+#include "all_ops_stub.h"
 #include "adapter/tbe_adapter/tbe_op_store_adapter.h"
 #include <graph_optimizer/fe_graph_optimizer.h>
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"

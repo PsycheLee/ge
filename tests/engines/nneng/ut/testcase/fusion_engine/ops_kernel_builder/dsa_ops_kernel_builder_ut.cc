@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
+#include "all_ops_stub.h"
 #include <iostream>
 
 #include <list>
@@ -17,7 +18,6 @@
 #define protected public
 #include "ops_kernel_builder/dsa_ops_kernel_builder.h"
 #include "graph/node.h"
-#include "array_ops.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/compute_graph.h"

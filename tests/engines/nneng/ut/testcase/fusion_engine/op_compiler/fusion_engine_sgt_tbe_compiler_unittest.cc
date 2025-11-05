@@ -9,8 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
-#include <nn_calculation_ops.h>
-#include <array_ops.h>
+#include "all_ops_stub.h"
 
 #define protected public
 #define private public

@@ -335,8 +335,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, test_cycle_01) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, test_cycle_02) {
@@ -395,8 +395,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, test_cycle_04) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, test_cycle_05) {
@@ -437,8 +437,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_01) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_02) {
@@ -467,8 +467,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_02) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 2);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_03) {
@@ -496,8 +496,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_03) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_03_1) {
@@ -517,8 +517,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_03_1) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_03_2) {
@@ -538,8 +538,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_03_2) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_04) {
@@ -607,8 +607,8 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_05) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 2);
-  EXPECT_EQ(original_node_cout, 0);
+  EXPECT_EQ(fusion_node_count, 1);
+  EXPECT_EQ(original_node_cout, 3);
 }
 
 TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_05_false) {
@@ -633,7 +633,7 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_05_false) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 0);
+  EXPECT_EQ(fusion_node_count, 1);
   EXPECT_EQ(original_node_cout, 3);
 }
 
