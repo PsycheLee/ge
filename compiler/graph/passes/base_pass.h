@@ -191,7 +191,7 @@ class GEPass {
                    repass_nodes_on_root_graph_ = nullptr);
   }
 
-  Status Run(const NamesToPass &names_to_passes);
+  Status Run(const NamesToPass &names_to_passes, bool with_filter = true);
 
   Status AddPassAfterGraphOptimized(const NamesToPass &names_to_passes);
   /*

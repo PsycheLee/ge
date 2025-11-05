@@ -835,12 +835,10 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/deployer_port_distributor.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/device_info.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/heterogeneous_deploy_planner.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/model_load_planner.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/node_info.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/resource_allocator.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/resource_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/rank_deploy_planner.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/spmd_deploy_planner.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/rpc/deployer_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/rpc/deployer_server.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/cpu_id_resource_manager.cc"
@@ -849,7 +847,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_model_builder.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/cpu_tasks.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/dynamic_model_executor.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/executor/server_model_executor.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/sched_task_info.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_loader.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_configurator.cc"
@@ -1383,14 +1380,11 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/deploy/model_send/flow_model_sender_unittest.cc
         runtime/heterogeneous/deploy/resource/deployer_port_distributor_unittest.cc
         runtime/heterogeneous/deploy/resource/heterogeneous_deploy_planner_unittest.cc
-        runtime/heterogeneous/deploy/resource/spmd_deploy_planner_unittest.cc
-        runtime/heterogeneous/deploy/resource/model_load_planner_unittest.cc
         runtime/heterogeneous/deploy/resource/rank_deploy_planner_unittest.cc
         runtime/heterogeneous/deploy/resource/resource_manager_unittest.cc
         runtime/heterogeneous/deploy/rpc/deployer_client_unittest.cc
         runtime/heterogeneous/deploy/heterogeneous_execution_runtime_unittest.cc
         runtime/heterogeneous/executor/dynamic_model_executor_unittest.cc
-        runtime/heterogeneous/executor/server_model_executor_unittest.cc
         runtime/heterogeneous/executor/cpu_tasks_unittest.cc
         runtime/heterogeneous/executor/npu_sched_model_unittest.cc
         runtime/heterogeneous/executor/engine_thread_unittest.cc

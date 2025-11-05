@@ -33,7 +33,7 @@ bool HasUserStreamLabel(const ge::NodePtr &node) {
 }
 
 const std::set<std::string> kWhileOpTypes{"While"};
-bool IsWhileBodyNetOutput(const ge::NodePtr &node) {
+bool IsDynamicWhileBodyNetOutput(const ge::NodePtr &node) {
   if (node->GetType() == "NetOutput") {
     const auto owner_graph = node->GetOwnerComputeGraph();
     GE_ASSERT_NOTNULL(owner_graph);
@@ -42,7 +42,8 @@ bool IsWhileBodyNetOutput(const ge::NodePtr &node) {
       // index of body_subgraph is 1
       auto body_graph = ge::NodeUtils::GetSubgraph(*parent_node, kWhileBodyIndex);
       ge::ComputeGraphPtr origin_owner_graph = owner_graph->TryGetExtAttr("part_src_graph", ge::ComputeGraphPtr());
-      if (origin_owner_graph == body_graph) {
+      auto while_owner_graph = parent_node->GetOwnerComputeGraph();
+      if (while_owner_graph->GetGraphUnknownFlag() && (origin_owner_graph == body_graph)) {
         return true;
       }
     }
@@ -386,8 +387,8 @@ Status NodeStreamUpdatePass::Run(ComputeGraphPtr graph, const std::vector<Subgra
                node->GetType().c_str(), subgraph->name.c_str(), context.default_stream, engine_name.c_str());
       } else {
         node->GetOpDesc()->SetStreamId(stream_id);
-        // 静态子图while body的NetOutput需要在stream id 0上，否则可能会引入动态shape多流构图的bug
-        if (IsWhileBodyNetOutput(node)) {
+        // 动态图上的while算子的静态body子图的NetOutput需要在stream id 0上，否则可能会引入动态shape多流构图的bug
+        if (IsDynamicWhileBodyNetOutput(node)) {
           node->GetOpDesc()->SetStreamId(kMainStreamId);
           GELOGI("node %s set stream id from %ld to %ld", node->GetNamePtr(), stream_id, kMainStreamId);
         }

@@ -74,7 +74,7 @@ Status GeUtils::InferShape(const Graph &graph, const std::vector<Shape> &input_s
   InferShapePass infer_shape_pass(nullptr, nullptr);
   names_to_passes.emplace_back("InferShapePass", &infer_shape_pass);
 
-  Status ret = ge_passes.Run(names_to_passes);
+  Status ret = ge_passes.Run(names_to_passes, false);
   ShapeRefiner::ClearContextMap();
   return ret;
 }
