@@ -108,7 +108,6 @@ class DeployState {
   friend class HeterogeneousModelDeployer;
   friend class DeployContext;
   friend class FlowRouteManager;
-  friend class ModelLoadPlanner;
   uint64_t session_id_ = UINT64_MAX;
   uint32_t root_model_id_ = UINT32_MAX;
   uint32_t graph_id_ = UINT32_MAX;

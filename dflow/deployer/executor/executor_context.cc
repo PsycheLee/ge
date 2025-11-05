@@ -663,19 +663,7 @@ Status ExecutorContext::ModelHandle::LoadModel(const LoadParam &param) {
 
 Status ExecutorContext::ModelHandle::DoLoadModel(const std::shared_ptr<GeRootModel> &root_model,
                                                  const LoadParam &params) {
-  Status ret;
-  switch (static_cast<DeployPlan::LoadMode>(params.load_mode)) {
-    case DeployPlan::LoadMode::kLoadWithSyncEvent:
-    case DeployPlan::LoadMode::kLoadWithQ: {
-      ret = DoLoadModelWithQ(root_model, params);
-      break;
-    }
-    default: {
-      ret = DoLoadModelWithData(root_model, params);
-      break;
-    }
-  }
-  return ret;
+  return DoLoadModelWithQ(root_model, params);
 }
 
 Status ExecutorContext::ModelHandle::UnloadModel() {
@@ -683,9 +671,6 @@ Status ExecutorContext::ModelHandle::UnloadModel() {
     dynamic_model_executor_->UnloadModel();
     dynamic_model_executor_->Finalize();
     dynamic_model_executor_.reset();
-  } else if (server_model_executor_ != nullptr) {
-    server_model_executor_->UnloadModel();
-    server_model_executor_.reset();
   } else {
     GE_CHK_STATUS_RET(DoUnloadModel(inner_model_id_),
                       "[Unload][Model] failed, model_id = %u", inner_model_id_);
@@ -693,17 +678,6 @@ Status ExecutorContext::ModelHandle::UnloadModel() {
     inner_model_id_ = UINT32_MAX;
   }
   loaded_ = false;
-  return SUCCESS;
-}
-
-Status ExecutorContext::ModelHandle::DoLoadModelWithData(const std::shared_ptr<GeRootModel> &root_model,
-                                                         const LoadParam &params) {
-  server_model_executor_ = CreateServerModelExecutor();
-  GE_CHECK_NOTNULL(server_model_executor_);
-  server_model_executor_->SetExecRankMapOption(params.input_events, params.output_events);
-  GE_TIMESTAMP_START(LoadModel);
-  GE_CHK_STATUS_RET_NOLOG(server_model_executor_->LoadModel(root_model, params.load_mode, inner_model_id_));
-  GE_TIMESTAMP_EVENT_END(LoadModel, "LoadModelWithData");
   return SUCCESS;
 }
 
@@ -830,10 +804,6 @@ std::unique_ptr<DynamicModelExecutor> ExecutorContext::ModelHandle::CreateDynami
 
 std::unique_ptr<ProxyDynamicModelExecutor> ExecutorContext::ModelHandle::CreateProxyDynamicModelExecutor() {
   return MakeUnique<ProxyDynamicModelExecutor>();
-}
-
-std::unique_ptr<ServerModelExecutor> ExecutorContext::ModelHandle::CreateServerModelExecutor() {
-  return MakeUnique<ServerModelExecutor>();
 }
 
 void ExecutorContext::ModelHandle::SetExecuteTimes(int32_t execute_times) {

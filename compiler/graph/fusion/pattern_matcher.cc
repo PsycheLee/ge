@@ -17,6 +17,7 @@
 #include "common/checker.h"
 #include "node_matcher.h"
 #include "base/common/plugin/ge_make_unique_util.h"
+#include "fusion_utils.h"
 
 namespace ge {
 namespace fusion {
@@ -335,6 +336,12 @@ class PatternMatcherImpl {
           // 校验stack里node个数符合pattern中输出个数
           GE_ASSERT_TRUE(candidates.size() == p_output_count);
           main_coordinate_seq.SlideToNext();
+          InnerSubgraphBoundary inner_boundary;
+          std::string boundary_invalid_reason;
+          if (inner_boundary.Init(*match->ToSubgraphBoundary(), boundary_invalid_reason) != SUCCESS) {
+            GELOGW("%s", boundary_invalid_reason.c_str());
+            return nullptr;
+          }
           GELOGD("[MATCH][FOUND] %s", match->ToAscendString().GetString());
           return match;
         }

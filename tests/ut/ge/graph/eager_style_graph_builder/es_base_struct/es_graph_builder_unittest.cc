@@ -587,7 +587,7 @@ TEST_F(EsGraphBuilderLLT, CreateTensor_bool) {
   EsGraphBuilder builder("test_graph");
   std::vector data = {true, false, true, false};
   std::vector<int64_t> dims = {4};
-  auto tensor = builder.CreateTensor<bool, ge::DT_BOOL>(data, dims);
+  auto tensor = builder.CreateBoolTensor(data, dims);
   EXPECT_NE(tensor, nullptr);
   EXPECT_EQ(tensor->GetSize(), 4U);
   EXPECT_EQ((reinterpret_cast<const bool *>(tensor->GetData()))[0], true);

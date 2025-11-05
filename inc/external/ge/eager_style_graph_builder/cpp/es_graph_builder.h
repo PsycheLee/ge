@@ -93,18 +93,28 @@ class EsGraphBuilder {
   template <typename T, DataType DT>
   std::unique_ptr<Tensor> CreateTensor(const std::vector<T> &value, const std::vector<int64_t> &dims,
                                        Format format = FORMAT_ND) {
-    EsCTensor *ret_esc_tensor;
-    if constexpr (std::is_same_v<T, bool>) {
-      std::vector<uint8_t> converted_value{};
-      converted_value.reserve(value.size());
-      std::transform(value.begin(), value.end(), std::back_inserter(converted_value),
-                     [](const bool &ele) { return ele ? 1 : 0; });
-      ret_esc_tensor = EsCreateEsCTensor(converted_value.data(), dims.data(), static_cast<int64_t>(dims.size()),
-                                         static_cast<C_DataType>(DT), static_cast<C_Format>(format));
-    } else {
-      ret_esc_tensor = EsCreateEsCTensor(value.data(), dims.data(), static_cast<int64_t>(dims.size()),
-                                         static_cast<C_DataType>(DT), static_cast<C_Format>(format));
-    }
+    EsCTensor *ret_esc_tensor = EsCreateEsCTensor(value.data(), dims.data(), static_cast<int64_t>(dims.size()),
+                                                  static_cast<C_DataType>(DT), static_cast<C_Format>(format));
+
+    return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(ret_esc_tensor)));
+  }
+
+  /**
+   * @brief 创建bool数据类型和张量形状的张量
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @param format 张量格式，默认为FORMAT_ND
+   * @return 返回创建的张量智能指针，失败时返回nullptr
+   */
+  std::unique_ptr<Tensor> CreateBoolTensor(const std::vector<bool> &value, const std::vector<int64_t> &dims,
+                                       Format format = FORMAT_ND) {
+    std::vector<uint8_t> converted_value{};
+    converted_value.reserve(value.size());
+    std::transform(value.begin(), value.end(), std::back_inserter(converted_value),
+                   [](const bool &ele) { return ele ? 1 : 0; });
+    EsCTensor *ret_esc_tensor =
+        EsCreateEsCTensor(converted_value.data(), dims.data(), static_cast<int64_t>(dims.size()),
+                          static_cast<C_DataType>(ge::DT_BOOL), static_cast<C_Format>(format));
 
     return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(ret_esc_tensor)));
   }
@@ -127,7 +137,7 @@ class EsGraphBuilder {
    * @tparam inputs_num 输入节点数量
    * @param start_index 输入节点起始索引, 如果不为0表示前面已经创建了其他输入节点, 整体输入节点的索引应该从0开始连续递增
    * @return 返回创建的输入张量持有者数组
-   * 
+   *
    * 创建默认数据类型是float，格式为ND的标量节点。
    */
 
@@ -141,7 +151,7 @@ class EsGraphBuilder {
    * @param inputs_num 输入节点数量
    * @param start_index 输入节点起始索引, 如果不为0表示前面已经创建了其他输入节点, 整体输入节点的索引应该从0开始连续递增
    * @return 返回创建的输入张量持有者容器
-   * 
+   *
    * 创建默认数据类型是float，格式为ND的标量节点。
    */
   std::vector<EsTensorHolder> CreateInputs(size_t inputs_num, size_t start_index = 0) {

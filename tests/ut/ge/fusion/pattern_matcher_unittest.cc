@@ -485,7 +485,7 @@ TEST_F(UtestPatternMatcher, 2Patterns_Match) {
   ExpectMatchedNodeEqualWith(match_ret[1], transdata1->GetProducer(), "transdata_17");
 }
 
-TEST_F(UtestPatternMatcher, InvalidPattern_ContrlEdgeInPattern) {
+TEST_F(UtestPatternMatcher, InvalidPattern_ContrlEdgeInPattern_Miss) {
   auto compute_graph = gert::ShareGraph::SimpleVariableAssignGraph("TMP");
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto pattern = std::make_unique<Pattern>(std::move(graph));
@@ -496,7 +496,7 @@ TEST_F(UtestPatternMatcher, InvalidPattern_ContrlEdgeInPattern) {
   EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "has control edge")>= 0);
 }
 
-TEST_F(UtestPatternMatcher, InvalidPattern_SubgraphInPattern) {
+TEST_F(UtestPatternMatcher, InvalidPattern_SubgraphInPattern_Miss) {
   auto compute_graph = gert::ShareGraph::IfGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto pattern = std::make_unique<Pattern>(std::move(graph));
@@ -507,7 +507,7 @@ TEST_F(UtestPatternMatcher, InvalidPattern_SubgraphInPattern) {
   EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "It has subgraph")>= 0);
 }
 
-TEST_F(UtestPatternMatcher, InvalidPattern_DynamicInputNodeInPattern) {
+TEST_F(UtestPatternMatcher, InvalidPattern_DynamicInputNodeInPattern_Miss) {
   auto compute_graph = gert::ShareGraph::ConcatV2ConstDependencyGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto pattern = std::make_unique<Pattern>(std::move(graph));
@@ -518,7 +518,7 @@ TEST_F(UtestPatternMatcher, InvalidPattern_DynamicInputNodeInPattern) {
   EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "is dynamic input")>= 0);
 }
 
-TEST_F(UtestPatternMatcher, InvalidPattern_DynamicOutputNodeInPattern) {
+TEST_F(UtestPatternMatcher, InvalidPattern_DynamicOutputNodeInPattern_Miss) {
   auto compute_graph = gert::ShareGraph::GroupedMatMulAllReduceSingleGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto pattern = std::make_unique<Pattern>(std::move(graph));
@@ -527,6 +527,136 @@ TEST_F(UtestPatternMatcher, InvalidPattern_DynamicOutputNodeInPattern) {
   PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
   EXPECT_EQ(matcher.MatchNext(), nullptr);
   EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "is dynamic output")>= 0);
+}
+
+/**
+ * 该测试用例中的pattern，add_layer_norm共4个输出，其中后3个作为pattern的输出
+ *  pattern:
+ *     data0  data1           data3   data4
+ *                              \     /
+ *                     data2    add0
+ *                        \      /
+ *                          add
+ *                           |
+ *        data0  data1     cast1
+ *            \     \      /
+ *             addlayernorm
+ *              /   |  |  |
+ *           cast2  |  |  |
+ *              \   |  | /
+ *               netoutput
+ */
+TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_Match) {
+  // build pattern graph
+  auto pattern_graph = es::Graph("pattern");
+  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto data0 = EsCreateGraphInput(esb_graph, 0);
+  auto data1 = EsCreateGraphInput(esb_graph, 1);
+  auto data2 = EsCreateGraphInput(esb_graph, 2);
+  auto data3 = EsCreateGraphInput(esb_graph, 3);
+  auto data4 = EsCreateGraphInput(esb_graph, 4);
+  auto add = EsAdd(data2, EsAdd(data3, data4));
+  auto cast1 = EsCast(add, DT_FLOAT);
+  auto add_layer_norm = EsAddLayerNorm(data0, data1, cast1, EsCreateScalarInt32(esb_graph, 1), EsCreateScalarInt32(esb_graph, 1), 0, 0);
+  auto cast2 = EsCast(add_layer_norm.x, DT_FLOAT);
+  esb_graph->SetGraphOutput(cast2, 0);
+  esb_graph->SetGraphOutput(add_layer_norm.mean, 1);
+  esb_graph->SetGraphOutput(add_layer_norm.rstd, 2);
+  esb_graph->SetGraphOutput(add_layer_norm.x, 3);
+  auto graph = pattern_graph.Build();
+
+  // build target graph
+  ComputeGraphPtr target_graph = MakeShared<ComputeGraph>("target_graph");
+  GraphUtils::CopyComputeGraph(GraphUtilsEx::GetComputeGraph(*graph), target_graph);
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+  PatternMatcher matcher(std::move(pattern), GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_graph));
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 1);
+}
+/**
+   target graph:        pattern:
+
+    data                  data
+     |                     |
+    abs1                  abs1
+     /  \                  |
+    exp   relu            relu
+      \   /                |
+      add                 netoutput
+       |
+    netoutput
+*
+*
+*/
+TEST_F(UtestPatternMatcher, InvalidBoundary_NotSelfContained_Miss) {
+  ComputeGraphPtr target_compute_graph = gert::ShareGraph::BuildStaticAbsReluExpAddNodeGraph();
+  auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+
+  // build pattern graph
+  auto pattern_graph_builder = es::Graph("pattern");
+  auto pattern_esb_graph = pattern_graph_builder.GetEsbGraph();
+  auto data_pattern = EsCreateGraphInput(pattern_esb_graph, 0);
+  auto abs1 = EsAbs(data_pattern);
+  auto relu = EsRelu(abs1);
+  pattern_esb_graph->SetGraphOutput(relu, 0);
+  auto pattern_graph = pattern_graph_builder.Build();
+
+  auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph));
+  PatternMatcher matcher(std::move(pattern), target_graph);
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  // dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 0);
+}
+
+/**
+   target graph:        pattern:
+
+      data                  data
+        |                     |
+       abs1                 abs1
+      /  \                   |
+    exp   relu             relu
+      \   /                  |
+       add                 netoutput
+       |
+    netoutput
+*
+*
+*/
+TEST_F(UtestPatternMatcher, InvalidBoundary_ForceSelfContained_Match) {
+  ComputeGraphPtr target_compute_graph = gert::ShareGraph::BuildStaticAbsReluExpAddNodeGraph();
+  auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+
+  // build pattern graph
+  auto pattern_graph_builder = es::Graph("pattern");
+  auto pattern_esb_graph = pattern_graph_builder.GetEsbGraph();
+  auto data_pattern = EsCreateGraphInput(pattern_esb_graph, 0);
+  auto abs1 = EsAbs(data_pattern);
+  auto relu = EsRelu(abs1);
+  pattern_esb_graph->SetGraphOutput(relu, 0);
+  pattern_esb_graph->SetGraphOutput(abs1, 1);
+  auto pattern_graph = pattern_graph_builder.Build();
+
+  auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph));
+  PatternMatcher matcher(std::move(pattern), target_graph);
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  // dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 1);
 }
 } // namespace fusion
 } // namespace ge

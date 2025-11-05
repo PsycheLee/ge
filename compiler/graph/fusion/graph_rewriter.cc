@@ -243,7 +243,8 @@ Status ReplaceSubgraph(const ComputeGraphPtr &target_graph, const InnerSubgraphB
 
 Status SubgraphRewriter::Replace(const SubgraphBoundary &subgraph, const Graph &replacement) {
   InnerSubgraphBoundary inner_boundary;
-  GE_ASSERT_SUCCESS(inner_boundary.Init(subgraph));
+  std::string boundary_invalid_reason;
+  GE_ASSERT_SUCCESS(inner_boundary.Init(subgraph, boundary_invalid_reason), boundary_invalid_reason.c_str());
 
   const auto replacement_compute_graph = GraphUtilsEx::GetComputeGraph(replacement);
   GE_ASSERT_NOTNULL(replacement_compute_graph);
