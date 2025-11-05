@@ -45,44 +45,37 @@ inline __aicore__ constexpr AscendC::RoundMode GetCastRoundMode() {
 
 template<typename InT, typename OutT>
 __aicore__ inline void GenLoadInstr(MicroAPI::RegTensor<InT> &srcVreg, __local_mem__ InT *srcAddr){
-    constexpr uint8_t elePerBlk = GetDataBlockSizeInBytes() / sizeof(InT);
-    MicroAPI::DataCopy(srcVreg, srcAddr);
     if constexpr (SupportType<InT, int4x2_t>() && sizeof(OutT) == 2) {
     MicroAPI::UnPack<uint16_t,uint8_t>((MicroAPI::RegTensor<uint16_t> &)srcVreg, 
                                        (MicroAPI::RegTensor<uint8_t> &)srcVreg);
     MicroAPI::UnPack<uint32_t, uint16_t>((MicroAPI::RegTensor<uint32_t> &)srcVreg,
                                         (MicroAPI::RegTensor<uint16_t> &)srcVreg);
     } else if constexpr (sizeof(InT) == 1 && sizeof(OutT) == 2) {
-        MicroAPI::UnPack<uint16_t, uint8_t>((MicroAPI::RegTensor<uint16_t> &)srcVreg,
-                                            (MicroAPI::RegTensor<uint8_t> &)srcVreg);
+        MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK_B8>(srcVreg,srcAddr);
     } else if constexpr (sizeof(InT) == 2 && sizeof(OutT) == 4) {
-        if constexpr (std::is_same_v<InT, int16_t>) {
-        MicroAPI::UnPack<int32_t, int16_t>((MicroAPI::RegTensor<int32_t> &)srcVreg, srcVreg);
-        } else {
-        MicroAPI::UnPack<uint32_t, uint16_t>((MicroAPI::RegTensor<uint32_t> &)srcVreg,
-                                             (MicroAPI::RegTensor<uint16_t> &)srcVreg);
-        } 
-    }
+        MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK_B16>(srcVreg, srcAddr);
+    } else {
+        MicroAPI::DataCopy(srcVreg, srcAddr);
+    } 
 }
+
 
 template<typename InT, typename OutT>
 __aicore__ inline void GenStoreInstr(__local_mem__ OutT *dstAddr, 
                                      MicroAPI::RegTensor<OutT> & dstVreg,
                                      MicroAPI::MaskReg &maskReg){
-    constexpr uint8_t elePerBlk = GetDataBlockSizeInBytes() / sizeof(OutT);
     if constexpr (SupportType<OutT, int4x2_t>() && sizeof(InT) == 2) {
         MicroAPI::Pack<uint16_t,uint32_t>((MicroAPI::RegTensor<uint16_t> &)dstVreg,
                                           (MicroAPI::RegTensor<uint32_t> &)dstVreg);
         MicroAPI::Pack<uint8_t,uint16_t>((MicroAPI::RegTensor<uint8_t> &)dstVreg,
                                          (MicroAPI::RegTensor<uint16_t> &)dstVreg);
     } else if constexpr (sizeof(OutT) == 1 && sizeof(InT) == 2) {
-        MicroAPI::Pack<uint8_t, uint16_t>((MicroAPI::RegTensor<uint8_t> &)dstVreg,
-                                          (MicroAPI::RegTensor<uint16_t> &)dstVreg);
+        MicroAPI::DataCopy<OutT, MicroAPI::StoreDist::DIST_PACK_B16>(dstAddr, dstVreg, maskReg);
     } else if constexpr (sizeof(OutT) == 2 && sizeof(InT) == 4) {
-        MicroAPI::Pack<uint16_t, uint32_t>((MicroAPI::RegTensor<uint16_t> &)dstVreg,
-                                           (MicroAPI::RegTensor<uint32_t> &)dstVreg);
+        MicroAPI::DataCopy<OutT, MicroAPI::StoreDist::DIST_PACK_B32>(dstAddr, dstVreg, maskReg);
+    } else {
+        MicroAPI::DataCopy(dstAddr, dstVreg, maskReg);
     }
-    MicroAPI::DataCopy(dstAddr, dstVreg,maskReg);
 }
 
 template <typename InT, typename OutT, AscendC::RoundMode roundMode>
@@ -96,32 +89,19 @@ inline __aicore__ void CastExtendCommon(__local_mem__ OutT* dstUb, __local_mem__
     uint32_t sreg = static_cast<uint32_t>(count);
     MicroAPI::RegTensor<InT> srcVreg;
     MicroAPI::RegTensor<OutT> dstVreg;
-    MicroAPI::MaskReg ldMaskReg, stMaskReg, exMaskReg, dumpMaskReg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
 
     for (uint32_t i = 0; i < repeat_times; i++){
         if constexpr (sizeof(InT) < sizeof(OutT)) {
             stMaskReg = MicroAPI::UpdateMask<OutT>(sreg);
-            exMaskReg = stMaskReg;
-            MicroAPI::MaskPack(ldMaskReg, stMaskReg);
-            if constexpr ((SupportType<OutT ,int4x2_t>() && sizeof(InT) == 2)) {
-                MicroAPI::MaskPack(ldMaskReg, ldMaskReg);
-                MicroAPI::MaskUnPack(stMaskReg, ldMaskReg);
-                MicroAPI::MaskUnPack(exMaskReg, stMaskReg);
-                MicroAPI::MaskInterleave<uint32_t>(stMaskReg, dumpMaskReg, stMaskReg,stMaskReg);
-            }
-        } else if constexpr (sizeof(InT) > sizeof(OutT)) {
-            ldMaskReg = MicroAPI::UpdateMask<InT>(sreg);
-            exMaskReg = ldMaskReg;
-            MicroAPI::MaskPack(stMaskReg,ldMaskReg);
-            if constexpr ((SupportType<OutT, int4x2_t>() && sizeof(InT) == 2)) {
-                MicroAPI::MaskPack(stMaskReg, stMaskReg);
-            }
         } else {
-            ldMaskReg = MicroAPI::UpdateMask<InT>(sreg);
-            exMaskReg = ldMaskReg;
-            stMaskReg = ldMaskReg;
+            stMaskReg = MicroAPI::UpdateMask<InT>(sreg);
         }
-        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        if constexpr ((SupportType<OutT, int4x2_t>() && sizeof(InT) == 2)) {
+                MicroAPI::MaskPack(stMaskReg, stMaskReg);
+        }
+        GenLoadInstr<InT,OutT>(srcVreg, srcUb + innerLoopStride * i);
         if constexpr (std::is_same_v<InT, int32_t> && std::is_same_v<OutT, half>) {
             MicroAPI::Cast<float, InT, cast_trait>((MicroAPI::RegTensor<float> &)dstVreg, srcVreg,
                                                     exMaskReg);
@@ -148,6 +128,7 @@ inline __aicore__ void CastExtendB4(__local_mem__ OutT* dstUb, __local_mem__ InT
     uint32_t sreg = static_cast<uint32_t>(count);
     MicroAPI::RegTensor<InT> srcVreg;
     MicroAPI::RegTensor<OutT> dstVreg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
 
     for (uint32_t i = 0; i < repeat_times; i++){
         if constexpr (sizeof(InT) < sizeof(OutT)) {
@@ -199,29 +180,19 @@ inline __aicore__ void CastExtendB8(__local_mem__ OutT* dstUb, __local_mem__ InT
     MicroAPI::RegTensor<OutT> dstVreg;
     MicroAPI::RegTensor<half> tmpVreg;
     MicroAPI::MaskReg ldMaskReg, stMaskReg, exMaskReg, dumpMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
 
-    if constexpr (sizeof(OutT) == sizeof(float) || sizeof(OutT) == sizeof(int8_t)) {
+    if constexpr (sizeof(OutT) == sizeof(float)) {
         sreg = sreg * 2;
     }
 
     for (uint32_t i = 0; i < repeat_times; i++){
         stMaskReg = MicroAPI::UpdateMask<half>(sreg);
-        MicroAPI::MaskPack(ldMaskReg, stMaskReg);
         GenLoadInstr<InT, half>(srcVreg, srcUb + innerLoopStride * i);
-        MicroAPI::Cast<half, InT, cast_trait_in>(tmpVreg, srcVreg, stMaskReg);
+        MicroAPI::Cast<half, InT, cast_trait_in>(tmpVreg, srcVreg, exMaskReg);
         if constexpr (sizeof(half) < sizeof(OutT)) {
             MicroAPI::UnPack<uint32_t, uint16_t>((MicroAPI::RegTensor<uint32_t> &)tmpVreg, 
                                                  (MicroAPI::RegTensor<uint16_t> &)tmpVreg);
-            MicroAPI::MaskUnPack(stMaskReg,stMaskReg);
-            exMaskReg = stMaskReg;
-        } else if constexpr (sizeof(half) > sizeof(OutT)) {
-            exMaskReg = stMaskReg;
-            MicroAPI::MaskPack(stMaskReg, stMaskReg);
-            if constexpr ((SupportType<OutT, int4x2_t>() && sizeof(InT) == 2)){
-                MicroAPI::MaskPack(stMaskReg, stMaskReg);
-            }
-        } else {
-            exMaskReg = stMaskReg;
         }
         MicroAPI::Cast<OutT, half,cast_trait_out>(dstVreg,tmpVreg, exMaskReg);
         if constexpr (SupportType<OutT, int4x2_t>()) {
