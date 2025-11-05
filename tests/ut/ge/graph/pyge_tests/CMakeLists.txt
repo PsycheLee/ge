@@ -17,7 +17,7 @@ add_custom_command(
         OUTPUT ${PYGE_TEST_INSTALL_DIR}/.installed
         COMMAND ${CMAKE_COMMAND} -E remove -rf ${PYGE_TEST_INSTALL_DIR}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${PYGE_TEST_INSTALL_DIR}
-        COMMAND ${HI_PYTHON} -m pip install --target ${PYGE_TEST_INSTALL_DIR} ${CMAKE_BINARY_DIR}/python/ge/ge_py-0.0.1-py3-none-any.whl --force-reinstall
+        COMMAND ${HI_PYTHON} -m pip install --target ${PYGE_TEST_INSTALL_DIR} ${CMAKE_BINARY_DIR}/api/python/ge/ge_py-0.0.1-py3-none-any.whl --force-reinstall
         COMMAND ${HI_PYTHON} -m pip install --target ${PYGE_TEST_INSTALL_DIR} ${CMAKE_BINARY_DIR}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/output/whl/es_ut_test-1.0.0-py3-none-any.whl --force-reinstall
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:eager_style_graph_builder_base> ${PYGE_TEST_INSTALL_DIR}/ge/_capi/
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/output/lib64/libes_ut_test.so ${PYGE_TEST_INSTALL_DIR}/ge/_capi/

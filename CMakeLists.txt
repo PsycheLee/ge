@@ -250,7 +250,6 @@ add_subdirectory(api)
 add_subdirectory(runtime)
 add_subdirectory(compiler)
 add_subdirectory(runner)
-add_subdirectory(python)
 add_subdirectory(parser)
 add_subdirectory(dflow)
 
