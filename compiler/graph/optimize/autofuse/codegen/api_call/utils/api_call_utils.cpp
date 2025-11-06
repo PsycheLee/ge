@@ -62,12 +62,12 @@ const Tensor &GetBaseTensor(const std::vector<Tensor> &inputs, const std::vector
 static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
                               const std::vector<ascir::SizeExpr> &merge_gm_strides,
                               const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param,
-                              bool copy_in) {
+                              bool copy_in, bool continuous_flag = false) {
   param.repeats.assign(merge_repeats.begin(), merge_repeats.end());
   param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end());
   param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end());
   if (param.repeats.size() == 0 ||
-      (copy_in &&
+      ((copy_in || continuous_flag) &&
        ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
        ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue) ||
       (!copy_in &&
@@ -104,7 +104,8 @@ void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &oute
   ss << "}" << std::endl;
 }
 
-bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in) {
+bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in,
+                        bool continuous_flag) {
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
   }
@@ -160,7 +161,8 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
   std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
   std::reverse(merge_info.merge_gm_strides.begin(), merge_info.merge_gm_strides.end());
   std::reverse(merge_info.merge_ub_strides.begin(), merge_info.merge_ub_strides.end());
-  SetDataCopyParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param, copy_in);
+  SetDataCopyParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param, copy_in,
+                    continuous_flag);
   return true;
 }
 
