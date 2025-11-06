@@ -29,6 +29,7 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/op/transop_util.h"
 #include "graph/ge_context.h"
+#include "base/err_mgr.h"
 #include "graph/ge_global_options.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/manager/util/rt_context_util.h"
@@ -1183,7 +1184,7 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
                     "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
   graph_node->SetGeRootModel(ge_root_model);
   GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "ModelBuild");
-
+  ReportTracingRecordDuration(ge::TracingModule::kModelCompile);
   GEEVENT("[GEPERFTRACE] GE PreRun End");
   return SUCCESS;
 }

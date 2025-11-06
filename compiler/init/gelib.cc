@@ -164,6 +164,7 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   // init ccm while ge init, ge serial init and finalize several times in a process in some cases
   OpBinaryCache::GetInstance().GetNodeCcm()->Initialize();
   GE_INIT_TRACE_TIMESTAMP_END(Init, "GELib::Initialize");
+  ReportTracingRecordDuration(ge::TracingModule::kCANNInitialize);
   return SUCCESS;
 }
 

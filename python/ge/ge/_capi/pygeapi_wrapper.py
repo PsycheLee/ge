@@ -14,12 +14,11 @@ import ctypes
 import os
 import sys
 
+from ._lib_loader import load_lib_from_path
+
 LIB_NAME = "libgraph_wrapper.so"
-# 尝试在当前文件同目录加载 ge_api_wrapper 动态库
 _dir = os.path.dirname(os.path.abspath(__file__))
-_so_path = os.path.join(_dir, LIB_NAME)
-_geapi_lib = ctypes.CDLL(_so_path)
-geapi_lib = _geapi_lib
+geapi_lib = load_lib_from_path(LIB_NAME, _dir)
 
 c_char_p = ctypes.c_char_p
 c_int = ctypes.c_int
@@ -32,4 +31,19 @@ geapi_lib.GeApiWrapper_GEFinalize.argtypes = []
 geapi_lib.GeApiWrapper_GEFinalize.restype = c_int
 
 
+def get_geapi_lib():
+    """Get the GE API wrapper library handle.
+    
+    Returns:
+        ctypes.CDLL: The loaded libgraph_wrapper.so library handle.
+    """
+    return geapi_lib
 
+
+def is_geapi_lib_loaded():
+    """Check if GE API library is loaded.
+    
+    Returns:
+        bool: True if library is loaded successfully.
+    """
+    return geapi_lib is not None

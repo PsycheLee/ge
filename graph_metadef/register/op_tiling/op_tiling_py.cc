@@ -24,12 +24,13 @@
 #include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/storage_shape.h"
+#include "common/util/error_manager/error_manager.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "common/checker.h"
 #include "graph/utils/math_util.h"
 #include "external/hcom/hcom_topo_info.h"
-#include "inc/external/ge_common/ge_api_types.h"
+#include "ge_common/ge_api_types.h"
 #include "common/ge_common/util.h"
 namespace ge {
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {

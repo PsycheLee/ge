@@ -54,6 +54,7 @@ target_include_directories(ge_runner_v2 SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCEND_INSTALL_PATH}/pkg_inc/adump
     ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
+    ${METADEF_DIR}/pkg_inc
     )
 
 target_link_options(ge_runner_v2 PRIVATE
@@ -142,6 +143,7 @@ target_include_directories(ge_runner SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCEND_INSTALL_PATH}/pkg_inc/adump
     ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
+    ${METADEF_DIR}/pkg_inc
     )
 
 target_link_options(ge_runner PRIVATE

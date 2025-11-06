@@ -55,7 +55,6 @@ target_link_options(cpu_compiler PRIVATE
 
 target_link_libraries(cpu_compiler PRIVATE
     intf_pub
-    cce_headers
     msprof_headers
     static_mmpa
     ge_proto_common

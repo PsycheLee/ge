@@ -14,13 +14,11 @@ import ctypes
 import os
 import sys
 
-LIB_NAME = "libgraph_wrapper.so"
-# 尝试在当前文件同目录加载 session_wrapper 动态库
-_dir = os.path.dirname(os.path.abspath(__file__))
-_so_path = os.path.join(_dir, LIB_NAME)
+from ._lib_loader import load_lib_from_path
 
-_session_lib = ctypes.CDLL(_so_path)
-session_lib = _session_lib
+LIB_NAME = "libgraph_wrapper.so"
+_dir = os.path.dirname(os.path.abspath(__file__))
+session_lib = load_lib_from_path(LIB_NAME, _dir)
 
 # 常用C类型别名
 c_void_p = ctypes.c_void_p
@@ -45,3 +43,19 @@ session_lib.GeApiWrapper_Session_DestroySession.argtypes =  [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None
 
 
+def get_session_lib():
+    """Get the session wrapper library handle.
+    
+    Returns:
+        ctypes.CDLL: The loaded libgraph_wrapper.so library handle.
+    """
+    return session_lib
+
+
+def is_session_lib_loaded():
+    """Check if session library is loaded.
+    
+    Returns:
+        bool: True if library is loaded successfully.
+    """
+    return session_lib is not None

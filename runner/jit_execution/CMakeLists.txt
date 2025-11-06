@@ -18,6 +18,7 @@ target_include_directories(jit_exe PRIVATE
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
+        ${METADEF_DIR}/pkg_inc
 )
 
 target_compile_definitions(jit_exe PRIVATE

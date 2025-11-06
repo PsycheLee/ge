@@ -15,6 +15,7 @@
 #include "hybrid/node_executor/node_executor.h"
 #include "common/profiling_definitions.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 namespace hybrid {

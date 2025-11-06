@@ -15,6 +15,7 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "common/thread_pool.h"
 #include "framework/common/types.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 Status GraphLoader::UnloadModel(const uint32_t model_id) {

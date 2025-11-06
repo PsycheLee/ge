@@ -1,3 +1,6 @@
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "graph/compute_graph.h"
 #include "check_input/stub_node.h"
 ComputeNodeFaker &ComputeNodeFaker::IoNum(size_t input_num, size_t output_num, ge::DataType data_type) {
@@ -49,7 +52,7 @@ ComputeNodeFaker &ComputeNodeFaker::OutputNames(vector<std::string> names) {
 }
 
 void SetSpaceRegistry(int64_t head_num_val) {
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctionsV2 funcs;
   funcs.max_tiling_data_size = 100;
@@ -62,7 +65,7 @@ void SetSpaceRegistry(int64_t head_num_val) {
   funcs.private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
   registry_holder->AddTypesToImpl("Bar", funcs);
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 
 bool GetContextHolder(gert::KernelContextHolder &context_holder, int64_t head_num_val,

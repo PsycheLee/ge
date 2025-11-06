@@ -22,6 +22,8 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "external/graph/types.h"
 #include "external/ge/ge_api_types.h"
+#include "base/err_msg.h"
+#include "base/err_mgr.h"
 #include "graph/build/graph_builder.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager_utils.h"

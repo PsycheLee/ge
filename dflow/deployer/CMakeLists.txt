@@ -192,6 +192,7 @@ target_include_directories(model_deployer PRIVATE
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
         ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
+        ${METADEF_DIR}/pkg_inc
         .
         )
 
@@ -270,6 +271,7 @@ add_executable(deployer_daemon
 target_include_directories(deployer_daemon PRIVATE
         ${AIR_CODE_DIR}
         ${DEPLOYER_DAEMON_INC_LIST}
+        ${METADEF_DIR}/pkg_inc
         )
 
 target_compile_options(deployer_daemon PRIVATE
@@ -367,6 +369,7 @@ add_dependencies(npu_executor_main graphengine_protos deployer_proto)
 target_include_directories(npu_executor_main PRIVATE
         ${AIR_CODE_DIR}
         ${NPU_EXECUTOR_INC_LIST}
+        ${METADEF_DIR}/pkg_inc
         )
 
 target_compile_options(npu_executor_main PRIVATE
@@ -389,7 +392,6 @@ target_link_options(npu_executor_main PRIVATE
 target_link_libraries(npu_executor_main PRIVATE
         intf_pub
         datagw_headers
-        cce_headers
         hccl_headers
         -Wl,--no-as-needed
         ascend_protobuf
@@ -461,6 +463,7 @@ add_dependencies(host_cpu_executor_main graphengine_protos deployer_proto)
 target_include_directories(host_cpu_executor_main PRIVATE
         ${AIR_CODE_DIR}
         ${HOST_CPU_EXECUTOR_INC_LIST}
+        ${METADEF_DIR}/pkg_inc
         )
 
 target_compile_options(host_cpu_executor_main PRIVATE
@@ -484,7 +487,6 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         intf_pub
         datagw_headers
         hccl_headers
-        cce_headers
         -Wl,--no-as-needed
         ascend_protobuf
         slog

@@ -13,7 +13,7 @@
 #include "debug/ge_log.h"
 #include "guard_cache.h"
 #include "execution_point.h"
-#include "inc/common/ge_common/util.h"
+#include "common/ge_common/util.h"
 #include "base/err_msg.h"
 
 

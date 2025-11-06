@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "hybrid/executor/hybrid_model_async_executor.h"
+#include "base/err_mgr.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"

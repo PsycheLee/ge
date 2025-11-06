@@ -28,6 +28,8 @@
 #include "utils/mock_ops_kernel_builder.h"
 #include "framework/common/taskdown_common.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
+
 extern std::string g_runtime_stub_mock;
 
 using namespace std;

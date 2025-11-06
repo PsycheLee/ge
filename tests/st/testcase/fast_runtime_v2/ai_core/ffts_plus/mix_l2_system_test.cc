@@ -7,7 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "runtime/model_v2_executor.h"
 #include "framework/common/ge_types.h"
 #include "engine/aicore/fe_rt2_common.h"

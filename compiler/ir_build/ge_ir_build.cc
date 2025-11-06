@@ -53,6 +53,7 @@
 #include "graph/utils/type_utils.h"
 #include "register/custom_pass_helper.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 namespace {

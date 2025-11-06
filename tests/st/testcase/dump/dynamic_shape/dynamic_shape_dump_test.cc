@@ -196,12 +196,12 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_SingleOP_Twostages) {
   op_impl_func.op_execute_prepare_func = OpExecutePrepareDoNothing;
   op_impl_func.op_execute_launch_func = OpExecuteLaunchDoNothing;
   op_impl_func.op_execute_func = nullptr;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   registry_holder->AddTypesToImpl("Add", op_impl_func);
   space_registry->AddRegistry(registry_holder);
-  auto default_space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  auto default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   auto config = OverflowDumpConfigBuilder();
   config.Commit();
   SessionWrapper wrapper(BuildGraph_OneAdd(true) | MarkLoweringAsAclnn | MarkSingleOp);
@@ -209,7 +209,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_SingleOP_Twostages) {
   // check dump task
   wrapper.Run();
   EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(default_space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(default_space_registry);
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {

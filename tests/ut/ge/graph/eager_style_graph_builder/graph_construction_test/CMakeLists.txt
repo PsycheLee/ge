@@ -45,6 +45,10 @@ add_executable(ut_graph_construction
         graph_construction_unittest.cc
         )
 
+# build_es_ut_test 已自动依赖 gen_esb_impl（在 generate_es_package.cmake 中）
+# 链接 es_ut_test 会自动触发 build_es_ut_test（通过 INTERFACE 库的 add_dependencies）
+# 此处无需显式添加依赖
+
 target_compile_options(ut_graph_construction PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_link_libraries(ut_graph_construction
         PRIVATE

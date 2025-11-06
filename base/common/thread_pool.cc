@@ -20,6 +20,7 @@
 #include "graph/ge_context.h"
 #include "mmpa/mmpa_api.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 namespace {

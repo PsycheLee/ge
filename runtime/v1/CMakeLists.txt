@@ -227,6 +227,7 @@ target_include_directories(ge_executor PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_libraries(ge_executor PRIVATE
@@ -285,6 +286,7 @@ target_include_directories(ge_executor_shared PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_options(ge_executor_shared PRIVATE
@@ -311,6 +313,7 @@ target_link_libraries(ge_executor_shared
         unified_dlog
         platform
         graph_base
+        register
         error_manager
         ascend_protobuf
         c_sec
@@ -357,6 +360,7 @@ target_include_directories(davinci_executor PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCEND_INSTALL_PATH}/pkg_inc/adump
     ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
+    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_options(davinci_executor PRIVATE
@@ -445,7 +449,7 @@ target_include_directories(hybrid_executor PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
-    ${METADEF_DIR}
+    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_options(hybrid_executor PRIVATE
@@ -539,6 +543,7 @@ target_include_directories(hybrid_executor_stub PRIVATE
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_libraries(hybrid_executor_stub PRIVATE

@@ -17,8 +17,8 @@
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/ge_types.h"
 #include "framework/common/types.h"
-#include "inc/common/util/mem_utils.h"
-#include "inc/common/checker.h"
+#include "common/util/mem_utils.h"
+#include "common/checker.h"
 #include "base/err_msg.h"
 
 // Get the value of key from attr

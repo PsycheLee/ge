@@ -180,6 +180,7 @@ target_compile_definitions(register_static PRIVATE
 target_include_directories(register_static PUBLIC
     ${METADEF_DIR}/graph
     ${METADEF_DIR}/inc
+    ${METADEF_DIR}/pkg_inc
     ${METADEF_DIR}/inc/base
     ${METADEF_DIR}/inc/external
     ${METADEF_DIR}/inc/external/base

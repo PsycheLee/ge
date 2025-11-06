@@ -10,8 +10,10 @@
 #ifndef AUTOFUSE_TRACING_RECORDER_H
 #define AUTOFUSE_TRACING_RECORDER_H
 
+#include <mutex>
 #include "common/tracing_type.h"
 #include "atracing_reporter.h"
+
 namespace ge {
 constexpr int64_t kInvalidHandle = -1;
 class TracingRecorder {

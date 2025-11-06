@@ -14,6 +14,23 @@
 #include "debug/ge_log.h"
 #include "common/util/mem_utils.h"
 
+extern "C" {
+void ReleaseOpsRegInfo();
+}
+
+void ReleaseOpsRegInfo() {
+  ge::OperatorFactoryImpl::operator_infer_axis_type_info_funcs_ = nullptr;
+  ge::OperatorFactoryImpl::operator_infer_axis_slice_funcs_ = nullptr;
+  ge::OperatorFactoryImpl::operator_infer_value_range_paras_ = nullptr;
+  ge::OperatorFactoryImpl::operator_infer_data_slice_funcs_ = nullptr;
+  ge::OperatorFactoryImpl::operator_verify_funcs_ = nullptr;
+  ge::OperatorFactoryImpl::operator_inferformat_funcs_ = nullptr;
+  ge::OperatorFactoryImpl::operator_infershape_funcs_ = nullptr;
+  ge::OperatorFactoryImpl::operator_creators_v2_ = nullptr;
+  ge::OperatorFactoryImpl::operator_creators_ = nullptr;
+  GELOGI("Release ops proto reg info success.");
+}
+
 namespace ge {
 namespace {
   std::atomic<bool> is_register_overridable(false);
@@ -32,6 +49,7 @@ InferDataTypeFunc OperatorFactoryImpl::operator_infer_datatype_func_ = nullptr;
 InferShapeRangeFunc OperatorFactoryImpl::operator_infer_shape_range_func_ = nullptr;
 InferFormatV2Func OperatorFactoryImpl::operator_infer_format_v2_func_ = nullptr;
 IsInferFormatV2RegisteredFunc OperatorFactoryImpl::is_infer_format_v2_registered_func_ = nullptr;
+
 Operator OperatorFactoryImpl::CreateOperator(const std::string &operator_name, const std::string &operator_type) {
   if (operator_creators_v2_ != nullptr) {
     const std::map<std::string, ge::OpCreatorV2>::const_iterator
@@ -405,15 +423,6 @@ IsInferFormatV2RegisteredFunc OperatorFactoryImpl::GetIsInferFormatV2RegisteredF
 }
 
 void OperatorFactoryImpl::ReleaseRegInfo() {
-  ge::OperatorFactoryImpl::operator_infer_axis_type_info_funcs_ = nullptr;
-  ge::OperatorFactoryImpl::operator_infer_axis_slice_funcs_ = nullptr;
-  ge::OperatorFactoryImpl::operator_infer_value_range_paras_ = nullptr;
-  ge::OperatorFactoryImpl::operator_infer_data_slice_funcs_ = nullptr;
-  ge::OperatorFactoryImpl::operator_verify_funcs_ = nullptr;
-  ge::OperatorFactoryImpl::operator_inferformat_funcs_ = nullptr;
-  ge::OperatorFactoryImpl::operator_infershape_funcs_ = nullptr;
-  ge::OperatorFactoryImpl::operator_creators_v2_ = nullptr;
-  ge::OperatorFactoryImpl::operator_creators_ = nullptr;
-  GELOGI("Release ops proto reg info success.");
+  ReleaseOpsRegInfo();
 }
 }  // namespace ge

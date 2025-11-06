@@ -17,6 +17,7 @@ if (NOT ENABLE_TEST)
             ${HI_PYTHON_INC}
             ${pybind11_INCLUDE_DIR}
             ${METADEF_DIR}/inc/external
+            ${METADEF_DIR}/pkg_inc
             ${AIR_CODE_DIR}/inc/external
             ${AIR_CODE_DIR}/runtime/llm_datadist/v1
     )

@@ -15,6 +15,7 @@
 #include "parser/common/convert/pb2json.h"
 #include "parser/common/acl_graph_parser_util.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 #include "external/graph/operator_factory.h"
 #include "external/parser/tensorflow_parser.h"
 #include "external/register/scope/scope_fusion_pass_register.h"

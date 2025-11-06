@@ -295,6 +295,7 @@ TEST_F(EsGraphBuilderLLT, SetOutputAndBuild) {
   STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "NetOutput") {
+      EXPECT_EQ(node->GetName(), "NetOutput_test_graph");
       EXPECT_EQ(gert::NodeTopoChecker(node).StrictConnectFrom({{"Data"}, {"Const"}}), "success");
     }
   }

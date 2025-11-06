@@ -10,6 +10,7 @@
 #include "gtest/gtest.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
+#include "base/err_mgr.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "framework/executor/ge_executor.h"

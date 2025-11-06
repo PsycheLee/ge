@@ -16,7 +16,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/passes/feature/set_ffts_plus_attr_pass.h"
-
+#include "base/err_mgr.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
@@ -2590,6 +2590,69 @@ TEST_F(GraphCompilerTest, VariableInDynamicSubGraph_Build_Success) {
   ge_env.InstallDefault();
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
   ge::SlogStub::GetInstance()->SetLevel(old_level);
+}
+
+Status ConstructSession(std::shared_ptr<Session> &session) {
+  std::vector<InputTensorInfo> inputs;
+  map<AscendString, AscendString> options{
+        {OPTION_GRAPH_RUN_MODE, "1"}};
+  auto graph1 = BuildSwitchMergeGraph();
+  uint32_t session_id = 1;
+  session = std::make_shared<Session>(options);
+  if (session == nullptr) {
+    return FAILED;
+  }
+  session->AddGraph(session_id, graph1, options);
+  auto ret = session->BuildGraph(session_id, inputs);
+  if (ret != SUCCESS) {
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+TEST_F(GraphCompilerTest, ReleasePhysicalMemoryWhenSessionFinalize_Success_MultiSession) {
+  class MockRuntime : public ge::RuntimeStub {
+  public:
+    rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) override {
+      ++alloc_count;
+      *handle = (rtDrvMemHandle) new uint8_t[8];
+      return 0;
+    }
+    rtError_t rtFreePhysical(rtDrvMemHandle handle) override {
+      ++free_count;
+      delete[] (uint8_t *)handle;
+      return 0;
+    }
+    uint32_t alloc_count = 0U;
+    uint32_t free_count = 0U;
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  GeRunningEnvFaker ge_env;
+  FakeMultiDimsEngine(ge_env);
+
+  std::shared_ptr<Session> session1 = nullptr;
+  std::shared_ptr<Session> session2 = nullptr;
+  ASSERT_EQ(ConstructSession(session1), SUCCESS);
+  ASSERT_EQ(ConstructSession(session2), SUCCESS);
+
+  const auto occupy_num = mock_runtime->alloc_count - mock_runtime->free_count;
+  ASSERT_NE(occupy_num, 0);
+  ASSERT_NE(mock_runtime->alloc_count, 0);
+  ASSERT_EQ(mock_runtime->free_count, 0);
+  for (size_t i = 0; i < 5; i++) {
+    session2.reset();
+    ASSERT_EQ(ConstructSession(session2), SUCCESS);
+    session1.reset();
+    ASSERT_EQ(ConstructSession(session1), SUCCESS);
+  }
+  // 校验物理内存没有增长
+  EXPECT_EQ(occupy_num, mock_runtime->alloc_count - mock_runtime->free_count);
+  session1.reset();
+  session2.reset();
+
+  ge_env.Reset();
+  ge_env.InstallDefault();
 }
 
 TEST_F(GraphCompilerTest, test_dynamic_stack_handle_and_engine) {

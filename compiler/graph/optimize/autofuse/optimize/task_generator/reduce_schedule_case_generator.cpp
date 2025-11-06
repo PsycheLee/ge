@@ -17,7 +17,7 @@
 #include "ascir_utils.h"
 #include "node_utils.h"
 #include "reduce_schedule_case_generator.h"
-
+#include "common/util/error_manager/error_manager.h"
 #include "register/op_def_factory.h"
 
 #include "graph/symbolizer/symbolic.h"

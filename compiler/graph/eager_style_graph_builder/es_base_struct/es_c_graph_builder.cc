@@ -56,9 +56,13 @@ GNode CreateCompliantData(const char_t *name, const char_t *type, int64_t index,
   return node;
 }
 GNode CreateCompliantNetOutput(int32_t output_num, Graph *const graph) {
+  AscendString graph_name;
+  graph->GetName(graph_name);
+  std::string net_output_name = "NetOutput_" + std::string(graph_name.GetString());
+
   return CompliantNodeBuilder(graph)
       .OpType("NetOutput")
-      .Name("NetOutput")
+      .Name(net_output_name.c_str())
       .IrDefInputs({{"x", CompliantNodeBuilder::kEsIrInputDynamic, ""}})
       .IrDefOutputs({{"y", CompliantNodeBuilder::kEsIrOutputDynamic, ""}})
       .InstanceDynamicInputNum("x", output_num)

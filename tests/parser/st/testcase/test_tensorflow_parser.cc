@@ -23,6 +23,8 @@
 #include "omg/parser/parser_factory.h"
 #include "common/pre_checker.h"
 #include "common/util.h"
+#include "base/err_mgr.h"
+
 #include "external/parser/tensorflow_parser.h"
 #include "parser/tensorflow/tensorflow_constant_parser.h"
 #include "common/types.h"

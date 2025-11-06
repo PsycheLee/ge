@@ -19,6 +19,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "proto/dflow.pb.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 namespace dflow {

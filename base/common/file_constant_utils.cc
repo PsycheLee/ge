@@ -31,6 +31,7 @@
 #include "graph/utils/graph_utils.h"
 #include "runtime/mem.h"
 #include "mmpa/mmpa_api.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 namespace {

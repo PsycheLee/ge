@@ -7,7 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "engine/aicore/converter/aclnn_node_converter.h"
 #include "engine/node_converter_utils.h"
 #include <gtest/gtest.h>

@@ -9,6 +9,7 @@
 
 #include "hybrid/executor/rt_callback_manager.h"
 
+#include "base/err_mgr.h"
 #include "base/err_msg.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"

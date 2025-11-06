@@ -236,12 +236,12 @@ run_pyge_pytests() {
   PYGE_INSTALL_PATH=${BUILD_PATH}/tests/ut/ge/graph/pyge_tests/ge_py_install
   PYGE_SRC_PATH=${BASEPATH}/python/ge
   PYGE_LIB_PATH=${PYGE_SRC_PATH}/ge/_capi/
-  cp -f ${PYGE_INSTALL_PATH}/ge/_capi/libeager_style_graph_builder_base.so ${PYGE_LIB_PATH}
-  cp -f ${PYGE_INSTALL_PATH}/ge/_capi/libgraph_wrapper.so ${PYGE_LIB_PATH}
-  export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${PYGE_SRC_PATH}
+  ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
+  export LD_LIBRARY_PATH=${PYGE_INSTALL_PATH}/ge/_capi/:${ORIGINAL_LD_LIBRARY_PATH}
+  # 优先使用源码路径，因为使用安装路径存在覆盖率统计不到问题
+  export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${PYGE_SRC_PATH}:${PYGE_INSTALL_PATH}
   ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_pyge --source=${PYGE_SRC_PATH}/ge -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
-  rm  ${PYGE_LIB_PATH}/libeager_style_graph_builder_base.so
-  rm  ${PYGE_LIB_PATH}/libgraph_wrapper.so
+  export LD_LIBRARY_PATH=${ORIGINAL_LD_LIBRARY_PATH}
 }
 
 # GraphEngine build start

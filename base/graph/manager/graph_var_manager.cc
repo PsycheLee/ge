@@ -1331,6 +1331,8 @@ Status VarManager::InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr va
   if ((var_memory_allocator_ == nullptr) && (var_memory_allocator != nullptr)
       && (var_memory_allocator->IsSupportExpandableMemory())) {
     var_memory_allocator->SetReuse(false);
+    // 单独物理内存池，session析构时物理内存池也析构
+    var_memory_allocator->SetSharePhyAllocator(false);
     var_memory_allocator_ = std::move(var_memory_allocator);
   }
   return SUCCESS;

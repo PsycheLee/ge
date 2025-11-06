@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <numeric>
-#include "inc/common/util/mem_utils.h"
+#include "common/util/mem_utils.h"
 #include "common/checker.h"
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"

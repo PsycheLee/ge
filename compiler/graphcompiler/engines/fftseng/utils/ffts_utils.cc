@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "inc/ffts_utils.h"
+#include <mutex>
 #include <sys/time.h>
 #include <sstream>
 #include <climits>

@@ -9,8 +9,8 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_KERNEL_COMMON_KERNEL_IMPL_MEMORY_COPY_H_
 #define AIR_CXX_RUNTIME_V2_KERNEL_COMMON_KERNEL_IMPL_MEMORY_COPY_H_
-#include "inc/external/exe_graph/runtime/storage_shape.h"
-#include "inc/exe_graph/runtime/gert_tensor_data.h"
+#include "exe_graph/runtime/storage_shape.h"
+#include "exe_graph/runtime/gert_tensor_data.h"
 #include "kernel/common_kernel_impl/build_tensor.h"
 namespace gert {
 namespace kernel {

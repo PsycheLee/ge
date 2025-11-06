@@ -397,9 +397,9 @@ Status SuperKernelV2TaskInfo::ParseArgsFormat(const std::vector<ArgDesc> &args_d
           sub_node_args_format_holder.shape_infos.push_back(shape_info);
         } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
                    arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
-          const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-              .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
-          const auto op_impl = space_registry->GetOpImpl(op_desc->GetType());
+          const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+              .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+          const auto op_impl = space_registry->GetOpImpl(op_desc->GetTypePtr());
           GE_ASSERT_NOTNULL(op_impl, "Failed to get op registry func for node %s.", op_desc->GetNamePtr());
           for (size_t i = 0UL; i < op_desc->GetInputsSize(); ++i) {
             size_t ir_index = 0UL;

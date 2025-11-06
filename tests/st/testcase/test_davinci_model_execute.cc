@@ -12,6 +12,7 @@
 #include "utils/bench_env.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "external/hcom/hcom_topo_info.h"
+#include "base/err_mgr.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "ut/ge/test_tools_task_info.h"

@@ -12,46 +12,115 @@
 
 import ctypes
 import os
+from typing import Dict, Optional
+
+from ._lib_loader import load_lib_from_path
 
 # 基础库
 BASE_LIB_NAME = "libeager_style_graph_builder_base.so"
-# 生成的esb api的库（可能不存在）
-GENERATED_LIB_NAME = "libeager_style_generated.so"
+# 默认生成的es api的全量库
+DEFAULT_GENERATED_LIB_NAME = "libes_all.so"
+# 生成的数学库
+MATH_LIB_NAME = "libes_math.so"
 
-# 尝试在当前文件同目录加载基础库
+# 加载基础库
 _dir = os.path.dirname(os.path.abspath(__file__))
-_base_so_path = os.path.join(_dir, BASE_LIB_NAME)
-
-if os.path.exists(_base_so_path):
-    _esb_lib = ctypes.CDLL(_base_so_path)
-else:
-    # 回退到依赖库搜索路径
-    _esb_lib = ctypes.CDLL(BASE_LIB_NAME)
-
-esb_lib = _esb_lib
+esb_lib = load_lib_from_path(BASE_LIB_NAME, _dir)
 if esb_lib is None:
     raise RuntimeError(f"Failed to load {BASE_LIB_NAME}")
 
 # 尝试在当前py的安装路径下，加载生成的es api的C库
-_generated_so_path = os.path.join(_dir, GENERATED_LIB_NAME)
-esb_generated_lib = None
-_generated_lib_available = False
+_lib_cache: Dict[str, ctypes.CDLL] = {}
+_configured_lib_ids = set()
+_default_lib_available = False
+_default_lib = None
 
-if os.path.exists(_generated_so_path):
+
+def _configure_generated_lib(lib: ctypes.CDLL) -> None:
+    lib_id = id(lib)
+    if lib_id in _configured_lib_ids:
+        return
+
+    # 二元操作符：加减乘除（仅在符号存在时配置）
+    for op_name in ['EsAdd', 'EsSub', 'EsMul', 'EsDiv']:
+        if hasattr(lib, op_name):
+            getattr(lib, op_name).restype = EsCTensorHolderPtr
+            getattr(lib, op_name).argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr]
+
+    _configured_lib_ids.add(lib_id)
+
+
+# Try to load default library at module import time
+try:
+    _default_lib = load_lib_from_path(DEFAULT_GENERATED_LIB_NAME, _dir)
+    _configure_generated_lib(_default_lib)
+    _lib_cache[DEFAULT_GENERATED_LIB_NAME] = _default_lib
+    _default_lib_available = True
+except OSError as e:
+    _default_lib = None
+    print(f"Warning: Failed to load {DEFAULT_GENERATED_LIB_NAME}: {e}")
+
+
+def is_generated_lib_available():
+    """Check if default generated operator library is available"""
+    return _default_lib_available
+
+
+def get_loaded_lib_names():
+    """Get list of currently loaded library names.
+    
+    Returns:
+        List of library names that have been loaded and cached.
+    """
+    return list(_lib_cache.keys())
+
+
+def clear_lib_cache():
+    """Clear the library cache.
+    
+    Warning: This only clears Python references. The actual shared libraries
+    remain loaded in the process memory and cannot be unloaded.
+    """
+    _lib_cache.clear()
+
+
+def get_generated_lib(lib_name: str = None):
+    """Get specified generated operator library.
+    
+    Args:
+        lib_name: Library name. If None, returns default library.
+        
+    Returns:
+        Loaded ctypes.CDLL object.
+        
+    Raises:
+        RuntimeError: If library is not available.
+    """
+    global _default_lib, _default_lib_available
+    target = lib_name or DEFAULT_GENERATED_LIB_NAME
+
+    # Return cached default library if available
+    if target == DEFAULT_GENERATED_LIB_NAME and _default_lib_available and _default_lib is not None:
+        return _default_lib
+
+    # Return cached library if already loaded
+    if target in _lib_cache:
+        return _lib_cache[target]
+
+    # Load library from file system
     try:
-        esb_generated_lib = ctypes.CDLL(_generated_so_path)
-        _generated_lib_available = True
-    except Exception as e:
-        print(f"Warning: Failed to load {GENERATED_LIB_NAME}: {e}")
-        _generated_lib_available = False
-else:
-    # 尝试在系统LD路径下查找
-    try:
-        esb_generated_lib = ctypes.CDLL(GENERATED_LIB_NAME)
-        _generated_lib_available = True
-    except Exception as e:
-        print(f"Warning: Failed to load {GENERATED_LIB_NAME}: {e}")
-        _generated_lib_available = False
+        lib = load_lib_from_path(target, _dir)
+        _configure_generated_lib(lib)
+        _lib_cache[target] = lib
+    except OSError as exc:
+        raise RuntimeError(f"Generated library {target} is not available: {exc}") from exc
+
+    # Update default library reference if loading default lib name
+    if target == DEFAULT_GENERATED_LIB_NAME:
+        _default_lib, _default_lib_available = lib, True
+
+    return lib
+
 
 # 常用C类型别名
 c_void_p = ctypes.c_void_p
@@ -76,12 +145,16 @@ class EsCGraphBuilder(ctypes.Structure):
     """C层 struct EsCGraphBuilder"""
     pass
 
+
 class EsCGraph(ctypes.Structure):
     """C层 struct EsCGraph"""
     pass
+
+
 class EsCTensor(ctypes.Structure):
     """C层 struct EsCTensor"""
     pass
+
 
 # 指针类型定义
 EsCTensorHolderPtr = ctypes.POINTER(EsCTensorHolder)
@@ -199,43 +272,6 @@ esb_lib.EsSetBoolAttrForNode.argtypes = [EsCTensorHolderPtr, c_char_p, c_bool]
 # 控制边设置
 esb_lib.EsAddControlEdge.restype = c_uint32
 esb_lib.EsAddControlEdge.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), c_int64]
-
-
-# ============ 操作符函数（仅在生成库可用时定义）============
-def _setup_generated_operators():
-    """设置生成的操作符函数"""
-    if not _generated_lib_available or esb_generated_lib is None:
-        return
-
-    # 二元操作符：加减乘除
-    esb_generated_lib.EsAdd.restype = EsCTensorHolderPtr
-    esb_generated_lib.EsAdd.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr]
-
-    esb_generated_lib.EsSub.restype = EsCTensorHolderPtr
-    esb_generated_lib.EsSub.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr]
-
-    esb_generated_lib.EsMul.restype = EsCTensorHolderPtr
-    esb_generated_lib.EsMul.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr]
-
-    esb_generated_lib.EsDiv.restype = EsCTensorHolderPtr
-    esb_generated_lib.EsDiv.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr]
-
-
-# 尝试设置操作符函数
-_setup_generated_operators()
-
-
-# 导出函数，用于检查生成库是否可用
-def is_generated_lib_available():
-    """检查生成的操作符库是否可用"""
-    return _generated_lib_available
-
-
-def get_generated_lib():
-    """获取生成的操作符库（如果可用）"""
-    if not _generated_lib_available:
-        raise RuntimeError(f"Generated library {GENERATED_LIB_NAME} is not available")
-    return esb_generated_lib
 
 # ============ Tensor C API ============
 esb_lib.EsCreateEsCTensor.restype = c_void_p

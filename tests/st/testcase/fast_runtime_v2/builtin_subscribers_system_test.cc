@@ -8,7 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
+#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "common/bg_test.h"
 #include "common/share_graph.h"
 #include "faker/aicore_taskdef_faker.h"
