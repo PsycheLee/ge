@@ -164,14 +164,19 @@ std::unique_ptr<ge::Graph> EsCGraphBuilder::BuildGraph() {
   GE_ASSERT_TRUE(IsGraphValid());
 
   auto node = ge::CreateCompliantNetOutput(static_cast<int32_t>(output_indexes_to_tensor_.size()), graph_.get());
+  std::vector<std::pair<ge::GNode, int32_t>> output_node_and_index;
   for (const auto &output : output_indexes_to_tensor_) {
     auto tensor = output.second;
     GE_ASSERT_NOTNULL(tensor);
     auto src_node = tensor->GetProducer();
-    GE_ASSERT_GRAPH_SUCCESS(graph_->AddDataEdge(src_node, tensor->GetOutIndex(), node, output.first));
+    auto src_node_output_idx = tensor->GetOutIndex();
+    GE_ASSERT_GRAPH_SUCCESS(graph_->AddDataEdge(src_node, src_node_output_idx, node, output.first));
+    output_node_and_index.emplace_back(src_node, src_node_output_idx);
   }
+  GE_ASSERT_GRAPH_SUCCESS(graph_->SetOutputs(output_node_and_index));
   return std::move(graph_);
 }
+
 ge::AscendString EsCGraphBuilder::GenerateNodeName(const ge::char_t *node_type) {
   return ge::AscendString((std::string(node_type) + "_" + std::to_string(NextNodeIndex())).c_str());
 }

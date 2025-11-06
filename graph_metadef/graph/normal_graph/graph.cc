@@ -200,6 +200,16 @@ class GraphImpl {
     return GRAPH_SUCCESS;
   }
 
+  graphStatus SetOutputs(const std::vector<std::pair<GNode, int32_t>> &outputs) {
+    GE_ASSERT_NOTNULL(compute_graph_);
+    std::vector<std::pair<ge::NodePtr, int32_t>> output_node_and_index;
+    for (const auto &item : outputs) {
+      output_node_and_index.emplace_back(NodeAdapter::GNode2Node(item.first), item.second);
+    }
+    compute_graph_->SetGraphOutNodesInfo(output_node_and_index);
+    return GRAPH_SUCCESS;
+  }
+
   graphStatus SetTargets(const std::vector<Operator> &targets) {
     GE_CHK_BOOL_RET_STATUS(compute_graph_ != nullptr, GRAPH_FAILED, "[Check][Param] set ComputeGraph faild.");
     if (targets.empty()) {
@@ -457,6 +467,11 @@ Graph &Graph::SetOutputs(const std::vector<ge::Operator> &outputs) {
   }
   (void)impl_->SetOutputs(outputs);
   return *this;
+}
+
+graphStatus Graph::SetOutputs(const std::vector<std::pair<GNode, int32_t>> &outputs) {
+  GE_ASSERT(IsValid(), "Graph is not valid, call SetValid() first.");
+  return impl_->SetOutputs(outputs);
 }
 
 Graph &Graph::SetOutputs(const std::vector<std::pair<Operator, std::vector<size_t>>> &output_indexs) {

@@ -429,7 +429,7 @@ class EsGraphBuilder {
  private:
   template <size_t... Indices>
   std::array<EsTensorHolder, sizeof...(Indices)> CreateInputsImpl(std::index_sequence<Indices...>, size_t start_index) {
-    return {CreateInput(static_cast<int64_t>(Indices) + start_index)...};
+    return {CreateInput(static_cast<int64_t>(Indices + start_index))...};
   }
 
  private:
