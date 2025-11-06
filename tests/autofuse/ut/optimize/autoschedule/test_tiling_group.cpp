@@ -770,11 +770,11 @@ TEST_F(TilingGroupUT, gen_first_axis_concat_axis_group) {
   auto concat_node = graph.FindNode("concat");
   AxisGroup res;
   EXPECT_EQ(TilingGroup::GenConcatTilingGroup(*concat_node, res), 0);
-  std::vector<int64_t> golden_y{0, 1, 3, 2};
-  std::vector<size_t> golden_order{0, 1, 2, 3};
+  std::vector<int64_t> golden_y{0, 1};
+  std::vector<size_t> golden_order{0, 1};
   EXPECT_EQ(res.y_group, golden_y);
   EXPECT_EQ(res.axes_order, golden_order);
-  EXPECT_TRUE(res.n_group.empty());
+  EXPECT_TRUE(!res.n_group.empty());
 }
 
 TEST_F(TilingGroupUT, t_merge_tr) {

@@ -294,6 +294,22 @@ class LoadGatherOp : public LoopOp {
   [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
                                      std::vector<DataType> &expect_output_dtypes) const override;
 
+  [[nodiscard]] vector<const ge::OutDataAnchor*> Buffers() const {
+    vector<const OutDataAnchor*> buffers;
+    for (const auto &output : outputs_) {
+      buffers.push_back(output.get());
+    }
+    return buffers;
+  }
+
+  [[nodiscard]] vector<pair<const ge::OutDataAnchor *, const ge::InDataAnchor *>> Edges() const {
+    vector<pair<const ge::OutDataAnchor *, const ge::InDataAnchor *>> edges;
+    for (size_t i = 0U; i < outputs_.size(); ++i) {
+      edges.emplace_back(outputs_[i].get(), ginputs_[i].input_anchor.get());
+    }
+    return edges;
+  }
+
 private:
   [[nodiscard]] std::string Buffer() const {
     if (!dst_ || !dst_->GetOwnerNode()) {

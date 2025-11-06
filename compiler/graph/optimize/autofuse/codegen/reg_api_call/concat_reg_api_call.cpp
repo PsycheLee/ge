@@ -27,9 +27,16 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   const auto &y = outputs[0].get();
   size_t concat_dim;
   GE_ASSERT_SUCCESS(ParseConcatDim(x0, y, concat_dim), "Failed to parse concat dim");
+  std::stringstream ss;
+  if ((y.vectorized_strides.size() == 2) && (y.vectorized_strides[0] == ge::ops::Zero)) {
+    // 单维首轴concat
+    GE_ASSERT_SUCCESS(GenerateForOneAxis(inputs, y, tpipe.tiler, ss));
+    result = ss.str();
+    return ge::SUCCESS;
+  }
+
   ConcatTiling concat_tiling;
   GE_ASSERT_SUCCESS(InitializeTiling(concat_dim, inputs, y, concat_tiling));
-  std::stringstream ss;
   if (IsAllAligned(concat_tiling, concat_tiling.src_col_size_exprs)) {
     // by copy
     GE_ASSERT_SUCCESS(GenerateForAllAligned(inputs, y, concat_tiling, tpipe.tiler, ss));
@@ -141,6 +148,41 @@ void ConcatRegApiCall::GenSrcAddrs(const vector<std::reference_wrapper<const Ten
     ss << "(" << dtype_name << " *)" << x << ".GetPhyAddr(), ";
   }
   ss << "};" << std::endl;
+}
+
+Status ConcatRegApiCall::GenerateForOneAxis(const vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y,
+                                            const Tiler &tiler, std::stringstream &ss) {
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+                    static_cast<int32_t>(y.dtype));
+  ss << "constexpr concat::ConcatTilingOneAxis<" << inputs.size() << "> concat_tiling {" << std::endl;
+  ss << "  .src_col_sizes = { ";
+  std::vector<uint32_t> dst_col_offsets;
+  uint32_t dst_col_offset = 0U;
+  for (const auto &input : inputs) {
+    const auto &x = input.get();
+    auto pos = x.vectorized_axis_pos[1];
+    auto &axis_size = x.axis_size[pos];
+    GE_ASSERT_TRUE(axis_size.IsConstExpr());
+    uint32_t src_col_size;
+    GE_ASSERT_TRUE(axis_size.GetConstValue(src_col_size));
+    ss << src_col_size << ", ";
+    dst_col_offsets.push_back(dst_col_offset);
+    dst_col_offset += src_col_size;
+  }
+  ss << "}," << std::endl;
+  ss << "  .dst_col_offsets = { ";
+  for (const auto offset : dst_col_offsets) {
+    ss << offset << ", ";
+  }
+  ss << "}," << std::endl;
+  ss << "};" << std::endl;
+
+  GenSrcAddrs(inputs, dtype_name, ss);
+  ss << "concat::ConcatOneAxis<" << dtype_name << ", " << inputs.size() << ">("
+     << "(" << dtype_name << " *)" << y << ".GetPhyAddr()"
+     << ", " << "concat_src_addrs, concat_tiling);" << std::endl;
+  return ge::SUCCESS;
 }
 
 [[maybe_unused]] static ApiCallRegister<ConcatRegApiCall> register_concat_api_call("ConcatRegApiCall");

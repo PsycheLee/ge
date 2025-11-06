@@ -218,16 +218,20 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
   score_funcs.resize(optimize_graphs.size());
   for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
     const auto &graph = optimize_graphs[i];
-    ScheduleTask task{graph, {}, score_funcs[i], {}, ReduceTemplateType::kDefault, CubeTemplateType::kFixpip};
+    ScheduleTask task{graph, {}, score_funcs[i], {},
+                      ReduceTemplateType::kDefault, ascir::CubeTemplateType::kFixpip};
     GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
                       "Failed to partition graph");
     if (task.grouped_graphs.size() > 1U) {
-      task.cube_type = CubeTemplateType::kCommon;
+      task.cube_type = ascir::CubeTemplateType::kCommon;
       for (auto grouped_graph : task.grouped_graphs) {
         if (ScheduleUtils::HasComputeType(grouped_graph, ge::ComputeType::kComputeCube)) {
           GE_CHK_STATUS_RET(UpdateHintGraphAttr(grouped_graph), "UpdateHintGraphAttr failed");
         }
       }
+      ScheduleTask task1 = task;
+      task1.cube_type = ascir::CubeTemplateType::kUBFuse;
+      tasks.emplace_back(std::move(task1));
     }
     tasks.emplace_back(std::move(task));
   }

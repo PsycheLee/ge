@@ -10,13 +10,12 @@
 #include "graph_optimizer_utils.h"
 
 #include "graph/debug/ge_attr_define.h"
+#include "graph/operator_factory_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/utils/type_utils.h"
-#include "internal_ops.h"
 #include "util/log.h"
-#include "elewise_calculation_ops.h"
 #include "util/util.h"
 #include "util/constant.h"
 
@@ -125,8 +124,14 @@ ge::Status CacheGraph::CreateAndInsertCacheUpdate(const OutDataAnchorPtr &src_an
       AICPU_REPORT_INNER_ERR_MSG("Invalid input anchor index[%d] of op[%s]", dst_anchor_idx, dst_op->GetName().c_str()))
   GeTensorDesc dst_tensor_desc = dst_op->GetInputDesc(static_cast<uint32_t>(dst_anchor_idx));
   // create CacheUpdate op
-  auto cache_update_op = op::CacheUpdate();
-  OpDescPtr cache_update_op_desc = OpDescUtils::GetOpDescFromOperator(cache_update_op);
+  static std::atomic<uint32_t> index{0};
+  std::string cache_update_op_name = "CacheUpdate_Insert" + std::to_string(index++);
+  const auto cache_update_op = ge::OperatorFactoryImpl::CreateOperator(cache_update_op_name.c_str(), "CacheUpdate");
+  CHECK_RES_BOOL(
+      !(cache_update_op.IsEmpty()), FAILED,
+      AICPU_REPORT_INNER_ERR_MSG("[Verify][CheckParam] Get op from OperatorFactory failed, type: CacheUpdate"));
+  AICPUE_LOGI("Get op from OperatorFactory succeeded. opType: CacheUpdate");
+  auto cache_update_op_desc = ge::OpDescUtils::GetOpDescFromOperator(cache_update_op);
   AICPU_CHECK_NOTNULL(cache_update_op_desc)
   (void)AttrUtils::SetBool(cache_update_op_desc, ge::ATTR_NAME_REFERENCE, true);
   ge::OpDescUtilsEx::SetType(cache_update_op_desc, "CacheUpdate");
@@ -368,8 +373,14 @@ ge::Status AutoCastGraph::InsertCastForInput(const ge::InDataAnchorPtr &dst_anch
   AICPU_CHECK_RES_WITH_LOG(dst_op->UpdateInputDesc(dst_anchor_idx, dst_tensor_desc),
                            "Dst op[%s] update input[%d] desc failed.", dst_op->GetName().c_str(), dst_anchor_idx)
   // create Cast op
-  auto cast_op = op::Cast();
-  OpDescPtr cast_op_desc = OpDescUtils::GetOpDescFromOperator(cast_op);
+  static std::atomic<uint32_t> index{0};
+  std::string cast_op_name = "Cast_InsertForInput" + std::to_string(index++);
+  const auto cast_op = ge::OperatorFactoryImpl::CreateOperator(cast_op_name.c_str(), "Cast");
+  CHECK_RES_BOOL(
+      !(cast_op.IsEmpty()), FAILED,
+      AICPU_REPORT_INNER_ERR_MSG("[Verify][CheckParam] Get op from OperatorFactory failed, type: Cast"));
+  AICPUE_LOGI("Get op from OperatorFactory succeeded. opType: Cast");
+  auto cast_op_desc = ge::OpDescUtils::GetOpDescFromOperator(cast_op);
   AICPU_CHECK_NOTNULL(cast_op_desc)
   (void)ge::AttrUtils::SetInt(cast_op_desc, "dst_type", static_cast<int64_t>(dst_type));
   ge::OpDescUtilsEx::SetType(cast_op_desc, "Cast");
@@ -424,8 +435,14 @@ ge::Status AutoCastGraph::InsertCastForOutput(
       src_op->UpdateOutputDesc(static_cast<uint32_t>(src_anchor_idx), src_tensor_desc),
       "Src op[%s] update output[%d] desc failed.", src_op->GetName().c_str(), src_anchor_idx)
   // create Cast op
-  auto cast_op = op::Cast();
-  OpDescPtr cast_op_desc = OpDescUtils::GetOpDescFromOperator(cast_op);
+  static std::atomic<uint32_t> index{0};
+  std::string cast_op_name = "Cast_InsertForOutput" + std::to_string(index++);
+  const auto cast_op = ge::OperatorFactoryImpl::CreateOperator(cast_op_name.c_str(), "Cast");
+  CHECK_RES_BOOL(
+      !(cast_op.IsEmpty()), FAILED,
+      AICPU_REPORT_INNER_ERR_MSG("[Verify][CheckParam] Get op from OperatorFactory failed, type: Cast"));
+  AICPUE_LOGI("Get op from OperatorFactory succeeded. opType: Cast");
+  auto cast_op_desc = ge::OpDescUtils::GetOpDescFromOperator(cast_op);
   AICPU_CHECK_NOTNULL(cast_op_desc)
   (void)ge::AttrUtils::SetInt(cast_op_desc, "dst_type", static_cast<int64_t>(dst_type));
   ge::OpDescUtilsEx::SetType(cast_op_desc, "Cast");

@@ -22,6 +22,7 @@
 #include "optimize/task_generator/concat_group_partitioner.h"
 #include "optimize/task_generator/concat_score_function_generator.h"
 #include "platform/platform_factory.h"
+#include "util/mem_utils.h"
 
 namespace optimize {
 namespace {
@@ -42,8 +43,19 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   GE_CHK_STATUS_RET(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim_, is_first_dim), "ResolveConcatDim failed");
   GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim_, is_first_dim),
                     "Failed to split data for graph:[%s].", graph.GetName().c_str());
+  const auto backend_spec = BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  support_small_tail_ = backend_spec->concat_alg == kConcatAlgTranspose;
   // case1. 首轴concat，转store
   if (is_first_dim) {
+    if ((!convert_to_store_) && (!support_small_tail_) && (concat_node->outputs[0].attr.repeats.size() == 1UL)) {
+      // 单维concat, 在前面补轴，复用非首轴处理逻辑
+      // 先限制单维，后续处理多维但小包场景
+      GE_ASSERT_SUCCESS(InsertAxis(graph), "Failed to insert axis for graph:[%s].", graph.GetName().c_str());
+      concat_dim_ = 1;
+      GE_ASSERT_SUCCESS(AddTemplateForSplitConcat(graph, graphs));
+      return ge::SUCCESS;
+    }
     // gm concat
     GE_CHK_STATUS_RET(Prepare(concat_node, concat_dim_), "Prepare failed");
     GE_CHK_STATUS_RET(ConvertConcatToStores(graph, concat_node), "ConvertConcatToStores failed");
@@ -52,9 +64,6 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
     return ge::SUCCESS;
   }
 
-  const auto backend_spec = BackendSpec::GetInstance();
-  GE_ASSERT_NOTNULL(backend_spec);
-  support_small_tail_ = backend_spec->concat_alg == kConcatAlgTranspose;
   // case2. 生成ub内concat的case
   if (concat_node->inputs.Size() <= kMaxInputNum) {
     graphs.emplace_back(graph);
@@ -76,6 +85,11 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   // 多模板, 为ub concat模板提供打分函数
   GE_ASSERT_SUCCESS(GenerateScoreFunctions(graphs, concat_dim_, score_functions));
   return ge::SUCCESS;
+}
+
+ConcatFusionCaseGenerator &ConcatFusionCaseGenerator::SetConvertToStoreMode() {
+  convert_to_store_ = true;
+  return *this;
 }
 
 Status ConcatFusionCaseGenerator::AddTemplateForSplitConcat(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs) {
@@ -493,6 +507,54 @@ ge::Status ConcatFusionCaseGenerator::UpdateRepeatAndStrides(const ge::AscNodePt
     }
   }
   GELOGD("after update, repeats = %s, strides = %s", ge::ToString(repeats).c_str(), ge::ToString(strides).c_str());
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::InsertAxis(ascir::ImplGraph &optimized_graph) {
+  const auto graph_attr =
+      ge::AscGraphUtils::GetComputeGraph(optimized_graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  GELOGD("before: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
+  const auto src_axes = graph_attr->axis;  // copy
+  std::vector<ge::AxisPtr> new_axes;
+  for (const auto &src_axis : src_axes) {
+    std::shared_ptr<ge::Axis> new_axis = ge::MakeShared<ge::Axis>();
+    GE_CHECK_NOTNULL(new_axis, "create axis failed");
+    new_axis->id = src_axis->id;
+    new_axis->name = src_axis->name;
+    new_axis->type = src_axis->type;
+    new_axis->size = src_axis->size;
+    new_axes.push_back(std::move(new_axis));
+  }
+
+  auto new_axis_id = static_cast<int64_t>(new_axes.size());
+  std::shared_ptr<ge::Axis> const_axis = ge::MakeShared<ge::Axis>();
+  GE_CHECK_NOTNULL(const_axis, "create axis failed");
+  const_axis->id = static_cast<int64_t>(new_axes.size());
+  const_axis->name = "axis_1d";
+  const_axis->type = ge::Axis::kAxisTypeOriginal;
+  const_axis->size = ge::ops::One;
+  new_axes.push_back(std::move(const_axis));
+  graph_attr->axis = std::move(new_axes);
+  GELOGD("after: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
+
+  for (const auto &node : optimized_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsIOBuffer(node)) {
+      continue;
+    }
+    auto cur_axis_ids = node->attr.sched.axis;
+    node->attr.sched.axis.insert(node->attr.sched.axis.begin(), new_axis_id);
+    for (const auto output_attr : node->outputs()) {
+      output_attr->attr.axis.insert(output_attr->attr.axis.begin(), new_axis_id);
+      if (output_attr->attr.strides[0UL] == 0) {
+        output_attr->attr.strides.insert(output_attr->attr.strides.begin(), ge::ops::One);
+      } else {
+        output_attr->attr.strides.insert(output_attr->attr.strides.begin(),
+                                         ge::sym::Mul(output_attr->attr.repeats[0UL], output_attr->attr.strides[0UL]));
+      }
+      output_attr->attr.repeats.insert(output_attr->attr.repeats.begin(), ge::ops::One);
+    }
+  }
   return ge::SUCCESS;
 }
 } // namespace optimize

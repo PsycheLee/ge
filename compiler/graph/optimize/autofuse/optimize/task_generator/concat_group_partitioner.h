@@ -43,12 +43,15 @@ class ConcatGroupPartitioner {
   static std::string GroupTypeToString(uint32_t group_type);
   static bool IsAligned(uint32_t group_type);
   static bool IsSmallTail(uint32_t group_type);
+  static void MergeGroups(std::vector<ConcatGroup>::value_type &lhs_group,
+                          std::vector<ConcatGroup>::value_type &rhs_group);
 
   static constexpr uint32_t kGroupTypeDefault = 0x1;
   static constexpr uint32_t kGroupTypeAligned = 0x10;
   static constexpr uint32_t kGroupTypeSmallTail = 0x100;
   static constexpr uint32_t kGroupTypeSmallTailAndAligned = kGroupTypeAligned | kGroupTypeSmallTail;
-  static constexpr uint32_t kGroupTypeNone = 0x1000;
+  static constexpr uint32_t kGroupTypeScalar = 0x1000;
+  static constexpr uint32_t kGroupTypeNone = 0x10000;
   static constexpr int64_t kGroupEltSizeThreshold = 1024 * 4;  // 单个足够大, 不要重复搬运
   static constexpr int64_t kMaxBlockSize = 8192;
   static constexpr int64_t kMaxBlockSizeForSmallTail = 96;
@@ -66,6 +69,7 @@ class ConcatGroupPartitioner {
   int64_t stride_ = 1;
   bool can_use_small_tail_ = false;
   bool concat_by_transpose_ = false;
+  bool is_concat_scalar_ = false;
   std::map<std::string, std::set<size_t>> root_to_in_;
   std::set<size_t> multi_ref_input_indices_;
   std::set<std::string> consumed_;

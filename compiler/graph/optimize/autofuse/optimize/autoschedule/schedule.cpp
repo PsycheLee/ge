@@ -481,7 +481,7 @@ Status Scheduler::TileSplit() {
 }
 
 Status Scheduler::DoScheduler() {
-  if (cube_template_ != optimize::CubeTemplateType::kDefault) {
+  if (cube_template_ == ascir::CubeTemplateType::kFixpip) {
     ascir::utils::DumpGraph(graph_, "AfterDoTiling");
     return ge::SUCCESS;
   }
@@ -489,10 +489,13 @@ Status Scheduler::DoScheduler() {
   // Tile Split
   TileSplit();
   // Block Split
-  std::vector<ascir::AxisId> new_sched_axes;
-  GE_CHK_STATUS_RET(BlockSplit(new_sched_axes), "Failed to gen tile outer axis, graph:[%s].", graph_.GetName().c_str());
-  // Appy block split for node
-  GE_CHK_STATUS_RET(ApplyBlockSplit(new_sched_axes));
+  if (cube_template_ != ascir::CubeTemplateType::kUBFuse) {
+    std::vector<ascir::AxisId> new_sched_axes;
+    GE_CHK_STATUS_RET(BlockSplit(new_sched_axes), "Failed to gen tile outer axis, graph:[%s].",
+                      graph_.GetName().c_str());
+    // Appy block split for node
+    GE_CHK_STATUS_RET(ApplyBlockSplit(new_sched_axes));
+  }
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   GE_ASSERT_SUCCESS(AlignmentHandler::AlignVectorizedStrides(graph_));
   GE_ASSERT_SUCCESS(NodeCacheMarker(graph_).MarkIfNodeNeedsCache());

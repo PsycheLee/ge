@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 
 #include <stdio.h>
 #include <string.h>

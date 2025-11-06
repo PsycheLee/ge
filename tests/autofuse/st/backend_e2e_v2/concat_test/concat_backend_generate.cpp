@@ -118,6 +118,74 @@ class TestBackendConcatE2e : public testing::Test {
       }
     }
   }
+
+  static void CreateOneAxisConcatAscGraph(ge::AscGraph &graph, const std::vector<ge::Expression> &dim_sizes,
+                                          ge::DataType dtype = ge::DT_INT32) {
+    auto Zero = ge::Symbol(0);
+    auto One = ge::Symbol(1);
+    auto s0 = One;
+    auto s1_1 = dim_sizes[0];
+    auto s1_2 = dim_sizes[1];
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", (s1_1 + s1_1 + s1_2));
+
+    ge::ascir_op::Data x0("concat_data0", graph);
+    x0.ir_attr.SetIndex(0);
+    x0.y.dtype = dtype;
+
+    ge::ascir_op::Data x1("concat_data1", graph);
+    x1.ir_attr.SetIndex(1);
+    x1.y.dtype = dtype;
+
+    ge::ascir_op::Load load_op("load");
+    ge::ascir_op::Load load_op_1("load_1");
+    ge::ascir_op::Load load_op2("load2");
+    ge::ascir_op::Concat concat_op("concat");
+
+    load_op.x = x0.y;
+    load_op.attr.sched.axis = {z0.id, z1.id};
+    *load_op.y.axis = {z0.id, z1.id};
+    *load_op.y.repeats = {s0, s1_1};
+    *load_op.y.strides = {Zero, One};
+    load_op.y.dtype = dtype;
+
+    load_op_1.x = x0.y;
+    load_op_1.attr.sched.axis = {z0.id, z1.id};
+    *load_op_1.y.axis = {z0.id, z1.id};
+    *load_op_1.y.repeats = {s0, s1_1};
+    *load_op_1.y.strides = {Zero, One};
+    load_op_1.y.dtype = dtype;
+
+    load_op2.x = x1.y;
+    load_op2.attr.sched.axis = {z0.id, z1.id};
+    *load_op2.y.axis = {z0.id, z1.id};
+    *load_op2.y.repeats = {s0, s1_2};
+    *load_op2.y.strides = {Zero, One};
+    load_op2.y.dtype = dtype;
+
+    // concat_op.x1 = load_op.y;
+    // concat_op.x2 = load_op2.y;
+    concat_op.x = {load_op.y, load_op_1.y, load_op2.y};
+    concat_op.attr.sched.axis = {z0.id, z1.id};
+    *concat_op.y.axis = {z0.id, z1.id};
+    *concat_op.y.repeats = {s0, s1_1 + s1_1 + s1_2};
+    *concat_op.y.strides = {Zero, One};
+    concat_op.y.dtype = dtype;
+
+    ge::ascir_op::Store x_out("store");
+    x_out.x = concat_op.y;
+    x_out.y.dtype = dtype;
+    x_out.attr.sched.axis = {z0.id, z1.id};
+    *x_out.y.axis = {z0.id, z1.id};
+    *x_out.y.repeats = {s0, s1_1 + s1_1 + s1_2};
+    *x_out.y.strides = {Zero, One};
+
+    ge::ascir_op::Output y("output");
+    y.x = x_out.y;
+    y.ir_attr.SetIndex(0);
+    y.y.dtype = dtype;
+  }
 };
 
 TEST_F(TestBackendConcatE2e, ConcatNotAllAligned) {
@@ -306,6 +374,39 @@ TEST_F(TestBackendConcatE2e, ConcatAllAligned) {
                            "};\n";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
     expected = "ConcatAllAligned<int8_t, 2>(";
+    EXPECT_TRUE(kernel.find(expected) != std::string::npos);
+  }
+  catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}
+
+TEST_F(TestBackendConcatE2e, ConcatOneAxis) {
+  bool gen_success = true;
+  ge::AscGraph graph("concat_one_axis_test");
+  CreateOneAxisConcatAscGraph(graph, {ge::Symbol(1), ge::Symbol(2)}, ge::DT_FLOAT);
+  std::map<std::string, std::string> shape_info(
+      {{"s0", "stub_s0"}}
+  );
+  std::cout << "KERNEL_SRC_LIST=" << KERNEL_SRC_LIST << std::endl;
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+
+  try {
+    optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+    codegen::Codegen codegen(codegen::CodegenOptions{});
+
+    std::vector<::ascir::ScheduledResult> schedule_results;
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result), 0);
+    const auto &kernel = result.kernel;
+    std::cout << kernel << std::endl;
+
+    std::string expected = "concat::ConcatOneAxis";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
   }
   catch (...) {

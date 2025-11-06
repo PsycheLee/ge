@@ -40,6 +40,9 @@ class ConcatRegApiCall : public ConcatApiCall {
 
  private:
   static std::string GetTilingDataType(const ConcatTiling &tiling);
+  static Status GenerateForOneAxis(const vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y,
+                                   const Tiler &tiler, std::stringstream &ss);
+
   ascir::NodeView node_ = nullptr;
 };
 }  // namespace codegen

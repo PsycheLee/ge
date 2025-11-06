@@ -15,3 +15,4 @@ target_link_libraries(asc_slog_stub
         intf_pub
 )
 stub_module(slog asc_slog_stub)
+stub_module(unified_dlog asc_slog_stub)

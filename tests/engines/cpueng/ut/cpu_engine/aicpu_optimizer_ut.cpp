@@ -10,6 +10,8 @@
 #include <gtest/gtest.h>
 #include <dlfcn.h>
 #include <dirent.h>
+#include "graph/operator_factory_impl.h"
+#include "graph/utils/op_desc_utils.h"
 #include "aicpu_engine/engine/aicpu_engine.h"
 #define private public
 #include "aicpu_engine/optimizer/aicpu_optimizer.h"
@@ -30,6 +32,21 @@ using namespace std;
 
 namespace {
 const string kOpNoTiling = "_op_no_tiling";
+}
+
+static void RegisterOpCreator(const std::string &op_type, const std::vector<std::string> &input_names,
+                              const std::vector<std::string> &output_names) {
+  auto op_creator = [op_type, input_names, output_names](const std::string &name) -> Operator {
+    auto op_desc = make_shared<OpDesc>(name, op_type);
+    for (const auto &tensor_name : input_names) {
+      op_desc->AddInputDesc(tensor_name, {});
+    }
+    for (const auto &tensor_name : output_names) {
+      op_desc->AddOutputDesc(tensor_name, {});
+    }
+    return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+  };
+  OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator);
 }
 
 TEST(AicpuGraphOptimizer, Initialize_SUCCESS)
@@ -410,6 +427,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_SUCCESS_004)
 
 TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_FAILED)
 {
+    RegisterOpCreator("Cast", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
     GetGraphOptimizerObjs(graphOptimizers);
     ASSERT_NE(graphOptimizers["aicpu_ascend_optimizer"], nullptr);
@@ -607,6 +625,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_FAIL_002)
 
 TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_FAILED)
 {
+    RegisterOpCreator("Cast", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
     GetGraphOptimizerObjs(graphOptimizers);
     ASSERT_NE(graphOptimizers["aicpu_ascend_optimizer"], nullptr);

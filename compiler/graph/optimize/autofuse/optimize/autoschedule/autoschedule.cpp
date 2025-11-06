@@ -124,7 +124,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
   };
 
-  if (cube_template_ != optimize::CubeTemplateType::kDefault) {
+  if (cube_template_ != ascir::CubeTemplateType::kDefault) {
     for (const auto &y_id : axes_group_.y_group) {
       TilingCase tiling_case;
       set_tiling_id(tiling_case.ub_tiling_id_y, y_id);
@@ -230,7 +230,8 @@ Status AutoSchedule::DoAutoSchedule() {
     GE_ASSERT_TRUE(output.scheduled_graph.CopyFrom(graph_), "Failed to copy graph for tiling case %zu in graph: [%s]",
                    index, graph_.GetName().c_str());
 
-    Scheduler scheduler(output.scheduled_graph, axes_group_, tiling_case, is_last_axis_reduce, reduce_template_);
+    Scheduler scheduler(output.scheduled_graph, axes_group_, tiling_case, is_last_axis_reduce, reduce_template_,
+                        cube_template_);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Scheduler failed for tiling case %zu in graph: [%s]", index,
                       graph_name.c_str());
     if (tiling_case.reduce_is_block) {

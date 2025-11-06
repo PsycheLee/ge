@@ -2221,5 +2221,64 @@ TEST_F(OptimizerStV2, TestNoNeedToShortenLoadLifeTime) {
     EXPECT_NE(node->GetType(), ascir_op::Ub2ub::Type);
   }
 }
+
+TEST_F(OptimizerStV2, ConcatSingleDim) {
+  AscGraph graph("slice_concat");
+  auto s1 = graph.CreateSizeVar(2);
+  auto s1_0 = graph.CreateSizeVar(1);
+  auto s1_1 = graph.CreateSizeVar(1);
+  auto stride_1_0 = ge::ops::Zero;
+  auto stride_1_1 = ge::ops::Zero;
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z1_0 = graph.CreateAxis("z1_0", s1_0);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z1_0.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z1_0.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s1_0};
+  *load0.y.strides = {stride_1_0};
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z1_0.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z1_0.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.repeats = {s1_1};
+  *load1.y.strides = {stride_1_1};
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.attr.sched.axis = {z1.id};
+  concat_op.x = {load0.y, load1.y};
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.axis = {z1.id};
+  *concat_op.y.repeats = {s1_0 + s1_1};
+  *concat_op.y.strides = {ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z1.id};
+  store_op.x = concat_op.y;
+  *store_op.y.axis = {z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s1_0 + s1_1};
+  *store_op.y.strides = {ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+}
 }  // namespace optimize
 }  // namespace

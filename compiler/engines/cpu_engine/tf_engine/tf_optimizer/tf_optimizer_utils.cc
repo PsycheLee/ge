@@ -11,13 +11,11 @@
 
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
+#include "graph/operator_factory_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/ge_tensor.h"
-#include "elewise_calculation_ops.h"
-#include "array_ops.h"
-#include "state_ops.h"
 #include "util/util.h"
 #include "aicpu_graph_optimizer/graph_optimizer_utils.h"
 #include "util/tf_util.h"
@@ -45,8 +43,14 @@ ge::Status TfVariableGraph::CreateAssign(ge::GeTensorDesc &first_src_tensor_desc
                                          ge::GeTensorDesc &dst_tensor_desc,
                                          ge::ComputeGraph &graph,
                                          ge::NodePtr &assign_node) {
-  auto assign_op_owner = ge::op::Assign();
-  ge::OpDescPtr assign_op = ge::OpDescUtils::GetOpDescFromOperator(assign_op_owner);
+  static std::atomic<uint32_t> index{0};
+  std::string assign_op_name = "Assign_Insert" + std::to_string(index++);
+  const auto assign_op_owner = ge::OperatorFactoryImpl::CreateOperator(assign_op_name.c_str(), "Assign");
+  CHECK_RES_BOOL(
+      !(assign_op_owner.IsEmpty()), ge::FAILED,
+      AICPU_REPORT_INNER_ERR_MSG("[Verify][CheckParam] Get op from OperatorFactory failed, type: Assign"));
+  AICPUE_LOGI("Get op from OperatorFactory succeeded. opType: Assign");
+  auto assign_op = ge::OpDescUtils::GetOpDescFromOperator(assign_op_owner);
   AICPU_CHECK_NOTNULL(assign_op)
   ge::OpDescUtilsEx::SetType(assign_op, "AssignExt");
 
@@ -76,8 +80,14 @@ ge::Status TfVariableGraph::CreateIdentity(ge::GeTensorDesc &src_tensor_desc,
                                            ge::GeTensorDesc &dst_tensor_desc,
                                            ge::ComputeGraph &graph,
                                            ge::NodePtr &identity_node) {
-  auto identity_op_owner = ge::op::Identity();
-  ge::OpDescPtr identity_op = ge::OpDescUtils::GetOpDescFromOperator(identity_op_owner);
+  static std::atomic<uint32_t> index{0};
+  std::string identity_op_name = "Identity_Insert" + std::to_string(index++);
+  const auto identity_op_owner = ge::OperatorFactoryImpl::CreateOperator(identity_op_name.c_str(), "Identity");
+  CHECK_RES_BOOL(
+      !(identity_op_owner.IsEmpty()), ge::FAILED,
+      AICPU_REPORT_INNER_ERR_MSG("[Verify][CheckParam] Get op from OperatorFactory failed, type: Identity"));
+  AICPUE_LOGI("Get op from OperatorFactory succeeded. opType: Identity");
+  auto identity_op = ge::OpDescUtils::GetOpDescFromOperator(identity_op_owner);
   AICPU_CHECK_NOTNULL(identity_op)
   ge::OpDescUtilsEx::SetType(identity_op, "IdentityExt");
   AICPU_CHECK_RES_WITH_LOG(identity_op->UpdateInputDesc(0, src_tensor_desc),
@@ -92,8 +102,14 @@ ge::Status TfVariableGraph::CreateIdentity(ge::GeTensorDesc &src_tensor_desc,
 ge::Status TfVariableGraph::CreateVariable(ge::GeTensorDesc &dst_tensor_desc,
                                            ge::ComputeGraph &graph,
                                            ge::NodePtr &variable_node) {
-  auto variable_op_owner = ge::op::TemporaryVariable();
-  ge::OpDescPtr variable_op = ge::OpDescUtils::GetOpDescFromOperator(variable_op_owner);
+  static std::atomic<uint32_t> op_name_index{0};
+  std::string variable_op_name = "TemporaryVariable_Insert" + std::to_string(op_name_index++);
+  const auto variable_op_owner = ge::OperatorFactoryImpl::CreateOperator(variable_op_name.c_str(), "TemporaryVariable");
+  CHECK_RES_BOOL(
+      !(variable_op_owner.IsEmpty()), ge::FAILED,
+      AICPU_REPORT_INNER_ERR_MSG("[Verify][CheckParam] Get op from OperatorFactory failed, type: TemporaryVariable"));
+  AICPUE_LOGI("Get op from OperatorFactory succeeded. opType: TemporaryVariable");
+  auto variable_op = ge::OpDescUtils::GetOpDescFromOperator(variable_op_owner);
   AICPU_CHECK_NOTNULL(variable_op)
   ge::OpDescUtilsEx::SetType(variable_op, "VariableExt");
   std::vector<int64_t> values;

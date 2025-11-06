@@ -23,5 +23,7 @@ target_link_libraries(slog_aicpu_stub
     PRIVATE
         intf_pub
     PUBLIC
-        slog_headers
+        unified_dlog_headers
 )
+
+stub_module(unified_dlog slog_aicpu_stub)

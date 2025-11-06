@@ -91,6 +91,14 @@ struct KernelBoxMeta {
         extra->concrete_edges.insert(load->Edge());
         extra->used_ascend_buffers.insert(load->Buffer());
         extra->num_loads++;
+      } else if (op->Type() == "ops.LoadGather") {
+        const auto gather = dynamic_cast<const LoadGatherOp *>(op);
+        GE_ASSERT_NOTNULL(gather);
+        vector<const ge::OutDataAnchor *> gather_buffers = gather->Buffers();
+        vector<pair<const ge::OutDataAnchor *, const ge::InDataAnchor *>> gather_edges = gather->Edges();
+        extra->concrete_edges.insert(gather_edges.begin(), gather_edges.end());
+        extra->used_ascend_buffers.insert(gather_buffers.begin(), gather_buffers.end());
+        extra->num_loads++;
       } else if (op->Type() != "ops.Store") {
         extra->num_ops++;
       }
