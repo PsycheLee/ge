@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "slog_stub.h"
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 
 #include <stdarg.h>
 #include <stdio.h>

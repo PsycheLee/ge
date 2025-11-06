@@ -122,6 +122,7 @@ if (ENABLE_OPEN_SRC)
     #find_package(ascend_protobuf_static MODULE REQUIRED)
     #find_package(protoc MODULE REQUIRED)
     find_package(slog)
+    find_package(unified_dlog)
     find_package(mmpa)
     find_package(runtime)
     find_package(atrace)
@@ -167,7 +168,7 @@ if (ENABLE_OPEN_SRC)
             aihac_symbolizer
             mmpa
             c_sec
-            slog
+            unified_dlog
             runtime_stub
             atrace
             ascend_protobuf
@@ -182,7 +183,7 @@ else ()
             $<BUILD_INTERFACE:atrace_headers>
             mmpa
             c_sec
-            slog
+            unified_dlog
             atrace
             graph
             json
@@ -299,7 +300,7 @@ if (DEFINED ENABLE_OPEN_SRC)
             $<BUILD_INTERFACE:mmpa_headers>
             $<BUILD_INTERFACE:runtime_headers>
             mmpa
-            slog
+            unified_dlog
             atrace
     )
 endif ()
@@ -404,7 +405,7 @@ else ()
         $<BUILD_INTERFACE:atrace_headers>
         mmpa
         c_sec
-        slog
+        unified_dlog
         atrace
         ascend_protobuf
         graph
@@ -438,7 +439,7 @@ if (ENABLE_OPEN_SRC)
             ascgen_common
             graph
             ascir
-            slog
+            unified_dlog
             runtime_stub
             error_manager
             atrace
@@ -448,7 +449,7 @@ if (ENABLE_OPEN_SRC)
 else ()
     target_link_libraries(optimize PUBLIC
             graph
-            slog
+            unified_dlog
             atrace
             graph_base
             c_sec
@@ -487,7 +488,7 @@ if (ENABLE_OPEN_SRC)
         c_sec
         json
         atrace
-        slog
+        unified_dlog
         error_manager
         graph_base
         graph
@@ -500,7 +501,7 @@ if (ENABLE_OPEN_SRC)
 else ()
     target_link_libraries(autofuse PUBLIC
         graph
-        slog
+        unified_dlog
         atrace_share
         graph_base
         mmpa_headers
@@ -569,7 +570,7 @@ else ()
             json
             graph
             graph_base
-            slog
+            unified_dlog
     )
 endif ()
 if (ENABLE_OPEN_SRC)
