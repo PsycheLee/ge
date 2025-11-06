@@ -13,6 +13,7 @@
 import ctypes
 import os
 import sys
+from .pyes_graph_builder_wrapper import EsCTensorPtr
 
 from ._lib_loader import load_lib_from_path
 
@@ -260,7 +261,7 @@ graph_lib.GeApiWrapper_Tensor_GetDataType.restype = c_int
 graph_lib.GeApiWrapper_Tensor_GetDataType.argtypes = [c_void_p]
 
 
-graph_lib.GeApiWrapper_Tensor_CreateTensor.restype = c_void_p
+graph_lib.GeApiWrapper_Tensor_CreateTensor.restype = EsCTensorPtr
 graph_lib.GeApiWrapper_Tensor_CreateTensor.argtypes = []
 
 graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor.restype = None

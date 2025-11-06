@@ -58,10 +58,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -144,10 +146,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -242,10 +246,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -343,10 +349,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -416,10 +424,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -508,10 +518,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -583,10 +595,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -661,10 +675,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -737,10 +753,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -840,10 +858,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -870,7 +890,7 @@ esb_generated_lib.Esphony_mix_subgraphs.argtypes = [EsCTensorHolderPtr, ctypes.P
 esb_generated_lib.Esphony_mix_subgraphs.restype = Cphony_mix_subgraphsOutput  # Esphony_mix_subgraphsOutput
 
 # 创建Python包装函数
-def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[TensorHolder], output_num: int, cond: Graph, branches: List[Graph]) -> List[TensorHolder]:
+def phony_mix_subgraphs(opt_input: TensorHolder, input: List[TensorHolder], output_num: int, cond: Graph, branches: List[Graph]) -> List[TensorHolder]:
     """
     Python wrapper for Esphony_mix_subgraphs function
     Args:
@@ -943,10 +963,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -1018,10 +1040,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -1039,7 +1063,7 @@ esb_generated_lib.Esphony_2opi1i_1o.argtypes = [EsCTensorHolderPtr, EsCTensorHol
 esb_generated_lib.Esphony_2opi1i_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
-def phony_2opi1i_1o(x1: Optional[TensorHolder] = None, x2: Optional[TensorHolder] = None, x3: TensorHolder) -> TensorHolder:
+def phony_2opi1i_1o(x1: TensorHolder, x2: TensorHolder, x3: TensorHolder) -> TensorHolder:
     """
     Python wrapper for Esphony_2opi1i_1o function
     Args:
@@ -1063,6 +1087,88 @@ def phony_2opi1i_1o(x1: Optional[TensorHolder] = None, x2: Optional[TensorHolder
 
 )";
   const char *op_type = "phony_2opi1i_1o";
+  py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
+  const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
+  EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
+      << "Generated python wrapper content does not match expected content";
+}
+
+
+TEST_F(GenPyImplLLT, Phony_opt_attrsOpPythonGeneration) {
+  std::string expected_py_content = R"(
+  #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ===================================================================================================================
+""" This file is GENERATED by bin/gen_esb, do not edit it manually"""
+import ctypes
+import os
+from typing import List, Optional
+try:
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
+    from ge._capi.pyes_graph_builder_wrapper import (
+        get_generated_lib,
+        EsCTensorHolderPtr,
+        EsCGraphBuilderPtr,
+        EsCTensorPtr,
+        EsCGraph
+    )
+except ImportError as e:
+    raise ImportError(f"Unable to import ge module: {e}")
+
+# 获取生成产物C实现的so句柄
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
+
+# 定义 phony_opt_attrs 函数原型
+esb_generated_lib.Esphony_opt_attrs.argtypes = [EsCTensorHolderPtr, ctypes.c_int, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64, ctypes.POINTER(ctypes.c_float), ctypes.c_int64, EsCTensorPtr, ctypes.POINTER(ctypes.c_bool), ctypes.c_int64]
+esb_generated_lib.Esphony_opt_attrs.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
+
+# 创建Python包装函数
+def phony_opt_attrs(x: TensorHolder, *, opt_data_type: DataType = DataType.DT_INT64, opt_list_data_type: List[DataType] = [DataType.DT_FLOAT, DataType.DT_DOUBLE], opt_list_list_int: List[List[int]] = [[1, 2, 3], [3, 2, 1]], opt_tensor: Tensor = Tensor(), opt_list_string: List[str] = ["test"]) -> TensorHolder:
+    """
+    Python wrapper for Esphony_opt_attrs function
+    Args:
+        x: TensorHolder object
+        opt_data_type: DataType enum (optional)
+        opt_list_data_type: list of DataType (optional)
+        opt_list_list_int: list of list of integers (optional)
+        opt_tensor: Tensor value (optional)
+        opt_list_string: list of strings (optional)
+    Returns:
+        New TensorHolder object
+    """
+
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
+    # 转移Tensor所有权到C++侧，并保持对owner的引用
+    opt_tensor._transfer_ownership_when_pass_as_attr(owner_graph_builder)
+
+    # 调用C函数
+    _result = esb_generated_lib.Esphony_opt_attrs(x._handle, ctypes.c_int(opt_data_type.value), (ctypes.c_int64 * len(opt_list_data_type))(*opt_list_data_type), len(opt_list_data_type), (ctypes.c_float * len(opt_list_list_int))(*opt_list_list_int), len(opt_list_list_int), opt_tensor._handle, (ctypes.c_bool * len(opt_list_string))(*opt_list_string), len(opt_list_string))
+
+    # 创建新的Python包装对象
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
+    # 尝试获取scope内信息设置到节点上
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
+    return _tensor_holder
+
+)";
+  const char *op_type = "phony_opt_attrs";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))

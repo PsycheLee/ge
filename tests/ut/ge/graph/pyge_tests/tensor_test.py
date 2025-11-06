@@ -29,7 +29,7 @@ class TestTensor:
     def tensor(self):
         """创建 Tensor 实例的 fixture"""
         try:
-            tensor = Tensor([1, 2, 3, 4, 5], None, [1,2,3], DataType.DT_INT8, Format.FORMAT_ND)
+            tensor = Tensor([1, 2, 3, 4, 5], None, DataType.DT_INT8, Format.FORMAT_ND, [1,2,3])
             return tensor
         except Exception as e:
             print(f"Exception occurs {e}")
@@ -38,46 +38,58 @@ class TestTensor:
         """测试无参初始化"""
         tensor = Tensor()
         assert tensor._handle is not None
+        assert tensor.set_data_type(DataType.DT_FLOAT).get_data_type() == DataType.DT_FLOAT
+
+
+    def test_tensor_shape_invalid(self):
+        """测试shape传入错误"""
+        with pytest.raises(TypeError, match="Shape must be a list of integers"):  
+            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], shape=1)
 
     def test_tensor_all_args_invalid(self):
         """测试所有data和file_path同时传入时错误"""
         with pytest.raises(RuntimeError, match="Tensor should be created either by data or by file"):  
-            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], "test.txt", [1,2,3], DataType.DT_FLOAT, Format.FORMAT_ND)
+            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], "test.txt")
 
     def test_tensor_data_invalid(self):
         """测试data类型必须为List"""
         with pytest.raises(TypeError, match="data should be List"):  
-            tensor = Tensor(1, None, [1,2,3], DataType.DT_FLOAT, Format.FORMAT_ND)
+            tensor = Tensor(1, shape=[1,2,3])
+
+    def test_scalar_tensor_data_invalid(self):
+        """测试data类型必须为List"""
+        with pytest.raises(TypeError, match="data should be List"):  
+            tensor = Tensor(1)
 
     def test_create_tensor_from_file_invalid(self):
         """测试test.txt文件读取"""
         with pytest.raises(RuntimeError, match="Failed to create Tensor"):  
-            tensor = Tensor(None, "test.txt", [1,2,3], DataType.DT_FLOAT, Format.FORMAT_ND)
+            tensor = Tensor(file_path="test.txt")
 
     def test_create_tensor_float_data(self):
         """测试通过Float构造Tensor"""
-        tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], None, [1,2,3], DataType.DT_FLOAT, Format.FORMAT_ND)
+        tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], shape=[1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_int_data(self):
         """测试通过Int构造Tensor"""
-        tensor = Tensor([1, 2, 3, 4, 5], None, [1,2,3], DataType.DT_INT32, Format.FORMAT_ND)
+        tensor = Tensor([1, 2, 3, 4, 5], data_type=DataType.DT_INT32, shape=[1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_bool_data(self):
         """测试通过Bool构造Tensor"""
-        tensor = Tensor([True, True, False, False, False], None, [1,2,3], DataType.DT_BOOL, Format.FORMAT_ND)
+        tensor = Tensor([True, True, False, False, False], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_string_data(self):
         """测试通过String构造Tensor"""
-        tensor = Tensor(["str", "True", "False", "False", "False"], None, [1,2,3], DataType.DT_FLOAT, Format.FORMAT_ND)
+        tensor = Tensor(["str", "True", "False", "False", "False"], None, DataType.DT_FLOAT, Format.FORMAT_ND, [1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_invalid_data(self):
         """测试无效构造Tensor"""
         with pytest.raises(RuntimeError, match="Failed to create Tensor"):  
-            tensor = Tensor([1.0, bool, 3.2, 4.3, 5.2], None, [1,2,3], DataType.DT_BOOL, Format.FORMAT_ND)
+            tensor = Tensor([1.0, bool, 3.2, 4.3, 5.2], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
 
     def test_copy_not_supported(self, tensor):
         """测试复制不支持"""
@@ -89,6 +101,18 @@ class TestTensor:
         with pytest.raises(RuntimeError, match="Tensor does not support deepcopy"):
             tensor.__deepcopy__({})
     
+    def test_tensor_create_from_invalid(self):
+        """测试从无效指针创建 Tensor"""
+        with pytest.raises(ValueError, match="Tensor pointer cannot be None"):
+            Tensor._create_from(None)
+
+    def test_tensor_create_from(self):
+        """测试从有效指针创建 Tensor"""
+        tensosr1 = Tensor()
+        tensor2 = Tensor._create_from(tensosr1._handle)
+        assert tensor2 is not None
+        tensor2._owns_handle = False
+
     def test_get_format(self, tensor):
         """测试获取当前Format"""
         format = tensor.get_format()

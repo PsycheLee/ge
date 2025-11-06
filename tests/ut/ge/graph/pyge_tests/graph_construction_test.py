@@ -19,10 +19,9 @@ import pytest
 
 try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
-    from ge.graph import Graph
+    from ge.graph import Graph, Tensor
     from ge.graph.types import DataType, Format
-    from es_ut_test.es_phony_1i_1o import phony_1i_1o
-    from es_ut_test.es_Add import Add
+    from es_ut_test import phony_1i_1o, Add, Const
 except Exception as e:
     import traceback
     print(f'Error: {e}')
@@ -127,3 +126,33 @@ class TestGraphConstruction:
         assert netoutput_in_node.name == add_node.name
         assert netoutput_in_port == 0
 
+    def test_const_graph_construction(self, builder):
+        input_tensor = builder.create_input(
+            index=0,
+            name="input",
+            data_type=DataType.DT_FLOAT,
+            format=Format.FORMAT_NCHW,
+            shape=[1, 3, 224, 224]
+        )
+        tensor = Tensor([1,2,3,4,5], shape=[1, 3, 224, 224])
+
+        const = Const(builder, value=tensor)
+        assert isinstance(const, TensorHolder)
+
+        input_tensor1 = Add(input_tensor, const)
+        assert isinstance(input_tensor1, TensorHolder)
+
+        builder.set_graph_output(input_tensor1, 0)
+        graph = builder.build()
+        graph.set_attr("float_attr", 3.14)
+
+        # 验证图包含节点
+        nodes = graph.get_all_nodes()
+        assert len(nodes) > 0
+
+        # 验证包含预期的节点类型
+        node_types = [node.type for node in nodes]
+        assert "Data" in node_types
+        assert "Const" in node_types
+        assert "Add" in node_types
+        assert "NetOutput" in node_types

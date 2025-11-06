@@ -19,7 +19,6 @@
 
 namespace ge {
 namespace es {
-
 /**
  * ES算子的Python代码生成器
  * 使用ctypes调用C实现生成Python包装函数
@@ -116,10 +115,12 @@ try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
+    from ge.graph.tensor import Tensor
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
         EsCGraphBuilderPtr,
+        EsCTensorPtr,
         EsCGraph
     )
 except ImportError as e:
@@ -157,12 +158,12 @@ except ImportError as e:
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
       if (out.second == kIrOutputDynamic) {
-        ss << "        (\"" << OutName(out.first, op) << "\", ctypes.POINTER(" << PyGenConstants::kTensorHolderPtrType
+        ss << "        (\"" << OutName(out.first, op, GenLanType::GenPy) << "\", ctypes.POINTER(" << PyGenConstants::kTensorHolderPtrType
            << ")),  # EsCTensorHolder指针数组" << std::endl;
-        ss << "        (\"" << OutName(out.first, op) << "_num\", " << PyGenConstants::kCtypesInt64
+        ss << "        (\"" << OutName(out.first, op, GenLanType::GenPy) << "_num\", " << PyGenConstants::kCtypesInt64
            << "),  # 动态输出数量" << std::endl;
       } else {
-        ss << "        (\"" << OutName(out.first, op) << "\", " << PyGenConstants::kTensorHolderPtrType
+        ss << "        (\"" << OutName(out.first, op, GenLanType::GenPy) << "\", " << PyGenConstants::kTensorHolderPtrType
            << "),  # EsCTensorHolder指针" << std::endl;
       }
     }
@@ -184,7 +185,7 @@ except ImportError as e:
 
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
-      ss << "        self." << OutName(out.first, op) << " = " << OutName(out.first, op) << std::endl;
+      ss << "        self." << OutName(out.first, op, GenLanType::GenPy) << " = " << OutName(out.first, op, GenLanType::GenPy) << std::endl;
     }
 
     ss << std::endl;
@@ -198,7 +199,7 @@ except ImportError as e:
     for (const auto &out : ir_outputs) {
       if (!first) params << ", ";
       first = false;
-      params << OutName(out.first, op) << ": " << PyGenConstants::kTensorHolderType;
+      params << OutName(out.first, op, GenLanType::GenPy) << ": " << PyGenConstants::kTensorHolderType;
     }
 
     return params.str();
@@ -261,6 +262,9 @@ except ImportError as e:
         std::string base_type = PythonTypeMapper::GetCtypesType(attr.type_info);
         arg_types.push_back("ctypes.POINTER(" + base_type + ")");
         arg_types.emplace_back(PyGenConstants::kCtypesInt64);  // 列表类型需要额外的计数参数
+      } else if(std::strcmp(attr.type_info.c_api_type, "EsCTensor *") == 0) {
+        // EsCTensor
+        arg_types.emplace_back(PyGenConstants::kEsCTensorPtrType);
       } else {
         arg_types.push_back(PythonTypeMapper::GetCtypesType(attr.type_info));
       }
@@ -287,6 +291,7 @@ except ImportError as e:
   }
 
   static void GenFunctionParameters(const OpDescPtr &op, std::stringstream &ss) {
+    const auto dv = PythonValueHelper(op);
     bool first = true;
 
     // 处理输入参数
@@ -294,13 +299,15 @@ except ImportError as e:
       if (!first) ss << ", ";
       first = false;
 
-      if (in.second == kIrInputRequired) {
-        ss << InName(in.first) << ": " << PyGenConstants::kTensorHolderType;
-      } else if (in.second == kIrInputOptional) {
-        ss << InName(in.first) << ": Optional[" << PyGenConstants::kTensorHolderType << "]";
-        ss << " = " << PyGenConstants::kNoneValue;
+      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
+        if (dv.IsInputHasDefault(in.first)) {
+          ss << InName(in.first, GenLanType::GenPy) << ": Optional[" << PyGenConstants::kTensorHolderType << "]";
+          ss << " = " << PyGenConstants::kNoneValue; 
+        } else {
+          ss << InName(in.first, GenLanType::GenPy) << ": " << PyGenConstants::kTensorHolderType;
+        }
       } else {
-        ss << InName(in.first) << ": List[" << PyGenConstants::kTensorHolderType
+        ss << InName(in.first, GenLanType::GenPy) << ": List[" << PyGenConstants::kTensorHolderType
            << "]";  // 兼容低于3.9版本的python使用typeing.List而非list
       }
     }
@@ -325,7 +332,7 @@ except ImportError as e:
     // 处理属性参数
     for (const auto &attr : ir_and_dts) {
       ss << ", ";
-      ss << AttrName(attr.name, op) << ": " << PythonTypeMapper::GetTypeAnnotation(attr.type_info);
+      ss << AttrName(attr.name, op, GenLanType::GenPy) << ": " << PythonTypeMapper::GetTypeAnnotation(attr.type_info);
       if (!attr.is_required) {
         ss << " = " << GetPythonDefaultValue(op, attr.name, attr.type_info.av_type);
       }
@@ -350,7 +357,7 @@ except ImportError as e:
 
   static void GenInputParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &in : op->GetIrInputs()) {
-      ss << "        " << InName(in.first) << ": " << PyGenConstants::kTensorHolderType << " object";
+      ss << "        " << InName(in.first, GenLanType::GenPy) << ": " << PyGenConstants::kTensorHolderType << " object";
       if (in.second == kIrInputOptional) {
         ss << " (optional)";
       } else if (in.second == kIrInputDynamic) {
@@ -368,7 +375,7 @@ except ImportError as e:
   static void GenDynamicOutputParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &out : op->GetIrOutputs()) {
       if (out.second == kIrOutputDynamic) {
-        ss << "        " << OutName(out.first, op) << "_num: int - number of dynamic outputs" << std::endl;
+        ss << "        " << OutName(out.first, op, GenLanType::GenPy) << "_num: int - number of dynamic outputs" << std::endl;
       }
     }
   }
@@ -380,7 +387,7 @@ except ImportError as e:
   static void GenAttributeParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
     for (const auto &attr : ir_and_dts) {
-      ss << "        " << AttrName(attr.name, op) << ": " << PythonTypeMapper::GetTypeDescription(attr.type_info);
+      ss << "        " << AttrName(attr.name, op, GenLanType::GenPy) << ": " << PythonTypeMapper::GetTypeDescription(attr.type_info);
       if (!attr.is_required) {
         ss << " (optional)";
       }
@@ -420,9 +427,9 @@ except ImportError as e:
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputDynamic) {
         ss << "    # 转换动态输入" << std::endl;
-        ss << "    " << InName(in.first) << "_ptrs = [t._handle for t in " << InName(in.first) << "]" << std::endl;
-        ss << "    " << InName(in.first) << "_array = (" << PyGenConstants::kTensorHolderPtrType << " * len("
-           << InName(in.first) << "))(*" << InName(in.first) << "_ptrs)" << std::endl;
+        ss << "    " << InName(in.first, GenLanType::GenPy) << "_ptrs = [t._handle for t in " << InName(in.first, GenLanType::GenPy) << "]" << std::endl;
+        ss << "    " << InName(in.first, GenLanType::GenPy) << "_array = (" << PyGenConstants::kTensorHolderPtrType << " * len("
+           << InName(in.first, GenLanType::GenPy) << "))(*" << InName(in.first, GenLanType::GenPy) << "_ptrs)" << std::endl;
         ss << std::endl;
       }
     }
@@ -461,11 +468,11 @@ except ImportError as e:
       first = false;
 
       if (in.second == kIrInputRequired) {
-        ss << InName(in.first) << "._handle";
+        ss << InName(in.first, GenLanType::GenPy) << "._handle";
       } else if (in.second == kIrInputOptional) {
-        ss << "(" << InName(in.first) << "._handle if " << InName(in.first) << " is not None else None)";
+        ss << "(" << InName(in.first, GenLanType::GenPy) << "._handle if " << InName(in.first, GenLanType::GenPy) << " is not None else None)";
       } else {
-        ss << InName(in.first) << "_array, len(" << InName(in.first) << ")";
+        ss << InName(in.first, GenLanType::GenPy) << "_array, len(" << InName(in.first, GenLanType::GenPy) << ")";
       }
     }
 
@@ -497,19 +504,19 @@ except ImportError as e:
   }
 
   static void GenListAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
-    ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name, op) << "))(*"
-       << AttrName(attr.name, op) << "), len(" << AttrName(attr.name, op) << ")";
+    ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name, op, GenLanType::GenPy) << "))(*"
+       << AttrName(attr.name, op, GenLanType::GenPy) << "), len(" << AttrName(attr.name, op) << ")";
   }
 
   static void GenScalarAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
     if (strcmp(attr.type_info.av_type, "VT_STRING") == 0) {
-      ss << AttrName(attr.name, op) << ".encode('" << PyGenConstants::kUtf8Encoding << "')";
+      ss << AttrName(attr.name, op, GenLanType::GenPy) << ".encode('" << PyGenConstants::kUtf8Encoding << "')";
     } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
-      ss << "ctypes.c_int(" << AttrName(attr.name, op) << ".value)";
+      ss << "ctypes.c_int(" << AttrName(attr.name, op, GenLanType::GenPy) << ".value)";
     } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0) {
-      ss << AttrName(attr.name, op) << "._handle";
+      ss << AttrName(attr.name, op, GenLanType::GenPy) << "._handle";
     } else {
-      ss << AttrName(attr.name, op);
+      ss << AttrName(attr.name, op, GenLanType::GenPy);
     }
   }
 
@@ -538,8 +545,8 @@ except ImportError as e:
     // 先创建各个输出tensor
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
-      ss << "    " << OutName(out.first, op) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
-         << OutName(out.first, op) << ", " << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
+      ss << "    " << OutName(out.first, op, GenLanType::GenPy) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
+         << OutName(out.first, op, GenLanType::GenPy) << ", " << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
     }
 
     // 对第一个输出添加apply逻辑
@@ -547,13 +554,13 @@ except ImportError as e:
       auto first_output = ir_outputs.begin();
       ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
       ss << "    " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node("
-         << OutName(first_output->first, op) << ")" << std::endl;
+         << OutName(first_output->first, op, GenLanType::GenPy) << ")" << std::endl;
     }
 
     // 构造并返回输出结构体
     ss << "    return " << NameGenerator::PyOutputStructName(op) << "(" << std::endl;
     for (const auto &out : ir_outputs) {
-      ss << "        " << OutName(out.first, op) << "=" << OutName(out.first, op) << "," << std::endl;
+      ss << "        " << OutName(out.first, op, GenLanType::GenPy) << "=" << OutName(out.first, op, GenLanType::GenPy) << "," << std::endl;
     }
     ss << "    )" << std::endl;
   }
