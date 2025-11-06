@@ -217,6 +217,7 @@ public:
   }
 };
 TEST_F(AicoreNodeConverterST, ConvertGeneralAicoreNode) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   auto conv2d_op_impl= const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
       DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Conv2d"));
   auto conv2d_infer_func = conv2d_op_impl->infer_shape;

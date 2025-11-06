@@ -90,6 +90,7 @@ class DavinciModelTest : public testing::Test {
     actual_info_type.clear();
     g_qos_manager_stub_mock = "";
     (void)mmGetEnv("ASCEND_OPP_PATH", old_path_env_, MMPA_MAX_PATH);
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   }
   void TearDown() override {
     VarManagerPool::Instance().Destory();
@@ -1891,6 +1892,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   // tiling_data
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("hahahaha");
+  // 离线无法存储，最终会丢失
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   AttrUtils::SetBool(op_desc, "globalworkspace_type", true);
@@ -1911,12 +1913,10 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   registry_holder->GetTypesToImpl()[ADD].tiling = StubTiling1;
   registry_holder->GetTypesToImpl()[ADD].tiling_parse = StubTilingParse1;
   registry_holder->GetTypesToImpl()[ADD].compile_info_creator = CompileInfoCreator1;
-  if (gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry() == nullptr) {
-    auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-    ASSERT_FALSE(space_registry == nullptr);
-    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
-    gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
-  }
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  ASSERT_FALSE(space_registry == nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   TBEKernelStore tbe_kernel_store;
@@ -1952,7 +1952,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
     if (is_exception_dump_enabled) {
       auto exception_dumper = *gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().begin();
       EXPECT_EQ(exception_dumper->op_desc_info_.size(), 1);
-      EXPECT_NE(exception_dumper->op_desc_info_[0].tiling_data, "");
+      EXPECT_EQ(exception_dumper->op_desc_info_[0].tiling_data, "");
     }
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
     ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
@@ -4679,7 +4679,6 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   op_desc->SetWorkspaceBytes({512});
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
@@ -4859,7 +4858,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   op_desc->SetWorkspaceBytes({512});
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
@@ -4958,6 +4957,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
 }
 
 TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with_instance_format) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   DEF_GRAPH(g1) {
     auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // query
     auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);  // k0
@@ -5036,7 +5036,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   op_desc->SetWorkspaceBytes({512});
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();

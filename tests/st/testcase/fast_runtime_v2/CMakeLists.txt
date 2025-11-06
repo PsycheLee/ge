@@ -53,7 +53,6 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         adump_headers
         gert
         ge_graph_dsl
-        ge_runtime_stub
         ge_executor_shared
         davinci_executor
         hybrid_executor
@@ -61,13 +60,17 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         ge_common_base
         metadef_headers
         -Wl,--no-as-needed
-        gert_op_impl
         profiler_stub
         ge_runner
         ge_running_env
         ge_compiler
         st_stubs
         eager_graph_builder_lib
+        -Wl,--whole-archive
+        gert_op_impl_static
+        rt2_registry_static
+        ge_runtime_stub
+        -Wl,--no-whole-archive
       )
 
 include(CTest)

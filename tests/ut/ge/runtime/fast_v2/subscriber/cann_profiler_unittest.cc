@@ -50,6 +50,7 @@
 #include "graph/utils/graph_dump_utils.h"
 #include "core/executor/executor_base_def.h"
 #include "register/op_compile_info_base.h"
+#include "faker/space_registry_faker.h"
 
 namespace gert {
 class CannProfilerUT : public bg::BgTest {
@@ -997,7 +998,8 @@ TEST_F(CannProfilerUT, ProfilingForFftsPlusL2Mix) {
   global_data.AddCompiledResult(node, {{task_def}});
 
   OpImplSpaceRegistryV2Array space_registry_v2_array;
-  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  gert::SpaceRegistryFaker facker;
+  space_registry_v2_array[0] = (*facker.BuildRegistryArray())[0];
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();

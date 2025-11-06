@@ -18,7 +18,7 @@
 namespace gert {
 namespace {
 const std::string kLowerPrefix = "Lower_";
-constexpr char *kStubLowerFunc = (char *)"_stub_lower_func";
+const char *kStubLowerFunc = "_stub_lower_func";
 REGISTER_NODE_CONVERTER(kStubLowerFunc, [](const ge::NodePtr &node, const LowerInput &lower_input) {
   LowerResult ret;
   auto merged_holders = lower_input.input_shapes;

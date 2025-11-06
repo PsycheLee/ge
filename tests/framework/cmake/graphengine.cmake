@@ -254,49 +254,6 @@ target_link_libraries(metadef_graph PUBLIC
         error_manager
         )
 
-# ---- Target : librt2_registry_static.a ----
-
-file(GLOB_RECURSE REGISTRY_STATIC_SOURCE CONFIGURE_DEPENDS
-        "${METADEF_DIR}/base/registry/op_impl_registry.cc"
-        "${METADEF_DIR}/base/registry/op_ct_impl_registry.cc"
-        "${METADEF_DIR}/base/registry/op_impl_functions.cc"
-        "${METADEF_DIR}/base/registry/op_bin_info.cc"
-        "${METADEF_DIR}/register/op_bin_info.cc"
-        )
-
-add_library(rt2_registry_static STATIC
-        ${REGISTRY_STATIC_SOURCE}
-        )
-
-target_compile_definitions(rt2_registry_static PRIVATE
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-        FMK_SUPPORT_DUMP
-        FUNC_VISIBILITY
-        )
-
-target_compile_definitions(rt2_registry_static PUBLIC
-        google=ascend_private
-        )
-
-target_compile_options(rt2_registry_static PRIVATE  ${AIR_COMMON_COMPILE_OPTION})
-
-target_include_directories(rt2_registry_static PRIVATE
-        ${AIR_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc/framework
-        )
-
-target_link_libraries(rt2_registry_static PUBLIC
-        intf_pub
-        metadef_headers
-        runtime_headers
-        ${AIR_COMMON_LINK_OPTION}
-        ${STUB_LIBS}
-        ge_metadef_inc
-        )
-
-# ---- Target : Local engine ----
-
 add_library(local_engine SHARED
     ${LOCAL_ENGINE_SRC}
 )

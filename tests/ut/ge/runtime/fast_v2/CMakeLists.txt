@@ -13,6 +13,16 @@ add_executable(ut_fast_runtime2_test
         "${AIR_CODE_DIR}/tests/ut/ge/ffts_plus_proto_tools.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
         "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/autotiling/norm.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/less_important_op_impl.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/dynamicatomicaddrclean/dynamic_atomic_addr_clean_impl.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/maxpoolv3/max_pool_v3_impl.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/dynamic_rnn_impl.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/reshape_op_impl.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/transdata/transdata_op_impl.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/transdata/trans_data_negative_target_tc_201.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/transdata/trans_data_positive_source_tc_1010.cc"
+        "${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/src/space_registry_faker.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/data_flow_op_impl.cc"
          ${RUNTIME2_TEST_SRCS})
 
 target_compile_options(ut_fast_runtime2_test PRIVATE
@@ -47,21 +57,23 @@ target_include_directories(ut_fast_runtime2_test PRIVATE
 target_link_libraries(ut_fast_runtime2_test PRIVATE
         intf_pub
         ${AIR_COMMON_LINK_OPTION}
+        -Wl,--whole-archive
+        rt2_registry_static
+        -Wl,--no-whole-archive
         metadef_headers
         datagw_headers
         GTest::gtest
         GTest::gmock
         GTest::gtest_main
-        gert 
-        gert_op_impl
+        gert
         ge_graph_dsl
-        ge_runtime_stub
         ge_running_env
         ge_executor_shared 
         davinci_executor 
         hybrid_executor
         ge_common
         ge_common_base
+        ge_runtime_stub
         )
 
 include(CTest)
