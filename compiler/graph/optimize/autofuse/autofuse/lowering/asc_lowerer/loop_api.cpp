@@ -213,6 +213,7 @@ LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &p
              BufferName(buffer).c_str());
     }
   }
+  GE_WARN_ASSERT(outputs.size() == inputs.size());
   auto loop_var = LoopVar(std::make_shared<LoadGatherOp>(dst.get(), outputs, inputs, dims, axis));
   return loop_var;
 }
