@@ -338,7 +338,7 @@ TEST_F(UTEST_dump_exception, SaveLiteException_mc2) {
   const uint64_t pld = std::numeric_limits<uint64_t>::max();
   std::vector<size_t> l0_dump_list_{0, 1, pld, pld, 2, 3, 4};
   ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
-  const auto &units = DumpStub::GetInstance().GetStaticUnits();
+  const auto &units = DumpStub::GetInstance().GetUnits();
   EXPECT_TRUE(!units.empty());
   auto size_list = *units.rbegin();
   EXPECT_TRUE(size_list.size() >= 9);
@@ -371,7 +371,7 @@ TEST_F(UTEST_dump_exception, SaveLiteException_ifa) {
 
   std::vector<size_t> l0_dump_list_{0, 0x200000000000002, 1, 2, 0x200000000000002, 3, 4, 5, 6};
   ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
-  const auto &units = DumpStub::GetInstance().GetStaticUnits();
+  const auto &units = DumpStub::GetInstance().GetUnits();
   EXPECT_TRUE(!units.empty());
   auto size_list = *units.rbegin();
   EXPECT_TRUE(size_list.size() >= 11);
@@ -403,7 +403,7 @@ TEST_F(UTEST_dump_exception, SaveLiteException_need_assert) {
 
   std::vector<size_t> l0_dump_list_{0, 1, 2};
   ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
-  const auto &units = DumpStub::GetInstance().GetStaticUnits();
+  const auto &units = DumpStub::GetInstance().GetUnits();
   EXPECT_TRUE(!units.empty());
   auto size_list = *units.rbegin();
   EXPECT_TRUE(size_list.size() >= 5);
@@ -431,7 +431,7 @@ TEST_F(UTEST_dump_exception, SaveLiteException_need_print) {
 
   std::vector<size_t> l0_dump_list_{0, 1, 2};
   ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
-  const auto &units = DumpStub::GetInstance().GetStaticUnits();
+  const auto &units = DumpStub::GetInstance().GetUnits();
   EXPECT_TRUE(!units.empty());
   auto size_list = *units.rbegin();
   EXPECT_TRUE(size_list.size() >= 5);

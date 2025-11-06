@@ -4167,11 +4167,9 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
     ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   }
-  // 1 4 401408 200704 401408 288230376151711748
-  // 2 4 401408 200704 401408 288230376151711748
-  EXPECT_EQ(ge::DumpStub::GetInstance().GetStaticUnits().size(), 2);
-  EXPECT_EQ(ge::DumpStub::GetInstance().GetStaticUnits()[1][0], 2);
-  EXPECT_EQ(ge::DumpStub::GetInstance().GetStaticUnits()[1][1], 4);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits().size(), 12);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][0], 12);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][1], 4);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
 }

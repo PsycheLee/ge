@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "dump_utils.h"
-#include "adump_pub.h"
+#include "adump_api.h"
 #include "runtime/kernel.h"
 #include "framework/common/debug/log.h"
 #include "framework/runtime/subscriber/global_dumper.h"
@@ -84,16 +84,14 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
   GetL0TensorSize(op_desc, tensor_size_list);
 
   rtArgsSizeInfo_t rt_args_size{};
-  // if AdumpGetDFXInfoAddrForStatic the first param >  Adx::DFX_MAX_TENSOR_NUM(4000), it will return nullptr, so truncate it
-  const size_t limit_adx_size = (Adx::DFX_MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
+  // if AdumpGetSizeInfoAddr the first param >  Adx::MAX_TENSOR_NUM(1000), it will return nullptr, so truncate it
+  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
   size_t io_nums = (l0_size_list.size() > limit_adx_size) ? limit_adx_size : l0_size_list.size();
-  uint64_t temp_atomic_index = static_cast<uint64_t>(rt_args_size.atomicIndex);
-  rt_args_size.infoAddr = Adx::AdumpGetDFXInfoAddrForStatic(static_cast<uint32_t>(io_nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
-                                                            temp_atomic_index);
-  rt_args_size.atomicIndex = static_cast<uint32_t>(temp_atomic_index);
+  rt_args_size.infoAddr = Adx::AdumpGetSizeInfoAddr(static_cast<uint32_t>(io_nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
+                                                    rt_args_size.atomicIndex);
   GE_ASSERT_NOTNULL(rt_args_size.infoAddr);
   uint64_t *adump_addr = PtrToPtr<void, uint64_t>(rt_args_size.infoAddr);
-  adump_addr[kAtomicIndex] = temp_atomic_index;
+  adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
   adump_addr[kSizeNumIndex] = static_cast<uint64_t>(io_nums);
 
   GELOGI("Node[%s] atomicIndex[%u], addr[%p] io_num[%zu]", op_desc->GetNamePtr(), rt_args_size.atomicIndex, adump_addr,
@@ -184,8 +182,8 @@ Status SetL0ExceptionSizeInfo(const OpDescPtr &op_desc, const std::vector<uint64
   if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !need_assert_or_printf) {
     return SUCCESS;
   }
-  // if AdumpGetDFXInfoAddrForStatic the first param >  Adx::DFX_MAX_TENSOR_NUM(4000), it will return nullptr, so truncate it
-  const size_t limit_adx_size = (Adx::DFX_MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
+  // if AdumpGetSizeInfoAddr the first param >  Adx::MAX_TENSOR_NUM(1000), it will return nullptr, so truncate it
+  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
   size_t nums = (l0_size_list.size() > limit_adx_size) ? limit_adx_size : l0_size_list.size();
   if (nums == 0U) {
     GELOGW("Node [%s] l0 size list is empty", op_desc->GetNamePtr());
@@ -193,13 +191,11 @@ Status SetL0ExceptionSizeInfo(const OpDescPtr &op_desc, const std::vector<uint64
   }
 
   rtArgsSizeInfo_t rt_args_size{};
-  uint64_t temp_atomic_index = static_cast<uint64_t>(rt_args_size.atomicIndex);
-  rt_args_size.infoAddr = Adx::AdumpGetDFXInfoAddrForStatic(static_cast<uint32_t>(nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
-                                                    temp_atomic_index);
-  rt_args_size.atomicIndex = static_cast<uint32_t>(temp_atomic_index);
+  rt_args_size.infoAddr = Adx::AdumpGetSizeInfoAddr(static_cast<uint32_t>(nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
+                                                    rt_args_size.atomicIndex);
   GE_ASSERT_NOTNULL(rt_args_size.infoAddr);
   uint64_t *adump_addr = PtrToPtr<void, uint64_t>(rt_args_size.infoAddr);
-  adump_addr[kAtomicIndex] = temp_atomic_index;
+  adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
   adump_addr[kSizeNumIndex] = static_cast<uint64_t>(nums);
 
   GELOGI("Node [%s] size info atomic index idx[%zu], val[%" PRIu64 "], size num idx[%zu], val[%" PRIu64 "]",
