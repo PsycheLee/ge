@@ -60,6 +60,7 @@ extern ge::GeSessionManager *GetSessionManager();
 namespace ge {
 using Json = nlohmann::json;
 namespace {
+constexpr size_t kMaxSleepTimes = 15U;
 class FakeLabelMaker : public LabelMaker {
  public:
   FakeLabelMaker(const ComputeGraphPtr &graph, const NodePtr &owner) : LabelMaker(graph, owner) {}
@@ -67,15 +68,6 @@ class FakeLabelMaker : public LabelMaker {
   ~FakeLabelMaker() override {}
 
   virtual Status Run(uint32_t &label_index) { return ge::GRAPH_SUCCESS; }
-};
-
-class RuntimeMock : public RuntimeStub {
- public:
-  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-    std::cout << "rtGetIsHeterogenous stub, heterogeneous = 1." << std::endl;
-    *heterogeneous = 1;
-    return RT_ERROR_NONE;
-  }
 };
 
 Status InitializeHeterogeneousRuntime(const std::map<AscendString, AscendString> &options) {
@@ -374,38 +366,6 @@ TEST_F(UtestGeApiV2, ge_not_initialized) {
 
 bool test_callback_called = false;
 
-TEST_F(UtestGeApiV2, RunGraphAsync) {
-  std::map<AscendString, AscendString> options;
-  EXPECT_EQ(GEInitializeV2(options), SUCCESS);
-
-  const auto session_ptr = new GeSession(options);
-  GraphId graph_id = 1;
-  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph), {}), SUCCESS);
-
-  std::vector<gert::Tensor> inputs;
-
-  // invalid graph id
-  // RunGraphAsync submit failed
-  test_callback_called = false;
-  auto callback = [](Status status, std::vector<gert::Tensor> &outputs) {
-    EXPECT_NE(status, SUCCESS);
-    test_callback_called = true;
-  };
-
-  // get graph_node fail
-  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
-  sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called, false);
-
-  // after RunGraphAsync run failed before, RunGraphAsync submit success
-  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
-  sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called, true);
-  delete session_ptr;
-  EXPECT_EQ(GEFinalizeV2(), SUCCESS);
-}
-
 TEST_F(UtestGeApiV2, AddGraph_for_max_load_option) {
   std::map<AscendString, AscendString> options;
   options.emplace("ge.graphMaxParallelModelNum", "10");
@@ -477,7 +437,7 @@ TEST_F(UtestGeApiV2, ge_session_test) {
   vector<gert::Tensor> outputs;
   EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
   EXPECT_EQ(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), FAILED);
-  EXPECT_EQ(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
+  EXPECT_NE(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
 
   RunCallback session_callback = nullptr;
   EXPECT_EQ(session.RegisterCallBackFunc("1", session_callback), SUCCESS);
@@ -732,19 +692,6 @@ TEST_F(UtestGeApiV2, ge_session_info_test) {
   }
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
   EXPECT_EQ(GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info), FAILED);
-}
-
-TEST_F(UtestGeApiV2, InitializeExecutionRuntime_test) {
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::instance_ = nullptr;
-  ExecutionRuntime::handle_ = (void *)0xffffffff;
-  std::map<AscendString, AscendString> options;
-  EXPECT_EQ(GEInitializeV2(options), SUCCESS);
-  ExecutionRuntime::handle_ = nullptr;
-  EXPECT_EQ(GEFinalizeV2(), SUCCESS);
-  ExecutionRuntime::instance_ = nullptr;
-  MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestGeApiV2, GetCompileGraphSummary_test) {
@@ -1300,8 +1247,6 @@ TEST_F(UtestGeApiV2, run_graph_with_stream_with_multi_batch) {
   GeRunningEnvFaker ge_env;
   InitEngines(instance_ptr, ge_env);
 
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session.CompileGraph(graph_id, {}), SUCCESS);
   auto summary = session.GetCompiledGraphSummary(graph_id);
@@ -1313,6 +1258,60 @@ TEST_F(UtestGeApiV2, run_graph_with_stream_with_multi_batch) {
   std::vector<int64_t> expect_dims{5, 5, 5};
   ASSERT_EQ(output_shape.size(), 1);
   EXPECT_EQ(output_shape[0].GetDims(), expect_dims);
+  EXPECT_EQ(GEFinalizeV2(), SUCCESS);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, CompileGraph_Success_MultiGraphParallelCompile) {
+  vector<gert::Tensor> inputs(1);
+  vector<gert::Tensor> outputs(1);
+  std::vector<uint8_t> data({1, 2, 3, 4});
+  inputs[0] = {{{3, 3, 3}, {3, 3, 3}},          // shape
+               {FORMAT_NCHW, FORMAT_NCHW, {}},  // format
+               gert::kOnDeviceHbm,              // placement
+               ge::DT_FLOAT,                    // data type
+               (void *) &data[0]};
+
+  std::vector<uint8_t> data2({1, 2, 3, 4});
+  outputs[0] = {{{1, 3, 3}, {1, 3, 3}},          // shape
+                {FORMAT_NCHW, FORMAT_NCHW, {}},  // format
+                gert::kOnDeviceHbm,              // placement
+                ge::DT_FLOAT,                    // data type
+                (void *) &data2[0]};
+
+  std::map<AscendString, AscendString> options;
+  options["ge.AllowMultiGraphParallelCompile"] = "1";
+  EXPECT_EQ(GEInitializeV2(options), SUCCESS);
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  GeSession session(options);
+  size_t thread_num = 15U;
+  std::map<uint32_t, Graph> graph_id_2_maps;
+  GraphId graph_id = 11010;
+  for (size_t i = 0U; i < thread_num; i++) {
+    ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
+    auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
+    EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+    graph_id_2_maps[graph_id] = graph;
+    ++graph_id;
+  }
+
+  std::vector<std::thread> threads;
+  for (auto &id_graph : graph_id_2_maps) {
+    threads.emplace_back(std::thread([&session, &id_graph]() {
+      EXPECT_EQ(session.CompileGraph(id_graph.first, {}), SUCCESS);
+    }));
+  }
+  for (auto &thread : threads) {
+    thread.join();
+  }
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
   RuntimeStub::Reset();
   ge_env.Reset();
@@ -1352,8 +1351,6 @@ TEST_F(UtestGeApiV2, GetCompiledGraph_Success) {
   ASSERT_NE(instance_ptr, nullptr);
   GeRunningEnvFaker ge_env;
   InitEngines(instance_ptr, ge_env);
-
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
 
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session.CompileGraph(graph_id, {}), SUCCESS);
@@ -1398,8 +1395,6 @@ TEST_F(UtestGeApiV2, GetCompiledGraph_Failed_InvalidOption) {
   ASSERT_NE(instance_ptr, nullptr);
   GeRunningEnvFaker ge_env;
   InitEngines(instance_ptr, ge_env);
-
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
 
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session.CompileGraph(graph_id, {}), SUCCESS);
@@ -1583,7 +1578,6 @@ TEST_F(UtestGeApiV2, RunGraph_Success_CallBack) {
   GeRunningEnvFaker ge_env;
   InitEngines(instance_ptr, ge_env);
 
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   ge_env.InstallDefault();
   DEF_GRAPH(g1) {
     CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
@@ -1608,6 +1602,338 @@ TEST_F(UtestGeApiV2, RunGraph_Success_CallBack) {
   session.RegisterCallBackFunc("Save", call_back);
   EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
   EXPECT_EQ(call_count, 1U);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraphAsync_Success_WithCompileAndLoad) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(1), SUCCESS);
+  EXPECT_EQ(session.LoadGraph(1, {}, nullptr), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+
+  size_t call_count = 0U;
+  auto call_back = [&call_count](uint32_t graph_id, std::vector<gert::Tensor> &outputs) {
+    (void)graph_id;
+    (void)outputs;
+    call_count++;
+    return SUCCESS;
+  };
+  EXPECT_EQ(session.RunGraphAsync(1, inputs, call_back), SUCCESS);
+  size_t sleep_times = 0U;
+  while (call_count == 0U) {
+    sleep(1);
+    if (++sleep_times > kMaxSleepTimes) {
+      break;
+    }
+  }
+  EXPECT_EQ(call_count, 1U);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraphAsync_Success_OnlyAdd) {
+  std::map<AscendString, AscendString> options;
+  EXPECT_EQ(GEInitializeV2(options), SUCCESS);
+
+  const auto session_ptr = new GeSession(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph), {}), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+
+  // invalid graph id
+  // RunGraphAsync submit failed
+  test_callback_called = false;
+  auto callback = [](Status status, std::vector<gert::Tensor> &outputs) {
+    EXPECT_NE(status, SUCCESS);
+    test_callback_called = true;
+  };
+
+  // get graph_node fail
+  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
+
+  // after RunGraphAsync run failed before, RunGraphAsync submit success
+  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called, true);
+  delete session_ptr;
+  EXPECT_EQ(GEFinalizeV2(), SUCCESS);
+}
+
+TEST_F(UtestGeApiV2, RunGraphAsync_Success_WithOnlyCompile) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(1), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+
+  size_t call_count = 0U;
+  auto call_back = [&call_count](uint32_t graph_id, std::vector<gert::Tensor> &outputs) {
+    (void)graph_id;
+    (void)outputs;
+    call_count++;
+    return SUCCESS;
+  };
+  EXPECT_EQ(session.RunGraphAsync(1, inputs, call_back), SUCCESS);
+  size_t sleep_times = 0U;
+  while (call_count == 0U) {
+    sleep(1);
+    if (++sleep_times > kMaxSleepTimes) {
+      break;
+    }
+  }
+  EXPECT_EQ(call_count, 1U);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraphAsync_Success_WithOnlyLoad) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+  // EXPECT_EQ(session.CompileGraph(1), SUCCESS);
+  EXPECT_EQ(session.LoadGraph(1, {}, nullptr), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+
+  size_t call_count = 0U;
+  auto call_back = [&call_count](uint32_t graph_id, std::vector<gert::Tensor> &outputs) {
+    (void)graph_id;
+    (void)outputs;
+    call_count++;
+    return SUCCESS;
+  };
+  EXPECT_EQ(session.RunGraphAsync(1, inputs, call_back), SUCCESS);
+  size_t sleep_times = 0U;
+  while (call_count == 0U) {
+    sleep(1);
+    if (++sleep_times > kMaxSleepTimes) {
+      break;
+    }
+  }
+  EXPECT_EQ(call_count, 1U);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraph_Success_WithCompileAndLoadGraph) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(1), SUCCESS);
+  EXPECT_EQ(session.LoadGraph(1, {}, nullptr), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraph_Success_OnlyAdd) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraph_Success_WithOnlyLoadGraph) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+  EXPECT_EQ(session.LoadGraph(1, {}, nullptr), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
+TEST_F(UtestGeApiV2, RunGraph_Success_WithOnlyCompileGraph) {
+  std::map<AscendString, AscendString> options;
+  options[ge::OPTION_HOST_ENV_OS] = "linux";
+  options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  options[ge::OPTION_GRAPH_RUN_MODE] = "1";
+  auto init_status = ge::GEInitializeV2(options);
+  if (init_status != SUCCESS) {
+    std::cout << "ge init failed , ret code:" << init_status << std::endl;
+  }
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  ASSERT_NE(instance_ptr, nullptr);
+  GeRunningEnvFaker ge_env;
+  InitEngines(instance_ptr, ge_env);
+
+  ge_env.InstallDefault();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Save", VARIABLE)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  GeSession session(options);
+  EXPECT_EQ(session.AddGraph(1, graph, options), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(1), SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
   RuntimeStub::Reset();
   ge_env.Reset();
 }

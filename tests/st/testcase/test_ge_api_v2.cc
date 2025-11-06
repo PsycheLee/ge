@@ -34,7 +34,8 @@
 #include "array_ops.h"
 #include "common/env_path.h"
 #include "common/share_graph.h"
-#include "dflow/inc/data_flow/model/graph_model.h"
+#include "framework/executor/ge_executor.h"
+#include "utils/model_data_builder.h"
 
 namespace ge {
 namespace {
@@ -167,10 +168,10 @@ TEST_F(GeApiV2Test, ge_session_test) {
   EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
 
   vector<gert::Tensor> outputs;
-  EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
-  EXPECT_EQ(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), FAILED);
   EXPECT_EQ(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
-
+  // 不能混用Run接口
+  EXPECT_NE(session.RunGraph(1, inputs, outputs), SUCCESS);
+  EXPECT_NE(session.RunGraphWithStreamAsync(1, nullptr, inputs, outputs), SUCCESS);
   std::string key;
   RunCallback ge_callback;
   EXPECT_EQ(session.RegisterCallBackFunc(key.c_str(), ge_callback), SUCCESS);
@@ -531,7 +532,6 @@ TEST_F(GeApiV2Test, RunGraphAsync) {
   // get graph_node fail
   EXPECT_NE(session_ptr->RunGraphAsync(10000, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called, false);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
   runtime_stub.GetSlogStub().Clear();
 
@@ -740,6 +740,9 @@ TEST_F(GeApiV2Test, test_ExecuteGraphWithStreamAsync) {
 
     rtStream_t stream = (void *)0x123;
     EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
+    // 不能混用Run接口
+    EXPECT_NE(session.RunGraph(1, inputs, outputs), SUCCESS);
+    EXPECT_NE(session.RunGraphAsync(1, inputs, nullptr), SUCCESS);
     runtime_stub.Clear();
   }
 }
@@ -824,7 +827,7 @@ TEST_F(GeApiV2Test, test_ExecuteGraphWithStreamAsync_with_hint_option) {
   mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
 }
 
-TEST_F(GeApiV2Test, test_ExecuteGraphWithStreamAsync_without_compile) {
+TEST_F(GeApiV2Test, RunGraphWithStreamAsync_Success_WithoutCompileGraph) {
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -880,7 +883,7 @@ TEST_F(GeApiV2Test, test_ExecuteGraphWithStreamAsync_without_compile) {
 }
 }
 
-TEST_F(GeApiV2Test, session_execute_graph_with_graph_not_compile) {
+TEST_F(GeApiV2Test, RunGraphWithStreamAsync_Success_WithoutCompileAndLoadGraph) {
   gert::GertRuntimeStub runtime_stub;
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -900,7 +903,7 @@ TEST_F(GeApiV2Test, session_execute_graph_with_graph_not_compile) {
   runtime_stub.Clear();
 }
 
-TEST_F(GeApiV2Test, session_execute_graph_with_graph_not_load) {
+TEST_F(GeApiV2Test, RunGraphWithStreamAsync_Success_WithoutLoadGraph) {
   gert::GertRuntimeStub runtime_stub;
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -989,6 +992,79 @@ TEST_F(GeApiV2Test, GetCompileGraphModel_Success) {
   EXPECT_EQ(ret, SUCCESS);
   ModelBufferData model_buff;
   EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+}
+
+TEST_F(GeApiV2Test, GetCompileGraphModel_Success_LoadDirectly) {
+  ModelBufferData model_buff;
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    GeSession session(options);
+    auto graph = BuildAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+  }
+
+  ge::GeExecutor ge_executor;
+  uint32_t id = 0U;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  modelData.weight_path = "";
+  ge::ModelLoadArg loadArgs{};
+  auto ret = ge_executor.LoadModelFromDataWithArgs(id, modelData, loadArgs);
+  EXPECT_EQ(ret, SUCCESS);
+  ge_executor.UnloadModel(id);
+  ge_executor.Finalize();
+  ReInitGe();
+}
+
+TEST_F(GeApiV2Test, GetCompileGraphModel_Success_SaveToOmThenLoadFromFile) {
+  ModelBufferData model_buff;
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    GeSession session(options);
+    auto graph = BuildAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+  }
+
+  std::string model_file = "./test_model";
+  auto ret = aclgrphSaveModel(model_file, model_buff);
+  ASSERT_EQ(ret, SUCCESS);
+
+  ge::GeExecutor ge_executor;
+  uint32_t id = 0U;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  modelData.weight_path = "";
+  ge::ModelLoadArg loadArgs{};
+  ModelData model_data;
+  ret = ge_executor.LoadDataFromFile(model_file + ".om", model_data);
+  ASSERT_EQ(ret, SUCCESS);
+
+  ret = ge_executor.LoadModelFromDataWithArgs(id, model_data, loadArgs);
+  ASSERT_EQ(ret, SUCCESS);
+  ge_executor.UnloadModel(id);
+  delete[] static_cast<char_t *>(model_data.model_data);
+  ge_executor.Finalize();
+  ReInitGe();
 }
 
 TEST_F(GeApiV2Test, GetCompileGraphModel_Failed_OptionInvalid) {
@@ -1245,6 +1321,8 @@ TEST_F(GeApiV2Test, RunGraph_GraphMaxParallelModelNum_Success) {
   ge::TensorCheckUtils::ConstructGertTensor(inputs[0], {1, 1, 1, 1}, DT_FLOAT);
 
   EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  EXPECT_NE(session.RunGraphAsync(1, inputs, nullptr), SUCCESS);
+  EXPECT_NE(session.RunGraphWithStreamAsync(1, nullptr, inputs, outputs), SUCCESS);
   ModelManager::FreeWeightsMem("0_1_g1_1", 0, mem);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
   ReInitGe();

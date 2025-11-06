@@ -353,7 +353,7 @@ Status GEInitializeV2(const std::map<AscendString, AscendString> &options) {
   return ret;
 }
 
-bool GEIsInitialize() {
+bool IsGEInitialize() {
   return g_ge_initialized;
 }
 

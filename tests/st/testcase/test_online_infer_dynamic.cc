@@ -1343,9 +1343,10 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph) {
   // build input tensor
   std::vector<InputTensorInfo> inputs;
   // build_graph through session
-  ret = session.BuildGraph(10, inputs);
-  EXPECT_EQ(ret, SUCCESS);
-
+  ret = session.CompileGraph(10);
+  ASSERT_EQ(ret, SUCCESS);
+  ret = session.LoadGraph(10, {}, nullptr);
+  ASSERT_EQ(ret, SUCCESS);
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(10);
   ASSERT_NE(summary, nullptr);
   std::vector<ge::Shape> output_shape;

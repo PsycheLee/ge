@@ -11,6 +11,6 @@
 #define AIR_RUNNER_CLIENT_GE_IS_INITIALIZE_H_
 
 namespace ge {
-GE_FUNC_VISIBILITY bool GEIsInitialize();
+GE_FUNC_VISIBILITY bool IsGEInitialize();
 }
 #endif  // AIR_RUNNER_CLIENT_GE_IS_INITIALIZE_H_

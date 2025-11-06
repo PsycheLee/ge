@@ -148,6 +148,8 @@ const uint32_t kInitGraphCount = 1;
 const uint32_t kNotAdded = 0;
 const uint32_t kStartAdd = 1;
 const uint32_t kDoneAdded = 2;
+const std::string kEnableOption = "1";
+const std::string kDisableOption = "0";
 constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
@@ -272,12 +274,6 @@ Status GetValidGraphNodeForBuild(const GraphManager *const graph_manager, const 
                        "check invalid", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_node->GetGraphId());
     return GE_GRAPH_ALREADY_RUNNING;
-  }
-
-  if (graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "BuildGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
-    return GE_GRAPH_UNSUPPORTED;
   }
   return SUCCESS;
 }
@@ -1800,12 +1796,6 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTenso
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
-  if (graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "RunGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
-    return GE_GRAPH_UNSUPPORTED;
-  }
-
   UpdateLocalOmgContext(graph_id);
 
   // set graph's run flag
@@ -2060,7 +2050,6 @@ Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::v
   graph_node->SetFeatureBaseRefreshable(refreshable.compare("1") == 0);
   ret = PreRun(graph_node, inputs, ge_root_model, session_id);
   graph_node->SetBuildFlag(true);
-  graph_node->SetCompiledFlag(true);
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
 
@@ -3008,11 +2997,11 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   }
   std::string parallel_option;
   (void)GetContext().GetOption("ge.AllowMultiGraphParallelCompile", parallel_option);
-  if (parallel_option == "1") {
-    var_options = "0";
+  if (parallel_option == kEnableOption) {
+    var_options = kDisableOption;
     GELOGI("get option ge.AllowMultiGraphParallelCompile = \"1\", turn off VariableOpPass");
   }
-  if (var_options != "0") {
+  if (var_options != kDisableOption) {
     GELOGI("turn on variable accelerator");
     GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::VariableOpPass",
                                                  new (std::nothrow) VariableOpPass(graph_rebuild_state_ctrl_.get())));
@@ -3508,13 +3497,6 @@ void GraphManager::PreRunThread() {
       return;
     }
 
-    if (graph_node->GetCompiledFlag()) {
-      ReturnError(args->callback, GE_GRAPH_UNSUPPORTED,
-                  "[Check][Compiled] Incompatible with API CompileGraph, graph_id=" +
-                  std::to_string(graph_id));
-      graph_node->Unlock();
-      return;
-    }
     // set graph's run flag
     graph_node->SetRunFlag(true);
 
@@ -4328,7 +4310,7 @@ Status GraphManager::SetConstMemoryBase(uint32_t graph_id, const void *const mem
         graph_id);
     return GE_GRAPH_UNSUPPORTED;
   }
-  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
@@ -4374,7 +4356,7 @@ Status GraphManager::UpdateFeatureMemoryBase(uint32_t graph_id, const void *cons
     GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
     return GE_GRAPH_GRAPH_IS_RUNNING;
   }
-  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
@@ -4516,7 +4498,7 @@ Status GraphManager::SetFixedFeatureMemoryBase(uint32_t graph_id, MemoryType typ
     return GE_GRAPH_GRAPH_IS_RUNNING;
   }
 
-  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
@@ -4579,7 +4561,7 @@ Status GraphManager::UpdateRefreshableFeatureMemoryBase(uint32_t graph_id, const
     GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
     return GE_GRAPH_GRAPH_IS_RUNNING;
   }
-  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
@@ -4740,7 +4722,6 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
 
   GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
 
-  graph_node->SetCompiledFlag(true);
   graph_node->SetBuildFlag(true);
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
@@ -4807,7 +4788,6 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id, const 
   const auto ret = PreRun(graph_node, ge_tensor_inputs, ge_root_model, session_id);
   GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
 
-  graph_node->SetCompiledFlag(true);
   graph_node->SetBuildFlag(true);
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
@@ -4851,7 +4831,7 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
   
-  if (!(graph_node->GetBuildFlag() || graph_node->GetCompiledFlag())) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
@@ -4883,7 +4863,7 @@ Status GraphManager::PaRemapped(const GraphId graph_id, const uint64_t va, const
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "Graph:%u does not exist in graph_map, check invalid", graph_id);
   GE_ASSERT_NOTNULL(graph_node, "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
 
-  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
@@ -4914,8 +4894,7 @@ Status GraphManager::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_i
     GELOGE(ret, "[Get][GraphNode] failed, graph to fork does not exist, graph_id = %u.", origin_graph_id);
     return ret;
   }
-  bool is_compiled = origin_graph_node->GetCompiledFlag() || origin_graph_node->GetBuildFlag();
-  if (!is_compiled) {
+  if (!origin_graph_node->GetBuildFlag()) {
     REPORT_INNER_ERR_MSG("E19999", "Graph:%u to fork not compiled, check invalid", origin_graph_id);
     GELOGE(GRAPH_FAILED, "[Get][GraphNode] failed, graph to fork not compiled, graph_id = %u.", origin_graph_id);
     return GRAPH_FAILED;

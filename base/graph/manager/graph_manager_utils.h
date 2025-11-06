@@ -117,6 +117,15 @@ class RunAsyncListener : public ModelListener {
   BlockingQueue<RunAsyncCallback> sem_;
 };
 
+enum class RunGraphMode {
+  kRunGraph,
+  kRunGraphAsync,
+  kRunGraphWithStreamAsync,
+  kRunGraphModeEnd
+};
+
+const char_t *GetRunGraphModeStr(const RunGraphMode &mode);
+
 using InputMemoryBaseInfo = std::pair<const void *, size_t>; // <mem_base, mem_size>
 // single graph node info
 class GraphNode {
@@ -147,6 +156,8 @@ class GraphNode {
   bool GetBuildFlag() const { return build_flag_; } // CompileGraph/BuildGraph both set build_flag_ true
   void SetBuildFlag(const bool buildFlag) { build_flag_ = buildFlag; }
   bool GetLoadFlag() const { return load_flag_; }
+  RunGraphMode GetRunGraphMode() const { return run_graph_mode_; }
+  void SetRunGraphMode(const RunGraphMode &mode) { run_graph_mode_ = mode; }
   // allow repeatively load graph owns same graph id
   void UpdateLoadFlag() { load_flag_ = ((load_count_ == 0U) || (load_record_ >= max_load_record_)); }
   void SetLoadFlag(const bool load_flag) { load_flag_ = load_flag; }
@@ -268,10 +279,17 @@ class GraphNode {
   GraphPtr graph_;
   ComputeGraphPtr compute_graph_;
   // set true only when Session::CompileGraph is called
+  // only set or check in inner_session.cc
   bool compiled_flag_{false};
   bool build_flag_{false};
   // load_flag_ is true if more than 1 model were loaded
   bool load_flag_{false};
+  /*
+   * GeSession restricts usage to only one of the graph execution methods:
+   * RunGraph, RunGraphAsync, or RunGraphWithStreamAsync.
+   * These methods are mutually exclusive and must not be mixed.
+   */
+  RunGraphMode run_graph_mode_{RunGraphMode::kRunGraphModeEnd};
   bool async_{false};
   bool is_specific_stream_{false};
   GeModelPtr ge_model_;
