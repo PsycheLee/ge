@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
-
+#include "all_ops_stub.h"
 
 #define protected public
 #define private   public
@@ -31,11 +31,6 @@
 #undef protected
 #undef private
 #include "graph/compute_graph.h"
-// #include "all_ops.h"
-#include "array_ops.h"
-#include "matrix_calculation_ops.h"
-#include "elewise_calculation_ops.h"
-#include "reduce_ops.h"
 
 using namespace std;
 using namespace fe;

@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
-
+#include "all_ops_stub.h"
 
 #define protected public
 #define private   public
@@ -26,7 +26,6 @@
 #include "common/configuration.h"
 #include "graph/compute_graph.h"
 #include "common/util/op_info_util.h"
-#include "nn_norm_ops.h"
 using namespace std;
 
 static const char *SUB = "Sub";

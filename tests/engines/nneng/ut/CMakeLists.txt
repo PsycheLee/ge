@@ -183,12 +183,12 @@ target_include_directories(fe_ut PRIVATE
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/fftseng
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/fftseng/inc
         ${AIR_CODE_DIR}/tests/engines/nneng/depends
+        ${AIR_CODE_DIR}/tests/engines/nneng/depends/ops_stub
         ${AIR_CODE_DIR}/tests/engines/nneng/graph_constructor
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
-        ${OP_PROTO_DIR}
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/fe_ut
         ${FE_TEST_ROOT_PATH})

@@ -19,14 +19,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/compute_graph.h"
-// #include "all_ops.h"
-#include "nonlinear_fuc_ops.h"
-#include "array_ops.h"
-#include "nn_pooling_ops.h"
-#include "elewise_calculation_ops.h"
-#include "reduce_ops.h"
-#include "nonlinear_fuc_ops.h"
-#include "split_combination_ops.h"
+#include "all_ops_stub.h"
 
 #define protected public
 #define private public

@@ -43,9 +43,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/op_kernel_bin.h"
-
-#include <nn_calculation_ops.h>
-#include <array_ops.h>
+#include "all_ops_stub.h"
 
 using namespace std;
 using namespace ge;
