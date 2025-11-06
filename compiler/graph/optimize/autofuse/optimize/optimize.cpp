@@ -763,7 +763,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
   ::ascir::ScheduledResult schedule_result;
   schedule_result.score_func = schedule_task.score_func.c_str();
   schedule_result.is_reduce_mem_reuse = schedule_task.reduce_type == ReduceTemplateType::kAllLoad;
-  schedule_result.is_cube = schedule_task.cube_type != CubeTemplateType::kDefault;
+  schedule_result.cube_type = schedule_task.cube_type;
   scheduled_results_cur.emplace_back(schedule_result);
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
@@ -783,8 +783,8 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     }
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
     std::vector<autoschedule::AutoScheduleOutput> schedule_outputs;
-    auto scheduler =
-        autoschedule::AutoSchedule(grouped_graph, schedule_outputs, is_reduce_first_stage, schedule_task.reduce_type);
+    auto scheduler = autoschedule::AutoSchedule(grouped_graph, schedule_outputs, is_reduce_first_stage,
+                                                schedule_task.reduce_type, schedule_task.cube_type);
     GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
                       grouped_graph.GetName().c_str());
     GELOGI("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),

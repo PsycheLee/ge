@@ -24,6 +24,14 @@ struct ScheduleGroup {
   std::vector<ge::AscGraph> impl_graphs;
 };
 
+enum class CubeTemplateType : int32_t {
+  kDefault = -1,   // no cube
+  kFixpip,         // fixpip模板
+  kCommon,         // 兜底模板
+  kUBFuse,         // ub复用模板
+  kL2Fuse,         // L2复用模板
+};
+
 struct ScheduledResult {
   std::vector<ScheduleGroup> schedule_groups;
   // dst -> src, <dst_groupid, <src_groupid, <dst_var_name, src_var>>>;
@@ -31,7 +39,7 @@ struct ScheduledResult {
   ge::AscendString score_func;
   bool is_reduce_mem_reuse{false};
   bool enable_group_parallel{false};
-  bool is_cube{false};
+  CubeTemplateType cube_type{CubeTemplateType::kDefault};
 };
 
 struct FusedScheduledResult {

@@ -669,7 +669,7 @@ bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result) 
   if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
       (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
       (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U) &&
-      fused_schedule_result.node_idx_to_scheduled_results[0][0].is_cube) {
+      fused_schedule_result.node_idx_to_scheduled_results[0][0].cube_type == ascir::CubeTemplateType::kFixpip) {
     return true;
   }
   return false;
@@ -678,7 +678,7 @@ bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result) 
 bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result) {
   for (auto scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto scheduled_result : scheduled_results) {
-      if (scheduled_result.is_cube) {
+      if (scheduled_result.cube_type != ascir::CubeTemplateType::kDefault) {
         return true;
       }
     }

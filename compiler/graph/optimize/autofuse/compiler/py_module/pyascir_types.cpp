@@ -859,7 +859,7 @@ PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject) {
   int64_t output_num = self->fused_schedule_result.output_nodes.size();
   for (auto scheduled_results : self->fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto scheduled_result : scheduled_results) {
-      if (scheduled_result.is_cube) {
+      if (scheduled_result.cube_type != ascir::CubeTemplateType::kDefault) {
         return Py_True;
       }
     }
@@ -877,7 +877,7 @@ PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject) {
   bool found_cube = false;
   for (auto &scheduled_results : self->fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto &scheduled_result : scheduled_results) {
-      if (scheduled_result.is_cube) {
+      if (scheduled_result.cube_type != ascir::CubeTemplateType::kDefault) {
         for (auto &schedule_group : scheduled_result.schedule_groups) {
           for (auto &impl_graph : schedule_group.impl_graphs) {
             for (auto node : impl_graph.GetAllNodes()) {

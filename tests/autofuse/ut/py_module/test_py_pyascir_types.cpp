@@ -35,7 +35,7 @@ TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType) {
 
   std::vector<ascir::ScheduledResult> results1;
   ascir::ScheduledResult result1;
-  result1.is_cube = true;
+  result1.cube_type = ascir::CubeTemplateType::kFixpip;
   results1.push_back(result1);
   self->fused_schedule_result.node_idx_to_scheduled_results.push_back(results1);
   PyObject *res = pyascir::FusedScheduledResult::IsCubeType(obj);
@@ -52,7 +52,7 @@ TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType_False) {
 
   std::vector<ascir::ScheduledResult> results1;
   ascir::ScheduledResult result1;
-  result1.is_cube = false;
+  result1.cube_type = ascir::CubeTemplateType::kDefault;
   results1.push_back(result1);
   self->fused_schedule_result.node_idx_to_scheduled_results.push_back(results1);
   PyObject *res = pyascir::FusedScheduledResult::IsCubeType(obj);

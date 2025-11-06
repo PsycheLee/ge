@@ -19,7 +19,7 @@ namespace optimize {
  */
 bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
   auto attr = node_load->outputs[0].attr;
-  GE_ASSERT_TRUE(attr.vectorized_axis.size() > 0, "Node %s with unexpeced vectorized axis.", node_load->GetNamePtr());
+  GE_ASSERT_TRUE(attr.vectorized_axis.size() > 0, "Node %s with unexpected vectorized axis.", node_load->GetNamePtr());
 
   auto last_valid_axis_index = attr.axis.size();
   for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
