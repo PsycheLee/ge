@@ -87,10 +87,20 @@ constexpr inline __aicore__ T2 Mod(T1 a, T2 b) {
 }
 
 template<typename TilingData>
-inline __aicore__ bool MatchTilingKeyAndBlockDim(TilingData &t, uint32_t tiling_key) {
+inline __aicore__ bool MatchBlockDim(TilingData &t) {
   auto block_dim = GetBlockIdx();
   // reuse ub_size as block_offset
-  return (t.tiling_key == tiling_key) && (block_dim >= t.ub_size) && ((block_dim - t.ub_size) < t.block_dim);
+  auto rhs = t.ub_size + t.block_dim;
+  if (rhs > GetBlockNum()) {
+    return (block_dim >= t.ub_size) || (block_dim < (rhs - GetBlockNum()));
+  } else {
+    return (block_dim >= t.ub_size) && ((block_dim - t.ub_size) < t.block_dim);
+  }
+}
+
+template<typename TilingData>
+inline __aicore__ bool MatchTilingKeyAndBlockDim(TilingData &t, uint32_t tiling_key) {
+  return (t.tiling_key == tiling_key) && MatchBlockDim(t);
 }
 }  // namespace
 namespace KernelUtils {

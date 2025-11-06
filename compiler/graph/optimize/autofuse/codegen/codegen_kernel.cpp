@@ -737,7 +737,9 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
   if (enable_group_parallel_) {
     code << "const uint32_t block_offset = " << tiling_data.name << "->ub_size;  // resue as block_offset"
          << std::endl;
-    code << this->block_dim.name << " -= block_offset;" << std::endl;
+    code << this->block_dim.name << " = " << this->block_dim.name << " >= block_offset ? "
+         << this->block_dim.name << " - block_offset : "
+         << this->block_dim.name << " + GetBlockNum() - block_offset;" << std::endl;
     // block_dim范围在调用前校验了，此处不需要重复校验
   } else {
     code << "if (" << this->block_dim.name << " >= " << tiling_data.name << "->block_dim) { " << std::endl
