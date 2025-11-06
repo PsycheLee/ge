@@ -53,7 +53,7 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   ret->lowering_split = true;
   ret->current_soc_version = SocVersion::V2;
   ret->max_load_num = kMaxLoadNum;
-  ret->max_group_num_per_compile_unit = 32;
+  ret->max_group_num_per_compile_unit = 10;
   GELOGD(
       "platform_v2, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
       "enable_gather_concat_fusion = %d, max load_num = %u",

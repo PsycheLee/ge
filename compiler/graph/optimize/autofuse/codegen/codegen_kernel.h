@@ -535,10 +535,14 @@ class Kernel {
   Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
+  void SetEnableParallelCompile(bool enable_parallel_compile);
+  bool GetEnableParallelCompile() const;
+
  private:
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
                                                       const std::vector<std::vector<std::string>> &per_group_func_calls,
+                                                      int64_t max_group_per_compile_unit,
                                                       uint32_t &function_id);
   static void GenPackingFunctionCalls(std::stringstream &ss,
                                       const std::vector<Variable> &kernel_args,
@@ -586,11 +590,13 @@ class Kernel {
   static Status GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                  const CodegenConfig& config, std::stringstream &ss,
                                                  std::stringstream &ss1, bool use_list_tensor);
-  static int64_t GetMaxGroupPerCompileUnit();
+  static int64_t GetMaxGroupPerCompileUnit(bool enable_parallel_compile);
 
+ private:
   std::map<std::string, size_t> input_name_to_index_;
   std::map<std::string, size_t> output_name_to_index_;
   bool use_list_tensor_ = false;
+  bool enable_parallel_compile_ = true;
 };
 }
 
