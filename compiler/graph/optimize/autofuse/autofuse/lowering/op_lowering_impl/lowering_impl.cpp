@@ -24,6 +24,7 @@
 #include "lowering/asc_lowerer/loop_common.h"
 #include "lowering/op_helper/stridedslice.h"
 #include "backend/backend_spec.h"
+#include "can_fuse/backend/backend_utils.h"
 #include "lowering/op_helper/cube.h"
 
 namespace ge {
@@ -621,7 +622,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
-  if (node->GetType() == "SplitVD" || node->GetType() == "SplitV") {
+  if (node->GetType() == SPLITVD || node->GetType() == SPLITV) {
     GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
                    "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
     GE_ASSERT(!size_splits_list.empty());
@@ -636,7 +637,11 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
 
 graphStatus LowerSplit(const NodePtr &node) {
   GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
-  const int32_t input_idx = node->GetType() == "Split" ? 1 : 0;
+  auto lowering_node_type = node->GetType();
+  auto desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(desc);
+  int32_t input_idx = desc->GetInputIndexByName("x");
+  GE_ASSERT_TRUE(input_idx != -1);
   const auto x_anchor = node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(x_anchor);
   vector<ge::Expression> x_dims;

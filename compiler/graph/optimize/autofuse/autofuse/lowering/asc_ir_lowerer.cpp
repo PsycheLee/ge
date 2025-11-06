@@ -134,7 +134,6 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
     return GRAPH_SUCCESS;
   }
   GE_ASSERT_GRAPH_SUCCESS(LowerConcatHelper::LiftingPoorPerfFusedAscBackendOps(graph));
-  GE_ASSERT_GRAPH_SUCCESS(LowerSplitHelper::LiftingPoorPerfFusedAscBackendOps(graph));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LiftingOneNodeAscBackendOp(graph));
   GE_ASSERT_GRAPH_SUCCESS(DfxForAscBackendOp(graph));
   GE_ASSERT_SUCCESS(PruneUnusedNodesAfterLifting(graph), "Failed to prune unused nodes in graph %s",

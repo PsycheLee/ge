@@ -20,7 +20,7 @@ namespace ge {
 class LowerSplitHelper {
  public:
   explicit LowerSplitHelper(NodePtr fused_asc_backend_node);
-  static graphStatus LiftingPoorPerfFusedAscBackendOps(const ComputeGraphPtr &graph);
+  graphStatus NeedLifting(bool &need_lifting);
  private:
   enum class SplitCase : int32_t {
     kFirstDim = 0,
@@ -28,26 +28,23 @@ class LowerSplitHelper {
     kOther = 2,
     kNoLifting = 3,
   };
-  graphStatus LiftingPoorPerfFusedAscBackendOp();
-  bool FindSplitAscBackendNode();
-  static AscNodePtr FindSplitNode(const AscGraph &asc_graph);
+  graphStatus CheckFuseRatio(bool &need_lifting);
+  graphStatus CheckFuseOtherNodes(bool &need_lifting);
+  graphStatus InitAndCheck();
+  static void FindSplitNodes(const AscGraph &asc_graph, std::vector<AscNodePtr> &split_nodes);
 
   graphStatus ParseSplitNode();
   graphStatus ParseSplitCase();
-  graphStatus NeedLifting(bool &need_lifting);
-  graphStatus UnfoldFusedAscBackend() const;
-  bool CheckGraph() const;
 
   ComputeGraphPtr graph_;
-  NodePtr fused_asc_backend_node_;
-  NodePtr split_asc_backend_node_;
-  AscNodePtr split_node_;
-  std::vector<ge::Expression> output_shape_;
-  std::vector<std::vector<ge::Expression>> input_shapes_;
+  NodePtr asc_backend_node_;
+  std::vector<AscNodePtr> split_nodes_;
+  std::vector<std::vector<ge::Expression>> output_shapes_;
+  std::vector<ge::Expression> input_shape_;
   SplitCase case_ = SplitCase::kNoLifting;
   size_t split_dim_ = 0;
   int64_t total_fused_dim_size_ = 0L;
-  int64_t output_dim_size_ = -1L;
+  int64_t input_dim_size_ = -1L;
 };
 }  // namespace ge
 

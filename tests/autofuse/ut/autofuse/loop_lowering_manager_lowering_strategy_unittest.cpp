@@ -409,7 +409,7 @@ TEST_F(LoopGraphLoweringStrategyUTV2, SkipSplitAsDisabled) {
     auto data = es_graph_->CreateInput(0, "data", nullptr);
     data.SetSymbolShape({"6", "s1", "s2"});
     auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
-    auto outputs = es::Split(split_dim,data, 2,2);
+    auto outputs = es::Split(split_dim,data, 2);
     outputs[0].SetSymbolShape({"3", "s1", "s2"});
     outputs[1].SetSymbolShape({"3", "s1", "s2"});
     es_graph_->SetOutput(outputs[0], 0);

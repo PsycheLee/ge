@@ -14,98 +14,66 @@
 #include "graph/debug/ge_op_types.h"
 #include "symbolizer/symbolic_utils.h"
 #include "lower_split_helper.h"
+#include "utils/autofuse_utils.h"
 
 namespace ge {
 namespace {
 constexpr int64_t kAlignment = 32;
-constexpr uint32_t kMaxInputNum = 63U;
+constexpr uint32_t kMaxOutputNum = 63U;
 }  // namespace
-LowerSplitHelper::LowerSplitHelper(NodePtr fused_asc_backend_node) :
-    fused_asc_backend_node_(std::move(fused_asc_backend_node)) {
+LowerSplitHelper::LowerSplitHelper(NodePtr asc_backend_node) :
+    asc_backend_node_(std::move(asc_backend_node)) {
 }
 
-graphStatus LowerSplitHelper::LiftingPoorPerfFusedAscBackendOps(const ComputeGraphPtr &graph) {
-  for (const auto &node : graph->GetAllNodes()) {
-    if (node->GetType() == kFusedAscBackendType) {
-      LowerSplitHelper lower_split_helper(node);
-      GE_ASSERT_GRAPH_SUCCESS(lower_split_helper.LiftingPoorPerfFusedAscBackendOp(),
-                              "Failed to process %s", node->GetNamePtr());
-    }
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
-graphStatus LowerSplitHelper::LiftingPoorPerfFusedAscBackendOp() {
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(!FindSplitAscBackendNode(), GRAPH_SUCCESS, "split node not found");
-  bool need_lifting = false;
-  GE_ASSERT_SUCCESS(NeedLifting(need_lifting));
-  if (need_lifting) {
-    GE_ASSERT_SUCCESS(UnfoldFusedAscBackend());
-  }
+graphStatus LowerSplitHelper::InitAndCheck() {
+  GE_ASSERT_NOTNULL(asc_backend_node_->GetOpDescBarePtr());
+  const auto attr = asc_backend_node_->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_TRUE(attr->HasFuseType(loop::FuseType::kSplit));
+  const auto &asc_graph = attr->GetAscGraph();
+  GE_ASSERT_NOTNULL(asc_graph);
+  FindSplitNodes(*asc_graph, split_nodes_);
+  GE_ASSERT_TRUE(split_nodes_.size() != 0U);
   return GRAPH_SUCCESS;
 }
 
-bool LowerSplitHelper::FindSplitAscBackendNode() {
-  bool found = false;
-  GE_ASSERT_NOTNULL(fused_asc_backend_node_->GetOpDescBarePtr());
-  const auto attr = fused_asc_backend_node_->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
-  if (attr != nullptr) {
-    graph_ = attr->GetFuseComputeGraph();
-    GE_ASSERT_NOTNULL(graph_);
-    for (const auto &node : graph_->GetAllNodes()) {
-      GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
-      const auto sub_attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
-      if ((sub_attr != nullptr) && (sub_attr->GetFuseType() == loop::FuseType::kSplit)) {
-        split_asc_backend_node_ = node;
-        const auto &asc_graph = sub_attr->GetAscGraph();
-        GE_ASSERT_NOTNULL(asc_graph);
-        split_node_ = FindSplitNode(*asc_graph);
-        GE_ASSERT_NOTNULL(split_node_);
-        found = true;
-        break;
-      }
-    }
-  }
-  return found;
-}
-
-AscNodePtr LowerSplitHelper::FindSplitNode(const AscGraph &asc_graph) {
+void LowerSplitHelper::FindSplitNodes(const AscGraph &asc_graph, std::vector<AscNodePtr> &split_nodes) {
   AscNodePtr split_node;
   for (const auto &n : asc_graph.GetAllNodes()) {
-    if (n->GetType() == kSplitType) {
-      split_node = n;
-      break;
+    if (AutofuseUtils::IsSplitType(n->GetType())) {
+      split_nodes.emplace_back(n);
     }
   }
-  return split_node;
 }
 
 graphStatus LowerSplitHelper::ParseSplitNode() {
   bool found = false;
-  for (size_t i = 0U; i < split_node_->inputs.Size(); ++i) {
-    input_shapes_.emplace_back(split_node_->inputs[i].attr.repeats);
+  for (auto split_node : split_nodes_) {
+    output_shapes_.emplace_back(split_node->outputs[0].attr.repeats);
   }
-  output_shape_ = split_node_->outputs[0].attr.repeats;
-  GE_ASSERT_EQ(input_shapes_.front().size(), output_shape_.size());
-  for (size_t i = 0U; i < output_shape_.size(); ++i) {
-    if (input_shapes_.front()[i] != output_shape_[i]) {
+  GE_ASSERT_TRUE(split_nodes_.size() >= 1U);
+  input_shape_ = split_nodes_[0]->inputs[0].attr.repeats;
+  GE_ASSERT_EQ(input_shape_.size(), output_shapes_.front().size());
+  for (size_t i = 0U; i < input_shape_.size(); ++i) {
+    // 单输出的split可能输入输出形状一致
+    if (output_shapes_.front()[i] != input_shape_[i]) {
       split_dim_ = i;
       found = true;
       break;
     }
   }
   GE_ASSERT_TRUE(found,
-                 "[%s] failed to find split dim, input_shape[0] = %s, output_shape = %s",
-                 fused_asc_backend_node_->GetNamePtr(),
-                 ToString(input_shapes_.front()).c_str(),
-                 ToString(output_shape_).c_str());
+                 "[%s] failed to find split dim, input_shape = %s, output_shapes[0] = %s",
+                 asc_backend_node_->GetNamePtr(),
+                 ToString(input_shape_).c_str(),
+                 ToString(output_shapes_.front()).c_str());
   return GRAPH_SUCCESS;
 }
 
 graphStatus LowerSplitHelper::ParseSplitCase() {
-  int64_t stride = ge::GetSizeByDataType(split_node_->GetOpDesc()->GetOutputDesc(0).GetDataType());
-  for (size_t i = split_dim_ + 1U; i < output_shape_.size(); ++i) {
-    auto &dim_expr = output_shape_[i];
+  GE_ASSERT_TRUE(split_nodes_.size() >= 1U);
+  int64_t stride = ge::GetSizeByDataType(split_nodes_[0]->GetOpDesc()->GetOutputDesc(0).GetDataType());
+  for (size_t i = split_dim_ + 1U; i < input_shape_.size(); ++i) {
+    auto &dim_expr = input_shape_[i];
     if (dim_expr.IsConstExpr()) {
       int64_t split_dim_size = -1;
       dim_expr.GetConstValue(split_dim_size);
@@ -115,12 +83,17 @@ graphStatus LowerSplitHelper::ParseSplitCase() {
     }
   }
   size_t num_aligned = 0;
-  for (const auto in_anchor : split_asc_backend_node_->GetAllInDataAnchorsPtr()) {
-    if (in_anchor != nullptr) {
-      GE_ASSERT_TRUE(static_cast<size_t>(in_anchor->GetIdx()) < input_shapes_.size());
-      auto &input_shape = input_shapes_[in_anchor->GetIdx()];
-      GE_ASSERT_EQ(input_shape.size(), output_shape_.size());
-      const auto dim_size = input_shape[split_dim_];
+  GE_ASSERT_NOTNULL(asc_backend_node_);
+  GELOGD("node: %s(%s), in anchor size: %d, out anchor size: %d", asc_backend_node_->GetNamePtr(),
+         asc_backend_node_->GetTypePtr(), asc_backend_node_->GetAllInDataAnchorsSize(), asc_backend_node_->GetAllOutDataAnchorsSize());
+  for (const auto split_node : split_nodes_) {
+    auto out_anchor = split_node->GetOutDataAnchor(0);
+    if (out_anchor != nullptr) {
+      GE_ASSERT_TRUE(static_cast<size_t>(out_anchor->GetIdx()) < output_shapes_.size());
+      auto &output_shape = output_shapes_[out_anchor->GetIdx()];
+      GE_ASSERT_EQ(output_shape.size(), input_shape_.size());
+      GE_ASSERT_TRUE(split_dim_< output_shape.size());
+      const auto dim_size = output_shape[split_dim_];
       GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size.IsConstExpr()),
                                      ge::SUCCESS,
                                      "contains non-const dim: %s",
@@ -128,23 +101,58 @@ graphStatus LowerSplitHelper::ParseSplitCase() {
       int64_t split_dim_size_val = -1;
       (void) dim_size.GetConstValue(split_dim_size_val);
       GE_CHK_BOOL_RET_SPECIAL_STATUS(split_dim_size_val < 0, ge::SUCCESS,
-                                     "input[%zu] contains %ld dim", in_anchor->GetIdx(), split_dim_size_val);
-      GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor());
-      const auto peer_node = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
-      GE_ASSERT_NOTNULL(peer_node);
-      GELOGI("input[%d] connected to %s(%s)", in_anchor->GetIdx(), peer_node->GetNamePtr(), peer_node->GetTypePtr());
-      if (peer_node->GetType() == kAscBackendType) {
-        total_fused_dim_size_ += split_dim_size_val;
+                                     "output[%zu] contains %ld dim", out_anchor->GetIdx(), split_dim_size_val);
+      GE_ASSERT_TRUE(!out_anchor->GetPeerInDataAnchors().empty());
+      for (auto peer_in_anchor: out_anchor->GetPeerInDataAnchors()) {
+        const auto peer_node = peer_in_anchor->GetOwnerNodeBarePtr();
+        GE_ASSERT_NOTNULL(peer_node);
+        GELOGI("output[%d] connected to %s(%s)", out_anchor->GetIdx(), peer_node->GetNamePtr(), peer_node->GetTypePtr());
+        if (peer_node->GetType() != kStoreType) {
+          total_fused_dim_size_ += split_dim_size_val;
+        }
+        num_aligned += static_cast<int64_t>(stride * split_dim_size_val % kAlignment == 0);
       }
-      num_aligned += static_cast<int64_t>(stride * split_dim_size_val % kAlignment == 0);
     }
   }
   case_ = split_dim_ == 0 ? SplitCase::kFirstDim :
-          (num_aligned == split_asc_backend_node_->GetInDataNodesSize() ? SplitCase::kAllAligned
+          (num_aligned == asc_backend_node_->GetOutDataNodesSize() ? SplitCase::kAllAligned
                                                                          : SplitCase::kOther);
   return GRAPH_SUCCESS;
 }
+
 graphStatus LowerSplitHelper::NeedLifting(bool &need_lifting) {
+  GE_ASSERT_GRAPH_SUCCESS(InitAndCheck());
+  bool ratio_need_lifting;
+  GE_ASSERT_GRAPH_SUCCESS(CheckFuseOtherNodes(need_lifting));
+  // 暂时仅保留分支，待调试完放开
+  GE_ASSERT_GRAPH_SUCCESS(CheckFuseRatio(ratio_need_lifting));
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerSplitHelper::CheckFuseOtherNodes(bool &need_lifting) {
+  const auto desc = asc_backend_node_->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(desc);
+  const auto attr = desc->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(attr);
+  auto origin_nodes = attr->GetOriginNodes();
+  for (auto &origin_node : origin_nodes) {
+    // 如果有融合其它类型的节点，则判断不需要lifting
+    if (!AutofuseUtils::IsSplitType(origin_node->GetType())) {
+      need_lifting = false;
+      return GRAPH_SUCCESS;
+    }
+  }
+  // 如果存在同一个原节点lowering成的split节点被融合到其它节点，则可能会导致canfuse后的此ascbackend输出比原split节点少，此时也暂时不lifting
+  GE_ASSERT_TRUE(origin_nodes.size() >= 1U);
+  if (asc_backend_node_->GetAllOutDataAnchorsSize() < origin_nodes[0]->GetAllOutDataAnchorsSize()) {
+    need_lifting = false;
+    return GRAPH_SUCCESS;
+  }
+  need_lifting = true;
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerSplitHelper::CheckFuseRatio(bool &need_lifting) {
   static const std::map<SplitCase, std::string> kCaseToName
       {{SplitCase::kFirstDim, "first_dim"}, {SplitCase::kAllAligned, "aligned"}, {SplitCase::kOther, "other"}};
   static const std::map<SplitCase, ge::float64_t> kCaseToRatio{
@@ -152,57 +160,35 @@ graphStatus LowerSplitHelper::NeedLifting(bool &need_lifting) {
       {SplitCase::kAllAligned, 0.3333},
       {SplitCase::kOther, 0.3333},
   };
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(split_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
-                                 "num_inputs = %zu, do not lifting",
-                                 split_asc_backend_node_->GetAllInDataAnchorsSize());
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(split_asc_backend_node_->GetOutDataNodesSize() == 1U, GRAPH_SUCCESS, "single output");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(asc_backend_node_->GetAllOutDataAnchorsSize() > kMaxOutputNum, GRAPH_SUCCESS,
+                                 "num_outputs = %zu, do not lifting",
+                                 asc_backend_node_->GetAllOutDataAnchorsSize());
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(asc_backend_node_->GetOutDataNodesSize() == 1U, GRAPH_SUCCESS, "single output");
   GE_ASSERT_SUCCESS(ParseSplitNode());
   // 暂不处理split_dim后为动态shape的场景
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(!output_shape_[split_dim_].IsConstExpr(),
+  GE_ASSERT_TRUE(split_dim_< input_shape_.size());
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(!input_shape_[split_dim_].IsConstExpr(),
                                  GRAPH_SUCCESS,
                                  "split dim size is non-const");
-  (void) output_shape_[split_dim_].GetConstValue(output_dim_size_);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(output_dim_size_ <= 0,
+  (void) input_shape_[split_dim_].GetConstValue(input_dim_size_);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(input_dim_size_ <= 0,
                                  GRAPH_SUCCESS,
                                  "split dim size is not positive");
   GE_ASSERT_SUCCESS(ParseSplitCase());
   GE_CHK_BOOL_RET_SPECIAL_STATUS(case_ == SplitCase::kNoLifting, GRAPH_SUCCESS, "No need for lifting");
-  auto buffer_ratio = static_cast<float64_t>(total_fused_dim_size_) / static_cast<float64_t>(output_dim_size_);
+  auto buffer_ratio = static_cast<float64_t>(total_fused_dim_size_) / static_cast<float64_t>(input_dim_size_);
   auto threshold = kCaseToRatio.at(case_);
   need_lifting = buffer_ratio < threshold;
-  GELOGI("FusedAscBackend: %s, split: %s, case = %s, ratio = %ld/%ld = %.15f, threshold = %f, need_lifting = %d",
-         fused_asc_backend_node_->GetNamePtr(), split_node_->GetNamePtr(),
-         kCaseToName.at(case_).c_str(), total_fused_dim_size_, output_dim_size_,
+  std::stringstream ss;
+  ss << "splits: [";
+  for (auto n : split_nodes_) {
+    ss << n->GetName() << ", ";
+  }
+  ss<< "]";
+  GELOGI("AscBackend: %s, %s, case = %s, ratio = %ld/%ld = %.15f, threshold = %f, need_lifting = %d",
+         asc_backend_node_->GetNamePtr(), ss.str().c_str(),
+         kCaseToName.at(case_).c_str(), total_fused_dim_size_, input_dim_size_,
          buffer_ratio, threshold, need_lifting);
   return GRAPH_SUCCESS;
-}
-
-graphStatus LowerSplitHelper::UnfoldFusedAscBackend() const {
-  auto is_valid_graph = CheckGraph();
-  GE_LOGW_IF(!is_valid_graph, "[%s] skip unfold, graph is abnormal", fused_asc_backend_node_->GetNamePtr());
-  if (is_valid_graph) {
-    GELOGI("FusedAscBackend node name = [%s], AscBackend node name = [%s], split node name = [%s]",
-           fused_asc_backend_node_->GetNamePtr(), split_asc_backend_node_->GetNamePtr(), split_node_->GetNamePtr());
-    auto parent_graph = fused_asc_backend_node_->GetOwnerComputeGraph();
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::UnfoldGraph(graph_, parent_graph, fused_asc_backend_node_, nullptr),
-                            "Failed to unfold graph");
-    GE_ASSERT_GRAPH_SUCCESS(parent_graph->TopologicalSorting());
-  }
-  return GRAPH_SUCCESS;
-}
-
-bool LowerSplitHelper::CheckGraph() const {
-  auto split_output_node = graph_->FindFirstNodeMatchType(NETOUTPUT);
-  GE_WARN_ASSERT(split_output_node != nullptr);
-  auto in_num = graph_->GetInputNodes().size();
-  auto parent_in_num = static_cast<size_t>(fused_asc_backend_node_->GetAllInDataAnchorsSize());
-  GE_WARN_ASSERT(in_num == parent_in_num, "[%s] input not match, in_num = %u, parent_node in_num = %u",
-                 fused_asc_backend_node_->GetNamePtr(), in_num, parent_in_num);
-
-  auto out_num = split_output_node->GetAllInDataAnchorsSize();
-  auto parent_out_num = fused_asc_backend_node_->GetAllOutDataAnchorsSize();
-  GE_WARN_ASSERT(out_num == parent_out_num, "[%s] output not match, out_num = %u, parent out_num = %u",
-                 fused_asc_backend_node_->GetNamePtr(), out_num, parent_out_num);
-  return true;
 }
 }  // namespace ge

@@ -878,8 +878,9 @@ EsbTensor *EsConcatFromSequence(EsbTensor *handle, int64_t axis, int64_t new_axi
 EsbTensor *EsConcatV2(EsbTensor **x, int64_t x_num, EsbTensor *concat_dim, int64_t N);
 EsbTensor *EsConcatV2D(EsbTensor **x, int64_t x_num, int64_t concat_dim, int64_t N);
 
-std::vector<EsbTensor*> EsSplit(EsbTensor *split_dim, EsbTensor *x, int64_t x_num, int64_t N);
-std::vector<EsbTensor*> EsSplitD(EsbTensor *x, int64_t split_dim, int64_t x_num, int64_t N);
+std::vector<EsbTensor*> EsSplit(EsbTensor *split_dim, EsbTensor *x, int64_t x_num);
+std::vector<EsbTensor*> EsSplitD(EsbTensor *x, int64_t split_dim, int64_t x_num);
+std::vector<EsbTensor*> EsSplitV(EsbTensor *x, EsbTensor *size_splits, EsbTensor *split_dim, int64_t num_split);
 
 typedef struct {
   EsbTensor *out_data;

@@ -27,6 +27,7 @@
 
 #include "ascir_ops_utils.h"
 #include "backend/backend_spec.h"
+#include "op_helper/lower_split_helper.h"
 
 namespace ge {
 using namespace autofuse;
@@ -339,8 +340,6 @@ graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const g
 }
 
 graphStatus LiftingAscBackendOp(const NodePtr &node) {
-  const auto asc_output = node->GetOutDataAnchor(0);
-  GE_ASSERT_NOTNULL(asc_output);
   const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_WARN_ASSERT(fuse_attr != nullptr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
   std::vector<const ge::Node *> origin_nodes = fuse_attr->GetOriginNodes();
@@ -359,22 +358,26 @@ graphStatus LiftingAscBackendOp(const NodePtr &node) {
       }
     }
   }
+  auto origin_index = 0U;
+  for (auto asc_output: node->GetAllOutDataAnchors()) {
+    GE_ASSERT_NOTNULL(asc_output);
+    GE_ASSERT_TRUE(fuse_attr->GetOriginOutputBuffers().size() > origin_index);
+    const auto origin_output = fuse_attr->GetOriginOutputBuffers()[origin_index++];
+    for (auto &peer : asc_output->GetPeerAnchors()) {
+      GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_output).c_str(), loop::BufferName(peer).c_str(),
+             loop::BufferName(origin_output).c_str());
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_output, peer->shared_from_this()));
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_output->shared_from_this(), peer));
+    }
 
-  const auto origin_output = fuse_attr->GetOriginOutputBuffers()[0];
-  for (auto &peer : asc_output->GetPeerAnchors()) {
-    GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_output).c_str(), loop::BufferName(peer).c_str(),
-           loop::BufferName(origin_output).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_output, peer->shared_from_this()));
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_output->shared_from_this(), peer));
-  }
-
-  auto origin_control = origin_output->GetOwnerNode()->GetOutControlAnchor();
-  auto asc_control = asc_output->GetOwnerNode()->GetOutControlAnchor();
-  for (auto &peer : asc_control->GetPeerAnchors()) {
-    GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_control).c_str(), loop::BufferName(peer).c_str(),
-           loop::BufferName(origin_control).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_control, peer));
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_control, peer));
+    auto origin_control = origin_output->GetOwnerNode()->GetOutControlAnchor();
+    auto asc_control = asc_output->GetOwnerNode()->GetOutControlAnchor();
+    for (auto &peer : asc_control->GetPeerAnchors()) {
+      GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_control).c_str(), loop::BufferName(peer).c_str(),
+             loop::BufferName(origin_control).c_str());
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_control, peer));
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_control, peer));
+    }
   }
   GE_ASSERT_GRAPH_SUCCESS(RecoverInitControlEdge(origin_nodes));
   return GRAPH_SUCCESS;
@@ -1096,6 +1099,12 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
     return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs);
   }
+  if (fuse_attrs->HasFuseType(loop::FuseType::kSplit)) {
+    bool need_lifting = false;
+    LowerSplitHelper split_helper(node);
+    split_helper.NeedLifting(need_lifting);
+    return !need_lifting;
+  }
   auto origin_nodes = fuse_attrs->GetOriginNodes();
   vector<const Node*> compute_ops = GetComputeOps(origin_nodes);
   if (compute_ops.size() >= min_compute_nodes) {
@@ -1160,16 +1169,23 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
     }
     static constexpr size_t kMinComputeNodes = 2U;
     if (IsSkipLifting(node, kMinComputeNodes)) {
+      GELOGD("skip lifing node: %s(%s) at IsSkipLifting.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
     auto &origin_output = fuse_attrs->GetOriginOutputBuffers()[0];
     GE_ASSERT_NOTNULL(origin_output);
+    const auto &origin_node = origin_output->GetOwnerNode();
+    GE_ASSERT_NOTNULL(origin_node);
 
-    if (origin_output->GetOwnerNode()->GetAllOutDataAnchorsSize() > 1U) {
-      auto &maybe_lifting = node_maybe_lifting_outputs[origin_output->GetOwnerNode()];
+    if (origin_node->GetAllOutDataAnchorsSize() > 1U) {
+      auto &maybe_lifting = node_maybe_lifting_outputs[origin_node];
       maybe_lifting.push_back(node);
-      GELOGD("Maybe lifting %s of node %s", node->GetName().c_str(), origin_output->GetOwnerNode()->GetName().c_str());
-      if (maybe_lifting.size() == origin_output->GetOwnerNode()->GetAllOutDataAnchorsSize()) {
+      GELOGD("Maybe lifting %s of node %s", node->GetName().c_str(), origin_node->GetName().c_str());
+      size_t num_of_out_anchors = 0U;
+      for (const auto &lifting_node : maybe_lifting) {
+        num_of_out_anchors += lifting_node->GetAllOutDataAnchorsSize();
+      }
+      if (num_of_out_anchors == origin_node->GetAllOutDataAnchorsSize()) {
         GELOGI("Lift AscBackend nodes %s, node list is %s, as: Num fused nodes %zu < %zu.",
                loop::StrJoin(maybe_lifting, [](const NodePtr &n) { return n->GetName(); }).c_str(),
                loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const Node *n) {
