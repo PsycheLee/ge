@@ -156,14 +156,14 @@ TEST_F(TestAoe, test_build_mode_build_step_with_function_node_case_const_input) 
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;
-  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterProcessBeforeInfershape");
+  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterInferFormatAndShape");
   ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PrepareAfterInsertAipp) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 2);  // TODO: other check
   };
 
-  CHECK_GRAPH(PrepareAfterProcessBeforeInfershape) {
+  CHECK_GRAPH(PrepareAfterInferFormatAndShape) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 1);  // TODO: other check
   };
 };
@@ -185,14 +185,14 @@ TEST_F(TestAoe, test_build_mode_build_step_with_function_node_case_const_input_s
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;
-  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterProcessBeforeInfershape");
+  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterInferFormatAndShape");
   ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PrepareAfterInsertAipp) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 2);  // TODO: other check
   };
 
-  CHECK_GRAPH(PrepareAfterProcessBeforeInfershape) {
+  CHECK_GRAPH(PrepareAfterInferFormatAndShape) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 1);  // TODO: other check
   };
 };
@@ -214,14 +214,14 @@ TEST_F(TestAoe, test_build_mode_build_step_with_function_if_const_input) {
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;
-  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterProcessBeforeInfershape");
+  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterInferFormatAndShape");
   ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PrepareAfterInsertAipp) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 2);  // TODO: other check
   };
 
-  CHECK_GRAPH(PrepareAfterProcessBeforeInfershape) {
+  CHECK_GRAPH(PrepareAfterInferFormatAndShape) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 1);  // TODO: other check
   };
 };
@@ -243,14 +243,14 @@ TEST_F(TestAoe, test_build_mode_build_step_with_function_node2) {
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;
-  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterProcessBeforeInfershape");
+  DUMP_GRAPH_WHEN("PrepareAfterInsertAipp", "PrepareAfterInferFormatAndShape");
   ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PrepareAfterInsertAipp) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 2);  // TODO: other check
   };
 
-  CHECK_GRAPH(PrepareAfterProcessBeforeInfershape) {
+  CHECK_GRAPH(PrepareAfterInferFormatAndShape) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 2);  // TODO: other check
   };
 };
