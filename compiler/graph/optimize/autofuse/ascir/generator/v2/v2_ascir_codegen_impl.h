@@ -1315,7 +1315,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegen {
 class PowAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcPowTmpSize(node);
+    return CalcPowTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {

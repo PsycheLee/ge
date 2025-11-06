@@ -129,5 +129,16 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBinaryApiTmpSize(const ge::AscN
   tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
   return tmpBufDescs;
 }
+
+bool IsAllScalarOrUbScalar(ge::AscNodeInputs &node_inputs) {
+  for (uint32_t i = 0; i < node_inputs.Size(); i++) {
+    for (uint32_t j = 0; j < node_inputs[i].attr.repeats.size(); j++) {
+      if (SymbolicUtils::StaticCheckEq(node_inputs[i].attr.repeats[j], Symbol(1)) != TriBool::kTrue) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
-}
+}  // namespace ascir
+}  // namespace ge

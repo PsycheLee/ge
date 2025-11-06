@@ -17,18 +17,6 @@
 #include "graph/symbolizer/symbolic_utils.h"
 namespace ge {
 namespace ascir {
-bool IsAllScalarOrUbScalar(ge::AscNodeInputs &node_inputs)
-{
-  for (uint32_t i = 0; i < node_inputs.Size(); i++) {
-    for (uint32_t j = 0; j < node_inputs[i].attr.repeats.size(); j++) {
-      if (SymbolicUtils::StaticCheckEq(node_inputs[i].attr.repeats[j], Symbol(1)) != TriBool::kTrue) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcPowTmpSize(const ge::AscNode &node)
 {
   auto node_inputs = node.inputs;
