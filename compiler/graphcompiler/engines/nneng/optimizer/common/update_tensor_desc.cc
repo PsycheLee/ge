@@ -15,6 +15,10 @@
 #include "expand_dimension.h"
 
 namespace fe {
+const std::set<ge::Format> formatNZSet = {ge::FORMAT_FRACTAL_NZ, ge::FORMAT_FRACTAL_NZ_C0_2,
+                                          ge::FORMAT_FRACTAL_NZ_C0_4, ge::FORMAT_FRACTAL_NZ_C0_8,
+                                          ge::FORMAT_FRACTAL_NZ_C0_16, ge::FORMAT_FRACTAL_NZ_C0_32};
+
 ge::GeShape GetNewShape(const ge::OpDescPtr& op_desc_ptr, const ge::GeShape& old_shape,
                         const ge::Format& old_format, const ge::Format& new_format,
                         const int64_t& op_imply_type, const ge::DataType& current_data_type,
@@ -23,7 +27,7 @@ ge::GeShape GetNewShape(const ge::OpDescPtr& op_desc_ptr, const ge::GeShape& old
   ge::Format op_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(new_format));
   /* other format to Nz or ND to (FRACTAL_Z / FRACTAL_ZN_RNN / ND_RNN_BIAS),
    * the size of original shape does not need to be 4 */
-  if (old_dim_vec_size < NCHW_DIMENSION_NUM && op_primary_format != ge::FORMAT_FRACTAL_NZ &&
+  if (old_dim_vec_size < NCHW_DIMENSION_NUM && formatNZSet.find(op_primary_format) == formatNZSet.end() &&
       ((op_primary_format != ge::FORMAT_FRACTAL_Z && op_primary_format != ge::FORMAT_FRACTAL_ZN_RNN &&
         op_primary_format != ge::FORMAT_ND_RNN_BIAS) || old_format != ge::FORMAT_ND)) {
     FE_LOGW("Get shape not successfully: old format is %s, new format is %s, old dimension is %u.",
