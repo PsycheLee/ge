@@ -11,6 +11,7 @@
 #include "common/checker.h"
 #include "api_call/utils/api_call_factory.h"
 #include "ascir_utils.h"
+#include "backend/backend_spec.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
 using namespace std;
@@ -27,7 +28,6 @@ const std::string kEnCacheOriginBroadcastAxis = "enable_cache_origin_brc_axis";
 const std::string kEnCacheFusedBroadcastAxis = "enable_cache_fused_brc_axis";
 const std::string kEnCacheA = "dis_enable_cache_a";
 const std::string kEnCacheR = "dis_enable_cache_r";
-constexpr int64_t kMaxGroupPerCompileUnit = 5;
 constexpr uint32_t kFuncIdBegin = 20000000U;
 constexpr const char kInputTensorDescName[] = "input_tensor_desc";
 constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
@@ -3697,7 +3697,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
       }
       per_group_func_calls.emplace_back(std::move(func_calls));
     }
-    if (per_group_func_calls.size() <= kMaxGroupPerCompileUnit) {
+    if (per_group_func_calls.size() <= GetMaxGroupPerCompileUnit()) {
       AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
     } else {
       const auto kernel_args = PackingFuncArgs("AutofuseTilingData", fused_schedule_result, use_list_tensor);
@@ -3727,6 +3727,16 @@ Status Kernel::GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResul
     }
   }
   return ge::SUCCESS;
+}
+
+int64_t Kernel::GetMaxGroupPerCompileUnit() {
+  constexpr int64_t kMaxGroupPerCompileUnit = 5;
+  auto backend_spec = optimize::BackendSpec::GetInstance();
+  auto max_group_per_compile_unit = kMaxGroupPerCompileUnit;
+  if (backend_spec != nullptr) {
+    max_group_per_compile_unit = backend_spec->max_group_num_per_compile_unit;
+  }
+  return max_group_per_compile_unit;
 }
 
 std::string Kernel::GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data,
@@ -3891,8 +3901,9 @@ std::vector<std::string> Kernel::GenPackingFunctions(std::stringstream &ss_defin
   std::vector<std::string> func_names;
   auto remaining_groups = static_cast<int64_t>(per_group_func_calls.size());
   auto begin = per_group_func_calls.cbegin();
+  auto max_group_per_compile_unit = GetMaxGroupPerCompileUnit();
   while (remaining_groups > 0) {
-    const auto num = std::min(remaining_groups, kMaxGroupPerCompileUnit);
+    const auto num = std::min(remaining_groups, max_group_per_compile_unit);
     const auto end = begin + num;
     const auto &func_name = "packed_functions_" + std::to_string(function_id);
     // codegen packing func definition

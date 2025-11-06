@@ -28,6 +28,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   Status Generate(ascir::HintGraph &graph,
                   std::vector<ascir::ImplGraph> &graphs,
                   std::vector<std::string> &score_functions) override;
+  ConcatFusionCaseGenerator& SetConvertToStoreMode();
 
  private:
   Status AddTemplateForSplitConcat(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
@@ -68,6 +69,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                 const ge::Axis &to_axis);
   static ge::Status UpdateRepeatAndStrides(const ge::AscNodePtr &node, size_t axis_index,
                                            const ge::Expression &axis_size, ge::AscTensorAttr &tensor_attr);
+  static Status InsertAxis(ascir::ImplGraph &optimized_graph);
 
   std::vector<ge::AscNodePtr> post_concat_nodes_;
   std::map<std::string, std::vector<int32_t>> out_node_name_to_indices_;
@@ -75,6 +77,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   ascir::AxisId concat_axis_id_ = -1;
   size_t concat_dim_ = std::numeric_limits<size_t>::max();
   bool support_small_tail_ = false;
+  bool convert_to_store_ = false;
 };
 }  // namespace optimize
 

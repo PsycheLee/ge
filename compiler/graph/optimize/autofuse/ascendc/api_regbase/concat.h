@@ -13,7 +13,6 @@
 namespace concat {
 template<size_t INPUT_NUM>
 struct ConcatTiling {
-  static constexpr bool kIsPadded = false;
   uint32_t num_rows;
   uint32_t num_dst_cols;
   uint32_t num_srcs_cols[INPUT_NUM];
@@ -21,13 +20,18 @@ struct ConcatTiling {
 
 template<size_t INPUT_NUM>
 struct ConcatTilingPadded {
-  static constexpr bool kIsPadded = true;
   uint32_t num_rows;
   uint32_t num_dst_cols;
   uint32_t num_srcs_cols[INPUT_NUM];
   uint32_t src_row_strides[INPUT_NUM];
   uint32_t src_second_last_dim_strides[INPUT_NUM];
   uint32_t gather_mask_dim_sizes[INPUT_NUM];
+};
+
+template<size_t INPUT_NUM>
+struct ConcatTilingOneAxis {
+  uint32_t src_col_sizes[INPUT_NUM];
+  uint32_t dst_col_offsets[INPUT_NUM];
 };
 
 template<typename T>
@@ -337,7 +341,7 @@ __aicore__ inline void ConcatExtendInner(T *dst_addr, T *src_addrs[INPUT_NUM], L
                      tiling.num_rows, tiling.num_dst_cols, tiling.num_srcs_cols[i]);
       }
     } else {
-      if (tiling.num_srcs_cols[i] > kScatterMaxLen) {
+      if (tiling.src_row_strides[i] > kScatterMaxLen) {
         CopyPadded((__ubuf__ T *)(uint64_t)dst_addr + dst_col_offset, (__ubuf__ T *)(uint64_t)src_addrs[i],
                    tiling.num_rows, tiling.src_row_strides[i], tiling.num_dst_cols,
                    tiling.src_second_last_dim_strides[i], tiling.gather_mask_dim_sizes[i]);
@@ -375,6 +379,34 @@ __aicore__ inline void ConcatExtend(T *dst_addr,
   } else {
     ConcatExtendInner<T, uint16_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
   }
+}
+
+template<typename T>
+__aicore__ inline void CopyOneAxis(__ubuf__ T *dst_addr, __ubuf__ T *src_addr, uint32_t size) {
+  __VEC_SCOPE__ {
+    AscendC::MicroAPI::UnalignReg u0;
+    AscendC::MicroAPI::RegTensor<T> vd0;
+    AscendC::MicroAPI::DataCopy(vd0, src_addr);
+    AscendC::MicroAPI::DataCopyUnAlign(dst_addr, vd0, u0, size);
+    AscendC::MicroAPI::DataCopyUnAlignPost(dst_addr, u0, 0);
+  }
+}
+
+template <typename T, size_t INPUT_NUM, size_t... Is>
+inline __aicore__ void ConcatOneAxisUnroll(T *dst_addr,
+                                           T *src_addrs[INPUT_NUM],
+                                           const ConcatTilingOneAxis<INPUT_NUM> &tiling,
+                                           std::index_sequence<Is...>) {
+  ((CopyOneAxis((__ubuf__ T *)((uint64_t)dst_addr + tiling.dst_col_offsets[Is] * sizeof(T)),
+                (__ubuf__ T *)(uint64_t)src_addrs[Is],
+                tiling.src_col_sizes[Is])), ...);
+}
+
+template <typename T, size_t INPUT_NUM>
+inline __aicore__ void ConcatOneAxis(T *dst_addr,
+                                     T *src_addrs[INPUT_NUM],
+                                     const ConcatTilingOneAxis<INPUT_NUM> &tiling) {
+  ConcatOneAxisUnroll(dst_addr, src_addrs, tiling, std::make_index_sequence<INPUT_NUM>{});
 }
 }  // namespace concat
 

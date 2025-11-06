@@ -50,7 +50,7 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
 
   // 3.gather和concat融合,需要根据平台信息判断
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kConcat)){
-    if (BackendUtils::IsVertical(node1, node2) && backend_spec->gather_spec.enable_reduce_concat_fusion) {
+    if (BackendUtils::IsVertical(node1, node2) && backend_spec->gather_spec.enable_gather_concat_fusion) {
       return true;
     }
     GELOGI(

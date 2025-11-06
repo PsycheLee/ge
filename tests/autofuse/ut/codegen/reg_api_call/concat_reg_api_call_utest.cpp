@@ -134,6 +134,103 @@ class ConcatRegApiCallUTest : public ::testing::Test {
     concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), -1}, {}});
   }
 
+  static void Build1DConcatGraph(const std::vector<ge::Expression> &expressions,
+                               ge::AscGraph &graph,
+                               codegen::TPipe &tpipe,
+                               codegen::Tiler &tiler,
+                               DataType data_type = ge::DT_FLOAT16) {
+    auto s0 = One;
+    auto s1_1 = expressions[0];
+    auto s1_2 = expressions[1];
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1_1 + s1_2);
+
+    Data x_op("x", graph);
+    Load load_op("load");
+    Load load_op2("load2");
+    ge::ascir_op::Concat concat_op("concat");
+
+    graph.AddNode(load_op);
+    graph.AddNode(load_op2);
+
+    load_op.x = x_op.y;
+    load_op.attr.sched.axis = {z0.id, z1.id};
+    *load_op.y.axis = {z0.id, z1.id};
+    *load_op.y.repeats = {s0, s1_1};
+    *load_op.y.strides = {Zero, One};
+
+    load_op2.x = x_op.y;
+    load_op2.attr.sched.axis = {z0.id, z1.id};
+    *load_op2.y.axis = {z0.id, z1.id};
+    *load_op2.y.repeats = {s0, s1_2};
+    *load_op2.y.strides = {Zero, One};
+
+    // concat_op.x1 = load_op.y;
+    // concat_op.x2 = load_op2.y;
+    concat_op.x = {load_op.y, load_op2.y};
+    concat_op.attr.sched.axis = {z0.id, z1.id};
+    *concat_op.y.axis = {z0.id, z1.id};
+    *concat_op.y.repeats = {s0, s1_1 + s1_2};
+    *concat_op.y.strides = {Zero, One};
+
+    auto load = graph.FindNode("load");
+    load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load->attr.sched.loop_axis = z0.id;
+    load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+    load->outputs[0].attr.vectorized_strides = {Zero, One};
+    load->outputs[0].attr.dtype = data_type;
+    load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load->outputs[0].attr.mem.tensor_id = 0;
+    load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load->outputs[0].attr.que.id = 1;
+    load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    auto load2 = graph.FindNode("load2");
+    load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load2->attr.sched.loop_axis = z0.id;
+    load2->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+    load2->outputs[0].attr.vectorized_strides = {Zero, One};
+    load2->outputs[0].attr.dtype = data_type;
+    load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load2->outputs[0].attr.mem.tensor_id = 2;
+    load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load2->outputs[0].attr.que.id = 2;
+    load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    auto concat = graph.FindNode("concat");
+    concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
+    concat->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+    concat->outputs[0].attr.vectorized_strides = {Zero, One};
+    concat->outputs[0].attr.dtype = data_type;
+    concat->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+    concat->outputs[0].attr.mem.tensor_id = 3;
+    concat->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    concat->outputs[0].attr.que.id = 3;
+    concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1_1));
+    tiler.AddSizeVar(ge::SizeVar(s1_2));
+
+    // add load1 tensor
+    EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
+    EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
+
+    // add add tensor
+    EXPECT_EQ(tpipe.AddTensor(concat->outputs[0]), 0);
+
+    concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), -1}, {}});
+  }
+
   static void BuildConcat3DGraph(const std::vector<ge::Expression> &expressions,
                                  ge::AscGraph &graph,
                                  codegen::TPipe &tpipe,
@@ -553,5 +650,34 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B32_padded_concat_last_dim) {
       "};\n"
       "int32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\n"
       "concat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");
+}
+
+TEST_F(ConcatRegApiCallUTest, OneAxis) {
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+
+  ge::AscGraph graph("test_graph");
+  auto s1_1 = graph.CreateSizeVar(1);
+  auto s1_2 = graph.CreateSizeVar(1);
+
+  Build1DConcatGraph({s1_1, s1_2}, graph, tpipe, tiler, DT_INT32);
+
+  auto load = graph.FindNode("load");
+  auto load2 = graph.FindNode("load2");
+  auto concat = graph.FindNode("concat");
+
+  codegen::ConcatRegApiCall call("Concat");
+  EXPECT_EQ(call.Init(concat), 0);
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = load2->outputs[0].attr.mem.tensor_id;
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
+  std::cout << result << std::endl;
+  EXPECT_TRUE(result.find("concat::ConcatOneAxis") != std::string::npos);
 }
 }  // namespace codegen

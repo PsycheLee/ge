@@ -48,9 +48,11 @@ Status ConcatGroupPartitioner::Initialize() {
   }
   group_type_to_limit_[kGroupTypeDefault] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
+  group_type_to_limit_[kGroupTypeScalar] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTailAndAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
   int64_t known_rows = 1L;
+  bool all_known = true;
   for (size_t i = 0; i < concat_dim_; ++i) {
     const auto &expr = output_attr.repeats[i];
     if (expr.IsConstExpr()) {
@@ -58,8 +60,8 @@ Status ConcatGroupPartitioner::Initialize() {
       GE_ASSERT_TRUE(expr.GetConstValue(value) && (value >= 0));
       known_rows *= value;
     }
+    all_known = all_known && expr.IsConstExpr();
   }
-
   if (known_rows < kGroupParallelRowThreshold) {
     constexpr uint32_t kLargeInputNum = 512;
     constexpr uint32_t kMinGroupNum = 2U;
@@ -72,6 +74,7 @@ Status ConcatGroupPartitioner::Initialize() {
         num_inputs >= kLargeInputNum ? kMaxInputNum : (backend_spec->concat_alg == kConcatAlgTranspose) ? 32U : 16U;
     max_input_num_per_group_ = std::min(max_input_num_per_group_, max_input_num);
   }
+  is_concat_scalar_ = all_known && (known_rows == 1);
   GELOGI("output_repeat = %s, concat_dim = %zu, input_num = %u, max_input_num_per_group = %u",
          ge::ToString(output_attr.repeats).c_str(), concat_dim_, concat_node_->inputs.Size(), max_input_num_per_group_);
   return ge::SUCCESS;
@@ -144,7 +147,7 @@ bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, uint32_t new_gro
   auto merged_group_type = group_type_ & new_group_type;
   if (merged_group_type == 0U) {
     // 防止过小的group
-    if ((i - index_start_ == 1) && (group_type_ != kGroupTypeDefault)) {
+    if ((i - index_start_ == 1) && (group_type_ != kGroupTypeDefault) && (group_type_ != kGroupTypeScalar)) {
       GELOGD("group has only one element, convert to %s", GroupTypeToString(new_group_type).c_str());
       group_type_ = kGroupTypeDefault;
       return false;
@@ -241,6 +244,9 @@ int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(uint32_t group_type) con
 }
 
 int32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
+  if (is_concat_scalar_ && (size == 1)) {
+    return kGroupTypeScalar;
+  }
   bool aligned = ((size * dtype_size_) % kAlignment) == 0;
   bool is_small_tail = (can_use_small_tail_ && (size <= kSmallTailLimit));
   if (aligned && is_small_tail) {
@@ -255,6 +261,14 @@ int32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
   return kGroupTypeDefault;
 }
 
+void ConcatGroupPartitioner::MergeGroups(std::vector<ConcatGroup>::value_type &lhs_group,
+                                         std::vector<ConcatGroup>::value_type &rhs_group) {
+  rhs_group.start = lhs_group.start;
+  rhs_group.size += lhs_group.size;
+  lhs_group.size = 0;
+  lhs_group.end = lhs_group.start;
+}
+
 void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) {
   // 将过小的group转为default, 供后续合并
   ConvertToDefaultIfTooSmall();
@@ -262,14 +276,11 @@ void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) 
     auto &lhs_group = groups_[index];
     auto &rhs_group = groups_[index + 1];
     if (CanMerge(lhs_group, rhs_group)) {
+      // same mergeable group type
       // align + default -> default
-      // default + default -> default
-      if ((IsAligned(lhs_group.group_type) || (lhs_group.group_type == kGroupTypeDefault)) &&
-          (rhs_group.group_type == kGroupTypeDefault)) {
-        rhs_group.start = lhs_group.start;
-        rhs_group.size += lhs_group.size;
-        lhs_group.size = 0;
-        lhs_group.end = lhs_group.start;
+      if (((lhs_group.group_type != kGroupTypeNone) && (lhs_group.group_type == rhs_group.group_type)) ||
+          (IsAligned(lhs_group.group_type) && (rhs_group.group_type == kGroupTypeDefault))) {
+        MergeGroups(lhs_group, rhs_group);
       }
     }
   }
@@ -283,7 +294,9 @@ void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) 
 bool ConcatGroupPartitioner::CanMerge(const ConcatGroupPartitioner::ConcatGroup &lhs,
                                       const ConcatGroupPartitioner::ConcatGroup &rhs) const {
   auto total_num = (lhs.end - lhs.start) + (rhs.end - rhs.start);
-  return (total_num <= max_input_num_per_group_) && ((lhs.size + rhs.size) <= kMaxBlockSize);
+  auto any_group_has_single_item = (lhs.end - lhs.start == 1) || (rhs.end - rhs.start == 1);
+  return (any_group_has_single_item || (total_num <= max_input_num_per_group_)) &&
+         ((lhs.size + rhs.size) <= kMaxBlockSize);
 }
 
 void ConcatGroupPartitioner::ConvertToDefaultIfTooSmall() {
@@ -303,6 +316,7 @@ std::string ConcatGroupPartitioner::GroupTypeToString(uint32_t group_type) {
       {ConcatGroupPartitioner::kGroupTypeAligned, "Aligned"},
       {ConcatGroupPartitioner::kGroupTypeSmallTailAndAligned, "AlignAndSmallTail"},
       {ConcatGroupPartitioner::kGroupTypeSmallTail, "SmallTail"},
+      {ConcatGroupPartitioner::kGroupTypeScalar, "Scalar"},
   };
   return kGroupTypeToStr.at(group_type);
 }
