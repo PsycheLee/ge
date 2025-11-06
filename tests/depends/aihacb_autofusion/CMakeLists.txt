@@ -114,6 +114,7 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         ${ops_header_dir}
         ${ASCEND_INSTALL_PATH}/include/experiment/runtime
         ${ASCEND_INSTALL_PATH}/include/experiment/msprof
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 
 target_link_libraries(aihacb_autofusion_stub PRIVATE
