@@ -15,6 +15,8 @@
 #include "tf_optimizer/tf_optimizer.h"
 #include "tf_optimizer/tensorflow_util.h"
 #include "ir2tf/ir2tf_base_parser.h"
+#include "graph/operator_factory_impl.h"
+#include "graph/utils/op_desc_utils.h"
 #undef private
 #undef protected
 
@@ -33,6 +35,20 @@ using namespace aicpu;
 using namespace ge;
 using namespace std;
 
+static void RegisterOpCreator(const std::string &op_type, const std::vector<std::string> &input_names,
+                              const std::vector<std::string> &output_names) {
+  auto op_creator = [op_type, input_names, output_names](const std::string &name) -> Operator {
+    auto op_desc = make_shared<OpDesc>(name, op_type);
+    for (const auto &tensor_name : input_names) {
+      op_desc->AddInputDesc(tensor_name, {});
+    }
+    for (const auto &tensor_name : output_names) {
+      op_desc->AddOutputDesc(tensor_name, {});
+    }
+    return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+  };
+  OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator);
+}
 
 TEST(TfGraphOptimizer, Initialize_SUCCESS)
 {
@@ -157,6 +173,9 @@ TEST(TfGraphOptimizer, OptimizeFusedGraph_EndOp_SUCCESS)
 
 TEST(TfGraphOptimizer, OptimizeFusedGraph_SUCCESS)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
     GetGraphOptimizerObjs(graphOptimizers);
     ASSERT_NE(graphOptimizers["aicpu_tf_optimizer"], nullptr);
@@ -187,6 +206,9 @@ TEST(TfGraphOptimizer, OptimizeFusedGraph_SUCCESS)
 
 TEST(TfGraphOptimizer, OptimizeTfDebugFusedGraph_SUCCESS)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
     GetGraphOptimizerObjs(graphOptimizers);
     ASSERT_NE(graphOptimizers["aicpu_tf_optimizer"], nullptr);
@@ -628,6 +650,10 @@ TEST(TfGraphOptimizer, CreateNodeDefForGeNodeWithNodeDef_SUCCESS)
 
 TEST(TfGraphOptimizer, OptimizeCacheGraph_SUCCESS)
 {
+    RegisterOpCreator("CacheUpdate", {"x"}, {"y"});
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph");
     // create placehoder1 node
     OpDescPtr placeholderOpDescPtr1 = make_shared<OpDesc>("placeholder1", "PlaceHolder");
@@ -783,6 +809,9 @@ TEST(TfGraphOptimizer, OptimizeWholeGraph_SUCCESS)
 
 TEST(TfGraphOptimizer, RefCreateAndInsert_Succeed)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph");
     OpDescPtr opDescPtr = make_shared<OpDesc>("placeholder", "PlaceHolder");
 
@@ -843,6 +872,9 @@ TEST(TfGraphOptimizer, RefCreateAndInsert_Succeed)
 
 TEST(TfGraphOptimizer, RefInsert_Succeed)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph");
     OpDescPtr opDescPtr = make_shared<OpDesc>("placeholder", "PlaceHolder");
 
@@ -909,6 +941,9 @@ TEST(TfGraphOptimizer, RefInsert_Succeed)
 
 TEST(TfGraphOptimizer, RebuildTfNodeClusterMap_Succeed)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     TfOptimizer MyTfOptimizer;
     map<string, string> myOptions;
     myOptions[ge::SOC_VERSION] = "Ascend910";
@@ -1227,6 +1262,9 @@ TEST(TfGraphOptimizer, InsertTfNodeDefToOp_Deterministic)
 
 TEST(TfGraphOptimizer, OptimizeFusedGraphForOoLevel3_SUCCESS)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     std::map<std::string, std::string> ge_options = {{ge::OO_LEVEL, "O3"}};
     const std::unordered_map<std::string, OoInfo> &registered_opt_table =
       ge::OptionRegistry::GetInstance().GetRegisteredOptTable();
@@ -1263,6 +1301,9 @@ TEST(TfGraphOptimizer, OptimizeFusedGraphForOoLevel3_SUCCESS)
 
 TEST(TfGraphOptimizer, OptimizeFusedGraphForOoLevel1_SUCCESS)
 {
+    RegisterOpCreator("TemporaryVariable", {}, {"y"});
+    RegisterOpCreator("Assign", {"ref", "value"}, {"ref"});
+    RegisterOpCreator("Identity", {"x"}, {"y"});
     std::map<std::string, std::string> ge_options = {{ge::OO_LEVEL, "O1"}};
     const std::unordered_map<std::string, OoInfo> &registered_opt_table =
       ge::OptionRegistry::GetInstance().GetRegisteredOptTable();
