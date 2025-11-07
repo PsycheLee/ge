@@ -418,7 +418,7 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
                 .set_attr_t10(*tensor10);
   (void) graph.AddNodeByOp(op);
   std::string readable_dump = R"(graph(graph_EmptyListAttr):
-  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [true false true false]})
+  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [1 0 1 0]})
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));

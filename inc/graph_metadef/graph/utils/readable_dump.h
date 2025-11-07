@@ -21,12 +21,12 @@
 #include "graph/serialization/attr_serializer_registry.h"
 
 namespace ge {
-inline constexpr const char *const kIndentZero = "";   // 0个空格
-inline constexpr const char *const kIndentTwo = "  ";  // 2个空格
-inline constexpr const char *const kNetOutput = "NetOutput";
-inline constexpr const char *const kPrefixNodeInstance = "%";
-inline constexpr int32_t kAttrTensorShowNum = 6;
-inline constexpr int32_t kAttrTensorShowNumHalf = static_cast<int32_t>(kAttrTensorShowNum / 2);
+static constexpr const char *const kIndentZero = "";   // 0个空格
+static constexpr const char *const kIndentTwo = "  ";  // 2个空格
+static constexpr const char *const kNetOutput = "NetOutput";
+static constexpr const char *const kPrefixNodeInstance = "%";
+static constexpr int32_t kAttrTensorShowNum = 6;
+static constexpr int32_t kAttrTensorShowNumHalf = static_cast<int32_t>(kAttrTensorShowNum / 2);
 
 class ReadableDump {
  private:
@@ -179,62 +179,6 @@ class ReadableDump {
   static void GenGraphOutput(std::stringstream &graph_output_ss, const Node *net_output, OutputHandler &output_handler);
 
   static std::string ConvertTensorValue(const Tensor &tensor, DataType value_type, const std::string &sep);
-
-  template <typename T>
-  static std::string ConvertTensorValue(const Tensor &tensor, const std::string &sep) {
-    auto shape = tensor.GetTensorDesc().GetShape();
-    auto dims = shape.GetDims();
-
-    std::stringstream tensor_value_ss;
-    auto data_cnt = shape.GetShapeSize();
-    auto data_begin = reinterpret_cast<const T *>(tensor.GetData());
-
-    // 处理标量或单元素情况
-    if (tensor.GetSize() == 0) {
-      tensor_value_ss << "<empty>";
-      return tensor_value_ss.str();
-    }
-
-    tensor_value_ss << "[";
-    if (data_cnt ==0 || data_cnt == 1) {
-      if constexpr (std::is_same_v<T, bool>) {
-        tensor_value_ss << (*data_begin ? "true" : "false");
-      } else {
-        tensor_value_ss << std::to_string(*data_begin);
-      }
-    } else {
-      int32_t count = 0;
-      std::stringstream first_three_ss;
-      if constexpr (std::is_same_v<T, bool>) {
-        first_three_ss << (*data_begin ? "true" : "false");
-      } else {
-        first_three_ss << std::to_string(*data_begin);
-      }
-      std::stringstream last_three_ss;
-      for (auto data = std::next(data_begin); data != data_begin + data_cnt; ++data) {
-        std::string data_str;
-        if constexpr (std::is_same_v<T, bool>) {
-          data_str = (*data ? "true" : "false");
-        } else {
-          data_str = std::to_string(*data);
-        }
-        if (count < kAttrTensorShowNumHalf - 1) {
-          first_three_ss << sep << data_str;
-        } else if (count >= data_cnt - 1 - kAttrTensorShowNumHalf) {
-          last_three_ss << sep << data_str;
-        }
-        ++count;
-      }
-
-      tensor_value_ss << first_three_ss.str();
-      if (count >= kAttrTensorShowNum) {
-        tensor_value_ss << sep << "...";
-      }
-      tensor_value_ss << last_three_ss.str();
-    }
-    tensor_value_ss << "]";
-    return tensor_value_ss.str();
-  }
 };
 }  // namespace ge
 
