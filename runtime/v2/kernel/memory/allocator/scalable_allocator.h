@@ -19,16 +19,25 @@
 #include "kernel/memory/span/span_layer_lut.h"
 #include "memory_pool.h"
 
+namespace gert {
+enum GeLogLevel : int32_t {
+  kDebug = 0,
+  kInfo = 1,
+  kWarn = 2,
+  kError = 3,
+  kNull = 4,
+  kEvent = 10
+};
 #define LOG_BY_TYPE(type, fmt, ...)                           \
   do {                                                        \
-    if (type == DLOG_INFO) {                                  \
+    if (type == GeLogLevel::kInfo) {          \
       dlog_info(GE_MODULE_NAME, "%lu %s %s:" fmt, GeLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__);  \
-    } else if (type == DLOG_ERROR) {                          \
+    } else if (type == GeLogLevel::kError) {  \
       GELOGE(ge::FAILED, fmt, ##__VA_ARGS__);                 \
+    } else if (type == GeLogLevel::kEvent){   \
+      GEEVENT(fmt, ##__VA_ARGS__);                            \
     } else {}                                                 \
   } while (false)
-
-namespace gert {
 class VISIBILITY_EXPORT ScalableAllocator : public MemoryPool {
  public:
   explicit ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAllocator &device_allocator,
@@ -39,7 +48,7 @@ class VISIBILITY_EXPORT ScalableAllocator : public MemoryPool {
   PageSpan *Alloc(ge::Allocator &allocator, const MemSize size) override;
   void Free(ge::MemBlock *block) override;
   void Recycle() override;
-  void PrintDetails(const int32_t level = DLOG_ERROR) override;
+  void PrintDetails(const int32_t level = GeLogLevel::kError) override;
   ge::Status Finalize(bool no_log = false) override;
   ge::MemBlock *ConvertToRootBlock(ge::MemBlock *block) override;
   void InitExpandableAllocator(ge::Allocator &allocator, const rtMemType_t memory_type = RT_MEMORY_HBM);
