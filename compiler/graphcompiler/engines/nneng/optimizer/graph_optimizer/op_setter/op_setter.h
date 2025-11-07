@@ -33,7 +33,7 @@ class OpSetter {
 
   static void SetQuantDumpableAttr(const ge::ComputeGraph& graph);
 
-  void SetFallbackAttr(const ge::ComputeGraph &graph, const fe::PrecisionMode &precision_mode) const;
+  void SetFallbackAttr(const ge::ComputeGraph &graph, const fe::PrecisionMode &precision_mode, bool &need_update_stream_core_limit) const;
 
   void DeleteFusionScope(ge::ComputeGraph& graph) const;
 
