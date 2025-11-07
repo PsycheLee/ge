@@ -17,6 +17,7 @@ target_include_directories(gert_op_impl PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 target_compile_definitions(gert_op_impl PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -54,6 +55,7 @@ target_include_directories(gert_op_impl2 PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 target_compile_definitions(gert_op_impl2 PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -105,7 +107,6 @@ file(GLOB_RECURSE SLICE_AUTOFUSE_SRC CONFIGURE_DEPENDS "slice_autofuse_impl/*.cc
 add_library(slice_autofuse_stub SHARED ${SLICE_AUTOFUSE_SRC})
 target_include_directories(slice_autofuse_stub PRIVATE
         ${AIR_CODE_DIR}/inc/external
-
 )
 target_compile_definitions(slice_autofuse_stub PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -135,6 +136,7 @@ target_include_directories(gert_op_impl_static PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 target_compile_definitions(gert_op_impl_static PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
