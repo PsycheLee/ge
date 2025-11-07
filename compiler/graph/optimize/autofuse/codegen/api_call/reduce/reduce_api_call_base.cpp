@@ -69,10 +69,13 @@ void ReduceMergedSizeCodeGen(const TPipe &tpipe, std::stringstream &ss, const Te
     isAllAxisReduce &= dst.vectorized_strides[i] == 0;
     const auto axis      = tpipe.tiler.GetAxis(src.vectorized_axis[i]);
     const auto axis_size = tpipe.tiler.AxisSize(src.vectorized_axis[i]);
-    if (i == num_axes - 1U && !isAllAxisReduce) {
-      if (is_first) {
+    if (i == num_axes - 1U) {
+      if (is_first && !isAllAxisReduce) {
         last << " * " << KernelUtils::SizeAlign() << "(" << axis_size << ", 32/sizeof(" << dtype_name << "))";
         last_actual << " * " << KernelUtils::SizeAlign() << "(" << axis.actual_size << ", 32/sizeof(" << dtype_name << "))";
+      } else if (is_first && isAllAxisReduce) { // 这种情况最后会统一替换为last
+        first << " * " << KernelUtils::SizeAlign() << "(" << axis_size << ", 32/sizeof(" << dtype_name << "))";
+        first_actual << " * " << KernelUtils::SizeAlign() << "(" << axis.actual_size << ", 32/sizeof(" << dtype_name << "))";
       } else {
         last << " * " << tpipe.tiler.Size(lastNonZeroStride);
         last_actual << " * " << tpipe.tiler.Size(lastNonZeroStride);
