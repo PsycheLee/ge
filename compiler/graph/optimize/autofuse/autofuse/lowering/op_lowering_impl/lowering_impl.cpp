@@ -622,7 +622,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
-  if (node->GetType() == SPLITVD || node->GetType() == SPLITV) {
+  if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
     GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
                    "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
     GE_ASSERT(!size_splits_list.empty());
