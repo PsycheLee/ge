@@ -42,6 +42,7 @@ class ConcatRegApiCall : public ConcatApiCall {
   static std::string GetTilingDataType(const ConcatTiling &tiling);
   static Status GenerateForOneAxis(const vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y,
                                    const Tiler &tiler, std::stringstream &ss);
+  static bool CanConcatOneAxis(const std::vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y);
 
   ascir::NodeView node_ = nullptr;
 };

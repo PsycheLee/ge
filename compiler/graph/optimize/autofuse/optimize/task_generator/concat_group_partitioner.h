@@ -11,6 +11,7 @@
 #define ASCGEN_DEV_OPTIMIZE_TASK_GENERATOR_CONCAT_GROUP_PARTITIONER_H_
 
 #include "ascgen_log.h"
+#include "ascir.h"
 #include "ascir_ops.h"
 
 namespace optimize {
@@ -34,7 +35,7 @@ class ConcatGroupPartitioner {
   void GroupStart(int64_t index_start, uint32_t group_type, int64_t size);
   static std::vector<const ge::Node *> FindRootNodes(const ge::Node *node);
   [[nodiscard]] int64_t GetSizeLimitByGroupType(uint32_t group_type) const;
-  [[nodiscard]] int32_t GetGroupType(int64_t size) const;
+  [[nodiscard]] uint32_t GetGroupType(int64_t size) const;
   void MergeSmallGroups(std::vector<ConcatGroup> &groups);
   [[nodiscard]] bool CanMerge(const ConcatGroup &lhs, const ConcatGroup &rhs) const;
   void ConvertToDefaultIfTooSmall();
@@ -45,6 +46,8 @@ class ConcatGroupPartitioner {
   static bool IsSmallTail(uint32_t group_type);
   static void MergeGroups(std::vector<ConcatGroup>::value_type &lhs_group,
                           std::vector<ConcatGroup>::value_type &rhs_group);
+  ge::Status DivideRootNodes(ascir::ImplGraph &graph);
+  ge::Status MergeRootNodes(const std::vector<ConcatGroup> &groups);
 
   static constexpr uint32_t kGroupTypeDefault = 0x1;
   static constexpr uint32_t kGroupTypeAligned = 0x10;
@@ -74,6 +77,7 @@ class ConcatGroupPartitioner {
   std::set<size_t> multi_ref_input_indices_;
   std::set<std::string> consumed_;
   std::map<uint32_t, int64_t> group_type_to_limit_;
+  std::map<std::string, std::string> name_to_origin_name_;
 };
 }  // namespace optimize
 
