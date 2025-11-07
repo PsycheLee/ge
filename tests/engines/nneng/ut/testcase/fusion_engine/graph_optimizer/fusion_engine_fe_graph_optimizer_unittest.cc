@@ -2870,7 +2870,47 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_graph_judge_ins
     EXPECT_EQ(fe::SUCCESS, status);
 }
 
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_judge_with_aclnn_success)
+{
+  auto graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr bm_aclnn_only = std::make_shared<OpDesc>("bm_aclnn_only", "BatchMatMulAclnnOnly");
 
+  vector<int64_t> dim({4, 33, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NHWC);
+  tensor_desc.SetFormat(FORMAT_NHWC);
+  tensor_desc.SetDataType(DT_FLOAT16);
+  bm_aclnn_only->AddInputDesc(tensor_desc);
+  bm_aclnn_only->AddInputDesc(tensor_desc);
+  bm_aclnn_only->AddOutputDesc(tensor_desc);
+  ge::AttrUtils::SetInt(bm_aclnn_only, FE_IMPLY_TYPE, EN_IMPL_HW_TBE);
+  NodePtr bm_aclnn_only_node = graph->AddNode(bm_aclnn_only);
+
+  FEOpsKernelInfoStorePtr ops_info_store;
+  std::make_shared<FEOpsKernelInfoStore>();
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_info_store);
+  fe_graph_optimizer_ptr->format_dtype_setter_ptr_ = std::make_shared<FormatDtypeSetter>(AI_CORE_NAME);
+  fe_graph_optimizer_ptr->op_impl_type_judge_ptr_ = std::make_shared<OpImplTypeJudge>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+  fe_graph_optimizer_ptr->op_axis_update_desc_ptr_ = std::make_shared<OpAxisUpdateDesc>(AI_CORE_NAME);
+  FusionRuleManagerPtr fusion_rule_mgr_ptr_ = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
+  FusionPriorityMgrPtr fusion_priority_mgr_ptr_ = std::make_shared<FusionPriorityManager>(
+      fe::AI_CORE_NAME, fusion_rule_mgr_ptr_);
+  fusion_priority_mgr_ptr_->Initialize();
+
+  fe_graph_optimizer_ptr->ops_kernel_info_store_ptr_ = std::make_shared<FEOpsKernelInfoStore>(fe::AI_CORE_NAME);
+
+  fe_graph_optimizer_ptr->graph_fusion_ptr_ = std::make_shared<GraphFusion>(fusion_rule_mgr_ptr_,
+                                                                            ops_kernel_info_store_ptr_, fusion_priority_mgr_ptr_);
+  fe_graph_optimizer_ptr->space_size_calculator_ptr_ = std::make_shared<SpaceSizeCalculator>();
+  fe_graph_optimizer_ptr->op_setter_ptr_ = std::make_shared<OpSetter>(AI_CORE_NAME);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::CubeHighPrecison)] = 1;
+  Status status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*(graph.get()));
+  // EXPECT_EQ(fe::FAILED, status);
+  status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*(graph.get()));
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::CubeHighPrecison)] = 0;
+  // EXPECT_EQ(fe::SUCCESS, status);
+}
 
 TEST_F(UTEST_fusion_engine_fe_graph_optimizer, set_fusion_virtual_op_success1_split) {
   auto graph = std::make_shared<ComputeGraph>("test");

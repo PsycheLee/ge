@@ -97,7 +97,7 @@ class TransNodeInsertion {
 
   void SetTransInfoForInsertionModeEnd();
 
-  void FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, const ge::OutDataAnchorPtr &src_anchor,
+  Status FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, const ge::OutDataAnchorPtr &src_anchor,
                      const ge::NodePtr &src_node, const ge::NodePtr &dst_node,
                      ConcecutivePrinciple &use_concecutive_principle);
 

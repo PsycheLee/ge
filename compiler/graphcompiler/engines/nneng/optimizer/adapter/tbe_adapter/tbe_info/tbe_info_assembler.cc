@@ -1437,7 +1437,7 @@ Status TbeInfoAssembler::FeedIsUnknownShapeToTbeOpInfo(const ge::OpDesc &op_desc
   bool is_unknown_shape = UnknownShapeUtils::IsUnknownShapeOp(op_desc);
   bool stc_tiling_depend = false;
   (void)ge::AttrUtils::GetBool(op_desc, kDynamicTilingDependOp, stc_tiling_depend);
-  FE_LOGD("Op[name=%s,type=%s]: is_unknown_shape flag is %ld, tiling depend flag %d.", op_desc.GetName().c_str(),
+  FE_LOGD("Op[name=%s,type=%s]: is_unknown_shape flag is %d, tiling depend flag %d.", op_desc.GetName().c_str(),
           op_desc.GetType().c_str(), is_unknown_shape, stc_tiling_depend);
   if (is_unknown_shape || stc_tiling_depend) {
     op_info.SetIsUnknownShape(true);
