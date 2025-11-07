@@ -107,6 +107,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     GTest::gtest
     error_manager
     graph
+    metadef
     graph_base
     metadef
     ascend_protobuf

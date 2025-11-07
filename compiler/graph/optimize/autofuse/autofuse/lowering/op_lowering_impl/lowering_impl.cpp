@@ -715,8 +715,6 @@ graphStatus LowerGather(const NodePtr &node) {
   GE_WARN_ASSERT(batch_dims == 0, "Skip lowering node %s, as: Batch dims is not 0", node->GetNamePtr());
   std::vector<Expression> dims;
   auto indices = node->GetInDataAnchor(1)->GetPeerOutAnchor().get();
-  GE_WARN_ASSERT((loop::GetBufferShape(indices, dims) == GRAPH_SUCCESS && !dims.empty()),
-                 "Skip lowering node %s %s, as: Indices is scalar", node->GetNamePtr(), node->GetTypePtr());
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
       continue;
@@ -731,7 +729,7 @@ graphStatus LowerGather(const NodePtr &node) {
   } else if (input_nums == gather_data_num_three) {  // lowering for GatherV2
     auto node_axis = node->GetInDataAnchor(2)->GetPeerOutAnchor();
     auto node_type = node_axis->GetOwnerNode()->GetOpDesc()->GetType();
-    GE_WARN_ASSERT(((node_axis != nullptr) && ((node_type == CONSTANT))),
+    GE_WARN_ASSERT(((node_axis != nullptr) && ((node_type == CONSTANT || node_type == CONSTANTOP))),
                    "Skip lowering node %s, as: Axis is not a CONSTANT input", node->GetNamePtr());
 
     vector<int64_t> axis = {};

@@ -137,7 +137,7 @@ void TransNodeInsertion::SetTransInfoForInsertionModeEnd() {
   trans_info_front_and_end_[1]->insertion_mode = INSERT_TRANS_NODE_BY_ORIGINAL_FORMAT_END;
 }
 
-void TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, const ge::OutDataAnchorPtr &src_anchor,
+Status TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, const ge::OutDataAnchorPtr &src_anchor,
                                        const ge::NodePtr &src_node, const ge::NodePtr &dst_node,
                                        ConcecutivePrinciple &use_concecutive_principle) {
   global_trans_info_ptr_->dst_anchor = dst_anchor;
@@ -154,7 +154,9 @@ void TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, co
   global_trans_info_ptr_->src_out_tensor_desc_ptr =
       global_trans_info_ptr_->src_op_desc->MutableOutputDesc(src_anchor_index);
   if (global_trans_info_ptr_->src_out_tensor_desc_ptr == nullptr) {
-    return;
+    FE_LOGE("Src node name: %s, type: %s, output %u is null", global_trans_info_ptr_->src_op_desc->GetNamePtr(),
+            global_trans_info_ptr_->src_op_desc->GetTypePtr(), src_anchor_index);
+    return FAILED;
   }
 
   auto src_out_format = global_trans_info_ptr_->src_out_tensor_desc_ptr->GetFormat();
@@ -180,7 +182,9 @@ void TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, co
   global_trans_info_ptr_->dst_in_tensor_desc_ptr =
       global_trans_info_ptr_->dst_op_desc->MutableInputDesc(dst_anchor_index);
   if (global_trans_info_ptr_->dst_in_tensor_desc_ptr == nullptr) {
-    return;
+    FE_LOGE("Dst node name: %s, type: %s, input %u is null", global_trans_info_ptr_->dst_op_desc->GetNamePtr(),
+            global_trans_info_ptr_->dst_op_desc->GetTypePtr(), dst_anchor_index);
+    return FAILED;
   }
   global_trans_info_ptr_->is_source_weight = CheckOpConstOrVariableInOriGraph(global_trans_info_ptr_->src_op_desc);
   global_trans_info_ptr_->is_dst_weight = CheckOpConstOrVariableInOriGraph(global_trans_info_ptr_->dst_op_desc);
@@ -247,6 +251,7 @@ void TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, co
       global_trans_info_ptr_->dst_in_sub_format, FormatToStr(global_trans_info_ptr_->dst_in_original_format).c_str(),
       FormatToStr(global_trans_info_ptr_->src_out_original_format).c_str(), global_trans_info_ptr_->src_out_c0_format,
       global_trans_info_ptr_->dst_in_c0_format, static_cast<int32_t>(use_concecutive_principle));
+  return SUCCESS;
 }
 
 ConcecutivePrinciple TransNodeInsertion::IsAbleToUseConcecutivePrinciple() {
@@ -324,9 +329,11 @@ Status TransNodeInsertion::InsertTransNodes(ge::ComputeGraph &fused_graph, ge::N
             dst_op_desc->GetName().c_str(), dst_anchor->GetIdx());
 
     ConcecutivePrinciple use_concecutive_principle = ConcecutivePrinciple::kConcecutive;
-    FillTransInfo(dst_anchor, src_anchor, src_node, dst_node, use_concecutive_principle);
+    Status ret = FillTransInfo(dst_anchor, src_anchor, src_node, dst_node, use_concecutive_principle);
+    if (ret != SUCCESS) {
+      return ret;
+    }
 
-    Status ret;
     if (use_concecutive_principle == ConcecutivePrinciple::kConcecutive) {
       ret = InsertTransOpByConcecutiveStrategy(fused_graph);
       if (ret != SUCCESS) {

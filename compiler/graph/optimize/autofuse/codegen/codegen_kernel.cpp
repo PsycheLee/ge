@@ -3960,10 +3960,15 @@ void Kernel::GenPackingFunctionCalls(stringstream &ss, const vector<Variable> &k
   for (const auto &arg : kernel_args) {
     args.emplace_back(arg.Str());
   }
+  bool need_sync = false;
   const auto &func_args = ge::StringUtils::Join(args.cbegin(), args.cend(), ", ");
   for (const auto &func_name : func_names) {
+    if (need_sync) {
+      ss << "    AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
+    }
     std::string function_id = func_name.substr(func_name.rfind("_") + 1);
     ss << "    " << func_name << "(" << func_args << ");" << std::endl;
+    need_sync = true;
   }
 }
 
