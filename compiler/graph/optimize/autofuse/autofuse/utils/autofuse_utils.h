@@ -15,7 +15,6 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/node.h"
 #include "graph/operator_reg.h"
-#include "graph/debug/ge_op_types.h"
 #include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
