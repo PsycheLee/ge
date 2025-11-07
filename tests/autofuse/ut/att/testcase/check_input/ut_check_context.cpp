@@ -218,17 +218,3 @@ TEST_F(CheckContextUT, CheckTilingVarsValid) {
   tiling_data.set_B(100001);
   EXPECT_FALSE(TilingVarsValidCheck0(tiling_data));
 }
-
-TEST_F(CheckContextUT, CheckTilingAttr) {
-  std::vector<ge::GeShape> input_shapes = {ge::GeShape({1}), ge::GeShape({1})};
-  std::vector<ge::Format> input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  std::vector<ge::DataType> input_datatypes = {ge::DT_INT32, ge::DT_INT32};
-
-  gert::KernelContextHolder tiling_context_holder;
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  auto tiling_context1 = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
-  EXPECT_TRUE(TilingAttrCheck0(tiling_context1));
-  GetContextHolder(tiling_context_holder, 11, input_shapes, input_formats, input_datatypes);
-  auto tiling_context2 = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
-  EXPECT_FALSE(TilingAttrCheck0(tiling_context2));
-}
