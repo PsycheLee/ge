@@ -7,7 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.16)
 project(CANN-GRAPH-ENGINE)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -40,6 +40,15 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
     set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
 endif()
 
+set(OPEN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../open_source")
+if(NOT EXISTS ${OPEN_SOURCE_DIR})
+    message(STATUS "Build with dependency communtiy cann pkgs installed")
+    option(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY "Build with dependency communtiy cann pkgs installed" TRUE)
+else()
+    message(STATUS "Build with dependency communtiy cann pkgs not installed")
+    option(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY "Build with dependency communtiy cann pkgs not installed" FALSE)
+endif()
+
 if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
     # In a developer environment, neither CMAKE_MODULE_PATH nor CMAKE_PREFIX_PATH is set.
     if (NOT DEFINED ASCEND_INSTALL_PATH OR NOT DEFINED ASCEND_3RD_LIB_PATH)
@@ -49,10 +58,18 @@ if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
 endif ()
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
-    set(CMAKE_MODULE_PATH
-        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
-        ${ASCEND_3RD_LIB_PATH}/cmake/modules
-    )
+    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+        set(CMAKE_MODULE_PATH
+            ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+            ${ASCEND_3RD_LIB_PATH}/cmake/modules
+        )
+    else()
+        set(CMAKE_MODULE_PATH
+            ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+            ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
+            ${ASCEND_3RD_LIB_PATH}/cmake/modules
+        )
+    endif()
 endif()
 
 if (NOT DEFINED CMAKE_PREFIX_PATH)
@@ -117,7 +134,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
 
 option(BUILD_OPEN_PROJECT "Enable air compile in opensource." FALSE)
 
-# 第三方软件包
 include(cmake/find_3rd_party_packages.cmake)
 if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     find_package(GTest CONFIG REQUIRED)
@@ -142,9 +158,14 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
 
     # 兼容处理
-    if (EXISTS ${METADEF_DIR}/proto)
-        set(GE_METADEF_DIR ${METADEF_DIR})
-        set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
+    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+        if (EXISTS ${METADEF_DIR}/proto)
+            set(GE_METADEF_DIR ${METADEF_DIR})
+            set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
+        else ()
+            set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+            set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
+        endif ()
     else ()
         set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
         set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
@@ -382,6 +403,15 @@ else ()
                                         pyautofuse
                                         aihac_codegen
                                         aihac_autofusion)
+        if(NOT BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+            add_dependencies(select_targets data_flow_base
+                                            flow_graph
+                                            npu_sched_model_loader
+                                            register_static
+                                            model_deployer
+                                            udf_compiler
+                                            cpu_compiler)
+        endif()
     endif ()
 
     if(MINDSPORE_MODE)
@@ -576,7 +606,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             PATTERN "inc/external/OWNERS" EXCLUDE
         )
     endif ()
-
     set(version_info "${ASCEND_INSTALL_PATH}/runtime/version.info")
     set(install_script_dir "${CMAKE_CURRENT_BINARY_DIR}/install_scripts/")
 
@@ -596,17 +625,21 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         COMPONENT . EXCLUDE_FROM_ALL
     )
 
-    set(CPACK_COMPONENTS_ALL ".;packages")
-    set(CPACK_PACKAGE_NAME ${CMAKE_PROJECT_NAME})
-    set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
-    set(CPACK_PACKAGE_DESCRIPTION "CPack air project")
-    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "CPack air project")
-    set(CPACK_PACKAGE_DIRECTORY ${CMAKE_INSTALL_PREFIX}/package)
-    set(CPACK_PACKAGE_FILE_NAME "CANN-graph-engine-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
-    set(CPACK_GENERATOR External)
-    set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
-    set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)
-    set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_INSTALL_PATH}/toolkit/tools/op_project_templates/ascendc/customize/cmake/makeself.cmake)
-    set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
-    include(CPack)
+    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+        set(CPACK_COMPONENTS_ALL ".;packages")
+        set(CPACK_PACKAGE_NAME ${CMAKE_PROJECT_NAME})
+        set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
+        set(CPACK_PACKAGE_DESCRIPTION "CPack air project")
+        set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "CPack air project")
+        set(CPACK_PACKAGE_DIRECTORY ${CMAKE_INSTALL_PREFIX}/package)
+        set(CPACK_PACKAGE_FILE_NAME "CANN-graph-engine-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
+        set(CPACK_GENERATOR External)
+        set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
+        set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)
+        set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_INSTALL_PATH}/toolkit/tools/op_project_templates/ascendc/customize/cmake/makeself.cmake)
+        set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
+        include(CPack)
+    else()
+        include(cmake/package.cmake)
+    endif()
 endif()

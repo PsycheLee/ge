@@ -1,0 +1,293 @@
+# ----------------------------------------------------------------------------
+# This program is free software, you can redistribute it and/or modify it.
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+#### CPACK to package run #####
+message(STATUS "System processor: ${CMAKE_SYSTEM_PROCESSOR}")
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+    message(STATUS "Detected architecture: x86_64")
+    set(ARCH x86_64)
+elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|arm")
+    message(STATUS "Detected architecture: ARM64")
+    set(ARCH aarch64)
+else ()
+    message(WARNING "Unknown architecture: ${CMAKE_SYSTEM_PROCESSOR}")
+    set(ARCH ${CMAKE_SYSTEM_PROCESSOR})
+endif ()
+# 打印路径
+message(STATUS "CMAKE_INSTALL_PREFIX = ${CMAKE_INSTALL_PREFIX}")
+message(STATUS "CMAKE_SOURCE_DIR = ${CMAKE_SOURCE_DIR}")
+message(STATUS "CMAKE_BINARY_DIR = ${CMAKE_BINARY_DIR}")
+set(ARCH_LINUX_PATH "${ARCH}-linux")
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party/makeself-fetch.cmake)
+
+# ============= 组件打包 =============
+function(install_public_packages components)
+    set(script_prefix ${CMAKE_CURRENT_SOURCE_DIR}/scripts/package/${components}/scripts)
+    install(DIRECTORY ${script_prefix}/
+        DESTINATION ${components}/script
+        FILE_PERMISSIONS
+        OWNER_READ OWNER_WRITE OWNER_EXECUTE  # 文件权限
+        GROUP_READ GROUP_EXECUTE
+        WORLD_READ WORLD_EXECUTE
+        DIRECTORY_PERMISSIONS
+        OWNER_READ OWNER_WRITE OWNER_EXECUTE  # 目录权限
+        GROUP_READ GROUP_EXECUTE
+        WORLD_READ WORLD_EXECUTE
+    )
+    set(SCRIPTS_FILES
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/check_version_required.awk
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_func.inc
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_interface.bash
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_interface.csh
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_interface.fish
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/version_compatiable.inc
+    )
+
+    install(FILES ${SCRIPTS_FILES}
+        DESTINATION ${components}/script
+    )
+    set(COMMON_FILES
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/install_common_parser.sh
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_func_v2.inc
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_installer.inc
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/script_operator.inc
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/version_cfg.inc
+    )
+
+    set(PACKAGE_FILES
+        ${COMMON_FILES}
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/multi_version.inc
+    )
+    set(LATEST_MANGER_FILES
+        ${COMMON_FILES}
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/common_func.inc
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/version_compatiable.inc
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/check_version_required.awk
+    )
+    set(CONF_FILES
+        ${CMAKE_SOURCE_DIR}/scripts/package/common/cfg/path.cfg
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/version.info
+        DESTINATION .
+    )
+    install(FILES ${CONF_FILES}
+        DESTINATION ${components}/conf
+    )
+    install(FILES ${PACKAGE_FILES}
+        DESTINATION ${components}/script
+    )
+    install(FILES ${LATEST_MANGER_FILES}
+        DESTINATION latest_manager
+    )
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/package/latest_manager/scripts/
+        DESTINATION latest_manager
+    )
+    set(BIN_FILES
+        ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/prereq_check.bash
+        ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/prereq_check.csh
+        ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/prereq_check.fish
+        ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/setenv.bash
+        ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/setenv.csh
+        ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/setenv.fish
+    )
+    install(FILES ${BIN_FILES}
+        DESTINATION ${components}/bin
+    )
+endfunction()
+
+# ============= 为不同组件创建install =============
+install_public_packages(${BUILD_COMPONENT})
+
+if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
+    message(STATUS "************Install ge-compiler packages***************")
+    install(TARGETS parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
+                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
+    )
+    install(TARGETS fmk_parser ge_compiler fmk_onnx_parser ge_runner
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub
+    )
+    install(TARGETS engine
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/nnengine
+    )
+    install(TARGETS aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder
+                    host_cpu_opskernel_builder host_cpu_engine
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel
+    )
+    install(TARGETS cpu_compiler udf_compiler
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/pnecompiler
+    )
+
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/inc/external/flow_graph
+        DESTINATION ${BUILD_COMPONENT}/include
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_datadist.h
+        DESTINATION ${BUILD_COMPONENT}/include/llm_datadist
+    )
+    set(EXTERNAL_REGISTER_FILES
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_base.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_lib_register.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_custom_pass.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_binary_resource_manager.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_config_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/register.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_attr_utils.h
+    )
+    install(FILES ${EXTERNAL_REGISTER_FILES}
+        DESTINATION ${BUILD_COMPONENT}/include/register
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/scope/scope_fusion_pass_register.h
+        DESTINATION ${BUILD_COMPONENT}/include/register/scope
+    )
+    set(EXTERNAL_GE_FILES
+        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
+        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
+        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
+    )
+    install(FILES ${EXTERNAL_GE_FILES}
+        DESTINATION ${BUILD_COMPONENT}/include/ge
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
+        DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
+    )
+    set(EXTERNAL_GRAPH_FILES
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_range_context.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_context.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_reg.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/gnode.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph_buffer.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/inference_context.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/infer_format_context.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_factory.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
+        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
+    )
+    install(FILES ${EXTERNAL_GRAPH_FILES}
+        DESTINATION ${BUILD_COMPONENT}/include/graph
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
+        DESTINATION ${BUILD_COMPONENT}/include/ge
+    )
+    set(EXTERNAL_PARSER_FILES
+        ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/caffe_parser.h
+        ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/onnx_parser.h
+        ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/tensorflow_parser.h
+    )
+    install(FILES ${EXTERNAL_PARSER_FILES}
+        DESTINATION ${BUILD_COMPONENT}/include/parser
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_continuous_tensor_list_api.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_feature_memory.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_data_flow_api.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_graph_compile_summary.h
+        DESTINATION ${BUILD_COMPONENT}/include/ge
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/op_common/tiling_aicpu_task.h
+        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/op_common
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
+        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
+        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/register
+    )
+    install(TARGETS atc_atc.bin OPTIONAL
+        RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/atclib
+    )
+    install(TARGETS fwk_atc.bin OPTIONAL
+        RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/fwkacl
+    )
+    install(TARGETS fwk_atc.bin OPTIONAL
+        RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
+    )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl OPTIONAL
+        DESTINATION ${BUILD_COMPONENT}/lib64
+    )
+elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
+    message(STATUS "************Install ge-executor packages***************")
+    install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register 
+            graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
+    )
+    install(TARGETS ge_common gert graph register hybrid_executor lowering
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/linux/x86_64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/linux/x86_64
+    )
+    install(TARGETS ge_common gert graph register hybrid_executor lowering register_static
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/linux/aarch64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/linux/aarch64
+    )
+    install(TARGETS graph register lowering
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
+    )
+    install(TARGETS graph register lowering
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_external_weight_desc.h
+        DESTINATION ${BUILD_COMPONENT}/include/ge
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
+        DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ge_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/fast_graph/fast_node.h 
+                  ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/yuv_subformat.h 
+        DESTINATION ${BUILD_COMPONENT}/include/graph
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/exe_graph/runtime/dvpp_context.h
+        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/lowering/lowering_opt.h
+        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/lowering
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
+        DESTINATION ${BUILD_COMPONENT}/include/register
+    )
+endif()
+
+
+# ============= CPack =============
+set(CPACK_BUILD_COMPONENT "${BUILD_COMPONENT}")
+
+set(CPACK_COMPONENTS_ALL ".;packages")
+set(CPACK_PACKAGE_NAME "${PROJECT_NAME}")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${CMAKE_SYSTEM_NAME}")
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}")
+set(CPACK_CMAKE_SOURCE_DIR "${CMAKE_SOURCE_DIR}")
+set(CPACK_CMAKE_BINARY_DIR "${CMAKE_BINARY_DIR}")
+set(CPACK_MAKESELF_PATH "${MAKESELF_PATH}")
+set(CPACK_ARCH "${ARCH}")
+set(CPACK_GENERATOR External)
+set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)
+set(CPACK_EXTERNAL_PACKAGE_SCRIPT "${CMAKE_SOURCE_DIR}/cmake/makeself.cmake")
+
+message(STATUS "CMAKE_INSTALL_PREFIX = ${CMAKE_INSTALL_PREFIX}")
+include(CPack)

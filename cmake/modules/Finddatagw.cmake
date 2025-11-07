@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS dgw_client_so datagw_headers)
+foreach(_cmake_expected_target IN ITEMS dgw_client datagw_headers)
     list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
     if(TARGET "${_cmake_expected_target}")
         list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -48,8 +48,8 @@ find_path(_INCLUDE_DIR
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
-find_library(dgw_client_so_SHARED_LIBRARY
-    NAMES libdgw_client_so.so
+find_library(dgw_client_SHARED_LIBRARY
+    NAMES libdgw_client.so
     PATH_SUFFIXES lib64
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
@@ -60,7 +60,7 @@ find_package_handle_standard_args(datagw
         datagw_FOUND
     REQUIRED_VARS
         _INCLUDE_DIR
-        dgw_client_so_SHARED_LIBRARY
+        dgw_client_SHARED_LIBRARY
 )
 
 if(datagw_FOUND)
@@ -68,13 +68,13 @@ if(datagw_FOUND)
     include(CMakePrintHelpers)
     message(STATUS "Variables in datagw module:")
     cmake_print_variables(datagw_INCLUDE_DIR)
-    cmake_print_variables(dgw_client_so_SHARED_LIBRARY)
+    cmake_print_variables(dgw_client_SHARED_LIBRARY)
 
-    add_library(dgw_client_so SHARED IMPORTED)
-    set_target_properties(dgw_client_so PROPERTIES
+    add_library(dgw_client SHARED IMPORTED)
+    set_target_properties(dgw_client PROPERTIES
         INTERFACE_LINK_LIBRARIES "datagw_headers"
         IMPORTED_LINK_DEPENDENT_LIBRARIES "c_sec;slog;ascend_hal_stub"
-        IMPORTED_LOCATION "${dgw_client_so_SHARED_LIBRARY}"
+        IMPORTED_LOCATION "${dgw_client_SHARED_LIBRARY}"
     )
 
     add_library(datagw_headers INTERFACE IMPORTED)
@@ -83,7 +83,7 @@ if(datagw_FOUND)
     )
 
     include(CMakePrintHelpers)
-    cmake_print_properties(TARGETS dgw_client_so
+    cmake_print_properties(TARGETS dgw_client
         PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LINK_DEPENDENT_LIBRARIES IMPORTED_LOCATION
     )
     cmake_print_properties(TARGETS datagw_headers

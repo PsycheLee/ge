@@ -111,7 +111,9 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 if (ENABLE_OPEN_SRC)
 #    find_package(nlohmann_json REQUIRED)
     find_package(json REQUIRED)
-    find_package(GTest CONFIG REQUIRED)
+    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+        find_package(GTest CONFIG REQUIRED)
+    endif()
     find_package(Boost CONFIG REQUIRED) #
     find_package(SymEngine CONFIG REQUIRED) #
     find_package(ascend_protobuf_shared MODULE REQUIRED)
