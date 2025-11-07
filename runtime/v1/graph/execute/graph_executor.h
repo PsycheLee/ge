@@ -30,6 +30,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "common/model/executor.h"
 #include "exe_graph/runtime/tensor.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 class GraphExecutor {

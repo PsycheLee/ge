@@ -9,6 +9,7 @@
 
 #include "graph/execute/model_executor.h"
 #include <sstream>
+#include "base/err_mgr.h"
 #include "graph/ge_context.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/model/external_allocator_manager.h"

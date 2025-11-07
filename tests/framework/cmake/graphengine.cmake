@@ -175,6 +175,7 @@ target_include_directories(graphengine_inc INTERFACE
     "${AIR_CODE_DIR}/inc/framework"
     "${AIR_CODE_DIR}/inc/parser"
     "${METADEF_DIR}/inc/external"
+    "${METADEF_DIR}/pkg_inc"
     "${METADEF_DIR}/inc/external/graph"
     "${METADEF_DIR}/inc/graph"
     "${AIR_CODE_DIR}/parser/"

@@ -72,7 +72,9 @@ bool CanMergeAxisGroup(const optimize::autoschedule::AxisGroup &lhs, const optim
   return true;
 }
 
+// 需要把atrace功能从自动融合目录中剥离
 void TracingRecordDuration(const ge::TracingModule stage, const std::vector<std::string> &msgs,
                            const uint64_t start, const uint64_t duration) {}
+void ReportTracingRecordDuration(const ge::TracingModule stage) {};
 }
 

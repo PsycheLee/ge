@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include <gtest/gtest.h>
+
 #include "faker/fake_value.h"
 #include "common/share_graph.h"
 #include "faker/global_data_faker.h"
@@ -119,7 +120,7 @@ class AclnnTwoStagesSt : public testing::Test {
     op_impl_func.op_execute_prepare_func = OpExecutePrepareDoNothing;
     op_impl_func.op_execute_launch_func = OpExecuteLaunchDoNothing;
     op_impl_func.op_execute_func = nullptr;
-    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
     auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
     registry_holder->AddTypesToImpl("Add", op_impl_func);
 
@@ -133,22 +134,22 @@ class AclnnTwoStagesSt : public testing::Test {
     registry_holder->AddTypesToImpl("Mul", op_impl_func);
 
     space_registry->AddRegistry(registry_holder);
-    default_space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+    default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   }
 
   void TearDown() override {
     execute_op_prepare_call_times.store(0UL);
     execute_op_launch_call_times.store(0UL);
     execute_op_func_call_times.store(0UL);
-    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(default_space_registry);
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(default_space_registry);
   }
 
  public:
   static std::atomic_size_t execute_op_prepare_call_times;
   static std::atomic_size_t execute_op_launch_call_times;
   static std::atomic_size_t execute_op_func_call_times;
-  OpImplSpaceRegistryPtr default_space_registry;
+  OpImplSpaceRegistryV2Ptr default_space_registry;
 };
 std::atomic_size_t AclnnTwoStagesSt::execute_op_prepare_call_times(0UL);
 std::atomic_size_t AclnnTwoStagesSt::execute_op_launch_call_times(0UL);

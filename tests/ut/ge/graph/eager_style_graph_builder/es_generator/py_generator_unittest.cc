@@ -27,6 +27,7 @@ class GenPyImplLLT : public ::testing::Test {
  protected:
   void SetUp() override {
     py_gen_ = std::make_unique<ge::es::PyGenerator>();
+    py_gen_->SetModuleName("ut_test");
   }
 
   void TearDown() override {}
@@ -67,7 +68,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 为 phony_1i_1dyo 定义ctypes结构体
@@ -150,7 +154,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 为 phony_1i_1dyo1o 定义ctypes结构体
@@ -245,7 +252,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 为 phony_1i_2dyo 定义ctypes结构体
@@ -343,7 +353,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 定义 phony_1i_1o 函数原型
@@ -413,7 +426,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 为 phony_1i_2o 定义ctypes结构体
@@ -502,7 +518,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 定义 phony_multi_attr 函数原型
@@ -574,7 +593,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 定义 phony_1i1dyi_1o 函数原型
@@ -649,7 +671,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 定义 phony_1opi1i_1o 函数原型
@@ -722,7 +747,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 为 phony_1i_1o1dyo 定义ctypes结构体
@@ -822,7 +850,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 为 phony_mix_subgraphs 定义ctypes结构体
@@ -922,7 +953,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 定义 phony_3opi_1o 函数原型
@@ -994,7 +1028,10 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
+try:
+  esb_generated_lib=get_generated_lib("libes_ut_test.so")
+exceptRuntimeError:
+  esb_generated_lib=get_generated_lib("libut_test.so")
 
 
 # 定义 phony_2opi1i_1o 函数原型

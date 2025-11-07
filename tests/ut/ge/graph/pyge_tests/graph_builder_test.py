@@ -614,3 +614,149 @@ class TestGraphBuilder:
         assert len(producer4.get_in_control_nodes()) == 2
         assert producer4.get_in_control_nodes()[0].name == producer1.name
         assert producer4.get_in_control_nodes()[1].name == producer2.name
+
+    def test_generated_lib_cache_hit(self):
+        """测试生成库的缓存命中"""
+        from ge._capi.pyes_graph_builder_wrapper import get_generated_lib
+
+        # 使用 libes_ut_test.so 测试缓存
+        lib1 = get_generated_lib("libes_ut_test.so")
+        lib2 = get_generated_lib("libes_ut_test.so")
+        assert lib1 is lib2
+
+        # 再次调用应该返回相同的缓存库
+        lib3 = get_generated_lib("libes_ut_test.so")
+        assert lib1 is lib3
+
+    def test_generated_lib_with_absolute_path(self):
+        """测试使用绝对路径加载库"""
+        from ge._capi.pyes_graph_builder_wrapper import get_generated_lib, _dir, _lib_cache
+        import os
+
+        # 构造 libes_ut_test.so 的绝对路径
+        abs_path = os.path.abspath(os.path.join(_dir, "libes_ut_test.so"))
+
+        if not os.path.exists(abs_path):
+            pytest.skip("libes_ut_test.so not found")
+
+        # 确保这个绝对路径不在缓存中
+        if abs_path in _lib_cache:
+            del _lib_cache[abs_path]
+
+        # 使用绝对路径加载
+        lib = get_generated_lib(abs_path)
+        assert lib is not None
+
+        # 验证使用绝对路径也能成功加载
+        assert abs_path in _lib_cache
+
+    def test_generated_lib_not_found(self):
+        """测试加载不存在的库"""
+        from ge._capi.pyes_graph_builder_wrapper import get_generated_lib
+
+        # 尝试加载一个不存在的库，应该抛出 RuntimeError
+        with pytest.raises(RuntimeError, match="is not available"):
+            get_generated_lib("libes_nonexistent.so")
+
+    def test_generated_lib_configure_cache(self):
+        """测试库配置函数的缓存机制"""
+        from ge._capi.pyes_graph_builder_wrapper import (
+            _configure_generated_lib,
+            _configured_lib_ids,
+            get_generated_lib
+        )
+
+        # 加载 libes_ut_test.so
+        lib = get_generated_lib("libes_ut_test.so")
+        lib_id = id(lib)
+
+        # 验证库ID已经被添加到配置缓存中
+        assert lib_id in _configured_lib_ids
+
+        # 再次配置同一个库，应该直接返回（命中缓存）
+        _configure_generated_lib(lib)
+
+    def test_get_default_lib_from_cache(self):
+        """测试从缓存中获取默认库"""
+        from ge._capi.pyes_graph_builder_wrapper import (
+            get_generated_lib,
+            DEFAULT_GENERATED_LIB_NAME
+        )
+        import ge._capi.pyes_graph_builder_wrapper as wrapper
+
+        # 保存原始状态
+        orig_lib = wrapper._default_lib
+        orig_available = wrapper._default_lib_available
+
+        try:
+            # 模拟默认库已经被加载并缓存的场景
+            # 使用 libes_ut_test.so 作为模拟的默认库
+            mock_lib = get_generated_lib("libes_ut_test.so")
+            wrapper._default_lib = mock_lib
+            wrapper._default_lib_available = True
+
+            # 现在调用 get_generated_lib() 或 get_generated_lib(DEFAULT_GENERATED_LIB_NAME)
+            # 应该返回缓存的 _default_lib
+            cached_lib = get_generated_lib()
+            assert cached_lib is mock_lib
+
+            # 也可以显式使用 DEFAULT_GENERATED_LIB_NAME
+            cached_lib2 = get_generated_lib(DEFAULT_GENERATED_LIB_NAME)
+            assert cached_lib2 is mock_lib
+
+        finally:
+            # 恢复原始状态
+            wrapper._default_lib = orig_lib
+            wrapper._default_lib_available = orig_available
+
+    def test_lib_cache_utilities(self):
+        """测试库缓存工具函数"""
+        from ge._capi.pyes_graph_builder_wrapper import (
+            get_generated_lib,
+            get_loaded_lib_names,
+            clear_lib_cache
+        )
+        import ge._capi.pyes_graph_builder_wrapper as wrapper
+
+        # 保存原始缓存
+        orig_cache = wrapper._lib_cache.copy()
+
+        try:
+            # 加载一个库
+            lib = get_generated_lib("libes_ut_test.so")
+            assert lib is not None
+
+            # 获取已加载的库名称列表
+            loaded_libs = get_loaded_lib_names()
+            assert isinstance(loaded_libs, list)
+            assert "libes_ut_test.so" in loaded_libs
+
+            # 清除缓存
+            clear_lib_cache()
+
+            # 验证缓存已清空
+            loaded_libs_after_clear = get_loaded_lib_names()
+            assert len(loaded_libs_after_clear) == 0
+
+        finally:
+            # 恢复原始缓存
+            wrapper._lib_cache.clear()
+            wrapper._lib_cache.update(orig_cache)
+
+    def test_geapi_and_session_lib_utilities(self):
+        """测试 geapi 和 session 库工具函数"""
+        # 测试 geapi_wrapper
+        from ge._capi.pygeapi_wrapper import get_geapi_lib, is_geapi_lib_loaded
+        # 检查库是否加载
+        assert is_geapi_lib_loaded() == True
+        # 获取库句柄
+        lib = get_geapi_lib()
+        assert lib is not None
+
+        # 测试 session_wrapper
+        from ge._capi.pysession_wrapper import get_session_lib, is_session_lib_loaded
+        # 检查库是否加载
+        assert is_session_lib_loaded() == True
+        # 获取库句柄
+        lib = get_session_lib()
+        assert lib is not None

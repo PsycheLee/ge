@@ -92,6 +92,7 @@ target_include_directories(atc_static PRIVATE
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${ASCGEN_DIR}/inc
+		${METADEF_DIR}/pkg_inc
         )
 
 target_link_options(atc_static PRIVATE

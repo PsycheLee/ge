@@ -338,7 +338,7 @@ TEST_F(LoopAscIrLowerPrunerUTV2, GraphLiftingAfterSplitLowering) {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "16"});
     auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
-    auto split = es::Split(split_dim,data0,2,2);
+    auto split = es::Split(split_dim,data0,2);
     split[0].SetSymbolShape({"192", "32", "16"});
     split[1].SetSymbolShape({"192", "32", "16"});
     auto abs = es::Abs(split[0]);

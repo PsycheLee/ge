@@ -23,6 +23,7 @@
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/model.h"
 #include "runtime/mem.h"
+#include "base/err_mgr.h"
 #include "framework/common/ge_model_inout_types.h"
 
 namespace ge {

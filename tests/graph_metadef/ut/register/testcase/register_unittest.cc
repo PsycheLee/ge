@@ -21,6 +21,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "register/op_impl_space_registry.h"
+#include "common/util/error_manager/error_manager.h"
 
 #include <gtest/gtest.h>
 #include <iostream>

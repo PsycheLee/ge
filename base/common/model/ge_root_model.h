@@ -10,6 +10,7 @@
 #ifndef GE_MODEL_GE_ROOT_MODEL_H_
 #define GE_MODEL_GE_ROOT_MODEL_H_
 
+#include <mutex>
 #include <map>
 #include <sstream>
 #include "ge/ge_graph_compile_summary.h"

@@ -10,6 +10,7 @@
 #ifndef GE_COMMON_MODEL_MODEL_COMPRESS_MANAGER_H_
 #define GE_COMMON_MODEL_MODEL_COMPRESS_MANAGER_H_
 
+#include <mutex>
 #include "common/model/ge_model.h"
 #include "graph/op_desc.h"
 #include "graph/ge_tensor.h"

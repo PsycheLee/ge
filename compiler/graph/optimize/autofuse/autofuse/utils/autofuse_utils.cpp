@@ -501,6 +501,10 @@ bool AutofuseUtils::IsUbScalar(const std::vector<ge::Expression> &repeats) {
   });
 }
 
+bool AutofuseUtils::IsSplitType(const std::string &node_type) {
+  return std::find(SPLIT_TYPES.begin(), SPLIT_TYPES.end(), node_type) != SPLIT_TYPES.end();
+}
+
 Status AutofuseUtils::DelOneNodeInGraph(const ComputeGraphPtr &graph, const NodePtr &node) {
 // 把node前后的节点连接起来
   const auto in_data_anchor = node->GetInDataAnchor(0);

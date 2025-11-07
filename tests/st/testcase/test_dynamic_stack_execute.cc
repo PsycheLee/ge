@@ -11,6 +11,7 @@
 
 #include "gtest/gtest.h"
 #include "ge_graph_dsl/graph_dsl.h"
+#include "base/err_mgr.h"
 
 #include "ut/ge/test_tools_task_info.h"
 #include "framework/executor/ge_executor.h"

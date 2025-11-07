@@ -275,6 +275,7 @@ include_directories(${AIR_CODE_DIR}/inc/parser)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/inc/register)
+include_directories(${METADEF_DIR}/pkg_inc)
 
 set(PARSER_UT_FILES
     "parser_ut_utils.cc"

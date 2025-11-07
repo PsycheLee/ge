@@ -737,7 +737,9 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
   if (enable_group_parallel_) {
     code << "const uint32_t block_offset = " << tiling_data.name << "->ub_size;  // resue as block_offset"
          << std::endl;
-    code << this->block_dim.name << " -= block_offset;" << std::endl;
+    code << this->block_dim.name << " = " << this->block_dim.name << " >= block_offset ? "
+         << this->block_dim.name << " - block_offset : "
+         << this->block_dim.name << " + GetBlockNum() - block_offset;" << std::endl;
     // block_dim范围在调用前校验了，此处不需要重复校验
   } else {
     code << "if (" << this->block_dim.name << " >= " << tiling_data.name << "->block_dim) { " << std::endl
@@ -3180,6 +3182,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   std::set<int64_t> output_indices;
   std::map<int64_t, std::pair<std::string, ascir::TensorId>> kernel_inputs;
   std::map<int64_t, std::pair<std::string, ascir::TensorId>> kernel_outputs;
+  bool has_gather = false;
   for (const auto &node : graph.GetAllNodes()) {
     if (IsOps<Data>(node)) {
       int64_t index;
@@ -3207,6 +3210,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
       }
       continue;
     }
+    has_gather = (has_gather || IsOps<Gather>(node));
   }
   for (const auto& [key, value] : kernel_inputs) {
     kernel.inputs.emplace_back(GM_ADDR(GenValidName(value.first)));
@@ -3318,6 +3322,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   }
   uint32_t total_blk_num = 0U;
   GetApiExtractDupSet(graph, kernel.pre_api_extract_dup, total_blk_num);
+  kernel.SetEnableParallelCompile((!has_gather));
   // Parse for loop
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
@@ -3671,6 +3676,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
     ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
         << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
     std::vector<std::vector<std::string>> per_group_func_calls;
+    bool enable_parallel_compile = true;
     for (size_t j = 0; j < schedule_groups.size(); j++) {
       std::vector<std::string> func_calls;
       auto schedule_graphs = schedule_groups[j].impl_graphs;
@@ -3694,14 +3700,17 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
         bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
         func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
                                                          enable_group_parallel, need_sync_all));
+        enable_parallel_compile = (enable_parallel_compile && kernel.GetEnableParallelCompile());
       }
       per_group_func_calls.emplace_back(std::move(func_calls));
     }
-    if (per_group_func_calls.size() <= GetMaxGroupPerCompileUnit()) {
+    auto max_group_per_compile_unit = GetMaxGroupPerCompileUnit(enable_parallel_compile);
+    if (per_group_func_calls.size() <= max_group_per_compile_unit) {
       AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
     } else {
       const auto kernel_args = PackingFuncArgs("AutofuseTilingData", fused_schedule_result, use_list_tensor);
-      const auto packing_func_names = Kernel::GenPackingFunctions(ss, kernel_args, per_group_func_calls, function_id);
+      const auto packing_func_names =
+          Kernel::GenPackingFunctions(ss, kernel_args, per_group_func_calls, max_group_per_compile_unit, function_id);
       GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
     }
     ss1 << "  }";
@@ -3729,12 +3738,13 @@ Status Kernel::GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResul
   return ge::SUCCESS;
 }
 
-int64_t Kernel::GetMaxGroupPerCompileUnit() {
-  constexpr int64_t kMaxGroupPerCompileUnit = 5;
-  auto backend_spec = optimize::BackendSpec::GetInstance();
-  auto max_group_per_compile_unit = kMaxGroupPerCompileUnit;
-  if (backend_spec != nullptr) {
-    max_group_per_compile_unit = backend_spec->max_group_num_per_compile_unit;
+int64_t Kernel::GetMaxGroupPerCompileUnit(bool enable_parallel_compile) {
+  uint32_t max_group_per_compile_unit = std::numeric_limits<uint32_t>::max();
+  if (enable_parallel_compile) {
+    auto backend_spec = optimize::BackendSpec::GetInstance();
+    if (backend_spec != nullptr) {
+      max_group_per_compile_unit = backend_spec->max_group_num_per_compile_unit;
+    }
   }
   return max_group_per_compile_unit;
 }
@@ -3835,6 +3845,14 @@ void Kernel::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
   this->tpipe.SetUsingAttCalcQBTSizeConfig(using_att_calc_qbt_size);
 }
 
+void Kernel::SetEnableParallelCompile(bool enable_parallel_compile) {
+  enable_parallel_compile_ = enable_parallel_compile;
+}
+
+bool Kernel::GetEnableParallelCompile() const {
+  return enable_parallel_compile_;
+}
+
 void Kernel::AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::string>>::const_iterator begin,
                             std::vector<std::vector<std::string>>::const_iterator end) {
   for (auto it = begin; it != end; ++it) {
@@ -3897,11 +3915,11 @@ std::vector<Variable> Kernel::PackingFuncArgs(const std::string &tiling_data_typ
 std::vector<std::string> Kernel::GenPackingFunctions(std::stringstream &ss_define,
                                                      const std::vector<Variable> &kernel_args,
                                                      const std::vector<std::vector<std::string>> &per_group_func_calls,
+                                                     int64_t max_group_per_compile_unit,
                                                      uint32_t &function_id) {
   std::vector<std::string> func_names;
   auto remaining_groups = static_cast<int64_t>(per_group_func_calls.size());
   auto begin = per_group_func_calls.cbegin();
-  auto max_group_per_compile_unit = GetMaxGroupPerCompileUnit();
   while (remaining_groups > 0) {
     const auto num = std::min(remaining_groups, max_group_per_compile_unit);
     const auto end = begin + num;

@@ -40,6 +40,7 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${METADEF_DIR}/pkg_inc
     )
 
 target_link_options(dflow_runner PRIVATE

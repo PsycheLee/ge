@@ -38,6 +38,8 @@ class ExpandableMemoryAllocator {
   virtual bool IsSupportExpandableMemory() const = 0;
 
   virtual void SetReuse(bool reuse) = 0;
+
+  virtual void SetSharePhyAllocator(bool share_phy_allocator) = 0;
 };
 using ExpandableMemoryAllocatorPtr = std::shared_ptr<ExpandableMemoryAllocator>;
 class MemoryManager {

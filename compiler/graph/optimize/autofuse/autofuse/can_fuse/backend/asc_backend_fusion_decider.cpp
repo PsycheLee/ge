@@ -1190,7 +1190,7 @@ Status AscBackendFusionDecider::SetSplitNodeGlobalId(const NodePtr &new_node, co
   }
   if (attr2->HasFuseType(loop::FuseType::kSplit)) {
     auto gid = attr2->GetSplitGlobalId();
-    GE_ASSERT_TRUE(attr1->HasFuseType(loop::FuseType::kSplit) || attr1->GetSplitGlobalId() == gid,
+    GE_ASSERT_TRUE(!attr1->HasFuseType(loop::FuseType::kSplit) || attr1->GetSplitGlobalId() == gid,
                    "fused nodes %s(%s) and %s(%s) have incompatible split global ids.",
                    node1->GetType().c_str(), node1->GetName().c_str(),
                    node2->GetType().c_str(), node2->GetName().c_str());

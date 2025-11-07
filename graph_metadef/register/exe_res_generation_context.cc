@@ -6,7 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "inc/external/exe_graph/runtime/exe_res_generation_context.h"
+#include "exe_graph/runtime/exe_res_generation_context.h"
 #include "common/checker.h"
 #include "graph/any_value.h"
 #include "graph/node.h"

@@ -17,6 +17,7 @@
 #include "optimize/schedule_utils.h"
 #include "platform/platform_factory.h"
 #include "util/mem_utils.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace optimize {
 namespace {

@@ -26,6 +26,7 @@
 #include "common/preload/model/pre_model_utils.h"
 #include "framework/common/tlv/pre_model_desc.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
+#include "base/err_mgr.h"
 
 using domi::LogTimeStampDef;
 using domi::ModelTaskDef;

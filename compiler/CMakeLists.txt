@@ -430,6 +430,7 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${ASCGEN_DIR}/inc
     ${METADEF_DIR}/base/registry
     ${METADEF_DIR}/register
+    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_options(ge_compiler PRIVATE

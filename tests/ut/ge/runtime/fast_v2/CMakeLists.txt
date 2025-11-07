@@ -41,6 +41,7 @@ target_include_directories(ut_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/tests/depends/op_stub
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/tests/framework/macro_utils
+        ${METADEF_DIR}/pkg_inc
         )
 
 target_link_libraries(ut_fast_runtime2_test PRIVATE

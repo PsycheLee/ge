@@ -17,10 +17,10 @@ from typing import List, Optional, TYPE_CHECKING
 from ge._capi.pyes_graph_builder_wrapper import (
     esb_lib,
     EsCTensorHolderPtr,
-    is_generated_lib_available,
     get_generated_lib,
     c_int64,
-    GENERATED_LIB_NAME
+    DEFAULT_GENERATED_LIB_NAME,
+    MATH_LIB_NAME
 )
 
 from ge.graph.types import DataType, Format
@@ -190,18 +190,27 @@ class TensorHolder:
 
         return self
 
-    def _check_generated_lib(self) -> None:
-        """Check if generated operator library is available.
+    def _get_math_operator_lib(self):
+        """Get library containing math operators (Add/Sub/Mul/Div).
         
+        Tries libes_math.so first, falls back to default library if unavailable.
+        
+        Returns:
+            ctypes library object containing EsAdd/EsSub/EsMul/EsDiv.
+            
         Raises:
-            RuntimeError: If generated library is not available.
+            RuntimeError: If neither library is available.
         """
-        if not is_generated_lib_available():
-            raise RuntimeError(
-                f"Operation not available: {GENERATED_LIB_NAME} is not found or failed to load. "
-                "This library contains the generated operator functions (EsAdd, EsSub, EsMul, EsDiv). "
-                "Please ensure the library is built and available in the library path."
-            )
+        try:
+            return get_generated_lib(MATH_LIB_NAME)
+        except RuntimeError:
+            try:
+                return get_generated_lib()
+            except RuntimeError as exc:
+                raise RuntimeError(
+                    f"Math operators (Add/Sub/Mul/Div) not available: neither {MATH_LIB_NAME} "
+                    f"nor {DEFAULT_GENERATED_LIB_NAME} could be loaded. Please ensure at least one is accessible."
+                ) from exc
 
     # ttodo:后续支持传入数值，比如tensor1 + 1.0
     def add(self, other: 'TensorHolder') -> 'TensorHolder':
@@ -221,8 +230,7 @@ class TensorHolder:
             raise TypeError("Operand must be a TensorHolder")
 
         self._validate_operation(other, "add")
-        self._check_generated_lib()
-        generated_lib = get_generated_lib()
+        generated_lib = self._get_math_operator_lib()
 
         result_handle = generated_lib.EsAdd(self._handle, other._handle)
         if not result_handle:
@@ -248,8 +256,7 @@ class TensorHolder:
             raise TypeError("Operand must be a TensorHolder")
 
         self._validate_operation(other, "sub")
-        self._check_generated_lib()
-        generated_lib = get_generated_lib()
+        generated_lib = self._get_math_operator_lib()
 
         result_handle = generated_lib.EsSub(self._handle, other._handle)
         if not result_handle:
@@ -275,8 +282,7 @@ class TensorHolder:
             raise TypeError("Operand must be a TensorHolder")
 
         self._validate_operation(other, "mul")
-        self._check_generated_lib()
-        generated_lib = get_generated_lib()
+        generated_lib = self._get_math_operator_lib()
 
         result_handle = generated_lib.EsMul(self._handle, other._handle)
         if not result_handle:
@@ -301,8 +307,7 @@ class TensorHolder:
             raise TypeError("Operand must be a TensorHolder")
 
         self._validate_operation(other, "div")
-        self._check_generated_lib()
-        generated_lib = get_generated_lib()
+        generated_lib = self._get_math_operator_lib()
 
         result_handle = generated_lib.EsDiv(self._handle, other._handle)
         if not result_handle:

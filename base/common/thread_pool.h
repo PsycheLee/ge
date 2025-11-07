@@ -28,6 +28,7 @@
 #include "external/ge/ge_api_error_codes.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 using ThreadTask = std::function<void()>;

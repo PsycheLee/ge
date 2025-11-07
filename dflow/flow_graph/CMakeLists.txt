@@ -41,6 +41,7 @@ if (NOT TARGET flow_graph)
             ${AIR_CODE_DIR}/dflow/inc
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+            ${METADEF_DIR}/pkg_inc
     )
 
     target_link_options(flow_graph PRIVATE

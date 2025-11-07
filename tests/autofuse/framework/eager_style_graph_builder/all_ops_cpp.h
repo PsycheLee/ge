@@ -1690,8 +1690,8 @@ inline Tensor ConcatV2D(const std::vector<Tensor> &x, int64_t concat_dim, int64_
   auto out = EsConcatV2D(esb_x.data(), static_cast<int64_t>(esb_x.size()), concat_dim, N);
   return out;
 }
-inline std::vector<Tensor> Split(const Tensor &split_dim, const Tensor &x, int64_t num_split, int64_t N=1) {
-  auto out = EsSplit(split_dim.GetEsbTensor(), x.GetEsbTensor(), static_cast<int64_t>(num_split), N);
+inline std::vector<Tensor> Split(const Tensor &split_dim, const Tensor &x, int64_t num_split) {
+  auto out = EsSplit(split_dim.GetEsbTensor(), x.GetEsbTensor(), static_cast<int64_t>(num_split));
   std::vector<Tensor> y;
   y.reserve(out.size());
 for (auto e: out) {
@@ -1699,8 +1699,8 @@ for (auto e: out) {
   }
   return y;
 }
-inline std::vector<Tensor> SplitD(const Tensor &x, int64_t split_dim, int64_t num_split, int64_t N=1) {
-  auto out = EsSplitD(x.GetEsbTensor(), split_dim, static_cast<int64_t>(num_split), N);
+inline std::vector<Tensor> SplitD(const Tensor &x, int64_t split_dim, int64_t num_split) {
+  auto out = EsSplitD(x.GetEsbTensor(), split_dim, static_cast<int64_t>(num_split));
   std::vector<Tensor> y;
   y.reserve(out.size());
   for (auto e: out) {
@@ -1708,6 +1708,16 @@ inline std::vector<Tensor> SplitD(const Tensor &x, int64_t split_dim, int64_t nu
   }
   return y;
 }
+inline std::vector<Tensor> SplitV(const Tensor &x, const Tensor &size_splits, const Tensor &split_dim, int64_t num_split) {
+  auto out = EsSplitV(x.GetEsbTensor(), size_splits.GetEsbTensor(),split_dim.GetEsbTensor(), static_cast<int64_t>(num_split));
+  std::vector<Tensor> y;
+  y.reserve(out.size());
+  for (auto e: out) {
+    y.emplace_back(e);
+  }
+  return y;
+}
+
 struct CondTakeOutput {
   Tensor out_data;
   Tensor out_index;

@@ -860,7 +860,6 @@ message(STATUS \"Created setup.py for package '${ARG_ES_LINKABLE_AND_ALL_TARGET}
     set(CREATE_INIT_SCRIPT "${BUILD_DIR}/create_init.cmake")
     file(WRITE ${CREATE_INIT_SCRIPT} "# Auto-generated script for creating __init__.py
 file(WRITE \"${PYTHON_PKG_DIR}/__init__.py\" \"# Auto-generated ES API for ${ARG_ES_LINKABLE_AND_ALL_TARGET}
-from .es_${MODULE_NAME}_ops import *
 \")
 ")
 
@@ -1038,6 +1037,24 @@ endif()
             COMMENT "Smart building ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' (auto-handling reconfiguration)..."
             USES_TERMINAL
             )
+    
+    # 防止智能构建的子进程与主进程并发构建共享依赖
+    # 确保这些目标在主进程中先构建完成，子进程会检查时间戳跳过重新构建
+    
+    # 1. 代码生成器的实现库（子进程运行 gen_esb 时需要）
+    if (TARGET gen_esb_impl)
+        add_dependencies(${SMART_BUILD_TARGET} gen_esb_impl)
+    endif()
+    
+    # 2. OPP 原型库（子进程的代码生成需要读取算子定义）
+    if (TARGET ${ARG_OPP_PROTO_TARGET})
+        add_dependencies(${SMART_BUILD_TARGET} ${ARG_OPP_PROTO_TARGET})
+    endif()
+    
+    # 3. ES 基础库（子进程链接 ${SO_NAME} 时需要）
+    if (HAS_ES_BASE_TARGET)
+        add_dependencies(${SMART_BUILD_TARGET} ${ES_BASE_LIB})
+    endif()
 
     # 22.7. 自动依赖管理：防止多个 ES packages 并发构建共享依赖
     # 如果有多个 ES packages，让后续的包依赖第一个包，确保 gen_esb 等共享依赖只构建一次

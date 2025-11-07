@@ -22,6 +22,7 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/ge_context.h"
+#include "base/err_mgr.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/manager/mem_manager.h"

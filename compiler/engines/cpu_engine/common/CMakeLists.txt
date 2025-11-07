@@ -51,6 +51,7 @@ set(local_lib_inc_path
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${METADEF_DIR}/inc
+    ${METADEF_DIR}/pkg_inc
     ${METADEF_DIR}/inc/external
 )
 

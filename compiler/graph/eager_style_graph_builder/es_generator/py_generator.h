@@ -27,7 +27,7 @@ namespace es {
 class PyGenerator : public ICodeGenerator {
  public:
   void GenOp(const OpDescPtr &op) override {
-    auto ss = GenOpImpl(op);
+    auto ss = GenOpImpl(op, module_name_);
     per_op_py_sources_[op->GetType()] = std::move(ss);
   }
 
@@ -88,11 +88,11 @@ class PyGenerator : public ICodeGenerator {
   }
 
  private:
-  static std::stringstream GenOpImpl(const OpDescPtr &op) {
+  static std::stringstream GenOpImpl(const OpDescPtr &op, const std::string &module_name) {
     std::stringstream ss;
     GenHeader(ss);
     GenCopyright(ss, true);
-    GenImports(ss);
+    GenImports(ss, module_name);
     GenMultiOutputStructuresIfNeeded(op, ss);
     GenFunctionPrototype(op, ss);
     GenPythonWrapper(op, ss);
@@ -108,7 +108,7 @@ class PyGenerator : public ICodeGenerator {
 )" << std::endl;
   }
 
-  static void GenImports(std::stringstream &ss) {
+  static void GenImports(std::stringstream &ss, const std::string &module_name) {
     ss << R"(import ctypes
 import os
 from typing import List, Optional
@@ -126,8 +126,12 @@ except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
-esb_generated_lib = get_generated_lib()
-)" << std::endl;
+)";
+    ss << std::endl;
+    ss << "try:" << std::endl;
+    ss << "    esb_generated_lib = get_generated_lib(\"lib" << PyGenConstants::kPerOpFilePrefix << module_name << ".so\")" << std::endl;
+    ss << "except RuntimeError:" << std::endl;
+    ss << "    esb_generated_lib = get_generated_lib(\"lib" << module_name << ".so\")" << std::endl;
   }
 
   // ==================== 多输出结构体生成 ====================

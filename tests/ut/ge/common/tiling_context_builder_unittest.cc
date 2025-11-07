@@ -110,13 +110,14 @@ TEST_F(TilingContextBuilderUT, BuildTilingContextHolderSuccess) {
   fe::PlatFormInfos platform_infos;
   auto op = ge::OpDescUtils::CreateOperatorFromNode(graph->FindNode("concatv2"));
   auto builder = TilingContextBuilder();
-  auto space_registry_array = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  auto space_registry_v2 = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()));
   auto tiling_context_holder = builder
       .CompileInfo(&compile_info_holder)
       .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
       .TilingData(tiling_data.get())
       .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-      .SpaceRegistries(space_registry_array)
+      .SetSpaceRegistryV2(space_registry_v2, static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()))
       .Build(op);
 
   auto tiling_context = reinterpret_cast<TilingContext *>(tiling_context_holder.context_);
@@ -206,15 +207,18 @@ TEST_F(TilingContextBuilderUT, BuildTilingContextHolderWithMultiOutputSuccess) {
   auto workspace_size = gert::ContinuousVector::Create<size_t>(16);
   DummyCompileInfo compile_info_holder = {10, 200, {10, 20, 30}};
   fe::PlatFormInfos platform_infos;
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(graph->FindNode("concatv2"));
-  auto space_registry_array = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  auto concatv2_node = graph->FindNode("concatv2");
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  auto space_registry =
+      DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+          static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()));
   auto builder = TilingContextBuilder();
   auto tiling_context_holder = builder
       .CompileInfo(&compile_info_holder)
       .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
       .TilingData(tiling_data.get())
       .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-      .SpaceRegistries(space_registry_array)
+      .SetSpaceRegistryV2(space_registry, static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()))
       .Build(op);
 
   auto tiling_context = reinterpret_cast<TilingContext *>(tiling_context_holder.context_);
@@ -269,15 +273,18 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
   auto workspace_size = gert::ContinuousVector::Create<size_t>(16);
   std::string op_compile_info_json = "{}";
   fe::PlatFormInfos platform_infos;
-  auto space_registry_array = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
   auto builder = TilingContextBuilder();
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(graph->FindNode("concatv2"));
+  auto concatv2_node = graph->FindNode("concatv2");
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  auto space_registry =
+      DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+          static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()));
   auto tiling_context_holder = builder
                                .CompileInfo(const_cast<char *>(op_compile_info_json.c_str()))
                                .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
                                .TilingData(tiling_data.get())
                                .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-                               .SpaceRegistries(space_registry_array)
+                               .SetSpaceRegistryV2(space_registry, static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()))
                                .Build(op);
 
   auto tiling_context = reinterpret_cast<TilingContext *>(tiling_context_holder.context_);
@@ -297,15 +304,17 @@ TEST_F(TilingContextBuilderUT, BuildWithInputDataDependencySuccess) {
   auto workspace_size = gert::ContinuousVector::Create<size_t>(16);
   std::string op_compile_info_json = "{}";
   fe::PlatFormInfos platform_infos;
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(graph->FindNode("concatv2"));
-  auto space_registry_array = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  auto concatv2_node = graph->FindNode("concatv2");
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  auto space_registry = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()));
   auto builder = TilingContextBuilder();
   auto tiling_context_holder = builder
       .CompileInfo(const_cast<char *>(op_compile_info_json.c_str()))
       .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
       .TilingData(tiling_data.get())
       .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-      .SpaceRegistries(space_registry_array)
+      .SetSpaceRegistryV2(space_registry, static_cast<gert::OppImplVersionTag>(concatv2_node->GetOpDesc()->GetOppImplVersion()))
       .Build(op);
 
   auto context = reinterpret_cast<TilingContext *>(tiling_context_holder.context_);

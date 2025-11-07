@@ -3262,12 +3262,13 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
            const auto &sub_tiling_data = "t." + group_id_and_names.second.second + "_tiling_data";
            const auto var_name = std::string("sub_tiling_data_") + std::to_string(group_id);
            ss << "  block_dim = " << sub_tiling_data << ".get_block_dim();" << std::endl;
-           // block不够则回绕
-           ss << "  if (block_offset + block_dim > max_block_dim) {" << std::endl;
-           ss << "    block_offset = 0;" << std::endl;
-           ss << "  }" << std::endl;
            ss << "  " << sub_tiling_data << ".set_ub_size(block_offset); // reuse ub_size as block_offset" << std::endl;
            ss << "  block_offset += block_dim;" << std::endl;
+           // block不够则回绕
+           ss << "  if (block_offset > max_block_dim) {" << std::endl;
+           ss << "    block_offset = block_offset - max_block_dim;" << std::endl;
+           ss << "    actual_max_block_dim = max_block_dim;" << std::endl;
+           ss << "  }" << std::endl;
            ss << "  actual_max_block_dim = std::max(actual_max_block_dim, block_offset);" << std::endl;
          }
          ss << "  t.set_block_dim(actual_max_block_dim);" << std::endl;

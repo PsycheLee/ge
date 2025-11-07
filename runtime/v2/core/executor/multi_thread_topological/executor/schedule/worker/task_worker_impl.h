@@ -23,6 +23,7 @@
 #include "runtime/rt.h"
 #include "checker.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 #include "graph/ge_local_context.h"
 #include "mmpa/mmpa_api.h"
 

@@ -14,7 +14,7 @@
 #include "framework/common/util.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "base/err_msg.h"

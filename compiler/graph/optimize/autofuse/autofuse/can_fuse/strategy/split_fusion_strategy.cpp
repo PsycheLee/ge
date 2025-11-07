@@ -54,6 +54,12 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
             ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseSplitHorizontal));
         return false;
       }
+    } else {
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][split cannot fuse other node horizontal.]",
+          node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+          ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseHorizontal));
+      return false;
     }
   }
   return true;

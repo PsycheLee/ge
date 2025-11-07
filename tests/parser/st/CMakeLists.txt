@@ -160,6 +160,7 @@ include_directories(${METADEF_DIR}/graph)
 include_directories(${METADEF_DIR}/register)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/external)
+include_directories(${METADEF_DIR}/pkg_inc)
 include_directories(${METADEF_DIR}/inc/register)
 
 ############ libst_parser_register.a ############
@@ -271,6 +272,7 @@ include_directories(${AIR_CODE_DIR}/inc/parser)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/inc/register)
+include_directories(${METADEF_DIR}/pkg_inc)
 
 
 set(PARSER_ST_FILES

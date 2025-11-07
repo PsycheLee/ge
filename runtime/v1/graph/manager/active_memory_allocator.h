@@ -287,7 +287,8 @@ class ExpandableActiveMemoryAllocatorImp {
                             const bool release = true);
 
   uint8_t *ReserveVirtualMemory(size_t &virtual_memory_size, const uint32_t device_id,
-                                const rtMemType_t memory_type = RT_MEMORY_HBM);
+                                const rtMemType_t memory_type = RT_MEMORY_HBM,
+                                const bool share_phy_allocator = true);
 
   void ReleaseVirtualMemory() noexcept;
 
@@ -373,7 +374,7 @@ class ExpandableActiveMemoryAllocatorImp {
   std::shared_ptr<PhysicalMemoryAllocator> physical_memory_allocator_;
   size_t theory_size_ = 0U;
   size_t theory_min_size_ = 0U;
-  bool reuse_;
+  bool reuse_; // 表示申请内存时是否可以复用空闲内存
   bool vapa_check_failed_; // CachingMemAllocator::AllocateWithTryRecycle会重试，重试立即失败。
 };
 
@@ -388,7 +389,8 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
         used_memory_size_(0U),
         support_reserve_mem_address_(true),
         page_size_(page_size),
-        reuse_(true) {
+        reuse_(true),
+        share_phy_allocator_(true) {
   }
 
   ~ExpandableActiveMemoryAllocator() override = default;
@@ -416,7 +418,9 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   void SetReuse(bool reuse) override {
     reuse_ = reuse;
   }
-
+  void SetSharePhyAllocator(bool share_phy_allocator) override{
+    share_phy_allocator_ = share_phy_allocator;
+  }
   uint8_t *GetVirtualActiveAddress() const {
     return virtual_active_addr_;
   }
@@ -442,7 +446,8 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   size_t page_size_;
   ExpandableActiveMemoryAllocatorImp active_memory_allocator_{ActiveMemoryUtil::IntegerBitsNum(page_size_)};
   std::vector<std::pair<uint8_t *, size_t>> mapped_memory_addrs_;
-  bool reuse_;
+  bool reuse_; // 表示申请内存时是否可以复用空闲内存
+  bool share_phy_allocator_; // 表示是否共享物理内存池
 };
 
 class FixedBaseExpandableAllocator : public Allocator {

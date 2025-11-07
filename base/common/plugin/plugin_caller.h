@@ -15,7 +15,7 @@
 #include "framework/common/debug/log.h"
 #include "common/ge_common/scope_guard.h"
 #include "mmpa/mmpa_api.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 
 namespace ge {
 class PluginCaller {

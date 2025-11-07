@@ -351,7 +351,7 @@ Status ExpandableActiveMemoryAllocator::MallocVirtualMemory(const size_t memory_
     GE_ASSERT_TRUE(memory_size <= total_mem_size, "memory_size: %zu, total_mem_size: %zu", memory_size, total_mem_size);
     virtual_memory_size_ = total_mem_size;
     virtual_active_addr_ = active_memory_allocator_.ReserveVirtualMemory(virtual_memory_size_, device_id_,
-                                                                         memory_type_);
+                                                                         memory_type_, share_phy_allocator_);
     GE_WARN_ASSERT(virtual_active_addr_ != nullptr);
     active_memory_allocator_.SetReuse(reuse_);
   }
@@ -400,7 +400,8 @@ ExpandableActiveMemoryAllocatorImp::~ExpandableActiveMemoryAllocatorImp() {
 
 uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtual_memory_size,
                                                                   const uint32_t device_id,
-                                                                  const rtMemType_t memory_type) {
+                                                                  const rtMemType_t memory_type,
+                                                                  const bool share_phy_allocator) {
   if (virtual_memory_addr_base_ != nullptr) {
     return virtual_memory_addr_base_;
   }
@@ -421,7 +422,12 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
   pa_list_.reserve(memory_block_count);
   map_count_ = 0U;
 
-  physical_memory_allocator_ = PhysicalMemoryAllocatorMgr::Instance().CreateAllocator(device_id, memory_type, page_size_);
+  if (share_phy_allocator) {
+    physical_memory_allocator_ =
+      PhysicalMemoryAllocatorMgr::Instance().CreateAllocator(device_id, memory_type, page_size_);
+  } else {
+    physical_memory_allocator_ = ge::MakeShared<PhysicalMemoryAllocator>(device_id, memory_type);
+  }
   GE_ASSERT_TRUE(physical_memory_allocator_ != nullptr);
 
   void *virtual_addr = nullptr;
@@ -433,9 +439,9 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
   GE_ASSERT_SUCCESS(physical_memory_allocator_->Initialize(page_size_, memory_block_count));
 
   log_level_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  GEEVENT("virtual_active_addr_base:%p virtual_memory_size:%s device_id:%u, memory_type:%u.",
+  GEEVENT("virtual_active_addr_base:%p virtual_memory_size:%s device_id:%u, memory_type:%u, share_phy_allocator:%d.",
           virtual_memory_addr_base_, ActiveMemoryUtil::SizeToString(virtual_memory_size_).c_str(), device_id_,
-          memory_type);
+          memory_type, share_phy_allocator);
   return virtual_memory_addr_base_;
 }
 

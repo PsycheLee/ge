@@ -11,6 +11,7 @@
 #include "flatten_split_pass.h"
 #include "common/checker.h"
 #include "graph/debug/ge_util.h"
+#include "graph/debug/ge_op_types.h"
 #include "graph/type/tensor_type_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -19,25 +20,21 @@
 #include "register/shape_inference.h"
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
+#include "utils/autofuse_utils.h"
 #include "lowering/asc_lowerer/loop_common.h"
 
 namespace ge {
-const string SPLIT = "Split";
-const string SPLITD = "SplitD";
-const string SPLITVD = "SplitVD";
-const string SPLITV = "SplitV";
-
-ge::NodePtr CreateNewSplitVD(const ComputeGraphPtr &graph, uint32_t output_cnt_per_split, NodePtr &split_end_node,
+ge::NodePtr CreateNewSplitD(const ComputeGraphPtr &graph, uint32_t output_cnt_per_split, NodePtr &split_end_node,
                                int64_t original_split_dim) {
   std::string new_split_node_name = "Fusion_" + split_end_node->GetName();
-  auto op = ge::OperatorFactory::CreateOperator(new_split_node_name.c_str(), "SplitVD");
+  auto op = ge::OperatorFactory::CreateOperator(new_split_node_name.c_str(), SPLITD.c_str());
   op.BreakConnect();
   op.DynamicOutputRegister("y", output_cnt_per_split);
   op.SetAttr("split_dim", original_split_dim);
   op.SetAttr("num_split", output_cnt_per_split);
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   auto new_node = graph->AddNode(op_desc);
-  GELOGD("create new split node:input count num %u; split node name is %s end",
+  GELOGD("create new split node: output count num %u; split node name is %s end",
          output_cnt_per_split, new_split_node_name.c_str());
   return new_node;
 }
@@ -86,8 +83,8 @@ uint32_t SplitPeerInNodeFuseParaCal(const NodePtr &split_node, const NodePtr &pe
                                 uint32_t &split_node_flag, std::vector<uint32_t> &split_node_flagvec) {
   int64_t split_dimvalue = 0;
   uint32_t peer_in_node_split_num = 1;
-  if ((SPLITV == peer_in_node->GetType()) || (SPLITVD == peer_in_node->GetType()) ||
-      (peer_in_node->GetType() == SPLIT) || (peer_in_node->GetType() == SPLITD)) {
+  GE_ASSERT_NOTNULL(peer_in_node);
+  if (AutofuseUtils::IsSplitType(peer_in_node->GetType())) {
     auto split_dim_can_get_flag = GetSplitNodeSplitDim(peer_in_node, split_dimvalue);
     GELOGD("fuse split node info:original split dim is %d, fuse split dim is %d", original_split_dim,
            split_dimvalue);
@@ -141,7 +138,7 @@ void NewSplitNodeUpdateDesc(NodePtr &split_node, NodePtr &new_split_node,
 
 Status SplitNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &split_node, NodePtr &new_split_node,
                                 const std::vector<uint32_t> &split_node_flagVec,
-                                const std::vector<int> &output_indexs) {
+                                const std::vector<int> &output_indexes) {
   uint32_t flag_index = 0;
   uint32_t fusion_new_node_anchor_idx = 0;
   std::vector<NodePtr> new_nodes_lists;
@@ -153,7 +150,7 @@ Status SplitNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &split_node
 
   old_nodes_lists.push_back(split_node);
   new_nodes_lists.push_back(new_split_node);
-  for (auto out_data_anchor_index : output_indexs) {
+  for (auto out_data_anchor_index : output_indexes) {
     auto out_anchor_owner_node_pair = NodeUtils::GetOutDataNodesWithAnchorByIndex(*split_node, out_data_anchor_index);
     auto out_owner_node = out_anchor_owner_node_pair[0].second;
     GE_ASSERT_NOTNULL(out_owner_node);
@@ -172,7 +169,13 @@ Status SplitNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &split_node
     }
     flag_index++;
   }
-  inputs_map.push_back(0);
+  auto desc = old_nodes_lists[0]->GetOpDesc();
+  GE_ASSERT_NOTNULL(desc);
+  auto input_data_index= desc->GetInputIndexByName("x");
+  GE_ASSERT_TRUE(input_data_index != -1);
+  auto input_op_type = old_nodes_lists[0]->GetType();
+  inputs_map.push_back(input_data_index);
+
   GE_CHK_STATUS(GraphUtils::ReplaceNodesDataAnchors(new_nodes_lists, old_nodes_lists, inputs_map, outputs_map));
   GE_CHK_STATUS(GraphUtils::InheritExecutionOrder(new_nodes_lists, old_nodes_lists, graph));
 
@@ -220,6 +223,7 @@ Status SplitNodeCombine(const ComputeGraphPtr &graph, NodePtr &split_node) {
       out_owner_node = peer_in_data_anchor->GetOwnerNode();
       currfuse_split_cnt =
           SplitPeerInNodeFuseParaCal(split_node, out_owner_node, original_split_dim, split_node_flag, split_node_flag_vec);
+      GELOGD("out_owner_node: %s(%s), currfuse_split_cnt %d", out_owner_node->GetType().c_str(), out_owner_node->GetName().c_str(), currfuse_split_cnt);
       fusion_out_count_total += currfuse_split_cnt;
       fuse_flag += split_node_flag;
       if (split_node_flag != 0) {
@@ -236,14 +240,14 @@ Status SplitNodeCombine(const ComputeGraphPtr &graph, NodePtr &split_node) {
   cycle_nodes_lists.push_back(split_node);
   const CycleDetectorSharedPtr cycle_detector = GraphUtils::CreateSharedCycleDetector(graph);
   bool has_cycle_flag = cycle_detector->HasDetectedCycle({cycle_nodes_lists});
-  GELOGD("Cycle flag of node %s(%s), Graph %s is : %d;", split_node->GetName().c_str(), split_node->GetType().c_str(),
+  GELOGD("Cycle flag of node %s(%s), Graph %s is : %u;", split_node->GetName().c_str(), split_node->GetType().c_str(),
          graph->GetName().c_str(), has_cycle_flag);
   if (has_cycle_flag == true) {
     return SUCCESS;
   }
 
   GELOGD("can fuse split node info:split_node_name is %s;", split_node->GetName().c_str());
-  new_split_node = CreateNewSplitVD(graph, fusion_out_count_total, split_node, original_split_dim);
+  new_split_node = CreateNewSplitD(graph, fusion_out_count_total, split_node, original_split_dim);
   auto result = SplitNodeRealizeCombine(graph, split_node, new_split_node, split_node_flag_vec, output_indexes);
   return result;
 }
@@ -258,11 +262,9 @@ graphStatus FlattenSplitPass::Run(const ComputeGraphPtr &graph) {
   GELOGD("SplitProBeforeAutoFuse:main func begin");
 
   for (auto &node : graph->GetDirectNode()) {
-    if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD) || (node->GetType() == SPLIT) ||
-        (node->GetType() == SPLITD)) {
-      GELOGD("split node info:node name is %s, outdata anchors size is %d", node->GetName().c_str(),
+    if (AutofuseUtils::IsSplitType(node->GetType())) {
+      GELOGD("split node info: node name is %s, out data anchors size is %d", node->GetName().c_str(),
              node->GetAllOutDataAnchorsSize());
-
       auto ret = SplitNodeCombine(graph, node);
       if (ret != SUCCESS) {
         return FAILED;
@@ -273,7 +275,6 @@ graphStatus FlattenSplitPass::Run(const ComputeGraphPtr &graph) {
 }
 
 graphStatus FlattenSplitPass::CanFlatten(const NodePtr &node, size_t split_dim, size_t num_outputs) {
-  int32_t split_in_data_anchor_idx = node->GetType() == "Split" ? 1 : 0;
   constexpr size_t kMaxFusedOutputNum = 800;
   constexpr size_t kMaxSingleOpOutputNum = 63;
   constexpr size_t kMaxFreeSymbols = 16; // 过多的symbol会导致TilingData大小膨胀，导致编译失败。在有需求削减前，先限制

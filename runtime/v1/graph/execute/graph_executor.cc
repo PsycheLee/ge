@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/execute/graph_executor.h"
-
+#include "base/err_mgr.h"
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/load/model_manager/model_utils.h"

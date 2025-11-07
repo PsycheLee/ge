@@ -16,6 +16,7 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "post_process/post_process_util.h"
 #include "adaption_fallback_load.h"
+#include "ascir_utils.h"
 
 namespace ge {
 namespace asc_adapt {
@@ -37,12 +38,6 @@ inline Status GetSplitInfos(AscGraph &asc_graph, bool &has_split, std::map<NodeP
     } else {
       connect_split_load_nodes[peer_out_node] = 1U;
     }
-  }
-
-  for (const auto& pair : connect_split_load_nodes) {
-    auto load_node = pair.first;
-    auto out_anchors_size = load_node->GetOutDataAnchor(0)->GetPeerInDataNodesSize();
-    GE_ASSERT_TRUE(out_anchors_size == pair.second);
   }
 
   if (!connect_split_load_nodes.empty()) {
@@ -122,8 +117,10 @@ inline Status CreatNewSplitNodeAndModifyEdge(AscGraph &asc_graph, const NodePtr 
   auto load_outdata_anchor = load_node->GetAllOutDataAnchors().at(0);
   for (auto peer_in_data_anchor : load_outdata_anchor->GetPeerInDataAnchors()) {
     TensorAttrInfo current_node_attr;
-    auto const peer_split_node = peer_in_data_anchor->GetOwnerNode();
-    old_nodes_lists.push_back(peer_split_node);
+    auto const peer_node = peer_in_data_anchor->GetOwnerNode();
+    if (peer_node->GetType() == kSplitType) {
+      old_nodes_lists.push_back(peer_node);
+    }
   }
 
   auto cmp = [](NodePtr &a, NodePtr &b) {

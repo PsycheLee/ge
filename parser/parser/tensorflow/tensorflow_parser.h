@@ -40,6 +40,7 @@
 #include "scope/scope_pass_manager.h"
 #include "common/parser_utils.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 using std::string;

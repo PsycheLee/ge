@@ -11,7 +11,7 @@
 #define H940B2F9C_80E4_4BEB_A91A_798A20DDE4F5
 
 #include "kernel/memory/config/default_config.h"
-#include "inc/external/graph/types.h"
+#include "graph/types.h"
 #include "common/ge_visibility.h"
 
 namespace gert {

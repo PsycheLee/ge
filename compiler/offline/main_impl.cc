@@ -23,6 +23,7 @@
 #include "framework/omg/parser/parser_factory.h"
 #include "cmd_flag_info.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/type_utils.h"

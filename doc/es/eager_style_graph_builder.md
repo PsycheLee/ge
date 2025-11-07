@@ -109,3 +109,18 @@ graph TB
 - 输出设置：`EsSetGraphOutput()`
 - 图构建:  `EsBuildGraph()`, 
 
+### 使用示例
+```c++
+namespace ge {
+namespace es {
+std::unique_ptr<ge::Graph> MakeReluAddGraphByEs() {
+  auto graph_builder = std::make_unique<EsGraphBuilder>("MakeReluAddGraph");
+  auto input = graph_builder->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_ND, {2, 3});
+  auto relu2 = Relu(Relu(input));
+  (void) graph_builder->SetOutput(Add(input, relu2), 0);
+  auto graph = graph_builder->Build();
+  return graph;
+}
+}
+}
+```

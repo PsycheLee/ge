@@ -24,6 +24,7 @@ set(GERT_INCLUDING_PATH
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${METADEF_DIR}/pkg_inc
 )
 
 set(GERT_COMPILE_DEF
@@ -47,6 +48,7 @@ add_library(gert_static STATIC ${RUNTIME2_SRCS})
 target_include_directories(gert_static PUBLIC
         ${GERT_INCLUDING_PATH}
         ${CMAKE_BINARY_DIR}/proto/gert_proto
+        ${METADEF_DIR}/pkg_inc
         )
 target_compile_definitions(gert_static PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert_static PRIVATE
@@ -72,7 +74,7 @@ add_dependencies(gert_static gert_proto)
 target_compile_options(gert_static PRIVATE  ${AIR_COMMON_COMPILE_OPTION})
 
 add_library(gert SHARED ${RUNTIME2_SRCS})
-target_include_directories(gert PRIVATE ${GERT_INCLUDING_PATH})
+target_include_directories(gert PRIVATE ${GERT_INCLUDING_PATH} ${METADEF_DIR}/pkg_inc)
 target_compile_definitions(gert PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert PRIVATE
         intf_pub

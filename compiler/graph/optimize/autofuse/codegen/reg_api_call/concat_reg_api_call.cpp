@@ -57,22 +57,40 @@ ge::Status ConcatRegApiCall::GenerateDefault(const vector<std::reference_wrapper
   (void) Tensor::DtypeName(y.dtype, dtype_name);
   if (tiling.data_type_size == sizeof(uint64_t)) {
     auto kB64ToB32 = ge::Symbol(sizeof(uint64_t) / sizeof(uint32_t));
-    ConcatTiling tiling_b32;
+    ConcatTiling tiling_b32 = tiling;
     tiling_b32.total_rows_expr = tiling.total_rows_expr;
     tiling_b32.dst_col_size_expr = tiling.dst_col_size_expr * kB64ToB32;
-    for (auto &src_col_size : tiling.src_col_size_exprs) {
-      tiling_b32.src_col_size_exprs.emplace_back(src_col_size * kB64ToB32);
+    for (auto &src_col_size : tiling_b32.src_col_size_exprs) {
+      src_col_size = src_col_size * kB64ToB32;
+    }
+    for (auto &src_row_stride : tiling_b32.src_row_strides) {
+      src_row_stride = src_row_stride * kB64ToB32;
+    }
+    for (auto &src_non_zero_stride : tiling_b32.src_non_zero_strides) {
+      src_non_zero_stride = src_non_zero_stride * kB64ToB32;
+    }
+    for (auto &last_dim_size_expr : tiling_b32.last_dim_size_exprs) {
+      last_dim_size_expr = last_dim_size_expr * kB64ToB32;
     }
     DefineConcatTiling(tiling_b32, t_pipe.tiler, ss);
     dtype_name = "uint32_t";
   } else if (NeedB8ToB16(tiling)) {
     GELOGD("can use b16 concat", dtype_name.c_str());
-    ConcatTiling tiling_b16;
+    ConcatTiling tiling_b16 = tiling;
     const auto &kB16ToB8 = ge::Symbol(2);
     tiling_b16.total_rows_expr = tiling.total_rows_expr;
     tiling_b16.dst_col_size_expr = tiling.dst_col_size_expr / kB16ToB8;
-    for (auto &src_col_size : tiling.src_col_size_exprs) {
-      tiling_b16.src_col_size_exprs.emplace_back(src_col_size / kB16ToB8);
+    for (auto &src_col_size : tiling_b16.src_col_size_exprs) {
+      src_col_size = src_col_size / kB16ToB8;
+    }
+    for (auto &src_row_stride : tiling_b16.src_row_strides) {
+      src_row_stride = src_row_stride / kB16ToB8;
+    }
+    for (auto &src_non_zero_stride : tiling_b16.src_non_zero_strides) {
+      src_non_zero_stride = src_non_zero_stride / kB16ToB8;
+    }
+    for (auto &last_dim_size_expr : tiling_b16.last_dim_size_exprs) {
+      last_dim_size_expr = last_dim_size_expr / kB16ToB8;
     }
     DefineConcatTiling(tiling_b16, t_pipe.tiler, ss);
     dtype_name = "uint16_t";
@@ -93,10 +111,13 @@ bool ConcatRegApiCall::NeedB8ToB16(const ConcatApiCall::ConcatTiling &tiling) {
   if (tiling.data_type_size != sizeof(uint8_t)) {
     return false;
   }
-  return std::all_of(tiling.src_col_size_exprs.cbegin(), tiling.src_col_size_exprs.cend(),
-                     [](const ge::Expression &src_col_size) -> bool {
-                       return ge::sym::Mod(src_col_size, ge::Symbol(sizeof(uint16_t))) == ge::ops::Zero;
-                     });
+  for (size_t i = 0; i < tiling.is_padded.size(); i++) {
+    auto &col_size = tiling.is_padded[i] ? tiling.last_dim_size_exprs[i] : tiling.src_col_size_exprs[i];
+    if (ge::sym::Mod(col_size, ge::Symbol(sizeof(uint16_t))) != ge::ops::Zero) {
+      return false;
+    }
+  }
+  return true;
 }
 
 std::string ConcatRegApiCall::GetTilingDataType(const ConcatTiling &tiling) {

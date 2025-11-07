@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "common/thread_pool.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 class UtestThreadPool : public testing::Test {

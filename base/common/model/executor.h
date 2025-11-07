@@ -15,6 +15,7 @@
 #include "graph/manager/graph_manager_utils.h"
 #include "exe_graph/runtime/tensor.h"
 #include "base/err_msg.h"
+#include "base/err_mgr.h"
 
 namespace ge {
 struct RunArgs {

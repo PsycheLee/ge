@@ -14,18 +14,11 @@ import ctypes
 import os
 import sys
 
+from ._lib_loader import load_lib_from_path
+
 LIB_NAME = "libgraph_wrapper.so"
-# 尝试在当前文件同目录加载 graph_wrapper 动态库
 _dir = os.path.dirname(os.path.abspath(__file__))
-_so_path = os.path.join(_dir, LIB_NAME)
-
-if os.path.exists(_so_path):
-    _graph_lib = ctypes.CDLL(_so_path)
-else:
-    # 回退到依赖库搜索路径
-    _graph_lib = ctypes.CDLL(LIB_NAME)
-
-graph_lib = _graph_lib
+graph_lib = load_lib_from_path(LIB_NAME, _dir)
 if graph_lib is None:
     raise RuntimeError(f"Failed to load library {LIB_NAME}")
 

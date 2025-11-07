@@ -56,7 +56,8 @@ struct VectorizedAxisLoopMergeStatus {
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
 };
 
-bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in);
+bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in,
+                        bool continuous_flag = false);
 void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
                   bool need_swap = false);
 void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,

@@ -47,6 +47,7 @@ set(local_lib_inc_path
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${METADEF_DIR}/inc
+    ${METADEF_DIR}/pkg_inc
 )
 
 add_library(aicpu_ascend_engine SHARED

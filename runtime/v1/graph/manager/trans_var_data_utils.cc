@@ -11,6 +11,7 @@
 
 #include "common/math/math_util.h"
 #include "formats/formats.h"
+#include "base/err_mgr.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "common/datatype_transfer.h"
 #include "framework/common/op/ge_op_utils.h"

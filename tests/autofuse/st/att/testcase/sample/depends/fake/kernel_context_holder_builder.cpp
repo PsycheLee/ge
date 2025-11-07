@@ -22,7 +22,7 @@
 namespace att {
 namespace {
 void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue>> &private_attrs_) {
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctionsV2 funcs;
   funcs.max_tiling_data_size = 100;
@@ -34,7 +34,7 @@ void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue
   funcs.private_attrs = private_attrs_;
   registry_holder->AddTypesToImpl("Bar", funcs);
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 }
 KernelContextHolderBuilder &KernelContextHolderBuilder::AddInput(const InOutput &input) {

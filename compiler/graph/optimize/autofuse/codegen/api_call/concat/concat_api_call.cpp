@@ -229,7 +229,7 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::refe
                                         tiling.src_row_strides[input_index]));
     auto is_padded = ge::SymbolicUtils::StaticCheckEq(tiling.src_non_zero_strides[input_index],
                                                       tiling.last_dim_size_exprs[input_index]) != ge::TriBool::kTrue;
-    GE_CHK_BOOL_ONLY_LOG(is_padded,
+    GE_CHK_BOOL_ONLY_LOG((!is_padded),
                          "Input[%zu] is_padded = %d, axes = %s, strides = %s",
                          input_index, static_cast<int32_t>(is_padded),
                          VectorToStr(x.vectorized_axis).c_str(), VectorToStr(x.vectorized_strides).c_str());

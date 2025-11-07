@@ -3,7 +3,7 @@ set(AUTOFUSION_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
 file(GLOB_RECURSE AUTOFUSION_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(autofusion_st
-        test.cpp
+#        test.cpp
         ${AUTOFUSION_TEST_FILES}
         )
 
@@ -63,7 +63,6 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         asc_slog_stub
         runtime_stub
         json
-        GTest::gtest
         -Wl,--no-as-needed
         aihac_ir
         aihac_ir_register

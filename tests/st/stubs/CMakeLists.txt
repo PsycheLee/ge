@@ -15,6 +15,7 @@ target_include_directories(st_stubs PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/inc
         ${METADEF_DIR}/inc
+        ${METADEF_DIR}/pkg_inc
 )
 
 target_include_directories(st_stubs PUBLIC

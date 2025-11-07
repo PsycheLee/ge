@@ -107,12 +107,12 @@ class TestTensorHolder:
         tensor2 = tensor_holder
 
         # 测试加法错误
-        with pytest.raises(RuntimeError, match="Operation not available"):
+        with pytest.raises(RuntimeError, match="not available"):
             tensor_holder.add(tensor2)
 
         # 测试操作符重载错误
-        with pytest.raises(RuntimeError, match="Operation not available"):
-            tensor_holder + tensor2
+        with pytest.raises(RuntimeError, match="not available"):
+            var = tensor_holder + tensor2
 
     @pytest.mark.parametrize("data_type", [
         DataType.DT_FLOAT,
@@ -233,10 +233,11 @@ class TestTensorHolder:
         mock_lib.EsMul = MagicMock(return_value=mock_result_handle)
         mock_lib.EsDiv = MagicMock(return_value=mock_result_handle)
 
-        # Mock is_generated_lib_available 和 get_generated_lib
-        import ge.es.tensor_holder as th_module
-        monkeypatch.setattr(th_module, 'is_generated_lib_available', lambda: True)
-        monkeypatch.setattr(th_module, 'get_generated_lib', lambda: mock_lib)
+        # Mock _get_math_operator_lib
+        def mock_get_math_lib(self):
+            return mock_lib
+        
+        monkeypatch.setattr(TensorHolder, '_get_math_operator_lib', mock_get_math_lib)
 
         # 测试加法
         result_add = tensor1.add(tensor2)

@@ -11,7 +11,7 @@
 #include <iostream>
 #include <fstream>
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "inc/external/graph/utils/type_utils.h"
+#include "graph/utils/type_utils.h"
 namespace ge {
 class DumpAscirGraph {
  public:
