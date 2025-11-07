@@ -19,6 +19,50 @@
 #include "graph/utils/default_attr_utils.h"
 
 namespace ge {
+template <typename T>
+static std::string ConvertTensorValue(const Tensor &tensor, const std::string &sep) {
+  auto shape = tensor.GetTensorDesc().GetShape();
+  auto dims = shape.GetDims();
+
+  std::stringstream tensor_value_ss;
+  auto data_cnt = shape.GetShapeSize();
+  auto data_begin = reinterpret_cast<const T *>(tensor.GetData());
+
+  // 处理标量或单元素情况
+  if (tensor.GetSize() == 0) {
+    tensor_value_ss << "<empty>";
+    return tensor_value_ss.str();
+  }
+
+  tensor_value_ss << "[";
+  if (data_cnt ==0 || data_cnt == 1) {
+    tensor_value_ss << std::to_string(*data_begin);
+  } else {
+    int32_t count = 0;
+    std::stringstream first_three_ss;
+    first_three_ss << std::to_string(*data_begin);
+    std::stringstream last_three_ss;
+    for (auto data = std::next(data_begin); data != data_begin + data_cnt; ++data) {
+      std::string data_str = std::to_string(*data);
+      if (count < kAttrTensorShowNumHalf - 1) {
+        first_three_ss << sep << data_str;
+      } else if (count >= data_cnt - 1 - kAttrTensorShowNumHalf) {
+        last_three_ss << sep << data_str;
+      }
+      ++count;
+    }
+
+    tensor_value_ss << first_three_ss.str();
+    if (count >= kAttrTensorShowNum) {
+      tensor_value_ss << sep << "...";
+    }
+    tensor_value_ss << last_three_ss.str();
+  }
+  tensor_value_ss << "]";
+  return tensor_value_ss.str();
+}
+
+
 Status ReadableDump::GenReadableDump(std::stringstream &readable_ss, const ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
   const auto graph_name = graph->GetName();
@@ -224,25 +268,25 @@ void ReadableDump::GenGraphOutput(std::stringstream &graph_output_ss, const Node
 std::string ReadableDump::ConvertTensorValue(const Tensor &tensor, DataType value_type, const std::string &sep) {
   switch (value_type) {
     case DT_FLOAT:
-      return ConvertTensorValue<float>(tensor, sep);
+      return ge::ConvertTensorValue<float>(tensor, sep);
     case DT_INT8:
-      return ConvertTensorValue<int8_t>(tensor, sep);
+      return ge::ConvertTensorValue<int8_t>(tensor, sep);
     case DT_INT16:
-      return ConvertTensorValue<int16_t>(tensor, sep);
+      return ge::ConvertTensorValue<int16_t>(tensor, sep);
     case DT_INT32:
-      return ConvertTensorValue<int32_t>(tensor, sep);
+      return ge::ConvertTensorValue<int32_t>(tensor, sep);
     case DT_INT64:
-      return ConvertTensorValue<int64_t>(tensor, sep);
+      return ge::ConvertTensorValue<int64_t>(tensor, sep);
     case DT_UINT8:
-      return ConvertTensorValue<uint8_t>(tensor, sep);
+      return ge::ConvertTensorValue<uint8_t>(tensor, sep);
     case DT_UINT16:
-      return ConvertTensorValue<uint16_t>(tensor, sep);
+      return ge::ConvertTensorValue<uint16_t>(tensor, sep);
     case DT_UINT32:
-      return ConvertTensorValue<uint32_t>(tensor, sep);
+      return ge::ConvertTensorValue<uint32_t>(tensor, sep);
     case DT_UINT64:
-      return ConvertTensorValue<uint64_t>(tensor, sep);
+      return ge::ConvertTensorValue<uint64_t>(tensor, sep);
     case DT_BOOL:
-      return ConvertTensorValue<bool>(tensor, sep);
+      return ge::ConvertTensorValue<bool>(tensor, sep);
     default:
       GELOGW("[Create][EsCTensor] unsupported data type %s",
              ge::TypeUtils::DataTypeToAscendString(static_cast<ge::DataType>(value_type)).GetString());
