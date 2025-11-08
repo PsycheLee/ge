@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "slog_stub.h"
-#include "toolchain/dlog_pub.h"
 #include "toolchain/plog.h"
 
 #include <stdarg.h>
@@ -19,8 +18,9 @@
 #include <unistd.h>
 
 namespace ge {
-int ge_log_level = DLOG_ERROR;
+namespace {
 auto ins = ge::SlogStub::GetInstance(); // 让log提前初始化
+}
 class DefaultSlogStub : public SlogStub {
  public:
   DefaultSlogStub() : SlogStub() {
@@ -49,7 +49,7 @@ class DefaultSlogStub : public SlogStub {
 
 SlogStub::~SlogStub() {
   log_init = false;
-  ge_log_level = DLOG_ERROR;
+  ge_log_level_ = DLOG_ERROR;
 }
 
 void SlogStub::SetEventLevel(int event_level) {
@@ -57,7 +57,7 @@ void SlogStub::SetEventLevel(int event_level) {
 }
 void SlogStub::SetLevel(int level) {
   log_level_ = level;
-  ge_log_level = level;
+  ge_log_level_ = level;
 }
 
 std::shared_ptr<SlogStub> stub_ins = nullptr;
@@ -127,114 +127,3 @@ int SlogStub::Format(char *buff, size_t buff_len, int module_id, int level, cons
   return EraseFolderFromPath(buff, pos);
 }
 }  // namespace ge
-
-void dav_log(int module_id, const char *fmt, ...) {}
-
-void DlogRecord(int moduleId, int level, const char *fmt, ...) {
-  va_list valist;
-  va_start(valist, fmt);
-  if (moduleId & RUN_LOG_MASK) {
-    ge::SlogStub::GetInstance()->Log(moduleId & (~RUN_LOG_MASK), DLOG_INFO, fmt, valist);
-  } else {
-    ge::SlogStub::GetInstance()->Log(moduleId, level, fmt, valist);
-  }
-  va_end(valist);
-}
-
-void DlogErrorInner(int module_id, const char *fmt, ...) {
-  va_list valist;
-  va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log(module_id, DLOG_ERROR, fmt, valist);
-  va_end(valist);
-}
-
-void DlogWarnInner(int module_id, const char *fmt, ...) {
-  va_list valist;
-  va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log(module_id, DLOG_WARN, fmt, valist);
-  va_end(valist);
-}
-
-void DlogInfoInner(int module_id, const char *fmt, ...) {
-  va_list valist;
-  va_start(valist, fmt);
-  if (module_id & RUN_LOG_MASK) {
-    ge::SlogStub::GetInstance()->Log(module_id & (~RUN_LOG_MASK), DLOG_INFO, fmt, valist);
-  } else {
-    ge::SlogStub::GetInstance()->Log(module_id, DLOG_INFO, fmt, valist);
-  }
-  va_end(valist);
-}
-
-void DlogDebugInner(int module_id, const char *fmt, ...) {
-  va_list valist;
-  va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log(module_id, DLOG_DEBUG, fmt, valist);
-  va_end(valist);
-}
-
-void DlogEventInner(int module_id, const char *fmt, ...) {
-  va_list valist;
-  va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log((module_id & (~RUN_LOG_MASK)), DLOG_INFO, fmt, valist);
-  va_end(valist);
-}
-
-void DlogInner(int module_id, int level, const char *fmt, ...) {
-  dav_log(module_id, fmt);
-}
-
-int dlog_setlevel(int module_id, int level, int enable_event) {
-  auto log_level = getenv("ASCEND_GLOBAL_LOG_LEVEL");
-  // 设置环境变量时忽略用例代码里的设置
-  if (log_level == nullptr) {
-    ge::SlogStub::GetInstance()->SetLevel(level);
-    ge::SlogStub::GetInstance()->SetEventLevel(enable_event);
-    if (module_id == GE) {
-      ge::ge_log_level = level;
-    }
-  }
-  return 0;
-}
-
-int dlog_getlevel(int module_id, int *enable_event) {
-  return ge::SlogStub::GetInstance()->GetLevel();
-}
-
-int CheckLogLevel(int moduleId, int log_level_check) {
-  if (moduleId & RUN_LOG_MASK) {
-    return 1;
-  }
-  if (moduleId == GE) {
-    return log_level_check >= ge::ge_log_level;
-  }
-  return log_level_check >= dlog_getlevel(moduleId, nullptr);
-}
-
-/**
- * @ingroup plog
- * @brief DlogReportInitialize: init log in service process before all device setting.
- * @return: 0: SUCCEED, others: FAILED
- */
-int DlogReportInitialize() {
-  return 0;
-}
-
-/**
- * @ingroup plog
- * @brief DlogReportFinalize: release log resource in service process after all device reset.
- * @return: 0: SUCCEED, others: FAILED
- */
-int DlogReportFinalize() {
-  return 0;
-}
-
-int DlogSetAttr(LogAttr logAttr) {
-  return 0;
-}
-
-void DlogReportStop(int devId) {}
-
-int DlogReportStart(int devId, int mode) {
-  return 0;
-}

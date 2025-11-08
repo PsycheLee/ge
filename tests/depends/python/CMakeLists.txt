@@ -49,6 +49,8 @@ target_link_libraries(llm_wrapper PRIVATE
         intf_pub
         ascendcl_stub
         llm_engine_base
+        -Wl,--no-as-needed
+        unified_dlog
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
 )

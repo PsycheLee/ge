@@ -338,4 +338,5 @@ target_link_libraries(ut_parser
     -Wl,--whole-archive ut_parser_common -Wl,--no-whole-archive
     attr_util_stub ut_parser_graph ut_parser_register error_manager parser_mmpa_stub platform_stub_parser
     GTest::gtest GTest::gtest_main parser_slog_stub ascend_protobuf c_sec json -lrt -ldl -lgcov
+    -Wl,--no-as-needed unified_dlog -Wl,--as-needed
 )

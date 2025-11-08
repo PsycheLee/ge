@@ -314,6 +314,7 @@ target_link_libraries(llm_engine_test
         ${AIR_COMMON_LINK_OPTION}
         GTest::gtest GTest::gtest_main GTest::gmock
         -Wl,--no-as-needed
+        unified_dlog
 )
 
 add_subdirectory(fast_runtime_v2)

@@ -252,6 +252,7 @@ target_link_libraries(metadef_graph PUBLIC
         ascendalog
         slog_stub
         error_manager
+        -Wl,--no-as-needed unified_dlog -Wl,--as-needed
         )
 
 add_library(local_engine SHARED

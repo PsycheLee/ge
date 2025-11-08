@@ -14,6 +14,7 @@
 #include <map>
 #include <stdarg.h>
 #include "toolchain/dlog_pub.h"
+
 namespace ge {
 class SlogStub {
  public:
@@ -53,6 +54,10 @@ class SlogStub {
     return log_level_;
   }
 
+  int GetGeLevel() const {
+    return ge_log_level_;
+  }
+
   int GetEventLevel() const {
     return event_log_level_;
   }
@@ -71,6 +76,7 @@ class SlogStub {
  private:
   int log_level_ = DLOG_ERROR;
   int event_log_level_ = 0;
+  int ge_log_level_ = DLOG_ERROR;
   std::map<int, std::string> level_str = {
       {DLOG_DEBUG, "[DEBUG]"},
       {DLOG_INFO, "[INFO]"},

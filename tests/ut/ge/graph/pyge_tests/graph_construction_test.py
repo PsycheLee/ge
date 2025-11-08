@@ -132,9 +132,9 @@ class TestGraphConstruction:
             name="input",
             data_type=DataType.DT_FLOAT,
             format=Format.FORMAT_NCHW,
-            shape=[1, 3, 224, 224]
+            shape=[1]
         )
-        tensor = Tensor([1,2,3,4,5], shape=[1, 3, 224, 224])
+        tensor = Tensor([1,2,3,4,5], shape=[1])
 
         const = Const(builder, value=tensor)
         assert isinstance(const, TensorHolder)

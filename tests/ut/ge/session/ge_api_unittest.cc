@@ -58,6 +58,7 @@ extern ge::SessionManager *GetSessionManager();
 namespace ge {
 using Json = nlohmann::json;
 namespace {
+bool test_callback_called = false;
 class FakeLabelMaker : public LabelMaker {
  public:
   FakeLabelMaker(const ComputeGraphPtr &graph, const NodePtr &owner) : LabelMaker(graph, owner) {}
@@ -138,10 +139,9 @@ class GeFakeOpsKernelBuilder : public OpsKernelBuilder {
     return SUCCESS;
   };
 };
-}  // namespace
-
 REGISTER_LABEL_MAKER(PARTITIONEDCALL, FakeLabelMaker);
 REGISTER_LABEL_MAKER(CASE, FakeLabelMaker);
+}  // namespace
 
 class UtestGeApi : public testing::Test {
  protected:
@@ -311,8 +311,6 @@ TEST_F(UtestGeApi, ge_not_initialized) {
   EXPECT_EQ(session.RemoveGraph(graph_id), FAILED);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
-
-bool test_callback_called = false;
 
 TEST_F(UtestGeApi, RunGraphAsync) {
   std::map<AscendString, AscendString> options;
