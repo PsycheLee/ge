@@ -35,7 +35,6 @@
 #include "common/model/ge_model.h"
 #include "common/model/executor.h"
 #include "graph/resource_context_mgr.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
 #include "ge/ge_allocator.h"
 #include "exe_graph/runtime/tensor.h"
 
@@ -118,22 +117,12 @@ class GraphManager {
   /// @return Status result of function
   Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, GeRootModelPtr &ge_root_model,
                     uint64_t session_id = 0, bool async = false);
-  // delete after code sync
-  Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
-                    uint64_t session_id = 0, bool async = false);
 
   Status BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                GeRootModelPtr &ge_root_model, uint64_t session_id = 0, bool async = false);
-  // delete after code sync
-  Status BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
-                               uint64_t session_id = 0, bool async = false);
 
   Status InnerLoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                         const rtStream_t stream = nullptr) const;
-
-  // delete after code sync
-  Status LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
-                   const GraphNodePtr &graph_node, const rtStream_t stream);
 
   Status LoadGraph(const uint32_t graph_id, const GeRootModelPtr &ge_root_model,
                    const GraphNodePtr &graph_node, const rtStream_t stream);
