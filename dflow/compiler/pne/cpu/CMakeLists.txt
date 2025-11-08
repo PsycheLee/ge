@@ -64,6 +64,7 @@ target_link_libraries(cpu_compiler PRIVATE
     ge_common
     ge_common_base
     ge_compiler
+    dflow_runner
     ascend_protobuf
     register
     c_sec

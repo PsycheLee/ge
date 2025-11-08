@@ -1,16 +1,50 @@
 add_subdirectory(pne/cpu)
 add_subdirectory(pne/udf)
 
-set(RUNNER_SRC_LIST
+set(DFLOW_SESSION_SRC_LIST
     "session/dflow_api.cc"
     "session/dflow_session_impl.cc"
     "session/dflow_session_manager.cc"
 )
 
+set(DFLOW_COMPILER_SRC_LIST
+    "../compiler/pne/process_node_engine_manager.cc"
+    "../compiler/pne/npu/npu_process_node_engine.cc"
+    "../compiler/model/flow_model_builder.cc"
+    "../compiler/model/flow_model_cache.cc"
+    "../compiler/model/flow_model_helper.cc"
+    "../compiler/model/dflow_graph_manager.cc"
+    "../compiler/data_flow_graph/compile_config_json.cc"
+    "../compiler/data_flow_graph/convert_batch_attr_to_udf_pass.cc"
+    "../compiler/data_flow_graph/data_flow_graph_prune_pass.cc"
+    "../compiler/data_flow_graph/data_flow_graph.cc"
+    "../compiler/data_flow_graph/data_flow_graph_auto_deployer.cc"
+    "../compiler/data_flow_graph/data_flow_graph_model_relation_builder.cc"
+    "../compiler/data_flow_graph/data_flow_graph_utils.cc"
+    "../compiler/data_flow_graph/function_compile.cc"
+    "../compiler/data_flow_graph/process_point_loader.cc"
+    "../compiler/data_flow_graph/inner_pp_loader.cc"
+)
+
+set(DFLOW_EXECUTOR_SRC_LIST
+    "../executor/flow_msg.cc"
+    "../executor/heterogeneous_model_executor.cc"
+    "../executor/heterogeneous_model_io_helper.cc"
+    "../executor/inner_process_msg_forwarding.cc"
+    "../executor/data_flow_exception_handler.cc"
+    "../executor/data_flow_data_aligner.cc"
+    "../executor/data_flow_info_impl.cc"
+    "../executor/flow_model_manager.cc"
+    "../executor/continuous_tensor_list_impl.cc"
+    "../executor/data_flow_executor_utils.cc"
+)
+
 if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
 message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")
 add_library(dflow_runner SHARED
-    ${RUNNER_SRC_LIST}
+    ${DFLOW_SESSION_SRC_LIST}
+    ${DFLOW_COMPILER_SRC_LIST}
+    ${DFLOW_EXECUTOR_SRC_LIST}
 )
 
 target_compile_definitions(dflow_runner PRIVATE
@@ -32,9 +66,12 @@ target_compile_options(dflow_runner PRIVATE
 target_include_directories(dflow_runner SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/base
+    ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/inc
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/runtime/v1
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runner
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
@@ -65,8 +102,10 @@ target_link_libraries(dflow_runner
         profapi_share
         static_mmpa
         -Wl,--no-as-needed
+        json
         -lrt
         -ldl
+        crypto_static
     PUBLIC
         air_headers
 )

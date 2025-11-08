@@ -37,6 +37,19 @@ Status IsDigitStrings(const std::vector<std::string> &input_vec) {
   return SUCCESS;
 }
 }
+const char_t *GetRunGraphModeStr(const RunGraphMode &mode) {
+  static constexpr const char_t *run_graph_mode_str[] = {"RunGraph", "RunGraphAsync", "RunGraphWithStreamAsync",
+    "InitRunGraphMode"};
+
+  static_assert(sizeof(run_graph_mode_str) / sizeof(run_graph_mode_str[0]) ==
+    (static_cast<size_t>(RunGraphMode::kRunGraphModeEnd) + 1U), "RunGraphMode enum and string array size mismatch");
+
+  const auto index = static_cast<size_t>(mode);
+  if (index >= static_cast<size_t>(RunGraphMode::kRunGraphModeEnd)) {
+    return "UnknownRunGraphMode";
+  }
+  return run_graph_mode_str[index];
+}
 
 GraphNode::GraphNode(const GraphId graph_id) : graph_id_(graph_id), sem_(1U), const_mem_(), feature_mem_() {
   std::string opt;

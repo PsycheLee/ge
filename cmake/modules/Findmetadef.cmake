@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS error_manager metadef opp_registry rt2_registry_static1 metadef_headers)
+foreach(_cmake_expected_target IN ITEMS error_manager metadef opp_registry rt2_registry_static metadef_headers)
   list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
   if(TARGET "${_cmake_expected_target}")
     list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -59,9 +59,9 @@ add_library(metadef SHARED IMPORTED)
 
 add_library(opp_registry SHARED IMPORTED)
 
-add_library(rt2_registry_static1 STATIC IMPORTED)
+add_library(rt2_registry_static STATIC IMPORTED)
 
-set_target_properties(rt2_registry_static1 PROPERTIES
+set_target_properties(rt2_registry_static PROPERTIES
         INTERFACE_LINK_LIBRARIES "metadef_headers"
         )
 
@@ -105,8 +105,8 @@ set_target_properties(opp_registry PROPERTIES
         IMPORTED_SONAME_DEBUG "libopp_registry.so"
         )
 
-set_property(TARGET rt2_registry_static1 APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(rt2_registry_static1 PROPERTIES
+set_property(TARGET rt2_registry_static APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+set_target_properties(rt2_registry_static PROPERTIES
         IMPORTED_LINK_INTERFACE_LANGUAGES_DEBUG "CXX"
         IMPORTED_LOCATION_DEBUG "${metadef_RUNTIME_PREFIX}/lib64/librt2_registry.a"
         )

@@ -112,6 +112,10 @@ int AdxDataDumpServerInit() {
 }
 
 namespace Adx {
+void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {
+  (void)space;
+  return ge::DumpStub::GetInstance().Get(space, atomicIndex);
+}
 
 int32_t AdumpSetDumpConfig(DumpType dumpType, const DumpConfig &dumpConfig) {
   return ge::DumpStub::GetInstance().SetDumpConfig(dumpType, dumpConfig);

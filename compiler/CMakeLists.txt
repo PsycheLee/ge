@@ -96,18 +96,6 @@ target_link_libraries(ge_proto_common PRIVATE
 endif ()
 
 ##################################################################
-set(COMPILER_DATA_FLOW_SRC_LIST
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/compile_config_json.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/convert_batch_attr_to_udf_pass.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_prune_pass.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_utils.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/function_compile.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/process_point_loader.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp_loader.cc"
-)
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
     "graph/optimize/symbolic/*.cc"
 )
@@ -378,14 +366,8 @@ set(COMPILER_SRC_LIST
     "ir_build/option_utils.cc"
     "engines/manager/opskernel_manager/ops_kernel_builder_manager.cc"
     "engines/manager/opskernel_manager/ops_kernel_manager.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/pne/npu/npu_process_node_engine.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_builder.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_cache.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_helper.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/model/dflow_graph_manager.cc"
     "graph/build/model_data_info.cc"
-    ${COMPILER_DATA_FLOW_SRC_LIST})
+)
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
 message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")

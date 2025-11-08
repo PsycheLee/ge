@@ -433,7 +433,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/model_utils.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/zero_copy_offset.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/tbe_kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/continuous_tensor_list_impl.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_format/args_format_utils.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_task_info.cc"
@@ -475,6 +474,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/task_info_factory.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_io_addrs_updater.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc"
+    "${AIR_CODE_DIR}/dflow/executor/data_flow_executor_utils.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_info_impl.cc"
     "${AIR_CODE_DIR}/dflow/executor/flow_msg.cc"
     "${AIR_CODE_DIR}/dflow/executor/heterogeneous_model_executor.cc"
@@ -483,6 +483,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc"
     "${AIR_CODE_DIR}/dflow/executor/flow_model_manager.cc"
+    "${AIR_CODE_DIR}/dflow/executor/continuous_tensor_list_impl.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
@@ -1907,8 +1908,9 @@ target_link_libraries(ut_libge_common_utest
     ascendcl_stub
     -Wl,--whole-archive
     eager_graph_builder
-    ge_davinci_model gert_op_impl ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common ge_runtime_stub
+    ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common ge_runtime_stub
     gert eager_graph_builder_lib
+    gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
@@ -1949,6 +1951,7 @@ target_link_libraries(ut_libge_others_utest
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format eager_graph_builder_lib
+    rt2_registry_static
     -Wl,--no-whole-archive
     ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
@@ -2054,8 +2057,8 @@ target_link_libraries(ut_libge_distinct_load_utest
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     ge_common_base
-    gert_op_impl ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
-    profiler_stub eager_graph_builder_lib
+    ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
+    profiler_stub eager_graph_builder_lib gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )
@@ -2110,6 +2113,7 @@ target_link_libraries(ut_libge_helper_utest
     ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format
     helper_ut_runtime ge_runtime_stub
     ge_running_env
+    rt2_registry_static
     -Wl,--no-whole-archive
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )

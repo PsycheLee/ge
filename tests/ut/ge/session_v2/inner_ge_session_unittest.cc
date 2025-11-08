@@ -192,7 +192,6 @@ TEST_F(UtestInnerGeSession, InnerLoadGraph_test) {
 
   // graph compiled
   graph_node->SetRunFlag(false);
-  graph_node->SetCompiledFlag(true);
   options.emplace("ge.exec.frozenInputIndexes", "1;2");
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   
@@ -262,7 +261,6 @@ TEST_F(UtestInnerGeSession, InnerLoadGraph_test_with_invalid_frozenInputIndexes)
 
   // graph compiled
   graph_node->SetRunFlag(false);
-  graph_node->SetCompiledFlag(true);
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   graph_node->SetLoadFlag(false);
 
@@ -416,59 +414,6 @@ TEST_F(UtestInnerGeSession, Initialize_03) {
   inner_session.is_initialized_ = false;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerGeSession, InitializeExecutionRuntime) {
-  class RuntimeMockHete : public RuntimeMock910B1 {
-   public:
-    rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-      std::cout << "rtGetIsHeterogenous stub, heterogeneous = 1." << std::endl;
-      *heterogeneous = 1;
-      return RT_ERROR_NONE;
-    }
-  };
-
-  class MockMmpa : public MmpaStubApiGe {
-   public:
-    void *DlSym(void *handle, const char *func_name) override {
-      if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
-        return (void *) &InitializeHeterogeneousRuntime;
-      }
-      return dlsym(handle, func_name);
-    }
-  };
-
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "1"}
-  };
-  options.insert({"ge.exec.modify_mixlist", "0"});
-  options.insert({"ge.session_device_id", "1"});
-  options.insert({"ge.exec.precision_mode", "allow_mix_precision"});
-
-  ExecutionRuntime::instance_ = nullptr;
-  uint64_t session_id = 0;
-  InnerGeSession local_session(session_id, options);
-  local_session.is_initialized_ = false;
-  EXPECT_EQ(local_session.Initialize(), SUCCESS);
-  EXPECT_EQ(local_session.Finalize(), SUCCESS);
-
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMockHete>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::handle_ = (void *)0xffffffff;
-
-  session_id = 1;
-  InnerGeSession inner_session(session_id, options);
-  inner_session.is_initialized_ = true;
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  inner_session.is_initialized_ = false;
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-
-  ExecutionRuntime::handle_ = nullptr;
-  EXPECT_EQ(GEFinalizeV2(), SUCCESS);
-  ExecutionRuntime::instance_ = nullptr;
-  MmpaStub::GetInstance().Reset();
-  RuntimeStub::Reset();
 }
 
 TEST_F(UtestInnerGeSession, AddGraph) {

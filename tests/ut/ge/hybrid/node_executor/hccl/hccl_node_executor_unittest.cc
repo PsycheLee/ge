@@ -21,6 +21,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "common/env_path.h"
+#include "faker/space_registry_faker.h"
 
 using namespace std;
 using namespace testing;
@@ -172,6 +173,7 @@ TEST_F(UtestHcclNodeExecutor, gatheralltoallv_execute) {
 }
 
 TEST_F(UtestHcclNodeExecutor, alltoallv_execute) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   GeModelPtr ge_sub_model = std::make_shared<GeModel>();
   GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
@@ -222,13 +224,13 @@ TEST_F(UtestHcclNodeExecutor, alltoallv_execute) {
   node_state->GetTaskContext()->handle_ = handle;
   std::function<void()> done = []() {};
   ASSERT_EQ(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
-  ASSERT_NE(node_executor.ExecuteTask(*task, *node_state->GetTaskContext(), done), SUCCESS);  //??
+  ASSERT_EQ(node_executor.ExecuteTask(*task, *node_state->GetTaskContext(), done), SUCCESS);  //??
 
   HcclNodeTask hccl_node_task;
   ASSERT_NE(hccl_node_task.ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
 
   ge::AttrUtils::SetDataType(node->GetOpDesc(), HCOM_ATTR_DATA_TYPE, DT_STRING);
-  ASSERT_NE(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
+  ASSERT_EQ(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
   ASSERT_EQ(task->Init(*node_state->GetTaskContext()), SUCCESS);
   ASSERT_EQ(task->UpdateArgs(*node_state->GetTaskContext()), SUCCESS);
 

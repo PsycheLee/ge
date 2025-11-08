@@ -78,7 +78,7 @@ class TestSession:
     def test_run_graph_invaild_graph_id(self):
         session = Session();
         graph_id = "test";
-        tensor = Tensor([1, 2, 3, 4, 5], None, [1,2,3], DataType.DT_INT8, Format.FORMAT_ND)
+        tensor = Tensor([1, 2, 3, 4, 5], None, DataType.DT_INT8, Format.FORMAT_ND, [1,2,3])
         inputs = [tensor]
         with pytest.raises(TypeError, match="Graph_id must be an integer"):
             session.run_graph(graph_id,inputs)
@@ -92,7 +92,7 @@ class TestSession:
             session.run_graph(graph_id,inputs)
 
     def test_run_graph_without_ge_init(self):
-        tensor = Tensor([1.0, 2.0, 3.0, 4.0], None, [2,2], DataType.DT_FLOAT, Format.FORMAT_ND)
+        tensor = Tensor([1.0, 2.0, 3.0, 4.0], shape=[2, 2])
         inputs = [tensor]
         graph_id = 2;
         session = Session();

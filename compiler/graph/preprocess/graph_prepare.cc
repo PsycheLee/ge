@@ -2098,7 +2098,6 @@ Status GraphPrepare::CheckAippInsert() {
 
 Status GraphPrepare::PrepareDynShape() {
   auto compute_graph = compute_graph_;
-  PP_RUN_AND_DUMP_PERF("ProcessBeforeInfershape", ProcessBeforeInfershape);
   PP_RUN_AND_DUMP_PERF("InferFormatAndShape", FormatAndShapeProcess);
   GE_ASSERT_SUCCESS(RunCustomPass());
   GE_ASSERT_SUCCESS(InferFormatStage2());
@@ -2397,8 +2396,6 @@ Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, Gra
     names_to_passes.emplace_back("AssertPass", &assert_pass);
   }
 
-  SwitchDeadBranchElimination switch_dead_branch_elimination;
-  names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
   MergePass merge_pass;
   names_to_passes.emplace_back("MergePass", &merge_pass);
   InferShapePass infer_shape_pass(rebuild_ctrl, resource_mgr);
@@ -2414,6 +2411,10 @@ Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, Gra
   names_to_passes.emplace_back("ConstantClipPass", &constant_clip_pass);
   ConstantFoldingPass constant_folding_pass;
   names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
+  CondRemovePass condition_remove_pass;
+  names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
+  SwitchDeadBranchElimination switch_dead_branch_elimination;
+  names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
   InferValueRangePass infer_value_pass;
   names_to_passes.emplace_back("InferValueRangePass", &infer_value_pass);
 
@@ -2586,20 +2587,6 @@ Status GraphPrepare::CopyVarIntoSubgraph() const {
   const auto ret = GEPass(compute_graph).Run(names_to_pass);
   if ((ret != SUCCESS) && (ret != NOT_CHANGED)) {
     GELOGE(ret, "[Run][SplitVariableIntoSubgraphPass] after DataPass failed, ret:%d.", ret);
-    return ret;
-  }
-  return SUCCESS;
-}
-
-Status GraphPrepare::ProcessBeforeInfershape() {
-  NamesToPass names_to_passes;
-  CondRemovePass condition_remove_pass;
-  names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
-  GE_TRACE_START(ProcessCondRemove);
-  auto ret = GEPass(compute_graph_).Run(names_to_passes);
-  GE_COMPILE_TRACE_TIMESTAMP_END(ProcessCondRemove, "GraphManager::ProcessCondRemove");
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Run][GEPass] optimize for OptimizeAfterMergeSubGraph failed, ret:%d.", ret);
     return ret;
   }
   return SUCCESS;

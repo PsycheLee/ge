@@ -115,8 +115,7 @@ Graph BuildGraph1ByGnode() {
   g.AddDataEdge(o3,0,o2_1, 0);
   g.AddDataEdge(o2_1,0,o2_2, 0);
   g.AddControlEdge(o2_2, o1_3);
-  auto o1_4 = op::Const("o1_1");
-  g.SetInputs({o1_4}); // 前面已经使用了AddNodeByOp的方式构图，此时调用设置失败
+  g.SetOutputs({{o2_2, 0}, {o1_3, 0}});
   return g;
 }
 Graph BuildGraph1ByIndex() {

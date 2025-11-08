@@ -279,6 +279,7 @@ TEST_F(KernelTaskProducerUnitTest, kerne_Lstmp_graph_success) {
 }
 
 TEST_F(KernelTaskProducerUnitTest, kerne_fail_then_success_graph_success) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   auto graph = ShareGraph::BuildTwoAddNodeGraph();
   graph->TopologicalSorting();
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();

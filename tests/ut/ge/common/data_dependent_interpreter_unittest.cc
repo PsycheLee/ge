@@ -290,11 +290,12 @@ ge::NodePtr FakeUbNode1() {
 }  // namespace
 class DataDependentInterpreterUT : public testing::Test {};
 TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrue_V2V1True) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT02").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
   node->GetOpDesc()->SetOpInferDepends({"x", "z"});
 
-  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  auto space_registry_array = SpaceRegistryFaker().BuildMainSpaceRegistryArray();
   ASSERT_NE(space_registry_array, nullptr);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);
@@ -318,6 +319,7 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnFalse_V2V1False) {
   ASSERT_FALSE(ret);
 }
 TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrueAndLogWarning_V2FalseV1True) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT02").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
   node->GetOpDesc()->SetOpInferDepends({"y"});
@@ -325,7 +327,7 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrueAndLogWarning_V2FalseV1T
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);
   stub.GetSlogStub().Clear();
-  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  auto space_registry_array = SpaceRegistryFaker().BuildMainSpaceRegistryArray();
   ASSERT_NE(space_registry_array, nullptr);
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), *space_registry_array).IsDataDependent(1, ret),
             ge::GRAPH_SUCCESS);
@@ -341,7 +343,7 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrue_V2TrueV1False) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT02").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
 
-  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  auto space_registry_array = SpaceRegistryFaker().BuildMainSpaceRegistryArray();
   ASSERT_NE(space_registry_array, nullptr);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);
@@ -360,7 +362,7 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnTrue_V2V1UbGraphTrue) {
   auto node = FakeUbNode02();
   ASSERT_NE(node, nullptr);
 
-  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  auto space_registry_array = SpaceRegistryFaker().BuildMainSpaceRegistryArray();
   ASSERT_NE(space_registry_array, nullptr);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);
@@ -377,7 +379,7 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnFalse_V2V1UbGraphFalse) {
   auto node = FakeUbNode02();
   ASSERT_NE(node, nullptr);
 
-  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  auto space_registry_array = SpaceRegistryFaker().BuildMainSpaceRegistryArray();
   ASSERT_NE(space_registry_array, nullptr);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);
@@ -391,7 +393,7 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnTrueAndLogWarning_V2V1TrueU
   auto node = FakeUbNode1();
   ASSERT_NE(node, nullptr);
 
-  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  auto space_registry_array = SpaceRegistryFaker().BuildMainSpaceRegistryArray();
   ASSERT_NE(space_registry_array, nullptr);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);

@@ -51,6 +51,13 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY Graph {
 
   Graph &SetOutputs(const std::vector<Operator> &outputs);
 
+  /**
+   * @brief 设置图的输出节点和节点的输出索引, 此处的`输出索引`代表的是对应的节点的第几个输出，并非是图的第几个输出
+   * @param outputs 图的输出节点和节点的输出索引，容器为有序容器，顺序代表图的输出顺序
+   * @return graphStatus 设置成功返回GRAPH_SUCCESS, 失败返回其他
+   */
+  graphStatus SetOutputs(const std::vector<std::pair<GNode, int32_t>> &outputs);
+
   Graph &SetOutputs(const std::vector<std::pair<Operator, std::vector<size_t>>> &output_indexs);
 
   ATTRIBUTED_DEPRECATED(Graph &SetOutputs(const std::vector<std::pair<ge::Operator, AscendString) &)
@@ -157,7 +164,8 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY Graph {
 
   enum class DumpFormat : uint32_t {
     kOnnx,
-    kTxt
+    kTxt,
+    kReadable
   };
   /**
    * 将graph序列化到ostream中

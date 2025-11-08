@@ -70,7 +70,7 @@ int SuperSystem(const char *cmd, char *retmsg, int msg_len) {
     return 2;
   } else {
     memset(retmsg, 0, msg_len);
-    while (fgets(retmsg, msg_len - 1, fp));
+    while (fgets(retmsg, msg_len - 1, fp))
     {
       GELOGD("Fuc: %s fgets buf is %s ", __func__, retmsg);
     }
@@ -229,6 +229,96 @@ std::shared_ptr<OpImplSpaceRegistryV2Array> SpaceRegistryFaker::BuildRegistryArr
   return space_registry_array;
 }
 
+OpImplSpaceRegistryV2Ptr SpaceRegistryFaker::BuildMainSpace() {
+  auto  space_registry = std::make_shared<OpImplSpaceRegistryV2>();
+  if (space_registry == nullptr) {
+    GELOGE(ge::FAILED, "Create space registry failed!");
+    return nullptr;
+  }
+
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImplV2[]>(new(std::nothrow) TypesToImplV2[impl_num]);
+  auto ret = GetOpImplFunctionsV2(reinterpret_cast<TypesToImplV2 *>(impl_funcs.get()), impl_num);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return nullptr;
+  }
+
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+  }
+  space_registry->AddRegistry(registry_holder);
+  return space_registry;
+}
+
+std::shared_ptr<OpImplSpaceRegistryV2Array> SpaceRegistryFaker::BuildMainSpaceRegistryArray() {
+  auto space_registry_array = ge::MakeShared<OpImplSpaceRegistryV2Array>();
+  if (space_registry_array == nullptr) {
+    return nullptr;
+  }
+  space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = BuildMainSpace();
+  space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOppKernel)) = BuildMainSpace();
+  return space_registry_array;
+}
+
+std::shared_ptr<gert::OpImplRegistryHolder> GetMainSpaceHolder() {
+  static std::shared_ptr<gert::OpImplRegistryHolder> main_space_holder = nullptr;
+  static std::shared_ptr<OpImplSpaceRegistryV2> main_space_registry = nullptr;
+  if (main_space_holder == nullptr) {
+    auto impl_num = GetRegisteredOpNum();
+    auto impl_funcs = std::unique_ptr<TypesToImplV2[]>(new(std::nothrow) TypesToImplV2[impl_num]);
+    auto ret = GetOpImplFunctionsV2(reinterpret_cast<TypesToImplV2 *>(impl_funcs.get()), impl_num);
+    if (ret != ge::GRAPH_SUCCESS) {
+      GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+      return nullptr;
+    }
+
+    main_space_holder = std::make_shared<OpImplRegistryHolder>();
+    auto &types_to_impl = main_space_holder->GetTypesToImpl();
+    for (size_t i = 0U; i < impl_num; ++i) {
+      types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+      GELOGI("main space type: %s infer_shape:%p infer_symbol_shape:%p", impl_funcs[i].op_type,
+             impl_funcs[i].funcs.infer_shape, (void*)impl_funcs[i].funcs.infer_symbol_shape);
+    }
+
+    // infer_symbol_shape是直接修改 DefaultOpImplSpaceRegistry，这里要重新获取一下
+    auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+    if ((space_registry != nullptr) && (main_space_registry == nullptr)) {
+      main_space_registry = space_registry;
+      for (auto iter : main_space_registry->impl_->merged_types_to_impl_) {
+        auto &merged_funcs = types_to_impl[iter.first.GetString()];
+        auto &src_funcs = iter.second;
+        std::string op_type = iter.first.GetString();
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_shape)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_symbol_shape)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_shape_range)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_datatype)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), tiling_parse)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), compile_info_creator)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), compile_info_deleter)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), tiling)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_execute_func)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_execute_prepare_func)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_execute_launch_func)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), gen_simplifiedkey)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_format_func)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), calc_op_param)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), gen_task)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), check_support)
+        MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_select_format)
+        GELOGI("Save type: %s infer_shape:%p infer_symbol_shape:%p", iter.first.GetString(),
+               (void*)space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_shape,
+               (void*)space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape);
+      }
+
+    }
+    GELOGI("main space holder impl size:%zu", main_space_holder->GetTypesToImpl().size());
+  }
+  return main_space_holder;
+}
+
 OpTypesToImplMap *SpaceRegistryFaker::SavePreRegisteredSpaceRegistry() {
   static OpTypesToImplMap implMap;
   if (implMap.empty()) {
@@ -238,8 +328,8 @@ OpTypesToImplMap *SpaceRegistryFaker::SavePreRegisteredSpaceRegistry() {
     }
   }
   for (auto iter : implMap) {
-    GELOGI("Save type: %s infer_shape:%p", iter.first.GetString(),
-           (void*)iter.second.infer_shape);
+    GELOGI("Save type: %s infer_shape:%p infer_symbol_shape:%p", iter.first.GetString(),
+           (void*)iter.second.infer_shape, (void*)iter.second.infer_symbol_shape);
   }
   return &implMap;
 }
@@ -275,8 +365,9 @@ void SpaceRegistryFaker::RestorePreRegisteredSpaceRegistry() {
     MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), gen_task)
     MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), check_support)
     MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_select_format)
-    GELOGI("Save type: %s infer_shape:%p", iter.first.GetString(),
-           (void*)space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_shape);
+    GELOGI("Save type: %s infer_shape:%p infer_symbol_shape:%p", iter.first.GetString(),
+           (void*)space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_shape,
+           (void*)space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape);
   }
 }
 
@@ -294,17 +385,130 @@ void SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry() {
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   if (registry_holder->GetOpImplFunctionsByHandle(RTLD_DEFAULT, "main") != ge::GRAPH_SUCCESS) {
     GELOGW("Failed to get funcs from so!");
-    return;
+  } else {
+    auto &types_to_impl = registry_holder->GetTypesToImpl();
+    GELOGI("main ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
+    space_registry->AddRegistry(registry_holder);
   }
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  GELOGI("main ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
-
-  space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   RestorePreRegisteredSpaceRegistry();
 }
 
+void SpaceRegistryFaker::CreateDefaultSpaceRegistry(bool only_main_space) {
+  // 重新创建避免用例间影响
+  auto  space_registry = std::make_shared<OpImplSpaceRegistryV2>();
+  if (space_registry == nullptr) {
+    GELOGE(ge::FAILED, "Create space registry failed!");
+    return;
+  }
+
+  if (!only_main_space) {
+    std::string cmake_binary_path = CMAKE_BINARY_DIR;
+    auto op_impl_path = cmake_binary_path + "/tests/depends/op_stub/libgert_op_impl.so";
+    GetAllOpImplFunctions(op_impl_path.c_str(), space_registry);
+  }
+
+  // 用例外注册的op impl
+  space_registry->AddRegistry(GetMainSpaceHolder());
+
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImplV2[]>(new(std::nothrow) TypesToImplV2[impl_num]);
+  auto ret = GetOpImplFunctionsV2(reinterpret_cast<TypesToImplV2 *>(impl_funcs.get()), impl_num);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return;
+  }
+
+  // 用例内注册的op impl
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+  }
+  space_registry->AddRegistry(registry_holder);
+  GELOGI("main opimpl size:%zu", registry_holder->GetTypesToImpl().size());
+  GELOGI("space_registry:%p size:%zu", (void*)space_registry.get(), space_registry->impl_->merged_types_to_impl_.size());
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(
+      ge::MakeShared<OpImplSpaceRegistry>(space_registry));
+}
+
+void SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(bool only_main_space) {
+  // 重新创建避免用例间影响
+  auto  space_registry = std::make_shared<OpImplSpaceRegistryV2>();
+  if (space_registry == nullptr) {
+    GELOGE(ge::FAILED, "Create space registry failed!");
+    return;
+  }
+
+  // 用例外注册的op impl
+  space_registry->AddRegistry(GetMainSpaceHolder());
+
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImplV2[]>(new(std::nothrow) TypesToImplV2[impl_num]);
+  auto ret = GetOpImplFunctionsV2(reinterpret_cast<TypesToImplV2 *>(impl_funcs.get()), impl_num);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return;
+  }
+
+  // 用例内注册的op impl
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+  }
+  space_registry->AddRegistry(registry_holder);
+  GELOGI("main opimpl size:%zu", registry_holder->GetTypesToImpl().size());
+
+  if (!only_main_space) {
+    std::string cmake_binary_path = CMAKE_BINARY_DIR;
+    auto op_impl_path = cmake_binary_path + "/tests/depends/op_stub/libgert_op_impl2.so";
+    GetAllOpImplFunctions(op_impl_path.c_str(), space_registry);
+  }
+  GELOGI("space_registry:%p size:%zu", (void*)space_registry.get(), space_registry->impl_->merged_types_to_impl_.size());
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(
+      ge::MakeShared<OpImplSpaceRegistry>(space_registry));
+}
+
+// 有InferSymbolShape的场景会创建DefaultSpaceRegistry，如果后面再重新创建DefaultSpaceRegistry会导致InferSymbolShape丢失
+// 这里使用原来的DefaultSpaceRegistry
+void LoadMainSpaceRegistry() {
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  if (space_registry == nullptr) {
+    space_registry = std::make_shared<OpImplSpaceRegistryV2>();
+    if (space_registry == nullptr) {
+      GELOGE(ge::FAILED, "Create space registry failed!");
+      return;
+    }
+  }
+
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImplV2[]>(new(std::nothrow) TypesToImplV2[impl_num]);
+  auto ret = GetOpImplFunctionsV2(reinterpret_cast<TypesToImplV2 *>(impl_funcs.get()), impl_num);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return;
+  }
+
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+    GELOGI("load main space type: %s infer_shape:%p infer_symbol_shape:%p", impl_funcs[i].op_type,
+           impl_funcs[i].funcs.infer_shape, (void*)impl_funcs[i].funcs.infer_symbol_shape);
+  }
+  space_registry->AddRegistry(registry_holder);
+  GELOGI("main opimpl size:%zu", registry_holder->GetTypesToImpl().size());
+
+  GELOGI("space_registry:%p", (void*)space_registry.get());
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+}
+
+// 有注册到主进程空间的impl，也有注册到libgert_op_impl.so里的impl
 void LoadDefaultSpaceRegistry() {
+  LoadMainSpaceRegistry();
   SpaceRegistryFaker::SavePreRegisteredSpaceRegistry();
   auto paths = CreateSceneInfo();
   auto scene_info_path = paths[0];

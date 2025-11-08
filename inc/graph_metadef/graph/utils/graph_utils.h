@@ -11,7 +11,7 @@
 #define INC_GRAPH_UTILS_GRAPH_UTILS_H_
 
 #include <fstream>
-#include <iostream>
+#include <sstream>
 #include <list>
 #include <map>
 #include <string>
@@ -23,6 +23,7 @@
 #include "graph/graph.h"
 #include "graph/model.h"
 #include "graph/node.h"
+#include "graph/utils/type_utils.h"
 #include "graph/utils/anchor_utils.h"
 #include "graph/utils/cycle_detector.h"
 
@@ -49,6 +50,7 @@
   do {                                                                                                                 \
     ge::GraphUtils::DumpGEGraph((compute_graph), (name));                                                              \
     ge::GraphUtils::DumpGEGraphToOnnx(*(compute_graph), (name));                                                       \
+    ge::GraphUtils::DumpGEGraphToReadable((compute_graph), (name));                                                    \
   } while (false)
 
 namespace ge {
@@ -452,6 +454,18 @@ class GraphUtils {
 
   static graphStatus GenDumpTxtFileName(const ComputeGraphPtr &compute_graph, const std::string &suffix,
                                         const std::string &user_graph_name, std::string &real_path_name);
+
+  /**
+   * @brief 生成文件绝对路径
+   * @param compute_graph Dump图
+   * @param suffix 用于拼接文件名
+   * @param user_graph_name 用于指定落盘的文件名和文件路径
+   * @param [out] real_path_name 生成的文件绝对路径
+   * @return ge::SUCCESS：成功，其他：失败
+   */
+  static graphStatus GenDumpReadableTxtFileName(const ComputeGraphPtr &compute_graph, const std::string &suffix,
+                                      const std::string &user_graph_name, std::string &real_path_name);
+
   /**
    * 图dump接口，用于把`graph`对象按照onnx的格式序列化到文件，默认落盘到当前路径
    * 该接口受DUMP_GRAPH_LEVEL/DUMP_GE_GRAPH环境变量控制
@@ -494,7 +508,33 @@ class GraphUtils {
 
   static graphStatus WriteProtoToOStream(const google::protobuf::Message &proto, std::ostream &o_stream);
 
+  /**
+   * @brief 将Readable Dump写入输出流
+   * @param readable_ss 字符串流
+   * @param o_stream 输出流
+   * @return ge::SUCCESS：成功，其他：失败
+   */
+  static graphStatus WriteReadableDumpToOStream(const std::stringstream &readable_ss, std::ostream &o_stream);
+
   static void WriteProtoToTextFile(const google::protobuf::Message &proto, const char_t *const real_path);
+
+  /**
+   * @brief 将Readable Dump以txt格式输出到制定路径
+   * @param readable_ss 字符串流
+   * @param real_path 输出路径
+   */
+  static void WriteReadableDumpToTextFile(const std::stringstream &readable_ss, const char_t *const real_path);
+
+  /**
+   * 图dump接口，用于把`graph`对象进行可读性转换后存储到文件，默认落盘到当前路径
+   * 接口内部受DUMP_GE_GRAPH/DUMP_GRAPH_FORMAT环境变量控制，除非is_always_dump为true
+   * @param graph Dump图
+   * @param suffix 用于拼接文件的名称
+   * @param is_always_dump 如果值为true，则接口行为不受环境变量约束
+   * @param user_graph_name 用于指定落盘的文件名和文件路径
+   */
+  static void DumpGEGraphToReadable(const ge::ComputeGraphPtr &graph, const std::string &suffix,
+                          const bool is_always_dump = false, const std::string &user_graph_name = "");
 
   static graphStatus AppendInputNode(const ComputeGraphPtr &graph, const NodePtr &node);
 
@@ -916,6 +956,7 @@ class GraphUtils {
   static graphStatus MoveNodesToGraphAfterTargetNode(const ComputeGraphPtr &target_graph,
                                                      const NodePtr &target_node,
                                                      const ComputeGraphPtr &src_graph);
+
  private:
   class GraphInfo {
    public:

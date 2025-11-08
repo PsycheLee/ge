@@ -188,6 +188,7 @@ TEST_F(TilingCacheUt, TilingCache_Ok_AddTensorDataToHashBuffer) {
 TEST_F(TilingCacheUt, TilingCache_Ok_CheckDataDependentOperator) {
   setenv("ENABLE_TILING_CACHE", "1", 1);
   IMPL_OP(DDIT02).InputsDataDependency({0, 2});
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
   bg::ValueHolder::PushGraphFrame();
 
   auto ub_graph = std::make_shared<ge::ComputeGraph>("ub_graph");

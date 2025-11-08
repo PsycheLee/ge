@@ -502,7 +502,7 @@ VOID *mmDlsym(VOID *handle, const CHAR *funcName) {
     return (void *) &MockIsEnableMdeTopoSort;
   }
 
-  if (reinterpret_cast<uintptr_t>(handle) < 0x8000) {
+  if (reinterpret_cast<uintptr_t>(handle) < 0x8000 && handle != nullptr) {
     return nullptr;
   }
 

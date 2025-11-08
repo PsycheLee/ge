@@ -70,6 +70,7 @@ target_link_libraries(udf_compiler PRIVATE
     ge_common
     ge_common_base
     ge_compiler
+    dflow_runner
     data_flow_base
     ascend_protobuf
     register

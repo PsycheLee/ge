@@ -17,6 +17,7 @@ target_include_directories(gert_op_impl PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 target_compile_definitions(gert_op_impl PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -54,6 +55,7 @@ target_include_directories(gert_op_impl2 PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 target_compile_definitions(gert_op_impl2 PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -98,9 +100,6 @@ target_link_libraries(autofuse_stub
         c_sec_headers
         c_sec
         json
-        -Wl,--whole-archive
-        rt2_registry_static
-        -Wl,--no-whole-archive
 )
 target_compile_options(autofuse_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 
@@ -108,7 +107,6 @@ file(GLOB_RECURSE SLICE_AUTOFUSE_SRC CONFIGURE_DEPENDS "slice_autofuse_impl/*.cc
 add_library(slice_autofuse_stub SHARED ${SLICE_AUTOFUSE_SRC})
 target_include_directories(slice_autofuse_stub PRIVATE
         ${AIR_CODE_DIR}/inc/external
-
 )
 target_compile_definitions(slice_autofuse_stub PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -125,13 +123,11 @@ target_link_libraries(slice_autofuse_stub
         c_sec_headers
         c_sec
         json
-        -Wl,--whole-archive
-        rt2_registry_static
-        -Wl,--no-whole-archive
 )
 target_compile_options(slice_autofuse_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 
-add_library(gert_op_impl_static STATIC ${OPIMPL_SRCS} ${AUTOFUSE_SRC} ${SLICE_AUTOFUSE_SRC})
+file(GLOB_RECURSE STATIC_OPIMPL_SRCS CONFIGURE_DEPENDS "less_important_op_impl.cc" "data_flow_op_impl.cc" "autofuse_impl/*.cc")
+add_library(gert_op_impl_static STATIC ${STATIC_OPIMPL_SRCS})
 target_include_directories(gert_op_impl_static PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/runtime/v2
@@ -140,6 +136,7 @@ target_include_directories(gert_op_impl_static PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCEND_INSTALL_PATH}/include/toolchain
         )
 target_compile_definitions(gert_op_impl_static PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -161,3 +158,6 @@ target_link_libraries(gert_op_impl_static
         -Wl,--no-whole-archive
         )
 target_compile_options(gert_op_impl_static PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+
+#本不需要该库文件，这里是为了触发gert_op_impl2动态库的编译
+add_dependencies(gert_op_impl_static gert_op_impl2 autofuse_stub slice_autofuse_stub)

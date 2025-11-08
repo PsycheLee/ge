@@ -166,7 +166,9 @@ TEST_F(WhileNodeConverterUT, ConvertWhileNodeXBody) {
  * Netoutput of while body has input node(Add) from other stream
  * There will be an AccessMemCrossStream between Add and netoutput
  */
+
 TEST_F(WhileNodeConverterUT, ConvertWhileNode_multi_stream_inside_body) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   for (auto &main_graph : {ShareGraph::WhileGraph(), ShareGraph::WhileGraph(true)}) {
     ASSERT_NE(main_graph, nullptr);
     auto while_node = main_graph->FindFirstNodeMatchType("While");
@@ -184,7 +186,7 @@ TEST_F(WhileNodeConverterUT, ConvertWhileNode_multi_stream_inside_body) {
 
     main_graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto lower_3stage_graph = GraphConverter()
         .SetModelDescHolder(&model_desc_holder)
         .ConvertComputeGraphToExecuteGraph(main_graph, global_data);

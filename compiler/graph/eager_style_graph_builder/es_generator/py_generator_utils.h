@@ -41,6 +41,7 @@ constexpr const char *kGraphBuilderPtrType = "EsCGraphBuilderPtr";
 constexpr const char *kGraphType = "Graph";
 constexpr const char *kGraphPtrType = "ctypes.POINTER(EsCGraph)";
 constexpr const char *kDynamicGraphPtrType = "ctypes.POINTER(ctypes.POINTER(EsCGraph))";
+constexpr const char *kEsCTensorPtrType = "EsCTensorPtr";
 constexpr const char *kCtypesVoidPtr = "ctypes.c_void_p";
 constexpr const char *kCtypesInt64 = "ctypes.c_int64";
 constexpr const char *kCtypesCharP = "ctypes.c_char_p";
@@ -57,7 +58,14 @@ constexpr const char *kPythonFalse = "False";
 constexpr const char *kEmptyList = "[]";
 constexpr const char *kNoneValue = "None";
 constexpr const char *kDataTypePrefix = "DataType.";
+constexpr const char *kGePrefix = "ge::";
 constexpr const char *kUtf8Encoding = "utf-8";
+
+// 符号常量
+constexpr const char *kLeftCurlyBracket = "{";
+constexpr const char *kRightCurlyBracket = "}";
+constexpr const char *kLeftBracket = "[";
+constexpr const char *kRightBracket = "]";
 
 // 数值常量
 constexpr size_t kGePrefixLength = 4;  // ge::
@@ -71,6 +79,31 @@ struct PythonTypeMapping {
   std::string ctypes_type;
   std::string type_annotation;
   std::string type_description;
+};
+
+class PythonValueHelper {
+ public:
+  explicit PythonValueHelper(const OpDescPtr &op) {
+    for (const auto& ir_out: op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) {
+        return ;
+      }
+    }
+    for (const auto &ir_in : op->GetIrInputs()) {
+      if (ir_in.second == kIrInputOptional) {
+        input_names_to_default_[ir_in.first] = true;
+      } else {
+        input_names_to_default_.clear();
+      }
+    }
+  }
+
+  bool IsInputHasDefault(const std::string &name) const {
+    return input_names_to_default_.count(name) > 0;
+  }
+
+ private:
+  std::unordered_map<std::string, bool> input_names_to_default_;
 };
 
 class PythonTypeMapper {
@@ -512,6 +545,12 @@ class StringConverter {
       return ConvertCppListToPython(default_val);
     } else if (av_type == "VT_LIST_BOOL") {
       return ConvertCppBoolListToPython(default_val);
+    } else if (av_type == "VT_LIST_LIST_INT"){
+      return ConvertCppListListIntToPython(default_val);
+    } else if (av_type == "VT_LIST_DATA_TYPE"){
+      return ConvertCppListDataTypeToPython(default_val);
+    } else if (av_type == "VT_LIST_STRING"){
+      return ConvertCppListStringToPython(default_val);
     } else if (av_type == "VT_TENSOR"){
       return ConvertCppTensorToPython();
     }
@@ -521,6 +560,42 @@ class StringConverter {
  private:
    static std::string ConvertCppTensorToPython() {
     return "Tensor()";
+  }
+
+  static std::string ConvertCppListListIntToPython(const std::string &default_val) {
+    if (default_val.empty() || default_val == "{}") {
+      return PyGenConstants::kEmptyList;
+    }
+    if (default_val.front() == '{' && default_val.back() == '}') {
+        std::string content = default_val.substr(1U, default_val.length() - 2U);
+        ReplaceString(content, PyGenConstants::kLeftCurlyBracket, PyGenConstants::kLeftBracket);
+        ReplaceString(content, PyGenConstants::kRightCurlyBracket, PyGenConstants::kRightBracket);
+        return "[" + content + "]";
+    }
+    return default_val;
+  }
+
+  static std::string ConvertCppListDataTypeToPython(const std::string &default_val) {
+        if (default_val.empty() || default_val == "{}") {
+      return PyGenConstants::kEmptyList;
+    }
+    if (default_val.front() == '{' && default_val.back() == '}') {
+      std::string content = default_val.substr(1U, default_val.length() - 2U);
+      ReplaceString(content, PyGenConstants::kGePrefix, PyGenConstants::kDataTypePrefix);
+      return "[" + content + "]";
+    }
+    return default_val;
+  }
+  
+  static std::string ConvertCppListStringToPython(const std::string &default_val) {
+    if (default_val.empty() || default_val == "{}") {
+      return PyGenConstants::kEmptyList;
+    }
+    if (default_val.front() == '{' && default_val.back() == '}') {
+      std::string content = default_val.substr(1U, default_val.length() - 2U);
+      return "[" + content + "]";
+    }
+    return default_val;
   }
 
   static std::string ConvertStringToPython(const std::string &default_val) {
@@ -580,6 +655,18 @@ class StringConverter {
       }
     }
     return result;
+  }
+
+  static void ReplaceString(std::string& str, const char *from, const char *to) {
+    if (!from || !*from) return;  // 避免空指针或空字符串
+    std::string from_str(from);
+    std::string to_str(to);
+
+    size_t pos = 0;
+    while ((pos = str.find(from_str, pos)) != std::string::npos) {
+        str.replace(pos, from_str.length(), to_str);
+        pos += to_str.length(); // 跳过刚替换的部分，避免死循环
+    }
   }
 };
 

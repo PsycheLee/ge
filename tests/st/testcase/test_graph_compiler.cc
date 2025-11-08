@@ -1813,7 +1813,7 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_01) {
   auto identity1 = OP_CFG(IDENTITY).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).InCnt(1).OutCnt(1);
   auto identity2 = OP_CFG(IDENTITY).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).InCnt(1).OutCnt(1);
   GeTensor weight;
-  std::vector<uint8_t> data = {1};
+  std::vector<uint8_t> data = {1, 2, 3, 4};
   weight.SetData(data);
   GeTensorDesc weight_desc;
   weight_desc.SetShape(GeShape(std::vector<int64_t>({})));
@@ -1855,8 +1855,10 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_01) {
   Session session(options);
   session.AddGraph(1, graph, options);
 
-  std::vector<InputTensorInfo> inputs;
-  auto ret = session.BuildGraph(1, inputs);
+  auto ret = session.CompileGraph(1);
+  ASSERT_EQ(ret, SUCCESS);
+  ret = session.LoadGraph(1, {}, nullptr);
+  ASSERT_EQ(ret, SUCCESS);
   auto summary = session.GetCompiledGraphSummary(1);
   ASSERT_NE(summary, nullptr);
   EXPECT_EQ(summary->IsStatic(), true);
@@ -1877,7 +1879,7 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_02) {
   auto identity1 = OP_CFG(IDENTITY).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).InCnt(1).OutCnt(1);
   auto identity2 = OP_CFG(IDENTITY).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).InCnt(1).OutCnt(1);
   GeTensor weight;
-  std::vector<uint8_t> data = {1};
+  std::vector<uint8_t> data = {1, 2, 3, 4};
   weight.SetData(data);
   GeTensorDesc weight_desc;
   weight_desc.SetShape(GeShape(std::vector<int64_t>({})));
@@ -1919,8 +1921,10 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_02) {
   Session session(options);
   session.AddGraph(1, graph, options);
 
-  std::vector<InputTensorInfo> inputs;
-  auto ret = session.BuildGraph(1, inputs);
+  auto ret = session.CompileGraph(1);
+  ASSERT_EQ(ret, SUCCESS);
+  ret = session.LoadGraph(1, {}, nullptr);
+  ASSERT_EQ(ret, SUCCESS);
   auto summary = session.GetCompiledGraphSummary(1);
   ASSERT_NE(summary, nullptr);
   EXPECT_EQ(summary->IsStatic(), true);

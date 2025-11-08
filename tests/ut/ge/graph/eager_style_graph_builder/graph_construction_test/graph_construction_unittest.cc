@@ -55,6 +55,10 @@ TEST_F(GraphConstructionTest, BasicGraphConstruction) {
       EXPECT_EQ(gert::NodeTopoChecker(node).StrictConnectFrom({{"Add"}}), "success");
     }
   }
+  auto output_nodes = compute_graph->GetGraphOutNodesInfo();
+  EXPECT_EQ(output_nodes.size(), 1);
+  EXPECT_EQ(output_nodes.front().first->GetType(), "Add");
+  EXPECT_EQ(output_nodes.front().second, 0);
 }
 
 TEST_F(GraphConstructionTest, UpdateFormatGraphConstruction) {
@@ -152,12 +156,25 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)graph_builder_->SetOutput(out.at(0), 0);
   (void)graph_builder_->SetOutput(out.at(1), 1);
   (void)graph_builder_->SetOutput(out.at(2), 2);
+  (void)graph_builder_->SetOutput(out.at(2), 3); // 作为图的输出两次
+
 
   // 验证图构建器状态 - 检查是否可以构建图
   auto graph = graph_builder_->Build();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
+  auto output_nodes = compute_graph->GetGraphOutNodesInfo();
+  EXPECT_EQ(output_nodes.size(), 4);
+  EXPECT_EQ(output_nodes[0].first->GetType(), "phony_Case");
+  EXPECT_EQ(output_nodes[0].second, 0);
+  EXPECT_EQ(output_nodes[1].first->GetType(), "phony_Case");
+  EXPECT_EQ(output_nodes[1].second, 1);
+  EXPECT_EQ(output_nodes[2].first->GetType(), "phony_Case");
+  EXPECT_EQ(output_nodes[2].second, 2);
+  EXPECT_EQ(output_nodes[3].first->GetType(), "phony_Case");
+  EXPECT_EQ(output_nodes[3].second, 2);
+
   gert::SummaryChecker checker(compute_graph);
   const std::map<std::string, size_t> &node_types_to_count = {
     {"Data", 4},  {"phony_Case", 1}, {"NetOutput", 1}};

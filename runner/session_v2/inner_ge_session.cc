@@ -128,6 +128,30 @@ void SetSessionDeviceId() {
     }
   }
 }
+
+Status CheckRunGraphMode(GraphManager &graph_manager, uint32_t graph_id, const RunGraphMode &expect_mode) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(graph_manager.GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node);
+  const auto cur_mode = graph_node->GetRunGraphMode();
+  if ((cur_mode != RunGraphMode::kRunGraphModeEnd) && (cur_mode != expect_mode)) {
+    GELOGE(UNSUPPORTED, "Failed to execute %s for graph[%u] because %s was already called."
+        " These execution methods are mutually exclusive and cannot be mixed.",
+        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
+    REPORT_INNER_ERR_MSG("E19999", "Failed to execute %s for graph[%u] because %s was already called."
+        " These execution methods are mutually exclusive and cannot be mixed.",
+        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
+    return UNSUPPORTED;
+  }
+  return SUCCESS;
+}
+Status SetRunGraphMode(GraphManager &graph_manager, uint32_t graph_id, const RunGraphMode &mode) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(graph_manager.GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node);
+  graph_node->SetRunGraphMode(mode);
+  return SUCCESS;
+}
 }
 
 static std::mutex mutex_;  // BuildGraph and RunGraph use
@@ -355,7 +379,7 @@ Status InnerGeSession::LoadGraph(const uint32_t graph_id,
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
-  if (!graph_node->GetCompiledFlag()) {
+  if (!graph_node->GetBuildFlag()) {
     GELOGI("Graph is not compiled, start to compile graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
     GE_ASSERT_SUCCESS(CompileGraph(graph_id, {}));
     GELOGI("Graph compiled successfully, continue to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
@@ -447,14 +471,19 @@ Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<ge::GeTenso
     GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
     GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
   }
-
+  const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraph);
+  if (check_ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
+    GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
+    return check_ret;
+  }
   if (mutex_.try_lock()) {
     std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
     UpdateThreadContext(graph_id);
-    graph_node->SetCompiledFlag(false);
     Status ret = graph_manager_.RunGraph(graph_id, inputs, outputs);
     domi::GetContext().out_nodes_map.clear();
     domi::GetContext().user_out_nodes.clear();
+    GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraph));
     if (ret != SUCCESS) {
       GELOGE(ret, "[Run][Graph]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
       REPORT_INNER_ERR_MSG("E19999",
@@ -480,9 +509,15 @@ Status InnerGeSession::RunGraphWithStreamAsync(uint32_t graph_id, const rtStream
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
-
+  const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphWithStreamAsync);
+  if (check_ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
+    GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
+    return check_ret;
+  }
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphWithStreamAsync));
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
@@ -538,7 +573,18 @@ Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Te
                                    RunAsyncCallback callback) {
   GELOGI("[InnerGeSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
   UpdateThreadContext(graph_id);
+  const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphAsync);
+  if (check_ret != SUCCESS) {
+    if (callback != nullptr) {
+      std::vector<ge::Tensor> outputs;
+      callback(check_ret, outputs);
+    }
+    REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
+    GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
+    return check_ret;
+  }
   Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
+  GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphAsync));
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
@@ -666,7 +712,7 @@ Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &mode
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
-  if (!graph_node->GetCompiledFlag()) {
+  if (!graph_node->GetBuildFlag()) {
     REPORT_INNER_ERR_MSG("E19999", "Graph is not compiled, session_id:%lu, graph_id:%u", session_id_, graph_id);
     GELOGE(PARAM_INVALID, "[Check][CompileFlag] Graph is not compiled session_id:%lu, graph_id:%u",
       session_id_, graph_id);
@@ -677,9 +723,9 @@ Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &mode
   if (options == "1") {
     REPORT_INNER_ERR_MSG("E19999", "This interface is incompatible with the configuration where"
         " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
-    GELOGE(GE_GRAPH_UNSUPPORTED, "This interface is incompatible with the configuration where"
+    GELOGE(UNSUPPORTED, "This interface is incompatible with the configuration where"
         " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
-    return GE_GRAPH_UNSUPPORTED;
+    return UNSUPPORTED;
   }
   const auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
