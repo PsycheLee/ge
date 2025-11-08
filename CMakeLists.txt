@@ -41,7 +41,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
 endif()
 
 set(OPEN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../open_source")
-if(NOT EXISTS ${OPEN_SOURCE_DIR})
+if(NOT EXISTS ${OPEN_SOURCE_DIR} AND NOT DEFINED BUILD_COMPONENT)
     message(STATUS "Build with dependency communtiy cann pkgs installed")
     option(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY "Build with dependency communtiy cann pkgs installed" TRUE)
 else()
@@ -657,6 +657,24 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
         include(CPack)
     else()
+        add_custom_target(ge-compiler)
+        add_dependencies(ge-compiler parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
+                                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner)
+        add_dependencies(ge-compiler fmk_parser ge_compiler fmk_onnx_parser ge_runner)
+        add_dependencies(ge-compiler engine)
+        add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder
+                        host_cpu_opskernel_builder host_cpu_engine)
+        add_dependencies(ge-compiler cpu_compiler udf_compiler)
+        add_dependencies(ge-compiler atc_atc.bin)
+        add_dependencies(ge-compiler fwk_atc.bin)
+
+        add_custom_target(ge-executor)
+        add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
+                                     graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base)
+        add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering)
+        add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering register_static)
+        add_dependencies(ge-executor graph register lowering)
+
         include(cmake/package.cmake)
     endif()
 endif()
