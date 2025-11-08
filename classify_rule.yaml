@@ -10,6 +10,7 @@ graphengine:
       - base/slice
       - base/graph
       - base/pne
+      - base/metadef
       - compiler/analyzer/
       - compiler/engines/manager/engine_manager/
       - compiler/generator/
