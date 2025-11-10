@@ -83,7 +83,6 @@ elseif (ENGINE_DT OR GE_C_DT)
     find_package_if_target_not_exists(opat MODULE REQUIRED)
     find_package_if_target_not_exists(qos_manager MODULE REQUIRED)
     find_package_if_target_not_exists(runtime_static MODULE REQUIRED)
-    find_package_if_target_not_exists(tprt MODULE REQUIRED)
     find_package_if_target_not_exists(aicpu MODULE REQUIRED)
     find_package_if_target_not_exists(ascendcl MODULE REQUIRED)
 

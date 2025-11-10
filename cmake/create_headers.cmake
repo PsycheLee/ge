@@ -94,14 +94,6 @@ target_include_directories(qos_manager_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager
 )
 
-add_library(tprt_headers INTERFACE)
-target_include_directories(tprt_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/tprt
-    ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src
-    ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src/api
-)
-
 add_library(ascendcl_headers INTERFACE)
 target_include_directories(ascendcl_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include
