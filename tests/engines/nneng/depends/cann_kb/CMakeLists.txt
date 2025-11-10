@@ -10,7 +10,7 @@
 project(cann_kb_stub)
 
 set(FE_SRC_CPP
-        cann_kb_api_stub.cc)
+        src/cann_kb_api_stub.cc)
 
 # compile for fe_st
 add_library(cann_kb_stub SHARED
@@ -18,6 +18,8 @@ add_library(cann_kb_stub SHARED
 
 target_include_directories(cann_kb_stub PRIVATE
         ${ASCEND_INSTALL_PATH}/include/experiment/opat
+        ${FE_ROOT_PATH}/utils
+        ${AIR_CODE_DIR}/inc
         )
 
 # add it for slog compile at 12.16
@@ -32,6 +34,8 @@ target_link_libraries(cann_kb_stub
         PRIVATE
                 intf_pub
                 c_sec
+                air_headers
+                metadef_headers
         PUBLIC
                 opat_headers
         )

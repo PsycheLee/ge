@@ -246,6 +246,8 @@ class Configuration {
 
   string GetFeLibPath() const;
 
+  string GetLibPath() const;
+
   int32_t GetMemReuseDistThreshold() const;
 
   const std::unordered_set<string>& GetFp16OpTypeList() const;
