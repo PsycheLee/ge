@@ -73,7 +73,7 @@ if(graph_tuner_FOUND)
     add_library(graph_tuner SHARED IMPORTED)
     set_target_properties(graph_tuner PROPERTIES
         INTERFACE_LINK_LIBRARIES "graph_tuner_headers"
-        IMPORTED_LINK_DEPENDENT_LIBRARIES "platform;slog;graph;register;c_sec;error_manager;mmpa;slice;aicore_utils;aoe_executor;cann_kb"
+        IMPORTED_LINK_DEPENDENT_LIBRARIES "platform;slog;graph;register;c_sec;error_manager;mmpa;slice;aicore_utils;aoe_executor"
         IMPORTED_LOCATION "${graph_tuner_SHARED_LIBRARY}"
     )
 

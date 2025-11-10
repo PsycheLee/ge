@@ -12,3 +12,9 @@ add_subdirectory(utils)
 add_subdirectory(opskernel)
 add_subdirectory(fusion)
 add_subdirectory(optimizer)
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    # 蓝区编译
+    add_subdirectory(op_compile_adapter/source)
+else ()
+    # 黄区编译 
+endif ()
