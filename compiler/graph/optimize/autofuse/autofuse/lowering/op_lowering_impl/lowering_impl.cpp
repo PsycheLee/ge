@@ -195,7 +195,8 @@ bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &mu
 graphStatus LowerTile(const NodePtr &node) {
   // 1. 获取 multiples
   std::vector<int64_t> multiples;
-  GE_ASSERT(GetMultiples(node, multiples) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(GetMultiples(node, multiples) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Get multiples param failed.", node->GetNamePtr());
 
   // 2. 获取输入Shape
   loop::Index in_dims;
