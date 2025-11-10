@@ -1132,7 +1132,6 @@ class MatMulAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"mat_mul_v3_tiling_key_public.h",
-            "template_argument.h",
             "mat_mul_tiling_key.h",
             "mat_mul_v3_common.h",
             "mat_mul_tiling_data.h",
@@ -1148,9 +1147,12 @@ class MatMulAscIrCodegenImpl : public AscIrCodegen {
             "mat_mul_fixpipe_opti.h",
             "block_scheduler_aswt.h",
             "block_scheduler_streamk.h",
+            "batch_mat_mul_v3_matmul2mul_block_scheduler.h",
+            "batch_mat_mul_v3_matmul2mul_act.h",
             "mat_mul_pingpong_basic_act.h",
             "mat_mul_streamk_basic_act.h",
             "mat_mul_fixpipe_opti_basic_act.h",
+            "mat_mul_input_k_eq_zero_clear_output.h",
             "matmul.h"};
   }
 };
@@ -1166,7 +1168,6 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"mat_mul_v3_common.h",
             "mat_mul_tiling_data.h",
-            "template_argument.h",
             "batch_mat_mul_v3_tiling_key.h",
             "mat_mul_v3_full_load_kernel_helper.h",
             "batch_mat_mul_v3_asw_block_advanced.h",
@@ -1179,7 +1180,10 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
             "batch_mat_mul_v3_iterbatch_basicapi_block_scheduler.h",
             "batch_mat_mul_v3_iterbatch_basicapi_act.h",
             "block_scheduler_aswt.h",
+            "batch_mat_mul_v3_matmul2mul_block_scheduler.h",
+            "batch_mat_mul_v3_matmul2mul_act.h",
             "mat_mul_pingpong_basic_act.h",
+            "mat_mul_input_k_eq_zero_clear_output.h",
             "batch_matmul.h"};
   }
 };

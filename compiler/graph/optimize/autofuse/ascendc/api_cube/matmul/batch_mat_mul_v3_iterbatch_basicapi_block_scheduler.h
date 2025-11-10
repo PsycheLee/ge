@@ -1,10 +1,10 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This program is free software, you can redistribute it and/or modify.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
@@ -39,6 +39,7 @@ public:
     int64_t iterBatchL0_{1};
     int64_t baseM_{16};
     int64_t baseN_{16};
+    int64_t baseK_{16};
     int64_t isHf32_{0};
 
     using BlockShape = Shape<int64_t, int64_t, int64_t, int64_t>;
@@ -61,6 +62,7 @@ public:
         iterBatchL0_ = params.tilingData->iterBatchL0;
         baseM_ = params.tilingData->baseM;
         baseN_ = params.tilingData->baseN;
+        baseK_ = params.tilingData->baseK;
         isHf32_ = params.tilingData->isHf32;
     }
 
@@ -71,7 +73,12 @@ public:
 
     __aicore__ inline Shape<int64_t, int64_t, int64_t, int64_t> GetIterBatchTuple()
     {
-        return {iterBatchL1_, iterBatchL0_, baseM_, baseN_};
+        return {iterBatchL1_, iterBatchL0_, 0, 0};
+    }
+
+    __aicore__ inline Shape<int64_t, int64_t, int64_t, int64_t> GetTileL0Tuple()
+    {
+        return {baseM_, baseN_, baseK_, 0};
     }
 
     __aicore__ inline int64_t GetHf32Flag()

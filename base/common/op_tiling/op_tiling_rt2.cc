@@ -733,9 +733,13 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
   const auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
       static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
   GE_ASSERT_NOTNULL(space_registry);
-  const auto callback1 = [&run_info](gert::KernelContext *kernel_context) -> ge::graphStatus {
+  size_t wk_size = 0U;
+  const auto callback1 = [&run_info, &wk_size](gert::KernelContext *kernel_context) -> ge::graphStatus {
     auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
     GE_ASSERT_NOTNULL(tiling_context);
+    size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1); // for get workapce
+    GE_ASSERT_NOTNULL(workspaces_size);
+    wk_size = workspaces_size[0]; // 有的cube模版会申请workspace，获取cube申请的workspace大小
     run_info.SetTilingKey(tiling_context->GetTilingKey());
     run_info.SetBlockDim(tiling_context->GetBlockDim());
     run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
@@ -746,9 +750,12 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
   };
   RtParseAndTiling(matmul_op, kCompileInfoTmpName, ge_platform_infos, callback1, space_registry);
 
-  const auto callback2 = [&run_info](gert::KernelContext *kernel_context) -> ge::graphStatus {
+  const auto callback2 = [&run_info, &wk_size](gert::KernelContext *kernel_context) -> ge::graphStatus {
     auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
     GE_ASSERT_NOTNULL(tiling_context);
+    size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1); // for set workapce
+    GE_ASSERT_NOTNULL(workspaces_size);
+    workspaces_size[0] = wk_size; // 有的cube模版会申请workspace，把cube申请的workspace大小刷新到run_info
     auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
     GE_ASSERT_NOTNULL(ws);
     std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
