@@ -9,7 +9,7 @@
 
 #include <set>
 #include "common/aicore_util_types.h"
-#include "graph_tuner/graph_tuner_errorcode.h"
+#include "common/graph_tuner_errorcode.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/attr_utils.h"
 
