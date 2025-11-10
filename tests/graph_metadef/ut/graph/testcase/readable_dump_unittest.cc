@@ -10,8 +10,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <google/protobuf/text_format.h>
-#include <filesystem>
-#include <regex>
+#include <experimental/filesystem>
 
 #include "graph/utils/graph_utils.h"
 #include "external/graph/graph_buffer.h"
@@ -35,7 +34,7 @@
 #include "graph_dump_utils.h"
 
 using namespace ge;
-namespace fs = std::filesystem;
+namespace fs = std::experimental::filesystem;
 namespace {
 ComputeGraphPtr BuildGraphWithConst(const std::string &graph_name = "graph") {
   auto ge_tensor = std::make_shared<GeTensor>();
@@ -63,7 +62,12 @@ ComputeGraphPtr BuildGraphWithConst(const std::string &graph_name = "graph") {
 
 class UtestReadableDump : public testing::Test {
  protected:
-  void SetUp() {}
+  void SetUp() {
+    unsetenv("DUMP_GRAPH_PATH");
+    unsetenv("DUMP_GE_GRAPH");
+    unsetenv("DUMP_GRAPH_FORMAT");
+    unsetenv("NPU_COLLECT_PATH");
+  }
 
   void TearDown() {
     unsetenv("DUMP_GRAPH_PATH");
@@ -71,44 +75,51 @@ class UtestReadableDump : public testing::Test {
     unsetenv("DUMP_GRAPH_FORMAT");
   }
 
-  bool FindFile(const fs::path& dir_path, const std::string& pattern) {
-    std::regex reg(pattern);
-
-    for (const auto& entry : fs::directory_iterator(dir_path)) {
-      std::string filename = entry.path().filename().string();
-
-      // 如果文件名匹配正则表达式，并且是普通文件（可选）
-      if (std::regex_match(filename, reg)) {
-        return true;
-      }
-    }
-
-    return false;
+  static std::string GetFilePathWhenDumpPathSet(const ComputeGraphPtr graph, const string &ascend_work_path, const string &suffix = "") {
+    std::string real_path_file;
+    EXPECT_EQ(ge::SUCCESS, GraphUtils::GenDumpReadableTxtFileName(graph, "test", "", real_path_file));
+    auto real_path = getParentDirectory(real_path_file);
+    return real_path;
   }
-
-  void FindFileRec(const fs::path &current_path, const std::regex &pattern, std::unordered_set<std::string> &results,
-                   int max_depth = 10, int current_depth = 0) {
-    if (current_depth > max_depth) {
-      return;
+  static std::vector<string> GetSpecificFilePath(const std::string &file_path, const string &suffix) {
+    DIR *dir;
+    struct dirent *ent;
+    dir = opendir(file_path.c_str());
+    std::vector<string> file_vec{};
+    if (dir == nullptr) {
+      return file_vec;
     }
-
-    try {
-      for (const auto &entry : fs::directory_iterator(current_path)) {
-        if (fs::is_directory(entry.status())) {
-          FindFileRec(entry.path(), pattern, results, max_depth, current_depth + 1);
-        }
-
-        std::string file_path = entry.path().string();
-        if (std::regex_match(file_path, pattern) && fs::is_regular_file(entry.status())) {
-          results.insert(entry.path().filename());
-        }
+    while ((ent = readdir(dir)) != nullptr) {
+      if (strstr(ent->d_name, suffix.c_str()) != nullptr) {
+        std::string d_name(ent->d_name);
+        file_vec.emplace_back(d_name);
       }
-    } catch (const fs::filesystem_error &e) {
-
     }
+    closedir(dir);
+    return file_vec;
+  }
+  static std::string getParentDirectory(const std::string& filepath) {
+    size_t lastSlash = filepath.find_last_of("/\\");
+    if (lastSlash != std::string::npos) {
+      return filepath.substr(0, lastSlash);
+    }
+    return "";
   }
 
 };
+
+TEST_F(UtestReadableDump, test_GenReadableDumpTextFile) {
+  auto graph = BuildGraphWithConst("GenReadableDumpTextFile");
+  std::string ascend_work_path = "./test_ge_readable_dump";
+  mmSetEnv("DUMP_GE_GRAPH", "1", 1);
+  mmSetEnv("DUMP_GRAPH_PATH", ascend_work_path.c_str(), 1);
+  GraphUtils::DumpGEGraphToReadable(graph, "test", true, "");
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(graph, ascend_work_path, "test");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "test");
+
+  EXPECT_TRUE(!dump_graph_files.empty());
+  system(("rm -rf " + dump_file_path).c_str());
+}
 
 TEST_F(UtestReadableDump, test_GenDumpReadableTxtFileName) {
   auto graph = BuildGraphWithConst("GenDumpReadableTxtFileName");
@@ -116,6 +127,86 @@ TEST_F(UtestReadableDump, test_GenDumpReadableTxtFileName) {
   EXPECT_EQ(ge::SUCCESS, GraphUtils::GenDumpReadableTxtFileName(graph, "test_dump_filename", "", real_path_name));
   EXPECT_TRUE(real_path_name.find("ge_readable_") != real_path_name.npos);
   EXPECT_TRUE(real_path_name.find("_graph_0_test_dump_filename.txt") != real_path_name.npos);
+}
+
+TEST_F(UtestReadableDump, test_WriteReadableDumpToOStream) {
+  std::stringstream readable_ss("test write file to os");
+  std::ostringstream readable_os;
+  GraphUtils::WriteReadableDumpToOStream(readable_ss, readable_os);
+  EXPECT_EQ(readable_os.str(), readable_ss.str());
+}
+
+TEST_F(UtestReadableDump, test_DumpToFile) {
+  auto compute_graph = BuildGraphWithConst("DumpToFile");
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::string ascend_work_path = "./test_ge_readable_dump";
+  mmSetEnv("DUMP_GE_GRAPH", "1", 1);
+  mmSetEnv("DUMP_GRAPH_PATH", ascend_work_path.c_str(), 1);
+  EXPECT_EQ(ge::SUCCESS, graph.DumpToFile(Graph::DumpFormat::kReadable, "test_dump_to_file"));
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(compute_graph, ascend_work_path, "test_dump_to_file");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "test_dump_to_file");
+
+  EXPECT_EQ(1, dump_graph_files.size());
+  system(("rm -rf " + dump_file_path).c_str());
+}
+
+TEST_F(UtestReadableDump, test_DumpEnvDefault) {
+  auto compute_graph = BuildGraphWithConst("DumpEnvDefault");
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::string ascend_work_path = "./test_ge_readable_dump";
+  mmSetEnv("DUMP_GE_GRAPH", "1", 1);
+  mmSetEnv("DUMP_GRAPH_PATH", ascend_work_path.c_str(), 1);
+  DumpGraph(compute_graph, "PreRunBegin");
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(compute_graph, ascend_work_path, "PreRunBegin");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "PreRunBegin");
+
+  EXPECT_EQ(2, dump_graph_files.size());
+  system(("rm -rf " + dump_file_path).c_str());
+}
+
+TEST_F(UtestReadableDump, test_DumpEnvSingle) {
+  auto compute_graph = BuildGraphWithConst("DumpEnvSingle");
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::string ascend_work_path = "./test_ge_readable_dump";
+  mmSetEnv("DUMP_GE_GRAPH", "1", 1);
+  mmSetEnv("DUMP_GRAPH_PATH", ascend_work_path.c_str(), 1);
+  mmSetEnv("DUMP_GRAPH_FORMAT", "ReAdAbLe", 1);
+  DumpGraph(compute_graph, "PreRunBegin");
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(compute_graph, ascend_work_path, "PreRunBegin");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "PreRunBegin");
+
+  EXPECT_EQ(1, dump_graph_files.size());
+  system(("rm -rf " + dump_file_path).c_str());
+}
+
+TEST_F(UtestReadableDump, test_DumpEnvMultiple) {
+  auto compute_graph = BuildGraphWithConst("DumpEnvMultiple");
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::string ascend_work_path = "./test_ge_readable_dump";
+  mmSetEnv("DUMP_GE_GRAPH", "1", 1);
+  mmSetEnv("DUMP_GRAPH_PATH", ascend_work_path.c_str(), 1);
+  mmSetEnv("DUMP_GRAPH_FORMAT", "onNx    |gE_PrOtO|ReAdAbLe", 1);
+  DumpGraph(compute_graph, "PreRunBegin");
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(compute_graph, ascend_work_path, "PreRunBegin");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "PreRunBegin");
+
+  EXPECT_EQ(3, dump_graph_files.size());
+  system(("rm -rf " + dump_file_path).c_str());
+}
+
+TEST_F(UtestReadableDump, test_DumpEnvUnknown) {
+  auto compute_graph = BuildGraphWithConst("DumpEnvUnknown");
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::string ascend_work_path = "./test_ge_readable_dump";
+  mmSetEnv("DUMP_GE_GRAPH", "1", 1);
+  mmSetEnv("DUMP_GRAPH_PATH", ascend_work_path.c_str(), 1);
+  mmSetEnv("DUMP_GRAPH_FORMAT", "txt", 1);
+  DumpGraph(compute_graph, "PreRunBegin");
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(compute_graph, ascend_work_path, "PreRunBegin");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "PreRunBegin");
+
+  EXPECT_EQ(0, dump_graph_files.size());
+  system(("rm -rf " + dump_file_path).c_str());
 }
 
 TEST_F(UtestReadableDump, test_GraphDumpToTile) {
@@ -127,7 +218,9 @@ TEST_F(UtestReadableDump, test_GraphDumpToTile) {
   EXPECT_EQ(ge::SUCCESS, graph.DumpToFile(ge::Graph::DumpFormat::kReadable, ""));
   EXPECT_EQ(ge::SUCCESS, graph.DumpToFile(ge::Graph::DumpFormat::kOnnx, ""));
   EXPECT_EQ(ge::SUCCESS, graph.DumpToFile(ge::Graph::DumpFormat::kTxt, ""));
-  system(("rm -rf " + ascend_work_path).c_str());
+  std::string dump_file_path = GetFilePathWhenDumpPathSet(compute_graph, ascend_work_path, "PreRunBegin");
+  auto dump_graph_files = GetSpecificFilePath(dump_file_path, "PreRunBegin");
+  system(("rm -rf " + dump_file_path).c_str());
 }
 
 TEST_F(UtestReadableDump, test_GraphDumpToOStream) {
@@ -325,9 +418,6 @@ TEST_F(UtestReadableDump, test_GenComplex) {
   std::stringstream readable_ss;
   ReadableDump::GenReadableDump(readable_ss, compute_graph);
   EXPECT_EQ(readable_dump, readable_ss.str());
-  GraphUtils::DumpGEGraphToReadable(compute_graph, "");
-  std::string ascend_work_path = "./test_ge_readable_dump";
-  system(("rm -rf " + ascend_work_path).c_str());
 }
 
 REG_OP(phony_MemSet)
@@ -418,7 +508,7 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
                 .set_attr_t10(*tensor10);
   (void) graph.AddNodeByOp(op);
   std::string readable_dump = R"(graph(graph_EmptyListAttr):
-  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [1 0 1 0]})
+  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [true false true false]})
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));
