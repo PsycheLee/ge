@@ -358,11 +358,6 @@ target_compile_options(graphengine PRIVATE
     -Werror=format
 )
 
-target_include_directories(graphengine PRIVATE
-        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
-)
-
 target_link_libraries(graphengine PUBLIC
     intf_pub
     metadef_headers

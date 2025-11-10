@@ -1605,8 +1605,6 @@ add_library(ge_davinci_model STATIC ${GRAPH_DAVINCI_MODEL_SRC_FILES} ${PROTO_HDR
 
 target_include_directories(ge_davinci_model PRIVATE
         ${AIR_CODE_DIR}
-        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 target_compile_definitions(ge_davinci_model PRIVATE
@@ -1669,8 +1667,6 @@ target_include_directories(ge_build_common PRIVATE
     ${AIR_CODE_DIR}
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
-        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 # build graph pass common
@@ -1801,8 +1797,6 @@ target_include_directories(helper_ut_runtime PRIVATE
     ${AIR_CODE_DIR}/tests/ut/ge/runtime/stub
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 # ut binary
