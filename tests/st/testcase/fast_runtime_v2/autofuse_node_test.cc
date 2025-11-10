@@ -23,7 +23,7 @@
 #include "engine/aicore/converter/autofuse_node_converter.h"
 #include "engine/gelocal/inputs_converter.h"
 #include "framework/ge_runtime_stub/include/common/bg_test.h"
-#include "file_utils.h"
+#include "graph/utils/file_utils.h"
 
 using namespace ge;
 namespace gert {

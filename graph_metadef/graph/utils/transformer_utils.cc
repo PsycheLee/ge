@@ -12,7 +12,7 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/attr_utils.h"
-#include "inc/graph/debug/ge_attr_define.h"
+#include "graph/debug/ge_attr_define.h"
 #include "expand_dimension.h"
 #include "transfer_shape_according_to_format.h"
 

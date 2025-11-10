@@ -14,7 +14,7 @@
 #include <map>
 #include <set>
 #include <string>
-#include "inc/graph/node.h"
+#include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "ge/ge_api_types.h"
 #include "dependency_analyzer.h"

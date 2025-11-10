@@ -10,7 +10,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/utils/op_type_utils.h"
-#include "inc/graph/debug/ge_attr_define.h"
+#include "graph/debug/ge_attr_define.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "opt_info/ge_opt_info.h"
 

@@ -16,7 +16,6 @@
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/utils/type_utils.h"
-#include "common/util/error_manager/error_manager.h"
 #include <fstream>
 #include <iostream>
 

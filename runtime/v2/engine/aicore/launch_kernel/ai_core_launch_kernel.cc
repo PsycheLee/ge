@@ -35,7 +35,7 @@
 #include "engine/node_converter_utils.h"
 #include "common/dump/exception_dumper.h"
 #include "framework/runtime/subscriber/global_dumper.h"
-#include "inc/graph/small_vector.h"
+#include "graph/small_vector.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
 #include "aprof_pub.h"

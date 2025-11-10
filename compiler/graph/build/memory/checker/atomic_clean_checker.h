@@ -9,7 +9,7 @@
 
 #ifndef GE_GRAPH_BUILD_MEMORY_CHECKER_ATOMIC_CLEAN_CHECKER_H
 #define GE_GRAPH_BUILD_MEMORY_CHECKER_ATOMIC_CLEAN_CHECKER_H
-#include "inc/graph/node.h"
+#include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "ge/ge_api_types.h"
 #include "graph/build/memory/block_mem_assigner.h"

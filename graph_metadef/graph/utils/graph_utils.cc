@@ -19,8 +19,8 @@
 #include <queue>
 #include <atomic>
 #include <mutex>
-
 #include "common/util/error_manager/error_manager.h"
+
 #include "graph/ge_context.h"
 #include "graph/debug/ge_util.h"
 #include "graph/ge_local_context.h"

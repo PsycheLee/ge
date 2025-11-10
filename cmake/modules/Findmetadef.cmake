@@ -77,6 +77,7 @@ target_include_directories(metadef_headers INTERFACE
     ${metadef_PREFIX}/inc/graph/utils
     ${metadef_PREFIX}/inc/register
     ${metadef_PREFIX}/base
+    ${metadef_PREFIX}/pkg_inc
 )
 
 if(CMAKE_VERSION VERSION_LESS 3.0.0)

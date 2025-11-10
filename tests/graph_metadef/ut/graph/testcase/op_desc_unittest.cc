@@ -24,7 +24,7 @@
 #include "external/register/op_impl_registry.h"
 #include "graph/debug/ge_attr_define.h"
 
-#include <op_impl_space_registry.h>
+#include "register/op_impl_space_registry.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {

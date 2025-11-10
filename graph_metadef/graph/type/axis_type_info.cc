@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "inc/graph/axis_type_info.h"
+#include "graph/axis_type_info.h"
 
 namespace ge {
 void AxisTypeInfo::AddInputCutInfo(CutInfo &input_cut_info) {

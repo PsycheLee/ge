@@ -36,7 +36,7 @@
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
 #include "nlohmann/json.hpp"
-#include "utils/file_utils.h"
+#include "graph/utils/file_utils.h"
 #include "register/optimization_option_registry.h"
 #include "register/op_lib_register_impl.h"
 

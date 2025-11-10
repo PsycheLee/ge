@@ -1511,6 +1511,7 @@ target_include_directories(ge_ut_common PRIVATE
     ${AIR_CODE_DIR}
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_compile_definitions(ge_ut_common PRIVATE
@@ -1824,6 +1825,7 @@ target_include_directories(ut_libge_multiparts_utest PRIVATE
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_link_libraries(ut_libge_multiparts_utest

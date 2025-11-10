@@ -27,7 +27,7 @@
 #include "engine/ffts_plus/converter/ffts_plus_proto_transfer.h"
 #include "common/dump/exception_dumper.h"
 #include "framework/runtime/subscriber/global_dumper.h"
-#include "inc/graph/small_vector.h"
+#include "graph/small_vector.h"
 namespace gert {
 namespace kernel {
 namespace {
