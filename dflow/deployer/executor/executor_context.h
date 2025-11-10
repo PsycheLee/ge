@@ -24,7 +24,6 @@
 #include "executor/proxy_dynamic_model_executor.h"
 #include "proto/deployer.pb.h"
 #include "common/model/model_deploy_resource.h"
-#include "model_events_builder.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {
@@ -43,8 +42,6 @@ class ExecutorContext {
       std::vector<QueueAttrs> input_queues;
       std::vector<QueueAttrs> output_queues;
       std::vector<int32_t> input_fusion_offsets;
-      std::vector<uint64_t> input_events;
-      std::vector<uint64_t> output_events;
       QueueAttrs status_output_queue;
       uint32_t model_uuid = 0U;
       bool is_dynamic_sched = false;
@@ -119,8 +116,6 @@ class ExecutorContext {
 
   static Status DestroyRankTable();
 
-  Status InitModelEventInputOutput(const std::string &model_event_table, ModelHandle::LoadParam &param);
-
   Status ParseModel(const deployer::ExecutorRequest_LoadModelRequest &request);
 
   static Status AttachQueues(const deployer::ExecutorRequest_LoadModelRequest &request);
@@ -160,7 +155,6 @@ class ExecutorContext {
   std::string role_table_;
   std::string event_table_;
   std::shared_ptr<VarManager> var_manager_ = nullptr;
-  std::unique_ptr<ModelEventsBuilder> model_events_builder_ = nullptr;
   uint8_t *var_mem_base_ = nullptr;
   uint64_t var_mem_size_ = 0U;
   std::string base_dir_;

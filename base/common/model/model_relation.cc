@@ -12,7 +12,6 @@
 #include "common/model/endpoint.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"
-#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
 #include "graph/utils/op_type_utils.h"
@@ -216,108 +215,6 @@ Status ModelRelationBuilder::DoBuildForPartitionedCall(const ComputeGraph &subgr
   return SUCCESS;
 }
 
-Status ModelRelationBuilder::AddP2pNodeByOneGraph(
-    const std::map<std::string, std::map<std::string, std::vector<Endpoint>>> &all_endpoints_by_graph,
-    const ComputeGraphPtr &subgraph, const std::string &model_name) {
-  const auto &iter = all_endpoints_by_graph.find(subgraph->GetName());
-  if (iter == all_endpoints_by_graph.cend()) {
-    GELOGD("Can not find endpoints of subgraph = %s, owner by model = %s.",
-           subgraph->GetName().c_str(),
-           model_name.c_str());
-    return SUCCESS;
-  }
-  for (auto &name_and_p2p_nodes : iter->second) {
-    // need to modify P2pNode definition to keep the p2p node const
-    for (auto p2p_node : name_and_p2p_nodes.second) {
-      GE_CHK_STATUS_RET_NOLOG(CreateP2pNode(name_and_p2p_nodes.first, p2p_node));
-      ModelRelation::ModelEndpointInfo *const model_endpoint_info = GetOrCreateModelEndpointInfo(model_name);
-      const bool is_output = P2pNode(p2p_node).IsOutput();
-      if (is_output) {
-        model_endpoint_info->p2p_output_node_names.emplace_back(p2p_node.GetName());
-      } else {
-        model_endpoint_info->p2p_input_node_names.emplace_back(p2p_node.GetName());
-      }
-      GELOGI("Add p2p_node = %s of graph = %s, is_output = %d.", model_name.c_str(), p2p_node.GetName().c_str(),
-             static_cast<int32_t>(is_output));
-    }
-  }
-  return SUCCESS;
-}
-
-Status ModelRelationBuilder::AddP2pNodeByGraphRecursively(
-    const ComputeGraphPtr &graph, const std::string &model_name,
-    const std::map<std::string, std::map<std::string, std::vector<Endpoint>>> &all_endpoints_by_graph,
-    const int32_t depth) {
-  for (const auto &n : graph->GetDirectNode()) {
-    const auto &n_subgraph_names = n->GetOpDesc()->GetSubgraphInstanceNames();
-    if (n_subgraph_names.empty()) {
-      continue;
-    }
-    for (auto &n_subgraph_name : n_subgraph_names) {
-      const auto &root_graph = GraphUtils::FindRootGraph(graph);
-      const auto &subgraph = root_graph->GetSubgraph(n_subgraph_name);
-      // subgraph may remove by BuildGraph(RemoveSubgraphInstanceName), subgraph name is empty, in this case, skip
-      if (subgraph == nullptr) {
-        GELOGW("[Get][Subgraph] name = %s failed, node = %s, root graph: %s",
-            n_subgraph_name.c_str(), n->GetName().c_str(), root_graph->GetName().c_str());
-        continue;
-      }
-      std::string engine_type = PNE_ID_NPU;
-      (void)AttrUtils::GetStr(subgraph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, engine_type);
-      std::string node_model_name = model_name;
-      // only CPU graph use subgraph model name, other engine type use the top level model name
-      if (engine_type == PNE_ID_CPU) {
-        node_model_name = n_subgraph_name;
-      }
-      GE_ASSERT_SUCCESS(AddP2pNodeByOneGraph(all_endpoints_by_graph, subgraph, node_model_name),
-                        "[Add][P2pNodeAndSetEndpoint] failed, model name = %s, node = %s.", node_model_name.c_str(),
-                        n->GetName().c_str());
-      GE_ASSERT_SUCCESS(AddP2pNodeByGraphRecursively(subgraph, model_name, all_endpoints_by_graph, depth - 1),
-                        "[Add][P2pNodeByGraph] failed, root graph = %s, subgraph = %s, n = %s, depth = %d.",
-                        root_graph->GetName().c_str(), subgraph->GetName().c_str(), n->GetName().c_str(), depth);
-    }
-  }
-  return SUCCESS;
-}
-
-Status ModelRelationBuilder::GetP2pNodeAndSetEndpoint(
-    const NodePtr &node,
-    const std::map<std::string, std::map<std::string, std::vector<Endpoint>>> &all_endpoints_by_graph) {
-  GELOGD("node:%s", node->GetName().c_str());
-  const auto &subgraph_names = node->GetOpDesc()->GetSubgraphInstanceNames();
-  if (subgraph_names.empty()) {
-    GELOGE(PARAM_INVALID, "PartitionedCall [%s] does not have subgraph.", node->GetOpDesc()->GetName().c_str());
-    return PARAM_INVALID;
-  }
-  const auto &model_name = subgraph_names[static_cast<uint64_t>(kSubgraphIndex)];
-  const auto root_graph = node->GetOwnerComputeGraph();
-  const auto subgraph = root_graph->GetSubgraph(model_name);
-  GE_ASSERT_SUCCESS(AddP2pNodeByOneGraph(all_endpoints_by_graph, subgraph, model_name),
-                    "[Add][P2pNodeAndSetEndpoint] failed, model name = %s.", model_name.c_str());
-  GE_ASSERT_NOTNULL(subgraph);
-  GE_ASSERT_SUCCESS(AddP2pNodeByGraphRecursively(subgraph, model_name, all_endpoints_by_graph),
-                    "[Add][P2pNodeByGraph] failed, model name = %s.", model_name.c_str());
-  return SUCCESS;
-}
-
-Status ModelRelationBuilder::SetLogicPeerRankForEndpoints(
-    const std::map<std::string, std::vector<uint32_t>> &device_id_and_engine_to_rank_ids,
-    const std::unique_ptr<ModelRelation> &model_relation) {
-  for (auto &endpoint : model_relation->endpoints) {
-    if (endpoint.GetEndpointType() == EndpointType::kEvent) {
-      auto p2p_node = P2pNode(endpoint);
-      const auto &p2p_node_device_indices = p2p_node.GetDeviceIndices();
-      const auto &iter = device_id_and_engine_to_rank_ids.find(p2p_node_device_indices);
-      GE_ASSERT_TRUE(iter != device_id_and_engine_to_rank_ids.cend(), "[Get][RankId] by device indices[%s] failed",
-                     p2p_node_device_indices.c_str());
-      (void)p2p_node.SetLogicPeerRank(static_cast<int64_t>(iter->second.front()));
-      GELOGD("endpoint:%s, rank_id:%u, logical_peer_rank:%ld",
-             endpoint.GetName().c_str(), iter->second.front(), p2p_node.GetLogicPeerRank());
-    }
-  }
-  return SUCCESS;
-}
-
 Status ModelRelationBuilder::DoBuildForNetOutput(const NodePtr &node,
                                                  const std::map<NodePtr, std::map<int32_t, std::string>>
                                                  &paired_inputs) {
@@ -347,7 +244,6 @@ Status ModelRelationBuilder::DoBuild(const ComputeGraph &root_graph) {
       const auto subgraph = root_graph.GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       GE_CHECK_NOTNULL(subgraph);
       GE_CHK_STATUS_RET_NOLOG(DoBuildForPartitionedCall(*subgraph, node, paired_inputs));
-      GE_CHK_STATUS_RET_NOLOG(GetP2pNodeAndSetEndpoint(node, all_endpoints_by_graph));
     } else if (op_type == NETOUTPUT) {
       GE_CHK_STATUS_RET_NOLOG(DoBuildForNetOutput(node, paired_inputs));
     } else {
@@ -356,15 +252,6 @@ Status ModelRelationBuilder::DoBuild(const ComputeGraph &root_graph) {
              op_type.c_str());
     }
   }
-  return SUCCESS;
-}
-
-Status ModelRelationBuilder::CreateP2pNode(const std::string &p2p_node_name, const Endpoint &p2p_node) {
-  GE_CHK_BOOL_RET_STATUS(endpoints_.emplace(p2p_node_name, p2p_node).second,
-                         PARAM_INVALID,
-                         "Duplicate p2p_node name: %s",
-                         p2p_node_name.c_str());
-  model_relation_.endpoints.emplace_back(p2p_node);
   return SUCCESS;
 }
 
@@ -545,10 +432,6 @@ void ModelRelationReader::LogDebugString(const ModelRelation &model_relation) {
          model_relation.root_model_endpoint_info.external_input_queue_names.size());
   GELOGD("root_model_endpoint_info.external_output_queue_names.size: %zu.",
          model_relation.root_model_endpoint_info.external_output_queue_names.size());
-  GELOGD("root_model_endpoint_info.p2p_input_node_names.size: %zu.",
-         model_relation.root_model_endpoint_info.p2p_input_node_names.size());
-  GELOGD("root_model_endpoint_info.p2p_output_node_names.size: %zu.",
-         model_relation.root_model_endpoint_info.p2p_output_node_names.size());
 }
 
 Status ModelRelationReader::Initialize() {

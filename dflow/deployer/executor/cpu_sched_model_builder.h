@@ -15,7 +15,6 @@
 #include "executor/cpu_sched_model.h"
 #include "common/model/ge_root_model.h"
 #include "framework/common/ge_types.h"
-#include "model_events_builder.h"
 #include "graph/ge_context.h"
 
 namespace ge {
@@ -40,17 +39,7 @@ class CpuSchedModelBuilder {
   void SetOutputTensor(const std::vector<GeTensorDesc> &output_tensor_descs);
   void SetIsHost(const bool is_host) { is_host_ = is_host; }
   void SetInputAlignAttrs(const InputAlignAttrs &input_align_attrs) { input_align_attrs_ = input_align_attrs; }
-  template<typename T>
-  Status GetValueFromOption(const char_t *option_name, T &value) const {
-    std::string option_value;
-    if ((GetContext().GetOption(option_name, option_value) != GRAPH_SUCCESS) || option_value.empty()) {
-      GELOGE(FAILED, "Get option: %s failed.", option_name);
-      return FAILED;
-    }
-    std::istringstream val(option_value);
-    val >> value;
-    return SUCCESS;
-  }
+
  protected:
   void AddDequeueTasks(uint32_t stream_id);
   Status AddMarkStepTask(uint32_t stream_id, bool is_head);
@@ -63,17 +52,8 @@ class CpuSchedModelBuilder {
                           uintptr_t mbuf_addr, uint32_t stream_id);
   void AddBatchDequeueOpTask(uint32_t stream_id);
   void AddBatchDequeueBuffOpTask(uint32_t stream_id);
-  void AddBatchRecv(uint32_t stream_id);
-  void AddBatchSend(uint32_t stream_id);
   void AddGatherDequeueTask(uint32_t stream_id);
   void AddDequeueTasksByAttrs(uint32_t stream_id);
-  Status InitCommOpDescs();
-  Status GenModelCfg();
-  Status InitCommOpDesc(const GeTensorDesc &tensor_desc,
-                        const size_t event_index,
-                        const EventNode *event_node,
-                        HcomP2pOpInfo &op_info,
-                        HcomOpDesc &comm_op) const;
 
   uint8_t *NewTask(const char_t *kernel_name, size_t param_size, uint32_t stream_id);
   uint32_t GenerateStreamId() const;
@@ -96,8 +76,6 @@ class CpuSchedModelBuilder {
   uint32_t task_id_gen_ = 0;
   ModelQueueParam model_queue_param_;
   uint64_t global_step_ = 0UL;
-  std::vector<HcomOpDesc> comm_op_desc_list_;
-  ModelCommOpList model_comm_op_list_{};
   int32_t aicpu_stream_id_ = 0;
   InputAlignAttrs input_align_attrs_{};
 };

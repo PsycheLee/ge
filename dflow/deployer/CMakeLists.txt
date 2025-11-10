@@ -160,7 +160,6 @@ set(HELPER_EXECUTOR_SRC_LIST
         executor/engine_thread.cc
         executor/event_handler.cc
         executor/executor_context.cc
-        executor/model_events_builder.cc
         executor/proxy_dynamic_model_executor.cc)
 
 set(LIB_MODEL_DEPLOYER_SRC_LIST
@@ -352,7 +351,6 @@ set(NPU_EXECUTOR_SRC_LIST
         executor/engine_daemon.cc
         executor/event_handler.cc
         executor/executor_context.cc
-        executor/model_events_builder.cc
         executor/npu_executor.cc
         executor/proxy_dynamic_model_executor.cc
         )
@@ -446,7 +444,6 @@ set(HOST_CPU_EXECUTOR_SRC_LIST
         executor/engine_daemon.cc
         executor/event_handler.cc
         executor/executor_context.cc
-        executor/model_events_builder.cc
         executor/host_cpu_executor.cc
         executor/proxy_dynamic_model_executor.cc
         )

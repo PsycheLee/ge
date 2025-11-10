@@ -34,8 +34,6 @@ struct ModelRelation {
     std::vector<std::string> output_endpoint_names;
     std::vector<std::string> external_output_queue_names;  // created by others
     std::vector<std::string> external_input_queue_names;
-    std::vector<std::string> p2p_input_node_names;
-    std::vector<std::string> p2p_output_node_names;
     std::vector<std::string> status_input_queue_names;
     std::vector<std::string> status_output_queue_names;
     std::vector<std::string> sched_input_queue_names;
@@ -44,7 +42,6 @@ struct ModelRelation {
     bool IsEmpty() const {
       return input_endpoint_names.empty() && output_endpoint_names.empty() &&
              external_output_queue_names.empty() && external_input_queue_names.empty() &&
-             p2p_input_node_names.empty() && p2p_output_node_names.empty() &&
              invoke_model_keys.empty() && status_input_queue_names.empty() &&
              status_output_queue_names.empty() && sched_input_queue_names.empty() &&
              sched_output_queue_names.empty();
@@ -67,9 +64,6 @@ class ModelRelationBuilder {
  public:
   Status BuildFromRootGraph(const ComputeGraph &root_graph, std::unique_ptr<ModelRelation> &model_relation);
   Status BuildForSingleModel(const ComputeGraph &root_graph, ModelRelation &model_relation);
-  static Status SetLogicPeerRankForEndpoints(
-      const std::map<std::string, std::vector<uint32_t>> &device_id_and_engine_to_rank_ids,
-      const std::unique_ptr<ModelRelation> &model_relation);
   virtual ~ModelRelationBuilder() = default;
 
  protected:
@@ -98,17 +92,7 @@ class ModelRelationBuilder {
   Status CheckNetOutputNode(const NodePtr &node) const;
   Status CreateExternalEndpointInfo(const ComputeGraph &subgraph,
                                     ModelRelation::ModelEndpointInfo *&model_endpoint_info);
-  Status CreateP2pNode(const std::string &p2p_node_name, const Endpoint &p2p_node);
-  Status AddP2pNodeByGraphRecursively(
-      const ComputeGraphPtr &graph, const std::string &model_name,
-      const std::map<std::string, std::map<std::string, std::vector<Endpoint>>> &all_endpoints_by_graph,
-      const int32_t depth = 16);
-  Status AddP2pNodeByOneGraph(
-      const std::map<std::string, std::map<std::string, std::vector<Endpoint>>> &all_endpoints_by_graph,
-      const ComputeGraphPtr &subgraph, const std::string &model_name);
-  Status GetP2pNodeAndSetEndpoint(
-      const NodePtr &node,
-      const std::map<std::string, std::map<std::string, std::vector<Endpoint>>> &all_endpoints_by_graph);
+
   bool GetFlowAttr(const AttrHolder *obj, const std::string &queue_name, int64_t &depth, std::string &enqueue_policy);
   void GetFlowAttr(const std::string &queue_name, const GeTensorDesc &tensor_desc, const Node &node, int64_t &depth,
                    std::string &enqueue_policy);

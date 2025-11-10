@@ -160,16 +160,6 @@ class DeployPlan {
     std::string hcom_cluster_name;
   };
 
-  struct EventInfo {
-    std::string name;
-    std::string model_instance_name;
-    std::string group_name;
-    std::string event_type;
-    int32_t tag;
-    int32_t logic_peer_rank;
-    int32_t peer_rank;
-  };
-
   enum class ProcessMode {
     kProcess,
     kThread
@@ -199,8 +189,6 @@ class DeployPlan {
     std::vector<int32_t> output_queue_indices;
     std::vector<int32_t> control_output_queue_indices;
     std::map<std::string, std::string> attrs;
-    // sync event info, to be unify to input_queue_indices/output_queue_indices
-    std::vector<std::shared_ptr<EventInfo>> event_infos;
     // key:invoke key
     std::map<std::string, InvokedModelQueueInfo> invoked_model_queue_infos;
     std::vector<int32_t> status_input_queue_indices;
@@ -270,7 +258,6 @@ class DeployPlan {
   friend class DeployPlannerBase;
   std::string model_name_;
   std::vector<QueueInfo> queues_;
-  std::vector<EventInfo> events_;
   std::vector<std::pair<int32_t, int32_t>> queue_bindings_;
   std::map<int32_t, int32_t> dst_to_src_bindings_;
   std::map<int32_t, std::map<ModelQueueIndex, std::vector<int32_t>>> src_to_dst_endpoints_;
@@ -377,12 +364,9 @@ class DeployPlannerBase {
   Status BindRemoteOutputGroupToInput();
   Status BindOutputToRemoteInputs();
   void UpdateDeployPlan();
-  Status CreateEndpointInfo(std::shared_ptr<DeployPlan::EventInfo> event_info, const std::string &model_instance_name);
   Status CreateOutputQueueDefs(const std::string &model_instance_name,
                                const std::vector<std::string> &queue_names,
                                const bool is_owned = true);
-  Status CreateInputOutputEventDefs(const std::string &model_instance_name,
-                                    const std::vector<std::string> &endpoint_names);
   Status CreateFeedEndpoints(const std::string &model_instance_name,
                              const std::vector<std::string> &queue_names,
                              const std::string &invoke_key);
@@ -395,8 +379,6 @@ class DeployPlannerBase {
   std::vector<std::string> ToEndpointDescs(const std::vector<int32_t> &endpoint_indices,
                                            const bool is_group_entry = false) const;
   std::string ToEndpointDesc(const int32_t endpoint_indices, const bool is_group_entry = false) const;
-  static void BuildEventInfo(Endpoint &endpoint, const std::string &model_instance_name,
-                             std::shared_ptr<DeployPlan::EventInfo> event_info);
   DeployPlan::QueueInfo BuildQueueInfo(const Endpoint &queue_def,
                                        const std::string &model_instance_name);
   std::string GenShortName(const std::string &name);
