@@ -35,16 +35,17 @@ Status GeApiWrapper_Session_AddGraph(Session *session, uint32_t graph_id, Graph 
   return session->AddGraph(graph_id, *graph);
 }
 
-
-Status GeApiWrapper_Session_RunGraph(Session *session, uint32_t graph_id, void **inputs, int input_count) {
+Tensor** GeApiWrapper_Session_RunGraph(Session *session, uint32_t graph_id, void **inputs, int input_count, size_t *tensor_num) {
   GE_ASSERT_NOTNULL(inputs);
+  GE_ASSERT_NOTNULL(tensor_num);
   std::vector<Tensor> inputs_vector;
   for (int i = 0; i < input_count; i++) {
     auto *tn = static_cast<Tensor *>(inputs[i]);
     inputs_vector.push_back(*tn);
   }
   std::vector<Tensor> outputs_vector;
-  return session->RunGraph(graph_id, inputs_vector, outputs_vector);
+  GE_ASSERT_GRAPH_SUCCESS(session->RunGraph(graph_id, inputs_vector, outputs_vector));
+  return VecTensorToArray(outputs_vector, tensor_num);
 }
 
 void GeApiWrapper_Session_DestroySession(const Session *session) {

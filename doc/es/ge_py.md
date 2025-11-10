@@ -2,7 +2,7 @@
 
 ## 概述
 
-GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。该模块位于 `python/ge/ge/` 目录下，为用户提供了便捷的图构建和操作，编译执行等功能, TTODO:session模块等。
+GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。该模块位于 `python/ge/ge/` 目录下，为用户提供了便捷的图构建和操作，编译执行等功能。
 
 ## 目录结构
 
@@ -183,6 +183,93 @@ graph TB
 **关系**:
 - 通过 `graph_lib` 和 `esb_lib` 调用底层C API
 - 与 `Session` 对象关联
+
+### ge_global模块
+#### 目录结构
+```
+python/ge/ge/ge_global/
+├── __init__.py           # 模块初始化文件
+└── geapi                 # GeApi接口文件
+```
+#### 类详细说明
+##### 1. Geapi 类
+**文件位置**: `geapi.py`
+
+**功能**: 提供GE初始化和析构
+
+**主要方法**:
+- `ge_initialize()` - GE初始化
+- `ge_finalize(config)` - GE析构
+
+  **关系**:
+- 通过 `geapi_lib` 调用底层C API
+
+**使用示例**:
+```python
+from ge.ge_global import GeApi
+
+ge_api = GeApi()
+# 调用GE初始化函数
+config = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
+ge_api.ge_initialize(config)
+# 调用GE资源释放函数
+ge_api.ge_finalize()
+```
+
+### Session模块
+
+#### 目录结构
+```
+python/ge/ge/session/
+├── __init__.py           # 模块初始化文件
+└── session.py            # session接口文件
+```
+#### 类详细说明
+##### 1. Session 类
+
+**文件位置**: `session.py`
+
+**功能**: 张量数据类
+
+**主要方法**:
+- `__init__()` - 初始化session
+- `add_graph(graph, graph_id)` - 添加图
+- `run_graph(graph_id, inputs_tensor)` - 运行图
+
+**属性**：
+- `_handle` - 底层C节点对象的句柄
+- `_owns_handle` - 是否拥有句柄的所有权
+
+  **关系**:
+- 通过 `session_lib` 调用底层C API
+  **使用示例**:
+```python
+from ge.session import Session
+from ge.ge_global import GeApi
+from ge.graph import Graph
+from ge.graph import Tensor
+from ge.graph.types import DataType, Format
+
+# 调用GE初始化函数
+config = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
+GeApi.ge_initialize(config)
+# 创建session
+session = Session();
+# 创建Graph
+graph = Graph("test_graph")
+# 设置Graph_id
+graph_id = 0;
+# 添加Graph
+session.add_graph(graph_id,graph)
+# 创建input_tensor_list
+tensor = Tensor([1, 2, 3, 4, 5], None, [1,2,3], DataType.DT_INT8, Format.FORMAT_ND)
+input_tensor_list = []
+input_tensor_list.append(tensor)
+# 运行graph
+output_tensor_list = session.run_graph(graph_id,input_tensor_list)
+# 调用GE资源释放函数
+GeApi.ge_finalize()
+```
 
 ### es模块
 

@@ -10,7 +10,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-"""Graph module for GraphEngine graph operations."""
+"""Initialize GE for GraphEngine graph operations."""
 
 import ctypes
 
