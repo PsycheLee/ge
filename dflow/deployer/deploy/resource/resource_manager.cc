@@ -130,10 +130,8 @@ std::vector<const DeviceInfo *> ResourceManager::GetAvailableDevices() const {
 
 Status ResourceManager::AllocateResources(const FlowModelPtr &flow_model, DeployPlan &deploy_plan) const {
   auto available_devices = GetAvailableDevices();
-  std::vector<const DeviceInfo *> available_ps_infos;
   ResourceAllocator allocator;
-  GE_CHK_STATUS_RET(allocator.AllocateResources(flow_model, compile_resource_, available_devices,
-                                                available_ps_infos, deploy_plan),
+  GE_CHK_STATUS_RET(allocator.AllocateResources(flow_model, compile_resource_, available_devices, deploy_plan),
                     "[FlowModel: %s] Failed to allocate resources", flow_model->GetModelName().c_str());
   GELOGI("[FlowModel: %s] allocate resources successfully", flow_model->GetModelName().c_str());
   return SUCCESS;

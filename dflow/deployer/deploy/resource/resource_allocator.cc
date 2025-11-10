@@ -14,7 +14,6 @@ namespace ge {
 Status ResourceAllocator::AllocateResources(const FlowModelPtr &flow_model,
                                             const ModelCompileResource &compile_resource,
                                             const std::vector<const DeviceInfo *> &device_list,
-                                            const std::vector<const DeviceInfo *> &ps_list,
                                             DeployPlan &deploy_plan) {
   SetCheckCompileResource(flow_model);
   // cpu and npu resource info
@@ -32,16 +31,8 @@ Status ResourceAllocator::AllocateResources(const FlowModelPtr &flow_model,
   }
   GE_CHK_STATUS_RET_NOLOG(CheckAfterFilterDevice(device_index_set));
 
-  // ps resource info
-  std::vector<DeployPlan::DeviceInfo> ps_info_list;
-  for (const auto device_info : ps_list) {
-    ps_info_list.emplace_back(DeployPlan::DeviceInfo(device_info->GetDeviceType(),
-                                                     device_info->GetNodeId(),
-                                                     device_info->GetDeviceId()));
-  }
   GE_CHK_STATUS_RET(UpdateDeviceInfo(device_info_list), "Failed to update device info list.");
-  GE_CHK_STATUS_RET(UpdateDeviceInfo(ps_info_list), "Failed to update ps device info list.");
-  GE_CHK_STATUS_RET(HeterogeneousDeployPlanner(flow_model, device_info_list, ps_info_list).BuildPlan(deploy_plan),
+  GE_CHK_STATUS_RET(HeterogeneousDeployPlanner(flow_model, device_info_list).BuildPlan(deploy_plan),
                     "[FlowModel: %s] Failed to build DeployPlan.", flow_model->GetModelName().c_str());
   GELOGD("[FlowModel: %s] deploy plan built successfully", flow_model->GetModelName().c_str());
   return SUCCESS;
