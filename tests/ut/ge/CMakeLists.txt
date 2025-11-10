@@ -1473,7 +1473,6 @@ list(APPEND COMMON_SHARED_LIBRARIES
     platform
     hccl_stub
     qos_manager_stub
-    amct_stub
     error_manager
     ascend_protobuf
     json
@@ -1538,7 +1537,6 @@ target_link_libraries(ge_ut_common PRIVATE
     ge_ut_parser
     json
     runtime_stub
-    amct_stub
     profiler_stub
     crypto_static
     ascendcl_stub

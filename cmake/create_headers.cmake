@@ -50,12 +50,6 @@ target_include_directories(runtime_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external/runtime
 )
 
-add_library(amct_headers INTERFACE)
-target_include_directories(amct_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/amct
-)
-
 add_library(datagw_headers INTERFACE)
 target_include_directories(datagw_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment

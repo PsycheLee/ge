@@ -31,6 +31,6 @@ target_compile_options(st_stubs PRIVATE
     -Wall -Wfloat-equal -Werror
 )
 
-target_link_libraries(st_stubs PUBLIC intf_pub ge_graph_dsl ge_running_env GTest::gtest GTest::gmock GTest::gmock_main amct_stub datagw_headers)
+target_link_libraries(st_stubs PUBLIC intf_pub ge_graph_dsl ge_running_env GTest::gtest GTest::gmock GTest::gmock_main datagw_headers)
 
 add_library(memset_stubs STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/memset.c)

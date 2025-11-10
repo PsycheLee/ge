@@ -119,7 +119,7 @@ target_link_libraries(atc_static PRIVATE
         metadef
         error_manager
         ge_compiler
-        amctacl
+        ascend_hal_stub
         parser_common
         json
         runtime
