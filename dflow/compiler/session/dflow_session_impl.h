@@ -22,6 +22,9 @@
 #include "flow_graph/flow_graph.h"
 
 namespace ge {
+GE_FUNC_VISIBILITY Status DFlowInitializeInner(const std::map<AscendString, AscendString> &options);
+GE_FUNC_VISIBILITY void DFlowFinalizeInner();
+
 class DFlowSessionImpl {
  public:
   /**

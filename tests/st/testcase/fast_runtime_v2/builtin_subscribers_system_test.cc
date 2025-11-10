@@ -561,7 +561,9 @@ class BuiltinSubscribersST : public bg::BgTest {
     ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId); // need clear otherwise can not emplace
   }
 };
+
 TEST_F(BuiltinSubscribersST, ProfilingOk) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   auto model_executor = BuildExecutor();
   RtSession session{ge::kInferSessionId};
   ModelLoadArg load_arg(&session, {nullptr, 0});

@@ -448,7 +448,7 @@ TEST_F(GraphConverterUT, LoweringClearStepContainerGraph) {
   auto graph = ShareGraph::BuildHostCpuDataFlowGraph();
   graph->FindNode("add1")->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   graph->TopologicalSorting();
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   ASSERT_NE(graph, nullptr);
 

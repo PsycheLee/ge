@@ -23,6 +23,7 @@ std::vector<std::string> CreateSceneInfo();
 void CreateVersionInfo();
 void DestroyVersionInfo();
 void LoadDefaultSpaceRegistry();
+void LoadMainSpaceRegistry();
 void UnLoadDefaultSpaceRegistry();
 void CreateOpmasterSoEnvInfoFunc(std::string opp_path);
 void CreateVendorsOppSo(const std::string &opp_path, const std::string &customize_1 = "",
@@ -34,11 +35,15 @@ class SpaceRegistryFaker {
  public:
   ~SpaceRegistryFaker();
   OpImplSpaceRegistryV2Ptr Build();
+  OpImplSpaceRegistryV2Ptr BuildMainSpace();
 
   std::shared_ptr<OpImplSpaceRegistryV2Array> BuildRegistryArray();
+  std::shared_ptr<OpImplSpaceRegistryV2Array> BuildMainSpaceRegistryArray();
   static OpTypesToImplMap *SavePreRegisteredSpaceRegistry();
   static void RestorePreRegisteredSpaceRegistry();
   static void UpdateOpImplToDefaultSpaceRegistry();
+  static void CreateDefaultSpaceRegistry(bool only_main_space = false);
+  static void CreateDefaultSpaceRegistryImpl2(bool only_main_space = false);
 
   static void SetefaultSpaceRegistryNull() {
     gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);

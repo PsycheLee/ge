@@ -46,7 +46,8 @@ bool IsAxisEqual(const ge::AxisPtr &axis1, const ge::AxisPtr &axis2) {
 }
 
 bool IsMemAttrEqual(const ge::MemAttr &mem1, const ge::MemAttr &mem2) {
-  return (mem1.alloc_type == mem2.alloc_type) && (mem1.position == mem2.position);
+  return (mem1.alloc_type == mem2.alloc_type) && (mem1.position == mem2.position) &&
+         (mem1.hardware == mem2.hardware) && (mem1.reuse_id == mem2.reuse_id);
 }
 
 bool IsCompareAxis(const ge::AxisPtr &axis) {
@@ -288,7 +289,8 @@ bool EquivalentGraphRecognizer::IsAscTensorEquivalent(const ge::AscTensorAttr &t
     GELOGD("Tensor is not equivalent");
     return false;
   }
-  GELOGD("Tensors [%ld,%ld] views are same", tensor1.mem.tensor_id, tensor2.mem.tensor_id);
+  GELOGD("Tensors [%ld,%ld] views are same, reuse_id [%ld,%ld]", tensor1.mem.tensor_id, tensor2.mem.tensor_id,
+         tensor1.mem.reuse_id, tensor2.mem.reuse_id);
   return IsMemEquivalent(tensor1, tensor2);
 }
 

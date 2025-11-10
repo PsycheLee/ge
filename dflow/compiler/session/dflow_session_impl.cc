@@ -20,6 +20,8 @@
 #include "graph/ge_context.h"
 #include "graph/utils/tensor_adapter.h"
 #include "exec_runtime/execution_runtime.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {
@@ -72,6 +74,33 @@ class DefaultNpuProcessNodeEngineImpl : public ProcessNodeEngineImpl {
   GraphManager *graph_manager_;
 };
 }
+
+Status DFlowInitializeInner(const std::map<AscendString, AscendString> &options) {
+  std::map<std::string, std::string> str_options;
+  for (const auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
+      GELOGE(FAILED, "[Check][Param] DFlowInitializeInner failed, option key is empty.");
+      REPORT_INNER_ERR_MSG("E19999", "Check parameter's options invalid, option key is empty.");
+      return FAILED;
+    }
+    std::string key = option_item.first.GetString();
+    std::string val = option_item.second.GetString();
+    str_options[key] = val;
+  }
+  GE_TRACE_START(ProcessNodeEngine);
+  Status init_pne_status = ProcessNodeEngineManager::GetInstance().Initialize(str_options);
+  GE_INIT_TRACE_TIMESTAMP_END(ProcessNodeEngine, "InnerInitialize::ProcessNodeEngine");
+  if (init_pne_status != SUCCESS) {
+    GELOGE(init_pne_status, "[Init][EngineManager]GE process node engine manager initial failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Process node engine manager initial failed.");
+    return init_pne_status;
+  }
+  return SUCCESS;
+}
+void DFlowFinalizeInner() {
+  (void)ProcessNodeEngineManager::GetInstance().Finalize();
+}
+
 DFlowSessionImpl::DFlowSessionImpl(uint64_t session_id, const std::map<std::string, std::string> &options)
     : is_initialized_(false), session_id_(session_id), options_(options) {}
 

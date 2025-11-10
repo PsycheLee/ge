@@ -860,6 +860,7 @@ message(STATUS \"Created setup.py for package '${ARG_ES_LINKABLE_AND_ALL_TARGET}
     set(CREATE_INIT_SCRIPT "${BUILD_DIR}/create_init.cmake")
     file(WRITE ${CREATE_INIT_SCRIPT} "# Auto-generated script for creating __init__.py
 file(WRITE \"${PYTHON_PKG_DIR}/__init__.py\" \"# Auto-generated ES API for ${ARG_ES_LINKABLE_AND_ALL_TARGET}
+from .es_${MODULE_NAME}_ops import *
 \")
 ")
 

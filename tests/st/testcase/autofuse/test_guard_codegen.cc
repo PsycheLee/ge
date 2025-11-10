@@ -68,7 +68,7 @@ IMPL_OP_INFER_SYMBOL_SHAPE(FooTestGuard).InferSymbolShape(InferShape4FooTestGuar
 class GuardCodeGenST : public testing::Test {
  public:
   void SetUp() override {
-    gert::LoadDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env_, MMPA_MAX_PATH);
     (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env_, MMPA_MAX_PATH);
@@ -78,7 +78,6 @@ class GuardCodeGenST : public testing::Test {
   }
 
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
     EsDestroyGraph(graph_);
     graph_ = nullptr;
     unsetenv("LD_LIBRARY_PATH");

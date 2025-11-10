@@ -966,8 +966,7 @@ TEST_F(UtestGeHybrid, TestParseDependenciesSuccessRT2) {
   AttrUtils::SetInt(tensor_desc, "_mem_type", 0); // need d2h
   data_desc->AddInputDesc(tensor_desc);
   std::set<NodePtr> dependent_for_shape_inference;
-  auto space_registry = gert::SpaceRegistryFaker().Build();
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
 
   ASSERT_EQ(builder.ParseDependencies(*node_item, dependent_for_shape_inference), SUCCESS);
   EXPECT_EQ(dependent_for_shape_inference.empty(), false);

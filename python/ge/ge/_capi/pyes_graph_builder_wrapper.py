@@ -274,8 +274,8 @@ esb_lib.EsAddControlEdge.restype = c_uint32
 esb_lib.EsAddControlEdge.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), c_int64]
 
 # ============ Tensor C API ============
-esb_lib.EsCreateEsCTensor.restype = c_void_p
+esb_lib.EsCreateEsCTensor.restype = EsCTensorPtr
 esb_lib.EsCreateEsCTensor.argtypes = [c_void_p, ctypes.POINTER(c_int64), c_int64, c_int, c_int]
 
-esb_lib.EsCreateEsCTensorFromFile.restype = c_void_p
+esb_lib.EsCreateEsCTensorFromFile.restype = EsCTensorPtr
 esb_lib.EsCreateEsCTensorFromFile.argtypes = [c_char_p, ctypes.POINTER(c_int64), c_int64, c_int, c_int]

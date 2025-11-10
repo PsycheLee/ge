@@ -15,7 +15,6 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/node.h"
 #include "graph/operator_reg.h"
-#include "graph/debug/ge_op_types.h"
 #include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
@@ -26,11 +25,11 @@ const std::string kCanFuseOrigin = "CanFuseOrigin";
 const std::string kGeFallBack = "ge_fallback";
 const std::string kCompleteAscIoIndex = "complete_asc_io_index";
 
-const std::string SPLIT = "Split";
-const std::string SPLITD = "SplitD";
-const std::string SPLITV = "SplitV";
-const std::string SPLITVD = "SplitVD";
-const std::set<string> SPLIT_TYPES{SPLIT,SPLITD,SPLITVD,SPLITV};
+const std::string AF_SPLIT = "Split";
+const std::string AF_SPLITD = "SplitD";
+const std::string AF_SPLITV = "SplitV";
+const std::string AF_SPLITVD = "SplitVD";
+const std::set<string> SPLIT_TYPES{AF_SPLIT, AF_SPLITD, AF_SPLITVD, AF_SPLITV};
 
 class AutofuseUtils {
  public:

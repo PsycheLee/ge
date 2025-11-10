@@ -71,7 +71,6 @@ TEST_F(UtestEngineManager, process_node_engine_init_fail) {
   ProcessNodeEngineManager::GetInstance().init_flag_ = false;
   EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("TEST", engine, nullptr), SUCCESS);
   std::map<std::string, std::string> options;
-  auto gelib = std::make_shared<GELib>();
-  EXPECT_EQ(gelib->Initialize(options), FAILED);
+  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().Initialize(options), FAILED);
 }
 }  // namespace ge

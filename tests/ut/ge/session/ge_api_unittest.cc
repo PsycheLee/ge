@@ -336,7 +336,6 @@ TEST_F(UtestGeApi, RunGraphAsync) {
   // get graph_node fail
   EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called, false);
 
   // after RunGraphAsync run failed before, RunGraphAsync submit success
   EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);

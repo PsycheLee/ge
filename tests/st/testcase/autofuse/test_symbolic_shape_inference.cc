@@ -25,16 +25,16 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "ge_running_env/op_reg.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "faker/space_registry_faker.h"
 
 namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
  public:
  protected:
   static void SetUpTestSuite() {
-    gert::LoadDefaultSpaceRegistry();
+     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   }
   static void TearDownTestSuite() {
-    gert::UnLoadDefaultSpaceRegistry();
   }
   void SetUp() override {
     graph_ = EsCreateGraph("Hello");

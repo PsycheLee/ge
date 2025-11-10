@@ -776,7 +776,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     if (ScheduleUtils::HasComputeType(grouped_graph, ge::ComputeType::kComputeCube)) {
       ascir::Graph optimize_graph(ascgen_utils::GenValidName(grouped_graph.GetName()).c_str());
       GE_ASSERT_TRUE(optimize_graph.CopyFrom(grouped_graph));
-      ScheduleGroup schedule_group{{optimize_graph}};
+      ScheduleGroup schedule_group{{optimize_graph}, {}};
       std::for_each(scheduled_results_cur.begin(), scheduled_results_cur.end(),
           [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
       continue;
@@ -792,7 +792,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     if (is_reduce_first_stage) {
       std::vector<ascir::ScheduledResult> scheduled_results_tmp;
       for (auto &schedule_output : schedule_outputs) {
-        ScheduleGroup schedule_group{{schedule_output.scheduled_graph}};
+        ScheduleGroup schedule_group = {{schedule_output.scheduled_graph}, {}};
         for (auto &d : scheduled_results_cur) {
           d.schedule_groups.emplace_back(schedule_group);
           RefreshGroupRelation(index, schedule_output.var_relations_, schedule_task, d);

@@ -31,6 +31,7 @@ target_link_libraries(hybrid_model_async_exec_test PUBLIC
         -Wl,--whole-archive
         graphengine
         gert
+        gert_op_impl_static
         -Wl,--no-whole-archive
         GTest::gtest GTest::gtest_main st_stubs ge_graph_dsl ge_running_env eager_graph_builder_lib ge_runtime_stub gert_op_impl)
 

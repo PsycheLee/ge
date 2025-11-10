@@ -85,7 +85,6 @@ class GraphPrepare {
   Status FormatAndShapeProcess();
   Status SaveOriginalGraphToOmModel() const;
   Status ProcessNetOutput() const;
-  Status ProcessBeforeInfershape();
   Status UpdateInputOutputByOptions();
   Status CtrlFlowPreProcess() const;
   Status ProcessAippNodesDataFormat();

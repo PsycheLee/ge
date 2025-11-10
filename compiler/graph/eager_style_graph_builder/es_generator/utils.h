@@ -144,11 +144,12 @@ inline bool IsDupNameInInputs(const std::string &name, const OpDescPtr &op_desc)
 }
 
 enum class OutputType { kNoOutput, kOneOutput, kMultiOutput, kDynamicOutput };
+enum class GenLanType { GenPy, GenCpp };
 inline OutputType GetOutputType(const OpDescPtr &op) {
   for (const auto &ir_output : op->GetIrOutputs()) {
-      if (ir_output.second == kIrOutputDynamic) {
-        return OutputType::kDynamicOutput;
-      }
+    if (ir_output.second == kIrOutputDynamic) {
+      return OutputType::kDynamicOutput;
+    }
   }
   const auto ir_output_num = op->GetIrOutputs().size();
   if (ir_output_num == 0) {
@@ -259,24 +260,34 @@ inline bool IsKeyword(const std::string &word) {
 
   return keywords.find(word) != keywords.end();
 }
-// 为输入名字添加前缀，避免IR定义中使用了关键字
-inline std::string InName(const std::string &name) {
-  if (IsKeyword(name)) {
-    return "in_" + name;
-  } else {
-    return name;
-  }
-}
-inline std::string OutName(const std::string &name, const OpDescPtr &op_desc) {
-  if (IsDupNameInInputs(name, op_desc)) { // 若输出与输入名称相同，则参照输入名规则并添加前缀"ref_"
-    return "ref_" + InName(name);
-  }
 
-  if (IsKeyword(name)) {
-    return "out_" + name;
-  } else {
-    return name;
+inline bool IsPyKeyword(const std::string &word) {
+  // Python 关键字集合
+  static const std::unordered_set<std::string> keywords = {
+      "False", "None",     "True",  "and",    "as",   "assert", "async",  "await",    "break",
+      "class", "continue", "def",   "del",    "elif", "else",   "except", "finally",  "for",
+      "from",  "global",   "if",    "import", "in",   "is",     "lambda", "nonlocal", "not",
+      "or",    "pass",     "raise", "return", "try",  "while",  "with",   "yield"};
+
+  return keywords.find(word) != keywords.end();
+}
+
+// 为输入名字添加前缀，避免IR定义中使用了关键字
+inline std::string InName(const std::string &name, GenLanType type = GenLanType::GenCpp) {
+  if (type == GenLanType::GenPy) {
+    return IsPyKeyword(name) ? "in_" + name : name;
   }
+  return IsKeyword(name) ? "in_" + name : name;
+}
+
+inline std::string OutName(const std::string &name, const OpDescPtr &op_desc, GenLanType type = GenLanType::GenCpp) {
+  if (IsDupNameInInputs(name, op_desc)) {  // 若输出与输入名称相同，则参照输入名规则并添加前缀"ref_"
+    return "ref_" + InName(name, type);
+  }
+  if (type == GenLanType::GenPy) {
+    return IsPyKeyword(name) ? "out_" + name : name;
+  }
+  return IsKeyword(name) ? "out_" + name : name;
 }
 inline std::string SubgraphName(const std::string &name) {
   if (IsKeyword(name)) {
@@ -288,15 +299,14 @@ inline std::string SubgraphName(const std::string &name) {
 inline std::string DynamicSubgraphVectorName(const std::string &name) {
   return "dynamic_" + SubgraphName(name);
 }
-inline std::string AttrName(const std::string &name, const OpDescPtr &op_desc) {
-  if (IsDupNameInInputs(name, op_desc)) { // 若属性与输入名称相同，则参照输入名规则并添加前缀"attr_"
-    return "attr_" + InName(name);
+inline std::string AttrName(const std::string &name, const OpDescPtr &op_desc, GenLanType type = GenLanType::GenCpp) {
+  if (IsDupNameInInputs(name, op_desc)) {  // 若属性与输入名称相同，则参照输入名规则并添加前缀"attr_"
+    return "attr_" + InName(name, type);
   }
-  if (IsKeyword(name)) {
-    return "attr_" + name;
-  } else {
-    return name;
-  }
+  if (type == GenLanType::GenPy) {
+    return IsPyKeyword(name) ? "attr_" + name : name;
+  } 
+  return IsKeyword(name) ? "attr_" + name : name;
 }
 
 // 依照情况生成comments

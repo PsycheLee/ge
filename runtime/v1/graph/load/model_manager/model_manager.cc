@@ -41,6 +41,10 @@ constexpr size_t kDumpCmdPairSize = 2U;
 constexpr size_t kProfCmdParaMaxSize = 1000U;
 constexpr size_t kProfStartCmdParaSize = 2U;
 constexpr size_t kOpNameMaxSize = 100U;
+constexpr size_t kKernelNameMaxSize = 100U;
+constexpr size_t kSoNameMaxSize = 100U;
+constexpr uint32_t kNullSoNameOffset = 0xFFFFFFFF;
+constexpr uint16_t kNeverTimeout = 0xFFFF;
 constexpr uint64_t kOfflineSessionId = 0U;
 constexpr uint32_t kTriggerScanIntervalMs = 5U; // millisconds
 constexpr uint32_t kRecordIntervalMs = 60000U; // millisconds
@@ -80,6 +84,7 @@ struct CustAicpuSoBuf {
 struct BatchLoadOpFromBufArgs {
   uint32_t soNum;
   uint64_t args;
+  char_t kernel_name[kKernelNameMaxSize];
 };
 
 struct LoadSoFromBufArgs {
@@ -87,6 +92,8 @@ struct LoadSoFromBufArgs {
   uint32_t kernelSoBufLen;
   uint64_t kernelSoName;
   uint32_t kernelSoNameLen;
+  char_t so_name[kSoNameMaxSize];
+  char_t kernel_name[kKernelNameMaxSize];
 };
 #pragma pack(pop)
 
@@ -2103,15 +2110,23 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   BatchLoadOpFromBufArgs batch_cust_so;
   batch_cust_so.soNum = static_cast<uint32_t>(v_cust_so.size());
   batch_cust_so.args = PtrToValue(args);
+  GE_ASSERT_EOK(strcpy_s(batch_cust_so.kernel_name, sizeof(batch_cust_so.kernel_name), kernel_name.c_str()));
 
   constexpr uint32_t batch_args_size = static_cast<uint32_t>(sizeof(BatchLoadOpFromBufArgs));
   GE_CHK_RT(rtStreamCreate(&stream, 0));
-  rtArgsEx_t args_info = {};
+  rtAicpuArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<void *>(&batch_cust_so));
   args_info.argsSize = batch_args_size;
   args_info.isNoNeedH2DCopy = 0U;
-  GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
-      kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
+  // 临时方案，offset设置为最大值表示为空
+  args_info.soNameAddrOffset = kNullSoNameOffset;
+  args_info.kernelNameAddrOffset = batch_args_size - static_cast<uint32_t>(sizeof(batch_cust_so.kernel_name));
+  // 临时方案，超时时间设置为最大值表示永不超时
+  args_info.timeout = kNeverTimeout;
+  GE_CHK_RT(rtAicpuKernelLaunchExWithArgs(rtKernelType_t::KERNEL_TYPE_AICPU, kernel_name.c_str(), 1U, &args_info,
+                                          nullptr, stream, RT_KERNEL_USE_SPECIAL_TIMEOUT));
+  GELOGI("Load cust so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
+         args_info.kernelNameAddrOffset, args_info.timeout);
 
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGI("Cpu kernel launch task success.");
@@ -2270,21 +2285,27 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
 
     LoadSoFromBufArgs aicpu_so_buf;
     ConstructLoadSoFromBufArgs(d_aicpu_data, aicpu_data_len, d_so_name, so_name.length(), aicpu_so_buf);
-
-    rtKernelLaunchNames_t launch_name{};
-    launch_name.soName = kLibAicpuExtendKernelsSo.c_str();
-    launch_name.kernelName = kernel_name.c_str();
-    launch_name.opName = "";
+    GE_ASSERT_EOK(strcpy_s(aicpu_so_buf.so_name, sizeof(aicpu_so_buf.so_name), kLibAicpuExtendKernelsSo.c_str()));
+    GE_ASSERT_EOK(strcpy_s(aicpu_so_buf.kernel_name, sizeof(aicpu_so_buf.kernel_name), kernel_name.c_str()));
 
     GE_CHK_RT(rtStreamCreate(&stream, 0));
-    rtArgsEx_t args_info = {};
+    rtAicpuArgsEx_t args_info = {};
     args_info.args = static_cast<void *>(&aicpu_so_buf);
     args_info.argsSize = static_cast<uint32_t>(sizeof(LoadSoFromBufArgs));
     args_info.isNoNeedH2DCopy = 0U;
-    GE_CHK_RT_RET(
-        rtAicpuKernelLaunchWithFlag(&launch_name, 1U, &args_info, nullptr, stream, rtKernelType_t::KERNEL_TYPE_AICPU));
+    auto aicpu_so_buf_args_size = static_cast<uint32_t>(sizeof(LoadSoFromBufArgs));
+    auto so_name_size = static_cast<uint32_t>(sizeof(aicpu_so_buf.so_name));
+    auto kernel_name_size = static_cast<uint32_t>(sizeof(aicpu_so_buf.kernel_name));
+    args_info.soNameAddrOffset = aicpu_so_buf_args_size - so_name_size - kernel_name_size;
+    args_info.kernelNameAddrOffset = aicpu_so_buf_args_size - so_name_size;
+    // 临时方案，超时时间设置为最大值表示永不超时
+    args_info.timeout = kNeverTimeout;
+    GE_CHK_RT_RET(rtAicpuKernelLaunchExWithArgs(rtKernelType_t::KERNEL_TYPE_AICPU, kernel_name.c_str(), 1U, &args_info,
+                                                nullptr, stream, RT_KERNEL_USE_SPECIAL_TIMEOUT));
     GELOGI("[OpMasterDevice][BuiltIn]Launch so[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
            kernel_name.c_str(), PtrToValue(stream));
+    GELOGI("Load build in so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
+           args_info.kernelNameAddrOffset, args_info.timeout);
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
   }
   return SUCCESS;

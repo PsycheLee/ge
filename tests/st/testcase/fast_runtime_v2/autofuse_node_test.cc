@@ -169,6 +169,7 @@ TEST_F(AutofuseNodeST, CheckAutofuseSoNoBinFilePath) {
 }
 
 TEST_F(AutofuseNodeST, CheckAutofuseSoNoBinFileBuffer) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   setenv("ENABLE_TILING_CACHE", "0", 1);
   auto graph = BuildAutofuseGraph();
   auto fused_graph_node = graph->FindNode("fused_graph");

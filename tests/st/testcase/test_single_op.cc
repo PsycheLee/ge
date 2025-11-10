@@ -60,7 +60,6 @@
 #include "session/inner_session.h"
 #include "common/dump/dump_manager.h"
 
-
 USING_FAKE_NS
 extern std::string g_qos_manager_stub_mock;
 extern std::string g_qos_manager_ret;
@@ -1743,10 +1742,9 @@ TEST_F(SingleOpTest, TestStaticAiCore_L0Exception_Ok) {
   DumpStub::GetInstance().Clear();
   gert::GertRuntimeStub runtime_stub;
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
-  // 1 2 64 64
-  EXPECT_EQ(DumpStub::GetInstance().GetStaticUnits().size(), 1);
+  EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 4);
   EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0],
-            reinterpret_cast<uintptr_t>(DumpStub::GetInstance().GetStaicByIndex(0)));
+            reinterpret_cast<uintptr_t>(DumpStub::GetInstance().GetByIndex(3)));
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
 
@@ -1773,10 +1771,9 @@ TEST_F(SingleOpTest, TestStaticMixAiCore_L0Exception_Ok) {
   DumpStub::GetInstance().Clear();
   gert::GertRuntimeStub runtime_stub;
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
-  // 1 3 64 64 64
-  EXPECT_EQ(DumpStub::GetInstance().GetStaticUnits().size(), 1);
+  EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 5);
   EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0],
-             reinterpret_cast<uintptr_t>(DumpStub::GetInstance().GetStaicByIndex(0)));
+            reinterpret_cast<uintptr_t>(DumpStub::GetInstance().GetByIndex(4)));
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
 

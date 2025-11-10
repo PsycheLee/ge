@@ -195,7 +195,8 @@ bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &mu
 graphStatus LowerTile(const NodePtr &node) {
   // 1. 获取 multiples
   std::vector<int64_t> multiples;
-  GE_ASSERT(GetMultiples(node, multiples) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(GetMultiples(node, multiples) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Get multiples param failed.", node->GetNamePtr());
 
   // 2. 获取输入Shape
   loop::Index in_dims;
@@ -622,7 +623,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
-  if (node->GetType() == SPLITVD || node->GetType() == SPLITV) {
+  if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
     GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
                    "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
     GE_ASSERT(!size_splits_list.empty());
@@ -715,8 +716,6 @@ graphStatus LowerGather(const NodePtr &node) {
   GE_WARN_ASSERT(batch_dims == 0, "Skip lowering node %s, as: Batch dims is not 0", node->GetNamePtr());
   std::vector<Expression> dims;
   auto indices = node->GetInDataAnchor(1)->GetPeerOutAnchor().get();
-  GE_WARN_ASSERT((loop::GetBufferShape(indices, dims) == GRAPH_SUCCESS && !dims.empty()),
-                 "Skip lowering node %s %s, as: Indices is scalar", node->GetNamePtr(), node->GetTypePtr());
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
       continue;
@@ -731,7 +730,7 @@ graphStatus LowerGather(const NodePtr &node) {
   } else if (input_nums == gather_data_num_three) {  // lowering for GatherV2
     auto node_axis = node->GetInDataAnchor(2)->GetPeerOutAnchor();
     auto node_type = node_axis->GetOwnerNode()->GetOpDesc()->GetType();
-    GE_WARN_ASSERT(((node_axis != nullptr) && ((node_type == CONSTANT))),
+    GE_WARN_ASSERT(((node_axis != nullptr) && ((node_type == CONSTANT || node_type == CONSTANTOP))),
                    "Skip lowering node %s, as: Axis is not a CONSTANT input", node->GetNamePtr());
 
     vector<int64_t> axis = {};

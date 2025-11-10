@@ -140,6 +140,7 @@ TEST_F(AclnnNodeConverterUT, TestHgl_Twostages) {
   op_impl_func.op_execute_func = nullptr;
   op_impl_func.op_execute_prepare_func = OpExecutePrepareStub;
   op_impl_func.op_execute_launch_func = OpExecuteLaunchStub;
+  op_impl_func.infer_shape = InferShapeStub;
   registry_holder->AddTypesToImpl("Add", op_impl_func);
   space_registry_stub->AddRegistry(registry_holder);
   auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();

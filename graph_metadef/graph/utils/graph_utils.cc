@@ -44,6 +44,7 @@
 #include "graph/utils/constant_utils.h"
 #include "external/utils/extern_math_util.h"
 #include "ge_dump_graph_whitelist.h"
+#include "graph/utils/readable_dump.h"
 
 namespace ge {
 enum class DumpGraphLevel {
@@ -838,7 +839,7 @@ bool SetOptions2Graph(const int64_t dump_level, const ge::ComputeGraphPtr &graph
   return true;
 }
 graphStatus GetDumpRealPath(const int64_t file_index, const std::string &suffix,
-                            const std::string &user_graph_name, std::string &real_path_name) {
+                            const std::string &user_graph_name, std::string &real_path_name, const std::string &prefix = "ge_proto_") {
   std::string relative_path;
   if (user_graph_name.empty()) {
     std::stringstream stream_file_name;
@@ -855,7 +856,7 @@ graphStatus GetDumpRealPath(const int64_t file_index, const std::string &suffix,
       }
     }
 
-    stream_file_name << "ge_proto_" << std::setw(kDumpGraphIndexWidth) << std::setfill('0') << file_index;
+    stream_file_name << prefix << std::setw(kDumpGraphIndexWidth) << std::setfill('0') << file_index;
     stream_file_name << "_" << GetSanitizedName(suffix) << ".txt";
     relative_path = stream_file_name.str();
   } else {
@@ -1267,6 +1268,14 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::WriteProt
   return SUCCESS;
 }
 
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus
+GraphUtils::WriteReadableDumpToOStream(const std::stringstream &readable_ss, std::ostream &o_stream) {
+  (void) readable_ss;
+  GE_ASSERT_TRUE(o_stream);
+
+  return SUCCESS;
+}
+
 // Printing protocol messages in text format is useful for debugging and human editing of messages.
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::WriteProtoToTextFile(
     const google::protobuf::Message &proto, const char_t *const real_path) {
@@ -1339,6 +1348,13 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::WriteProtoToText
   (void)real_path;
   GELOGW("[Write][Proto] Need to define FMK_SUPPORT_DUMP for dump graph.");
 #endif
+}
+
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::WriteReadableDumpToTextFile(
+    const std::stringstream &readable_ss, const char_t *const real_path) {
+  // 等待环变量合入
+  (void)readable_ss;
+  (void)real_path;
 }
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY bool GraphUtils::ReadProtoFromTextFile(
@@ -1461,6 +1477,16 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::DumpGrphToOnnx(c
 
   // 3. Serialize to file in current path
   GraphUtils::WriteProtoToTextFile(model_proto, real_path.get());
+}
+
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::DumpGEGraphToReadable(
+    const ge::ComputeGraphPtr &graph, const std::string &suffix, const bool is_always_dump,
+    const std::string &user_graph_name) {
+  // 等待环变量合入
+  (void)graph;
+  (void)suffix;
+  (void)is_always_dump;
+  (void)user_graph_name;
 }
 
 namespace {
@@ -5107,6 +5133,33 @@ GraphUtils::GenDumpTxtFileName(const ComputeGraphPtr &compute_graph, const std::
     GELOGW("[Get][RealPath]realpath invalid.");
     return FAILED;
   }
+  return GRAPH_SUCCESS;
+#else
+  (void)compute_graph;
+  (void)suffix;
+  (void)user_graph_name;
+  (void)real_path_name;
+  GELOGW("[Gen][TxtFileName] Need to define FMK_SUPPORT_DUMP for dump graph.");
+  return FAILED;
+#endif
+}
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus
+GraphUtils::GenDumpReadableTxtFileName(const ComputeGraphPtr &compute_graph, const std::string &suffix,
+                                        const std::string &user_graph_name, std::string &real_path_name) {
+#ifdef FMK_SUPPORT_DUMP
+  // file name
+  static std::atomic<int64_t> atomic_file_index(0);
+  const auto file_index = atomic_file_index.fetch_add(1);
+  GELOGD("Start to dump readable graph txt: %" PRId64, file_index);
+
+  std::stringstream stream_file_name;
+  stream_file_name << "graph_" << compute_graph->GetGraphID() << "_" << suffix;  // add graphId, like graph_x_xxxx
+  auto const ret = GetDumpRealPath(file_index, stream_file_name.str(), user_graph_name, real_path_name, "ge_readable_");
+  if (ret != GRAPH_SUCCESS) {
+    GELOGW("[Get][RealPath]realpath invalid.");
+    return FAILED;
+  }
+
   return GRAPH_SUCCESS;
 #else
   (void)compute_graph;

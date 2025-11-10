@@ -127,6 +127,35 @@ void SetSessionDeviceId() {
     }
   }
 }
+
+Status CheckCompiledFlag(const GraphManager &graph_manager, uint32_t graph_id, bool expect_flag) {
+  GraphNodePtr graph_node = nullptr;
+  const auto ret = graph_manager.GetGraphNode(graph_id, graph_node);
+  const auto check_ret = (ret == SUCCESS) && (graph_node != nullptr);
+  GE_CHK_BOOL_RET_STATUS(check_ret, GE_GRAPH_GRAPH_NOT_EXIST,
+      "Graph:%u does not exist in graph_map, check invalid", graph_id);
+
+  if (graph_node->GetCompiledFlag() != expect_flag) {
+    const auto error_code = expect_flag ? GE_GRAPH_NOT_BUILT : UNSUPPORTED;
+    const auto error_msg = expect_flag ?
+        "Graph needs to be compiled first, graph_id=" + std::to_string(graph_id) :
+        "Incompatible with API CompileGraph, graph_id=" + std::to_string(graph_id);
+    GELOGE(error_code, "%s", error_msg.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "%s", error_msg.c_str());
+    return error_code;
+  }
+  return SUCCESS;
+}
+
+Status SetCompiledFlag(const GraphManager &graph_manager, uint32_t graph_id, bool flag) {
+  GraphNodePtr graph_node = nullptr;
+  const auto ret = graph_manager.GetGraphNode(graph_id, graph_node);
+  const auto check_ret = (ret == SUCCESS) && (graph_node != nullptr);
+  GE_CHK_BOOL_RET_STATUS(check_ret, GE_GRAPH_GRAPH_NOT_EXIST,
+      "Graph:%u does not exist in graph_map, check invalid", graph_id);
+  graph_node->SetCompiledFlag(flag);
+  return SUCCESS;
+}
 }
 
 static std::mutex mutex_;  // BuildGraph and RunGraph use
@@ -461,6 +490,9 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
                       "run graph in dflow session failed, graph_id=%u.", graph_id);
     return SUCCESS;
   }
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+
   if (mutex_.try_lock()) {
     std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
     UpdateThreadContext(graph_id);
@@ -503,6 +535,9 @@ Status InnerSession::RunGraph(uint32_t graph_id, const ContinuousTensorList &inp
     return SUCCESS;
   }
   UpdateThreadContext(graph_id);
+
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
 
   for (auto &item : input_list) {
     ge_inputs.push_back(TensorAdapter::AsGeTensor(item));
@@ -702,6 +737,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<InputTensor
     ret = dflow_session_impl_->BuildGraph(graph_id, ge_inputs);
   } else {
     UpdateThreadContext(graph_id);
+    const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
+    GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
     GeRootModelPtr ge_root_model = nullptr;
     ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
   }
@@ -717,6 +754,7 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<InputTensor
 
 Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
   GELOGI("[InnerSession:%lu] build graph on session, graph_id=%u.", session_id_, graph_id);
+
   std::vector<ge::GeTensor> ge_inputs;
   for (const auto &input : inputs) {
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
@@ -726,6 +764,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
     GELOGI("Build graph in dflow session.");
     ret = dflow_session_impl_->BuildGraph(graph_id, ge_inputs);
   } else {
+    const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
+    GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Check compiled flag failed, graph_id=%u", graph_id);
     UpdateThreadContext(graph_id);
     GeRootModelPtr ge_root_model = nullptr;
     ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
@@ -746,6 +786,17 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
+  if (check_ret != SUCCESS) {
+    if (callback != nullptr) {
+      std::vector<ge::Tensor> outputs;
+      callback(check_ret, outputs);
+    }
+    GELOGE(check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+    return check_ret;
+  }
+
   Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
@@ -926,6 +977,7 @@ Status InnerSession::CompileGraph(uint32_t graph_id) {
     UpdateThreadContext(graph_id);
     const auto ret = graph_manager_.CompileGraph(graph_id, session_id_);
     GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
+    GE_ASSERT_SUCCESS(SetCompiledFlag(graph_manager_, graph_id, true));
   }
   GELOGI("[InnerSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
   return SUCCESS;
@@ -933,6 +985,9 @@ Status InnerSession::CompileGraph(uint32_t graph_id) {
 
 Status InnerSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {
   UpdateThreadContext(graph_id);
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+
   return graph_manager_.GetCompiledGraphSummary(graph_id, summary);
 }
 
@@ -940,6 +995,9 @@ Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *cons
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+
   const auto ret = graph_manager_.SetConstMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
                     session_id_, graph_id, memory, size);
@@ -952,6 +1010,10 @@ Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void 
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
+
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+
   const auto ret = graph_manager_.UpdateFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
                     session_id_, graph_id, memory, size);
@@ -965,6 +1027,10 @@ Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryTyp
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
+
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+
   const auto ret = graph_manager_.SetFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, type:%d, memory:%p, size:%zu.",
                     session_id_, graph_id, type, memory, size);
@@ -975,6 +1041,10 @@ Status InnerSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, 
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   UpdateThreadContext(graph_id);
+
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+
   const auto ret = graph_manager_.UpdateRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
                     session_id_, graph_id, memory, size);
@@ -1009,6 +1079,8 @@ Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const 
   Status ret;
   std::vector<std::pair<uint64_t, uint64_t>> cross_ranges;
   for (const GraphId graph_id : ordered_graph_ids) {
+    const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
+    GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
     ret = graph_manager_.PaRemapped(graph_id, va, new_pa, len, cross_ranges);
     if (ret == FAILED) {
       GELOGW("[PaRemapped] va[%lu] pa[%lu] can not remap, graph id:%u.", va, new_pa, graph_id);
@@ -1054,6 +1126,9 @@ Status InnerSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_i
 Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
   GELOGI("[InnerSession:%lu] CompileGraph on session, graph_id=%u.", session_id_, graph_id);
   UpdateThreadContext(graph_id);
+  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+
   std::vector<ge::GeTensor> ge_inputs;
   for (const auto &input : inputs) {
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
@@ -1061,6 +1136,7 @@ Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &i
   GeRootModelPtr ge_root_model = nullptr;
   const Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, ge_root_model, session_id_, true);
   GE_ASSERT_SUCCESS(ret, "[CompileGraph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+  GE_ASSERT_SUCCESS(SetCompiledFlag(graph_manager_, graph_id, true));
   GELOGI("[InnerSession:%lu] CompileGraph success, graph_id=%u.", session_id_, graph_id);
   return ret;
 }

@@ -28,7 +28,7 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   size_t concat_dim;
   GE_ASSERT_SUCCESS(ParseConcatDim(x0, y, concat_dim), "Failed to parse concat dim");
   std::stringstream ss;
-  if ((y.vectorized_strides.size() == 2) && (y.vectorized_strides[0] == ge::ops::Zero)) {
+  if (CanConcatOneAxis(inputs, y)) {
     // 单维首轴concat
     GE_ASSERT_SUCCESS(GenerateForOneAxis(inputs, y, tpipe.tiler, ss));
     result = ss.str();
@@ -46,6 +46,31 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   }
   result = ss.str();
   return ge::SUCCESS;
+}
+
+bool ConcatRegApiCall::CanConcatOneAxis(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                        const Tensor &y) {
+  constexpr int64_t kVecLen = 256;
+  auto data_type_size = ge::GetSizeByDataType(y.dtype);
+  GE_ASSERT_TRUE(data_type_size > 0);
+  const auto max_size = kVecLen / data_type_size;
+  bool concat_one_axis = false;
+  if ((y.vectorized_strides.size() == 2UL) && (y.vectorized_strides[0] == ge::ops::Zero)) {
+    // 单维首轴concat
+    for (const auto &input : inputs) {
+      const auto &x = input.get();
+      GE_WARN_ASSERT(x.vectorized_axis.size() == y.vectorized_strides.size());
+      auto pos = x.vectorized_axis_pos.back();
+      auto axis_size_expr = x.axis_size[pos];
+      int64_t axis_size = std::numeric_limits<int64_t>::max();
+      if (axis_size_expr.IsConstExpr()) {
+        GE_WARN_ASSERT(axis_size_expr.GetConstValue(axis_size));
+      }
+      GE_CHK_BOOL_RET_STATUS_NOLOG((axis_size <= max_size), false);
+    }
+    concat_one_axis = true;
+  }
+  return concat_one_axis;
 }
 
 ge::Status ConcatRegApiCall::GenerateDefault(const vector<std::reference_wrapper<const Tensor>> &inputs,

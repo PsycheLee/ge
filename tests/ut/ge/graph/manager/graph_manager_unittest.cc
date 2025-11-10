@@ -2534,34 +2534,6 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_3) {
     bool ret = graph_manager.prerun_args_q_.Push(arg);
     EXPECT_EQ(ret, true);
     graph_node->SetRunFlag(false);
-    graph_node->SetCompiledFlag(true);
-    auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
-    std::unique_lock<std::mutex> lock(run_mutex);
-    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
-    EXPECT_EQ(run_status, GE_GRAPH_UNSUPPORTED);
-    if (t1.joinable()) {
-      t1.join();
-    }
-  }
-
-  {
-    GraphManager graph_manager;
-    graph_manager.thread_run_flag_ = true;
-    graph_manager.AddGraphNode(graph_id, graph_node);
-    graph_manager.graph_count_.insert({graph_id, 1});
-    // Callback for execute.
-    std::mutex run_mutex;
-    std::condition_variable model_run_cv;
-    Status run_status = FAILED;
-    const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
-      std::unique_lock<std::mutex> lock(run_mutex);
-      run_status = status;
-      model_run_cv.notify_one();
-    };
-    arg->callback = callback;
-    bool ret = graph_manager.prerun_args_q_.Push(arg);
-    EXPECT_EQ(ret, true);
-    graph_node->SetCompiledFlag(false);
     graph_node->SetGraph(nullptr);
     auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
     std::unique_lock<std::mutex> lock(run_mutex);
@@ -4968,22 +4940,5 @@ TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_is_running) {
   ge_root_model->Initialize(compute_graph);
   bool async = false;
   EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_ALREADY_RUNNING);
-}
-
-TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_is_compiled) {
-  GraphId graph_id = 1;
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->SetCompiledFlag(true);
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  const std::vector<GeTensor> inputs;
-  uint64_t session_id = 1;
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(compute_graph);
-  bool async = false;
-  EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_UNSUPPORTED);
 }
 } // namespace ge

@@ -497,7 +497,7 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_All_Reduce) {
 
   std::string result;
   Status status = call.Generate(tpipe, current_axis, result);
-  EXPECT_EQ(result, std::string{"{\nuint32_t last = 1 * t->s0 * t->s2;\nuint32_t last_actual = 1 * z0_actual_size * z2_actual_size;\nuint32_t first = 1;\nuint32_t first_actual = 1;\nReduceInit<float, 1, false>(local_1, first_actual, last, last_actual, z2_actual_size);\nAscendC::PipeBarrier<PIPE_V>();\nuint32_t tmp_reduce_shape[] = {first_actual, last};\nReduceMax<float, AscendC::Pattern::Reduce::AR, false>(local_3[0], local_1[0], tmp_buf, tmp_reduce_shape, true);\n}\n"});
+  EXPECT_EQ(result, std::string{"{\nuint32_t last = 1 * t->s0 * KernelUtils::SizeAlign(t->s2, 32/sizeof(float));\nuint32_t last_actual = 1 * z0_actual_size * KernelUtils::SizeAlign(z2_actual_size, 32/sizeof(float));\nuint32_t first = 1;\nuint32_t first_actual = 1;\nReduceInit<float, 1, false>(local_1, first_actual, last, last_actual, z2_actual_size);\nAscendC::PipeBarrier<PIPE_V>();\nuint32_t tmp_reduce_shape[] = {first_actual, last};\nReduceMax<float, AscendC::Pattern::Reduce::AR, false>(local_3[0], local_1[0], tmp_buf, tmp_reduce_shape, true);\n}\n"});
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
 }

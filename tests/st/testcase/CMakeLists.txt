@@ -131,10 +131,12 @@ target_link_libraries(graph_engine_test
     intf_pub
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     -Wl,--whole-archive
+    rt2_registry_static
+    ge_running_env
     graphengine
-    flow_graph
-    -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub ascendcl_stub
-    gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
+    ge_runtime_stub
+    -Wl,--no-whole-archive gert_op_impl flow_graph eager_graph_builder_lib ascendcl_stub
+    eager_graph_builder ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
 )
 
 ################################################################################
@@ -252,10 +254,11 @@ target_compile_options(helper_runtime_test PRIVATE
 
 target_link_libraries(helper_runtime_test
     intf_pub
-    #-Wl,--whole-archive
     graphengine helper_runtime
-    #-Wl,--no-whole-archive
-    gert_op_impl ge_graph_dsl st_stubs ge_running_env ge_runtime_stub ascendcl_stub
+    -Wl,--whole-archive
+    rt2_registry_static
+    -Wl,--no-whole-archive
+    ge_graph_dsl st_stubs ge_running_env ge_runtime_stub ascendcl_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
 )
 

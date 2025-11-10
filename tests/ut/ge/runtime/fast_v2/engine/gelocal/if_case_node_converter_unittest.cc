@@ -152,6 +152,7 @@ class IfOrCaseNodeConverterUT : public bg::BgTestAutoCreate3StageFrame {
 };
 
 TEST_F(IfOrCaseNodeConverterUT, ConvertIf_InputIndexCorrect) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   auto main_graph = ShareGraph::IfGraph();
   ASSERT_NE(main_graph, nullptr);
   for (auto &clean_node : ge::GraphUtils::FindNodesByTypeFromAllNodes(main_graph, "Shape")) {
@@ -203,6 +204,7 @@ TEST_F(IfOrCaseNodeConverterUT, ConvertIf_InputIndexCorrect) {
   ConnectFromOuter(shape_node, 0, shape_in->src, shape_in->src_output);
   ConnectFromOuter(shape_node, 1, addr_in->src, addr_in->src_output);
 }
+
 TEST_F(IfOrCaseNodeConverterUT, ConvertIf_Success_TwoGraphs) {
   auto main_graph = ShareGraph::IfGraph();
   ASSERT_NE(main_graph, nullptr);

@@ -16,7 +16,7 @@
 #include "graph/utils/math_util.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/tensor_utils.h"
-#include "common/utils/executor_utils.h"
+#include "data_flow_executor_utils.h"
 
 namespace ge {
 namespace {
@@ -265,7 +265,7 @@ Status TensorFlowMsg::AllocTensor(const TensorDesc &tensor_desc) {
   GE_CHK_BOOL_RET_STATUS(tensor_raw_size >= 0, FAILED,
                          "Failed to check tensor size[%" PRId64 "], must >= 0.", tensor_raw_size);
   RuntimeTensorDesc runtime_tensor_desc{};
-  GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(ge_tensor_desc, runtime_tensor_desc),
+  GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(ge_tensor_desc, runtime_tensor_desc),
                     "Failed to fill runtime tensor desc");
   size_t flow_msg_size = static_cast<size_t>(tensor_raw_size) + sizeof(runtime_tensor_desc);
   void *msg_buffer = nullptr;
@@ -407,7 +407,7 @@ Status EmptyDataFlowMsg::AllocEmptyData(MsgType type) {
   (void)type;
   const auto ge_tensor_desc = GeTensorDesc(GeShape({0}));
   RuntimeTensorDesc runtime_tensor_desc{};
-  GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(ge_tensor_desc, runtime_tensor_desc),
+  GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(ge_tensor_desc, runtime_tensor_desc),
                     "Failed to fill runtime tensor desc");
   size_t flow_msg_size = sizeof(runtime_tensor_desc);
   void *msg_buffer = nullptr;

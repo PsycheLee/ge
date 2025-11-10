@@ -42,6 +42,7 @@ target_link_libraries(ut_graph PRIVATE
     -Wl,--no-as-needed
     platform
     slog_headers
+    eager_style_graph_builder_base
     metadef_headers mmpa_stub graph graph_base error_manager aihac_symbolizer runtime_headers
     msprof_headers GTest::gtest GTest::gtest_main ascend_protobuf slog_stub c_sec json -lrt -ldl
 )

@@ -46,7 +46,7 @@ class TestCanfusePass : public testing::Test {
     RuntimeStub::SetInstance(std::make_shared<RuntimeMock910B2>());
     // 符号化infer需要数据依赖注册在SpaceRegistry之前
     IMPL_OP(ReduceMax).InputsDataDependency({1});
-    gert::LoadDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     ge::OmgContext ctx;
     domi::GetContext() = ctx;
     ReInitGe();

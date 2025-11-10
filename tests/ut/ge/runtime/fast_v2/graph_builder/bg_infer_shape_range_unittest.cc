@@ -63,10 +63,10 @@ TEST_F(BgInferShapeRangeUT, InputNumDiffFailed) {
 
 TEST_F(BgInferShapeRangeUT, ConstructInferShapeRangeOk) {
   auto graph = ShareGraph::ThirdAicpuOpGraph();
-
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   auto add_op_desc = graph->FindNode("add1")->GetOpDesc();
   add_op_desc->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};

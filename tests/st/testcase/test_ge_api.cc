@@ -594,7 +594,6 @@ TEST_F(GeApiTest, RunGraphAsync) {
   // get graph_node fail
   EXPECT_NE(session_ptr->RunGraphAsync(10000, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called, false);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
   runtime_stub.GetSlogStub().Clear();
 

@@ -21,6 +21,7 @@
 #include "check/executor_statistician.h"
 #include "external/graph/operator_reg.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "faker/space_registry_faker.h"
 
 using namespace ge;
 
@@ -175,7 +176,8 @@ class CtrlOpST : public testing::Test {
         model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
         ge::GRAPH_SUCCESS);
 
-    EXPECT_EQ(output_holder.GetTensor()->GetShape().GetOriginShape(), gert::Shape({8,3,224,224}));
+    auto expect = gert::Shape({8,3,224,224});
+    EXPECT_EQ(output_holder.GetTensor()->GetShape().GetOriginShape(), expect);
     // todo: rts被打桩，所以无法观察输出tensor的内容
     // todo: 当前stub实现中没有device和host的概念，暂时验证不了launch时都是device的地址
 
@@ -263,10 +265,14 @@ TEST_F(CtrlOpST, IfOp_ExecuteCorrectBranch_WhenFalse) {
   pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Shape({1, 0, 1}).Build();
   RunIfGraph2(pred_holder, false);
 }
+
 TEST_F(CtrlOpST, IfOp_CopyH2D_DifferentPlacemenetBranchs) {
+  // 只能加载libgert_op_impl.so而且在CreateDefaultSpaceRegistry里要先加载
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({1}).Build();
   RunIfGraph3(pred_holder, true);
 }
+
 TEST_F(CtrlOpST, CaseOp_ExecuteCorrectBranch_DefaultBranch) {
   auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({-1}).Build();
   RunCaseGraph(pred_holder, 2);

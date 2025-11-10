@@ -37,6 +37,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/manager/graph_manager.h"
 #include "dflow/compiler/session/dflow_session_impl.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine.h"
 
 namespace ge {
   class MockExchangeService : public ExchangeService {
@@ -145,6 +146,13 @@ using ge::TensorDesc;
 
 
 namespace {
+class TestProcessNodeEngine : public ge::NPUProcessNodeEngine {
+  Status Initialize(const std::map<std::string, std::string> &options) override {
+    (void) options;
+    return FAILED;
+  }
+};
+
 std::string getTargetPathByKeyDir(const std::string &full_path, const std::string &key_dir) {
     std::string key = "/" + key_dir + "/"; 
     size_t pos = full_path.find(key);
@@ -356,8 +364,10 @@ TEST_F(UtestDflowApi, DFlowInitialize) {
   gert::GertRuntimeStub runtime_stub;
   ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   runtime_stub.GetSlogStub().Clear();
-  dlog_setlevel(GE_MODULE_NAME, 2, 0);
   auto ret = DFlowInitialize(options);
+  ASSERT_NE(ret, SUCCESS);
+  options.erase(AscendString(empty_key.c_str()));
+  ret = DFlowInitialize(options);
   ASSERT_EQ(ret, SUCCESS);
   ret = DFlowInitialize(options);
   ASSERT_EQ(ret, SUCCESS);
@@ -365,7 +375,28 @@ TEST_F(UtestDflowApi, DFlowInitialize) {
   ASSERT_EQ(ret, SUCCESS);
   ret = DFlowFinalize();
   ASSERT_EQ(ret, SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+  ge::MmpaStub::GetInstance().Reset();
+}
+
+TEST_F(UtestDflowApi, DFlowInitialize_pne_init_failed) {
+  auto engine = std::make_shared<TestProcessNodeEngine>();
+  EXPECT_NE(engine, nullptr);
+  ge::ProcessNodeEngineManager::GetInstance().init_flag_ = false;
+  EXPECT_EQ(ge::ProcessNodeEngineManager::GetInstance().RegisterEngine("TEST", engine, nullptr), SUCCESS);
+
+  std::map<AscendString, AscendString> options = {};
+  std::string fake_key = "fake_key";
+  std::string value = "0";
+  options[fake_key.c_str()] = value.c_str();
+  gert::GertRuntimeStub runtime_stub;
+  ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  auto ret = DFlowInitialize(options);
+  ASSERT_NE(ret, SUCCESS);
+  ret = DFlowFinalize();
+  ASSERT_EQ(ret, SUCCESS);
+
+  ge::ProcessNodeEngineManager::GetInstance().init_flag_ = true;
+  EXPECT_EQ(ge::ProcessNodeEngineManager::GetInstance().Finalize(), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
 }
 

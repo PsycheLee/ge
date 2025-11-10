@@ -27,7 +27,7 @@ namespace ge {
 ge::NodePtr CreateNewSplitD(const ComputeGraphPtr &graph, uint32_t output_cnt_per_split, NodePtr &split_end_node,
                                int64_t original_split_dim) {
   std::string new_split_node_name = "Fusion_" + split_end_node->GetName();
-  auto op = ge::OperatorFactory::CreateOperator(new_split_node_name.c_str(), SPLITD.c_str());
+  auto op = ge::OperatorFactory::CreateOperator(new_split_node_name.c_str(), AF_SPLITD.c_str());
   op.BreakConnect();
   op.DynamicOutputRegister("y", output_cnt_per_split);
   op.SetAttr("split_dim", original_split_dim);
@@ -49,7 +49,7 @@ bool GetSplitNodeSplitDim(const NodePtr &split_node, int64_t &node_split_dim_val
   auto input_dim_num = static_cast<int64_t>(input_desc_ptr->GetShape().GetDimNum());
   GELOGD("shape of input dim_num of node:%s(%s) is [%ld]", split_node->GetName().c_str(), split_node->GetType().c_str(),
          input_dim_num);
-  if ((SPLIT == split_node->GetType()) || (SPLITV == split_node->GetType())) {
+  if ((AF_SPLIT == split_node->GetType()) || (AF_SPLITV == split_node->GetType())) {
     int32_t index = op_desc->GetInputIndexByName("split_dim");
     auto op = ge::OpDescUtils::CreateOperatorFromNode(split_node);
     const GeTensor *perm_tensor = ge::OpDescUtils::GetInputConstData(op, index);

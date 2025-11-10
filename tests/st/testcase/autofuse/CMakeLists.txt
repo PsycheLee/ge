@@ -62,7 +62,9 @@ target_link_libraries(autofuse_test PRIVATE
         eager_graph_builder_lib
         metadef_graph
         intf_pub
-        gert_op_impl
+        -Wl,--whole-archive
+        gert_op_impl_static
+        -Wl,--no-whole-archive
         json
 )
 

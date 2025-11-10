@@ -38,7 +38,7 @@ TEST_F(StreamExecutorUT, GetOrCreateLoaded_ReturnSameExecutor_WhenStreamTheSame)
   ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
   graph->TopologicalSorting();
 
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   auto ge_root_model = GeModelBuilder(graph)
                            .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
                            .FakeTbeBin({"Add"})
@@ -59,7 +59,7 @@ TEST_F(StreamExecutorUT, GetOrCreateLoaded_ReturnDiffExecutor_WhenStreamDiff) {
   ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
   graph->TopologicalSorting();
 
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   auto ge_root_model = GeModelBuilder(graph)
                            .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
                            .FakeTbeBin({"Add"})
@@ -104,7 +104,7 @@ TEST_F(StreamExecutorUT, Erase_Success_EraseNotExists) {
   ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
   graph->TopologicalSorting();
 
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   auto ge_root_model = GeModelBuilder(graph)
                            .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
                            .FakeTbeBin({"Add"})
@@ -128,7 +128,7 @@ TEST_F(StreamExecutorUT, TestLoadStreamExecutorFromModelData) {
   ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
   graph->TopologicalSorting();
 
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   auto ge_root_model = GeModelBuilder(graph)
       .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
       .FakeTbeBin({"Add"})

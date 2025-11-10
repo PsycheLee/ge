@@ -16,7 +16,6 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "post_process/post_process_util.h"
 #include "adaption_fallback_load.h"
-#include "ascir_utils.h"
 
 namespace ge {
 namespace asc_adapt {

@@ -289,7 +289,7 @@ TEST_F(FrameworkTest, test_framework_add_fail) {
 // This interface use ut is enough
 // 校验compile info json null, no cache
 TEST_F(FrameworkTest, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto graph = gert::ShareGraph::ConcatV2ConstDependencyGraph();
   auto concatv2_node = graph->FindNode("concatv2");
   (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "compile_info_json", "");
@@ -315,7 +315,7 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessWithCoreNum) {
 }
 
 TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   // mock dynamic atomic clean tiling func
   gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
   auto graph = gert::ShareGraph::BuildAtomicAicoreGraph();

@@ -1,8 +1,7 @@
 import ctypes
-from typing import List, Any, Union, TYPE_CHECKING
+from typing import Optional, List, Any, Union, TYPE_CHECKING
 from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
-
 from .types import DataType, Format
 
 if TYPE_CHECKING:
@@ -13,28 +12,36 @@ UnionTensorDataType = Union[List[int], List[float], List[str], List[bool]]
 class Tensor:
     def __init__(
         self, 
-        data: UnionTensorDataType = None,
-        file_path: str = None, 
-        dims: List[int] = None, 
-        data_type: DataType = None, 
-        format: Format = None
+        data: Optional[UnionTensorDataType] = None,
+        file_path: Optional[str] = None, 
+        data_type: Optional[DataType] = DataType.DT_FLOAT,
+        format: Optional[Format] = Format.FORMAT_ND, 
+        shape: Optional[List[int]] = None
         ) -> None:
         """
+        Args:
+            data: Data to read from.
+            file_path: File path to read from.
+            data_type: Data type using DataType enum, defaults to DataType.DT_FLOAT.
+            format: Data format using Format enum, defaults to Format.FORMAT_ND.
+            shape: List of shape dimensions, If None, means scalar.
         Example
-        >>> Tensor(data, None, dims, data_type, format)
-        >>> Tensor(None, file_path, dims, data_type, format)
+        >>> Tensor(data, None, data_type, format, shape)
+        >>> Tensor(None, file_path, data_type, format, shape)
         """
         self._handle = None
+        self._owns_handle = False
+        self._owner = None
+        if shape is not None:
+            if not isinstance(shape, list) or not all(isinstance(dim, int) for dim in shape):
+                raise TypeError("Shape must be a list of integers")
         if data is not None and file_path is not None:
             raise RuntimeError("Tensor should be created either by data or by file")
         elif data is not None and file_path is None:
-            print(f"entering _create_from_data")
-            self._create_from_data(data, dims, data_type, format)
+            self._create_from_data(data, data_type, format, shape)
         elif data is None and file_path is not None:
-            print(f"entering _create_from_file")
-            self._create_from_file(file_path, dims, data_type, format)
+            self._create_from_file(file_path, data_type, format, shape)
         else:
-            print(f"entering no args")
             self._handle = graph_lib.GeApiWrapper_Tensor_CreateTensor()
         if not self._handle:
             raise RuntimeError("Failed to create Tensor")
@@ -43,10 +50,10 @@ class Tensor:
 
     def _create_from_data(
         self, 
-        data: UnionTensorDataType = None, 
-        dims: List[int] = None, 
-        data_type: DataType = None, 
-        format: Format = None):
+        data: Optional[UnionTensorDataType], 
+        data_type: Optional[DataType],
+        format: Optional[Format], 
+        shape: Optional[List[int]]):
         """Create Tensor from data."""
         if not isinstance(data, list):
             raise TypeError("data should be List")
@@ -60,24 +67,27 @@ class Tensor:
             c_data_array = (ctypes.c_char_p * len(data))(*[a_str.encode("utf-8") for a_str in data])
         else:
             raise RuntimeError("Failed to create Tensor")
-        c_dims_array = (ctypes.c_int64 * len(dims))(*dims)
-        self._handle = esb_lib.EsCreateEsCTensor(c_data_array, c_dims_array, len(dims), data_type, format)
+        dim_num = len(shape) if shape is not None else 0
+        c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
+        self._handle = esb_lib.EsCreateEsCTensor(c_data_array, c_dims_array, dim_num, data_type, format)
 
     def _create_from_file(
         self, 
-        file_path: str = None,
-        dims: List[int] = None, 
-        data_type: DataType = None, 
-        format: Format = None):
+        file_path: Optional[str],
+        data_type: Optional[DataType],
+        format: Optional[Format], 
+        shape: Optional[List[int]]):
         """Create Tensor from file."""
-        c_dims_array = (ctypes.c_int64 * len(dims))(*dims)
+        dim_num = len(shape) if shape is not None else 0
+        c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
         file_path_bytes = file_path.encode("utf-8")
-        self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, len(dims), data_type, format)
+        self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
 
     def __del__(self) -> None:
         """Clean up resources."""
-        graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor(self._handle)  # _handle must be valid
-        self._handle = None
+        if self._owns_handle:
+            graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor(self._handle)  # _handle must be valid
+            self._handle = None
 
     def __copy__(self) -> None:
         """Copy is not supported."""
@@ -86,17 +96,28 @@ class Tensor:
     def __deepcopy__(self, memodict) -> None:
         """Deep copy is not supported."""
         raise RuntimeError("Tensor does not support deepcopy")
-    
-    def _create_from_file(
-        self, 
-        file_path: str,  
-        dims: List[int] = None, 
-        data_type: DataType = None, 
-        format: Format = None):
-        file_path_bytes = file_path.encode("utf-8")
-        c_dims_array = (ctypes.c_int64 * len(dims))(*dims)
-        esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, len(dims), data_type, format)
 
+    @classmethod
+    def _create_from(cls, handle: ctypes.c_void_p) -> 'Tensor':
+        """Create Tensor object from C++ pointer.
+
+        Args:
+            handle: C++ Tensor object pointer.
+
+        Returns:
+            Tensor object.
+
+        Raises:
+            ValueError: If pointer is None.
+        """
+        if not handle:
+            raise ValueError("Tensor pointer cannot be None")
+        instance = cls.__new__(cls)
+        instance._handle = handle
+        instance._owns_handle = True
+        instance._owner = None
+        return instance
+        
     def _transfer_ownership_when_pass_as_attr(self, new_owner: 'GraphBuilder') -> None:
         """Transfer ownership of the C++ resource to new_owner.
         

@@ -85,6 +85,7 @@ set(GRAPH_BASE_SOURCE_LIST
     "cache_policy/policy_management/aging_policy/aging_policy_lru_k.cc"
     "utils/profiler.cc"
     "normal_graph/tensor.cc"
+    "utils/readable_dump.cc"
 )
 
 SET(GRAPH_SOURCE_LIST
