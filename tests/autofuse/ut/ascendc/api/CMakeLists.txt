@@ -32,3 +32,7 @@ target_link_libraries(test_ascendc
     tikicpulib_ascend910B1
     depends
     GTest::gtest)
+
+target_include_directories(test_ascendc PUBLIC
+        ${ASCEND_INSTALL_PATH}/include/toolchain
+)

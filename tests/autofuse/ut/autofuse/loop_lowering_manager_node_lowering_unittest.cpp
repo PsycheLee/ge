@@ -2438,7 +2438,7 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering) {
 "tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
 "tmp7 = ops.Scalar(\"DT_FLOAT(0.950000)\")\n"
 "tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"ops.Scalar(\"DT_FLOAT(5.29999971389770507812e-01)\")\n"
+"tmp9 = ops.Scalar(\"DT_FLOAT(5.29999971389770507812e-01)\")\n"
 "tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
 "tmp11 = ops.Load(\"grad:0\")\n"
 "tmp12 = ops.Load(\"grad:0\")\n"
