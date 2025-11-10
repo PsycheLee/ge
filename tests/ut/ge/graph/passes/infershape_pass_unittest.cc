@@ -446,7 +446,7 @@ TEST_F(UtestGraphInfershapePass, ForbiddenReCompile_WhenAllowMultiGraphParallelC
       write2_node = node;
     }
   }
-  OptionSetter setter{{"ge.AllowMultiGraphParallelCompile", "1"}};
+  OptionSetter setter{{OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, "1"}};
   EXPECT_NE(write2_node, nullptr);
   gert::GertRuntimeStub stub;
   EXPECT_NE(infershape_pass.Run(write2_node), SUCCESS);

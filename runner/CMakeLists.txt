@@ -85,7 +85,7 @@ target_link_libraries(ge_runner_v2
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         static_mmpa
-        slog
+        unified_dlog
         c_sec
         ascend_protobuf
         json

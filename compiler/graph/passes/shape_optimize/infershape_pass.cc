@@ -486,7 +486,7 @@ Status InferShapePass::RepassReliedNodeIfResourceChanged(const InferenceContextP
           // 3. node in other geop, need mark geop need rebuild
           auto graph_name = owner_root_graph->GetName();
           std::string parallel_option;
-          (void)GetContext().GetOption("ge.AllowMultiGraphParallelCompile", parallel_option);
+          (void)GetContext().GetOption(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, parallel_option);
           if (parallel_option == "1") {
             REPORT_INNER_ERR_MSG("E19999", "Graph %s has node %s relied on resource %s. Resource changes trigger graph"
                                  " rebuild, which is disabled when ge.AllowMultiGraphParallelCompile is set to \"1\".",

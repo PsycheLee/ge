@@ -1786,7 +1786,7 @@ TEST_F(GraphCompilerTest, SetAllowMultiGraphParallelCompileTrue_Check_CloseVaria
   BuildGraphHasTrans(graph);
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  OptionSetter setter{{"ge.AllowMultiGraphParallelCompile", "1"}};
+  OptionSetter setter{{OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, "1"}};
   gert::GertRuntimeStub stub;
   stub.GetSlogStub().SetLevelInfo();
   auto ret = graph_manager.OptimizeStage1(graph);
@@ -6008,8 +6008,8 @@ TEST_F(GraphCompilerTest, test_convert_const_to_file_const_weight) {
   summary->GetExternalWeightPaths(externalWeightPaths);
   EXPECT_EQ(externalWeightPaths.size(), 1);
   ExternalWeightDescPtr externalWeightPath = externalWeightPaths[0];
-  EXPECT_EQ(externalWeightPath->GetSize(), 0);
-  EXPECT_EQ(externalWeightPath->GetOffset(), 3);
+  EXPECT_EQ(externalWeightPath->GetSize(), 3);
+  EXPECT_EQ(externalWeightPath->GetOffset(), 0);
 }
 
 TEST_F(GraphCompilerTest, test_convert_const_to_constant) {

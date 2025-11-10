@@ -117,14 +117,14 @@ Status ModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildStateCtrl
   const auto &external_weight_manager =
       ExternalWeightManagerPool::Instance().GetManager(GetContext().SessionId());
   GE_CHECK_NOTNULL(external_weight_manager);
-  std::string option_str = ExternalWeightManager::GetWeightPathFromOption();
-  if(option_str.empty()){
-    option_str = cache_dir_ + kFinalWeightDirName;
+  std::string weight_dir = ExternalWeightManager::GetWeightPathFromOption();
+  if(weight_dir.empty()){
+    weight_dir = cache_dir_ + kFinalWeightDirName;
   }
-  external_weight_manager->SetWeightPath(option_str);
-  GELOGI("Init end, cache_dir=%s, graph_key=%s, cache_file=%s, index_file=%s, cache manual check = %d.",
+  external_weight_manager->SetWeightPath(weight_dir);
+  GELOGI("Init end, cache_dir=%s, graph_key=%s, cache_file=%s, index_file=%s, cache manual check=%d, weight_dir=%s.",
          cache_dir_.c_str(), cache_index_.graph_key.c_str(), cache_index_.cache_file_name.c_str(),
-         index_file_.c_str(), static_cast<int32_t>(cache_manual_check_));
+         index_file_.c_str(), static_cast<int32_t>(cache_manual_check_), weight_dir.c_str());
   return SUCCESS;
 }
 

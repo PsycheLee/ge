@@ -392,26 +392,28 @@ Status CompiledGraphSummary::SummaryData::SetIOIndexesWithSameAddr(const GeModel
 Status CompiledGraphSummary::SummaryData::SetExternalWeightPaths(const GeModelPtr &ge_model) {
   const auto compute_graph = ge_model->GetGraph();
   GE_ASSERT_NOTNULL(compute_graph);
+  std::map<std::string, std::string> file_id_to_path_map;
+  GE_ASSERT_SUCCESS(FileConstantUtils::GetFileIdToPathMapFromOption(file_id_to_path_map));
   for (const auto &node : compute_graph->GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
     if (node->GetType() == FILECONSTANT) {
       auto op_desc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
-      std::string file_path_temp;
-      (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH, file_path_temp);
-      AscendString file_path = ConvertToAscendString(file_path_temp);
-      int32_t offset_temp = 0;
-      (void)ge::AttrUtils::GetInt(op_desc, ATTR_NAME_OFFSET, offset_temp);
-      const auto offset = static_cast<size_t>(offset_temp);
-      int32_t length_temp = 0;
-      (void)ge::AttrUtils::GetInt(op_desc, ATTR_NAME_LENGTH, length_temp);
-      const auto length = static_cast<size_t>(length_temp);
+      std::string file_path;
+      size_t offset = 0U;
+      size_t length = 0U;
+      GE_ASSERT_SUCCESS(FileConstantUtils::GetFilePath(op_desc, file_id_to_path_map, file_path, offset, length));
+
       std::string file_id_temp;
       (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, file_id_temp);
-      AscendString file_id = ConvertToAscendString(file_id_temp);
-      ExternalWeightDescPtr external_weight_desc = ExternalWeightDesc::Builder::Build(file_path, offset, length, file_id);
+      const auto file_id = ConvertToAscendString(file_id_temp);
+      const auto file_path_ascend = ConvertToAscendString(file_path);
+      ExternalWeightDescPtr external_weight_desc =
+        ExternalWeightDesc::Builder::Build(file_path_ascend, length, offset, file_id);
       GE_ASSERT_NOTNULL(external_weight_desc);
-	  external_weight_paths_.emplace_back(std::move(external_weight_desc));
+      external_weight_paths_.emplace_back(std::move(external_weight_desc));
+      GELOGI("file constant node:%s, path:%s, offset:%zu, length:%zu, file_id:%s", node->GetNamePtr(),
+        file_path.c_str(), offset, length, file_id_temp.c_str());
     }
   } 
   return SUCCESS;

@@ -2968,7 +2968,7 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
     GELOGI("get attr ge.exec.variable_acc, no value has been set. set default value.");
   }
   std::string parallel_option;
-  (void)GetContext().GetOption("ge.AllowMultiGraphParallelCompile", parallel_option);
+  (void)GetContext().GetOption(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, parallel_option);
   if (parallel_option == kEnableOption) {
     var_options = kDisableOption;
     GELOGI("get option ge.AllowMultiGraphParallelCompile = \"1\", turn off VariableOpPass");
