@@ -39,6 +39,8 @@
 namespace ge {
 namespace {
 static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
+bool test_callback_called_1 = false;
+bool test_callback_called = false;
 }
 class GeApiTest : public testing::Test {
  protected:
@@ -566,8 +568,6 @@ TEST_F(GeApiTest, CheckOptionsKeyInvalid_test) {
   ge::GEGetWarningMsgV2();
 }
 
-bool test_callback_called = false;
-
 TEST_F(GeApiTest, RunGraphAsync) {
   ModelManager::GetInstance().cust_aicpu_so_.clear();
   MockGenerateTask();
@@ -650,8 +650,6 @@ TEST_F(GeApiTest, AddGraph_for_max_load_option2) {
   EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
   delete session_ptr;
 }
-
-bool test_callback_called_1 = false;
 
 TEST_F(GeApiTest, RunGraphAsync_with_ContinuousTensorList) {
   GertRuntimeStub runtime_stub;

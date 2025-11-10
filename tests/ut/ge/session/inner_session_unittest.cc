@@ -477,8 +477,8 @@ TEST_F(UtestInnerSession, Finalize) {
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
-int32_t g_so_addr = 0;
 namespace {
+int32_t g_so_addr = 0;
 class MockMmpa : public ge::MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {

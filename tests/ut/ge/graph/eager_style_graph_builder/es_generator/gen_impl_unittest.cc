@@ -862,16 +862,16 @@ EsCTensorHolder *Esphony_1i1opi_1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool
       })
       .IrDefAttrs({
           {
-              "flag",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
-              "Bool",
-              ge::CreateFrom(static_cast<bool>(flag))
-          },
-          {
               "dt",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Type",
               ge::CreateFrom(static_cast<ge::DataType>(dt))
+          },
+          {
+              "flag",
+              ge::CompliantNodeBuilder::kEsAttrRequired,
+              "Bool",
+              ge::CreateFrom(static_cast<bool>(flag))
           },
       })
       .Build();

@@ -11,6 +11,7 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_C_GENERATOR_H_
 #include <sstream>
 #include <cstring>
+#include <unordered_map>
 #include "utils.h"
 #include "graph/op_desc.h"
 #include "generator_interface.h"
@@ -670,6 +671,30 @@ class CGenerator : public ICodeGenerator {
       }
     }
   }
+  static void GenNodeAttrByIrOrder(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
+                                   std::stringstream &css) {
+    std::unordered_map<std::string, const IrAttrInfo *> attr_map;
+    for (const auto &attr : ir_and_dts) {
+      attr_map[attr.name] = &attr;
+    }
+
+    css << "      .IrDefAttrs({" << std::endl;
+    // 按照原始的 ir 顺序构造 Node
+    for (const auto &attr_name : op->GetIrAttrNames()) {
+      auto it = attr_map.find(attr_name);
+      if (it != attr_map.end()) {
+        const auto &attr = *(it->second);
+        css << "          {" << std::endl;
+        css << "              \"" << attr.name << "\"," << std::endl;
+        css << "              " << attr.GetRequiredString() << "," << std::endl;
+        css << "              \"" << attr.type_info.ir_type << "\"," << std::endl;
+        css << "              " << GenAttrValueInit(op, attr) << std::endl;
+        css << "          }," << std::endl;
+      }
+    }
+
+    css << "      })" << std::endl;
+  }
   static void GenNodeConstruction(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
                                   std::stringstream &css) {
     css << "  auto node = ge::CompliantNodeBuilder(ge_graph).OpType(\"" << op->GetType() << "\")" << std::endl;
@@ -684,16 +709,7 @@ class CGenerator : public ICodeGenerator {
       css << "          {\"" << out.first << "\", " << IrOutputTypeToString(out.second) << ", \"\"}," << std::endl;
     }
     css << "      })" << std::endl;
-    css << "      .IrDefAttrs({" << std::endl;
-    for (const auto &attr : ir_and_dts) {
-      css << "          {" << std::endl;
-      css << "              \"" << attr.name << "\"," << std::endl;
-      css << "              " << attr.GetRequiredString() << "," << std::endl;
-      css << "              \"" << attr.type_info.ir_type << "\"," << std::endl;
-      css << "              " << GenAttrValueInit(op, attr) << std::endl;
-      css << "          }," << std::endl;
-    }
-    css << "      })" << std::endl;
+    GenNodeAttrByIrOrder(op, ir_and_dts, css);
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputDynamic) {
         css << "      .InstanceDynamicInputNum(\"" << in.first << "\", static_cast<int32_t>(" << InName(in.first)

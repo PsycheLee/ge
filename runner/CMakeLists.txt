@@ -78,7 +78,6 @@ target_link_libraries(ge_runner_v2
         register
         opp_registry
         runtime
-        dflow_runner
         error_manager
         ascend_hal_stub
         msprofiler_fwk_share

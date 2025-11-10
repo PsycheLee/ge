@@ -7,14 +7,30 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 set(CMAKE_CXX_STANDARD 17)
-file(GLOB_RECURSE SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/*.cc")
+file(GLOB_RECURSE SLOG_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/slog_stub.cc")
+file(GLOB_RECURSE UNIFIED_DLOG_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/unified_dlog_stub.cc")
+file(GLOB_RECURSE ASCENDALOG_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/ascendalog_stub.cc")
 
-add_library(ascendalog SHARED ${SRC_FILES})
+add_library(slog_common SHARED ${SLOG_SRC_FILES})
+target_compile_options(slog_common PRIVATE -g -O0)
+target_link_libraries(slog_common PRIVATE intf_pub
+        PUBLIC slog_headers
+        )
+
+add_library(ascendalog SHARED ${ASCENDALOG_SRC_FILES})
 target_compile_options(ascendalog PRIVATE -g -O0)
 target_link_libraries(ascendalog PRIVATE intf_pub
         PUBLIC slog_headers
+        slog_common
         )
-stub_module(unified_dlog ascendalog)
+
+add_library(unified_dlog SHARED ${UNIFIED_DLOG_SRC_FILES})
+target_compile_options(unified_dlog PRIVATE -g -O0)
+target_link_libraries(unified_dlog PRIVATE
+        PUBLIC slog_headers
+        slog_common
+        )
+
 stub_module(slog ascendalog)
 stub_module(slog_stub ascendalog)
 stub_module(parser_slog_stub ascendalog)
