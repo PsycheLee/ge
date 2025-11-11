@@ -300,6 +300,7 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
 
   GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.tenary_op_map, model_info.head_cost),
                     "Get perf objects failed.");
+  model_info.tiling_schedule_config_table = tuning_space_->tiling_schedule_config_table;
   GELOGD("Get perf objects success.");
 
   GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),

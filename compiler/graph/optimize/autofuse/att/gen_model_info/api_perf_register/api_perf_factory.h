@@ -69,10 +69,12 @@ class ApiPerfRegister {
  public:
   // 构造函数：自动注册类
   explicit ApiPerfRegister(const std::string &api_name, Perf perf_func, MicroPerfFunc micro_perf_func,
-                           const PerfParamTable *perf_param) {
+                           const PerfParamTable *perf_param,
+                           const TilingScheduleConfigTable *tiling_schedule_config_table) {
     // 正确用法：使用模板参数T创建对象
-    ApiPerfCreatorFun creator = [perf_func, micro_perf_func, perf_param](const std::string &name) {
-      return std::make_unique<T>(name, perf_func, micro_perf_func, perf_param);
+    ApiPerfCreatorFun creator = [perf_func, micro_perf_func, perf_param,
+                                 tiling_schedule_config_table](const std::string &name) {
+      return std::make_unique<T>(name, perf_func, micro_perf_func, perf_param, tiling_schedule_config_table);
     };
     ApiPerfFactory::Registerar(api_name, std::move(creator));
   }

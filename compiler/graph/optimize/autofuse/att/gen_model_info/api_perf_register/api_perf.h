@@ -69,11 +69,13 @@ using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
 using AscendCPerf = ge::Status (*)(const NodeDetail &node_info, PerfOutputInfo &perf);
 class ApiPerf {
  public:
-  ApiPerf(const std::string &api_name, Perf perf_func, MicroPerfFunc micro_perf_func, const PerfParamTable *perf_param)
+  ApiPerf(const std::string &api_name, Perf perf_func, MicroPerfFunc micro_perf_func, const PerfParamTable *perf_param,
+          const TilingScheduleConfigTable *tiling_schedule_config_table)
       : api_name_(api_name),
         api_perf_func_(perf_func),
         micro_perf_func_(micro_perf_func),
-        perf_param_(perf_param) {}
+        perf_param_(perf_param),
+        tiling_schedule_config_table_(tiling_schedule_config_table) {}
   virtual ~ApiPerf() = default;
   const std::string &GetApiName() const {
     return api_name_;
@@ -87,11 +89,15 @@ class ApiPerf {
   const PerfParamTable *GetPerfParam() const {
     return perf_param_;
   }
+  const TilingScheduleConfigTable *GetTilingScheduleConfigTable() const {
+    return tiling_schedule_config_table_;
+  }
 
  private:
   Perf api_perf_func_;
   MicroPerfFunc micro_perf_func_;
   const PerfParamTable *perf_param_;
+  const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
   std::string api_name_;
 };
 

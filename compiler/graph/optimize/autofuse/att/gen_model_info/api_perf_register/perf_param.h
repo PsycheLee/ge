@@ -65,6 +65,11 @@ class PerfParamTable {
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
 };
+
+class TilingScheduleConfigTable {
+ public:
+  virtual bool IsEnableBlockLoopAutoTune() const = 0;
+};
 }  // namespace att
 
 #endif  // AUTOFUSE_PERF_PARAM_H

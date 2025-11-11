@@ -34,6 +34,12 @@ class PerfParamTableV1 : public PerfParamTable {
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
 };
+
+class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
+  bool IsEnableBlockLoopAutoTune() const {
+    return true;
+  }
+};
 // 临时对外，后面AscAttImpl注册后删除
 extern const std::string kParamV1Info;}  // namespace att
 #endif  // ATT_UTIL_PARAMS_V1_H_

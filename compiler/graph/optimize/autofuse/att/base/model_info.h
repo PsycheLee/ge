@@ -23,6 +23,7 @@
 #include "util/tenary_op.h"
 
 namespace att {
+class TilingScheduleConfigTable;
 // NO_TAIL用于modelifno等式约束表达父轴大小要整除子轴，no_tail对应的表达式应为div
 const std::string kFatherToChildNoTail = "NO_TAIL";
 // NORMAL 用于modelinfo不等式约束中表达父轴大于子轴， normal对应的表达式应为sub
@@ -185,6 +186,7 @@ struct ModelInfo {
   bool contains_heavy_op{false}; // 包含重型算子，比如where
   bool enable_group_parallel{false}; // 使能group并行
   std::vector<Expr> sizes{}; // 图原始Sizes信息
+  const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;
