@@ -20,6 +20,10 @@ struct GatherSpec {
   bool enable_gather_concat_fusion;
 };
 
+struct PgoSpec {
+  bool need_ffts;
+};
+
 enum class TransposeMode : uint32_t {
   TRANSPOSE_MODE_NORMAL = 0,
   TRANSPOSE_MODE_UNNORMAL = 1,
@@ -41,6 +45,7 @@ struct BackendSpec {
   uint32_t transpose_mode; // 0: normal模式（A2/3不走NDDMA模板）; 1: 非normal模式 A5
   uint32_t set_local_memory_size = 8 * 1024;
   uint32_t max_group_num_per_compile_unit = 5;
+  PgoSpec pgo_spec;
 };
 }  // namespace optimize
 

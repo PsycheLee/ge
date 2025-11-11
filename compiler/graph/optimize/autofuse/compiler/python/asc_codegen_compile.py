@@ -414,13 +414,17 @@ def replace_kernel(kernel_build_dir, graph_name):
 def generate_pgo_code(params, code_gen, pgo_dir, host_build_dir):
     """生成PGO代码"""
     schedule_results = params['schedule_results']
+    device_id = params['device_id']
+    device_id = "0" if device_id is None or not device_id.isdigit() else device_id
     graph_name = gen_valid_name(schedule_results.get_name())
     graph_name = camel_to_snake(graph_name)
     soc_vector_core_cnt = int(get_soc_spec('vector_core_cnt'))
     param_vector_core_num = soc_vector_core_cnt if params['vector_core_num'] is None else int(params['vector_core_num'])
     vector_core_num = str(min(param_vector_core_num, soc_vector_core_cnt))
+    msg = f"[PGO] device_id:{device_id}, graph_name:{graph_name}, vector_core_num:{vector_core_num}"
+    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
-    pgo_src = code_gen.pgo_code_generator(schedule_results, pgo_dir, vector_core_num, str(get_soc_spec('ub_size')))
+    pgo_src = code_gen.pgo_code_generator(schedule_results, pgo_dir, vector_core_num, str(get_soc_spec('ub_size')), device_id)
     generate_file(host_build_dir, graph_name + "_pgo.cpp", pgo_src)
 
 
@@ -464,26 +468,35 @@ def pgo_program_exec(temp_dir, exec_type=0):
     host_build_dir = os.path.join(temp_dir, "host")
     pgo_file = os.path.join(host_build_dir, "pgo")
     mspti_dir = f"{ASCEND_PATH}/tools/mspti"
-    result = subprocess.run(
-        [
-            pgo_file,
-            str(exec_type)
-        ],
-        capture_output=True,
-        text=True,
-        env={
-            "LD_PRELOAD": mspti_dir + "/lib64/libmspti.so",
-            **dict(os.environ)
-        }
-    )
-    logger.debug("start pgo exec log")
-    if result.stdout:
-        for line in result.stdout.splitlines():
-            logger.debug(line)
-    if result.stderr:
-        for line in result.stderr.splitlines():
-            logger.debug(line)
-    logger.debug("end pgo exec log")
+    try:
+        logger.debug("start pgo exec")
+        result = subprocess.run(
+            [
+                pgo_file,
+                str(exec_type)
+            ],
+            text=True,
+            stderr=subprocess.PIPE,
+            env={
+                "LD_PRELOAD": mspti_dir + "/lib64/libmspti.so",
+                **dict(os.environ)
+            },
+            timeout=600 # 暂定，设置超时时间为600秒
+        )
+        # pgo目前仍有部分日志通过stderr输出，后续统一整改为slog
+        if result.stderr:
+            for line in result.stderr.splitlines():
+                logger.debug(line)
+        logger.debug("end pgo exec")
+        if result.returncode != 0:
+            msg = f"pgo exec fail, return code: {result.returncode}\n"
+            # 执行失败时，回退原始解，不打断模型正常执行流程
+            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_ERROR)
+            return False
+        return True
+    except Exception as e:
+        CommonUtility.print_compile_log("", f"pgo exec fail: {str(e)}", AscendCLogLevel.LOG_ERROR)
+        return False
 
 
 def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
@@ -506,6 +519,8 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
     top_n = get_pgo_topn()
 
     top_lines, origin_line, top_n = pgo_get_top_result(search_path, top_n)
+    if top_lines is None or origin_line is None or top_n is None:
+        return False
 
     def comile_and_exec(config_line):
         pgo_write_config(config_path, config_line)
@@ -522,12 +537,17 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
         target_lib_path = os.path.join(pgo_dir, f"lib{graph_name}.so")
         shutil.copy(source_lib_path, target_lib_path)
 
-        pgo_program_exec(temp_dir=temp_dir, exec_type=1)
+        result = pgo_program_exec(temp_dir=temp_dir, exec_type=1)
+        return result
 
     for line in top_lines:
-        comile_and_exec(line)
+        result = comile_and_exec(line)
+        if result is False:
+            return False
 
-    comile_and_exec(origin_line)
+    result = comile_and_exec(origin_line)
+    if result is False:
+        return False
 
     pgo_generate_config(search_path, config_path, top_n)
 
@@ -546,27 +566,35 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
         CommonUtility.print_compile_log("", f"{config_path} exist, skip pgo tuning", AscendCLogLevel.LOG_DEBUG)
         return
 
-    timestamp_set(True, graph_name, "CompileForPGO")
+    timestamp_set(True, graph_name, "CompileKernelForPGO")
     pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
-    timestamp_set(False, graph_name, "CompileForPGO", True)
+    timestamp_set(False, graph_name, "CompileKernelForPGO", True)
 
     timestamp_set(True, graph_name, "GenerateForPGO")
     generate_pgo_code(params=params, code_gen=code_gen, pgo_dir=pgo_dir, host_build_dir=host_build_dir)
     timestamp_set(False, graph_name, "GenerateForPGO", True)
 
-    timestamp_set(True, graph_name, "CompileForPGO")
+    timestamp_set(True, graph_name, "CompilePGO")
     output = pgo_compile(graph_name=graph_name, host_build_dir=host_build_dir)
-    timestamp_set(False, graph_name, "CompileForPGO", True)
+    timestamp_set(False, graph_name, "CompilePGO", True)
 
     if output is None:
         return
     timestamp_set(True, graph_name, "RunForPGO")
-    pgo_program_exec(temp_dir=temp_dir)
+    result = pgo_program_exec(temp_dir=temp_dir)
     timestamp_set(False, graph_name, "RunForPGO", True)
+    if result is False:
+        if os.path.exists(config_path):
+            os.remove(config_path)
+        return
 
     timestamp_set(True, graph_name, "SecondOptimizeForPGO")
-    pgo_second_optimization(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
+    result = pgo_second_optimization(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
     timestamp_set(False, graph_name, "SecondOptimizeForPGO", True)
+    if result is False:
+        if os.path.exists(config_path):
+            os.remove(config_path)
+        return
 
 def _build_args(args_list, input_num, output_num):
     _inputs_ = []
@@ -755,7 +783,7 @@ def asc_graph_compile(*args, temp_dir, params):
     if os.path.exists(kernel_file):
         os.remove(kernel_file)
 
-def compute_graph_compile(*args, temp_dir, params, vector_core_num):
+def compute_graph_compile(*args, temp_dir, params, vector_core_num, device_id):
     """入口为compute graph场景"""
     timestamp_set(True, "start", "Schedule")
     compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
@@ -780,6 +808,7 @@ def compute_graph_compile(*args, temp_dir, params, vector_core_num):
     asc_param['symbol_source_info'] = symbol_source_info
     asc_param['output_symbol_shape'] = params.get('output_symbol_shape', "[]")
     asc_param['vector_core_num'] = vector_core_num
+    asc_param['device_id'] = device_id
     asc_graph_compile(*args, temp_dir=temp_dir, params=asc_param)
 
 
@@ -803,6 +832,7 @@ def asc_codegen_compile(*args, **kwargs):
         op_info = context.get_op_info()
         extra_params = op_info[0].extra_params
         vector_core_num = op_context.get_context().get_addition("_op_vectorcore_num")
+        device_id = op_context.get_context().get_addition("device_id")
         CommonUtility.print_compile_log("", f"params type: {type(extra_params)}, params: {extra_params}",
                                             AscendCLogLevel.LOG_DEBUG)
         #反序列化graph和symbol_source_info
@@ -810,7 +840,7 @@ def asc_codegen_compile(*args, **kwargs):
             CommonUtility.print_compile_log("", f"compute_graph and symbol_source_info do not exist",
                                             AscendCLogLevel.LOG_ERROR)
             raise Exception("An error occurred autofuse compile for check extra_params")
-        compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params, vector_core_num=vector_core_num)
+        compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params, vector_core_num=vector_core_num, device_id=device_id)
 
 
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")

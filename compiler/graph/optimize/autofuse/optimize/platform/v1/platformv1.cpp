@@ -51,6 +51,7 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
       ret->gather_spec.enable_gather_concat_fusion, ret->max_load_num);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_NORMAL);
   ret->set_local_memory_size = 0;
+  ret->pgo_spec = {true};
   return ret;
 }
 
