@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include "graph/compute_graph.h"
-#include "graph_tuner/graph_tuner_errorcode.h"
+#include "common/graph_tuner_errorcode.h"
 #include "fe_llt_utils.h"
 #define protected public
 #define private public

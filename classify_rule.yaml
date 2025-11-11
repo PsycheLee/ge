@@ -140,6 +140,8 @@ fe:
       - cmake
       - scripts/build.sh
       - scripts/build_fe.sh
+      - compiler/graphcompiler/engines/nneng/utils/common/cann_kb_adapter.cc
+      - compiler/graphcompiler/engines/nneng/op_compile_adapter
   llt:
     ut_check:true
     st_check:true

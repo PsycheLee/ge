@@ -111,7 +111,6 @@ target_link_libraries(fe PRIVATE
         intf_pub
         msprof_headers
         cce_headers
-        graph_tuner_headers
         $<$<BOOL:${BUILD_OPEN_PROJECT}>:ascend_hal_headers>
         $<$<BOOL:${BUILD_OPEN_PROJECT}>:opcompiler_headers>
         $<$<NOT:$<BOOL:${BUILD_OPEN_PROJECT}>>:$<BUILD_INTERFACE:tensor_engine_headers>>
@@ -126,7 +125,6 @@ target_link_libraries(fe PRIVATE
 #        graph_base
         register
         opp_registry
-        cann_kb
         c_sec
         runtime
         ascend_protobuf

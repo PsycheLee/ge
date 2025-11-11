@@ -1796,6 +1796,8 @@ bool Configuration::IsEnableFirstLayerQuantization() const {
 
 string Configuration::GetFeLibPath() const { return lib_path_ + "plugin/opskernel/"; }
 
+string Configuration::GetLibPath() const { return lib_path_; }
+
 bool Configuration::GetConfigValueByKey(const std::map<string, string> &options, const string &file_key,
                                         const string &cfg_key, string &value, string &file_path) const {
   std::map<string, string>::const_iterator iter = options.find(file_key);

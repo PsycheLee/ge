@@ -30,9 +30,7 @@ target_link_libraries(graph_tuner_stub
         air_headers
         runtime_headers
         c_sec
-        graph
-    PUBLIC
-        graph_tuner_headers )
+        graph)
 
 install(TARGETS graph_tuner_stub OPTIONAL
         EXPORT graph_tuner_stub-targets

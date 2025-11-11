@@ -26,6 +26,4 @@ target_link_libraries(graphtuner_executor
         metadef_headers
         c_sec_headers
         slog_headers
-    PUBLIC
-        graph_tuner_headers
 )
