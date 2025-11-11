@@ -129,7 +129,7 @@ target_link_libraries(fe_st_whole_process PRIVATE
         GTest::gmock_main
         c_sec_static
         easy_graph
-        cann_kb
+        #cann_kb
         ge_graph_dsl
         mmpa_stub
         slog_stub

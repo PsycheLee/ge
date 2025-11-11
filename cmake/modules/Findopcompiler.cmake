@@ -73,7 +73,7 @@ if(opcompiler_FOUND)
     add_library(te_fusion SHARED IMPORTED)
     set_target_properties(te_fusion PROPERTIES
         INTERFACE_LINK_LIBRARIES "opcompiler_headers"
-        IMPORTED_LINK_DEPENDENT_LIBRARIES "graph;register;slog;c_sec;error_manager;cann_kb"
+        IMPORTED_LINK_DEPENDENT_LIBRARIES "graph;register;slog;c_sec;error_manager"
         IMPORTED_LOCATION "${te_fusion_SHARED_LIBRARY}"
     )
 
