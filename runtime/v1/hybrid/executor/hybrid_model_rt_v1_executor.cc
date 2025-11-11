@@ -18,7 +18,29 @@
 #include "hybrid/executor/rt_callback_manager.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/profiling_definitions.h"
+#include "common/memory/tensor_trans_utils.h"
+#include "formats/utils/formats_trans_utils.h"
 namespace ge {
+namespace {
+InputData GetInputDataFromGertTensors(const std::vector<gert::Tensor> &inputs) {
+  InputData input_data{};
+  for (auto &tensor : inputs) {
+    DataBuffer buffer;
+    buffer.data = const_cast<void *>(tensor.GetAddr());
+    buffer.length = tensor.GetSize();
+    buffer.placement = static_cast<uint32_t>(gert::TensorPlacementUtils::IsOnDevice(tensor.GetPlacement()) ?
+      kPlacementDevice : kPlacementHost);
+    input_data.blobs.emplace_back(buffer);
+    const auto &shape = tensor.GetStorageShape();
+    std::vector<int64_t> dims(shape.GetDimNum());
+    for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
+      dims[i] = shape[i];
+    }
+    input_data.shapes.emplace_back(dims);
+  }
+  return input_data;
+}
+}
 namespace hybrid {
 HybridModelRtV1Executor::HybridModelRtV1Executor(HybridModel *const model, const uint32_t device_id,
                                                  const rtStream_t stream, ThreadPool *const thread_pool)
@@ -141,6 +163,34 @@ Status HybridModelRtV1Executor::Execute(const InputData &input_data, ExecuteArgs
   return Execute(args);
 }
 
+Status HybridModelRtV1Executor::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) {
+  ExecuteArgs args;
+  args.ctrl_args = ctrl_args;
+  InputData input_data = GetInputDataFromGertTensors(inputs);
+
+  GE_ASSERT_SUCCESS(Execute(input_data, args));
+  GE_ASSERT_EQ(args.output_desc.size(), args.outputs.size());
+  ctrl_args = args.ctrl_args;
+  outputs.clear();
+  outputs.resize(args.outputs.size());
+  size_t out_index = 0U;
+  for (auto &gert_tensor : outputs) {
+    const auto &tensor_desc = args.output_desc[out_index];
+    auto &tensor_value = args.outputs[out_index];
+    const GeShape ge_shape(tensor_desc->GetShape().GetDims());
+    GeTensorDesc ge_tensor_desc(ge_shape, tensor_desc->GetFormat(), tensor_desc->GetDataType());
+    vector<ge::Tensor> ge_tensors;
+    GE_ASSERT_SUCCESS(BuildDeviceTensor(tensor_value, ge_tensor_desc, tensor_value.GetSize(), ge_tensors));
+    GE_ASSERT_TRUE(outputs.size() == 1U);
+    GE_ASSERT_SUCCESS(TensorTransUtils::Tensor2GertTensor(ge_tensors[0U], outputs[out_index]));
+    GELOGD("Set output[%d], tensor size = %zu, shape = [%s]", out_index,
+           gert_tensor.GetSize(), formats::GertShapeToString(gert_tensor.GetStorageShape()).c_str());
+    ++out_index;
+  }
+  return SUCCESS;
+}
+
 Status HybridModelRtV1Executor::Execute(ExecuteArgs &args) {
   GELOGD("Start to execute model.");
   const auto root_graph_item = model_->GetRootGraphItem();
@@ -172,7 +222,7 @@ Status HybridModelRtV1Executor::Execute(ExecuteArgs &args) {
   context_.iteration += 1;
   executor_.Reset();
   if (ret == END_OF_SEQUENCE) {
-    args.is_eos = true;
+    args.ctrl_args.is_eos = true;
   } else {
     if (ret != ge::SUCCESS) {
       GELOGE(ret, "[Invoke][ExecuteGraphInternal] Failed, ret:%u.", ret);

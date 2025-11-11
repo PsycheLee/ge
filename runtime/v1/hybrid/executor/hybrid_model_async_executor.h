@@ -36,6 +36,7 @@ class HybridModelAsyncExecutor {
 
   Status Init(const rtStream_t stream = nullptr);
 
+  // dflow
   Status Execute(const std::vector<DataBuffer> &inputs,
                  const std::vector<GeTensorDesc> &input_desc,
                  std::vector<DataBuffer> &outputs,
@@ -43,6 +44,7 @@ class HybridModelAsyncExecutor {
                  rtStream_t stream = nullptr);
 
   Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   Status ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                  rtStream_t stream = nullptr);

@@ -266,7 +266,7 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<DataBuffer> &inputs,
   GELOGI("Start to execute model.");
   output_cache_.clear();
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
+  args.ctrl_args.stream = stream;
   args.inputs.resize(inputs.size());
   args.outputs.resize(outputs.size());
   for (size_t i = 0U; i < inputs.size(); ++i) {
@@ -358,6 +358,25 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<GeTensor> &inputs, st
     ++out_index;
   }
 
+  return SUCCESS;
+}
+
+/*
+ * outputs是要返回给用户的数据，为GE申请位于host上的内存。
+ * executor_->Execute出参executor_outputs是位于device上的内存，需要调用CopyOutputs接口拷贝到host上，保存在outputs中，
+ * 返回给用户，由用户释放。
+ */
+Status HybridModelAsyncExecutor::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  GELOGD("Start to execute model.");
+  GE_CHECK_NOTNULL(executor_);
+  std::vector<gert::Tensor> executor_outputs;
+  HybridModelExecutor::CtrlArgs ctrl_args;
+  GE_CHK_STATUS_RET(executor_->Execute(inputs, executor_outputs, ctrl_args),
+    "[Invoke][Execute] Failed, model_id = %u.", model_id_);
+
+  GE_CHK_STATUS_RET(executor_->CopyOutputs(executor_outputs, outputs),
+      "[Invoke][CopyOutputs]Failed to copy outputs, model_id = %u.", model_id_);
+  GELOGD("Done copying output data successfully. output count = %zu", outputs.size());
   return SUCCESS;
 }
 

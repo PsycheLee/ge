@@ -156,6 +156,8 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
                                 std::vector<gert::Tensor> &outputs, const rtStream_t stream) override;
   Status Execute(const InputData &input_data, ExecuteArgs &args) override;
   Status Execute(ExecuteArgs &args) override;
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) override;
   void Stop() override;
   bool NeedBuildDeviceTensorAsOutput() const override;
   Status BuildDeviceTensor(TensorValue &output_tensor, GeTensorDesc &ge_tensor_desc, const int64_t output_size,

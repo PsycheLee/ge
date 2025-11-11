@@ -876,7 +876,7 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
                                              std::shared_ptr<ModelListener> listener) const {
   GELOGI("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
   std::vector<ge::Tensor> output_tensor_info_list;
-  if (args.is_eos) {
+  if (args.ctrl_args.is_eos) {
     RecycleOutputs(args, stream_);
     GELOGI("End of sequence, model id = %u.", model_id_);
     GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, output_tensor_info_list, listener));
@@ -1087,7 +1087,7 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
   GE_ASSERT_SUCCESS(ret, "Failed to execute rt v2 model for graph %s, model_id %u.", name_.c_str(), model_id_);
 
   for (size_t i = 0U; i < num_outputs_; i++) {
-    auto &desc = output_descs_[i]; 
+    auto &desc = output_descs_[i];
     if (desc->GetDataType() != ge::DT_STRING) {
       rt_outputs_[i]->SetSize(GetSizeInBytes(rt_outputs_[i]->GetShapeSize(), desc->GetDataType()));
     }
@@ -1168,7 +1168,7 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
             (outputs[i].GetTensorDesc().GetPlacement() == kPlacementDevice) ? gert::kOnDeviceHbm : gert::kOnHost;
         rt_outputs_[i]->SetPlacement(placement);
       }
-      
+
       if (logLevel_ <= DLOG_DEBUG) {
         GELOGD("The user did specify output memory when index = %zu, address = %p, size = %zu, placement = %d",
               i, address, size, static_cast<int32_t>(rt_outputs_[i]->GetPlacement()));
@@ -1273,7 +1273,7 @@ Status HybridModelRtV2Executor::TryBatchMemcpy(BatchMemcpyArgs &args) {
 
 Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs &args) {
   gert::ModelExecuteArg model_args;
-  model_args.stream = args.stream != nullptr ? args.stream : stream_;
+  model_args.stream = args.ctrl_args.stream != nullptr ? args.ctrl_args.stream : stream_;
   GELOGI("Start execute hybrid model v2 executor of graph %s, stream: %p", name_.c_str(), model_args.stream);
   const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
   GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");
@@ -1369,7 +1369,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
                                       rt_outputs_.size(), config);
   free_mem_block_callback();
   if (ret == END_OF_SEQUENCE) {
-    args.is_eos = true;
+    args.ctrl_args.is_eos = true;
     (void)DoRtStreamSyncWithTimeout(model_args.stream);
     if (mem_synchronizer != nullptr) {
       mem_synchronizer->Recycle();
@@ -1406,6 +1406,146 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
 
     args.outputs.emplace_back(output->GetAddr(), buffer_size, placement);
     RtShapeAsGeShape(output->GetStorageShape(), desc->MutableShape());
+  }
+  return ge::SUCCESS;
+}
+
+/*
+ * 输入内存说明：
+ * inputs 为输入数据，可能位于host或device, 但是模型执行一般是要求输入位于device，因此有了rt_inputs_，
+ * rt_inputs_只是引用内存，不负责释放。
+ *  如果args.inputs[i]为host内存，则新申请device内存，并把数据拷贝过去，内存释放由input_mem_block负责。rt_inputs_[i]引用新申请内存
+ *  如果args.inputs[i]为device内存，rt_inputs_[i]引用args.inputs[i]，内存由args.inputs[i]负责释放。
+ *
+ * 输出内存说明：
+ * 输出由执行器申请，保存在outputs，一般是device内存，后续需要调用CopyOutputs拷贝到host上，返回给用户
+ */
+Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) {
+  gert::ModelExecuteArg model_args;
+  model_args.stream = ctrl_args.stream != nullptr ? ctrl_args.stream : stream_;
+  GELOGI("Start execute hybrid model v2 executor of graph %s, stream: %p", name_.c_str(), model_args.stream);
+  const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
+  GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");
+  auto *allocator =
+      allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
+  GE_ASSERT_NOTNULL(allocator, "Failed get scalable allocator");
+  auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
+  std::vector<MemBlock *> input_mem_block;
+  auto free_mem_block_callback = [&input_mem_block] () {
+    for (auto &mem_block : input_mem_block) {
+      mem_block->Free();
+    }
+  };
+  GE_MAKE_GUARD(free_mem, free_mem_block_callback);
+  GE_CHECK_LE(num_inputs_, inputs.size());
+
+  int32_t cur_device_id = -1;
+  if (run_ctx_.enable_input_batch_cpy_) {
+    batch_memcpy_args_.Clear();
+    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+  }
+  size_t idx = 0;
+  for (size_t i = 0U; i < num_inputs_; ++i) {
+    // 内存所有权仍然在arg_input，ref_input只是引用内存地址，不负责释放内存
+    const auto &arg_input = inputs.at(i);
+    auto &ref_input = rt_inputs_.at(i);
+
+    // update shape
+    ref_input->MutableOriginShape() = arg_input.GetOriginShape();
+    ref_input->MutableStorageShape() = arg_input.GetStorageShape();
+    // ge.exec.placement, not public, tensorflow may set
+    if (run_ctx_.host_exec_flag_) {
+      GE_ASSERT_TRUE(arg_input.GetPlacement() == gert::TensorPlacement::kOnHost,
+                     "host exec, but ref_input[%zu] is on device", i);
+      ref_input->SetData(gert::TensorData(const_cast<void *>(arg_input.GetAddr()), nullptr,
+        arg_input.GetSize(), gert::kOnHost));
+    } else if (arg_input.GetPlacement() == gert::TensorPlacement::kOnDeviceHbm) {
+      GELOGD("Construct RT2 ref_input index[%u], placement: %u, no need to execute rtMemcpy.", i,
+             gert::TensorPlacement::kOnDeviceHbm);
+      ref_input->SetData(gert::TensorData(const_cast<void *>(arg_input.GetAddr()), nullptr,
+        arg_input.GetSize(), gert::kOnDeviceHbm));
+    } else {
+      MemBlock *mem_block_to_keep = nullptr;
+      if (run_ctx_.enable_input_batch_cpy_) {
+        const auto arg_input_size = arg_input.GetSize();
+        GE_CHECK_LE(arg_input_size, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
+        const auto data_size =
+            ((arg_input_size + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
+        auto mem_block = allocator->Malloc(data_size);
+        GE_ASSERT_NOTNULL(mem_block);
+        GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", data_size);
+        mem_block_to_keep = mem_block;
+        ref_input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
+        if (arg_input_size == 0) {
+          GELOGD("Skip ref_input[%zu] with length %zu, no need to execute rtMemcpy.", i, arg_input.GetSize());
+          input_mem_block.emplace_back(mem_block_to_keep);
+          continue;
+        }
+        DataBuffer data_buffer(const_cast<void *>(arg_input.GetAddr()), arg_input.GetSize());
+        BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = data_buffer,
+                                            .data_size = data_size, .mem_addr = ref_input->GetAddr()};
+        PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+      } else {
+        GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(allocator, arg_input.GetAddr(),
+            arg_input.GetSize(), *ref_input, mem_block_to_keep));
+        GE_ASSERT_NOTNULL(mem_block_to_keep);
+      }
+
+      input_mem_block.emplace_back(mem_block_to_keep);
+    }
+    GELOGI("  Input %zu %s", i, DebugString(*ref_input).c_str());
+  }
+  GE_ASSERT_SUCCESS(CheckInputIsOnDevice());
+
+  if (run_ctx_.enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
+    GE_ASSERT_SUCCESS(TryBatchMemcpy(batch_memcpy_args_));
+  }
+
+  outputs.clear();
+  outputs.resize(rt_outputs_.size());
+  for (size_t i = 0UL; i < rt_outputs_.size(); ++i) {
+    outputs[i].MutableFormat() = rt_outputs_[i]->GetFormat();
+    outputs[i].MutableStorageShape() = rt_outputs_[i]->GetStorageShape();
+    outputs[i].MutableOriginShape() = rt_outputs_[i]->GetOriginShape();
+    outputs[i].SetDataType(rt_outputs_[i]->GetDataType());
+    outputs[i].SetPlacement(gert::TensorPlacement::kTensorPlacementEnd);
+    outputs[i].SetData(gert::TensorData(nullptr));
+    rt_outputs_[i] = &outputs[i];
+  }
+
+  ProfilerCollector *profiler_collector = nullptr;
+  model_args.external_allocator = allocators;
+  if (gert::GlobalProfilingWrapper::GetInstance()->GetEnableFlags() > 0UL) {
+    profiler_collector = profiler_collector_.get();
+    profiler_collector->host_cpu_flag_ = run_ctx_.host_exec_flag_;
+  }
+  const auto config = gert::RtV2ExecutorInterface::RunConfig(run_ctx_.iterations_per_loop_, profiler_collector);
+
+  model_args.external_stream_allocator = &(run_ctx_.dev_resource_allocator_.stream_allocator);
+  model_args.external_event_allocator = &(run_ctx_.dev_resource_allocator_.event_allocator);
+  model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
+
+  TryUpdateStreamCoreLimits(model_args.stream);
+
+  const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
+                                      rt_outputs_.size(), config);
+  free_mem_block_callback();
+  if (ret == END_OF_SEQUENCE) {
+    ctrl_args.is_eos = true;
+    (void)DoRtStreamSyncWithTimeout(model_args.stream);
+    if (mem_synchronizer != nullptr) {
+      mem_synchronizer->Recycle();
+    }
+    return ge::SUCCESS;
+  } else {
+    GE_ASSERT_SUCCESS(ret, "Failed to execute rt v2 model for graph %s, model_id %u.", name_.c_str(), model_id_);
+  }
+  GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(model_args.stream));
+  GELOGI("Execute sync rt v2 model for graph %s succeed", name_.c_str());
+  if (mem_synchronizer != nullptr) {
+    GELOGI("start to recycle memory. graph %s, stream: %p", name_.c_str(), model_args.stream);
+    mem_synchronizer->Recycle();
   }
   return ge::SUCCESS;
 }

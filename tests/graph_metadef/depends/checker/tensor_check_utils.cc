@@ -201,4 +201,60 @@ Status TensorCheckUtils::CheckGeTensorEqGertTensor(const GeTensor &ge_tensor, co
 
   return GRAPH_SUCCESS;
 }
+
+Status TensorCheckUtils::CheckGeTensorEqGertTensorWithData(const GeTensor &ge_tensor, const gert::Tensor &gert_tensor) {
+  auto ge_tensor_desc = ge_tensor.GetTensorDesc();
+  if (ge_tensor_desc.GetDataType() != gert_tensor.GetDataType()) {
+    std::cerr << "data type not equal, expected " << gert_tensor.GetDataType() << ", actual "
+              << ge_tensor_desc.GetDataType() << std::endl;
+    return GRAPH_FAILED;
+  }
+  if (ge_tensor_desc.GetFormat() != gert_tensor.GetFormat().GetStorageFormat()) {
+    std::cerr << "storage format not equal, expected " << gert_tensor.GetFormat().GetStorageFormat() << ", actual "
+              << ge_tensor_desc.GetFormat() << std::endl;
+    return GRAPH_FAILED;
+  }
+  if (ge_tensor_desc.GetFormat() != gert_tensor.GetFormat().GetOriginFormat()) {
+    std::cerr << "origin format not equal, expected " << gert_tensor.GetFormat().GetOriginFormat() << ", actual "
+              << ge_tensor_desc.GetFormat() << std::endl;
+    return GRAPH_FAILED;
+  }
+
+  if (ge_tensor_desc.IsOriginShapeInitialized()) {
+    if (ShapeStr(ge_tensor_desc.GetOriginShape()) != ShapeStr(gert_tensor.GetShape().GetOriginShape())) {
+      std::cerr << "origin shape not equal, expected " << ShapeStr(gert_tensor.GetShape().GetOriginShape())
+                << ", actual " << ShapeStr(ge_tensor_desc.GetOriginShape()) << std::endl;
+      return GRAPH_FAILED;
+    }
+  }
+
+  if (ShapeStr(ge_tensor_desc.GetShape()) != ShapeStr(gert_tensor.GetShape().GetStorageShape())) {
+    std::cerr << "storage shape not equal, expected " << ShapeStr(gert_tensor.GetShape().GetStorageShape())
+              << ", actual " << ShapeStr(ge_tensor_desc.GetShape()) << std::endl;
+    return GRAPH_FAILED;
+  }
+  auto exp_placement = gert::TensorPlacementUtils::IsOnDevice(gert_tensor.GetPlacement())
+                           ? ge::Placement::kPlacementDevice
+                           : ge::Placement::kPlacementHost;
+  if (ge_tensor_desc.GetPlacement() != exp_placement) {
+    std::cerr << "placement not equal, expected " << exp_placement << ", actual " << ge_tensor_desc.GetPlacement()
+              << std::endl;
+    return GRAPH_FAILED;
+  }
+  if (ge_tensor.GetData().GetSize() != gert_tensor.GetSize()) {
+    std::cerr << "data size not equal, expected " << gert_tensor.GetSize() << ", actual "
+              << ge_tensor.GetData().GetSize() << std::endl;
+    return GRAPH_FAILED;
+  }
+  const uint8_t *origin_data = ge_tensor.GetData().GetData();
+  const uint8_t *gert_data = reinterpret_cast<const uint8_t *>(gert_tensor.GetAddr());
+  for (size_t i = 0U; i < ge_tensor.GetData().GetSize(); ++i) {
+    if (origin_data[i] != gert_data[i]) {
+      std::cerr << "data not equal, expected " << gert_data[i] << ", actual " << origin_data[i] << std::endl;
+      return GRAPH_FAILED;
+    }
+  }
+
+  return GRAPH_SUCCESS;
+}
 }  // namespace ge

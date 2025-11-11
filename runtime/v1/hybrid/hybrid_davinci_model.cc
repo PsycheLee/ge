@@ -64,6 +64,10 @@ class HybridDavinciModel::Impl {
     return executor_.Execute(inputs, outputs);
   }
 
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+    return executor_.Execute(inputs, outputs);
+  }
+
   Status ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
                                                std::vector<gert::Tensor> &outputs,
                                                const rtStream_t stream) {
@@ -218,6 +222,11 @@ Status HybridDavinciModel::Execute(const std::vector<DataBuffer> &inputs,
 }
 
 Status HybridDavinciModel::Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
+  GE_CHECK_NOTNULL(impl_);
+  return impl_->Execute(inputs, outputs);
+}
+
+Status HybridDavinciModel::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
   GE_CHECK_NOTNULL(impl_);
   return impl_->Execute(inputs, outputs);
 }

@@ -38,6 +38,8 @@ class HybridModelRtV1Executor : public HybridModelExecutor {
   bool NeedBuildDeviceTensorAsOutput() const override;
 
   Status Execute(ExecuteArgs &args) override;
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) override;
 
   Status Execute(const InputData &input_data, ExecuteArgs &args) override;
 

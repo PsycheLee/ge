@@ -167,6 +167,7 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_execute_by_runGraph_with_rtv1_with_ge
                             ge::DT_INT32,                              // data type
                             (void *) tensor_data.data()};
   std::vector<gert::Tensor> gert_outputs;
+  ASSERT_EQ(executor.Execute(gert_inputs, gert_outputs), SUCCESS);
 }
 
 TEST_F(UtestHybridModelAsyncExecutor, Test_execute_by_runGraph_with_rtv2) {

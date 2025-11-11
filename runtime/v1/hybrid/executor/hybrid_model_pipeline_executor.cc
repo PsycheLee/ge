@@ -358,7 +358,7 @@ Status HybridModelPipelineExecutor::ProcessOnlineModel(const InputData &input_da
   const char_t *iter_per_run = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ITER_NUM, iter_per_run);
   if (iter_per_run != nullptr) {
-    args.num_loops = static_cast<int32_t>(strtol(iter_per_run, nullptr, kDefaultLoopCount));
+    args.ctrl_args.num_loops = static_cast<int32_t>(strtol(iter_per_run, nullptr, kDefaultLoopCount));
   }
   return Execute(args);
 }
@@ -370,8 +370,17 @@ Status HybridModelPipelineExecutor::Execute(const InputData &input_data, Execute
   return FAILED;
 }
 
+Status HybridModelPipelineExecutor::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) {
+  (void)ctrl_args;
+  (void)outputs;
+  (void)inputs;
+  GELOGE(FAILED, "Pipeline executor not support upper interface RunGraph");
+  return FAILED;
+}
+
 Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
-  const int32_t loop_count = args.num_loops;
+  const int32_t loop_count = args.ctrl_args.num_loops;
   GE_CHECK_GE(loop_count, kMinLoopCount);
 
   auto &inputs = args.inputs;
@@ -407,7 +416,7 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
     GELOGD("Start to sync result of executor[%zu]", i);
     auto ret = futures[i].get();
     if (ret == END_OF_SEQUENCE) {
-      args.is_eos = true;
+      args.ctrl_args.is_eos = true;
       continue;
     }
     if (ret != SUCCESS) {

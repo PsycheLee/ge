@@ -1065,8 +1065,8 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
-  args.is_eos = true;
+  args.ctrl_args.stream = stream;
+  args.ctrl_args.is_eos = true;
   ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, nullptr, nullptr);
   EXPECT_EQ(ret, END_OF_SEQUENCE);
   RuntimeStub::Reset();

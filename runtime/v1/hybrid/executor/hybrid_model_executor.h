@@ -14,25 +14,31 @@
 #include "hybrid/executor/hybrid_execution_context.h"
 #include "hybrid/executor/callback_manager.h"
 #include "hybrid/executor/subgraph_executor.h"
+#include "runtime/gert_api.h"
 
 namespace ge {
 namespace hybrid {
 class HybridModelExecutor {
  public:
-  struct ExecuteArgs {
-    std::vector<TensorValue> inputs;
-    std::vector<ConstGeTensorDescPtr> input_desc;
-    std::vector<TensorValue> outputs;
-    std::vector<ConstGeTensorDescPtr> output_desc;
+  struct CtrlArgs {
     bool is_eos = false;
     int32_t num_loops = 10;
     rtStream_t stream = nullptr;
   };
 
+  struct ExecuteArgs {
+    std::vector<TensorValue> inputs;
+    std::vector<ConstGeTensorDescPtr> input_desc;
+    std::vector<TensorValue> outputs;
+    std::vector<ConstGeTensorDescPtr> output_desc;
+    CtrlArgs ctrl_args;
+  };
+
   explicit HybridModelExecutor(HybridModel *const model, uint32_t device_id, rtStream_t stream)
     : model_(model),
       device_id_(device_id),
-      stream_(stream) {};
+      stream_(stream),
+      host_allocator_(gert::AllocatorFactory::Create("", gert::kOnHost)) {};
   virtual ~HybridModelExecutor() {};
   virtual Status Init(CallbackManager *const callback_manager = nullptr) = 0;
   // interface is called by sess.RunGraphWithStream with dynamic model, will return output tensor to usr
@@ -46,6 +52,9 @@ class HybridModelExecutor {
   virtual Status Execute(ExecuteArgs &args) = 0;
   // interface is called by sess.RunGraph
   virtual Status Execute(const InputData &input_data, ExecuteArgs &args) = 0;
+  // interface is called by sess.RunGraph
+  virtual Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) = 0;
   // interface is called by sess.RunGraphAsync
   virtual Status ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
                                     std::shared_ptr<ModelListener> listener) = 0;
@@ -56,8 +65,9 @@ class HybridModelExecutor {
                                    std::vector<ge::Tensor> &outputs) const;
   Status CopyOutputs(HybridModelExecutor::ExecuteArgs &args, OutputData *const output_data,
                      std::vector<ge::Tensor> &outputs) const;
+  Status CopyOutputs(const std::vector<gert::Tensor> &executor_outputs, std::vector<gert::Tensor> &uer_outputs) const;
   static void ParserContextOption(const std::string &option_name, std::string &option_value);
-
+  Allocator *GetHostAllocator() const { return host_allocator_.get(); }
  protected:
   Status InitInputDesc();
   Status SyncVarData() const;
@@ -80,6 +90,7 @@ class HybridModelExecutor {
   std::map<uint32_t, int64_t> index_to_tensor_size_;
   std::map<uint32_t, GeTensorDescPtr> index_to_tensor_desc_;
   std::vector<bool> is_input_dynamic_;
+  std::unique_ptr<Allocator> host_allocator_;
 };
 }  // namespace hybrid
 }  // namespace ge

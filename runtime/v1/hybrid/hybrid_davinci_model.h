@@ -39,6 +39,8 @@ class HybridDavinciModel {
 
   Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
 
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
+
   Status ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                                 const rtStream_t stream = nullptr);
   Status ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
