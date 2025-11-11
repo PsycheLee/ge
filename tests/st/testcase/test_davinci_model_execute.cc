@@ -60,7 +60,6 @@ using namespace std;
 using namespace testing;
 using namespace gert;
 
-extern std::string g_qos_manager_stub_mock;
 namespace ge {
 void SetGeModelAttrs(const GeModelPtr &ge_model, bool set_sub_mem_infos = false) {
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240));
@@ -88,7 +87,6 @@ class DavinciModelTest : public testing::Test {
     ReInitGe();
     BenchEnv::Init();
     actual_info_type.clear();
-    g_qos_manager_stub_mock = "";
     (void)mmGetEnv("ASCEND_OPP_PATH", old_path_env_, MMPA_MAX_PATH);
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   }
@@ -98,7 +96,6 @@ class DavinciModelTest : public testing::Test {
     actual_info_type.clear();
     char runtime2_env[MMPA_MAX_PATH] = {'1'};
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-    g_qos_manager_stub_mock = "";
     if (strlen(old_path_env_) > 0U) {
       mmSetEnv("ASCEND_OPP_PATH", old_path_env_, 1);
     }
@@ -3054,8 +3051,6 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
   GeTensor sync_tensor_2(sync_tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_2), sizeof(value_2));
   GeTensor sync_tensor_3(sync_tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_3), sizeof(value_3));
   const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   std::vector<uint32_t> model_ids;
 

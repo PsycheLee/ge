@@ -70,8 +70,6 @@ class HcclTaskInfo : public TaskInfo {
 
   Status SetOverflowAddrs(const std::shared_ptr<OpDesc> &op_desc, std::vector<GETaskKernelHcclInfo> &kernel_hccl_infos);
 
-  Status SetQosCfg(const std::shared_ptr<OpDesc> &op_desc, std::vector<GETaskKernelHcclInfo> &kernel_hccl_infos) const;
-
   bool IsReduceOp(const std::string &hccl_type) const;
 
   bool UpdateOutputAddr(const std::string &hccl_type) const;

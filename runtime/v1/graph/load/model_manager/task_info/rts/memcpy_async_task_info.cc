@@ -11,7 +11,6 @@
 
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_utils.h"
-#include "lib_qos_manager.h"
 #include "common/checker.h"
 #include "common/runtime_api_wrapper.h"
 
@@ -42,8 +41,6 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
 
   GE_ASSERT_TRUE((!(iow_addrs.output_logic_addrs.empty())),
                  "[Check][Param] Op:%s, output logic addr list is empty.", op_desc->GetName().c_str());
-  GE_CHK_STATUS_RET(SetQosCfg(op_desc), "[Set][SetQosCfg] Fail for op:%s(%s)",
-                    op_desc->GetName().c_str(), op_desc->GetType().c_str());
 
   const auto args_placement = ((args_mem_type_ & RT_MEMORY_TS) == 0U)
       ? ArgsPlacement::kArgsPlacementHbm : ArgsPlacement::kArgsPlacementTs;
@@ -182,34 +179,6 @@ Status MemcpyAsyncTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_m
 
 Status MemcpyAsyncTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) {
   args_io_addrs_updater_.GenArgsRefreshInfos(infos, 0UL, pls_);
-  return SUCCESS;
-}
-
-Status MemcpyAsyncTaskInfo::SetQosCfg(const std::shared_ptr<OpDesc> &op_desc) {
-  GE_CHECK_NOTNULL(op_desc);
-  bool qos_is_enable = false;
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
-    int32_t device_id = 0;
-    GE_CHK_RT_RET(rtGetDevice(&device_id));
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc));
-    QosConfig info = {};
-    qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
-    if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "MemcpyAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-                         parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      GELOGE(INTERNAL_ERROR, "MemcpyAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-             parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      return FAILED;
-    }
-
-    // |----mpamid:bit4~11(0~127)|------qos:bit0~3(0~7)|
-    qosCfg_ = ((static_cast<uint32_t>(info.qos) & 0XFU) | ((static_cast<uint32_t>(info.mpamId) & 0xFFU) << 4U));
-    GELOGI("Memcpy async set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u",
-           op_desc->GetName().c_str(), parallel_group_id, info.qos, info.mpamId);
-  }
   return SUCCESS;
 }
 

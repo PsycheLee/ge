@@ -245,7 +245,6 @@ class ModelUtils {
   static bool IsSuppoprtAddrRefreshable(const uint64_t mem_types);
   static void GetAddrRefreshableFlagsByMemTypes(const std::vector<uint64_t> &mem_types, std::vector<uint8_t> &flags);
   static bool IsFeatureMapOrModelIoType(const uint64_t mem_type);
-  static bool CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, const OpDescPtr &op_desc);
   static Status GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
                                    std::shared_ptr<gert::OpImplSpaceRegistryV2Array> &space_registries);
   static bool IsAICoreKernel(const ge::ccKernelType kernel_type);

@@ -85,7 +85,6 @@ add_executable(ffts_ut
         ${CMAKE_CURRENT_LIST_DIR}/../graph_constructor/graph_constructor.cc
         ${CMAKE_CURRENT_LIST_DIR}/../graph_constructor/ffts_llt_utils.cc
         ${CMAKE_CURRENT_LIST_DIR}/../stub/slog_stub.cc
-        ${CMAKE_CURRENT_LIST_DIR}/../stub/qos_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/../stub/runtime_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/aic_aiv_task_builder_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/data_context_unittest.cc
@@ -119,7 +118,6 @@ target_include_directories(ffts_ut PRIVATE
         ${OP_PROTO_DIR}
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/ffts_ut
-        ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager)
 
 # get sys_version
 execute_process(COMMAND grep -Po "^\\d+\\.\\d+" ${TOP_DIR}/build/product/onetrack/sys_version/sys_version.conf

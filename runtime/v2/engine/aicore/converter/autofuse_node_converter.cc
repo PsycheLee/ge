@@ -50,7 +50,7 @@ bg::ValueHolderPtr AutofuseLaunch(const ge::NodePtr &node,
   auto shapebuffer_addr = bg::AllocShapeBufferMem(kOnDeviceHbm, node, *(global_data));
   // get qos info
   bg::ValueHolderPtr qos = nullptr;
-  if (GetQosInfo(node, qos) != ge::SUCCESS) {
+  if (GetQosInfo(qos) != ge::SUCCESS) {
     return {};
   }
   auto node_info = task_def->kernel_with_handle().node_info() + "/";

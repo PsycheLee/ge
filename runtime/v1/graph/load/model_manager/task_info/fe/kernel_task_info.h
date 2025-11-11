@@ -210,7 +210,6 @@ class KernelTaskInfo : public TaskInfo {
   Status UpdateContinuousArgs(const std::vector<uint64_t> &active_mem_base_addr,
                               void *const host_args,
                               const size_t host_args_len);
-  Status SetQosCfg();
 
   Status InitPreprocessTask(const OpDescPtr &op_desc);
 

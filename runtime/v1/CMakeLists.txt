@@ -235,7 +235,6 @@ target_link_libraries(ge_executor PRIVATE
     ascend_protobuf_static
     json
     ascend_dump
-    qos_manager
     c_sec
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
@@ -372,7 +371,6 @@ target_link_libraries(davinci_executor
     ascend_dump
     opp_registry
     runtime
-    qos_manager
     error_manager
     ascend_protobuf
     c_sec
@@ -464,7 +462,6 @@ target_link_libraries(hybrid_executor
     davinci_executor
     ascend_dump
     error_manager
-    qos_manager
     ascend_protobuf
     unified_dlog
     platform

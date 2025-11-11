@@ -16,13 +16,10 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "exec_runtime/execution_runtime.h"
 
-extern std::string g_qos_manager_stub_mock;
-
 namespace ge {
 class UtestMemcpyAddrAsyncTaskInfo : public testing::Test {
 protected:
   void SetUp() override {
-    g_qos_manager_stub_mock = "";
     ExecutionRuntime::in_heterogeneous_executor_ = false;
     ModelInit();
     TaskDefInit();
@@ -30,7 +27,6 @@ protected:
   }
 
   void TearDown() override {
-    g_qos_manager_stub_mock = "";
     ExecutionRuntime::in_heterogeneous_executor_ = false;
   }
 
@@ -174,21 +170,4 @@ TEST_F(UtestMemcpyAddrAsyncTaskInfo, distribute_david) {
   EXPECT_EQ(task_info.Init(task_def_, &model_, args_, workspace, iow_addrs), SUCCESS);
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
 }
-
-TEST_F(UtestMemcpyAddrAsyncTaskInfo, test_SetQosCfg) {
-  MemcpyAddrAsyncTaskInfo task_info;
-  const auto op_desc = CreateOpDesc("memcpyaddrasync", MEMCPYADDRASYNC);
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 1);
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-
-  // rtKernelLaunchWithFlag -> RT_ERROR_INVALID_VALUE
-  EXPECT_EQ(task_info.SetQosCfg(op_desc), SUCCESS);
-  EXPECT_EQ(task_info.qosCfg_, 0x0011);
-
-  MemcpyAddrAsyncTaskInfo memcpy_addr_async_task_info1;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0xFFFFFFFE);
-  EXPECT_EQ(memcpy_addr_async_task_info1.SetQosCfg(op_desc), FAILED);
-}
-
 }  // namespace ge

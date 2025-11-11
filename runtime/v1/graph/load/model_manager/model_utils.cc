@@ -24,7 +24,6 @@
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
 #include "framework/common/runtime_tensor_desc.h"
-#include "lib_qos_manager.h"
 #include "base/err_msg.h"
 
 namespace ge {
@@ -1498,21 +1497,6 @@ bool ModelUtils::IsFeatureMapOrModelIoType(const uint64_t mem_type) {
   return ((mem_type == kFmMemType) ||
           (mem_type == static_cast<uint64_t>(RT_MEMORY_HBM)) || (mem_type == static_cast<uint64_t>(RT_MEMORY_L2)) ||
           (mem_type == static_cast<uint64_t>(RT_MEMORY_DEFAULT)));
-}
-
-bool ModelUtils::CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, const OpDescPtr &op_desc) {
-  bool reserved = false;
-  const QosErrorCode qos_ret = RT_IS_PAR_GID_RESERVED(parallel_group_id, &reserved);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && reserved) {
-    const std::string reason = "parallel group id must not be reserved, opname:" + op_desc->GetName() +
-                                ", group id=" + std::to_string(parallel_group_id);
-    REPORT_PREDEFINED_ERR_MSG("E14002", std::vector<const char_t *>({"attribute", "reason"}),
-                              std::vector<const char_t *>({ATTR_NAME_PARALLEL_GROUP_ID.c_str(), reason.c_str()}));
-    GELOGE(INTERNAL_ERROR, "Parallel group id must not be reserved, group id:0x%x, opname:%s",
-            parallel_group_id, op_desc->GetName().c_str());
-    return false;
-  }
-  return true;
 }
 
 Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,

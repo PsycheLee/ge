@@ -52,8 +52,6 @@ Status RtsKernelTaskBuilder::BuildMemcpyAsyncTask(const GetOpDescFunc &get_op_de
   task->count_ = kernel_def.count();
   task->kind_ = static_cast<rtMemcpyKind_t>(kernel_def.kind());
   UpdateCopyKind(op_desc, task->kind_);
-  GE_CHK_STATUS_RET(BuildTaskUtils::SetQosCfg(op_desc, task->cfg_),
-                    "[Set][QosCfg] failed.");
 
   const auto addresses = BuildTaskUtils::JoinAddresses(BuildTaskUtils::GetAddresses(op_desc, param, false));
   if (addresses.size() != kNumAddresses) {

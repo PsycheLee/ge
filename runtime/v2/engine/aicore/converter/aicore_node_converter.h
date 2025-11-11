@@ -23,7 +23,7 @@ std::vector<bg::ValueHolderPtr> SetOutputShape(const ge::NodePtr &node,
                                                const bg::ValueHolderPtr &stream,
                                                const std::vector<bg::ValueHolderPtr> &output_shapes);
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc);
-ge::Status GetQosInfo(const ge::NodePtr &node, bg::ValueHolderPtr &qos);
+ge::Status GetQosInfo(bg::ValueHolderPtr &qos);
 ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLoweringArg &atomic_lowering_arg,
                             std::vector<bg::ValueHolderPtr> &output_clean_sizes,
                             std::vector<bg::DevMemValueHolderPtr> &output_clean_addrs, ge::ComputeGraphPtr &graph);

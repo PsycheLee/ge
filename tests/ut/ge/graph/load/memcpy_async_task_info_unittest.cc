@@ -16,14 +16,12 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "graph/load/model_manager/memory_app_type_classifier.h"
 
-
-extern std::string g_qos_manager_stub_mock;
 namespace ge {
 class UtestMemcpyAsyncTaskInfo : public testing::Test {
  protected:
-  void SetUp() {g_qos_manager_stub_mock = "";}
+  void SetUp() {}
 
-  void TearDown() {g_qos_manager_stub_mock = "";}
+  void TearDown() {}
 };
 
 TEST_F(UtestMemcpyAsyncTaskInfo, success_memcpy_async_task_init) {
@@ -401,48 +399,4 @@ TEST_F(UtestMemcpyAsyncTaskInfo, memcpy_async_update_args) {
 
   EXPECT_EQ(memcpy_async_task_info.UpdateArgs(), SUCCESS);
 }
-
-TEST_F(UtestMemcpyAsyncTaskInfo, init_with_qos) {
-  PisToArgs args;
-  const PisToPersistentWorkspace persistant_workspace = {};
-  IowAddrs iow_addrs;
-  args[0].dev_addr = 0xacd3;
-  args[1].dev_addr = 0x1b43;
-  iow_addrs.input_logic_addrs = {{0x1a23, (uint64_t)ge::MemoryAppType::kMemoryTypeFix}};
-  iow_addrs.output_logic_addrs = {{0xc212, (uint64_t)ge::MemoryAppType::kMemoryTypeFeatureMap}};
-
-  DavinciModel model(0, nullptr);
-  model.ge_model_ = MakeShared<GeModel>();
-
-  const auto op_desc = CreateOpDesc("memcpyasync", MEMCPYASYNC);
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 1);
-  model.op_list_[0] = op_desc;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-
-  const auto model_task_def = MakeShared<domi::ModelTaskDef>();
-  domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
-  task_def->mutable_memcpy_async()->set_op_index(0);
-  task_def->set_stream_id(0);
-  task_def->mutable_memcpy_async()->set_dst_max(512);
-  task_def->mutable_memcpy_async()->set_count(1);
-  task_def->mutable_memcpy_async()->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
-
-  //TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def->type()));
-  MemcpyAsyncTaskInfo task_info;
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_.push_back(stream);
-  MemAllocation not_change_mem_item = {0, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
-  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 1);
-  EXPECT_EQ(task_info.Init(*task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-  EXPECT_EQ(task_info.qosCfg_, 0x0011);
-
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0xFFFFFFFE);
-  EXPECT_NE(task_info.Init(*task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-  task_info.Release();
-}
-
 }  // namespace ge

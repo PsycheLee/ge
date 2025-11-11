@@ -54,7 +54,6 @@ constexpr uint32_t k16BitsMask = 0x0000FFFFU;  // 16 bits, 1111,1111,1111,1111
 
 constexpr uint32_t k17BitsMask = 0x0001FFFFU;  // 17 bits, 0000,0000,0000,0001,1111,1111,1111,1111
 constexpr uint32_t k32BitsMask = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1111,1111,1111,1111
-constexpr uint32_t DefaultParallelGroupId = 0xFFFFFFFFU;
 
 const std::string kAicpuAllshape = "_AllShape";
 constexpr uint32_t kCustomAicpuKernelType = 4U;
@@ -130,17 +129,6 @@ std::unique_ptr<uint8_t[]> FftsPlusProtoTransfer::Transfer(const ge::OpDescPtr &
   task_info_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
   auto *const buff_ptr = &task_info_ptr->args[buf_offset];
   GELOGD("Init node[%s] ctx begin, context num=%d", op_desc->GetName().c_str(), ctx_num);
-
-  bool qos_is_enable = false;
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if (qos_ret == QosErrorCode::QOS_SUCCESS && qos_is_enable) {
-    qos_is_enable_ = true;
-  }
-
-  uint32_t parallel_group_id = DefaultParallelGroupId;
-  if (ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id)) {
-    qos_label_tuning_ = true;
-  }
 
   if (InitFftsPlusCtx(ffts_plus_task_def, buff_ptr, ctx_num) != ge::SUCCESS) {
     return nullptr;
@@ -295,20 +283,6 @@ ge::Status FftsPlusProtoTransfer::InitAicAivCtx(const domi::FftsPlusCtxDef &task
   ctx->ns = static_cast<uint16_t>(ctx_def.ns() & k1BitMask);
   ctx->partId = static_cast<uint16_t>(ctx_def.part_id() & k8BitsMask);
   ctx->qos = static_cast<uint16_t>(ctx_def.qos() & k4BitsMask);
-
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = DefaultParallelGroupId;
-    string op_type;
-    if (GetStreamTypeForNode(task_def, parallel_group_id, op_type) != ge::SUCCESS) {
-      GELOGE(ge::FAILED, "[InitAicAivCtx][GetStreamType] Failed to get stream type for node.");
-      return ge::FAILED;
-    }
-    if (SetQos2Ctx(task_def, parallel_group_id, op_type, ctx) != ge::SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to aic_aiv_ctx failed.");
-      GELOGE(ge::FAILED, "[InitAicAivCtx][SetQos2Ctx] Set qos to aic_aiv_ctx failed.");
-      return ge::FAILED;
-    }
-  }
 
   ctx->threadId = static_cast<uint16_t>(ctx_def.thread_id());
   ctx->threadDim = static_cast<uint16_t>(ctx_def.thread_dim());
@@ -552,20 +526,6 @@ ge::Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &t
   ctx->partId = static_cast<uint16_t>(ctx_def.part_id() & k8BitsMask);
   ctx->qos = static_cast<uint16_t>(ctx_def.qos() & k4BitsMask);
 
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = DefaultParallelGroupId;
-    string op_type;
-    if (GetStreamTypeForNode(task_def, parallel_group_id, op_type) != ge::SUCCESS) {
-      GELOGE(ge::FAILED, "[InitMixAicAivCtx][GetStreamType] Failed to get stream type for node.");
-      return ge::FAILED;
-    }
-    if (SetQos2Ctx(task_def, parallel_group_id, op_type, ctx) != ge::SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to mix_aic_aiv_ctx failed.");
-      GELOGE(ge::FAILED, "[InitMixAicAivCtx][SetQos2Ctx] Set qos to mix_aic_aiv_ctx failed.");
-      return ge::FAILED;
-    }
-  }
-
   ctx->threadId = static_cast<uint16_t>(ctx_def.thread_id());
   ctx->threadDim = static_cast<uint16_t>(ctx_def.thread_dim());
 
@@ -776,20 +736,6 @@ ge::Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_d
   ctx->partId = static_cast<uint16_t>(ctx_def.part_id() & k8BitsMask);
   ctx->qos = static_cast<uint16_t>(ctx_def.qos() & k4BitsMask);
 
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = DefaultParallelGroupId;
-    string op_type;
-    if (GetStreamTypeForNode(task_def, parallel_group_id, op_type) != ge::SUCCESS) {
-      GELOGE(ge::FAILED, "[InitSdmaCtx][GetStreamType] Failed to get stream type for node.");
-      return ge::FAILED;
-    }
-    if (SetQos2Ctx(task_def, parallel_group_id, op_type, ctx) != ge::SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to sdma_ctx failed.");
-      GELOGE(ge::FAILED, "[InitSdmaCtx][SetQos2Ctx] Set qos to sdma_ctx failed.");
-      return ge::FAILED;
-    }
-  }
-
   ctx->threadId = static_cast<uint16_t>(ctx_def.thread_id());
   ctx->threadDim = static_cast<uint16_t>(ctx_def.thread_dim());
 
@@ -849,17 +795,6 @@ ge::Status FftsPlusProtoTransfer::InitDataCtx(const domi::FftsPlusCtxDef &task_d
   ctx->ns = static_cast<uint16_t>(ctx_def.ns() & k1BitMask);
   ctx->partId = static_cast<uint16_t>(ctx_def.part_id() & k8BitsMask);
   ctx->qos = static_cast<uint16_t>(ctx_def.qos() & k4BitsMask);
-
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = DefaultParallelGroupId;
-    string op_type;
-    (void)GetStreamTypeForDataCtx(ctx, parallel_group_id);
-    if (SetQos2Ctx(task_def, parallel_group_id, op_type, ctx) != ge::SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to data_ctx failed.");
-      GELOGE(ge::FAILED, "[InitDataCtx][SetQos2Ctx] Set qos to data_ctx failed.");
-      return ge::FAILED;
-    }
-  }
 
   ctx->threadId = static_cast<uint16_t>(ctx_def.thread_id());
   ctx->threadDim = static_cast<uint16_t>(ctx_def.thread_dim());
@@ -1293,52 +1228,6 @@ ge::Status FftsPlusProtoTransfer::InitThrdIoAddrs(const T &ctx_def, const uint16
            ctx_def.task_addr(i), ctx_def.task_addr_offset(i), static_cast<uint32_t>(thread_id), logic_addr);
     io_addrs_.emplace_back(logic_addr);
   }
-  return ge::SUCCESS;
-}
-
-ge::Status FftsPlusProtoTransfer::GetStreamTypeForNode(const domi::FftsPlusCtxDef &task_def,
-                                                       uint32_t &parallel_group_id,
-                                                       std::string &op_type) const {
-  const auto opdesc = find_node_handle_(task_def.op_index());
-  op_type = opdesc->GetType();
-  if (ge::AttrUtils::GetInt(opdesc, ge::ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id)) {
-    if ((parallel_group_id > static_cast<uint32_t>(QosStreamGroupId::STREAM_MAX_GROUP_ID)) &&
-        (parallel_group_id != static_cast<uint32_t>(DefaultParallelGroupId))) {
-      GELOGE(ge::FAILED, "[GetStmType][Node:%s] Qos parallel_group_id %u is invalid.",
-             opdesc->GetName().c_str(), parallel_group_id);
-      return ge::FAILED;
-    }
-  }
-
-  GELOGD("[GetStmType][Node[%s]] parallel_group_id is:%u.", opdesc->GetName().c_str(), parallel_group_id);
-  return ge::SUCCESS;
-}
-
-void FftsPlusProtoTransfer::GetStreamTypeForDataCtx(rtFftsPlusDataCtx_t *const ctx, uint32_t &parallel_group_id) const {
-  if (!qos_label_tuning_) {
-    GELOGW("[GetStmType][DataCtx] QoS label tuning is set to %d", qos_label_tuning_);
-    return ;
-  }
-  if (ctx->contextType == RT_CTX_TYPE_FLUSH_DATA) {
-    parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_L2CACHE_PREFETCH_GROUP_ID);
-  } else {
-    parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_L2CACHE_INV_WRB_FLUSH_GROUP_ID);
-  }
-}
-
-template <typename T>
-ge::Status FftsPlusProtoTransfer::SetQos2Ctx(const domi::FftsPlusCtxDef &task_def, uint32_t &parallel_group_id,
-                                            string &op_type, T *const ctx) const {
-  int32_t device_id = 0;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
-  QosConfig qos_cfg;
-  if (RT_GET_QOS_CONFIG(parallel_group_id, device_id, &qos_cfg) != QosErrorCode::QOS_SUCCESS) {
-    return ge::FAILED;
-  }
-  ctx->qos = static_cast<uint16_t>(qos_cfg.qos & k4BitsMask);
-  ctx->partId = static_cast<uint16_t>(qos_cfg.mpamId & k8BitsMask);
-  GELOGD("Set qos[%d] and mpamId[%d] to ctx[%u] for op [%s].", qos_cfg.qos, qos_cfg.mpamId, task_def.context_id(),
-         op_type.c_str());
   return ge::SUCCESS;
 }
 }  // namespace ge

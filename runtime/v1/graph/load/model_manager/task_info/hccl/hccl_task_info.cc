@@ -14,7 +14,6 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
-#include "lib_qos_manager.h"
 
 namespace {
 const ge::char_t *const kDumpOutput = "output";
@@ -149,14 +148,6 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   ret = SetOverflowAddrs(hccl_op_desc_, kernel_hccl_infos_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][OverflowAddrs] Fail for op:%s(%s)",
-        hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
-    return ret;
-  }
-
-  // set QOS cfg
-  ret = SetQosCfg(hccl_op_desc_, kernel_hccl_infos_);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Set][SetQosCfg] Fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     return ret;
   }
@@ -767,40 +758,6 @@ Status HcclTaskInfo::Release() {
     return INTERNAL_ERROR;
   }
   GELOGI("HcclTaskInfo unload Success.");
-  return SUCCESS;
-}
-
-Status HcclTaskInfo::SetQosCfg(const std::shared_ptr<OpDesc> &op_desc,
-                               std::vector<GETaskKernelHcclInfo> &kernel_hccl_infos) const{
-  GE_CHECK_NOTNULL(op_desc);
-  bool qos_is_enable = false;
-  uint32_t qos_cfg = 0xFFFFFFFFU; // hccl要求在qos不使能的情况下为全F
-
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
-    QosConfig info = {};
-    int32_t device_id = 0;
-    GE_CHK_RT_RET(rtGetDevice(&device_id));
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc));
-    qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
-    if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "Hccl call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-                         parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      GELOGE(INTERNAL_ERROR, "Hccl call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-             parallel_group_id, device_id, static_cast<int>(qos_ret));
-      return FAILED;
-    }
-    GELOGI("Hccl set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u",
-           op_desc->GetName().c_str(), parallel_group_id, info.qos, info.mpamId);
-    // |----mpamid:bit4~11(0~127)|------qos:bit0~3(0~7)|
-    qos_cfg = ((static_cast<uint32_t>(info.qos) & 0XFU) | ((static_cast<uint32_t>(info.mpamId) & 0xFFU) << 4U));
-  }
-
-  for (size_t i = 0U; i < kernel_hccl_infos.size(); i++) {
-    kernel_hccl_infos[i].hcclQosCfg = qos_cfg;
-  }
   return SUCCESS;
 }
 

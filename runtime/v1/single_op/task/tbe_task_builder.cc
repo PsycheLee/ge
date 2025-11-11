@@ -336,7 +336,6 @@ Status TbeTaskBuilder::BuildTask(TbeOpTask &task, const SingleOpModelParam &para
   if (ret != SUCCESS) {
     return ret;
   }
-  GE_CHK_STATUS_RET(BuildTaskUtils::SetQosCfg(op_desc_, task.cfg_), "[Set][QosCfg] failed.");
 
   const auto task_type = static_cast<rtModelTaskType_t>(task_def_.type());
   if (task_type == RT_MODEL_TASK_ALL_KERNEL) {
