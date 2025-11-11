@@ -141,15 +141,6 @@ message ModelQueueIndices {
   repeated int32 output_queue_indices = 2;
 }
 
-message EventDesc {
-  string name = 1;
-  string event_type = 2;
-  string group_name = 3;
-  int32 tag = 4;
-  int32 model_peer_rank = 5;
-  int32 logic_peer_rank = 6;
-}
-
 message HcomCommGroup {
   string group_name = 1;
   repeated uint32 group_rank_list = 2;
@@ -181,7 +172,6 @@ message SubmodelDesc {
   int32 load_mode = 17;
   int32 execute_times = 18;
   int32 process_id = 19;
-  repeated EventDesc event_descs = 20;
   int32 phy_device_id = 21;
   string hcom_cluster_name = 22;
   bool is_head = 23;
@@ -386,7 +376,6 @@ message ExecutorRequest {
     int32 load_mode = 17;
     int32 execute_times = 18;
     repeated int32 input_fusion_offsets = 19;
-    string model_event_table = 20;
     int32 phy_device_id = 21;
     bool is_dynamic_proxy_controlled = 22;
     ModelQueuesAttrs model_queues_attrs = 23;

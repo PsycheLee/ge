@@ -60,7 +60,7 @@ class Session:
             raise RuntimeError(f"Failed to add graph, graph_id is {graph_id}")
         return ret
 
-    def run_graph(self, graph_id: int, inputs: List[Tensor]) -> None:
+    def run_graph(self, graph_id: int, inputs: List[Tensor]) -> List[Tensor]:
         if not isinstance(graph_id, int):
             raise TypeError("Graph_id must be an integer")
         if not all(isinstance(input_tensor, Tensor) for input_tensor in inputs):
@@ -71,7 +71,8 @@ class Session:
             inputs_handle.append(c_inputs_tensor_ptr)
         arr_type = ctypes.c_void_p * len(inputs_handle)
         arr = arr_type(*inputs_handle)
-        ret = session_lib.GeApiWrapper_Session_RunGraph(self._handle, ctypes.c_uint32(graph_id), arr, len(inputs_handle))
-        if ret != 0:
+        tensor_num = ctypes.c_size_t()
+        output_tensors = session_lib.GeApiWrapper_Session_RunGraph(self._handle, ctypes.c_uint32(graph_id), arr, len(inputs_handle), ctypes.byref(tensor_num))
+        if not output_tensors:
             raise RuntimeError(f"Failed to run graph, graph_id is {graph_id}")
-        return ret
+        return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]

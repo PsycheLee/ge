@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "lowering_utils.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 
 namespace gert {
 namespace {

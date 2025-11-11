@@ -20,7 +20,6 @@ class ResourceAllocator {
   Status AllocateResources(const FlowModelPtr &flow_model,
                            const ModelCompileResource &compile_resource,
                            const std::vector<const DeviceInfo *> &device_list,
-                           const std::vector<const DeviceInfo *> &ps_list,
                            DeployPlan &deploy_plan);
  private:
   void SetCheckCompileResource(const FlowModelPtr &flow_model);

@@ -24,7 +24,7 @@
 #include "common/util/mem_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/math_util.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 #include "graph/attribute_group/attr_group_serialize.h"
 
 namespace ge {

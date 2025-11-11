@@ -383,6 +383,7 @@ else ()
                                         gert
                                         llm_engine
                                         dflow_runner
+                                        dataflow_python
                                         llm_datadist_python_v1
                                         ge_python
                                         pyautofuse

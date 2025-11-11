@@ -31,7 +31,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "external/ge/ge_error_codes.h"
-#include "checker.h"
+#include "common/checker.h"
 #include "base/err_msg.h"
 
 namespace {

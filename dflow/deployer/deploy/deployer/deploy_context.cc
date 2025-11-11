@@ -540,30 +540,6 @@ Status DeployContext::UpdateProfiling(const bool is_prof_start, const std::strin
   return SUCCESS;
 }
 
-Status DeployContext::BuildModelEventTable(const deployer::SubmodelDesc &submodel_desc,
-                                           std::string &event_table) const {
-  const auto event_descs = submodel_desc.event_descs();
-  auto event_desc_array = nlohmann::json::array();
-  for (const auto &event_desc : event_descs) {
-    nlohmann::json event_desc_json;
-    event_desc_json["event_name"] = event_desc.name();
-    event_desc_json["event_type"] = event_desc.event_type();
-    event_desc_json["group_name"] = event_desc.group_name();
-    event_desc_json["group_tag"] = event_desc.tag();
-    event_desc_json["model_peer_rank"] = event_desc.model_peer_rank();
-    event_desc_json["logic_peer_rank"] = event_desc.logic_peer_rank();
-    event_desc_array.emplace_back(event_desc_json);
-  }
-  try {
-    event_table = event_desc_array.dump();
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(FAILED, "[Gen][Json] Generate event table failed. exception:%s", e.what());
-    return FAILED;
-  }
-  GELOGI("Build model event table = %s", event_table.c_str());
-  return SUCCESS;
-}
-
 void DeployContext::SetOptions(const DeployState &deploy_state,
                                deployer::ExecutorRequest_BatchLoadModelMessage &request) {
   auto options = request.mutable_options();
@@ -690,12 +666,6 @@ Status DeployContext::SetModelInfo(const DeployState &deploy_state,
     model_info->set_is_dynamic_proxy_controlled(is_dynamic_proxy_controlled);
     model_info->set_is_head(submodel_desc.is_head());
     model_info->set_model_instance_name(submodel_desc.model_instance_name());
-    std::string event_table;
-    GE_CHK_STATUS_RET_NOLOG(BuildModelEventTable(submodel_desc, event_table));
-    if (!event_table.empty()) {
-      model_info->set_model_event_table(event_table);
-      GELOGI("Set event table %s finished.", event_table.c_str());
-    }
     if (submodel_desc.load_mode() != 0) {
       GELOGI("Load mode is %d, execute times is %d.", submodel_desc.load_mode(), submodel_desc.execute_times());
       continue;

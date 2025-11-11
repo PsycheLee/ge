@@ -30,7 +30,7 @@
 #include "kernel/common_kernel_impl/tiling.h"
 #include "stub/gert_runtime_stub.h"
 #include "mmpa/mmpa_api.h"
-#include "file_utils.h"
+#include "graph/utils/file_utils.h"
 
 extern std::string g_qos_manager_stub_mock;
 

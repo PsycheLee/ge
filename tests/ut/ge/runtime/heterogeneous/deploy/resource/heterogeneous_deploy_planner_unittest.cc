@@ -65,7 +65,6 @@ class HeterogeneousDeployPlannerTest : public testing::Test {
                                                                 DeployPlan::DeviceInfo{0, 1, 0},
                                                                 DeployPlan::DeviceInfo{0, 1, 1}};
   std::vector<DeployPlan::DeviceInfo> single_device_list{DeployPlan::DeviceInfo{0, 1, 0}};
-  std::vector<DeployPlan::DeviceInfo> ps_list{DeployPlan::DeviceInfo{1, 1, 0}};
   std::vector<DeployPlan::DeviceInfo> single_host_list{DeployPlan::DeviceInfo{1, 0, 0}};
   std::vector<DeployPlan::DeviceInfo> device_list_2_dev
       {DeployPlan::DeviceInfo{0, 1, 0}, DeployPlan::DeviceInfo{0, 2, 0}};
@@ -171,7 +170,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithProxy) {
   DeployPlan deploy_plan;
   std::vector<GeRootModelPtr> models;
   BuildDeviceInfos(single_device_with_cpu_list, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 8);
   ASSERT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
@@ -201,7 +200,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildServerDynamicSchedDeployPlanWith
                                                    DeployPlan::DeviceInfo{0, 1, 1}};
   Configurations::GetInstance().information_.node_config.is_device_soc = false;
   BuildDeviceInfos(node_list, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, node_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, node_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   std::cout << "GetQueueInfoList" << deploy_plan.GetQueueInfoList().size() <<
     "GetQueueBindings" << deploy_plan.GetQueueBindings().size();
@@ -240,7 +239,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithProxyAndMultipleDe
                                                    DeployPlan::DeviceInfo{0, 1, 0},
                                                    DeployPlan::DeviceInfo{0, 1, 1}};
   BuildDeviceInfos(node_list, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, node_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, node_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 30);
   const auto &input_indices = deploy_plan.GetInputQueueIndices();
@@ -279,7 +278,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan) {
   DeployPlan deploy_plan;
   std::vector<GeRootModelPtr> models;
   BuildDeviceInfos(single_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   // data2 -> PC_1, data2 -> PC_2 ==== relation: data2(q) -> tagxx && tagxx -> pc1(q) && tagxx -> pc2(q)
   ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 14);  // 8(queue) + 3(in group) + 3(out group)
@@ -318,7 +317,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestDynamicSchedBuildDeployPlan) {
   deploy_plan.SetIsDynamicSched(true);
   std::vector<GeRootModelPtr> models;
   BuildDeviceInfos(single_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   std::cout << "GetQueueInfoList" << deploy_plan.GetQueueInfoList().size() <<
     "GetQueueBindings" << deploy_plan.GetQueueBindings().size() <<
@@ -373,7 +372,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanInputsFusion) {
   DeployPlan deploy_plan;
   std::vector<GeRootModelPtr> models;
   BuildDeviceInfos(single_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   // data2 -> PC_1, data2 -> PC_2
   ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 12);
@@ -401,7 +400,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithQueueData) {
   EXPECT_EQ(model_relation->submodel_endpoint_infos.size(), 1);
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(deploy_plan.GetQueueBindings().size(), 5);
 }
@@ -438,7 +437,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithSeriesModel) {
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(double_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, double_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, double_device_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
 
   // data2 -> PC_1, data2 -> PC_2
@@ -463,7 +462,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithLogicDeviceId1) {
     submodel1->SetLogicDeviceId("0:0:0,0:0:1");
     DeployPlan deploy_plan;
     BuildDeviceInfos(double_device_list, true);
-    auto ret = HeterogeneousDeployPlanner(flow_model, double_device_list, ps_list).BuildPlan(deploy_plan);
+    auto ret = HeterogeneousDeployPlanner(flow_model, double_device_list).BuildPlan(deploy_plan);
     ASSERT_EQ(ret, SUCCESS);
 }
 
@@ -481,7 +480,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithLogicDeviceId2) {
     submodel1->SetLogicDeviceId("0:0:-1");
     DeployPlan deploy_plan;
     BuildDeviceInfos(single_host_list, true);
-    auto ret = HeterogeneousDeployPlanner(flow_model, single_host_list, ps_list).BuildPlan(deploy_plan);
+    auto ret = HeterogeneousDeployPlanner(flow_model, single_host_list).BuildPlan(deploy_plan);
     ASSERT_EQ(ret, SUCCESS);
 }
 
@@ -512,7 +511,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_2) {
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_list).BuildPlan(deploy_plan);
 
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 14);
@@ -532,7 +531,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_2) {
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel) {
   auto flow_model = StubModels::BuildFlowModel(StubModels::BuildSinglePartitionedCallGraph());
   ASSERT_TRUE(flow_model != nullptr);
-  HeterogeneousDeployPlanner planner(flow_model, single_device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, single_device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_device_list);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -563,7 +562,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_host) {
   auto flow_model = StubModels::BuildFlowModel(StubModels::BuildSinglePartitionedCallGraph());
   ASSERT_TRUE(flow_model != nullptr);
   flow_model->GetSubmodels().begin()->second->SetModelType(PNE_ID_CPU);
-  HeterogeneousDeployPlanner planner(flow_model, single_host_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, single_host_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_host_list);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -584,7 +583,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_host) {
 
 TEST_F(HeterogeneousDeployPlannerTest, TestFailedDueToTheAbsenceOfModel) {
   auto flow_model = std::make_shared<FlowModel>();
-  HeterogeneousDeployPlanner planner(flow_model, single_device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, single_device_list);
   DeployPlan deploy_plan;
   auto ret = planner.BuildPlan(deploy_plan);
   ASSERT_EQ(ret, PARAM_INVALID);
@@ -636,7 +635,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_2_dev) {
   flow_model->SetModelRelation(model_relation_ptr);
 
   {
-    HeterogeneousDeployPlanner planner(flow_model, device_list_2_dev, ps_list);
+    HeterogeneousDeployPlanner planner(flow_model, device_list_2_dev);
     BuildDeviceInfos(device_list_2_dev);
     auto ret = planner.BuildPlan(deploy_plan);
     ASSERT_EQ(ret, SUCCESS);
@@ -702,7 +701,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_AllRawModel) {
   flow_model->AddSubModel(submodel_2, PNE_ID_NPU);
   flow_model->AddSubModel(submodel_3, PNE_ID_NPU);
   flow_model->SetModelRelation(model_relation_ptr);
-  HeterogeneousDeployPlanner planner(flow_model, single_device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, single_device_list);
   BuildDeviceInfos(single_device_list);
   auto ret = planner.BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
@@ -761,7 +760,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_AllWrappedModels) {
   AddQueueDef(model_relation, "inner-queue-2");
 
   DeployPlan deploy_plan;
-  HeterogeneousDeployPlanner planner({submodel_1, submodel_2, submodel_3}, &model_relation,single_device_list, ps_list);
+  HeterogeneousDeployPlanner planner({submodel_1, submodel_2, submodel_3}, &model_relation,single_device_list);
   BuildDeviceInfos(single_device_list);
   auto ret = planner.BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
@@ -821,7 +820,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_Mixed) {
   AddQueueDef(model_relation, "inner-queue-2");
 
   DeployPlan deploy_plan;
-  HeterogeneousDeployPlanner planner({submodel_1, submodel_2, submodel_3}, &model_relation, single_device_list, ps_list);
+  HeterogeneousDeployPlanner planner({submodel_1, submodel_2, submodel_3}, &model_relation, single_device_list);
   BuildDeviceInfos(single_device_list);
   auto ret = planner.BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
@@ -833,7 +832,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_Mixed) {
 
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_NoModel) {
   DeployPlan deploy_plan;
-  ASSERT_EQ(HeterogeneousDeployPlanner(nullptr, {DeployPlan::DeviceInfo{0, 0, 0}}, {DeployPlan::DeviceInfo{}}).BuildPlan(deploy_plan), PARAM_INVALID);
+  ASSERT_EQ(HeterogeneousDeployPlanner(nullptr, {DeployPlan::DeviceInfo{0, 0, 0}}).BuildPlan(deploy_plan), PARAM_INVALID);
 }
 
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_MultiplyModelWithNoRelation) {
@@ -844,7 +843,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_MultiplyModelWithNoRe
   ASSERT_TRUE(flow_model != nullptr);
   flow_model->AddSubModel(submodel_1, PNE_ID_NPU);
   flow_model->AddSubModel(submodel_2, PNE_ID_NPU);
-  ASSERT_EQ(HeterogeneousDeployPlanner(flow_model, {DeployPlan::DeviceInfo{0, 0, 0}}, {DeployPlan::DeviceInfo{}}).BuildPlan(deploy_plan), PARAM_INVALID);
+  ASSERT_EQ(HeterogeneousDeployPlanner(flow_model, {DeployPlan::DeviceInfo{0, 0, 0}}).BuildPlan(deploy_plan), PARAM_INVALID);
 }
 
 /**
@@ -859,7 +858,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan_MultiplyModelWithNoRe
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_2PG) {
   auto flow_model = StubModels::BuildFlowModel(StubModels::BuildSinglePartitionedCallGraph());
   ASSERT_TRUE(flow_model != nullptr);
-  HeterogeneousDeployPlanner planner(flow_model, double_device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, double_device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(double_device_list);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -916,7 +915,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_DeployResourc
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list);
 
@@ -963,7 +962,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_DeployResourc
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list);
 
@@ -996,7 +995,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_2PG_UseNode0)
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -1033,7 +1032,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanFor2Models_2PG) {
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(double_device_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, double_device_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, double_device_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   // data2 -> PC_1, data2 -> PC_2
   std::cout << "GetQueueInfoList().size():" << deploy_plan.GetQueueInfoList().size() << std::endl;
@@ -1165,7 +1164,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanFor2Models_Host) {
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_host_list);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_host_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_host_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   // data2 -> PC_1, data2 -> PC_2
   ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 8);  // 6 + 2(group)
@@ -1554,7 +1553,7 @@ TEST_F(HeterogeneousDeployPlannerTest, ReindexNpuDevices) {
   device_list.emplace_back(DeployPlan::DeviceInfo(NPU, 2, 0));
   device_list.emplace_back(DeployPlan::DeviceInfo(NPU, 2, 1));
   BuildDeviceInfos(device_list);
-  HeterogeneousDeployPlanner planner(nullptr, device_list, {});
+  HeterogeneousDeployPlanner planner(nullptr, device_list);
   auto ret = planner.ReindexDevices();
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(planner.index_to_devices_.size(), 4);
@@ -1574,7 +1573,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_Without_Compi
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{0, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 0},
                                                   DeployPlan::DeviceInfo{0, 1, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list);
   // without compile resource json
@@ -1623,7 +1622,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForHeavyLoadUdf) {
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 0, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list, true);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -1681,7 +1680,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForHeavyLoadUdf_cannot_assig
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 0, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list, true);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -1729,7 +1728,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForHeavyLoadUdf_without_logi
   std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 0, 0},
                                                   DeployPlan::DeviceInfo{0, 0, 1}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
+  HeterogeneousDeployPlanner planner(flow_model, device_list);
   DeployPlan deploy_plan;
   BuildDeviceInfos(device_list, true);
   auto ret = planner.BuildPlan(deploy_plan);
@@ -1758,7 +1757,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDynamicSchedDeployPlanWithProxy)
   deploy_plan.SetIsDynamicSched(true);
   std::vector<GeRootModelPtr> models;
   BuildDeviceInfos(single_device_with_cpu_list, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
 
   cout << deploy_plan.GetQueueInfoList().size() << endl;
@@ -1808,7 +1807,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDynamicSchedDeployPlanWithProxyA
                                                    DeployPlan::DeviceInfo{0, 1, 0},
                                                    DeployPlan::DeviceInfo{0, 1, 1}};
   BuildDeviceInfos(node_list, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, node_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, node_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   
   cout << deploy_plan.GetQueueInfoList().size() << endl;
@@ -1846,7 +1845,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgw) {
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_device_with_cpu_list, true, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
 }
 
@@ -1884,7 +1883,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgw2) {
   DeployPlan deploy_plan;
   deploy_plan.SetIsDynamicSched(true);
   BuildDeviceInfos(double_device_with_cpu_list, true, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, double_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, double_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   Configurations::GetInstance().information_.node_config.is_device_soc = back_is_device_soc;
 }
@@ -1922,7 +1921,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgw3) {
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(four_device_with_cpu_list, true, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, four_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, four_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   Configurations::GetInstance().information_.node_config.is_device_soc = back_is_device_soc;
 }
@@ -1962,7 +1961,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgwBothHeav
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(four_device_with_cpu_list, true, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, four_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, four_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   Configurations::GetInstance().information_.node_config.is_device_soc = back_is_device_soc;
 }
@@ -1991,7 +1990,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgwReuseQue
 
   DeployPlan deploy_plan;
   BuildDeviceInfos(single_device_with_cpu_list, true, true);
-  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list, ps_list).BuildPlan(deploy_plan);
+  auto ret = HeterogeneousDeployPlanner(flow_model, single_device_with_cpu_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
 }
 

@@ -395,7 +395,7 @@ const std::set<std::string> ge_init_global_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
   configure_option::INPUT_BATCH_CPY,
-  "ge.AllowMultiGraphParallelCompile",
+  OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE,
   OPTIMIZATION_SWITCH
 };
 
@@ -596,7 +596,7 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
   configure_option::INPUT_BATCH_CPY,
-  "ge.AllowMultiGraphParallelCompile",
+  OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE,
   OPTIMIZATION_SWITCH
 };
 
@@ -828,9 +828,9 @@ const std::unordered_set<std::string> &GetAllGeOptionNames() {
 }
 
 Status CheckAllowParallelCompile(const std::map<std::string, std::string> &options) {
-  const auto &value_iter = options.find("ge.AllowMultiGraphParallelCompile");
+  const auto &value_iter = options.find(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE);
   std::string parallel_option;
-  (void)ge::GetContext().GetOption("ge.AllowMultiGraphParallelCompile", parallel_option);
+  (void)ge::GetContext().GetOption(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, parallel_option);
   const auto parallel_compile = ((value_iter != options.end()) && (value_iter->second == "1")) ||
                                 (parallel_option == "1");
   const auto &var_iter = options.find(ge::OPTION_EXEC_VARIABLE_ACC);

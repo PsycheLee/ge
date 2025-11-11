@@ -27,6 +27,7 @@
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "register/optimization_option_registry.h"
+#include "depends/mmpa/src/mmpa_stub.h"
 
 using namespace domi;
 using namespace ge;
@@ -1198,14 +1199,62 @@ TEST_F(UtestMain, MainImplTest_MindSpore_Invalid_Input_Shape) {
 namespace ge {
 Status CallAmctInterface(ge::Graph &graph, std::map<std::string, std::string> &options);
 }
+
+char g_handleStub;
+bool g_isError = false;
+using amctStatus = int32_t;
+amctStatus amctGraphCalibration(ge::Graph &graph, const std::map<std::string, std::string> &options) {
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  if (compute_graph != nullptr) {
+    return static_cast<amctStatus>(ge::GRAPH_NOT_CHANGED);
+  } else {
+    return static_cast<amctStatus>(ge::GRAPH_FAILED);
+  }
+}
+
+class MockMmpa : public ge::MmpaStubApiGe {
+ public:
+  void *DlOpen(const char *file_name, int32_t mode) override {
+    if (string("libamctacl.so") == file_name) {
+      return (void *) &g_handleStub;
+    }
+    return MmpaStubApiGe::DlOpen(file_name, mode);
+  }
+
+  void *DlSym(void *handle, const char *func_name) override {
+    if (g_isError) {
+      return nullptr;
+    }
+    if (std::string(func_name) == "amctGraphCalibration") {
+      return (void *) &amctGraphCalibration;
+    }
+    return dlsym(handle, func_name);
+  }
+  int32_t DlClose(void *handle) override {
+    return 0;
+  }
+};
+
 TEST_F(UtestMain, MainImplTest_amct_interface) {
-  Graph graph;
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  Graph graph("test");
   std::map<std::string, std::string> options;
   auto ret = CallAmctInterface(graph, options);
   EXPECT_EQ(ret, 0);
+
   options[COMPRESSION_OPTIMIZE_CONF] = "path_test";
+  g_isError = true;
   ret = CallAmctInterface(graph, options);
   EXPECT_NE(ret, 0);
+
+  g_isError = false;
+  ret = CallAmctInterface(graph, options);
+  EXPECT_NE(ret, 0);
+
+  graph.SetValid();
+  ret = CallAmctInterface(graph, options);
+  EXPECT_EQ(ret, 0);
+  MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestMain, GeFlags_oo_help) {

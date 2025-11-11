@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/file_utils.h"
 #include "graph/utils/recover_ir_utils.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {

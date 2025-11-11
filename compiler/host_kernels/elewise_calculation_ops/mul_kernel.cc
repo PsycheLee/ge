@@ -19,7 +19,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "common/b_cast.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 #include "graph/utils/type_utils.h"
 #include "inc/kernel_factory.h"
 

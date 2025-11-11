@@ -20,10 +20,6 @@ target_link_libraries(profiler_stub
 target_include_directories(profiler_stub SYSTEM PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/inc
-        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
-        ${ASCEND_3RD_LIB_PATH}/json/include
         )
 set_target_properties(profiler_stub PROPERTIES LIBRARY_OUTPUT_NAME profapi)
 

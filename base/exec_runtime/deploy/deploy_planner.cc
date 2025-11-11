@@ -446,8 +446,6 @@ Status DeployPlannerBase::AssignEnqueueQueues() {
   for (const auto &it : model_relation_.submodel_endpoint_infos) {
     const auto &model_instance_name = it.first;
     GE_CHK_STATUS_RET_NOLOG(CreateOutputQueueDefs(model_instance_name, it.second.output_endpoint_names));
-    GE_CHK_STATUS_RET_NOLOG(CreateInputOutputEventDefs(model_instance_name, it.second.p2p_output_node_names));
-    GE_CHK_STATUS_RET_NOLOG(CreateInputOutputEventDefs(model_instance_name, it.second.p2p_input_node_names));
     const auto &invoke_model_keys = it.second.invoke_model_keys;
     for (const auto &invoke_model_key : invoke_model_keys) {
       auto invoked_model_queue_info = relation_reader_->GetInvokedModelQueueInfo(invoke_model_key);
@@ -1728,14 +1726,6 @@ Status DeployPlannerBase::CreateEndpointInfo(const DeployPlan::QueueInfo &queue_
   return SUCCESS;
 }
 
-Status DeployPlannerBase::CreateEndpointInfo(std::shared_ptr<DeployPlan::EventInfo> event_info,
-                                             const std::string &model_instance_name) {
-  deploy_plan_.events_.emplace_back(*event_info.get());
-  auto &submodel_info = MutableSubmodelInfo(model_instance_name);
-  submodel_info.event_infos.emplace_back(event_info);
-  return SUCCESS;
-}
-
 Status DeployPlannerBase::CreateGroupQueueEntry(const DeployPlan::QueueInfo &queue_info,
                                                 int32_t &queue_index,
                                                 int32_t &entry_index) {
@@ -1835,18 +1825,6 @@ Status DeployPlannerBase::GetOrCreateInputEndpoint(const ModelQueueIndex &model_
   return SUCCESS;
 }
 
-void DeployPlannerBase::BuildEventInfo(Endpoint &endpoint, const std::string &model_instance_name,
-                                       std::shared_ptr<DeployPlan::EventInfo> event_info) {
-  event_info->model_instance_name = model_instance_name;
-  event_info->name = endpoint.GetName();
-  auto p2p_node_utils = P2pNode(endpoint);
-  event_info->event_type = p2p_node_utils.GetType();
-  event_info->group_name = p2p_node_utils.GetGroupName();
-  event_info->tag = p2p_node_utils.GetTag();
-  event_info->peer_rank = p2p_node_utils.GetPeerRank();
-  event_info->logic_peer_rank = p2p_node_utils.GetLogicPeerRank();
-}
-
 Status DeployPlannerBase::CreateOutputQueueDefs(const std::string &model_instance_name,
                                                 const std::vector<std::string> &queue_names, const bool is_owned) {
   std::vector<const Endpoint *> endpoints;
@@ -1868,25 +1846,6 @@ Status DeployPlannerBase::CreateOutputQueueDefs(const std::string &model_instanc
     }
     GELOGD("Output endpoint created, model = %s, output_index = %zu, queue name = %s, queue index = %d",
            model_instance_name.c_str(), output_idx, endpoint->GetName().c_str(), endpoint_index);
-  }
-  return SUCCESS;
-}
-
-Status DeployPlannerBase::CreateInputOutputEventDefs(const std::string &model_instance_name,
-                                                     const std::vector<std::string> &endpoint_names) {
-  std::vector<const Endpoint*> endpoints;
-  GE_CHK_STATUS_RET_NOLOG(relation_reader_->BatchGetEndpoints(endpoint_names, endpoints));
-  for (size_t output_index = 0UL; output_index < endpoints.size(); ++output_index) {
-    const auto endpoint = endpoints[output_index];
-    if (endpoint->GetEndpointType() == EndpointType::kEvent) {
-      std::shared_ptr<DeployPlan::EventInfo> event_info = std::make_shared<DeployPlan::EventInfo>();
-      GE_CHECK_NOTNULL(event_info);
-      Endpoint endpoint_info = *endpoint;
-      BuildEventInfo(endpoint_info, model_instance_name, event_info);
-      GE_CHK_STATUS_RET_NOLOG(CreateEndpointInfo(event_info, model_instance_name));
-      GELOGD("Output endpoint created, model = %s, output_index = %zu, queue name = %s",
-             model_instance_name.c_str(), output_index, endpoint->GetName().c_str());
-    }
   }
   return SUCCESS;
 }

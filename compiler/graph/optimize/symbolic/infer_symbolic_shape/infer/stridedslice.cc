@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <numeric>
-#include "inc/common/util/mem_utils.h"
+#include "common/util/mem_utils.h"
 #include "common/util.h"
 #include "common/checker.h"
 #include "framework/common/types.h"

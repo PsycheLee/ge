@@ -24,6 +24,7 @@ set(DFLOW_COMPILER_SRC_LIST
     "../compiler/data_flow_graph/function_compile.cc"
     "../compiler/data_flow_graph/process_point_loader.cc"
     "../compiler/data_flow_graph/inner_pp_loader.cc"
+    "../compiler/data_flow_graph/data_flow_attr_utils.cc"
 )
 
 set(DFLOW_EXECUTOR_SRC_LIST

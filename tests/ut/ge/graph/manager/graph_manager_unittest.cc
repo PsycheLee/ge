@@ -4185,7 +4185,7 @@ TEST_F(UtestGraphManagerTest, SetExternalWeightPaths_Success_SignalFileConstant)
   int32_t offset = 1;
   int32_t length = 1;
   std::string file_id = "/test_file_id";
-  ASSERT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, file_path));
+  ASSERT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_LOCATION, file_path));
   ASSERT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_OFFSET, offset));
   ASSERT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_LENGTH, length));
   ASSERT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, file_id));

@@ -516,7 +516,6 @@ Status ExecutorContext::LoadModel(const deployer::ExecutorRequest_LoadModelReque
   auto root_model_id = request.root_model_id();
   auto sub_model_id = request.model_id();
   const auto &model_path = base_dir_ + request.model_path();
-  const auto &model_event_table = request.model_event_table();
   GE_CHK_STATUS_RET(ParseInputAlignAttrs(request, param.input_align_attrs),
                     "Failed to parse input align attrs, model_id = %d, sub_model_id = %d", root_model_id, sub_model_id);
   if (status_output_queues_attrs.size() == 1U) {
@@ -530,8 +529,6 @@ Status ExecutorContext::LoadModel(const deployer::ExecutorRequest_LoadModelReque
   GELOGI("DynamicSched model load info: model_uuid=%u, status output queue=%u, need report status=%d,"
          " is dynamic sched=%d, is_head=%d", param.model_uuid, param.status_output_queue.queue_id,
          param.need_report_status, param.is_dynamic_sched, param.is_head);
-  GE_CHK_STATUS_RET(InitModelEventInputOutput(model_event_table, param),
-                    "[Init][ModelEventNodes] failed, model_id = %d, sub_model_id = %d", root_model_id, sub_model_id);
 
   auto handle = GetOrCreateModelHandle(root_model_id, sub_model_id);
   GE_CHECK_NOTNULL(handle);
@@ -545,25 +542,6 @@ Status ExecutorContext::LoadModel(const deployer::ExecutorRequest_LoadModelReque
   GE_CHK_STATUS_RET(handle->LoadModel(param), "Failed to load model");
   GELOGD("Success to load model, proot_model_id = %u, submodel_id = %u, path = %s, is_dynamic_proxy_controlled = %d.",
          root_model_id, sub_model_id, model_path.c_str(), static_cast<int32_t>(request.is_dynamic_proxy_controlled()));
-  return SUCCESS;
-}
-
-Status ExecutorContext::InitModelEventInputOutput(const std::string &model_event_table,
-                                                  ModelHandle::LoadParam &param) {
-  model_events_builder_ = MakeUnique<ModelEventsBuilder>(model_event_table);
-  GE_ASSERT_NOTNULL(model_events_builder_);
-  GE_ASSERT_SUCCESS(model_events_builder_->Build());
-  for (auto &event_node : model_events_builder_->GetModelEvents()) {
-    if (event_node.type == HCOMRECEIVE) {
-      param.input_events.emplace_back(PtrToValue(static_cast<const void *>(&event_node)));
-    } else if (event_node.type == HCOMSEND) {
-      param.output_events.emplace_back(PtrToValue(static_cast<const void *>(&event_node)));
-    } else { // no operator
-      GELOGW("Get unsupport event type[%s], no operator.", event_node.type.c_str());
-    }
-  }
-  GELOGI("Init model event nodes successfully, input num = %zu. output num = %zu, model_event_table = %s.",
-         param.input_events.size(), param.input_events.size(), model_event_table.c_str());
   return SUCCESS;
 }
 
@@ -709,8 +687,6 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const std::shared_ptr<GeRo
   }
 
   model_queue_param.input_fusion_offsets = params.input_fusion_offsets;
-  model_queue_param.input_events = params.input_events;
-  model_queue_param.output_events = params.output_events;
   model_queue_param.model_uuid = params.model_uuid;
   model_queue_param.status_output_queue = params.status_output_queue;
   model_queue_param.is_dynamic_sched = params.is_dynamic_sched;

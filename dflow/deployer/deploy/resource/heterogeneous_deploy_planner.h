@@ -18,13 +18,11 @@ class HeterogeneousDeployPlanner : public DeployPlannerBase {
  public:
   HeterogeneousDeployPlanner() = default;
   HeterogeneousDeployPlanner(const FlowModelPtr &flow_model,
-                      std::vector<DeployPlan::DeviceInfo> device_list,
-                      std::vector<DeployPlan::DeviceInfo> ps_list) noexcept;
+                      std::vector<DeployPlan::DeviceInfo> device_list) noexcept;
 
   HeterogeneousDeployPlanner(std::vector<FlowModelPtr> models,
                       const ModelRelation *root_model_relation,
-                      std::vector<DeployPlan::DeviceInfo> device_list,
-                      std::vector<DeployPlan::DeviceInfo> ps_list) noexcept;
+                      std::vector<DeployPlan::DeviceInfo> device_list) noexcept;
   static void GetValidLogicDeviceId(std::string &device_id);
   Status BuildTransferPlan(const DeployPlan::DeviceInfo &local_device,
                            const std::vector<DeployPlan::DeviceInfo> &target_devices,
@@ -84,7 +82,6 @@ class HeterogeneousDeployPlanner : public DeployPlannerBase {
   const std::vector<FlowModelPtr> models_;
   const ModelRelation *root_model_relation_{};
   std::vector<DeployPlan::DeviceInfo> device_list_;
-  std::vector<DeployPlan::DeviceInfo> ps_list_;
   ModelRelation merged_model_relation_;
   std::map<std::string, DeployPlan::DeviceInfo> index_to_devices_;
   std::map<DeployPlan::DeviceInfo, uint32_t> device_deployed_model_num_;

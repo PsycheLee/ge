@@ -7,16 +7,21 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "amct/amct_graph_calibration.h"
-#include "graph/utils/graph_utils.h"
-#include "graph/utils/graph_utils_ex.h"
-#include "graph/ge_error_codes.h"
+#ifndef AIR_DFLOW_DATA_FLOW_ATTR_UTILS_H
+#define AIR_DFLOW_DATA_FLOW_ATTR_UTILS_H
+#include "graph/compute_graph.h"
+#include "ge_common/ge_api_types.h"
 
-amctStatus amct::graphCalibration(ge::Graph &graph, const std::map<std::string, std::string> &options) {
-  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
-  if (compute_graph != nullptr) {
-    return static_cast<amctStatus>(ge::GRAPH_NOT_CHANGED);
-  } else {
-    return static_cast<amctStatus>(ge::GRAPH_FAILED);
-  }  
-}
+namespace ge {
+class DataFlowAttrUtils {
+ public:
+  static Status SupplementFlowAttr(const ComputeGraphPtr &root_graph);
+
+ private:
+  static Status SupplementNodeFlowAttr(const NodePtr &node);
+  static graphStatus SupplementMismatchEdge(const DataAnchorPtr &peer_out_anchor, const NodePtr &node,
+                                            GeTensorDescPtr &in_tensor, const int32_t def_fifo_depth,
+                                            const std::string &def_enqueue_policy);
+};
+}  // namespace ge
+#endif  // AIR_DFLOW_DATA_FLOW_ATTR_UTILS_H

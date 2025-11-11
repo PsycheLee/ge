@@ -286,6 +286,7 @@ target_link_libraries(ge_common_base
         -ldl
     PUBLIC
         air_headers
+        metadef_headers
 )
 
 ############ libge_common.a ############
@@ -467,6 +468,7 @@ target_link_libraries(ge_common_base
         -ldl
     PUBLIC
         air_headers
+        metadef_headers
 )
 endif ()
 

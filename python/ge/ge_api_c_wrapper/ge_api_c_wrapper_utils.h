@@ -103,6 +103,19 @@ inline GNode **VecGNodesToArray(std::vector<GNodePtr> nodes, size_t *node_num) {
   }
   return c_nodes;
 }
+
+inline Tensor **VecTensorToArray(std::vector<Tensor> tensors, size_t *tensor_num) {
+  GE_ASSERT_NOTNULL(tensor_num);
+  *tensor_num = tensors.size();
+  auto c_tensors = new (std::nothrow) Tensor *[*tensor_num];
+  GE_ASSERT_NOTNULL(c_tensors);
+  for (size_t i = 0U; i < *tensor_num; ++i) {
+    c_tensors[i] = new (std::nothrow) Tensor(tensors.at(i));
+    GE_ASSERT_NOTNULL(c_tensors[i]);
+  }
+  return c_tensors;
+}
+
 inline GNode **VecGNodesToArray(std::vector<GNode> nodes, size_t *node_num) {
   GE_ASSERT_NOTNULL(node_num);
   *node_num = nodes.size();

@@ -8,7 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-
+#include <iostream>
+#include <filesystem>
+#include <regex>
 #include "macro_utils/dt_public_scope.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "proto/ge_ir.pb.h"
@@ -33,6 +35,7 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "array_ops.h"
 #include "common/env_path.h"
+#include "common/mem_conflict_share_graph.h"
 #include "common/share_graph.h"
 #include "framework/executor/ge_executor.h"
 #include "utils/model_data_builder.h"
@@ -41,6 +44,31 @@ namespace ge {
 namespace {
 static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
 bool test_callback_called = false;
+
+namespace fs = std::filesystem;
+
+bool CheckWeightFile(const std::string& external_weight_dir) {
+  try {
+    if (!fs::exists(external_weight_dir) || !fs::is_directory(external_weight_dir)) {
+      return false;
+    }
+
+    // 使用正则表达式匹配文件模式
+    std::regex pattern("weight_.*");
+    for (const auto& entry : fs::directory_iterator(external_weight_dir)) {
+      if (entry.is_regular_file()) {
+        std::string filename = entry.path().filename().string();
+        if (std::regex_match(filename, pattern)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  } catch (const fs::filesystem_error& ex) {
+    std::cout << "文件系统错误: " << ex.what() << std::endl;
+    return false;
+  }
+}
 }
 class GeApiV2Test : public testing::Test {
  protected:
@@ -338,6 +366,59 @@ ge::Graph BuildAddGraph() {
   DEF_GRAPH(g1) {
     CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
     CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(add_1));
+    ADD_OUTPUT(netoutput, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  return graph;
+}
+
+/**
+ *      data  const
+ *        \   /
+ *         add
+ *          |
+ *       netoutput
+ */
+ge::Graph BuildConstGraph() {
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  GeTensorDesc desc(GeShape({1, 2, 3, 4}), FORMAT_NCHW, DT_INT32);
+  std::vector<int32_t> value(24, 1);
+  GeTensorPtr data_tensor1 = make_shared<GeTensor>(desc, (uint8_t *)value.data(), sizeof(int32_t) * 24);
+  auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1).TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(2)
+      .OutCnt(1)
+      .Build("const1");
+  std::vector<int32_t> value2(24, 1);
+  GeTensorPtr data_tensor2 = make_shared<GeTensor>(desc, (uint8_t *)value2.data(), sizeof(int32_t));
+  auto const2 = OP_CFG(CONSTANT).Weight(data_tensor2).TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(2)
+      .OutCnt(1)
+      .Build("const2");
+
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
+
+  auto data_1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_1");
+  auto data_2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_2");
+  auto add_1 = OP_CFG(ADD)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(2)
+      .OutCnt(1)
+      .Build("add_1");
+
+  auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(const1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
+    CHAIN(NODE(const2)->EDGE(0, 1)->NODE(add_1));
     ADD_OUTPUT(netoutput, 0);
   };
 
@@ -1334,4 +1415,323 @@ TEST_F(GeApiV2Test, RunGraph_Failed_NotAdded) {
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
   ReInitGe();
 }
+
+/* 用例描述: 开启外置权重，测试在线图编译获得离线模型，然后做离线模型加载执行。
+* 预置条件：
+* 1. 构造带有权重图
+* 2. 设置保存外置权重的目录，用例退出时要删除该目录
+*
+* 测试步骤：
+* 1. 开启外置权重，并设置OPTION_EXTERNAL_WEIGHT_DIR option指定外置权重路径，避免session析构后临时权重文件被删除
+* 2. CompileGraph进行图编译，GetCompiledModel获取序列化的离线模型
+* 3. 创建GeExecutor对象，调用LoadModelFromDataWithArgs和ExecModel
+*
+* 预期结果：
+* 1. 图编译成功，获取离线模型成功。
+* 2. 指定外置权重路径下存在weight_开头的文件
+* 3. 离线模型加载成功，执行成功
+*/
+TEST_F(GeApiV2Test, GetCompileGraphModel_Success_LoadAndExec) {
+  ModelBufferData model_buff;
+  std::string external_weight_dir = "./user_weight_dir/";
+  GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
+    fs::remove_all(external_weight_dir);
+  });
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::EXTERNAL_WEIGHT.c_str(), "1");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    options.emplace(ge::OPTION_EXTERNAL_WEIGHT_DIR, external_weight_dir.c_str());
+    GeSession session(options);
+    auto graph = BuildConstGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+  }
+  ASSERT_TRUE(CheckWeightFile(external_weight_dir));
+  ge::GeExecutor ge_executor;
+  uint32_t id = 0U;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  modelData.weight_path = external_weight_dir;
+  ge::ModelLoadArg loadArgs{};
+  auto ret = ge_executor.LoadModelFromDataWithArgs(id, modelData, loadArgs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  RunModelData run_input_data;
+  std::vector<uint8_t> out_0(512, 0);
+  RunModelData run_output_data;
+  run_output_data.blobs.emplace_back(DataBuffer{out_0.data(), out_0.size(), false, 0});
+
+  EXPECT_EQ(ge_executor.ExecModel(id, nullptr, run_input_data, run_output_data, true), SUCCESS);
+  ge_executor.UnloadModel(id);
+  ge_executor.Finalize();
+  ReInitGe();
+}
+
+Status CopyWeights(const std::vector<ExternalWeightDescPtr> &external_weight_paths,
+  std::vector<FileConstantMem> &file_constant_mems) {
+  for (const auto &external_weight_path : external_weight_paths) {
+    if (external_weight_path == nullptr) {
+      std::cerr << "external_weight_path is nullptr" << std::endl;
+      return FAILED;
+    }
+    const auto file_path = external_weight_path->GetLocation();
+
+    // 打开文件
+    std::ifstream file(file_path.GetString(), std::ios::binary);
+    if (!file.is_open()) {
+      std::cerr << "无法打开文件进行读取: " << file_path.GetString() << std::endl;
+      return FAILED;
+    }
+    // 移动到文件开始
+    file.seekg(0, std::ios::beg);
+    // 移动到文件末尾
+    file.seekg(0, std::ios::end);
+    const auto file_size = static_cast<size_t>(file.tellg());
+    // 移动到文件开始
+    file.seekg(0, std::ios::beg);
+    // 读取文件内容到主机内存
+    std::vector<char> file_data(file_size);
+    file.read(file_data.data(), file_size);
+
+    if (!file) {
+      std::cerr << "文件读取失败: " << file_path.GetString() << std::endl;
+      return FAILED;
+    }
+
+    file.close();
+
+    std::cout << "文件读取成功: " << file_path.GetString() << ", size: " << file_size << " 字节" << std::endl;
+
+    void *dev_ptr = nullptr;
+    const auto alloc_size = (file_size + 32 - 1) / 32 * 32;
+    if (rtMalloc(&dev_ptr, alloc_size, RT_MEMORY_HBM, GE_MODULE_NAME) != 0) {
+      std::cerr << "无法分配设备内存" << std::endl;
+      return FAILED;
+    }
+    std::string file_constant_file_name;
+    std::string file_dir;
+    SplitFilePath(file_path.GetString(), file_dir, file_constant_file_name);
+    (void)file_dir;
+    FileConstantMem file_constant_mem{ file_constant_file_name, dev_ptr, file_size};
+    file_constant_mems.emplace_back(file_constant_mem);
+    // 拷贝到设备内存
+    if (rtMemcpy(dev_ptr, alloc_size, file_data.data(), file_size, RT_MEMCPY_HOST_TO_DEVICE)) {
+      std::cerr << "数据拷贝到设备内存失败" << std::endl;
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+/* 用例描述: 开启外置权重，测试在线图编译获得离线模型，指定外置权重device地址，然后做离线模型加载执行。
+* 预置条件：
+* 1. 构造带有权重图
+* 2. 设置保存外置权重的目录，用例退出时要删除该目录
+*
+* 测试步骤：
+* 1. 开启外置权重，并设置OPTION_EXTERNAL_WEIGHT_DIR option指定外置权重路径，避免session析构后临时权重文件被删除
+* 2. CompileGraph进行图编译，GetCompiledModel获取序列化的离线模型
+* 3. GetExternalWeightPaths 获取外置权重文件路径，申请device内存
+* 3. 创建GeExecutor对象，设置外置权重device地址，调用LoadModelFromDataWithArgs和ExecModel
+*
+* 预期结果：
+* 1. 图编译成功，获取离线模型成功。
+* 2. 指定外置权重路径下存在weight_开头的文件
+* 3. 离线模型加载成功，执行成功
+*/
+TEST_F(GeApiV2Test, GetCompileGraphModel_UserSetExternalWeightAddress_Success_LoadAndExec) {
+  ModelBufferData model_buff;
+  std::vector<ExternalWeightDescPtr> external_weight_paths;
+  std::string external_weight_dir = "./user_weight_dir/";
+  GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
+    fs::remove_all(external_weight_dir);
+  });
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::EXTERNAL_WEIGHT.c_str(), "1");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    options.emplace(ge::OPTION_EXTERNAL_WEIGHT_DIR, external_weight_dir.c_str());
+    GeSession session(options);
+    auto graph = BuildConstGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+    CompiledGraphSummaryPtr summary_ptr = session.GetCompiledGraphSummary(graph_id);
+    ASSERT_NE(summary_ptr, nullptr);
+    EXPECT_EQ(summary_ptr->GetExternalWeightPaths(external_weight_paths), SUCCESS);
+    EXPECT_FALSE(external_weight_paths.empty());
+  }
+  ASSERT_TRUE(CheckWeightFile(external_weight_dir));
+  ge::GeExecutor ge_executor;
+  uint32_t id = 0U;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  modelData.weight_path = external_weight_dir;
+  ge::ModelLoadArg load_args{};
+  GE_MAKE_GUARD(free_device_mem, [&load_args] () {
+    for (const auto &external_weight_path : load_args.file_constant_mems) {
+      rtFree(const_cast<void *>(external_weight_path.device_mem));
+    }
+  });
+  ASSERT_EQ(CopyWeights(external_weight_paths, load_args.file_constant_mems), 0);
+  GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevel(DLOG_INFO);
+  auto ret = ge_executor.LoadModelFromDataWithArgs(id, modelData, load_args);
+  EXPECT_EQ(ret, SUCCESS);
+  auto check_ret = stub.GetSlogStub().FindLog(DLOG_INFO, " found user device memory ");
+  EXPECT_TRUE(check_ret != -1);
+
+  RunModelData run_input_data;
+  std::vector<uint8_t> out_0(512, 0);
+  RunModelData run_output_data;
+  run_output_data.blobs.emplace_back(DataBuffer{out_0.data(), out_0.size(), false, 0});
+  EXPECT_EQ(ge_executor.ExecModel(id, nullptr, run_input_data, run_output_data, true), SUCCESS);
+  ge_executor.UnloadModel(id);
+  ge_executor.Finalize();
+  ReInitGe();
+}
+
+/* 用例描述: 开启外置权重和编译缓存，并指定外置权重路径，测试编译缓存与指定路径叠加功能
+* 预置条件：
+* 1. 构造带有权重图
+* 2. 设置保存外置权重的目录，用例退出时要删除该目录
+*
+* 测试步骤：
+* 1. 开启外置权重，并设置OPTION_EXTERNAL_WEIGHT_DIR option指定外置权重路径，避免session析构后临时权重文件被删除
+* 2. 开启编译缓存功能，CompileGraph进行图编译
+* 3. 新启动一个session，也开启编译缓存功能，CompileGraph进行图编译
+*
+* 预期结果：
+* 1. 图编译成功
+* 2. 新session图编译成功，能正常找到外置权重文件
+*/
+TEST_F(GeApiV2Test, ExternalWeightDirAndModelCache_Success) {
+  std::string model_cache_dir = "./build_cache_dir";
+  std::string graph_key = "test_graph_001";
+  std::string external_weight_dir = "./user_weight_dir/";
+  ASSERT_TRUE(fs::create_directory(model_cache_dir));
+  GE_MAKE_GUARD(remove_model_cache_dir, [&model_cache_dir] () {
+    fs::remove_all(model_cache_dir);
+  });
+  GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
+    fs::remove_all(external_weight_dir);
+  });
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::EXTERNAL_WEIGHT.c_str(), "1");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    options.emplace(ge::OPTION_EXTERNAL_WEIGHT_DIR, external_weight_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_COMPILER_CACHE_DIR, model_cache_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_KEY, graph_key.c_str());
+    GeSession session(options);
+    auto graph = BuildConstGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ASSERT_TRUE(CheckWeightFile(external_weight_dir));
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::EXTERNAL_WEIGHT.c_str(), "1");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    options.emplace(ge::OPTION_EXTERNAL_WEIGHT_DIR, external_weight_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_COMPILER_CACHE_DIR, model_cache_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_KEY, graph_key.c_str());
+    GeSession session(options);
+    auto graph = BuildConstGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    std::vector<gert::Tensor> inputs;
+    std::vector<gert::Tensor> outputs;
+    ret = session.RunGraph(graph_id, inputs, outputs);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ReInitGe();
+}
+
+/* 用例描述: 异常用例。开启外置权重和编译缓存，第一个session指定外置权重路径编译成功，第二个session未指定外置权重路径，编译失败
+* 预置条件：
+* 1. 构造带有权重图
+* 2. 设置保存外置权重的目录，用例退出时要删除该目录
+*
+* 测试步骤：
+* 1. 开启外置权重，并设置OPTION_EXTERNAL_WEIGHT_DIR option指定外置权重路径，避免session析构后临时权重文件被删除
+* 2. 开启编译缓存功能，CompileGraph进行图编译
+* 3. 新启动一个session，也开启编译缓存功能，CompileGraph进行图编译
+*
+* 预期结果：
+* 1. 第一个session图编译成功
+* 2. 第二个session图编译成功，但是由于在model_cache_dir/weight找不到外置权重，执行报错
+*/
+TEST_F(GeApiV2Test, ExternalWeightDirAndModelCache_Failed_SecondSessionNotSetExternalWeightDir) {
+  std::string model_cache_dir = "./build_cache_dir";
+  std::string graph_key = "test_graph_001";
+  std::string external_weight_dir = "./user_weight_dir/";
+  ASSERT_TRUE(fs::create_directory(model_cache_dir));
+  GE_MAKE_GUARD(remove_model_cache_dir, [&model_cache_dir] () {
+    fs::remove_all(model_cache_dir);
+  });
+  GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
+    fs::remove_all(external_weight_dir);
+  });
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::EXTERNAL_WEIGHT.c_str(), "1");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    options.emplace(ge::OPTION_EXTERNAL_WEIGHT_DIR, external_weight_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_COMPILER_CACHE_DIR, model_cache_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_KEY, graph_key.c_str());
+    GeSession session(options);
+    auto graph = BuildConstGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ASSERT_TRUE(CheckWeightFile(external_weight_dir));
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+    options.emplace(ge::EXTERNAL_WEIGHT.c_str(), "1");
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+    options.emplace(ge::OPTION_GRAPH_COMPILER_CACHE_DIR, model_cache_dir.c_str());
+    options.emplace(ge::OPTION_GRAPH_KEY, graph_key.c_str());
+    GeSession session(options);
+    auto graph = BuildConstGraph();
+    uint32_t graph_id = 20;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    std::vector<gert::Tensor> inputs;
+    std::vector<gert::Tensor> outputs;
+    GertRuntimeStub stub;
+    ret = session.RunGraph(graph_id, inputs, outputs);
+    EXPECT_NE(ret, SUCCESS);
+    std::string exp_err_log = "Failed to copy data to file constant";
+    auto log_check = stub.GetSlogStub().FindLog(DLOG_ERROR, exp_err_log.c_str());
+    EXPECT_NE(log_check, -1);
+  }
+  ReInitGe();
+}
+
+
 }  // namespace ge

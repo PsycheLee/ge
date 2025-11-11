@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <op_impl_registry_base.h>
+#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <vector>

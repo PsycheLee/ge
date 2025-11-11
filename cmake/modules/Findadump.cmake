@@ -43,6 +43,11 @@ unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
+find_path(_PKG_INC_DIR
+        NAMES adump/adump_pub.h
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
+
 find_library(adump_server_STATIC_LIBRARY
         NAMES libadump_server.a
         PATH_SUFFIXES lib64
@@ -66,16 +71,17 @@ find_package_handle_standard_args(adump
     FOUND_VAR
         adump_FOUND
     REQUIRED_VARS
+        _PKG_INC_DIR
         adump_server_STATIC_LIBRARY
         adcore_STATIC_LIBRARY
         ascend_dump_SHARED_LIBRARY
 )
 
 if(adump_FOUND)
-    set(adump_PKG_INC_DIR "${ASCEND_INSTALL_PATH}/pkg_inc")
+    set(adump_PKG_INC_DIR "${_PKG_INC_DIR}")
     include(CMakePrintHelpers)
     message(STATUS "Variables in adump module:")
-    cmake_print_variables(adump_INCLUDE_DIR)
+    cmake_print_variables(adump_PKG_INC_DIR)
     cmake_print_variables(adump_server_STATIC_LIBRARY)
     cmake_print_variables(adcore_STATIC_LIBRARY)
     cmake_print_variables(ascend_dump_SHARED_LIBRARY)
@@ -118,3 +124,6 @@ if(adump_FOUND)
         PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LINK_DEPENDENT_LIBRARIES IMPORTED_LOCATION
     )
 endif()
+
+# Cleanup temporary variables.
+set(_PKG_INC_DIR)

@@ -225,6 +225,7 @@ target_include_directories(graph PRIVATE
     ${CMAKE_BINARY_DIR}
     ${METADEF_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_link_options(graph PRIVATE
@@ -283,6 +284,7 @@ else()
             ${CMAKE_BINARY_DIR}/proto/metadef_protos
             ${METADEF_DIR}
             ${GE_METADEF_DIR}
+            ${AIR_CODE_DIR}/inc/graph_metadef
             )
 
     target_link_options(graph_share PRIVATE

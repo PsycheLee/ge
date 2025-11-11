@@ -20,8 +20,8 @@
 #include <stack>
 
 #include "runtime/rt.h"
-#include "inc/graph/compute_graph.h"
-#include "inc/graph/node.h"
+#include "graph/compute_graph.h"
+#include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "common/large_bm.h"
 #include "ge/ge_api_types.h"

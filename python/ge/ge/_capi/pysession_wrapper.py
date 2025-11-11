@@ -27,6 +27,7 @@ c_char_p = ctypes.c_char_p
 c_int = ctypes.c_int
 c_int32 = ctypes.c_int32
 c_uint32 = ctypes.c_uint32
+c_size_t = ctypes.c_size_t
 
 # ============ Session C API ============
 
@@ -36,8 +37,8 @@ session_lib.GeApiWrapper_Session_CreateSession.restype = c_void_p
 session_lib.GeApiWrapper_Session_AddGraph.argtypes = [c_void_p, c_uint32, c_void_p]
 session_lib.GeApiWrapper_Session_AddGraph.restype = c_int
 
-session_lib.GeApiWrapper_Session_RunGraph.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p), c_int]
-session_lib.GeApiWrapper_Session_RunGraph.restype = c_int
+session_lib.GeApiWrapper_Session_RunGraph.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p), c_int, ctypes.POINTER(c_size_t)]
+session_lib.GeApiWrapper_Session_RunGraph.restype = ctypes.POINTER(c_void_p)
 
 session_lib.GeApiWrapper_Session_DestroySession.argtypes =  [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None

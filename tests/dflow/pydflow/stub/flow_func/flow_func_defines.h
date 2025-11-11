@@ -19,7 +19,6 @@ constexpr int32_t FLOW_FUNC_SUCCESS = 0;  // Success code
 constexpr int32_t FLOW_FUNC_ERR_PARAM_INVALID = 164000;       // param invalid
 constexpr int32_t FLOW_FUNC_ERR_ATTR_NOT_EXITS = 164001;      // attr is not exits
 constexpr int32_t FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH = 164002;  // attr type is mismatch
-constexpr int32_t FLOW_FUNC_ERR_TPRT_INIT_FAILED = 164003;    // tprt init failed, reasons：1. not in flow func init
 
 constexpr int32_t FLOW_FUNC_FAILED = 564000;  // Failed code, udf internal error
 constexpr int32_t FLOW_FUNC_ERR_TIME_OUT_ERROR = 564001;

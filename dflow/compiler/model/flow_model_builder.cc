@@ -20,6 +20,7 @@
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_type_utils.h"
+#include "dflow/compiler/data_flow_graph/data_flow_attr_utils.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.h"
 #include "dflow/compiler/model/flow_model_cache.h"
@@ -638,6 +639,8 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
   GE_CHK_STATUS_RET(ProcessNetOutput(root_graph), "[ProcessNetOutput] failed, graph_name = %s",
                     root_graph->GetName().c_str());
 
+  GE_CHK_STATUS_RET(DataFlowAttrUtils::SupplementFlowAttr(root_graph),
+                    "Failed to supplement flow attr for graph[%s].", root_graph->GetName().c_str());
   std::unique_ptr<ModelRelation> model_relation;
   GE_CHK_STATUS_RET(DataFlowGraphModelRelationBuilder().BuildFromDataFlowGraph(data_flow_graph, model_relation),
                     "Failed to build ModelRelation from root graph: %s", root_graph->GetName().c_str());

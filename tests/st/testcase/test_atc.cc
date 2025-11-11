@@ -24,6 +24,7 @@
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "common/env_path.h"
+#include "depends/mmpa/src/mmpa_stub.h"
 DECLARE_bool(help);
 DECLARE_int32(virtual_type);
 DECLARE_string(model);
@@ -33,6 +34,42 @@ class AtcCommonSTest : public AtcTest {
   void SetUp() {
     GeRunningEnvFaker::SetEnvForOfflineSoPack();
   }
+};
+
+char g_handleStub;
+bool g_dlsymError = false;
+bool g_amctError = false;
+using amctStatus = int32_t;
+amctStatus amctGraphCalibration(ge::Graph &graph, const std::map<std::string, std::string> &options) {
+  if (g_amctError) {
+    return static_cast<amctStatus>(ge::GRAPH_FAILED);
+  } else {
+    return static_cast<amctStatus>(ge::GRAPH_NOT_CHANGED);
+  }
+}
+
+class MockMmpa : public ge::MmpaStubApiGe {
+public:
+    void *DlOpen(const char *file_name, int32_t mode) override {
+      if (string("libamctacl.so") == file_name) {
+        return (void *) &g_handleStub;
+      }
+      return MmpaStubApiGe::DlOpen(file_name, mode);
+    }
+
+    void *DlSym(void *handle, const char *func_name) override {
+      if (g_dlsymError) {
+        return nullptr;
+      }
+      if (std::string(func_name) == "amctGraphCalibration") {
+        return (void *) &amctGraphCalibration;
+      }
+      return dlsym(handle, func_name);
+    }
+
+    int32_t DlClose(void *handle) override {
+      return 0;
+    }
 };
 
 TEST_F(AtcCommonSTest, pb_model_common_1) {
@@ -603,11 +640,86 @@ TEST_F(AtcCommonSTest, pb_model_precheck_fail) {
                   "--soc_version=Ascend310",
                   "--input_format=NCHW",
                   "--output_type=FP32",
-                  "--status_check=0",
-                  "--compression_optimize_conf=./"};
+                  "--status_check=0"};
   DUMP_GRAPH_WHEN("PreRunBegin")
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_EQ(ret, -1);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+}
+
+TEST_F(AtcCommonSTest, pb_model_amct_interface) {
+  ReInitGe();
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output=" + om_path;
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3", // FrameworkType
+                  "--out_nodes=add_test_1:0",
+                  "--soc_version=Ascend910B2",
+                  "--output_type=FP32",
+                  "--input_shape=Placeholder_1:1,256,256,3",
+                  "--status_check=0",
+                  "--compression_optimize_conf=./"
+                  };
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+}
+
+TEST_F(AtcCommonSTest, pb_model_amct_interface_dlsymError) {
+  ReInitGe();
+  g_dlsymError = true;
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output=" + om_path;
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3", // FrameworkType
+                  "--out_nodes=add_test_1:0",
+                  "--soc_version=Ascend910B2",
+                  "--output_type=FP32",
+                  "--input_shape=Placeholder_1:1,256,256,3",
+                  "--status_check=0",
+                  "--compression_optimize_conf=./"
+  };
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  g_dlsymError = false;
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+}
+
+TEST_F(AtcCommonSTest, pb_model_amct_interface_amctError) {
+  ReInitGe();
+  g_amctError = true;
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output=" + om_path;
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3", // FrameworkType
+                  "--out_nodes=add_test_1:0",
+                  "--soc_version=Ascend910B2",
+                  "--output_type=FP32",
+                  "--input_shape=Placeholder_1:1,256,256,3",
+                  "--status_check=0",
+                  "--compression_optimize_conf=./"
+  };
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  g_amctError = false;
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 

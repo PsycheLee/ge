@@ -19,6 +19,7 @@ target_include_directories(jit_exe PRIVATE
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/pkg_inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_compile_definitions(jit_exe PRIVATE
