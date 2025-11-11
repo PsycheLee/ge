@@ -195,10 +195,9 @@ LoopVar Load(const ge::InDataAnchorPtr &src) {
 LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params,
     const ge::InDataAnchorPtr &indices, int64_t axis) {
   std::vector<Expression> dims;
-  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
-    GELOGE(PARAM_INVALID, "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
-  }
-
+  GE_WARN_ASSERT(GetBufferShape(dst, dims) == GRAPH_SUCCESS,
+    "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+  
   std::vector<GatherInput> inputs;
   std::vector<std::vector<Expression>> input_dims;
   inputs.emplace_back(GatherInput{params, {}});
@@ -207,17 +206,15 @@ LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &p
 
   std::vector<ge::OutDataAnchorPtr> outputs;
   for (size_t i = 0U; i < inputs.size(); i++) {
-    if (inputs[i].input_anchor == nullptr || inputs[i].input_anchor->GetPeerOutAnchor() == nullptr) {
-      GELOGE(PARAM_INVALID, "Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
-    }
+    GE_WARN_ASSERT(inputs[i].input_anchor != nullptr && inputs[i].input_anchor->GetPeerOutAnchor() != nullptr,
+      "Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
 
     outputs.emplace_back(inputs[i].input_anchor->GetPeerOutAnchor());
 
     const auto buffer = inputs[i].input_anchor->GetPeerOutAnchor().get();
-    if (GetBufferShape(buffer, inputs[i].input_dim) != GRAPH_SUCCESS) {
-      GELOGE(PARAM_INVALID, "Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
-             BufferName(buffer).c_str());
-    }
+    GE_WARN_ASSERT(GetBufferShape(buffer, inputs[i].input_dim) == GRAPH_SUCCESS,
+      "Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+      BufferName(buffer).c_str());
   }
   GE_WARN_ASSERT(outputs.size() == inputs.size());
   auto loop_var = LoopVar(std::make_shared<LoadGatherOp>(dst.get(), outputs, inputs, dims, axis));
