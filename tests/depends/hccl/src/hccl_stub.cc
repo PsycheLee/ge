@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "hccl/hcom.h"
-#include "hccl/hcom_executor.h"
+#include "hcom_executor.h"
 
 HcclResult hcom_all_gather(const char *tag, void *input_count_ptr, void *output_ptr, u64 input_count,
                            HcclDataType data_type, const char *group, rtStream_t stream) {

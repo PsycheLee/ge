@@ -191,6 +191,7 @@ target_include_directories(model_deployer PRIVATE
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/compiler
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
         ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
@@ -337,6 +338,7 @@ set(NPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/compiler
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
@@ -432,6 +434,7 @@ set(HOST_CPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/compiler
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
