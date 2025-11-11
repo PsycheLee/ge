@@ -122,6 +122,12 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
 }
 }  // namespace
 
+string ToStringSetPrecesion(float value, int32_t precision = 20) {
+  std::ostringstream out;
+  out << std::scientific << std::setprecision(precision) << value;
+  return out.str();
+}
+
 graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar &value) {
   auto out = src->GetPeerOutAnchor();
   GE_WARN_ASSERT(out != nullptr);
@@ -145,7 +151,7 @@ graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar
   const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
   if (dtype == ge::DT_FLOAT) {
     float tensor_val = *reinterpret_cast<const float *>(val_tensor.GetData());
-    value = loop::Scalar(to_string(tensor_val), dtype);
+    value = loop::Scalar(ToStringSetPrecesion(tensor_val), dtype);
   } else if (dtype == ge::DT_INT8) {
     int8_t tensor_val = *reinterpret_cast<const int8_t *>(val_tensor.GetData());
     value = loop::Scalar(to_string(tensor_val), dtype);
@@ -186,13 +192,13 @@ LoopVar Load(const ge::InDataAnchorPtr &src) {
   return kernel_box.Load(src);
 }
 
-LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params, 
+LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params,
     const ge::InDataAnchorPtr &indices, int64_t axis) {
   std::vector<Expression> dims;
   if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
     GELOGE(PARAM_INVALID, "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
   }
-  
+
   std::vector<GatherInput> inputs;
   std::vector<std::vector<Expression>> input_dims;
   inputs.emplace_back(GatherInput{params, {}});
@@ -333,7 +339,24 @@ KernelBox StorePack(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDat
 }
 
 bool IsNumber(const std::string& s) {
-  std::regex pattern("^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$");
+  std::regex pattern(
+      "^("
+      // 十进制数字
+      "[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?"
+      "|"
+      // 十六进制（0x前缀）
+      "0[xX][0-9a-fA-F]+"
+      "|"
+      // 二进制（0b前缀）
+      "0[bB][01]+"
+      "|"
+      // 八进制（0前缀）
+      "0[0-7]*"
+      "|"
+      // 纯十六进制（无前缀）
+      "[0-9a-fA-F]+"
+      ")$"
+  );
   return std::regex_match(s, pattern);
 }
 
