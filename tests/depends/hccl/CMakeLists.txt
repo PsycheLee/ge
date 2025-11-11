@@ -8,6 +8,11 @@
 # ======================================================================================================================
 
 add_library(hccl_stub SHARED src/hccl_stub.cc)
+
+target_include_directories(hccl_stub PRIVATE
+    ${AIR_CODE_DIR}/compiler/engines/hccl_engine/inc
+)
+
 target_link_libraries(hccl_stub
     PRIVATE
         intf_pub
