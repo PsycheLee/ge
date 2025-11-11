@@ -1844,7 +1844,8 @@ target_link_libraries(ut_libge_multiparts_utest
     -Wl,--whole-archive
     gert gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
     -Wl,--no-whole-archive
-    ge_running_env ge_runtime_stub st_stubs  GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    ge_running_env ge_runtime_stub st_stubs  GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 set_target_properties(ut_libge_multiparts_utest PROPERTIES CXX_STANDARD 17)
@@ -1879,7 +1880,8 @@ target_link_libraries(ut_libge_symbol_infer_utest
         -Wl,--whole-archive
         gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
         -Wl,--no-whole-archive
-        ge_runtime_stub st_stubs GTest::gtest_main GTest::gmock GTest::gmock_main -lrt -ldl -lgcov
+        ge_runtime_stub st_stubs GTest::gtest_main GTest::gmock_main -lrt -ldl -lgcov
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 # libge_common_utest
@@ -1912,7 +1914,8 @@ target_link_libraries(ut_libge_common_utest
     gert eager_graph_builder_lib
     gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
-    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 # libge_others_utest
@@ -1953,7 +1956,8 @@ target_link_libraries(ut_libge_others_utest
     ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format eager_graph_builder_lib
     rt2_registry_static
     -Wl,--no-whole-archive
-    ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 # libge_label_maker_utest
@@ -1983,7 +1987,8 @@ target_link_libraries(ut_libge_label_maker_utest
     ge_common_base eager_graph_builder_lib
     ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
     -Wl,--no-whole-archive
-    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    -Wl,--no-as-needed unified_dlog GTest::gmock -Wl,--as-needed
 )
 
 # libge_kernel_utest
@@ -2010,7 +2015,8 @@ target_link_libraries(ut_libge_kernel_utest
         ge_common_base eager_graph_builder_lib
         ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
         -Wl,--no-whole-archive
-        ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 # libge_distinct_load_utest
@@ -2060,7 +2066,8 @@ target_link_libraries(ut_libge_distinct_load_utest
     ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
     profiler_stub eager_graph_builder_lib gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
-    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
+    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
+    -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 # helper ut
@@ -2115,7 +2122,8 @@ target_link_libraries(ut_libge_helper_utest
     ge_running_env
     rt2_registry_static
     -Wl,--no-whole-archive
-    GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
+    GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
+    -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 # ge_manual_test
@@ -2149,8 +2157,9 @@ target_link_libraries(ge_manual_test
         ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
         jit_exe
         -Wl,--no-whole-archive
-        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
+        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main
         ${COMMON_SHARED_LIBRARIES} -lrt -ldl
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
         )
 
 # test files
@@ -2212,8 +2221,9 @@ target_link_libraries(ut_llm_engine_utest
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         -Wl,--no-whole-archive
-        GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
+        GTest::gtest GTest::gtest_main GTest::gmock_main
         -lrt -ldl -lpthread -lgcov
+        -Wl,--no-as-needed unified_dlog GTest::gmock -Wl,--as-needed
         )
 
 file(GLOB_RECURSE JIT_EXECUTION_TEST_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/*.cc")
@@ -2254,7 +2264,8 @@ target_link_libraries(ut_jit_execution
         ge_graph_dsl
         eager_graph_builder ge_davinci_model gert gert_op_impl ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format ge_ut_common
         -Wl,--no-whole-archive
-        ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
 add_executable(ut_eager_style_builder
@@ -2281,7 +2292,8 @@ target_link_libraries(ut_eager_style_builder
         gen_esb_impl
         eager_style_graph_builder_base
         -Wl,--no-whole-archive
-        st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
         )
 add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)
 add_subdirectory(graph/pyge_tests)

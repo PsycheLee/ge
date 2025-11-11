@@ -1515,15 +1515,6 @@ Status GraphManager::SetFrozenInputAttrs(const GeRootModelPtr &ge_root_model, co
   return SUCCESS;
 }
 
-Status GraphManager::LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
-                               const GraphNodePtr &graph_node, const rtStream_t stream) {
-  (void)graph_id;
-  (void)flow_root_model;
-  (void)graph_node;
-  (void)stream;
-  return SUCCESS;
-}
-
 Status GraphManager::LoadGraph(const uint32_t graph_id, const GeRootModelPtr &ge_root_model,
                                const GraphNodePtr &graph_node, const rtStream_t stream) {
   GE_CHECK_NOTNULL(graph_node);
@@ -1955,16 +1946,6 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
 }
 
 Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
-                                FlowModelPtr &flow_model, uint64_t session_id, bool async) {
-  (void)graph_id;
-  (void)inputs;
-  (void)flow_model;
-  (void)session_id;
-  (void)async;
-  return SUCCESS;
-}
-
-Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                 GeRootModelPtr &ge_root_model, uint64_t session_id, bool async) {
   GELOGD("[BuildGraph] start to build graph, graph_id:%u", graph_id);
   if (inputs.empty()) {
@@ -2000,15 +1981,6 @@ Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTen
   return ret;
 }
 
-Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
-                                           FlowModelPtr &flow_model, uint64_t session_id, bool async) {
-  (void)graph_id;
-  (void)inputs;
-  (void)flow_model;
-  (void)session_id;
-  (void)async;
-  return SUCCESS;
-}
 Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                            GeRootModelPtr &ge_root_model, uint64_t session_id, bool async) {
   GELOGD("[BuildGraph] start to build graph, graph_id:%u", graph_id);
