@@ -134,27 +134,6 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_datadist.h
         DESTINATION ${BUILD_COMPONENT}/include/llm_datadist
     )
-    set(EXTERNAL_REGISTER_FILES
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_base.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_lib_register.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_custom_pass.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_binary_resource_manager.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_config_registry.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/register.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_registry.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_attr_utils.h
-    )
-    install(FILES ${EXTERNAL_REGISTER_FILES}
-        DESTINATION ${BUILD_COMPONENT}/include/register
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/scope/scope_fusion_pass_register.h
-        DESTINATION ${BUILD_COMPONENT}/include/register/scope
-    )
     set(EXTERNAL_GE_FILES
         ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
         ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
@@ -179,7 +158,6 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_factory.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
-        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
     )
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
@@ -205,12 +183,6 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/op_common/tiling_aicpu_task.h
         DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/op_common
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
-        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
-        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/register
     )
     install(TARGETS atc_atc.bin OPTIONAL
         RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/atclib
@@ -269,6 +241,34 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
         DESTINATION ${BUILD_COMPONENT}/include/register
+    )
+    set(EXTERNAL_REGISTER_FILES
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_base.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_lib_register.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_custom_pass.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_binary_resource_manager.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_config_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/register.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_registry.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_attr_utils.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
+    )
+    install(FILES ${EXTERNAL_REGISTER_FILES}
+        DESTINATION ${BUILD_COMPONENT}/include/register
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/scope/scope_fusion_pass_register.h
+        DESTINATION ${BUILD_COMPONENT}/include/register/scope
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
+        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
+        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/register
     )
 endif()
 

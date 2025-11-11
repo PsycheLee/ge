@@ -4,9 +4,11 @@
         <path value="$(TARGET_ENV)/include/ge"/>
         <path value="$(TARGET_ENV)/include/graph" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/register" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/register/scope" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/exe_graph/runtime" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/exe_graph/lowering" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/aclnn/opdev/register" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_api_error_codes.h" pkg_inner_softlink="ge-executor:/include/ge/ge_api_error_codes.h"/>
@@ -29,5 +31,29 @@
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440">
         <file value="kernel_registry.h" pkg_inner_softlink="ge-executor:/include/register/kernel_registry.h" feature="comm"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440" feature="comm">
+        <file value="register_base.h" pkg_inner_softlink="ge-compiler:/include/register/register_base.h"/>
+        <file value="op_lib_register.h" pkg_inner_softlink="ge-compiler:/include/register/op_lib_register.h"/>
+        <file value="device_op_impl_registry.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440">
+        <file value="register_custom_pass.h" pkg_inner_softlink="ge-compiler:/include/register/register_custom_pass.h"/>
+        <file value="op_binary_resource_manager.h" pkg_inner_softlink="ge-compiler:/include/register/op_binary_resource_manager.h"/>
+        <file value="op_config_registry.h" pkg_inner_softlink="ge-compiler:/include/register/op_config_registry.h"/>
+        <file value="op_def.h" pkg_inner_softlink="ge-compiler:/include/register/op_def.h"/>
+        <file value="op_def_registry.h" pkg_inner_softlink="ge-compiler:/include/register/op_def_registry.h"/>
+        <file value="op_def_factory.h" pkg_inner_softlink="ge-compiler:/include/register/op_def_factory.h"/>
+        <file value="register.h" pkg_inner_softlink="ge-compiler:/include/register/register.h"/>
+        <file value="tilingdata_base.h" pkg_inner_softlink="ge-compiler:/include/register/tilingdata_base.h"/>
+        <file value="op_tiling_registry.h" pkg_inner_softlink="ge-compiler:/include/register/op_tiling_registry.h"/>
+        <file value="op_tiling_attr_utils.h" pkg_inner_softlink="ge-compiler:/include/register/op_tiling_attr_utils.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/register/scope" dst_path="include/register/scope" install_path="$(TARGET_ENV)/include/register/scope" install_type="devel" install_mod="440">
+        <file value="scope_fusion_pass_register.h" pkg_inner_softlink="ge-compiler:/include/register/scope/scope_fusion_pass_register.h"/>
+    </file_info>
+
+    <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/aclnn/opdev/register" install_path="$(TARGET_ENV)/include/aclnn/opdev/register" install_type="devel" install_mod="440">
+        <file value="device_op_impl_registry.h" pkg_inner_softlink="ge-compiler:/include/aclnn/opdev/register/device_op_impl_registry.h"/>
     </file_info>
 </block>
