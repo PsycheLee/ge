@@ -156,7 +156,8 @@ TEST_F(CalcPowTmpSizeV2Test, CalcPowTmpSizeV2_ShouldReturnCorrectSize_FLoat32) {
   node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcPowTmpSizeV2(*node);
   ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0 * ge::Symbol(2), MAX_TMP_BUFFER_SIZE));
+  ASSERT_EQ(result[0]->size,
+            sym::Min(sym::Ceiling(ge::Symbol(4) * s1 * s0 / Symbol(32)) * ge::Symbol(64), MAX_TMP_BUFFER_SIZE));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -217,7 +218,8 @@ TEST_F(CalcPowTmpSizeV2Test, CalcPowTmpSizeV2_ShouldReturnCorrectSize_Float16) {
   node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcPowTmpSizeV2(*node);
   ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(2) * s1 * s0 * ge::Symbol(4), MAX_TMP_BUFFER_SIZE));
+  ASSERT_EQ(result[0]->size,
+            sym::Min(sym::Ceiling(ge::Symbol(2) * s1 * s0 / Symbol(32)) * ge::Symbol(128), MAX_TMP_BUFFER_SIZE));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
