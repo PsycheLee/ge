@@ -68,34 +68,6 @@ class Endpoint {
   AttrStore attrs_;
 };
 
-class P2pNode {
- public:
-  explicit P2pNode(Endpoint &endpoint) : endpoint_(endpoint){};
-  P2pNode &SetType(const std::string &event_type);
-  P2pNode &SetGroupName(const std::string &group_name);
-  P2pNode &SetTag(const int64_t tag);
-  P2pNode &SetPeerRank(const int64_t peer_rank);
-  P2pNode &SetLogicPeerRank(const int64_t logic_peer_rank);
-  P2pNode &SetDeviceIndices(const std::string &indices);
-  P2pNode &SetIsOutput(const bool is_output);
-  // flow : need deploy
-  // p2p_node : if send/recv nodes is in the graph, does not need deploy, else need deploy
-  P2pNode &SetNeedDeploy(const bool need_deploy);
-  std::string GetType() const;
-  std::string GetGroupName() const;
-  int64_t GetTag() const;
-  int64_t GetPeerRank() const;
-  int64_t GetLogicPeerRank() const;
-  std::string GetDeviceIndices() const;
-  bool IsOutput() const;
-  bool GetNeedDeploy() const;
-  // should called after wrapped partitioned call node
-  Status GetNameByWrappedPartitionedCall(const NodePtr &src_node, std::string &new_endpoint_name) const;
-
- private:
-  Endpoint &endpoint_;
-};
-
 constexpr int64_t kQueueActionDefault = 0;
 constexpr int64_t kQueueActionControl = 1;
 constexpr int64_t kQueueActionStatus = 2;
