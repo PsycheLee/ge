@@ -79,6 +79,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(div->outputs[0]);
   tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
@@ -178,6 +179,7 @@ TEST(CodegenKernel, DivWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // div load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -527,6 +529,7 @@ TEST(CodegenKernel, SubWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // sub load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -639,6 +642,7 @@ TEST(CodegenKernel, addsApicallWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -917,6 +921,7 @@ TEST(CodegenKernel, MulsApicallWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // mul load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -1029,6 +1034,7 @@ TEST(CodegenKernel, MaxApicallWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // max load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -1125,6 +1131,7 @@ TEST(CodegenKernel, MaxWithSecondInputIsScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(max->outputs[0]);
   tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
@@ -1226,6 +1233,7 @@ TEST(CodegenKernel, MinApicallWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // min load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -1322,6 +1330,7 @@ TEST(CodegenKernel, MinWithSecondInputIsScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(min->outputs[0]);
   tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
@@ -1431,6 +1440,7 @@ TEST(CodegenKernel, brc_inline_apicall_test) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
 
   EXPECT_EQ(tpipe.AddTensor(load1->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -1536,6 +1546,7 @@ TEST(CodegenKernel, BinaryApiCallLogicalOrWhenBothAreTensor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(logical_or->outputs[0]);
@@ -1643,6 +1654,7 @@ TEST(CodegenKernel, BinaryApiCallLogicalOrWithFloatUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为LogicalOr的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
@@ -1758,6 +1770,7 @@ TEST(CodegenKernel, BinaryApiCallLogicalAndWhenBothAreTensor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(logical_and->outputs[0]);
@@ -1865,6 +1878,7 @@ TEST(CodegenKernel, BinaryApiCallLogicalAndWithFloatUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为LogicalOr的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
