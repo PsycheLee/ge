@@ -179,11 +179,10 @@ REG_ASC_IR(Erf)
                             ge::ascir::AscIrImplCreator<ge::ascir::ErfAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
 
-// todo: Sign DT_INT64 后面根据需要放开
 REG_ASC_IR(Sign)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SignAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::SignAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64}}}});
 
 REG_ASC_IR(Tanh)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<AscIrAttStubV2>(),

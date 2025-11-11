@@ -19,6 +19,7 @@ set(ascendc_api_regbase_extend_src
         tanh.h
         sub.h
         div.h
+        sign.h
 )
 
 set(generated_regbase_files)

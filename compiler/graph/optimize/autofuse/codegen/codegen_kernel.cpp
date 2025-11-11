@@ -4117,6 +4117,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcSignStr = {
     #include "sign_str.h"
   };
+  const string kAscendcSignRegBaseStr = {
+    #include "sign_reg_base.h"
+  };
   const string kAscendcWhereStr = {
     #include "where_str.h"
   };
@@ -4305,6 +4308,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"floor_div_reg_base.h", kAscendcFloorDivRegBaseStr},
       {"sigmoid.h", kAscendcSigmoidStr},
       {"sign.h", kAscendcSignStr},
+      {"sign_reg_base.h", kAscendcSignRegBaseStr},
       {"where.h", kAscendcWhereStr},
       {"where_reg_base.h", kAscendcWhereRegBaseStr},
       {"where_v2_reg_base.h", kAscendcWhereV2RegBaseStr},

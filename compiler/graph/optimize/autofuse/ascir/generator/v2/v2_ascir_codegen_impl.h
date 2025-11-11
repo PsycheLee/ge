@@ -455,7 +455,7 @@ class SignAscIrCodegenImplV2 : public AscIrCodegen {
     return "SignExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"cast.h", "sign.h"};
+    return {"cast.h", "sign_reg_base.h"};
   }
 };
 
