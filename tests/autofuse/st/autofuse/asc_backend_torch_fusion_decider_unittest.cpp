@@ -1701,8 +1701,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_CanFuse3_Ok) {
 
   ge::AscGraph reduce_graph1("reduce");
   ge::AscGraph abs_graph2("abs");
-  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1));
-  attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2));
+  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1),loop::FuseType::kReduction);
+  attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2),loop::FuseType::kPointwise);
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
@@ -1795,8 +1795,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_
 
   ge::AscGraph reduce_graph1("reduce");
   ge::AscGraph abs_graph2("abs");
-  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1));
-  attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2));
+  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1), loop::FuseType::kReduction);
+  attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2), loop::FuseType::kPointwise);
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
@@ -1828,8 +1828,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_
 
   ge::AscGraph reduce_graph1("reduce");
   ge::AscGraph abs_graph2("abs");
-  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1));
-  attr2->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(abs_graph2));
+  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1), loop::FuseType::kReduction);
+  attr2->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(abs_graph2), loop::FuseType::kPointwise);
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);

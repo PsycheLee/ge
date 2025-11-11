@@ -32,8 +32,16 @@ bool ReduceFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
-  uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
-  if (attr1->HasFuseType(loop::FuseType::kReduction) && (attr2->GetAllFuseType() == supported_type)) {
+  if (attr1->HasFuseType(loop::FuseType::kReduction)) {
+    uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
+    if (attr2->GetAllFuseType() != supported_type) {
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Reduce can only backward fuse with "
+          "elementwise nodes]",
+          node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+          ge::NotFuseReasonCode(ge::NotFuseReason::kReduceCanOnlyBackwardFuse3Elementwise));
+      return false;
+    }
     const auto config = autofuse::AutoFuseConfig::Config().GetFusionStrategySolver();
     const auto reduce_fused_elementwise_num = attr1->GetReduceFusedElementwiseNodeNum();
     if (reduce_fused_elementwise_num >= config.max_reduce_can_fuse_elementwise_nums) {

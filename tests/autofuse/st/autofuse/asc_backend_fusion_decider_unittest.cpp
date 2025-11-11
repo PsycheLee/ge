@@ -699,6 +699,66 @@ std::shared_ptr<AscGraph> CreatAbsAfterReduceAscGraph(ge::AscGraph &graph) {
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
+std::shared_ptr<AscGraph> CreatReduceAfterReduceAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar("B");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+
+  ge::ascir_op::Data x1("x1_reduce_after_reduce", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1.y.repeats = {A, ONE, C, D, E};
+  *x1.y.strides = {B * C * D * E, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Load x1Local("x1Local_reduce_after_reduce");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.repeats = {A, ONE, C, D, E};
+  *x1Local.y.strides = {B * C * D * E, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Max reduce("reduce_after_reduce");
+  reduce.x = x1Local.y;
+  reduce.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *reduce.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *reduce.y.repeats = {ONE, ONE, C, D, E};
+  *reduce.y.strides = {ZERO, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Store x_store("x_store_reduce_after_reduce");
+  x_store.x = reduce.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_store.y.repeats = {ONE, ONE, C, D, E};
+  *x_store.y.strides = {ZERO, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Output x_out("x_out_reduce_after_reduce");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_out.y.repeats = {ONE, ONE, C, D, E};
+  *x_out.y.strides = {ZERO, ZERO, D * E, E, ONE};
+
+  auto x_out_node = graph.FindNode("x_out_reduce_after_reduce");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
 std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
@@ -1132,7 +1192,7 @@ static Status SetAttrsGroup(const NodePtr &node) {
   if (node->GetName() == "D") {
     attr->SetAscGraph(CreatAddAscGraph(add_graph, 2U));
   } else if ((node->GetName() == "AddN1") || (node->GetName() == "AddN0")) {
-    attr->SetAscGraph(CreatAddAscGraph(add_graph, 1U, 2U));
+    attr->SetAscGraph(CreatAddAscGraph(add_graph, 1U, 2U), loop::FuseType::kPointwise);
   } else if (node->GetName().find("Concat") != std::string::npos) {
     attr->SetAscGraph(CreatConcatAscGraph(add_graph), loop::FuseType::kConcat);
   } else if (node->GetName() == "Reduce") {
@@ -1150,9 +1210,11 @@ static Status SetAttrsGroup(const NodePtr &node) {
   } else if (node->GetName().find("CreatBroadcastAbsAddGraph") != std::string::npos) {
     attr->SetAscGraph(CreatBroadcastAbsAddGraph(add_graph));
   } else if (node->GetName() == "AbsAfterReduce") {
-    attr->SetAscGraph(CreatAbsAfterReduceAscGraph(add_graph));
+    attr->SetAscGraph(CreatAbsAfterReduceAscGraph(add_graph), loop::FuseType::kPointwise);
   } else if (node->GetName() == "AbsBroadCastAfterReduce") {
-    attr->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(add_graph));
+    attr->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(add_graph), loop::FuseType::kPointwise);
+  } else if (node->GetName() == "ReduceAfterReduce") {
+    attr->SetAscGraph(CreatReduceAfterReduceAscGraph(add_graph), loop::FuseType::kReduction);
   } else if (node->GetName() == "BroadcastAbsAfterBroadcast" || node->GetName() == "BroadCastAbs2") {
     attr->SetAscGraph(CreatBroadcastAbsAfterBroadcastAscGraph(add_graph));
   } else if (node->GetName() == "HuberLoss2") {
@@ -1508,6 +1570,37 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse3_Ok) {
   ASSERT_NE(node2, nullptr);
 
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
+
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
+
+// reduce+reduce不可以垂直融合
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse_Nok) {
+  AscBackendFusionDecider decider;
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto reduce1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                     .OutNames({"y"}).Build("Reduce");
+  auto reduce2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                     .OutNames({"y"}).Build("ReduceAfterReduce");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(reduce1));
+    CHAIN(NODE(reduce1)->EDGE(0, 0)->NODE(reduce2)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 4);
+
+  auto node1 = graph->FindNode("Reduce");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("ReduceAfterReduce");
+  ASSERT_NE(node2, nullptr);
+  ASSERT_EQ(decider.CanFuseVertical(node1, node2), false);
 
   auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
