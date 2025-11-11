@@ -6034,7 +6034,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerRemovepad) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_load1_node = impl0.FindNode("load1");
   EXPECT_NE(impl0_load1_node, nullptr);
-  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
   EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
