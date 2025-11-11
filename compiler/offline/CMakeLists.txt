@@ -125,7 +125,6 @@ target_link_libraries(atc_static PRIVATE
         json
         runtime
         slog
-        ge_runner
 	mmpa
         -lrt
         -ldl
