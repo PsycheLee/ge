@@ -66,7 +66,7 @@ Status SetReluAttr(const NodePtr &node) {
 
 Status CubeFixpip(AscGraph &graph, const NodePtr &asc_node) {
   if (!BackendUtils::IsCubeAscNode(asc_node)) {
-    GELOGI("node %s(%s) not cube type, fixpip skip.", asc_node->GetNamePtr(), asc_node->GetType());
+    GELOGI("node %s(%s) not cube type, fixpip skip.", asc_node->GetNamePtr(), asc_node->GetType().c_str());
     return SUCCESS;
   }
 

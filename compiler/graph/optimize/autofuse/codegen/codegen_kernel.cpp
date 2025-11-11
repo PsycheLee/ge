@@ -4183,9 +4183,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcmat_mul_v3_tiling_key_public = {
     #include "mat_mul_v3_tiling_key_public_str.h"
   };
-  const string kAscendctemplate_argument = {
-    #include "template_argument_str.h"
-  };
   const string kAscendcmat_mul_tiling_key = {
     #include "mat_mul_tiling_key_str.h"
   };
@@ -4237,8 +4234,17 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcmat_mul_fixpipe_opti_basic_act = {
     #include "mat_mul_fixpipe_opti_basic_act_str.h"
   };
+  const string kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler = {
+    #include "batch_mat_mul_v3_matmul2mul_block_scheduler_str.h"
+  };
+  const string kAscendcbatch_mat_mul_v3_matmul2mul_act = {
+    #include "batch_mat_mul_v3_matmul2mul_act_str.h"
+  };
   const string kAscendcmat_mul_pingpong_basic_act = {
     #include "mat_mul_pingpong_basic_act_str.h"
+  };
+  const string kAscendcmat_mul_input_k_eq_zero_clear_output = {
+    #include "mat_mul_input_k_eq_zero_clear_output_str.h"
   };
   const string kAscendcmat_mul_streamk_basic_act = {
     #include "mat_mul_streamk_basic_act_str.h"
@@ -4327,7 +4333,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"div_reg_base.h", kAscendcDivRegBaseStr},
       {"matmul.h", kAscendcMatmulStr},
       {"mat_mul_v3_tiling_key_public.h", kAscendcmat_mul_v3_tiling_key_public},
-      {"template_argument.h", kAscendctemplate_argument},
       {"mat_mul_tiling_key.h", kAscendcmat_mul_tiling_key},
       {"mat_mul_v3_common.h", kAscendcmat_mul_v3_common},
       {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},
@@ -4345,7 +4350,10 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"block_scheduler_aswt.h", kAscendcblock_scheduler_aswt},
       {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
       {"mat_mul_fixpipe_opti_basic_act.h", kAscendcmat_mul_fixpipe_opti_basic_act},
+      {"batch_mat_mul_v3_matmul2mul_block_scheduler.h", kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler},
+      {"batch_mat_mul_v3_matmul2mul_act.h", kAscendcbatch_mat_mul_v3_matmul2mul_act},
       {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
+      {"mat_mul_input_k_eq_zero_clear_output.h", kAscendcmat_mul_input_k_eq_zero_clear_output},
       {"mat_mul_streamk_basic_act.h", kAscendcmat_mul_streamk_basic_act},
       {"batch_mat_mul_v3_asw_kernel_advanced.h", kAscendcbatch_mat_mul_v3_asw_kernel_advanced},
       {"batch_mat_mul_v3_asw_block_advanced.h", kAscendcbatch_mat_mul_v3_asw_block_advanced},
