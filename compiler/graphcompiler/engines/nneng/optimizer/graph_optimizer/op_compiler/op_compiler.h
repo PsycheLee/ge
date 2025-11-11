@@ -21,7 +21,7 @@
 #include "graph/compute_graph.h"
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
 #include "graph_optimizer/lx_fusion_optimizer/lx_fusion_optimizer.h"
-#include "graph_tuner/graph_tuner_errorcode.h"
+#include "common/graph_tuner_errorcode.h"
 #include "adapter/common/op_store_adapter_manager.h"
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
 

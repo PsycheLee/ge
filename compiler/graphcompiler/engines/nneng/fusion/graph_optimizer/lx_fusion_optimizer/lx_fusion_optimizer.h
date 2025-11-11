@@ -19,7 +19,7 @@
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
-#include "graph_tuner/graph_tuner_errorcode.h"
+#include "common/graph_tuner_errorcode.h"
 #include "graph/compute_graph.h"
 
 namespace fe {
