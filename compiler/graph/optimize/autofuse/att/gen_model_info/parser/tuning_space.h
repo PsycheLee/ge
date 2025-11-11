@@ -27,6 +27,7 @@
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 
 namespace att {
+class TilingScheduleConfigTable;
 const std::unordered_map<AxisPosition, std::string> AxisType2Str = {
   {AxisPosition::OUTER, "OUTER"},
   {AxisPosition::INNER, "INNER"},
@@ -273,6 +274,7 @@ struct TuningSpace {
   std::map<int64_t, Expr> tmp_buffer; // 临时空间
   std::map<std::string, uint32_t> reserve_ub; // 预留空间
   Expr builtin_tmp_buffer; // kernel内部申请的tmp buffer（这部分会在计算UB Size的时候使用，但不需要申请TilingData）
+  const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;
 } // namespace att

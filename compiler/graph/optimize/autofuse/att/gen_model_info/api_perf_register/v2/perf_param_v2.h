@@ -43,5 +43,11 @@ class PerfParamTableV2 : public PerfParamTableV1 {
   std::map<std::string, std::vector<VfInstructPerf>> vf_instruct_type_2_api_perf_;
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
 };
+
+class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
+  bool IsEnableBlockLoopAutoTune() const {
+    return false;
+  }
+};
 extern const std::string kParamV2Info;}  // namespace att
 #endif  // ATT_UTIL_PARAMS_V2_H_

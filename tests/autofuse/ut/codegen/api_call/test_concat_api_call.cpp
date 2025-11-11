@@ -110,6 +110,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithConcatDimIsInerAxis) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -243,6 +244,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTail) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -380,6 +382,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -516,6 +519,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTailUnpaded) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -627,6 +631,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTailUnpadedDynamic) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -740,6 +745,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTailPadedDynamic) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -858,6 +864,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned) {
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -982,6 +989,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned_Padded) {
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -1106,6 +1114,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned_Pack_Padded) {
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -1227,6 +1236,7 @@ TEST(ConcatApiCallTest, Padded_SecondLastDim) {
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -1367,6 +1377,7 @@ TEST(ConcatApiCallTest, NotPadded_SecondLastDim) {
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // add load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);

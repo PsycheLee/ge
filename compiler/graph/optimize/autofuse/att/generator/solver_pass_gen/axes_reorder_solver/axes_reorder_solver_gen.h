@@ -23,6 +23,7 @@
 #include "code_printer.h"
 #include "util/base_types_printer.h"
 #include "generator/solver_pass_gen/solver_gen.h"
+#include "gen_model_info/api_perf_register/perf_param.h"
 namespace att {
   enum class ConsType
   {
@@ -139,6 +140,10 @@ namespace att {
     void SetArrangeCode(const std::string &arrange_code) {
       arrange_code_ = arrange_code;
     }
+    void SetTilingScheduleConfigTable(const TilingScheduleConfigTable *tiling_schedule_config_table) {
+      tiling_schedule_config_table_ = tiling_schedule_config_table;
+    }
+
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -216,6 +221,7 @@ namespace att {
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
     bool enable_contains_heavy_op_{false};
     std::string arrange_code_;
+    const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

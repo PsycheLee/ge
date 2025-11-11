@@ -74,6 +74,14 @@ __aicore__ inline void MatmulAswKernel<A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE, BLOCK_
     cGlobal_.SetGlobalBuffer(reinterpret_cast<__gm__ C_T *>(cGM),
         static_cast<uint64_t>(block_.matmulTilingData_->tCubeTiling.M) * block_.matmulTilingData_->tCubeTiling.N);
     biasGlobal_.SetGlobalBuffer(reinterpret_cast<__gm__ BiasT *>(biasGM), block_.matmulTilingData_->tCubeTiling.N);
+    // 右矩阵UNCACHE
+    if (block_.matmulTilingData_->l2CacheDisable == L2CacheMode::B_L2_CACHE_DISABLE) {
+        bGlobal_.SetL2CacheHint(AscendC::CacheMode::CACHE_MODE_DISABLE);
+    }
+    // 左矩阵UNCACHE
+    if (block_.matmulTilingData_->l2CacheDisable == L2CacheMode::A_L2_CACHE_DISABLE) {
+        aGlobal_.SetL2CacheHint(AscendC::CacheMode::CACHE_MODE_DISABLE);
+    }
 }
 
 
@@ -122,7 +130,7 @@ __aicore__ inline void MatmulAswKernel<A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE, BLOCK_
                     mm_.SetTensorA(aGlobal_[block_.offset_.offsetA], A_TYPE::isTrans);
                     mm_.SetTensorB(bGlobal_[block_.offset_.offsetB], B_TYPE::isTrans);
                     UpdateBias(kIndex);
-                    mm_.Iterate(kIndex != 0);
+                    mm_.Iterate(kIndex != 0); // 原本代码会引入精度问题：mm_.Iterate();
                 }
                 mm_.GetTensorC(cGlobal_[block_.offset_.offsetC], enAtomic); // 原本代码会引入精度问题：mm_.GetTensorC(cGlobal_[block_.offset_.offsetC], enAtomic || kIndex != 0);
             }

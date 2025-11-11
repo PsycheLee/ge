@@ -34,7 +34,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
         const ascir::FusedScheduledResult &fused_schedule_result) const;
 
     std::string GenerateForPgo(const ascir::FusedScheduledResult &fused_schedule_result, const std::string& pgo_dir,
-                               const std::string &vector_core_num, const std::string &ub_size) const;
+                               const std::string &vector_core_num, const std::string &ub_size, const std::string &device_id) const;
     std::string GetTilingIncludeHead(void) const;
    protected:
     std::string TilingFuncDef(const ascir::FusedScheduledResult& fused_schedule_result, 
@@ -60,7 +60,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string PGOSearchTensorInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string PGOSearchFuncInputOutputStructAssignDef(const ascir::FusedScheduledResult &fused_schedule_result,
                                                         const std::string &struct_var_name) const;
-    std::string PGOSearchFuncGetInputOutputCount(const ascir::FusedScheduledResult &fused_schedule_result) const;
+    uint32_t PGOSearchFuncGetInputOutputCount(const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string CalculateTensorMemorySizeStr(const ascir::TensorAttr& tensor) const;
     std::string PGOSearchTensorMallocDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string PGOSearchTensorFreeDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
@@ -120,14 +120,14 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     void GenPgoHeaders(const ascir::FusedScheduledResult &fused_schedule_result,
                        std::stringstream &ss) const;
     void GenPgoMain(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &vector_core_num,
-                    const std::string &ub_size, std::stringstream &ss) const;
+                    const std::string &ub_size, const std::string& device_id, std::stringstream &ss) const;
     void GenPgoEnvInit(const ascir::FusedScheduledResult &fused_schedule_result,
                        std::stringstream &ss) const;
     void GenPgoCardLock(std::stringstream &ss) const;
     void GenPgoMixTilingTable(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenPgoCheckTilingIsMix(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenPgoToolFunction(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir,
-                            std::stringstream &ss) const;
+                            const std::string &device_id, std::stringstream &ss) const;
     void GenPgoDevBinaryInit(std::stringstream &ss) const;
     void GenPgoLaunchKernelInit(const ascir::FusedScheduledResult &fused_schedule_result,
                                 std::stringstream &ss) const;

@@ -106,6 +106,7 @@ TEST(CodegenKernel, StoreRegApiCall_TwoStoreOneOutput) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(store_1->outputs[0]);
 
@@ -217,6 +218,7 @@ TEST(CodegenKernel, StoreRegApiCall_NeetMte3SyncMte2) {
   abs_1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   codegen::Kernel kernel("test");
+  kernel.tpipe.CollectQues(graph);
   EXPECT_EQ(kernel.tpipe.AddTensor(load->outputs[0]), 0);
   auto tensor_ptr = kernel.tpipe.GetTensor(load->outputs[0].attr.mem.tensor_id);
   auto &t = *tensor_ptr;
@@ -315,6 +317,7 @@ TEST(CodegenKernel, StoreRegApiCall_ThreeDimStore) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(store->outputs[0]);
 
@@ -416,6 +419,7 @@ TEST(CodegenKernel, StoreRegApiCall_FiveDimStore) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(store->outputs[0]);
 

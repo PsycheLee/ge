@@ -3956,10 +3956,11 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad_0"));
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
+  const auto &impl_graph2_mul0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("mul0"));
   EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);
   EXPECT_EQ(impl_graph2_rpd->outputs[0].attr.buf.id, 1);
   EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 2);
-  EXPECT_EQ(impl_graph2_add0->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(impl_graph2_add0->outputs[0].attr.que.id, impl_graph2_mul0->outputs[0].attr.que.id);
 }
 
 TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
@@ -6033,7 +6034,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerRemovepad) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_load1_node = impl0.FindNode("load1");
   EXPECT_NE(impl0_load1_node, nullptr);
-  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
   EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
@@ -7628,7 +7629,9 @@ TEST_F(OptimizerSt, vecoutCanBeReuse) {
   auto abs2_node = impl_graph.FindNode("abs2");
   ASSERT_NE(abs2_node, nullptr);
 
-  int64_t que1_id = abs0_node->outputs[0].attr.que.id;
+  auto abs3_node = impl_graph.FindNode("abs3");
+  ASSERT_NE(abs3_node, nullptr);
+  int64_t que1_id = abs3_node->outputs[0].attr.que.id;
   EXPECT_EQ(abs0_node->outputs[0].attr.mem.position, ge::Position::kPositionVecOut);
   EXPECT_EQ(sigmoid0_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
   EXPECT_EQ(sigmoid0_node->outputs[0].attr.que.id, que1_id);

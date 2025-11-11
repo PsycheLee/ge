@@ -124,6 +124,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_Scalar_x2x3) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor("1", load2->outputs[0]);
     tpipe.AddTensor("1", load3->outputs[0]);
@@ -266,6 +267,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_x2_x3_is_ub_scalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
 
   // begin:构造x2 x3 是ub_scalar的tensor
@@ -423,6 +425,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_x2_is_ub_scalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
 
   // begin:构造x2 是ub_scalar的tensor
@@ -577,6 +580,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_x3_is_ub_scalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
 
@@ -730,6 +734,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor(load2->outputs[0]);
     tpipe.AddTensor(load3->outputs[0]);
@@ -873,6 +878,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_Scalar_x2x3_throwfor) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor("1", load2->outputs[0]);
     tpipe.AddTensor("1", load3->outputs[0]);
@@ -1015,6 +1021,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_Scalar_x2_throwfor) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor("1", load2->outputs[0]);
     tpipe.AddTensor(load3->outputs[0]);
@@ -1157,6 +1164,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_Scalar_x3_throwfor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor("1", load3->outputs[0]);
@@ -1299,6 +1307,7 @@ TEST(WhereRegApiCallTest, WhereRegApiCall_throwfor) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor(load2->outputs[0]);
     tpipe.AddTensor(load3->outputs[0]);

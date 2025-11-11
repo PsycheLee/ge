@@ -594,7 +594,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_1) {
   // lifting AscBackend中单节点还原为原节点
   CHECK_GRAPH(After_AutoFusePass) {
     std::map<std::string, size_t> node_types_to_count0;
-    node_types_to_count0.emplace("AscBackend", 1);
+    node_types_to_count0.emplace("AscBackend", 2);
     node_types_to_count0.emplace("Data", 1);
     node_types_to_count0.emplace("Const", 2);
     node_types_to_count0.emplace("NetOutput", 1);
@@ -1192,7 +1192,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_2) {
     std::map<std::string, size_t> node_types_to_count0;
     node_types_to_count0.emplace("Data", 1);
     node_types_to_count0.emplace("Const", 2);
-    node_types_to_count0.emplace("AscBackend", 1);
+    node_types_to_count0.emplace("AscBackend", 2);
     node_types_to_count0.emplace("NetOutput", 1);
     std::string str = gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0);
     EXPECT_EQ(str, "success");
@@ -1209,7 +1209,6 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_2) {
   node_types_to_count.emplace("Load", 1);
   node_types_to_count.emplace("Abs", 1);
   node_types_to_count.emplace("Max", 1);
-  node_types_to_count.emplace("Sum", 1);
   node_types_to_count.emplace("Store", 1);
   node_types_to_count.emplace("Output", 1);
   std::string str = gert::SummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count);

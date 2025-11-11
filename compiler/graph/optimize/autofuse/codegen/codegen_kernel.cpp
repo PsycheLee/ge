@@ -828,31 +828,11 @@ Status TPipe::AddTensor(const Tensor &tensor) {
   if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
     GE_CHK_BOOL_RET_STATUS(t.que_id != ge::kIdNone, ge::FAILED, "Codegen tensor[%ld,%s] queue is none", t.id,
                            t.name.c_str());
-
     TQue *que = nullptr;
     auto iter = this->ques.find(t.que_id);
-    if (iter == this->ques.end()) {
-      std::string position;
-      GE_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
-      // 如果qid被非load->store的load复用，则不能使用TQueBind
-      bool need_que_bind = (load_store_qids.find(t.que_id) != load_store_qids.cend()) &&
-                           (non_load_store_qids.find(t.que_id) == non_load_store_qids.cend());
-      if (need_que_bind) {
-        std::string dst_position;
-        GE_CHK_STATUS_RET(PositionValue(ge::Position::kPositionVecOut, dst_position),
-                          "Codegen get position value failed");
-        auto [new_que, is_insert3] = this->ques.emplace(t.que_id, TQue{t.que_id, t.position, position, dst_position});
-        GE_CHK_BOOL_RET_STATUS(is_insert3, ge::FAILED, "Codegen emplace que [%ld] failed", t.que_id);
-        que = &new_que->second;
-      } else {
-        auto [new_que, is_insert4] = this->ques.emplace(t.que_id, TQue{t.que_id, t.position, position});
-        GE_CHK_BOOL_RET_STATUS(is_insert4, ge::FAILED, "Codegen emplace que [%ld] failed", t.que_id);
-        que = &new_que->second;
-      }
-    } else {
-      que = &iter->second;
-    }
-
+    GE_ASSERT_TRUE(iter != this->ques.end(), "Cannot find que with id [%ld], it may not be initialized correctly",
+                   t.que_id);
+    que = &iter->second;
     if (t.merge_scope != ge::kIdNone) {
       que->merge_scopes.insert(t.merge_scope);
     } else {
@@ -1567,22 +1547,57 @@ std::string TPipe::SyncMte2ToMte3(const Tensor in_tensor) const {
   return ss.str();
 }
 
-void TPipe::ParseQueBindings(const ascir::ImplGraph &graph) {
+Status TPipe::CollectQues(const ascir::ImplGraph &graph) {
+  std::unordered_map<ascir::QueId, ge::Position> que_id_to_src_position;
+  std::set<ascir::QueId> need_bind_que_id;
   for (auto node : graph.GetAllNodes()) {
-    if (IsOps<Load>(node) || IsOps<Gather>(node)) {
-      std::set<std::string> peer_node_types;
-      for (const auto &out_data_node : node->GetOutDataNodes()) {
-        peer_node_types.emplace(out_data_node->GetType());
+    if (node->attr.api.type == ge::ApiType::kAPITypeBuffer) {
+      continue;
+    }
+    for (const auto &out_tensor : node->outputs()) {
+      if (out_tensor->attr.mem.alloc_type != ge::AllocType::kAllocTypeQueue) {
+        continue;
       }
-      const auto node_que_id = node->outputs[0].attr.que.id;
-      if ((peer_node_types.size() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
-        GELOGI("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
-        load_store_qids.emplace(node_que_id);
-      } else {
-        non_load_store_qids.insert(node_que_id);
+      const int64_t tensor_que_id = out_tensor->attr.que.id;
+      if (out_tensor->attr.mem.position == ge::Position::kPositionVecIn) {
+        que_id_to_src_position.emplace(tensor_que_id, out_tensor->attr.mem.position);
+
+        std::set<std::string> peer_node_types;
+        for (const auto &peer_in_anchor : out_tensor->anchor.GetPeerInDataAnchorsPtr()) {
+          if (peer_in_anchor != nullptr && peer_in_anchor->GetOwnerNodeBarePtr() != nullptr) {
+            peer_node_types.emplace(peer_in_anchor->GetOwnerNodeBarePtr()->GetType());
+          }
+        }
+        if ((peer_node_types.size() == 1U) && *peer_node_types.begin() == Store::Type) {
+          need_bind_que_id.emplace(tensor_que_id);
+        }
+      } else if (out_tensor->attr.mem.position == ge::Position::kPositionVecOut) {
+        que_id_to_src_position.emplace(tensor_que_id, out_tensor->attr.mem.position);
       }
     }
   }
+
+  // Allocate
+  for (const auto &iter : que_id_to_src_position) {
+    if (this->ques.count(iter.first) > 0UL) {
+      continue;
+    }
+    std::string position;
+    GE_CHK_STATUS_RET(PositionValue(iter.second, position), "Codegen get position value failed");
+    // 如果qid被非load->store的load复用，则不能使用TQueBind
+    bool need_que_bind = need_bind_que_id.count(iter.first) > 0UL;
+    if (need_que_bind) {
+      std::string dst_position;
+      GE_CHK_STATUS_RET(PositionValue(ge::Position::kPositionVecOut, dst_position),
+                        "Codegen get position value failed");
+      auto [new_que, is_insert] = this->ques.emplace(iter.first, TQue{iter.first, iter.second, position, dst_position});
+      GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen emplace que [%ld] failed", iter.first);
+    } else {
+      auto [new_que, is_insert] = this->ques.emplace(iter.first, TQue{iter.first, iter.second, position});
+      GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen emplace que [%ld] failed", iter.first);
+    }
+  }
+  return ge::SUCCESS;
 }
 
 void TPipe::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
@@ -3249,7 +3264,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
     kernel.tiler.AddSizeVar(*size);
   }
 
-  kernel.tpipe.ParseQueBindings(graph);
+  GE_ASSERT_SUCCESS(kernel.tpipe.CollectQues(graph));
   // Parse for tpipe
   for (auto node : graph.GetAllNodes()) {
     if (IsOps<Output>(node) || IsOps<Data>(node)) {
@@ -4102,6 +4117,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcSignStr = {
     #include "sign_str.h"
   };
+  const string kAscendcSignRegBaseStr = {
+    #include "sign_reg_base.h"
+  };
   const string kAscendcWhereStr = {
     #include "where_str.h"
   };
@@ -4165,9 +4183,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcmat_mul_v3_tiling_key_public = {
     #include "mat_mul_v3_tiling_key_public_str.h"
   };
-  const string kAscendctemplate_argument = {
-    #include "template_argument_str.h"
-  };
   const string kAscendcmat_mul_tiling_key = {
     #include "mat_mul_tiling_key_str.h"
   };
@@ -4219,8 +4234,17 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcmat_mul_fixpipe_opti_basic_act = {
     #include "mat_mul_fixpipe_opti_basic_act_str.h"
   };
+  const string kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler = {
+    #include "batch_mat_mul_v3_matmul2mul_block_scheduler_str.h"
+  };
+  const string kAscendcbatch_mat_mul_v3_matmul2mul_act = {
+    #include "batch_mat_mul_v3_matmul2mul_act_str.h"
+  };
   const string kAscendcmat_mul_pingpong_basic_act = {
     #include "mat_mul_pingpong_basic_act_str.h"
+  };
+  const string kAscendcmat_mul_input_k_eq_zero_clear_output = {
+    #include "mat_mul_input_k_eq_zero_clear_output_str.h"
   };
   const string kAscendcmat_mul_streamk_basic_act = {
     #include "mat_mul_streamk_basic_act_str.h"
@@ -4290,6 +4314,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"floor_div_reg_base.h", kAscendcFloorDivRegBaseStr},
       {"sigmoid.h", kAscendcSigmoidStr},
       {"sign.h", kAscendcSignStr},
+      {"sign_reg_base.h", kAscendcSignRegBaseStr},
       {"where.h", kAscendcWhereStr},
       {"where_reg_base.h", kAscendcWhereRegBaseStr},
       {"where_v2_reg_base.h", kAscendcWhereV2RegBaseStr},
@@ -4308,7 +4333,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"div_reg_base.h", kAscendcDivRegBaseStr},
       {"matmul.h", kAscendcMatmulStr},
       {"mat_mul_v3_tiling_key_public.h", kAscendcmat_mul_v3_tiling_key_public},
-      {"template_argument.h", kAscendctemplate_argument},
       {"mat_mul_tiling_key.h", kAscendcmat_mul_tiling_key},
       {"mat_mul_v3_common.h", kAscendcmat_mul_v3_common},
       {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},
@@ -4326,7 +4350,10 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"block_scheduler_aswt.h", kAscendcblock_scheduler_aswt},
       {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
       {"mat_mul_fixpipe_opti_basic_act.h", kAscendcmat_mul_fixpipe_opti_basic_act},
+      {"batch_mat_mul_v3_matmul2mul_block_scheduler.h", kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler},
+      {"batch_mat_mul_v3_matmul2mul_act.h", kAscendcbatch_mat_mul_v3_matmul2mul_act},
       {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
+      {"mat_mul_input_k_eq_zero_clear_output.h", kAscendcmat_mul_input_k_eq_zero_clear_output},
       {"mat_mul_streamk_basic_act.h", kAscendcmat_mul_streamk_basic_act},
       {"batch_mat_mul_v3_asw_kernel_advanced.h", kAscendcbatch_mat_mul_v3_asw_kernel_advanced},
       {"batch_mat_mul_v3_asw_block_advanced.h", kAscendcbatch_mat_mul_v3_asw_block_advanced},

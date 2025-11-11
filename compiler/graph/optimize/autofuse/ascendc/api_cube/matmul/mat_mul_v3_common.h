@@ -1,10 +1,10 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This program is free software, you can redistribute it and/or modify.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
@@ -68,7 +68,7 @@ constexpr MatmulConfig MM_CFG_PRELOAD_NK = GetMDLConfig(false, false, 1);
 constexpr MatmulBatchParams batchBiasParams{false, BatchMode::BATCH_LESS_THAN_L1, true, BatchOutMode::DYNAMIC};
 constexpr MatmulBatchParams singBiasParams{false, BatchMode::BATCH_LESS_THAN_L1, false, BatchOutMode::DYNAMIC};
 
-#ifdef IS_ENABLE_RELU // 自动融合新增
+#if defined(IS_ENABLE_RELU) && IS_ENABLE_RELU // 自动融合新增
 template<typename T>
 __aicore__ inline constexpr MatmulConfig CreatMatmulConfigWithRelu(T baseConfig) {
     auto mmCfg = baseConfig;
@@ -94,6 +94,7 @@ constexpr MatmulConfig MM_CFG_NO_PRELOAD_WITH_SPLIT_K_N = GetMDLConfig(false, fa
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_BATCH_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(batchBiasParams);
 constexpr MatmulConfig MM_CFG_MULTI_BATCH_OUT_SING_BIAS = GetMMConfig<MatmulConfigMode::CONFIG_NORM>(singBiasParams);
 #endif
+
 
 // set ORDER_M
 constexpr MatmulConfig MM_CFG_ORDER_M = GetNormalConfig(false, false, false, BatchMode::BATCH_LESS_THAN_L1, true,

@@ -190,7 +190,7 @@ void CreatBrcCascadeGraph(ge::AscGraph &graph) {
   *sigmoid0.y.strides = {s1, One};
 
   Abs abs0("abs0");
-  abs0.x = abs0.y;
+  abs0.x = gt.y;
   abs0.attr.sched.axis = {z0.id, z1.id};
   *abs0.y.axis = {z0.id, z1.id};
   *abs0.y.repeats = {s0, s1};
@@ -735,16 +735,112 @@ TEST_F(BufQueReuseSt, TestInplaceChainVecCanReuseTque) {
   EXPECT_EQ(sigmoid0->outputs[0].attr.que.id, que_id);
   EXPECT_NE(sigmoid0->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 
+  int64_t vecout_que_id = abs1->outputs[0].attr.que.id;
   EXPECT_EQ(add->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);  // inplace reuse
-  EXPECT_EQ(add->outputs[0].attr.que.id, que_id);
+  EXPECT_EQ(add->outputs[0].attr.que.id, vecout_que_id);
   EXPECT_NE(add->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 
   EXPECT_EQ(mul->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);  // inplace reuse
-  EXPECT_EQ(mul->outputs[0].attr.que.id, que_id);
+  EXPECT_EQ(mul->outputs[0].attr.que.id, vecout_que_id);
   EXPECT_NE(mul->outputs[0].attr.mem.reuse_id, ge::kIdNone);
 
   EXPECT_EQ(abs1->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);  // inplace reuse
-  EXPECT_EQ(abs1->outputs[0].attr.que.id, que_id);
+  EXPECT_EQ(abs1->outputs[0].attr.que.id, vecout_que_id);
   EXPECT_NE(abs1->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+}
+
+TEST_F(BufQueReuseSt, TestVecoutCanInplaceReuseCalc) {
+  ge::AscGraph graph("InplaceGraph");
+
+  auto s0 = Symbol(128);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id};
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {One};
+
+  Load load1("load1");
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id};
+  *load1.y.axis = {z0.id};
+  *load1.y.repeats = {s0};
+  *load1.y.strides = {One};
+
+  Pow pow0("pow0");
+  pow0.x1 = load0.y;
+  pow0.x2 = load1.y;
+  pow0.attr.sched.axis = {z0.id};
+  *pow0.y.axis = {z0.id};
+  *pow0.y.repeats = {s0};
+  *pow0.y.strides = {One};
+
+  Load load2("load2");
+  load2.x = data0.y;
+  load2.attr.sched.axis = {z0.id};
+  *load2.y.axis = {z0.id};
+  *load2.y.repeats = {s0};
+  *load2.y.strides = {One};
+
+  Add add("add0");
+  add.x1 = pow0.y;
+  add.x2 = load2.y;
+  add.attr.sched.axis = {z0.id};
+  *add.y.axis = {z0.id};
+  *add.y.repeats = {s0};
+  *add.y.strides = {One};
+
+  Store store("store");
+  store.x = add.y;
+  store.attr.sched.axis = {z0.id};
+  *store.y.axis = {z0.id};
+  *store.y.repeats = {s0};
+  *store.y.strides = {One};
+
+  Output y("output");
+  y.x = store.y;
+  y.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  ASSERT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_TRUE(!fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.empty());
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+
+  auto load0_node = impl_graph.FindNode("load0");
+  ASSERT_NE(load0_node, nullptr);
+  auto load1_node = impl_graph.FindNode("load1");
+  ASSERT_NE(load1_node, nullptr);
+
+  auto load2_node = impl_graph.FindNode("load2");
+  ASSERT_NE(load2_node, nullptr);
+
+  auto pow0_node = impl_graph.FindNode("pow0");
+  ASSERT_NE(pow0_node, nullptr);
+  auto add0_node = impl_graph.FindNode("add0");
+  ASSERT_NE(add0_node, nullptr);
+
+  // tque share
+  EXPECT_EQ(load0_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(load0_node->outputs[0].attr.que.id, load1_node->outputs[0].attr.que.id);
+  EXPECT_EQ(load0_node->outputs[0].attr.mem.reuse_id, load1_node->outputs[0].attr.mem.reuse_id);
+
+  EXPECT_EQ(load2_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_NE(load0_node->outputs[0].attr.que.id, load2_node->outputs[0].attr.que.id);
+  EXPECT_NE(load0_node->outputs[0].attr.mem.reuse_id, load2_node->outputs[0].attr.mem.reuse_id);
+  // vecout inplace reuse calc
+  EXPECT_EQ(add0_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(pow0_node->outputs[0].attr.mem.alloc_type, ge::AllocType::kAllocTypeQueue);
+  EXPECT_EQ(add0_node->outputs[0].attr.que.id, pow0_node->outputs[0].attr.que.id);
+  EXPECT_NE(add0_node->outputs[0].attr.mem.reuse_id, pow0_node->outputs[0].attr.mem.reuse_id);
 }
 }  // namespace optimize

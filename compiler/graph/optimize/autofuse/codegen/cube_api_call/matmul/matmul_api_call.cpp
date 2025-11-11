@@ -61,9 +61,7 @@ Status MatmulApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
 
 Status MatmulApiCall::GenerateMacro(std::string &result) const {
   stringstream ss;
-  if (HasRelu()) {
-    ss << "#define IS_ENABLE_RELU" << std::endl;
-  }
+  ss << (HasRelu() ? "#define IS_ENABLE_RELU true" : "#define IS_ENABLE_RELU false") << std::endl;
   result = ss.str();
   return ge::SUCCESS;
 }
