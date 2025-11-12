@@ -25,6 +25,7 @@ typedef struct {
     size_t memSize;
     mmAtomicType64 updating;
     uint32_t seq;
+    bool reuseMemFlag;
 } MemPool;
 
 typedef struct {
@@ -33,11 +34,12 @@ typedef struct {
     uint8_t data[0];
 } MemNode;
 
-#define MEM_POOL_INIT(memSize) {CSINGLE_LIST_INIT, (memSize), 0, 0}
+#define MEM_POOL_INIT(memSize) {CSINGLE_LIST_INIT, (memSize), 0, 0, false}
 void InitMemPoolWithCSingleList(MemPool *pool, size_t memSize);
 void DeInitMemPoolWithCSingleList(MemPool *pool);
 void* MemPoolAllocWithCSingleList(MemPool *pool);
 void MemPoolFreeWithCSingleList(MemPool *pool, void *mem, FnDestroy pfnDestroy);
+bool GetMemPoolReuserFlag(MemPool *pool);
 
 static inline bool MemPoolMemUsed(void *mem)
 {

@@ -88,7 +88,7 @@ static inline int32_t mmMutexInit(mmMutex_t *mutex)
 
 static inline int32_t mmMutexLock(mmMutex_t *mutex)
 {
-    return (LOS_MuxPend(*mutex, 0) != EN_OK) ? EN_ERROR : EN_OK;
+    return (LOS_MuxPend(*mutex, LOS_WAIT_FOREVER) != EN_OK) ? EN_ERROR : EN_OK;
 }
 
 static inline int32_t mmMutexUnLock(mmMutex_t *mutex)
