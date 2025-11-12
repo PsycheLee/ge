@@ -10,7 +10,7 @@
 #ifndef AICPU_LOG_WEAK_H
 #define AICPU_LOG_WEAK_H
 
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 
 #ifdef __cplusplus
 #ifndef LOG_CPP
