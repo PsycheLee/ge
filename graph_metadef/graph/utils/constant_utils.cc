@@ -9,7 +9,7 @@
 
 #include "graph/utils/constant_utils.h"
 #include "common/checker.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "graph/utils/file_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
