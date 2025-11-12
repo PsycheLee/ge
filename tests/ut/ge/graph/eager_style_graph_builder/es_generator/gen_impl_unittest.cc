@@ -1886,6 +1886,7 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
   auto ge_graph = builder.GetGraph();
 
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
+  ES_ASSERT_NOTNULL(value_stored);
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_2o2dyo1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_2o2dyo1o").GetString())
       .IrDefInputs({
@@ -1911,7 +1912,7 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
               "value",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
-              ge::CreateFrom(value_stored)
+              ge::CreateFrom(*value_stored)
           },
       })
       .InstanceDynamicInputNum("dx", static_cast<int32_t>(dx_num))
@@ -2333,6 +2334,7 @@ EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type,
   auto ge_graph = builder.GetGraph();
 
   auto req_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(req_tensor))));
+  ES_ASSERT_NOTNULL(req_tensor_stored);
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_req_attrs")
       .Name( builder.GenerateNodeName("phony_req_attrs").GetString())
       .IrDefInputs({
@@ -2364,7 +2366,7 @@ EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type,
               "req_tensor",
               ge::CompliantNodeBuilder::kEsAttrRequired,
               "Tensor",
-              ge::CreateFrom(req_tensor_stored)
+              ge::CreateFrom(*req_tensor_stored)
           },
           {
               "req_list_string",
@@ -2539,6 +2541,7 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
   auto ge_graph = builder.GetGraph();
 
   auto opt_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(opt_tensor))));
+  ES_ASSERT_NOTNULL(opt_tensor_stored);
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_opt_attrs")
       .Name( builder.GenerateNodeName("phony_opt_attrs").GetString())
       .IrDefInputs({
@@ -2570,7 +2573,7 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
               "opt_tensor",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
-              ge::CreateFrom(opt_tensor_stored)
+              ge::CreateFrom(*opt_tensor_stored)
           },
           {
               "opt_list_string",
@@ -3668,6 +3671,7 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
   auto ge_graph = builder.GetGraph();
 
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
+  ES_ASSERT_NOTNULL(value_stored);
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_dup_name")
       .Name( builder.GenerateNodeName("phony_dup_name").GetString())
       .IrDefInputs({
@@ -3689,7 +3693,7 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
               "value",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
-              ge::CreateFrom(value_stored)
+              ge::CreateFrom(*value_stored)
           },
           {
               "x",

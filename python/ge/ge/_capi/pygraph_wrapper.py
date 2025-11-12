@@ -155,6 +155,12 @@ graph_lib.GeApiWrapper_Graph_SetAttr.argtypes = [c_void_p, c_char_p, c_void_p]
 graph_lib.GeApiWrapper_Graph_Dump_To_Onnx.restype = c_int
 graph_lib.GeApiWrapper_Graph_Dump_To_Onnx.argtypes = [c_void_p, c_char_p, c_char_p]
 
+graph_lib.GeApiWrapper_Graph_Dump_To_File.restype = c_int
+graph_lib.GeApiWrapper_Graph_Dump_To_File.argtypes = [c_void_p, c_int32, c_char_p]
+
+graph_lib.GeApiWrapper_Graph_Dump_To_Stream.restype = c_char_ptr
+graph_lib.GeApiWrapper_Graph_Dump_To_Stream.argtypes = [c_void_p, c_int32]
+
 graph_lib.GeApiWrapper_Graph_SaveToAir.restype = c_int
 graph_lib.GeApiWrapper_Graph_SaveToAir.argtypes = [c_void_p, c_char_p]
 

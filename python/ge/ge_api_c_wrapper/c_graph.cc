@@ -13,6 +13,7 @@
 #include "ge_api_c_wrapper_utils.h"
 
 #include <iostream>
+#include <sstream>
 
 #ifdef __cplusplus
 
@@ -38,6 +39,7 @@ GNode **GeApiWrapper_Graph_GetAllNodes(const Graph *graph, size_t *node_num) {
 }
 
 const char *GeApiWrapper_Graph_GetName(const Graph *graph) {
+  GE_ASSERT_NOTNULL(graph);
   AscendString name;
   GE_ASSERT_GRAPH_SUCCESS(graph->GetName(name));
   return AscendStringToChar(name);
@@ -67,6 +69,21 @@ graphStatus GeApiWrapper_Graph_Dump_To_Onnx(Graph *graph, const char *path, cons
   GE_ASSERT_NOTNULL(compute_graph);
   ge::GraphUtils::DumpGrphToOnnx(*compute_graph, path, suffix);
   return ge::GRAPH_SUCCESS;
+}
+
+graphStatus GeApiWrapper_Graph_Dump_To_File(Graph *graph, int32_t format, const char *suffix) {
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(suffix);
+  AscendString suffix_str(suffix);
+  return graph->DumpToFile(static_cast<ge::Graph::DumpFormat>(format), suffix_str);
+}
+
+const char *GeApiWrapper_Graph_Dump_To_Stream(Graph *graph, int32_t format) {
+  GE_ASSERT_NOTNULL(graph);
+  std::ostringstream oss;
+  GE_ASSERT_GRAPH_SUCCESS(graph->Dump(static_cast<ge::Graph::DumpFormat>(format), oss));
+  std::string dump_result = oss.str();
+  return ge::c_wrapper::MallocCopyString(dump_result.c_str());
 }
 
 graphStatus GeApiWrapper_Graph_SaveToAir(Graph *graph, const char_t *file_name) {
