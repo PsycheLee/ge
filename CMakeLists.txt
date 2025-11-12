@@ -410,15 +410,6 @@ else ()
                                         pyautofuse
                                         aihac_codegen
                                         aihac_autofusion)
-        if(NOT BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
-            add_dependencies(select_targets data_flow_base
-                                            flow_graph
-                                            npu_sched_model_loader
-                                            register_static
-                                            model_deployer
-                                            udf_compiler
-                                            cpu_compiler)
-        endif()
     endif ()
 
     if(MINDSPORE_MODE)
@@ -649,7 +640,9 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     else()
         add_custom_target(ge-compiler)
         add_dependencies(ge-compiler parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
-                                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner)
+                                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
+                                     eager_style_graph_builder_base eager_style_graph_builder_base_static gen_esb aihac_ir
+                                     aihac_ir_register aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1)
         add_dependencies(ge-compiler fmk_parser ge_compiler fmk_onnx_parser ge_runner)
         add_dependencies(ge-compiler engine)
         add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder
