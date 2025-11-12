@@ -422,7 +422,11 @@ else ()
                                             register_static
                                             model_deployer
                                             udf_compiler
-                                            cpu_compiler)
+                                            cpu_compiler
+                                            compress
+                                            compress_static
+                                            compressweight
+                                            compressweight_static)
         endif()
     endif ()
 
