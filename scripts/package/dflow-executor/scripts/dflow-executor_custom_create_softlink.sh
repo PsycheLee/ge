@@ -9,6 +9,11 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
 
+curpath=$(dirname $(readlink -f "$0"))
+common_func_path="${curpath}/common_func.inc"
+
+. "${common_func_path}"
+
 while true; do
     case "$1" in
     --install-path=*)
@@ -38,44 +43,40 @@ get_arch_name() {
     grep '^arch=' $scene_file | cut -d"=" -f2
 }
 
-remove_stub_softlink() {
-    local ref_dir="$1"
-    if [ ! -d "$ref_dir" ]; then
-        return
-    fi
-    local stub_dir="$2"
+create_stub_softlink() {
+    local stub_dir="$1"
     if [ ! -d "$stub_dir" ]; then
         return
     fi
+    local arch_name="$2"
     local pwdbak="$(pwd)"
-    cd $stub_dir && chmod u+w . && ls -1 "$ref_dir" | xargs --no-run-if-empty rm -rf
+    cd $stub_dir && [ -d "$arch_name" ] && for so_file in $(find "$arch_name" -type f -o -type l); do
+        ln -sf "$so_file" "$(basename $so_file)"
+    done
     cd $pwdbak
 }
 
-recreate_common_stub_softlink() {
-    local arch_name="$1"
-    local stub_dir="$2"
-    if [ ! -d "$stub_dir" ]; then
-        return
+create_auto_tune_soft_link() {
+    local _src_dir="$1"
+    local _dst_dir="$2"
+    local _package_name="$3"
+    local _package_egg_name="$4"
+    if [ -d "${_src_dir}/${_package_name}" ]; then
+        mkdir -p "${_dst_dir}/${_package_egg_name}/${_package_name}"
+        ln -srfn "$_src_dir/${_package_name}" "${_dst_dir}/${_package_egg_name}/${_package_name}/${_package_name}"
+        ln -srfn "$_src_dir/${_package_name}" "${_dst_dir}/${_package_egg_name}/${_package_name}/auto_tune_main"
+        ln -srfn "$_src_dir/${_package_name}" "${_dst_dir}/auto_tune_main"
     fi
-    local pwdbak="$(pwd)"
-    cd $stub_dir && [ -L "$arch_name/libgraph.so" ] && chmod u+w . && ln -s "$arch_name/libgraph.so" libgraph.so
-    cd $pwdbak
 }
 
-remove_softlink() {
-    rm -rf $WHL_SOFTLINK_INSTALL_DIR_PATH/$1 > /dev/null 2>&1
-}
-
-remove_empty_dir() {
-    local _path="${1}"
-    if [ -d "${_path}" ]; then
-        local is_empty=$(ls "${_path}" | wc -l)
-        if [ "$is_empty" -eq 0 ]; then
-            prev_path=$(dirname "${_path}")
-            chmod +w "${prev_path}" > /dev/null 2>&1
-            rm -rf "${_path}" > /dev/null 2>&1
-        fi
+create_rl_soft_link() {
+    local _src_dir="$1"
+    local _dst_dir="$2"
+    local _package_name="$3"
+    local _package_egg_name="$4"
+    if [ -d "${_src_dir}/${_package_name}" ]; then
+        mkdir -p "${_dst_dir}/${_package_egg_name}"
+        ln -srfn "$_src_dir/${_package_name}" "${_dst_dir}/${_package_egg_name}/${_package_name}"
     fi
 }
 
@@ -84,15 +85,17 @@ python_dir_chmod_set() {
     if [ ! -d "$dir" ]; then
         return
     fi
-    chmod u+w "$dir" > /dev/null 2>&1
+    if [ $(id -u) -eq 0 ]; then
+        chmod 755 "$dir" > /dev/null 2>&1
+    else
+        chmod 750 "$dir" > /dev/null 2>&1
+    fi
 }
 
-WHL_SOFTLINK_INSTALL_DIR_PATH="$install_path/$latest_dir/python/site-packages"
-
-python_dir_chmod_set "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-
-remove_softlink "superkernel"
-remove_softlink "superkernel-*.dist-info"
-
-remove_empty_dir "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-remove_empty_dir "$install_path/$latest_dir/python"
+python_dir_chmod_reset() {
+    local dir="$1"
+    if [ ! -d "$dir" ]; then
+        return
+    fi
+    chmod u+w "$dir" > /dev/null 2>&1
+}

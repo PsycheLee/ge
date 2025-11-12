@@ -16,7 +16,7 @@ pylocal=n
 in_install_for_all=n
 setenv_flag=n
 docker_root=""
-sourcedir="$PWD/ge-executor"
+sourcedir="$PWD/ge-compiler"
 curpath=$(dirname $(readlink -f "$0"))
 common_func_path="${curpath}/common_func.inc"
 pkg_version_path="${curpath}/../../version.info"
@@ -63,7 +63,7 @@ get_install_param() {
     if [ ! -f "${_file}" ]; then
         exit 1
     fi
-    local install_info_key_array="GE-EXECUTOR_Install_Type GE-EXECUTOR_Chip_Type GE-EXECUTOR_Feature_Type GE-EXECUTOR_UserName GE-EXECUTOR_UserGroup GE-EXECUTOR_Install_Path_Param GE-EXECUTOR_Arch_Linux_Path GE-EXECUTOR_Hetero_Arch_Flag"
+    local install_info_key_array="GE-COMPILER_Install_Type GE-COMPILER_Chip_Type GE-COMPILER_Feature_Type GE-COMPILER_UserName GE-COMPILER_UserGroup GE-COMPILER_Install_Path_Param GE-COMPILER_Arch_Linux_Path GE-COMPILER_Hetero_Arch_Flag"
     for key_param in ${install_info_key_array}; do
         if [ "${key_param}" = "${_key}" ]; then
             _param=$(grep -i "${_key}=" "${_file}" | cut -d"=" -f2-)
@@ -73,11 +73,11 @@ get_install_param() {
     echo "${_param}"
 }
 
-install_info="${common_parse_dir}/ge-executor/ascend_install.info"
+install_info="${common_parse_dir}/ge-compiler/ascend_install.info"
 if [ -f "$install_info" ]; then
-    chip_type=$(get_install_param "GE-EXECUTOR_Chip_Type" "${install_info}")
-    feature_type=$(get_install_param "GE-EXECUTOR_Feature_Type" "${install_info}")
-    hetero_arch=$(get_install_param "GE-EXECUTOR_Hetero_Arch_Flag" "${install_info}")
+    chip_type=$(get_install_param "GE-COMPILER_Chip_Type" "${install_info}")
+    feature_type=$(get_install_param "GE-COMPILER_Feature_Type" "${install_info}")
+    hetero_arch=$(get_install_param "GE-COMPILER_Hetero_Arch_Flag" "${install_info}")
 fi
 
 # 写日志
@@ -86,11 +86,11 @@ log() {
     local log_type="$1"
     shift
     if [ "$log_type" = "INFO" -o "$log_type" = "WARNING" -o "$log_type" = "ERROR" ]; then
-        echo -e "[ge-executor] [$cur_date] [$log_type]: $*"
+        echo -e "[ge-compiler] [$cur_date] [$log_type]: $*"
     else
-        echo "[ge-executor] [$cur_date] [$log_type]: $*" 1> /dev/null
+        echo "[ge-compiler] [$cur_date] [$log_type]: $*" 1> /dev/null
     fi
-    echo "[ge-executor] [$cur_date] [$log_type]: $*" >> "$logfile"
+    echo "[ge-compiler] [$cur_date] [$log_type]: $*" >> "$logfile"
 }
 
 # 静默模式日志打印
@@ -121,7 +121,7 @@ create_latest_linux_softlink() {
 }
 
 ##########################################################################
-log "INFO" "step into run_ge_executor_install.sh ......"
+log "INFO" "step into run_ge-compiler_install.sh ......"
 log "INFO" "install target dir $common_parse_dir, type $common_parse_type."
 
 if [ ! -d "$common_parse_dir" ]; then
@@ -131,7 +131,7 @@ fi
 
 new_install() {
     if [ ! -d "${sourcedir}" ]; then
-        log "INFO" "no need to install ge-executor files."
+        log "INFO" "no need to install ge-compiler files."
         return 0
     fi
     output_progress 10
@@ -143,7 +143,7 @@ new_install() {
 
     # 执行安装
     custom_options="--custom-options=--common-parse-dir=$common_parse_dir,--logfile=$logfile,--stage=install,--quiet=$is_quiet,--pylocal=$pylocal,--hetero-arch=$hetero_arch"
-    sh "$curpath/install_common_parser.sh" --package="ge-executor" --install --username="$username" --usergroup="$usergroup" --set-cann-uninstall \
+    sh "$curpath/install_common_parser.sh" --package="ge-compiler" --install --username="$username" --usergroup="$usergroup" --set-cann-uninstall \
         --version=$pkg_version --version-dir=$pkg_version_dir \
         $setenv_option $in_install_for_all --docker-root="$docker_root" --chip="$chip_type" --feature="$feature_type" \
         $custom_options "$common_parse_type" "$input_install_dir" "$curpath/filelist.csv"

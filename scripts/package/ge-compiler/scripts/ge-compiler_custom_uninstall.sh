@@ -196,8 +196,10 @@ custom_uninstall() {
 
     if [ "$hetero_arch" != "y" ]; then
         chmod +w -R "$curpath" 2> /dev/null
-        chmod +w -R "${WHL_INSTALL_DIR_PATH}/superkernel" 2> /dev/null
-        chmod +w -R "${WHL_INSTALL_DIR_PATH}/superkernel-0.1.0.dist-info" 2> /dev/null
+        chmod +w -R "${WHL_INSTALL_DIR_PATH}/llm_datadist_v1" 2> /dev/null
+        chmod +w -R "${WHL_INSTALL_DIR_PATH}/llm_datadist_v1-*.dist-info" 2> /dev/null
+        chmod +w -R "${WHL_INSTALL_DIR_PATH}/dataflow" 2> /dev/null
+        chmod +w -R "${WHL_INSTALL_DIR_PATH}/dataflow-*.dist-info" 2> /dev/null
 
         log "INFO" "uninstall ge-compiler tool begin..."
         whl_uninstall_package "${GE_COMPILER_NAME}" "${WHL_INSTALL_DIR_PATH}"
