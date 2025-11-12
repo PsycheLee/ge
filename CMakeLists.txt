@@ -380,12 +380,7 @@ else ()
                                         aicpu_const_folding
                                         dvpp_engine
                                         host_cpu_engine
-                                        host_cpu_opskernel_builder
-                                        hcom_gradient_split_tune
-                                        hcom_graph_adaptor
-                                        hcom_executor
-                                        hcom_opskernel_builder
-                                        hcom_gradtune_opskernel_builder)
+                                        host_cpu_opskernel_builder)
     endif ()
 
     if (ENABLE_GE_COMPILE)
@@ -522,9 +517,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         aicpu_engine_common
                         opskernel
                         fusion_pass
-                        hcom_executor
-                        hcom_graph_adaptor
-                        hcom_gradient_split_tune
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
@@ -537,8 +529,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         ffts
                         host_cpu_engine
                         host_cpu_opskernel_builder
-                        hcom_opskernel_builder
-                        hcom_gradtune_opskernel_builder
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
