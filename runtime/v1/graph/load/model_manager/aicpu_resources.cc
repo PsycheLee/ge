@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "framework/common/tlv/tlv.h"
 #include "graph/load/model_manager/model_utils.h"

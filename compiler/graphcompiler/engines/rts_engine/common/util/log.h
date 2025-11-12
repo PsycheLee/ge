@@ -13,7 +13,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include "common/util/error_manager/error_manager.h"
-#include "toolchain/slog.h"
+#include "dlog_pub.h"
 
 inline uint64_t GetTid() {
   thread_local static const uint64_t Tid = static_cast<uint64_t>(syscall(__NR_gettid));

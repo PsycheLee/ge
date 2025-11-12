@@ -27,7 +27,7 @@
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
 #include "runtime/rts/rts_device.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "external/ge/ge_error_codes.h"

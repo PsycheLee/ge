@@ -7,7 +7,7 @@
 #define ATC_OPCOMPILER_TE_FUSION_SOURCE_COMMON_TRACE_UTILS_H_
 
 #include <string>
-#include "utrace/atrace_types.h"
+#include "atrace_types.h"
 
 namespace te {
 namespace fusion {

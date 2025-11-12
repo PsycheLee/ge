@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "rt_log.h"
-#include "toolchain/slog.h"
+#include "dlog_pub.h"
 #include "securec.h"
 #if (!defined(WIN32)) && (!defined(CFG_DEV_PLATFORM_PC))
 #include "common/util/error_manager/error_manager.h"

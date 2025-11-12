@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <map>
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 
 #define GE_MODULE_NAME static_cast<int32_t>(45)
 inline bool IsLogPrintStdout() {

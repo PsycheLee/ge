@@ -21,7 +21,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "runtime/rt_error_codes.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include"util/util.h"
 #include "common/sgt_slice_type.h"
 #include "tf_kernel_info/tf_kernel_info.h"

@@ -22,7 +22,7 @@
 #include "common/checker.h"
 #include "common/math/math_util.h"
 #include "engine/aicpu/kernel/aicpu_ext_info_handle.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "engine/aicpu/kernel/ffts_plus/aicpu_update_kernel.h"
 #include "engine/ffts_plus/converter/ffts_plus_proto_transfer.h"
 

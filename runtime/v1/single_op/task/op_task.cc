@@ -11,7 +11,7 @@
 #include <chrono>
 #include <thread>
 
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "common/dump/dump_manager.h"
 #include "common/profiling/profiling_manager.h"
 #include "formats/formats.h"

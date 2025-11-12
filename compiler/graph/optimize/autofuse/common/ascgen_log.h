@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <unistd.h>
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include "common/checker.h"
 
 #ifdef __cplusplus

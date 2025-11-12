@@ -65,6 +65,7 @@ if (NOT DEFINED CMAKE_MODULE_PATH)
         )
     else()
         set(CMAKE_MODULE_PATH
+            ${CMAKE_CURRENT_LIST_DIR}/cmake/sub_modules
             ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
             ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
             ${ASCEND_3RD_LIB_PATH}/cmake/modules

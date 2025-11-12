@@ -18,7 +18,7 @@
 #include <vector>
 #include "common/fe_log.h"
 #include "common/fe_utils.h"
-#include "utrace/atrace_pub.h"
+#include "atrace_pub.h"
 #include "adapter/common/op_store_adapter_manager.h"
 
 namespace fe {
