@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<block name="GeCompilerSo" copy_type="delivery" src_path="" dst_path="" install_path="" install_own="$username:$usergroup" install_mod="550" install_type="all">
+    <dir_info value="GeCompilerSo">
+        <path value="$(TARGET_ENV)/lib64"/>
+        <path value="$(TARGET_ENV)/devlib" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/nnengine" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/opskernel" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/pnecompiler" install_mod="555"/>
+    </dir_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
+        <file value="libdflow_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libdflow_runner.so"/>
+        <file value="libflow_graph.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libflow_graph.so"/>
+        <file value="libaihac_autofusion.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaihac_autofusion.so"/>
+        <file value="lib_caffe_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/lib_caffe_parser.so"/>
+        <file value="libjit_exe.a" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libjit_exe.a"/>
+        <file value="libparser_common.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libparser_common.so"/>
+        <file value="libaicore_utils.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaicore_utils.so"/>
+        <file value="libaicpu_engine_common.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaicpu_engine_common.so"/>
+        <file value="libfmk_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_parser.so"/>
+        <file value="libge_compiler.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_compiler.so"/>
+        <file value="libfmk_onnx_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_onnx_parser.so"/>
+        <file value="libopskernel.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libopskernel.so"/>
+        <file value="libge_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner.so"/>
+        <file value="libllm_engine.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libllm_engine.so"/>
+        <file value="libslice.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libslice.so"/>
+        <file value="libaicpu_const_folding.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaicpu_const_folding.so"/>
+        <file value="libengine.so" file_type="shared" dst_path="lib64/plugin/nnengine" install_path="$(TARGET_ENV)/lib64/plugin/nnengine" pkg_inner_softlink="ge-compiler:/lib64/plugin/nnengine/libengine.so"/>
+        <file value="libhost_cpu_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libhost_cpu_engine.so"/>
+        <file value="libaicpu_tf_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libaicpu_tf_engine.so"/>
+        <file value="libge_local_opskernel_builder.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libge_local_opskernel_builder.so"/>
+        <file value="libhost_cpu_opskernel_builder.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libhost_cpu_opskernel_builder.so"/>
+        <file value="libge_local_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libge_local_engine.so"/>
+        <file value="libaicpu_ascend_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libaicpu_ascend_engine.so"/>
+        <file value="libfe.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libfe.so"/>
+        <file value="libudf_compiler.so" file_type="shared" dst_path="lib64/plugin/pnecompiler" install_path="$(TARGET_ENV)/lib64/plugin/pnecompiler" pkg_inner_softlink="ge-compiler:/lib64/plugin/pnecompiler/libudf_compiler.so"/>
+        <file value="libcpu_compiler.so" file_type="shared" dst_path="lib64/plugin/pnecompiler" install_path="$(TARGET_ENV)/lib64/plugin/pnecompiler" pkg_inner_softlink="ge-compiler:/lib64/plugin/pnecompiler/libcpu_compiler.so"/>
+        <file value="libdvpp_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libdvpp_engine.so"/>
+        <file value="llm_datadist_v1-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/llm_datadist_v1-0.0.1-py3-none-any.whl"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/stub" dst_path="lib64/stub" install_path="$(TARGET_ENV)/devlib" install_type="devel" install_mod="440">
+        <file value="libfmk_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_parser.so"/>
+        <file value="libge_compiler.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_compiler.so"/>
+        <file value="libfmk_onnx_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_onnx_parser.so"/>
+        <file value="libge_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner.so"/>
+    </file_info>
+</block>
