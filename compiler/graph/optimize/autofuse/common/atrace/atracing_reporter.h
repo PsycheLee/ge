@@ -11,7 +11,7 @@
 #define AUTOFUSE_ATRACING_REPORTER_H
 #include "common/tracing_type.h"
 #include "utrace/atrace_types.h"
-#include "utrace/atrace_api.h"
+#include "utrace/atrace_pub.h"
 namespace ge {
 class AtracingReporter {
  public:

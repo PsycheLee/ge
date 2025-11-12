@@ -44,7 +44,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_INCLUDE_DIR
-    NAMES experiment/atrace/utrace/atrace_api.h
+    NAMES experiment/atrace/utrace/atrace_pub.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
