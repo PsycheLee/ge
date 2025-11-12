@@ -145,6 +145,98 @@ TEST_F(UtestDataDumper, BuildtaskInfoForPreprocessKernel_success) {
   data_dumper.UnloadDumpInfo();
 }
 
+TEST_F(UtestDataDumper, SetWorkSpaceAddrForPrint_OneOpDescMultipleOpListElements) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  OpDescPtr op_desc = CreateOpDesc("mc2", "MC2");
+  (void)AttrUtils::SetInt(op_desc, "current_context_id", 1);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  data_dumper.SavePrintDumpTask({0, 0, 0, 0}, op_desc, 0);
+  data_dumper.SavePrintDumpTask({1, 0, 0, 0}, op_desc, 0);
+  data_dumper.SavePrintDumpTask({2, 1, 0, 0}, op_desc, 0);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  std::string dump_path = "/tmp/";
+  DumpProperties dump_properties;
+  dump_properties.SetDumpPath(dump_path);
+  data_dumper.SetDumpProperties(dump_properties);
+
+  int64_t buffer_size = 23;
+  const std::string kOpDfxBufferSize = "_op_dfx_buffer_size";
+  ge::AttrUtils::SetInt(op_desc, kOpDfxBufferSize, buffer_size);
+  op_desc->SetWorkspaceBytes(vector<int64_t>{32, 64, 128});
+  std::vector<uint64_t> space_addrs = {0x1000U, 0x2000U, 0x3000U};
+  data_dumper.SetWorkSpaceAddrForPrint(op_desc, space_addrs);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  int match_count = 0;
+  for (const auto& print_task : data_dumper.op_print_list_) {
+    if (print_task.op != nullptr && print_task.op->GetId() == op_desc->GetId()) {
+      EXPECT_EQ(print_task.space_addr.size(), space_addrs.size());
+      for (size_t j = 0; j < space_addrs.size(); ++j) {
+        EXPECT_EQ(print_task.space_addr[j], space_addrs[j]);
+      }
+      match_count++;
+    }
+  }
+
+  EXPECT_EQ(match_count, 3);
+}
+
+TEST_F(UtestDataDumper, SetWorkSpaceAddr_OneOpDescMultipleOpListElements) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  OpDescPtr op_desc = CreateOpDesc("mc2", "MC2");
+  (void)AttrUtils::SetInt(op_desc, "current_context_id", 1);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0);
+  data_dumper.SaveDumpTask({1, 0, 0, 0}, op_desc, 0);
+  data_dumper.SaveDumpTask({2, 1, 0, 0}, op_desc, 0);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  std::string dump_path = "/tmp/";
+  DumpProperties dump_properties;
+  dump_properties.SetDumpPath(dump_path);
+  data_dumper.SetDumpProperties(dump_properties);
+
+  int64_t buffer_size = 23;
+  const std::string kOpDfxBufferSize = "_op_dfx_buffer_size";
+  ge::AttrUtils::SetInt(op_desc, kOpDfxBufferSize, buffer_size);
+  op_desc->SetWorkspaceBytes(vector<int64_t>{32, 64, 128});
+  std::vector<uint64_t> space_addrs = {0x1000U, 0x2000U, 0x3000U};
+  data_dumper.SetWorkSpaceAddr(op_desc, space_addrs);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  int match_count = 0;
+  for (const auto& task : data_dumper.op_list_) {
+    if (task.op != nullptr && task.op->GetId() == op_desc->GetId()) {
+      EXPECT_EQ(task.space_addr.size(), space_addrs.size());
+      for (size_t j = 0; j < space_addrs.size(); ++j) {
+        EXPECT_EQ(task.space_addr[j], space_addrs[j]);
+      }
+      match_count++;
+    }
+  }
+
+  EXPECT_EQ(match_count, 3);
+}
+
 TEST_F(UtestDataDumper, BuildTaskInfoForPrint_success) {
   RuntimeParam rts_param;
   DataDumper data_dumper(&rts_param);
