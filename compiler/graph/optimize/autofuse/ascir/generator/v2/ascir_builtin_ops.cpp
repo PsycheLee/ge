@@ -312,7 +312,7 @@ REG_ASC_IR(Pow)
 REG_ASC_IR(ClipByValue)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ClipByValueAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::ClipByValueAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32}}}});
 
 // todo:Ge Eq Ne Gt Le  DT_INT64 后面根据需要放开
 REG_ASC_IR(Ge)
