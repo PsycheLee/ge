@@ -6,11 +6,16 @@
         <path value="$(TARGET_ENV)/lib64/plugin/nnengine" install_mod="555"/>
         <path value="$(TARGET_ENV)/lib64/plugin/opskernel" install_mod="555"/>
         <path value="$(TARGET_ENV)/lib64/plugin/pnecompiler" install_mod="555"/>
+        <path value="python/site-packages/autofuse" install_mod="555"/>
     </dir_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/host" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
         <file value="libdflow_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libdflow_runner.so"/>
         <file value="libflow_graph.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libflow_graph.so"/>
         <file value="libaihac_autofusion.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaihac_autofusion.so"/>
+        <file value="libaihac_codegen.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaihac_codegen.so"/>
+        <file value="libaihac_ir.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaihac_ir.so"/>
+        <file value="libaihac_ir_register.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaihac_ir_register.so"/>
+        <file value="libaihac_symbolizer.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaihac_symbolizer.so"/>
         <file value="lib_caffe_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/lib_caffe_parser.so"/>
         <file value="libjit_exe.a" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libjit_exe.a"/>
         <file value="libparser_common.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libparser_common.so"/>
@@ -21,6 +26,9 @@
         <file value="libfmk_onnx_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_onnx_parser.so"/>
         <file value="libopskernel.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libopskernel.so"/>
         <file value="libge_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner.so"/>
+        <file value="libge_runner_v2.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner_v2.so"/>
+        <file value="libeager_style_graph_builder_base.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libeager_style_graph_builder_base.so"/>
+        <file value="libeager_style_graph_builder_base_static.a" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libeager_style_graph_builder_base_static.a"/>
         <file value="libllm_engine.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libllm_engine.so"/>
         <file value="libslice.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libslice.so"/>
         <file value="libaicpu_const_folding.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaicpu_const_folding.so"/>
@@ -36,11 +44,16 @@
         <file value="libcpu_compiler.so" file_type="shared" dst_path="lib64/plugin/pnecompiler" install_path="$(TARGET_ENV)/lib64/plugin/pnecompiler" pkg_inner_softlink="ge-compiler:/lib64/plugin/pnecompiler/libcpu_compiler.so"/>
         <file value="libdvpp_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libdvpp_engine.so"/>
         <file value="llm_datadist_v1-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/llm_datadist_v1-0.0.1-py3-none-any.whl"/>
+        <file value="ge_py-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/ge_py-0.0.1-py3-none-any.whl"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/host/stub" dst_path="lib64/stub" install_path="$(TARGET_ENV)/devlib" install_type="devel" install_mod="440">
         <file value="libfmk_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_parser.so"/>
         <file value="libge_compiler.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_compiler.so"/>
         <file value="libfmk_onnx_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_onnx_parser.so"/>
         <file value="libge_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner.so"/>
+        <file value="libge_runner_v2.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner_v2.so"/>
+    </file_info>
+    <file_info value="autofuse" copy_type="delivery" src_path="lib/host" dst_path="python/site-packages/autofuse" install_path="python/site-packages/autofuse" install_type="devel" install_mod="440">
+        <file value="pyautofuse.so" file_type="shared"/>
     </file_info>
 </block>

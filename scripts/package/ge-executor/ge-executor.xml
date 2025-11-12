@@ -45,6 +45,7 @@
         <path value="ge-executor/include/ge" install_mod="555"/>
         <path value="ge-executor/include/graph" install_mod="555"/>
         <path value="ge-executor/include/register" install_mod="555"/>
+        <path value="ge-executor/include/register/scope" install_mod="555"/>
         <path value="ge-executor/include/exe_graph/runtime" install_mod="555"/>
         <path value="ge-executor/include/exe_graph/lowering" install_mod="555"/>
     </dir_info>

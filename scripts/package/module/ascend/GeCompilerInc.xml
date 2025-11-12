@@ -3,12 +3,11 @@
     <dir_info value="GeCompilerInc">
         <path value="$(TARGET_ENV)/include/llm_datadist" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/ge" install_mod="555"/>
-        <path value="$(TARGET_ENV)/include/graph" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/ge/cmake" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/flow_graph" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/parser" install_mod="555"/>
-        <path value="$(TARGET_ENV)/include/aclnn/opdev/op_common" install_mod="555"/>
-        <path value="$(TARGET_ENV)/include/aclnn/opdev" install_mod="555"/>
+        <path value="python/site-packages/autofuse" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/llm_datadist" install_path="$(TARGET_ENV)/include/llm_datadist" install_type="devel" install_mod="440">
         <file value="llm_datadist.h" pkg_inner_softlink="ge-compiler:/include/llm_datadist/llm_datadist.h"/>
@@ -20,29 +19,24 @@
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440">
         <file value="ge_api.h" pkg_inner_softlink="ge-compiler:/include/ge/ge_api.h"/>
+        <file value="ge_api_v2.h" pkg_inner_softlink="ge-compiler:/include/ge/ge_api_v2.h"/>
         <file value="ge_continuous_tensor_list_api.h" pkg_inner_softlink="ge-compiler:/include/ge/ge_continuous_tensor_list_api.h"/>
         <file value="ge_feature_memory.h" pkg_inner_softlink="ge-compiler:/include/ge/ge_feature_memory.h"/>
         <file value="ge_data_flow_api.h" pkg_inner_softlink="ge-compiler:/include/ge/ge_data_flow_api.h"/>
         <file value="ge_graph_compile_summary.h" pkg_inner_softlink="ge-compiler:/include/ge/ge_graph_compile_summary.h"/>
+        <file value="esb_funcs.h" src_path="include/external/ge/eager_style_graph_builder/c" pkg_inner_softlink="ge-compiler:/include/ge/esb_funcs.h"/>
+        <file value="compliant_node_builder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/compliant_node_builder.h"/>
+        <file value="es_c_graph_builder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_c_graph_builder.h"/>
+        <file value="es_c_tensor_holder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_c_tensor_holder.h"/>
+        <file value="es_graph_builder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_graph_builder.h"/>
+        <file value="es_tensor_holder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_tensor_holder.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/ge/cmake" dst_path="include/ge/cmake" install_path="$(TARGET_ENV)/include/ge/cmake" install_type="devel" install_mod="440" feature="comm">
+        <file value="FindGenerateEsPackage.cmake" pkg_inner_softlink="ge-compiler:/include/ge/cmake/FindGenerateEsPackage.cmake"/>
+        <file value="generate_es_package.cmake" pkg_inner_softlink="ge-compiler:/include/ge/cmake/generate_es_package.cmake"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/acl/error_codes" install_path="$(TARGET_ENV)/include/acl/error_codes" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_error_codes.h" pkg_inner_softlink="ge-compiler:/include/acl/error_codes/ge_error_codes.h" pkg_feature=";nano;nano_liteos"/>
-    </file_info>
-    <file_info value="include" copy_type="source" src_path="include/external/graph" dst_path="include/graph" install_path="$(TARGET_ENV)/include/graph" install_type="devel" install_mod="440" feature="comm">
-        <file value="graph.h" pkg_inner_softlink="ge-compiler:/include/graph/graph.h"/>
-    </file_info>
-    <file_info value="include" copy_type="source" src_path="include/external/graph" dst_path="include/graph" install_path="$(TARGET_ENV)/include/graph" install_type="devel" install_mod="440">
-        <file value="ct_infer_shape_range_context.h" pkg_inner_softlink="ge-compiler:/include/graph/ct_infer_shape_range_context.h"/>
-        <file value="ct_infer_shape_context.h" pkg_inner_softlink="ge-compiler:/include/graph/ct_infer_shape_context.h"/>
-        <file value="operator_reg.h" pkg_inner_softlink="ge-compiler:/include/graph/operator_reg.h"/>
-        <file value="gnode.h" pkg_inner_softlink="ge-compiler:/include/graph/gnode.h"/>
-        <file value="graph_buffer.h" pkg_inner_softlink="ge-compiler:/include/graph/graph_buffer.h"/>
-        <file value="inference_context.h" pkg_inner_softlink="ge-compiler:/include/graph/inference_context.h"/>
-        <file value="infer_format_context.h" pkg_inner_softlink="ge-compiler:/include/graph/infer_format_context.h"/>
-        <file value="operator.h" pkg_inner_softlink="ge-compiler:/include/graph/operator.h"/>
-        <file value="operator_factory.h" pkg_inner_softlink="ge-compiler:/include/graph/operator_factory.h"/>
-        <file value="resource_context.h" pkg_inner_softlink="ge-compiler:/include/graph/resource_context.h"/>
-        <file value="tensor.h" pkg_inner_softlink="ge-compiler:/include/graph/tensor.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="llm_error_codes.h" pkg_inner_softlink="ge-compiler:/include/ge/llm_error_codes.h"/>
@@ -59,11 +53,12 @@
         <file value="onnx_parser.h" pkg_inner_softlink="ge-compiler:/include/parser/onnx_parser.h"/>
         <file value="tensorflow_parser.h" pkg_inner_softlink="ge-compiler:/include/parser/tensorflow_parser.h"/>
     </file_info>
-
-    <file_info value="include" copy_type="source" src_path="include/external/op_common" dst_path="include/aclnn/opdev/op_common" install_path="$(TARGET_ENV)/include/aclnn/opdev/op_common" install_type="devel" install_mod="440">
-        <file value="tiling_aicpu_task.h" pkg_inner_softlink="ge-compiler:/include/aclnn/opdev/op_common/tiling_aicpu_task.h"/>
-    </file_info>
-    <file_info value="include" copy_type="source" src_path="include/npuruntime/nnopbase/opdev" dst_path="include/aclnn/opdev" install_path="$(TARGET_ENV)/include/aclnn/opdev" install_type="devel" install_mod="440">
-        <file value="op_def.h"/>
+    <file_info value="python" copy_type="source" src_path="python/site-packages/autofuse" dst_path="python/site-packages/autofuse" install_path="python/site-packages/autofuse" install_type="devel" install_mod="440">
+        <file value="ascbc_kernel_compile.py"/>
+        <file value="asc_codegen_compile.py"/>
+        <file value="ascendc_compile.py"/>
+        <file value="ascir_api.py"/>
+        <file value="compile_adapter.py"/>
+        <file value="__init__.py"/>
     </file_info>
 </block>
