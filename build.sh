@@ -19,9 +19,10 @@ PYTHON_PATH=python3
 # print usage message
 usage() {
   echo "Usage:"
-  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--engines] [--executor_c] [--pkg]"
-  echo "              [--build_type=<Release|Debug>]"
-  echo "              [--cann_3rd_lib_path=<PATH>] [--output_path=<PATH>]"
+  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--engines] [--executor_c]"
+  echo "              [--pkg] [--ge_compiler] [--ge_executor]"
+  echo "              [--build_cann_3rd_lib] [--cann_3rd_lib_path=<PATH>]"
+  echo "              [--build_type=<Release|Debug>] [--output_path=<PATH>]"
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
@@ -31,10 +32,14 @@ usage() {
   echo "    --engines         Build ENGINES libraries"
   echo "    --executor_c      Build EXECUTOR_C libraries"
   echo "    --pkg             Build run package with kernel bin"
-  echo "    --build_type=<Release|Debug>"
-  echo "                      Set build type, default Release"
+  echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
+  echo "      --ge_executor   Build ge-executor run package with kernel bin"
+  echo "    --build_cann_3rd_lib"
+  echo "                      Build third_party package"
   echo "    --cann_3rd_lib_path=<PATH>"
   echo "                      Set ascend third_party package install path, default ./output/third_party"
+  echo "    --build_type=<Release|Debug>"
+  echo "                      Set build type, default Release"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
   echo "    --python_path=<PATH>"
@@ -53,31 +58,6 @@ check_build_type() {
   fi
 }
 
-# check build model in open source env or not
-check_build_model() {
-  if [ -d "${BASEPATH}/../open_source" ]; then
-    echo "Dir ${BASEPATH}/../open_source exist."
-    BUILD_COMPONENT_COMPILER="ge-compiler"
-    BUILD_COMPONENT_EXECUTOR="ge-executor"
-    THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
-    BUILD_OUT_PATH="${BASEPATH}/build_out"
-    OPEN_SOURCE_BUILD=False
-    if [ -n "$ASCEND_HOME_PATH" ]; then
-      ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
-    else
-      ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
-    fi
-  else
-    echo "Dir ${BASEPATH}/../open_source not exist."
-    OPEN_SOURCE_BUILD=True
-    if [ -n "$ASCEND_INSTALL_PATH" ]; then
-      ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
-    else
-      ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
-    fi
-  fi
-}
-
 # parse and set options
 checkopts() {
   VERBOSE=""
@@ -92,10 +72,22 @@ checkopts() {
   BUILD_METADEF="on"
   CMAKE_BUILD_TYPE="Release"
 
-  check_build_model
+  BUILD_COMPONENT_COMPILER="ge-compiler"
+  BUILD_COMPONENT_EXECUTOR="ge-executor"
+  THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
+  BUILD_OUT_PATH="${BASEPATH}/build_out"
+
+  if [ -n "$ASCEND_INSTALL_PATH" ]; then
+    ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
+  elif [ -n "$ASCEND_HOME_PATH" ]; then
+    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
+  else
+    echo "Error: Ascend Toolkit not found in the current environment."
+    exit 1
+  fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,cann_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || { 
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || {
     usage
     exit 1 
   }
@@ -137,6 +129,19 @@ checkopts() {
         shift 2
         ;;
       --pkg)
+        ENABLE_PKG="on"
+        shift
+        ;;
+      --ge_compiler)
+        ENABLE_GE_COMPILER_PKG="on"
+        shift
+        ;;
+      --ge_executor)
+        ENABLE_GE_EXECUTOR_PKG="on"
+        shift
+        ;;
+      --build_cann_3rd_lib)
+        ENABLE_BUILD_CANN_3RD_LIB="on"
         shift
         ;;
       --cann_3rd_lib_path)
@@ -167,6 +172,12 @@ checkopts() {
         ;;
     esac
   done
+
+  if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ]; then
+    ENABLE_GE_COMPILER_PKG="on"
+    ENABLE_GE_EXECUTOR_PKG="on"
+  fi
+
   set +e
   python_full_path=$(which ${PYTHON_PATH})
   set -e
@@ -185,12 +196,12 @@ mk_dir() {
   echo "created ${create_dir}"
 }
 
-download_3rd_lib() {
+build_3rd_lib() {
   bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH}
-  CANN_3RD_LIB_PATH=${BASEPATH}/output/third_party
 }
 
 make_package() {
+  echo "---------------- Build AIR package:  $1 ----------------"
   rm -rf ${BUILD_PATH}_CPack_Packages/makeself_staging/
   cmake -D BUILD_OPEN_PROJECT=True \
         -D ENABLE_OPEN_SRC=True \
@@ -207,14 +218,12 @@ make_package() {
         -D BUILD_COMPONENT=$1 \
         -D CMAKE_FIND_DEBUG_MODE=OFF \
         ..
-  make ${VERBOSE} select_targets -j${THREAD_NUM}
-  make install
-  cpack
+  make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
   mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
   cp ${OUTPUT_PATH}/cann-*.run ${BUILD_OUT_PATH}/
 }
 
-build_air() {
+build_pkg() {
   echo "Create build directory and build AIR";
   # 当前编译仍然需要metadef仓，蓝区在子仓中，黄区暂时采用软连接方式编译
   if [ ! -d "${BASEPATH}/base/metadef" ]; then  # 子仓不存在，创建软连接
@@ -226,15 +235,18 @@ build_air() {
       ln -s ${BASEPATH}/../metadef base/
     fi
   fi
-  download_3rd_lib
+
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
+  if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
+    make_package "${BUILD_COMPONENT_COMPILER}" || { echo "Build Build ge-compiler run package failed."; exit 1; }
+  fi
+  if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
+    make_package "${BUILD_COMPONENT_EXECUTOR}" || { echo "Build Build ge-executor run package failed."; exit 1; }
+  fi
 
-  make_package "${BUILD_COMPONENT_COMPILER}"
-  make_package "${BUILD_COMPONENT_EXECUTOR}"
-
-  ls -l ${OUTPUT_PATH}/cann-*.run
-  ls -l ${BUILD_OUT_PATH}/cann-*.run
+  ls -l ${OUTPUT_PATH}/cann-*.run &&
+  ls -l ${BUILD_OUT_PATH}/cann-*.run &&
   echo "AIR package success!"
 }
 
@@ -284,15 +296,19 @@ main() {
   env
   g++ -v
 
+  if [ "X$ENABLE_BUILD_CANN_3RD_LIB" == "Xon" ]; then
+    build_3rd_lib
+  fi
+
   mk_dir ${OUTPUT_PATH}
-  if [ ${OPEN_SOURCE_BUILD} = "True" ]
+  if [ "X$ENABLE_PKG" != "Xon" ]
   then
     echo "---------------- OPEN_SOURCE_BUILD ----------------"
     build_opensource_air || { echo "AIR build failed."; exit 1; }
   else
-    echo "---------------- NOT_OPEN_SOURCE_BUILD ----------------"
+    echo "---------------- Build AIR package ----------------"
     mk_dir ${BUILD_OUT_PATH}
-    build_air || { echo "AIR build failed."; exit 1; }
+    build_pkg || { echo "AIR build failed."; exit 1; }
   fi
   echo "---------------- AIR build finished ----------------"
 }
