@@ -9,7 +9,6 @@
 
 add_subdirectory(engines)
 add_subdirectory(graph/eager_style_graph_builder)
-add_subdirectory(graph/common/compress)
 if (BUILD_METADEF)
     add_subdirectory(graph/optimize/autofuse)
 endif()
