@@ -109,7 +109,7 @@ install_public_packages(${BUILD_COMPONENT})
 if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     message(STATUS "************Install ge-compiler packages***************")
     install(TARGETS parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
-                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
+                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner compress compressweight
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )

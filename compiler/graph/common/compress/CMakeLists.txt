@@ -59,7 +59,6 @@ set_target_properties(compress_static
 
 target_include_directories(compress_static PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/inc
-        # ${CMAKE_CURRENT_LIST_DIR}/../../../metadef/inc/common/util/compress
         ${ASCEND_INSTALL_PATH}/include)
 
 target_compile_options(compress_static PRIVATE
@@ -86,7 +85,6 @@ add_library(compressweight SHARED
 
 target_include_directories(compressweight PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/inc
-        # ${CMAKE_CURRENT_LIST_DIR}/../../../metadef/inc/common/util/compress
         ${ASCEND_INSTALL_PATH}/include)
 
 target_compile_options(compressweight PRIVATE
@@ -115,7 +113,6 @@ set_target_properties(compressweight_static
 
 target_include_directories(compressweight_static PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/inc
-        # ${CMAKE_CURRENT_LIST_DIR}/../../../metadef/inc/common/util/compress
         ${ASCEND_INSTALL_PATH}/include)
 
 target_compile_options(compressweight_static PRIVATE
@@ -133,15 +130,7 @@ target_link_libraries(compressweight_static PRIVATE
         -Wl,--as-needed
         )
 
-# install_package(
-#     PACKAGE compress
-#     TARGETS compress compress_headers
-#     FILES   ${TOP_DIR}/metadef/inc/common/util/compress/compress.h
-#             ${TOP_DIR}/metadef/inc/common/util/compress/compress_weight.h
-#     DESTINATION ${INSTALL_INCLUDE_DIR}/compress/common/util/compress
-# )
-
-install(TARGETS compress_static compressweight compressweight_static
+install(TARGETS compress compress_static compressweight compressweight_static
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
         ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
 )
