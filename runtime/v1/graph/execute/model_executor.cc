@@ -295,6 +295,27 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
 
 ///
 /// @ingroup ge
+/// @brief Run graph for synchronize model.
+/// @param [in] graph_node: node of graph.
+/// @param [in] graph_id: graph identifier.
+/// @param [in] inputs: input data for the graph running.
+/// @param [out] outputs: output data of the graph running
+/// @return Status result of function
+///
+Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                               const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  const auto ge_root_model = graph_node->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  Status ret = graph_executor_.ExecuteGraph(graph_id, ge_root_model, inputs, outputs);
+  graph_node->SetRunFlag(false);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Execute][Graph] failed, graph_id = %u.", graph_id);
+  }
+  return ret;
+}
+
+///
+/// @ingroup ge
 /// @brief Run graph for NN synchronize model.
 /// @param [in] graph_node: node of graph.
 /// @param [in] graph_id: graph identifier.

@@ -130,6 +130,8 @@ class ModelManager {
   /// @author
   Status SyncExecuteModel(const InputData &input_data, OutputData &output_data,
                           std::vector<GeTensor> &output_tensor);
+  Status SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                          std::vector<gert::Tensor> &outputs);
 
   Status DataInputTensor(const uint32_t model_id, const std::vector<Tensor> &inputs);
 
@@ -170,10 +172,7 @@ class ModelManager {
   Status ExecuteModelWithStreamAsync(const uint32_t model_id, const GraphNodePtr &graph_node,
                                      const std::vector<gert::Tensor> &input_tensor,
                                      std::vector<gert::Tensor> &output_tensor, const rtStream_t stream);
-  Status ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
-                                       const std::vector<gert::Tensor> &input_tensor,
-                                       std::vector<gert::Tensor> &output_tensor);
-  Status ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+  Status ExecuteModelWithStream(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                                   const std::vector<gert::Tensor> &input_tensor,
                                   std::vector<gert::Tensor> &output_tensor);
 
@@ -181,7 +180,11 @@ class ModelManager {
                                      const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor,
                                      const rtStream_t stream = nullptr);
 
-  Status SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
+  Status SyncExecuteHybridModel(const uint32_t model_id, const std::vector<GeTensor> &inputs,
+    std::vector<GeTensor> &outputs);
+
+  Status SyncExecuteHybridModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                                std::vector<gert::Tensor> &outputs);
 
   /// @ingroup domi_ome
   /// @brief model stop

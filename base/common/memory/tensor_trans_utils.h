@@ -20,6 +20,7 @@ class TensorTransUtils {
   static GeShape ContructGeShapeFromRtShape(const gert::Shape &rt_shape);
   static gert::Shape ContructRtShapeFromShape(const Shape &ge_shape);
   static gert::Shape ContructRtShapeFromGeShape(const GeShape &ge_shape);
+  static gert::Shape ContructRtShapeFromVector(const std::vector<int64_t> &dims);
 
   static Status TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
                                                   gert::Tensor &rt_tensor, MemBlock *&mem_block_to_keep);

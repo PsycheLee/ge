@@ -1855,6 +1855,70 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTenso
   return SUCCESS;
 }
 
+Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs,
+                              std::vector<gert::Tensor> &outputs) {
+  std::lock_guard<std::mutex> lock(run_mutex_);
+  GELOGI("[RunGraph] start to run graph, graph_id = %u, is_train_graph: %d", graph_id, GetTrainFlag());
+
+  if (inputs.empty()) {
+    GELOGI("[RunGraph] initialize sub graph has no inputs");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  UpdateLocalOmgContext(graph_id);
+
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  GE_MAKE_GUARD(run_flag_guard, [&graph_node] () { graph_node->SetRunFlag(false); });
+
+  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_IF_BOOL_EXEC(GetTrainFlag(),
+                  GE_IF_BOOL_EXEC(compute_graph_tmp == nullptr,
+                                  REPORT_INNER_ERR_MSG("E19999", "compute_graph is nullptr in graph_node, graph_id:%u, "
+                                                    "check invalid", graph_id);
+                                  GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][ComputeGraph] failed, "
+                                         "compute_graph_tmp is NULL, graph id = %u.", graph_id);
+                                  return GE_GRAPH_GRAPH_NODE_NULL;))
+
+  if (options_.local_fmk_op_flag) {
+    GetCompilerStages(graph_id).optimizer.TranFrameOp(compute_graph_tmp);
+  }
+
+  // excute graph
+  GE_CHECK_NOTNULL(executor_);
+  auto ret = executor_->RunGraph(graph_node, graph_id, inputs, outputs);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  if (GetTrainFlag()) {
+    if (compute_graph_tmp->IsSummaryGraph()) {
+      ret = SummaryHandle(graph_id, outputs);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Call][SummaryHandle] failed, graph_id:%u", graph_id);
+      }
+    }
+
+    auto root_model = graph_node->GetGeRootModel();
+    GE_CHECK_NOTNULL(root_model);
+    GELOGI("Start CheckpointHandle.");
+    auto checkPointGraph = root_model->GetRootGraph();
+    if (IsCheckpointGraph(checkPointGraph)) {
+      ret = CheckpointHandle(graph_id, checkPointGraph, outputs);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Check][PointHandle] failed, graph_id:%u", graph_id);
+      }
+    }
+  }
+
+  GELOGI("[RunGraph] run graph success, graph_id = %u.", graph_id);
+  return SUCCESS;
+}
+
 Status GraphManager::GenerateInfershapeGraph(GraphId &graph_id) {
   GELOGI("[DumpInfershapeJson] start to DumpInfershapeJson graph, graph_id=%u.", graph_id);
   // find graph
@@ -2571,6 +2635,44 @@ Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<GeTensor
   return SUCCESS;
 }
 
+Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<gert::Tensor> &outputs) {
+  std::vector<gert::Tensor> without_summary_outputs;
+  std::set<int32_t> summary_output_index;
+  GELOGI("[GraphManager] SummaryHandle, outputsSize=%zu.", outputs.size());
+  const std::map<uint32_t, std::map<std::string, size_t>> &whole_summary_output_indexes =
+      GetCompilerStages(graph_id).optimizer.GetSummaryOutputIndexes();
+  if (whole_summary_output_indexes.find(graph_id) == whole_summary_output_indexes.end()) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in whole_summary_output_indexes, check invalid", graph_id);
+    GELOGE(FAILED, "[Check][Param] Graph:%u does not exist in whole_summary_output_indexes", graph_id);
+    return FAILED;
+  }
+  const std::map<std::string, size_t> &summary_output_indexes = whole_summary_output_indexes.at(graph_id);
+  GELOGI("[GraphManager] SummaryHandle, summaryOutputIndexesSize=%zu.", summary_output_indexes.size());
+  std::map<std::string, gert::Tensor> summary_results;
+  for (auto iter = summary_output_indexes.begin(); iter != summary_output_indexes.end(); ++iter) {
+    GELOGI("[GraphManager] SummaryHandle, summaryName=%s, outputIndex=%zu.", iter->first.c_str(), iter->second);
+    summary_results.emplace(iter->first, std::move(outputs.at(iter->second)));
+    summary_output_index.emplace(iter->second);
+  }
+
+  // remove summary data from outputs
+  if (!summary_output_index.empty()) {
+    for (size_t j = 0; j < outputs.size(); ++j) {
+      if (summary_output_index.count(j) == 0) {
+        without_summary_outputs.emplace_back(std::move(outputs.at(j)));
+      }
+    }
+    outputs.swap(without_summary_outputs);
+    GELOGI("[GraphManager] SummaryHandle, after swap outputsSize=%zu.", outputs.size());
+  }
+
+  if (!summary_results.empty()) {
+    return PushSummaryData2ME(graph_id, summary_results);
+  }
+
+  return SUCCESS;
+}
+
 Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
                                       const std::vector<GeTensor> &outputs) {
   GELOGI("[GraphManager] CheckpointHandle, outputsSize=%zu.", outputs.size());
@@ -2635,6 +2737,74 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
   return SUCCESS;
 }
 
+Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
+                                      const std::vector<gert::Tensor> &outputs) {
+  GELOGI("[GraphManager] CheckpointHandle, outputsSize=%zu.", outputs.size());
+
+  GE_CHECK_NOTNULL(compute_graph);
+  std::map<std::string, gert::Tensor> save_results;
+  NodePtr netoutput = nullptr;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    if (node->GetType() == kNetOutput) {
+      netoutput = node;
+      break;
+    }
+  }
+  if (netoutput == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "No netoutput node in graph:%u, check invalid", graph_id);
+    GELOGE(FAILED, "[Check][Param] No netoutput node in graph:%u", graph_id);
+    return FAILED;
+  }
+  for (const auto &in : netoutput->GetAllInDataAnchors()) {
+    std::string desc_name;
+    GE_CHECK_NOTNULL(in);
+    auto out_anchor = in->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(out_anchor, "[Get][PeerOutAnchor] Peer anchor of op:%s(%s), in_index:%d is nullptr, graph_id:%u",
+                      netoutput->GetNamePtr(), netoutput->GetTypePtr(), in->GetIdx(), graph_id);
+    ge::NodePtr peer_node = out_anchor->GetOwnerNode();
+    // find the variable node in graph
+    while (peer_node != nullptr && peer_node->GetType() != kVariable) {
+      if (peer_node->GetAllInDataAnchors().size() != 1) {
+        REPORT_INNER_ERR_MSG("E19999", "More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u, "
+                           "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
+        GELOGE(FAILED, "[Check][Param] More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u.",
+               peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
+        return FAILED;
+      }
+      auto peer_node_in = peer_node->GetAllInDataAnchors().at(0);
+      GE_CHECK_NOTNULL(peer_node_in);
+      auto peer_node_out_anchor = peer_node_in->GetPeerOutAnchor();
+      if (peer_node_out_anchor != nullptr) {
+        peer_node = peer_node_out_anchor->GetOwnerNode();
+        GE_CHECK_NOTNULL(peer_node);
+        if (peer_node->GetType() == kVariable) {
+          break;
+        }
+      }
+    }
+    GE_ASSERT_NOTNULL(peer_node, "Peer anchor node of op:%s(%s), in_index:%d is nullptr, graph_id:%u, check invalid",
+                      netoutput->GetNamePtr(), netoutput->GetTypePtr(), in->GetIdx(), graph_id);
+
+    desc_name = peer_node->GetName();
+    GELOGI("[GraphManager] CheckpointHandle, descName=%s.", desc_name.c_str());
+    GE_ASSERT_TRUE(in->GetIdx() < static_cast<int32_t>(outputs.size()),
+                   "[Check][Param] in index:%d of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u",
+                   in->GetIdx(), netoutput->GetName().c_str(), netoutput->GetTypePtr(), outputs.size(), graph_id);
+    const auto &out_tensor = outputs.at(in->GetIdx());
+    gert::Tensor copy_tensor{out_tensor.GetShape(), out_tensor.GetFormat(),
+                             out_tensor.GetPlacement(), out_tensor.GetDataType(),
+                             out_tensor.GetTensorData().GetAddr()};
+    save_results.emplace(desc_name, std::move(copy_tensor));
+  }
+
+  if (!save_results.empty()) {
+    return PushSaveData2ME(graph_id, save_results);
+  }
+
+  return SUCCESS;
+}
+
 Status GraphManager::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
@@ -2675,6 +2845,28 @@ Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
   return itr->second(graph_id, summary_data);
 }
 
+Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
+                                        std::map<std::string, gert::Tensor> &summary_data) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  GELOGI("[GraphManager] PushSummaryData2ME, dataSize=%zu.", summary_data.size());
+  const auto itr = me_callback_map2_.find(kSummary);
+  if (itr == me_callback_map2_.cend()) {
+    const auto iter = callback_map2_.find(kSummary);
+    if (iter != callback_map2_.cend()) {
+      std::map<AscendString, gert::Tensor> tmp_summary_data;
+      for (auto &data : summary_data) {
+        AscendString tmp(data.first.c_str());
+        tmp_summary_data.emplace(tmp, std::move(data.second));
+      }
+      return iter->second(graph_id, tmp_summary_data);
+    }
+    REPORT_INNER_ERR_MSG("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
+    GELOGE(FAILED, "[Check][Param] No summary callback found, graph_id:%u", graph_id);
+    return FAILED;
+  }
+  return itr->second(graph_id, summary_data);
+}
+
 Status GraphManager::PushSaveData2ME(const GraphId &graph_id, const std::map<std::string, ge::Tensor> &save_data) {
   std::lock_guard<std::mutex> lock(member_mutex_);
   GELOGI("[GraphManager] PushSaveData2ME, dataSize=%zu.", save_data.size());
@@ -2686,6 +2878,26 @@ Status GraphManager::PushSaveData2ME(const GraphId &graph_id, const std::map<std
       for (auto &data : save_data) {
         AscendString tmp(data.first.c_str());
         tmp_save_data[tmp] = data.second;
+      }
+      return iter->second(graph_id, tmp_save_data);
+    }
+    GELOGW("[Check][Param] No checkpoint callback found, graph_id:%u", graph_id);
+    return SUCCESS;
+  }
+  return itr->second(graph_id, save_data);
+}
+
+Status GraphManager::PushSaveData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &save_data) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  GELOGI("[GraphManager] PushSaveData2ME, dataSize=%zu.", save_data.size());
+  const auto itr = me_callback_map2_.find(kSave);
+  if (itr == me_callback_map2_.cend()) {
+    const auto iter = callback_map2_.find(kSave);
+    if (iter != callback_map2_.cend()) {
+      std::map<AscendString, gert::Tensor> tmp_save_data;
+      for (auto &data : save_data) {
+        AscendString tmp(data.first.c_str());
+        tmp_save_data[tmp] = std::move(data.second);
       }
       return iter->second(graph_id, tmp_save_data);
     }

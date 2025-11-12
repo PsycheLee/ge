@@ -422,6 +422,11 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
+  }
+
   Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
                             const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;
@@ -466,6 +471,11 @@ class StubExecutorFail : public Executor {
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return FAILED;
+  }
+
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
   }
 
   Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
@@ -1256,6 +1266,20 @@ TEST_F(UtestGraphManagerTest, test_push_savedate2me) {
   EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_push_savedate2me_GertTensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  gert::Tensor te;
+  std::map<std::string, gert::Tensor> save_data;
+  save_data["data1"] = std::move(te);
+  const std::string summary = "Save";
+  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
+  graph_manager.RegisterCallBackFunc(summary, callbackFunc2);
+  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
+  graph_manager.RegisterCallBackFunc(summary, callbackFunc1);
+  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
+}
+
 TEST_F(UtestGraphManagerTest, test_push_summarydate2me) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -1288,6 +1312,24 @@ TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
   EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph3, outputs), PARAM_INVALID);
 }
 
+TEST_F(UtestGraphManagerTest, test_checkpoint_handle_GertTensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.options_.train_graph_flag = true;
+  auto compute_graph1 = CreateGraphWithVariableOutput();
+  Graph graph1 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph1, outputs), PARAM_INVALID);
+  auto compute_graph2 = CreateGraphNoOutput();
+  Graph graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph2);
+  outputs.clear();
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph2, outputs), FAILED);
+  auto compute_graph3 = CreateGraphWithVariableOutput1();
+  Graph graph3 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph3);
+  outputs.clear();
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph3, outputs), PARAM_INVALID);
+}
+
 TEST_F(UtestGraphManagerTest, test_summary_handle) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -1298,6 +1340,19 @@ TEST_F(UtestGraphManagerTest, test_summary_handle) {
   OmgContext context;
   graph_manager.AddGraph(graph_id, graph, options, context);
   std::vector<GeTensor> outputs;
+  EXPECT_EQ(graph_manager.SummaryHandle(graph_id, outputs), FAILED);
+}
+
+TEST_F(UtestGraphManagerTest, test_summary_handle_GertTensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.options_.train_graph_flag = true;
+  auto compute_graph = CreateGraphWithVariableOutput();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::map<std::string, std::string> options;
+  OmgContext context;
+  graph_manager.AddGraph(graph_id, graph, options, context);
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(graph_manager.SummaryHandle(graph_id, outputs), FAILED);
 }
 

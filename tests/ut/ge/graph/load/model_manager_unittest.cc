@@ -294,6 +294,11 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                   const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
+     return SUCCESS;
+   }
+
   Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
                             const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;
@@ -835,7 +840,7 @@ TEST_F(UtestModelManagerModelManager, test_execute_model1_davincimodel) {
   EXPECT_TRUE(ModelManager::GetInstance().GetModel(davinci_model_id) != nullptr);
   
   shared_model->args_manager_.AllocKernelLaunchArgsHostMem(shared_model->GetLogicalMemAllocation().size());
-  auto ret = ModelManager::GetInstance().ExecuteModel(davinci_model_id, stream, async_mode, gert_input_tensor, gert_output_tensor);
+  auto ret = ModelManager::GetInstance().ExecuteModelWithStream(davinci_model_id, stream, async_mode, gert_input_tensor, gert_output_tensor);
   EXPECT_EQ(ret, SUCCESS);
   ModelManager::GetInstance().model_map_.clear();
 }

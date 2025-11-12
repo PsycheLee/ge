@@ -15,6 +15,7 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/thread_pool.h"
+#include "common/memory/tensor_trans_utils.h"
 
 namespace {
 constexpr size_t kMemAlignment = 64U;
@@ -70,13 +71,31 @@ Status GraphExecutor::PrepareInputOutputData(const std::vector<GeTensor> &input_
   return SUCCESS;
 }
 
+Status GraphExecutor::PrepareOutput(const std::vector<InputOutputDescInfo> &output_desc,
+  std::vector<gert::Tensor> &output_tensor) const {
+  for (size_t i = 0UL; i < output_desc.size(); ++i) {
+    GeTensor ge_tensor;
+    ge_tensor.MutableTensorDesc().SetShape(GeShape(output_desc[i].shape_info.dims));
+    ge_tensor.MutableTensorDesc().SetDataType(static_cast<DataType>(output_desc[i].data_type));
+    const auto aligned_ptr = MakeShared<AlignedPtr>(output_desc[i].size, kMemAlignment);
+    GE_ASSERT_NOTNULL(aligned_ptr);
+    (void)ge_tensor.SetData(aligned_ptr, output_desc[i].size);
+    ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+
+    gert::Tensor gert_tensor;
+    GE_ASSERT_SUCCESS(TensorTransUtils::GeTensor2GertTensor(ge_tensor, gert_tensor));
+    output_tensor.emplace_back(std::move(gert_tensor));
+  }
+  return SUCCESS;
+}
+
 Status GraphExecutor::SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &input_tensor,
                                        std::vector<GeTensor> &output_tensor,
                                        const error_message::ErrorManagerContext &error_context) const {
   error_message::SetErrMgrContext(error_context);
   if (ModelManager::GetInstance().IsDynamicShape(model_id)) {
     GELOGI("[ExecuteGraph] SyncExecuteModel via dynamic shape model executor, modelId=%u", model_id);
-    return ModelManager::GetInstance().SyncExecuteModel(model_id, input_tensor, output_tensor);
+    return ModelManager::GetInstance().SyncExecuteHybridModel(model_id, input_tensor, output_tensor);
   }
 
   // Prepare input and output
@@ -106,8 +125,56 @@ Status GraphExecutor::SyncExecuteModel(const uint32_t model_id, const std::vecto
   return SUCCESS;
 }
 
+Status GraphExecutor::SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &input_tensor,
+                                       std::vector<gert::Tensor> &output_tensor,
+                                       const error_message::ErrorManagerContext &error_context) const {
+  error_message::SetErrMgrContext(error_context);
+  if (ModelManager::GetInstance().IsDynamicShape(model_id)) {
+    GELOGI("[ExecuteGraph] SyncExecuteModel via dynamic shape model executor, modelId=%u", model_id);
+    return ModelManager::GetInstance().SyncExecuteHybridModel(model_id, input_tensor, output_tensor);
+  }
+
+  // Prepare input and output
+  std::vector<InputOutputDescInfo> inputs_desc;
+  std::vector<InputOutputDescInfo> output_desc;
+
+  GELOGI("[ExecuteGraph] GetInputOutputDescInfo via new ome begin, modelId=%u.", model_id);
+  Status ret = GetInputOutputDescInfo(model_id, inputs_desc, output_desc);
+  if (ret != SUCCESS) {
+    GELOGE(GE_GRAPH_GET_IN_OUT_FAILED, "[Get][InputOutputDescInfo] failed, modelId=%u.", model_id);
+    return GE_GRAPH_GET_IN_OUT_FAILED;
+  }
+
+  ret = PrepareOutput(output_desc, output_tensor);
+  if (ret != SUCCESS) {
+    GELOGE(GE_GRAPH_PREPARE_FAILED, "[Prepare][InputData] failed, modelId=%u.", model_id);
+    return GE_GRAPH_PREPARE_FAILED;
+  }
+  // Run mode synchronize
+  GELOGI("[ExecuteGraph] SyncExecuteModel via new ome begin.");
+  GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().SyncExecuteModel(model_id, input_tensor, output_tensor));
+  GELOGI("[GraphExecutor] execute model success, modelId=%u.", model_id);
+
+  return SUCCESS;
+}
+
 Status GraphExecutor::ExecuteGraph(const GraphId graph_id, const GeRootModelPtr &ge_root_model,
                                    const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor) {
+  GE_CHECK_NOTNULL(ge_root_model);
+  GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
+  Status ret = SUCCESS;
+  ret = SyncExecuteModel(ge_root_model->GetModelId(), input_tensor, output_tensor,
+                         error_message::GetErrMgrContext());
+  if (ret != SUCCESS) {
+    GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[SyncExecute][Model] Error! graph id:%u", graph_id);
+    return GE_GRAPH_SYNC_MODEL_FAILED;
+  }
+  return SUCCESS;
+}
+
+Status GraphExecutor::ExecuteGraph(const GraphId graph_id, const GeRootModelPtr &ge_root_model,
+                                   const std::vector<gert::Tensor> &input_tensor,
+                                   std::vector<gert::Tensor> &output_tensor) {
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
   Status ret = SUCCESS;

@@ -472,8 +472,8 @@ Status InnerGeSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
   return SUCCESS;
 }
 
-Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<ge::GeTensor> &inputs,
-  std::vector<ge::GeTensor> &outputs) {
+Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+                                std::vector<gert::Tensor> &outputs) {
   GELOGI("[InnerGeSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
   // find graph
   GraphNodePtr graph_node = nullptr;

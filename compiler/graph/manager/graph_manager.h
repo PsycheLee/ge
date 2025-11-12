@@ -94,6 +94,13 @@ class GraphManager {
   /// @return Status result of function
   Status RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                   uint64_t session_id = INVALID_SESSION_ID);
+  /// @ingroup ge_graph
+  /// @brief run specific graph
+  /// @param [in] graph_id graph id
+  /// @param [in] inputs input data
+  /// @param [out] outputs output data
+  /// @return Status result of function
+  Status RunGraph(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   /// @ingroup ge_graph
   /// @brief run specific graph with specific session id and stream
@@ -313,15 +320,20 @@ class GraphManager {
   static bool IsPerfLevelInvalid(int32_t perf_level);
 
   Status SummaryHandle(const GraphId &graph_id, std::vector<GeTensor> &outputs);
+  Status SummaryHandle(const GraphId &graph_id, std::vector<gert::Tensor> &outputs);
 
   Status CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
                           const std::vector<GeTensor> &outputs);
+  Status CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
+                          const std::vector<gert::Tensor> &outputs);
 
   // call the callback function of ME to push summary result data to ME
   Status PushSummaryData2ME(const GraphId &graph_id, const std::map<std::string, Tensor> &summary_data);
+  Status PushSummaryData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &summary_data);
 
   // call the callback function of ME to push save result data to ME
   Status PushSaveData2ME(const GraphId &graph_id, const std::map<std::string, Tensor> &save_data);
+  Status PushSaveData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &save_data);
 
   bool IsCheckpointGraph(ComputeGraphPtr &compute_graph);
 
@@ -459,6 +471,10 @@ class GraphManager {
   std::map<std::string, std::function<Status(uint32_t, const std::map<std::string, Tensor> &)>> me_callback_map_;
 
   std::map<std::string, std::function<Status(uint32_t, const std::map<AscendString, Tensor> &)>> callback_map_;
+
+  std::map<std::string, std::function<Status(uint32_t, const std::map<std::string, gert::Tensor> &)>> me_callback_map2_;
+
+  std::map<std::string, std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)>> callback_map2_;
 
   bool init_flag_{false};
   GraphManagerOptions options_;

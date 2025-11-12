@@ -876,6 +876,22 @@ Status ModelManager::SyncExecuteModel(const InputData &input_data, OutputData &o
   return SUCCESS;
 }
 
+Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                                      std::vector<gert::Tensor> &outputs) {
+  GELOGI("SyncExecuteModel execute in, model_id:[%u].", model_id);
+  const auto &model = GetModel(model_id);
+  GE_CHECK_NOTNULL(model);
+  const auto device_id = model->GetDeviceId();
+  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  GE_MAKE_GUARD(reset_device, [device_id]() {
+    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+  });
+  GE_CHK_STATUS_RET(model->NnExecute(nullptr, false, inputs, outputs));
+  GELOGI("Execute model %u success, device id is %d.", model_id, device_id);
+  GELOGI("UpdateOutputTensorShape for model:[%u] success.", model_id);
+  return SUCCESS;
+}
+
 void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::vector<Tensor> &inputs,
                                           InputData &input_data, OutputData &output_data) {
   input_data.model_id = model_id;
@@ -1723,16 +1739,6 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
   return SUCCESS;
 }
 
-Status ModelManager::ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
-                                       const std::vector<gert::Tensor> &input_tensor,
-                                       std::vector<gert::Tensor> &output_tensor) {
-  const auto &davinci_model = GetModel(model_id);
-  GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
-                         "[Get][Model] Invalid model id %u, check whether model has been loaded or not.", model_id);
-
-  return davinci_model->NnExecute(stream, async_mode, input_tensor, output_tensor);
-}
-
 ///
 /// @ingroup domi_ome
 /// @brief  ACL case, not start new thread, return result
@@ -1875,7 +1881,7 @@ Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stre
   return SUCCESS;
 }
 
-Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+Status ModelManager::ExecuteModelWithStream(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                                   const std::vector<gert::Tensor> &input_tensor,
                                   std::vector<gert::Tensor> &output_tensor) {
   const auto &davinci_model = GetModel(model_id);
@@ -1939,7 +1945,7 @@ Status ModelManager::ExecuteModelWithStreamAsync(const uint32_t model_id, const 
                       "malloc outputs memory failed, graph_id:%u.", graph_node->GetGraphId());
   }
 
-  Status result = ExecuteModel(model_id, stream, true, input_tensor, output_tensor);
+  Status result = ExecuteModelWithStream(model_id, stream, true, input_tensor, output_tensor);
   if (is_refreshable) {
     FreeFeatureMemory(graph_node);
   }
@@ -2405,8 +2411,24 @@ bool ModelManager::IsDynamicShape(const uint32_t model_id) {
   return model != nullptr;
 }
 
-Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &inputs,
+Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::vector<GeTensor> &inputs,
                                       std::vector<GeTensor> &outputs) {
+  const auto &model = GetHybridModel(model_id);
+  if (model == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "partition_table num in model_data is 1, check invalid");
+    GELOGE(FAILED, "[Check][Param] Hybrid model not found. model id = %u.", model_id);
+    return FAILED;
+  }
+  const auto device_id = model->GetDeviceId();
+  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  GE_MAKE_GUARD(reset_device, [device_id]() {
+    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+  });
+  return model->Execute(inputs, outputs);
+}
+
+Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                                      std::vector<gert::Tensor> &outputs) {
   const auto &model = GetHybridModel(model_id);
   if (model == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "partition_table num in model_data is 1, check invalid");

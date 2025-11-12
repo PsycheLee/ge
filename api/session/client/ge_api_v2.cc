@@ -565,7 +565,7 @@ Status GeSession::RemoveGraph(uint32_t graph_id) {
   return ret;
 }
 
-  static void PrintOutputResult(std::vector<gert::Tensor> &outputs) {
+static void PrintOutputResult(std::vector<gert::Tensor> &outputs) {
   if (outputs.empty() || (outputs[0].GetAddr() == nullptr)) {
     GELOGW("outputs is empty or data is nullptr.");
     return;
@@ -632,21 +632,16 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
 
   GELOGI("GeSession RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu", session_id_,
          graph_id, inputs.size(), outputs.size());
-  std::vector<ge::GeTensor> ge_tensor_inputs;
-  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GertTensors2GeTensors(inputs, ge_tensor_inputs));
-  std::vector<ge::GeTensor> ge_tensor_outputs;
-  // call RunGraph
-  Status ret = inner_session->RunGraph(graph_id, ge_tensor_inputs, ge_tensor_outputs);
+  outputs.clear();
+  Status ret = inner_session->RunGraph(graph_id, inputs, outputs);
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, status, "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          session_id_, graph_id);
-  outputs.clear();
-  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GeTensors2GertTensors(ge_tensor_outputs, outputs));
   // print output
-  if (outputs.size() > 0) {
+  if (outputs.size() > 0U) {
     PrintOutputResult(outputs);
   }
 

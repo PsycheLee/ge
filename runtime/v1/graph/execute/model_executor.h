@@ -62,6 +62,16 @@ class ModelExecutor : public Executor {
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override;
 
   /// @ingroup ge
+  /// @brief Run graph for synchronize model.
+  /// @param [in] graph_node: node of graph.
+  /// @param [in] graph_id: graph identifier.
+  /// @param [in] inputs: input data for the graph running.
+  /// @param [out] outputs: output data of the graph running
+  /// @return Status result of function
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override;
+
+  /// @ingroup ge
   /// @brief Run graph for NN synchronize model.
   /// @param [in] graph_node: node of graph.
   /// @param [in] graph_id: graph identifier.

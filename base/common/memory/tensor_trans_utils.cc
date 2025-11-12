@@ -178,7 +178,6 @@ GeShape TensorTransUtils::ContructGeShapeFromRtShape(const gert::Shape &rt_shape
 gert::Shape TensorTransUtils::ContructRtShapeFromShape(const Shape &ge_shape) {
   gert::Shape rt_shape;
   rt_shape.SetDimNum(ge_shape.GetDimNum());
-  std::vector<int64_t> dims(ge_shape.GetDimNum());
   for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
     rt_shape.SetDim(i, ge_shape.GetDim(i));
   }
@@ -188,9 +187,17 @@ gert::Shape TensorTransUtils::ContructRtShapeFromShape(const Shape &ge_shape) {
 gert::Shape TensorTransUtils::ContructRtShapeFromGeShape(const GeShape &ge_shape) {
   gert::Shape rt_shape;
   rt_shape.SetDimNum(ge_shape.GetDimNum());
-  std::vector<int64_t> dims(ge_shape.GetDimNum());
   for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
     rt_shape.SetDim(i, ge_shape.GetDim(i));
+  }
+  return rt_shape;
+}
+
+gert::Shape TensorTransUtils::ContructRtShapeFromVector(const std::vector<int64_t> &dims) {
+  gert::Shape rt_shape;
+  rt_shape.SetDimNum(dims.size());
+  for (size_t i = 0U; i < dims.size(); ++i) {
+    rt_shape.SetDim(i, dims[i]);
   }
   return rt_shape;
 }

@@ -86,6 +86,11 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
+  }
+
   Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
                             const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;

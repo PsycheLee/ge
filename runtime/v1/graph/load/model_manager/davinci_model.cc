@@ -7032,17 +7032,10 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GELOGI("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, 0, static_cast<int32_t>(is_async_mode_));
   }
-  // gert::tensor入参的Nnexecute由ExecuteGraphWithStreamAsync调用，只支持异步场景
-  GE_ASSERT_TRUE(is_async_mode_);
 
-  if ((rt_model_stream_ != nullptr) && is_inner_model_stream_) {
-    GELOGI("need to destroy rt_model_stream_ %p", rt_model_stream_);
-    rt_stream_to_destroy_ = rt_model_stream_;
-  }
-
-  rt_model_stream_ = stream;
-  is_inner_model_stream_ = false;
-  last_execute_mode_ = ExecuteMode::ASYNCHRONIZATION;
+  GE_CHK_STATUS_RET(InitModelStream(stream), "[Init][ModelStream] failed, model_id:%u.", model_id_);
+  GE_ASSERT_TRUE(!(is_forbidden_stream_ && host_input_size_ != 0U),
+    "forbidden stream no support host input tensor option");
   is_dynamic_ = is_online_infer_dynamic_;
 
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
@@ -7069,7 +7062,15 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
     GetStageTimestampStart(kMdlExecute);
-    const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+    rtError_t rt_ret;
+    if (is_forbidden_stream_ && is_inner_model_stream_) {
+      // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
+      const int32_t stream_sync_timeout_exe = GetContext().StreamSyncTimeout();
+      GELOGD("[NnExecute] Get stream_sync_timeout_exe: %dms.", stream_sync_timeout_exe);
+      rt_ret = rtModelExecuteSync(rt_model_handle_, rt_model_stream_, 0U, stream_sync_timeout_exe);
+    } else {
+      rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+    }
     GetStageTimestampEnd(kMdlExecute);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
@@ -7077,7 +7078,23 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }
-
+  if (is_inner_model_stream_ &&
+    (is_prof_enabled || (ProfilingManager::Instance().ProfilingSubscribeOn()) || (!is_forbidden_stream_))) {
+    const auto rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
+    if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
+      is_stream_sync_timeout_ = true;
+      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
+             rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
+                        stream_sync_timeout_, rt_ret);
+      return FAILED;
+    }
+    if (rt_ret != RT_ERROR_NONE) {
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, ret:%d.", rt_ret);
+      return FAILED;
+    }
+  }
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageAfterRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
   GetStageTimestampStart(kCopyOutputData);
