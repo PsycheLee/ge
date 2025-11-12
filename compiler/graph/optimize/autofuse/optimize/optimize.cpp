@@ -293,7 +293,8 @@ ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleO
 bool CanDoReMergeAxis(const ge::AscGraph &impl_graph) {
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (node->attr.api.compute_type == ge::ComputeType::kComputeGather ||
-        node->attr.api.compute_type == ge::ComputeType::kComputeReduce) {
+        node->attr.api.compute_type == ge::ComputeType::kComputeReduce ||
+        node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
       return false;
     }
   }
