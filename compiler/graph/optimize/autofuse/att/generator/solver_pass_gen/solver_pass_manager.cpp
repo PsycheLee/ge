@@ -487,6 +487,7 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetInputOutputCall(input_output_call_);
   solver_gen.SetTilingDataSubGroupItemName(tiling_data_sub_group_item_name_);
   solver_gen.SetIsUniGroup(is_uniq_group_);
+  solver_gen.SetTilingScheduleConfigTable(args_manager_.GetModelInfo().tiling_schedule_config_table);
 }
 
 AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {

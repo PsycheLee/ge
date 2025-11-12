@@ -861,6 +861,7 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenConstantTensor_WillNotAlloc) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor, "test_t");
 
   std::string result;
@@ -886,6 +887,7 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromQue_AndNotMerge) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor, "test_t");
 
   std::string result;
@@ -912,6 +914,7 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromBuf_AndNotMerge) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor, "test_t");
 
   std::string result;
@@ -940,6 +943,7 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(tensor, "invalid/test");
 
     std::string result;
@@ -962,6 +966,7 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
 
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
     tpipe.AddTensor(tensor, "0test");
 
     std::string result;
@@ -988,6 +993,7 @@ TEST(CodegenKernel, TPipe_InitTQueBuffers) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor);
 
   auto que = tpipe.ques.find(tensor.attr.que.id);
@@ -1012,6 +1018,7 @@ TEST(CodegenKernel, TPipe_InitTBufBuffer) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor);
 
   auto buf = tpipe.bufs.find(tensor.attr.buf.id);
@@ -1060,6 +1067,7 @@ TEST(CodegenKernel, TPipe_TensorSizeCalc_AllocFromBuf) {
   tensor.attr.vectorized_strides = vectorized_strides;
 
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor);
 
   EXPECT_EQ(tpipe.TensorSizeCalc(), std::string{
@@ -1105,6 +1113,7 @@ TEST(CodegenKernel, TPipe_TensorSizeCalc_AllocFromQue) {
   tensor.attr.vectorized_strides = vectorized_strides;
 
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor);
 
   EXPECT_EQ(tpipe.TensorSizeCalc(), std::string{
@@ -1147,6 +1156,7 @@ TEST(CodegenKernel, TPipe_MergeScopeSizeCalc) {
   tensor.attr.vectorized_strides = vectorized_strides;
 
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
 
   tensor.attr.dtype = ge::DT_FLOAT16;
   tensor.attr.mem.tensor_id = 0;
@@ -1203,6 +1213,7 @@ TEST(CodegenKernel, TPipe_LocalTBufAlloc) {
   tensor.attr.vectorized_strides = vectorized_strides;
 
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
 
   tensor.attr.dtype = ge::DT_FLOAT16;
   tensor.attr.mem.tensor_id = 0;
@@ -1270,6 +1281,7 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
   tensor.attr.que.id = 1;
   tensor.attr.mem.reuse_id = 1;
   tensor.attr.opt.merge_scope = 1;
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor);
 
   tensor.attr.dtype = ge::DT_FLOAT;
@@ -1279,6 +1291,7 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
   tensor.attr.mem.reuse_id = 2;
   tensor.attr.opt.merge_scope = ge::kIdNone;
   tensor.attr.que.buf_num = 2;
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(tensor);
 
   std::string result;
@@ -1485,6 +1498,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
   std::string Generate() {
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.CollectQues(graph);
 
     codegen::Loop loop(ge::kIdNone);
     map<int, MockApiCall> calls;
@@ -1496,6 +1510,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
     int64_t top_id = 0UL;
     for (auto node : graph.GetAllNodes()) {
       node_to_order_[node.get()] = top_id++;
+      tpipe.CollectQues(graph);
       for (auto o : node->outputs()) {
         tpipe.AddTensor(*o);
       }
@@ -1595,6 +1610,7 @@ TEST_F(CodegenKernel_CallSync, Vec_Store_ShouldAlloc) {
   auto vec2 = Vec("vec2", {vec1});
   auto store = Store("store", vec2);
   vec2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  vec2->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   vec2->outputs[0].attr.que.id = vec2->outputs[0].attr.mem.tensor_id;
   vec2->outputs[0].attr.mem.reuse_id = vec2->outputs[0].attr.mem.tensor_id;
 
@@ -1609,7 +1625,9 @@ TEST_F(CodegenKernel_CallSync, Vec_Store_ShouldAlloc) {
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
     "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
-    "vec2();\n\n"
+    "vec2();\n"
+    "q2.EnQue(q2_buf);\n\n"
+    "q2_buf = q2.DeQue<uint8_t>();\n"
     "store();\n"
     "q2.FreeTensor(q2_buf);\n\n"
   });
@@ -2367,6 +2385,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingFor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(gt->outputs[0]);
@@ -2483,6 +2502,7 @@ TEST(CodegenKernel, CompareApiCallThrowingFor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(gt->outputs[0]);
@@ -2599,6 +2619,7 @@ TEST(CodegenKernel, CompareApiCallTwoAxis) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(gt->outputs[0]);
@@ -2718,6 +2739,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为compare的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
@@ -2846,6 +2868,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalarForUint32) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为compare的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
@@ -2969,6 +2992,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为compare的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
@@ -3006,6 +3030,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
   });
 
   codegen::Kernel kernel("test");
+  kernel.tpipe.CollectQues(graph);
   EXPECT_EQ(kernel.tpipe.AddTensor(t), 0);
   EXPECT_EQ(kernel.ParseOptimizeInfo(load2, load->outputs[0]), ge::FAILED);
 }
@@ -3071,6 +3096,7 @@ TEST(CodegenKernel, IsnanExtendNotThrowingFor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(isnan_node->outputs[0]);
 
@@ -3158,6 +3184,7 @@ TEST(CodegenKernel, IsnanExtendThrowingFor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(isnan_node->outputs[0]);
 
@@ -3246,6 +3273,7 @@ TEST(CodegenKernel, UnaryApiTmpCall) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(sign_node->outputs[0]);
 
@@ -3334,6 +3362,7 @@ TEST(CodegenKernel, NegApicall) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(neg_node->outputs[0]);
 
@@ -3407,6 +3436,7 @@ TEST(CodegenKernel, Ub2ubApiCall) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(ub2ub->outputs[0]);
 

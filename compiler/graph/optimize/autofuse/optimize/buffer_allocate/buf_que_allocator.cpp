@@ -37,7 +37,7 @@ bool IsSupportInplace(const ge::AscNodePtr &node) {
   GE_WARN_ASSERT(node->GetOutDataNodesSize() > 0UL,  // 单输出，多引用
                  "%s[%s] not support output size=0.", node->GetTypePtr(), node->GetNamePtr());
 
-  // 3. 若节点的任一输入是个单输出多引用，则不支持复用（存在优化空间，当前先不细化）
+  // 3. 若节点的任一输入是个单输出多引用，则不支持复用（存在优化空间，当前先不细化
   for (const auto &input_node : node->GetInDataNodes()) {
     if (input_node->GetOutDataNodesSize() > 1U) {
       GELOGD("Node %s[%s] has %u output， not support inplace.", input_node->GetTypePtr(), input_node->GetNamePtr());
@@ -63,12 +63,6 @@ bool IsSupportInplace(const ge::AscNodePtr &node) {
       const auto &dtype_str2 = ge::TypeUtils::DataTypeToSerialString(output->attr.dtype).c_str();
       GELOGD("Node %s[%s] output data type not equal (%s, %s).", node->GetTypePtr(), node->GetNamePtr(), dtype_str1,
              dtype_str2);
-      return false;
-    }
-    // 5. 输出只支持TBuf复用
-    if (output->attr.mem.position != ge::Position::kPositionVecCalc) {
-      GELOGD("Node %s[%s] output buffer type is %u, only support TBuf", node->GetTypePtr(), node->GetNamePtr(),
-             output->attr.mem.alloc_type);
       return false;
     }
   }
@@ -508,7 +502,7 @@ TensorInfo *BufQueAllocator::FindBestInplaceSource(const ge::AscNodePtr &node, c
       continue;
     }
     auto &input_info = iter->second;
-    if (!input_info.is_reusable || input_info.mem_position != output_info.mem_position) {
+    if (!input_info.is_reusable || input_info.mem_position == ge::Position::kPositionVecIn) {
       continue;
     }
     int32_t distance = std::abs(static_cast<int32_t>(input_info.size_level) - static_cast<int32_t>(output_size));

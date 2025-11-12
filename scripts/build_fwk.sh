@@ -431,24 +431,30 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       rm -rf ${BASEPATH}/cov
       mk_dir ${BASEPATH}/cov
       if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
-        echo "generate pydflow coverage" ${BUILD_PATH}/coverage_*
+        echo "generate python coverage" ${BUILD_PATH}/coverage_*
         coverage combine ${BUILD_PATH}/coverage_*
         mv .coverage ${BASEPATH}/cov/
       fi
+
       lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
               -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
               -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/runtime/llm_datadist -d ${BUILD_PATH}/python \
               -d ${BUILD_PATH}/python/llm_datadist_v1 -d ${BUILD_PATH}/python/llm_wrapper \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
-      lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
-                           '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
-                           '/usr/local/*' '/usr/include/*' '*/metadef/*' \
-                           "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
-      cd ${BASEPATH}/cov
-      genhtml coverage.info
+      if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
+        echo "No valid cpp coverage data found; skip filtering."
+        touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
+      else
+        lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                             '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
+                             '/usr/local/*' '/usr/include/*' '*/metadef/*' \
+                             "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
+        cd ${BASEPATH}/cov
+        genhtml coverage.info
 
-      if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
-        generate_inc_coverage
+        if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
+          generate_inc_coverage
+        fi
       fi
     fi
 fi
@@ -574,10 +580,11 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       rm -rf ${BASEPATH}/cov
       mk_dir ${BASEPATH}/cov
       if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
-        echo "generate pydflow coverage" ${BUILD_PATH}/coverage_*
+        echo "generate python coverage" ${BUILD_PATH}/coverage_*
         coverage combine ${BUILD_PATH}/coverage_*
         mv .coverage ${BASEPATH}/cov/
       fi
+
       lcov -c -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/local_engine.dir \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/helper_runtime.dir \
@@ -595,16 +602,21 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/graph_metadef/ut \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/metadef_graph.dir \
               -o cov/tmp.info
-      lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
-                           "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
-                           "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
-                           '/usr/include/*' '*/metadef/*' \
-                           "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
-      cd ${BASEPATH}/cov
-      genhtml coverage.info
+      if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
+        echo "No valid cpp coverage data found; skip filtering."
+        touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
+      else
+        lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
+                             "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                             "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
+                             '/usr/include/*' '*/metadef/*' \
+                             "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
+        cd ${BASEPATH}/cov
+        genhtml coverage.info
 
-      if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
-        generate_inc_coverage
+        if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
+          generate_inc_coverage
+        fi
       fi
     fi
 fi

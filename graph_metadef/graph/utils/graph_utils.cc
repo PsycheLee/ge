@@ -19,8 +19,8 @@
 #include <queue>
 #include <atomic>
 #include <mutex>
-
 #include "common/util/error_manager/error_manager.h"
+
 #include "graph/ge_context.h"
 #include "graph/debug/ge_util.h"
 #include "graph/ge_local_context.h"
@@ -892,10 +892,61 @@ graphStatus GetDumpRealPath(const int64_t file_index, const std::string &suffix,
   return GRAPH_SUCCESS;
 }
 
-bool NoNeedDumpGraph(int64_t &dump_content_level) {
+std::string GetDumpFormatStr(DumpFormat dump_format) {
+  switch (dump_format) {
+    case DumpFormat::GE_PROTO:
+      return "ge_proto";
+    case DumpFormat::ONNX:
+      return "onnx";
+    case DumpFormat::READABLE:
+      return "readable";
+    default:
+      return "unknown";
+  }
+}
+
+bool IsDumpFormatMatch(DumpFormat input_format, const char_t *env_dump_format) {
+  if (env_dump_format == nullptr || env_dump_format[0] == '\0') {
+    return false;
+  }
+
+  std::string env_str(env_dump_format);
+  string env_str_trim(StringUtils::Trim(env_str));
+  std::string dump_str = GetDumpFormatStr(input_format);
+
+  const auto &format_names = StringUtils::Split(env_str_trim, '|');
+  if (std::any_of(format_names.begin(), format_names.end(),
+                  [&dump_str](const std::string &format) { return format.find(dump_str) != std::string::npos; })) {
+    return true;
+  }
+
+  return false;
+}
+
+unique_ptr<char[]> ToLowerCase(const char_t *str) {
+  auto lower_case_str = ComGraphMakeUnique<char_t[]>(strlen(str) + 1);
+  for (int i = 0; str[i]; i++) {
+    lower_case_str[i] = std::tolower(static_cast<unsigned char>(str[i]));
+  }
+  lower_case_str[strlen(str)] = str[strlen(str)];
+
+  return lower_case_str;
+}
+
+bool NoNeedDumpGraph(int64_t &dump_content_level, DumpFormat format) {
   const char_t *dump_ge_graph = nullptr;
   MM_SYS_GET_ENV(MM_ENV_DUMP_GE_GRAPH, dump_ge_graph);
   if (dump_ge_graph == nullptr) {
+    return true;
+  }
+  const char_t *env_dump_format = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_DUMP_GRAPH_FORMAT, env_dump_format);
+  if (env_dump_format == nullptr || env_dump_format[0U] == '\0') {
+    env_dump_format = "ge_proto|onnx";
+  }
+  auto lower_case_env_dump_format = ToLowerCase(env_dump_format);
+  // 添加防呆，对环境变量统一转换为小写
+  if (!IsDumpFormatMatch(format, lower_case_env_dump_format.get())) {
     return true;
   }
   dump_content_level = (dump_ge_graph[0U] != '\0')
@@ -1017,7 +1068,7 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::DumpGEGraph(cons
   GraphDumperRegistry::GetDumper().Dump(graph, suffix);
   // dump the graph according to different graph level
   int64_t dump_level{0};
-  const bool not_dump = (NoNeedDumpGraph(dump_level) || GraphUtils::NoNeedDumpGraphBySuffix(suffix))
+  const bool not_dump = (NoNeedDumpGraph(dump_level, DumpFormat::GE_PROTO) || GraphUtils::NoNeedDumpGraphBySuffix(suffix))
       && (!is_always_dump);
   if (not_dump) {
     return;
@@ -1270,7 +1321,8 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::WriteProt
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus
 GraphUtils::WriteReadableDumpToOStream(const std::stringstream &readable_ss, std::ostream &o_stream) {
-  (void) readable_ss;
+  GE_ASSERT_TRUE(o_stream);
+  o_stream << readable_ss.str();
   GE_ASSERT_TRUE(o_stream);
 
   return SUCCESS;
@@ -1352,9 +1404,33 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::WriteProtoToText
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::WriteReadableDumpToTextFile(
     const std::stringstream &readable_ss, const char_t *const real_path) {
-  // 等待环变量合入
-  (void)readable_ss;
+#ifdef FMK_SUPPORT_DUMP
+  const MODE FILE_AUTHORITY = 384U; // 0600U in octal
+  const int32_t fd = mmOpen2(real_path,
+      static_cast<int32_t>(
+          static_cast<uint32_t>(M_WRONLY) | static_cast<uint32_t>(M_CREAT) | static_cast<uint32_t>(O_TRUNC)),
+      FILE_AUTHORITY);
+  if (fd < 0) {
+    REPORT_INNER_ERR_MSG("E18888", "open file:%s failed, errormessage:%s", real_path, strerror(errno));
+    GELOGE(GRAPH_FAILED, "[Open][File] failed for %s, reason:%s", real_path, strerror(errno));
+    return;
+  }
+  const uint32_t len = static_cast<uint32_t>(readable_ss.str().length());
+  // Write data to file
+  const mmSsize_t mmpa_ret = mmWrite(fd, const_cast<char_t *>(readable_ss.str().c_str()), len);
+  if ((mmpa_ret == EN_ERROR) || (mmpa_ret == EN_INVALID_PARAM)) {
+    REPORT_INNER_ERR_MSG("E18888", "open file:%s failed, errormessage:%s", real_path, strerror(errno));
+    GELOGE(GRAPH_FAILED, "[Write][File] failed for %s, reason:%s", real_path, strerror(errno));
+    return;
+  }
+  GE_CHK_BOOL_EXEC(mmClose(fd) == 0,
+                   REPORT_INNER_ERR_MSG("E18888", "close FileOutputStream failed, reason:%s.", strerror(errno));
+                   return, "[Close][FileOutputStream] failed, reason:%s.", strerror(errno));
+#else
   (void)real_path;
+  (void)readable_ss;
+  GELOGW("[Write][ReadableDump] Need to define FMK_SUPPORT_DUMP for dump graph.");
+#endif
 }
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY bool GraphUtils::ReadProtoFromTextFile(
@@ -1385,7 +1461,8 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::DumpGEGraphToOnn
 #ifdef FMK_SUPPORT_DUMP
   // dump the graph according to different graph level
   int64_t dump_content_level{0};
-  if (!is_always_dump && (NoNeedDumpGraph(dump_content_level) || GraphUtils::NoNeedDumpGraphBySuffix(suffix))) {
+  if (!is_always_dump &&
+      (NoNeedDumpGraph(dump_content_level, DumpFormat::ONNX) || GraphUtils::NoNeedDumpGraphBySuffix(suffix))) {
     return;
   }
   return DumpGEGraphToOnnxByContentLevel(compute_graph, suffix, static_cast<DumpLevel>(dump_content_level));
@@ -1482,11 +1559,35 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::DumpGrphToOnnx(c
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void GraphUtils::DumpGEGraphToReadable(
     const ge::ComputeGraphPtr &graph, const std::string &suffix, const bool is_always_dump,
     const std::string &user_graph_name) {
-  // 等待环变量合入
+#ifdef FMK_SUPPORT_DUMP
+  GraphDumperRegistry::GetDumper().Dump(graph, suffix);
+  // dump the graph according to different graph level
+  int64_t dump_level{0};
+  const bool not_dump =
+      (NoNeedDumpGraph(dump_level, DumpFormat::READABLE) || GraphUtils::NoNeedDumpGraphBySuffix(suffix)) &&
+      (!is_always_dump);
+  if (not_dump) {
+    return;
+  }
+
+  // file name
+  std::string real_path_name;
+  GenDumpReadableTxtFileName(graph, suffix, user_graph_name, real_path_name);
+
+  // Create Readable Dump
+  std::stringstream readable_ss;
+  if (ReadableDump::GenReadableDump(readable_ss, graph) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E18888", "Dump readable graph %s failed", graph.get()->GetName().c_str());
+    GELOGE(GRAPH_FAILED, "Dump readable graph %s failed", graph.get()->GetName().c_str());
+  }
+  WriteReadableDumpToTextFile(readable_ss, real_path_name.c_str());
+#else
   (void)graph;
   (void)suffix;
   (void)is_always_dump;
   (void)user_graph_name;
+  GELOGW("[DumpGraph][Check] Need to define FMK_SUPPORT_DUMP for dump graph.");
+#endif
 }
 
 namespace {

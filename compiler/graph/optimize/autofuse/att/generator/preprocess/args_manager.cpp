@@ -664,6 +664,10 @@ std::map<Expr, std::vector<Expr>, ExprCmp> ArgsManager::GetTenaryOpRelatedVars()
   return ConcursiveRelatedVars(tenary_op_);
 }
 
+const ModelInfo &ArgsManager::GetModelInfo() const {
+  return model_info_;
+}
+
 Expr ArgsManager::GetHeadCost() const {
   const auto iter = hardware_cons_.find(HardwareDef::CORENUM);
   if (iter != hardware_cons_.end()) {

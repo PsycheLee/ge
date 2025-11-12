@@ -16,6 +16,7 @@ target_link_libraries(ascir PUBLIC
         mmpa
         aihac_ir
         ascend_protobuf
+        metadef_headers
 )
 
 ################################################################################

@@ -97,6 +97,7 @@ TEST(CodegenKernel, BinaryTmpApicall) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(logical_and->outputs[0]);
@@ -204,6 +205,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithFloatUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为LogicalOr的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
@@ -319,6 +321,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithUint8UbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   // begin:构造load2作为LogicalOr的第二个输入x2, 构造x2是ub_scalar的场景
   std::string dtype_name;
@@ -434,6 +437,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWhenBothAreTensor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(logical_or->outputs[0]);
@@ -541,6 +545,7 @@ TEST(CodegenKernel, BinaryTmpApicallBitwiseAnd) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(logical_and->outputs[0]);

@@ -520,14 +520,14 @@ TEST_F(UtestGeApiV2, OptionCheck_Failed_MultiGraphCompileAndVarialbeAcc) {
   GEFinalizeV2();
   std::map<AscendString, AscendString> options {
       {AscendString(ge::OPTION_EXEC_VARIABLE_ACC), AscendString("1")},
-      {AscendString("ge.AllowMultiGraphParallelCompile"), AscendString("1")},
+      {AscendString(ge::OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE), AscendString("1")},
   };
   EXPECT_NE(GEInitializeV2(options), SUCCESS);
 }
 
 TEST_F(UtestGeApiV2, OptionCheck_Failed_MultiGraphCompileAndVarialbeAcc2) {
   std::map<AscendString, AscendString> options {
-      {AscendString("ge.AllowMultiGraphParallelCompile"), AscendString("1")},
+      {AscendString(ge::OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE), AscendString("1")},
   };
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
   std::map<AscendString, AscendString> options2 {
@@ -1281,7 +1281,7 @@ TEST_F(UtestGeApiV2, CompileGraph_Success_MultiGraphParallelCompile) {
                 (void *) &data2[0]};
 
   std::map<AscendString, AscendString> options;
-  options["ge.AllowMultiGraphParallelCompile"] = "1";
+  options[OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE] = "1";
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
   OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
   OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");

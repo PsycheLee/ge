@@ -91,6 +91,7 @@ TEST(CodegenKernel, PowWithSecondInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // pow load1 tensor
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
@@ -201,6 +202,7 @@ TEST(CodegenKernel, PowWithFirstInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
 
   // pow load1 tensor // 构造load1是ub scalar的输入
   std::string dtype_name;
@@ -296,6 +298,7 @@ TEST(CodegenKernel, PowWithFirstInputIsScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(pow->outputs[0]);
   tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
@@ -393,6 +396,7 @@ TEST(CodegenKernel, PowWithAllInputIsTensor) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(pow->outputs[0]);
@@ -463,6 +467,7 @@ TEST(CodegenKernel, PowWithAllInputIsScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor("1.0", constant1_node->outputs[0], "const_1");
   tpipe.AddTensor("2.0", constant2_node->outputs[0], "const_2");
   tpipe.AddTensor(pow->outputs[0]);
@@ -558,6 +563,7 @@ TEST(CodegenKernel, PowWitAllInputIsUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
 
   // pow load1 tensor // 构造load1是ub scalar的输入
   std::string dtype_name;
@@ -655,6 +661,7 @@ TEST(CodegenKernel, PowWithInputIsScalarAndUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
 
   tpipe.AddTensor("1.0", constant1_node->outputs[0], "const_1");
   std::string dtype_name;

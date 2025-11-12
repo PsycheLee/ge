@@ -516,8 +516,6 @@ TEST_F(DeployContextTest, TestLoadModel) {
   submodel_desc->set_model_path("model.om");
   submodel_desc->set_is_dynamic(false);
   submodel_desc->set_engine_name("MOCK_ENGINE_NAME");
-  auto event_desc = submodel_desc->add_event_descs();
-  event_desc->set_name("event_info");
   context.flow_model_receiver_.UpdateDeployPlan(req);
 
   deployer::AddFlowRoutePlanRequest req2;
@@ -550,8 +548,6 @@ TEST_F(DeployContextTest, TestLoadModelWithInvoke) {
   submodel_desc->set_model_path("model.om");
   submodel_desc->set_is_dynamic(false);
   submodel_desc->set_engine_name("MOCK_ENGINE_NAME");
-  auto event_desc = submodel_desc->add_event_descs();
-  event_desc->set_name("event_info");
   auto proto_invoked_model_queues = submodel_desc->mutable_invoked_model_queues();
   deployer::ModelQueueIndices proto_model_queue_indices;
   proto_model_queue_indices.add_input_queue_indices(0);

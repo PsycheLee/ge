@@ -48,7 +48,7 @@ class CompiledGraphSummary::SummaryData {
   std::vector<ge::Shape> GetOutputShapes() { return netoutput_shapes_; }
   std::vector<ge::DataType> GetOutputDtypes() { return netoutput_dtypes_;}
   std::vector<std::pair<uint32_t, uint32_t>> GetIOIndexesWithSameAddr() const { return io_indexes_with_same_addr_; }
-  std::vector<ExternalWeightDescPtr> GetExternalWeightPaths() const {return external_weight_paths_; }
+  const std::vector<ExternalWeightDescPtr> &GetExternalWeightPaths() const { return external_weight_paths_; }
 
  private:
   friend class CompiledGraphSummary::Builder;

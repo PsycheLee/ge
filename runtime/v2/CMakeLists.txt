@@ -49,6 +49,7 @@ target_include_directories(gert_static PUBLIC
         ${GERT_INCLUDING_PATH}
         ${CMAKE_BINARY_DIR}/proto/gert_proto
         ${METADEF_DIR}/pkg_inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
         )
 target_compile_definitions(gert_static PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert_static PRIVATE
@@ -74,13 +75,14 @@ add_dependencies(gert_static gert_proto)
 target_compile_options(gert_static PRIVATE  ${AIR_COMMON_COMPILE_OPTION})
 
 add_library(gert SHARED ${RUNTIME2_SRCS})
-target_include_directories(gert PRIVATE ${GERT_INCLUDING_PATH} ${METADEF_DIR}/pkg_inc)
+target_include_directories(gert PRIVATE ${GERT_INCLUDING_PATH} ${METADEF_DIR}/pkg_inc ${AIR_CODE_DIR}/inc/graph_metadef)
 target_compile_definitions(gert PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert PRIVATE
         intf_pub
         cce_headers
         msprof_headers
         mmpa_headers
+        metadef_headers
         adump_headers
         datagw_headers
         ${AIR_COMMON_LINK_OPTION}

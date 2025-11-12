@@ -313,7 +313,7 @@ TEST(CodegenKernel, ClipByValueApiCallV2) {
   auto load2 = graph.FindNode("load2");
   auto load3 = graph.FindNode("load3");
   auto clipbyvalue = graph.FindNode("clipbyvalue");
-
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(load3->outputs[0]);
@@ -411,6 +411,7 @@ TEST(CodegenKernel, ClipByValueV2WithSecondInputAndThirdInputAreScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor("1.0", constant1_node->outputs[0], "const_x2");
   tpipe.AddTensor("2.0", constant2_node->outputs[0], "const_x3");
@@ -500,6 +501,7 @@ TEST(CodegenKernel, ClipByValueV2WithAllInputAreScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor("1.2", constant1_node->outputs[0], "const_x1");
   tpipe.AddTensor("1.0", constant2_node->outputs[0], "const_x2");
   tpipe.AddTensor("2.0", constant3_node->outputs[0], "const_x3");
@@ -637,6 +639,7 @@ TEST(WhereApiCallTest, ClipByValueV2WithAllInputAreUbScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   // begin:构造x1 x2 x3 是ub_scalar的tensor
   std::string dtype_name;
   codegen::Tensor::DtypeName(load1->outputs[0].attr.dtype, dtype_name);

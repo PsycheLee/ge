@@ -106,6 +106,7 @@ TEST(CodegenKernel, StoreApiCall_TwoStoreOneOutput) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(store_1->outputs[0]);
 
@@ -216,6 +217,7 @@ TEST(CodegenKernel, StoreApiCall_NeetMte3SyncMte2) {
   abs_1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   codegen::Kernel kernel("test");
+  kernel.tpipe.CollectQues(graph);
   EXPECT_EQ(kernel.tpipe.AddTensor(load->outputs[0]), 0);
   EXPECT_EQ(kernel.ParseOptimizeInfo(load, load->outputs[0]), 0);
   EXPECT_EQ(kernel.tpipe.AddTensor(abs_1->outputs[0]), 0);

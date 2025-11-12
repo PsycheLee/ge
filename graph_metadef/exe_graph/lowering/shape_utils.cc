@@ -10,7 +10,7 @@
 #include "exe_graph/lowering/shape_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/math_util.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 
 namespace gert {
 const Shape g_vec_1_shape = {1};

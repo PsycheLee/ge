@@ -1467,7 +1467,7 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
       const int64_t orig_output_offset = v_output_offset[0];
       runtime_param_.fileconstant_addr_mapping[orig_output_offset] = reinterpret_cast<uintptr_t>(user_device_mem);
       VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
-      GELOGI("FileConstant node %s found user device memory (addr: %p, offset: %" PRId64 "), no need to copy weight,"
+      GELOGI("FileConstant node %s found user device memory (addr:%p, logic addr:%" PRId64 "), no need to copy weight,"
              " set var ready", op_desc->GetNamePtr(), user_device_mem, orig_output_offset);
       continue;
     }

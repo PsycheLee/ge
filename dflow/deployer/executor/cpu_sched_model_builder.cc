@@ -18,7 +18,6 @@
 #include "common/checker.h"
 #include "executor/cpu_sched_model.h"
 #include "executor/cpu_id_resource_manager.h"
-#include "model_events_builder.h"
 #include "executor/dynamic_model_executor.h"
 #include "executor/sched_task_info.h"
 
@@ -33,8 +32,6 @@ constexpr const char_t *kCpuSdTaskModelBatchDequeueBuff = "modelBatchDequeueBuff
 constexpr const char_t *kCpuSdTaskMarkStep = "markStep";
 constexpr const char_t *kCpuSdTaskModelRepeat = "modelRepeat";
 constexpr const char_t *kCpuSdTaskActivateModel = "activeModel";
-constexpr const char_t *kCpuSdBatchRecv = "batchRecv";
-constexpr const char_t *kCpuSdBatchSend = "batchSend";
 constexpr const char_t *kGatherDequeue = "gatherDequeue";
 
 constexpr uint32_t kQueueFlagInput = 0U;
@@ -42,16 +39,7 @@ constexpr uint32_t kQueueFlagOutput = 1U;
 constexpr uint32_t kClientQueueFlagInput = 2U;
 constexpr uint32_t kClientQueueFlagOutput = 3U;
 constexpr uint32_t kMaxDumpStepStrLen = 1024U;
-constexpr uint32_t kMaxNotifyOrStreamId = 1024U;
 constexpr uint32_t kReservedParamsNum = 30U;
-
-struct BatchSendRecvTaskParam {
-  uint32_t model_id{};
-  uint32_t op_num{};
-  int32_t flag{};
-  uint64_t hcom_p2p_op_list{};
-  uint8_t reserved[16]{};
-};
 
 struct QueueOpTaskParam {
   uint32_t queue_id;
@@ -348,23 +336,14 @@ void CpuSchedModelBuilder::AddDequeueTasksByAttrs(uint32_t stream_id) {
 }
 
 Status CpuSchedModelBuilder::Build() {
-  GE_ASSERT_SUCCESS(InitCommOpDescs(), "Failed to init comm op descs");
-  GE_ASSERT_SUCCESS(GenModelCfg(), "Failed to generate model config info.");
-  GE_ASSERT_TRUE((model_queue_param_.input_events.size() + model_queue_param_.output_events.size() +
-                  model_queue_param_.input_queues.size() + model_queue_param_.output_queues.size()) > 0);
+  GE_ASSERT_TRUE((model_queue_param_.input_queues.size() + model_queue_param_.output_queues.size()) > 0);
   uint32_t stream_id = is_host_ ? GenerateStreamId() : static_cast<uint32_t>(aicpu_stream_id_);
-  if (!model_queue_param_.input_events.empty()) {
-    AddBatchRecv(stream_id);
-  }
   if (!model_queue_param_.input_queues.empty()) {
     AddDequeueTasksByAttrs(stream_id);
   }
   GE_CHK_STATUS_RET(AddMarkStepTask(stream_id, model_queue_param_.is_head), "Add mark step task failed.");
   AddActivateTask(stream_id);
   AddWaitEndGraph(stream_id);
-  if (!model_queue_param_.output_events.empty()) {
-    AddBatchSend(stream_id);
-  }
   if (!model_queue_param_.output_queues.empty()) {
     AddEnqueueTasks(stream_id);
   }
@@ -428,134 +407,5 @@ void CpuSchedModelBuilder::SetOutputTensor(const std::vector<GeTensorDesc> &outp
 uint32_t CpuSchedModelBuilder::GenerateStreamId() const {
   static std::atomic<uint32_t> stream_id_gen{1};
   return stream_id_gen++;
-}
-
-void CpuSchedModelBuilder::AddBatchRecv(uint32_t stream_id) {
-  auto task_param = PtrToPtr<uint8_t, BatchSendRecvTaskParam>(
-      NewTask(kCpuSdBatchRecv, sizeof(BatchSendRecvTaskParam), stream_id));
-  task_param->model_id = model_.model_info_.modelId;
-  task_param->flag = 0UL;
-  task_param->op_num = model_.inputs_events_.size();
-  task_param->hcom_p2p_op_list = PtrToValue(static_cast<void *>(model_.inputs_events_.data()));
-}
-
-void CpuSchedModelBuilder::AddBatchSend(uint32_t stream_id) {
-  auto task_param = PtrToPtr<uint8_t, BatchSendRecvTaskParam>(
-      NewTask(kCpuSdBatchSend, sizeof(BatchSendRecvTaskParam), stream_id));
-  task_param->model_id = model_.model_info_.modelId;
-  task_param->flag = 0UL;
-  task_param->op_num = model_.outputs_events_.size();
-  task_param->hcom_p2p_op_list = PtrToValue(static_cast<void *>(model_.outputs_events_.data()));
-}
-
-Status CpuSchedModelBuilder::InitCommOpDesc(const GeTensorDesc &tensor_desc,
-                                            const size_t event_index,
-                                            const EventNode *event_node,
-                                            HcomP2pOpInfo &op_info,
-                                            HcomOpDesc &comm_op) const {
-  comm_op.flag = 0UL;
-  comm_op.schedType = HcomSchedType::HCOM_SCHED_TYPE_OS;
-  HcclDataType hccl_data_type;
-  GE_CHK_STATUS_RET(HcomOmeUtil::GetHcclDataType(tensor_desc.GetDataType(), hccl_data_type),
-                    "[Get][HcclDataType] failed.");
-  comm_op.info.p2p.dataType = hccl_data_type;
-  int64_t count = 0;
-  GE_ASSERT_SUCCESS(HcomOmeUtil::GetHcomP2pCount(tensor_desc, hccl_data_type, comm_op.opType, count),
-                    "[Get][HcomP2pCount] failed, hccl_data_type = %d, event_name = %s, op type = %d", hccl_data_type,
-                    event_node->event_name.c_str(), comm_op.opType);
-  comm_op.info.p2p.count = count;
-  comm_op.info.p2p.peerRank = event_node->logic_peer_rank;
-  comm_op.info.p2p.tag = event_node->group_tag;
-  GE_CHK_BOOL_RET_STATUS(strncpy_s(comm_op.info.p2p.group, HCOM_GROUP_NAME_MAX_LEN, event_node->group_name.c_str(),
-                                   event_node->group_name.length()) == EOK,
-                         FAILED, "Copy group name failed, src group name = %s.", event_node->group_name.c_str());
-  // init p2p op of model info
-  GE_CHK_BOOL_RET_STATUS(memcpy_s(static_cast<void *>(&op_info), sizeof(HcomP2pOpInfo),
-                                  static_cast<void *>(&comm_op.info.p2p), sizeof(HcomP2pOpInfo)) == EOK,
-                         FAILED, "[Copy][GroupName] failed, src group name = %s.", event_node->group_name.c_str());
-  GELOGI(
-      "Add event op, opType = %d, schedType = %d, addr = %p, hcclDataType = %d, count = %lu, peerRank = %u,"
-      "tag = %u, index = %u.",
-      comm_op.opType, comm_op.schedType, comm_op.info.p2p.addr, comm_op.info.p2p.dataType, comm_op.info.p2p.count,
-      comm_op.info.p2p.peerRank, comm_op.info.p2p.tag, event_index);
-  return SUCCESS;
-}
-
-Status CpuSchedModelBuilder::InitCommOpDescs() {
-  const size_t event_num = model_queue_param_.input_events.size() + model_queue_param_.output_events.size();
-  if (event_num == 0UL) {
-    GELOGI("Event num is 0, do not need to init comm op descs.");
-    return SUCCESS;
-  }
-  // init comm op param
-  const auto input_events_num = model_queue_param_.input_events.size();
-  const auto output_events_num = model_queue_param_.output_events.size();
-  comm_op_desc_list_.resize(event_num);
-  model_comm_op_list_.commOpDescsListAddr = PtrToValue(static_cast<void *>(comm_op_desc_list_.data()));
-  model_comm_op_list_.opNum = event_num;
-  model_.inputs_events_.resize(input_events_num);
-  model_.outputs_events_.resize(output_events_num);
-  size_t total_index = 0UL;
-  const auto input_num = model_queue_param_.input_queues.size() + input_events_num;
-  const size_t input_queue_num = model_queue_param_.input_queues.size();
-  for (size_t i = input_queue_num; i < input_num; i++) {
-    auto &comm_op = comm_op_desc_list_[total_index];
-    comm_op.opType = HcomOperationType::HCOM_OP_TYPE_RECV;
-    const auto &input_tensor_desc = input_tensor_descs_[i - input_queue_num];
-    comm_op.info.p2p.addr = input_buf_addresses_[i - input_queue_num];
-    const auto event_node = static_cast<const EventNode *>(ValueToPtr(model_queue_param_.input_events[total_index]));
-    GE_CHECK_NOTNULL(event_node, "[Check][Param] failed");
-    GE_ASSERT_SUCCESS(
-        InitCommOpDesc(input_tensor_desc, total_index, event_node, model_.inputs_events_[total_index], comm_op),
-        "[Init][CommOpDesc] failed, event_index = %d", total_index);
-    total_index++;
-  }
-  size_t output_num = model_queue_param_.output_queues.size() + output_events_num;
-  const size_t output_queue_num = model_queue_param_.output_queues.size();
-  for (size_t i = output_queue_num; i < output_num; i++) {
-    auto &comm_op = comm_op_desc_list_[total_index];
-    comm_op.opType = HcomOperationType::HCOM_OP_TYPE_SEND;
-    const auto &output_tensor_desc = output_tensor_descs_[i - output_queue_num];
-    comm_op.info.p2p.addr = output_buf_addresses_[i - output_queue_num];
-    GE_ASSERT_TRUE(total_index >= input_events_num, "total index = %zu can not be less than input_events_num = %zu",
-                   total_index, input_events_num);
-    const auto event_index = total_index - input_events_num;
-    const auto event_node = static_cast<const EventNode *>(ValueToPtr(model_queue_param_.output_events[event_index]));
-    GE_CHECK_NOTNULL(event_node, "[Check][Param] failed");
-    GE_ASSERT_SUCCESS(
-        InitCommOpDesc(output_tensor_desc, event_index, event_node, model_.outputs_events_[event_index], comm_op),
-        "[Init][CommOpDesc] failed, event_index = %d", event_index);
-    total_index++;
-  }
-  return SUCCESS;
-}
-
-Status CpuSchedModelBuilder::GenModelCfg() {
-  if (model_queue_param_.input_events.empty() && model_queue_param_.output_events.empty()) {
-    return SUCCESS;
-  }
-  GELOGD("Begin to generate model config, comm_op_desc_list input_size[%zu], output size[%zu]",
-         model_queue_param_.input_events.size(), model_queue_param_.output_events.size());
-  model_.model_info_.cfgInfoPtr = reinterpret_cast<uint64_t>(&model_.model_cfg_);
-  auto &model_cfg = model_.model_cfg_;
-  model_cfg.modelType = static_cast<uint32_t>(ModelType::kModelWithSyncEvent);
-  // init rank id
-  int32_t rank_id = -1;
-  GE_ASSERT_SUCCESS(GetValueFromOption(OPTION_EXEC_RANK_ID, rank_id), "[Get][Val] attr[%s] failed",
-                    OPTION_EXEC_RANK_ID);
-  model_cfg.rankId = rank_id;
-  // init hcom op list
-  model_cfg.modelCommOpListAddr = PtrToValue(static_cast<const void *>(&model_comm_op_list_));
-  // rank table
-  uint64_t rank_table_len = 0UL;
-  uint64_t rank_table_addr = 0UL;
-  GE_CHK_STATUS_RET(GetValueFromOption(OPTION_EXEC_RANK_TABLE_LEN, rank_table_len));
-  GE_CHK_STATUS_RET(GetValueFromOption(OPTION_EXEC_RANK_TABLE_ADDR, rank_table_addr));
-  model_cfg.rankTableLen = rank_table_len;
-  model_cfg.rankTableAddr = rank_table_addr;
-  model_cfg.commGroupsAddr = 0UL;
-  GELOGD("Success to generate model config, comm_op_desc_list input_size[%zu], output size[%zu]",
-         model_queue_param_.input_events.size(), model_queue_param_.output_events.size());
-  return SUCCESS;
 }
 } // namespace ge

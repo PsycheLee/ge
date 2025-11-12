@@ -96,6 +96,7 @@ TEST(CubeApiCallTest, CubeApiCall) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 
   std::string dtype_name;

@@ -14,6 +14,7 @@
 #include "detail/attributes_holder.h"
 #include "graph/range_vistor.h"
 #include "graph/ge_tensor.h"
+#include "graph/opp_impl_version.h"
 namespace ge {
 using std::map;
 using std::pair;
@@ -43,13 +44,6 @@ enum IrOutputType {
   kIrOutputRequired,
   kIrOutputDynamic,
   kIrOutputTypeEnd
-};
-
-enum class OppImplVersion {
-  kOpp,
-  kOppKernel,
-  // add new version definitions here
-  kVersionEnd = 4
 };
 
 class OpDesc : public std::enable_shared_from_this<OpDesc>, public AttrHolder {

@@ -54,5 +54,12 @@ constexpr static AscendC::MicroAPI::CastTrait cast_trait_int32_2_int16 = {
   AscendC::RoundMode::CAST_NONE,
 };
 
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_int64_2_float = {
+  AscendC::MicroAPI::RegLayout::ZERO,
+  AscendC::MicroAPI::SatMode::UNKNOWN,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::CAST_RINT,
+};
+
 }
 #endif  // __ASCENDC_REGBASE_API_UTILS_H__

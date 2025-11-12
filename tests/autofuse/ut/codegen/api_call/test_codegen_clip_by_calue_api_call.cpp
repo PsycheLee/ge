@@ -313,7 +313,7 @@ TEST(CodegenKernel, ClipByValueApiCall) {
   auto load2 = graph.FindNode("load2");
   auto load3 = graph.FindNode("load3");
   auto clipbyvalue = graph.FindNode("clipbyvalue");
-
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
   tpipe.AddTensor(load3->outputs[0]);
@@ -411,6 +411,7 @@ TEST(CodegenKernel, ClipByValueWithSecondInputAndThirdInputAreScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor("1.0", constant1_node->outputs[0], "const_x2");
   tpipe.AddTensor("2.0", constant2_node->outputs[0], "const_x3");
@@ -500,6 +501,7 @@ TEST(CodegenKernel, ClipByValueWithAllInputAreScalar) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
   tpipe.AddTensor("1.2", constant1_node->outputs[0], "const_x1");
   tpipe.AddTensor("1.0", constant2_node->outputs[0], "const_x2");
   tpipe.AddTensor("2.0", constant3_node->outputs[0], "const_x3");
@@ -644,6 +646,7 @@ TEST(WhereApiCallTest, ClipByValueWithAllInputAreUbScalar) {
   EXPECT_EQ(t_x1.Init(), 0);
   t_x1.need_gen_get_value_of_ub_scalar = true;
   t_x1.is_ub_scalar = true;
+  tpipe.CollectQues(graph);
   EXPECT_EQ(tpipe.AddTensor(t_x1), 0);
 
   codegen::Tensor t_x2(load2->outputs[0], dtype_name, "t_x2");

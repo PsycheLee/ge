@@ -114,7 +114,7 @@ class SplitRegApiCallUTest : public ::testing::Test {
     tiler.AddSizeVar(ge::SizeVar(s2_1));
     tiler.AddSizeVar(ge::SizeVar(s2_2));
     tiler.AddSizeVar(ge::SizeVar(s3));
-
+    tpipe.CollectQues(graph);
     // add load1 tensor
     EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
 

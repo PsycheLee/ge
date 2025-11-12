@@ -125,6 +125,7 @@ target_include_directories(graph_engine_test PRIVATE
     ${ASCGEN_DIR}/inc
     ${AIR_CODE_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_link_libraries(graph_engine_test

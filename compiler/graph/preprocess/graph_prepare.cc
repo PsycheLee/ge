@@ -2396,6 +2396,11 @@ Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, Gra
     names_to_passes.emplace_back("AssertPass", &assert_pass);
   }
 
+  // 优化死边消除场景：const->greater->if...,该场景在后续因子图切分而不再消除死边
+  SwitchDeadBranchElimination switch_dead_branch_elimination;
+  names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
+  CondRemovePass condition_remove_pass;
+  names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
   MergePass merge_pass;
   names_to_passes.emplace_back("MergePass", &merge_pass);
   InferShapePass infer_shape_pass(rebuild_ctrl, resource_mgr);
@@ -2411,10 +2416,6 @@ Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, Gra
   names_to_passes.emplace_back("ConstantClipPass", &constant_clip_pass);
   ConstantFoldingPass constant_folding_pass;
   names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
-  CondRemovePass condition_remove_pass;
-  names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
-  SwitchDeadBranchElimination switch_dead_branch_elimination;
-  names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
   InferValueRangePass infer_value_pass;
   names_to_passes.emplace_back("InferValueRangePass", &infer_value_pass);
 

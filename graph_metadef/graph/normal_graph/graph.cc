@@ -7,9 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "common/util/error_manager/error_manager.h"
 #include "external/graph/graph.h"
 #include "external/graph/graph_buffer.h"
-#include "common/util/error_manager/error_manager.h"
 #include <cstring>
 #include "debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"

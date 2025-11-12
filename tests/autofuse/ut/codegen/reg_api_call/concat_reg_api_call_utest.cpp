@@ -123,7 +123,7 @@ class ConcatRegApiCallUTest : public ::testing::Test {
     tiler.AddSizeVar(ge::SizeVar(s2_1));
     tiler.AddSizeVar(ge::SizeVar(s2_2));
     tiler.AddSizeVar(ge::SizeVar(s3));
-
+    tpipe.CollectQues(graph);
     // add load1 tensor
     EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
     EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -220,7 +220,7 @@ class ConcatRegApiCallUTest : public ::testing::Test {
     tiler.AddSizeVar(ge::SizeVar(s0));
     tiler.AddSizeVar(ge::SizeVar(s1_1));
     tiler.AddSizeVar(ge::SizeVar(s1_2));
-
+    tpipe.CollectQues(graph);
     // add load1 tensor
     EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
     EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
@@ -325,7 +325,7 @@ class ConcatRegApiCallUTest : public ::testing::Test {
     tiler.AddSizeVar(ge::SizeVar(s1));
     tiler.AddSizeVar(ge::SizeVar(s2_1));
     tiler.AddSizeVar(ge::SizeVar(s2_2));
-
+    tpipe.CollectQues(graph);
     // add load1 tensor
     EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
     EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);

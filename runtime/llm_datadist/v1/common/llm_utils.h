@@ -20,7 +20,7 @@
 #include "common/flow_graph_manager.h"
 #include "common/llm_inner_types.h"
 #include "mem_utils.h"
-#include "def_types.h"
+#include "common/def_types.h"
 
 namespace llm {
 constexpr const char OPTION_DATA_FLOW_DEPLOY_INFO_PATH[] = "ge.experiment.data_flow_deploy_info_path";

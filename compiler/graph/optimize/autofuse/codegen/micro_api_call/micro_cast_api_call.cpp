@@ -23,6 +23,7 @@ namespace {
     {{ge::DT_INT32, ge::DT_FLOAT}, "cast_trait_int32_2_float"},
     {{ge::DT_INT32, ge::DT_INT16}, "cast_trait_int32_2_int16"},
     {{ge::DT_INT64, ge::DT_INT32}, "cast_trait_int32_2_int16"},
+    {{ge::DT_INT64, ge::DT_FLOAT}, "cast_trait_int64_2_float"},
   };
 }
 

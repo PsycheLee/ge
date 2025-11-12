@@ -20,7 +20,7 @@
 #include "graph/op_desc.h"
 #include "hccl/hcom.h"
 #ifndef ONLY_COMPILE_OPEN_SRC
-#include "hccl/hcom_executor.h"
+#include "engines/hccl_engine/inc/hcom_executor.h"
 #endif
 #include "proto/task.pb.h"
 

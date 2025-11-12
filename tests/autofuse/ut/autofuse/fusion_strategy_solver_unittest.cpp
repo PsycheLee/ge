@@ -1810,6 +1810,56 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat) {
 }
 
 /*
+ *  data data
+ *    |   /
+ *  gather
+ *     |
+ *  reduce
+ *     |
+ *  netoutput
+ */
+TEST_F(UtestFusionStrategySolver, Fuse_gather_reduce) {
+  PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Gather");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+    CHAIN(NODE(gather)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_INFO, 0);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+
+  PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+/*
  *     data
  *     / | \
  *    A  B  C
@@ -3977,6 +4027,62 @@ TEST_F(UtestFusionStrategySolver, FuseMatmulBaisRelu) {
   auto relu = es::Relu(mm);
   relu.SetSymbolShape({"s1", "s2"});
   es_graph->SetOutput(relu, 0);
+
+  auto graph = es_graph->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto matmul = cg->FindNode("MatMulV2_1");
+  ASSERT_NE(matmul, nullptr);
+  auto tmp_desc = matmul->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+  auto data0_node = cg->FindNode("data0");
+  auto tmp_desc0 = data0_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1_node = cg->FindNode("data1");
+  auto tmp_desc1 = data1_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  auto data3_node = cg->FindNode("bais");
+  auto tmp_desc3 = data3_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(DT_FLOAT);
+  tmp_desc3->SetOriginDataType(DT_FLOAT);
+  auto abs_node = cg->FindNode("Abs_0");
+  auto tmp_desc5 = abs_node->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc5->SetDataType(DT_FLOAT16);
+  tmp_desc5->SetOriginDataType(DT_FLOAT16);
+
+  auto pre_nodes_size = cg->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kGe);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kGe;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(cg);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestFusionStrategySolver, FuseMatmulMulReferenceWithBaisRelu) {
+  std::unique_ptr<es::Graph> es_graph = std::unique_ptr<es::Graph>(new es::Graph("graph"));;
+  auto data0 = es_graph->CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph->CreateInput(1, "data1", nullptr);
+  auto bais = es_graph->CreateInput(2, "bais", nullptr);
+  data0.SetSymbolShape({"s1", "s1"});
+  data1.SetSymbolShape({"s1", "s1"});
+  bais.SetSymbolShape({"s1", "s1"});
+  auto abs = es::Abs(data0);
+  abs.SetSymbolShape({"s1", "s1"});
+  auto mm = es::MatMulV2(abs, data1, bais, nullptr);
+  mm.SetSymbolShape({"s1", "s1"});
+  auto relu = es::Relu(mm);
+  relu.SetSymbolShape({"s1", "s1"});
+  auto mm2 = es::MatMulV2(relu, data1, bais, nullptr);
+  mm2.SetSymbolShape({"s1", "s1"});
+  es_graph->SetOutput(mm2, 0);
 
   auto graph = es_graph->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);

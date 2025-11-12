@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<block name="GeExecutorSo" copy_type="delivery" src_path="lib/host" dst_path="" install_path="" install_own="$username:$usergroup" install_mod="750" install_type="all">
+    <dir_info value="GeExecutorSo">
+        <path value="$(TARGET_ENV)/lib64"/>
+        <path value="$(TARGET_ENV)/devlib/linux/aarch64"/>
+        <path value="$(TARGET_ENV)/devlib/linux/x86_64"/>
+        <path value="$(TARGET_ENV)/devlib/minios" install_type="devel"/>
+        <path value="$(TARGET_ENV)/devlib/minios/aarch64" install_type="devel"/>
+        <path value="$(TARGET_ENV)/devlib/aoskernel" install_type="devel"/>
+        <path value="$(TARGET_ENV)/devlib/aoskernel/aarch64" install_type="devel"/>
+    </dir_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
+        <file value="libdata_flow_base.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libdata_flow_base.so"/>
+        <file value="libge_common.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libge_common.so"/>
+        <file value="libmodel_deployer.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libmodel_deployer.so"/>
+        <file value="libgraph_base.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libgraph_base.so"/>
+        <file value="liblowering.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/liblowering.so"/>
+        <file value="libge_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libge_executor.so"/>
+        <file value="libge_common_base.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libge_common_base.so"/>
+        <file value="libdavinci_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libdavinci_executor.so"/>
+        <file value="libhybrid_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libhybrid_executor.so"/>
+        <file value="libnpu_sched_model_loader.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libnpu_sched_model_loader.so"/>
+        <file value="libgert.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libgert.so"/>
+        <file value="libgraph.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libgraph.so"/>
+        <file value="libregister.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libregister.so"/>
+        <file value="libregister.a" file_type="static" pkg_inner_softlink="ge-executor:/lib64/libregister.a"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/${ARM}/stub" dst_path="lib64/stub/linux/aarch64" install_path="$(TARGET_ENV)/devlib/linux/aarch64" install_type="devel" install_mod="440">
+        <file value="libge_common.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/libge_common.so"/>
+        <file value="libhybrid_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/libhybrid_executor.so"/>
+        <file value="libgert.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/libgert.so"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/${ARM}/stub" dst_path="lib64/stub/linux/aarch64" install_path="$(TARGET_ENV)/devlib/linux/aarch64" pkg_feature="tiny" install_type="devel" install_mod="440">
+        <file value="libregister.a" file_type="static" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/libregister.a"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/aarch64/stub" dst_path="lib64/stub/linux/aarch64" install_path="$(TARGET_ENV)/devlib/linux/aarch64" pkg_feature="filter_florence" install_type="devel" install_mod="440">
+        <file value="libregister.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/libregister.so"/>
+        <file value="liblowering.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/liblowering.so" pkg_feature="filter_florence;tiny"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/x86_64/stub" dst_path="lib64/stub/linux/x86_64" install_path="$(TARGET_ENV)/devlib/linux/x86_64" install_type="devel" install_mod="440">
+        <file value="libge_common.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/x86_64/libge_common.so"/>
+        <file value="liblowering.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/x86_64/liblowering.so"/>
+        <file value="libhybrid_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/x86_64/libhybrid_executor.so"/>
+        <file value="libregister.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/x86_64/libregister.so"/>
+        <file value="libgert.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/x86_64/libgert.so"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/x86_64/stub" dst_path="lib64/stub/linux/x86_64" install_path="$(TARGET_ENV)/devlib/linux/x86_64" pkg_feature="filter_device;stub" install_type="devel" install_mod="440" feature="comm">
+        <file value="libgraph.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/x86_64/libgraph.so"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/host/${ARM}/stub" dst_path="lib64/stub/linux/aarch64" install_path="$(TARGET_ENV)/devlib/linux/aarch64" pkg_feature="filter_device;stub" install_type="devel" install_mod="440" feature="comm">
+        <file value="libgraph.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/linux/aarch64/libgraph.so"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/device/aarch64/stub" dst_path="lib64/stub/minios/aarch64" install_path="$(TARGET_ENV)/devlib/minios/aarch64" pkg_feature="filter_florence" install_type="devel" install_mod="440">
+        <file value="libgraph.so" file_type="shared" pkg_inner_softlink="ge-executor:lib64/stub/minios/aarch64/libgraph.so"/>
+        <file value="libregister.so" file_type="shared" pkg_inner_softlink="ge-executor:lib64/stub/minios/aarch64/libregister.so"/>
+        <file value="liblowering.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/minios/aarch64/liblowering.so"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/device/aarch64/stub" dst_path="lib64/stub/aoskernel/aarch64" install_path="$(TARGET_ENV)/devlib/aoskernel/aarch64" pkg_feature="lite_aos" install_type="devel" install_mod="440">
+        <file value="libgraph.so" file_type="shared" pkg_inner_softlink="ge-executor:lib64/stub/aoskernel/aarch64/libgraph.so"/>
+        <file value="libregister.so" file_type="shared" pkg_inner_softlink="ge-executor:lib64/stub/aoskernel/aarch64/libregister.so"/>
+        <file value="liblowering.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/stub/aoskernel/aarch64/liblowering.so"/>
+    </file_info>
+    <pkg_softlink>
+        <path value="lib64/stub/libge_common.so" src_path="lib64/stub/linux/${ARCH}/libge_common.so"/>
+        <path value="lib64/stub/libhybrid_executor.so" src_path="lib64/stub/linux/${ARCH}/libhybrid_executor.so"/>
+        <path value="lib64/stub/libgert.so" src_path="lib64/stub/linux/${ARCH}/libgert.so"/>
+        <path value="lib64/stub/libgraph.so" src_path="lib64/stub/linux/${ARCH}/libgraph.so" pkg_feature="stub"/>
+    </pkg_softlink>
+</block>

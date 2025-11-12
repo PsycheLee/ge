@@ -922,6 +922,12 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   if (enable_high_perf_) {
     high_perf_val = "true";
   }
+
+  if (tiling_schedule_config_table_ != nullptr && !tiling_schedule_config_table_->IsEnableBlockLoopAutoTune()) {
+    GELOGD("EnableBlockLoopAutoTune is false");
+    enable_block_loop_trade_off_by_perf = "false";
+  }
+
   if (enable_autofuse_pgo_) {
     codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
     codes += "      input.ub_threshold = 0;\n";

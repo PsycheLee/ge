@@ -12,7 +12,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/node_utils.h"
-#include "inc/common/checker.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {

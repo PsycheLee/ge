@@ -606,20 +606,6 @@ Status FlowModelSender::TransferFlowRoutePlan(const DeployState &deploy_state) {
   return SUCCESS;
 }
 
-Status FlowModelSender::AddModelEventDescs(const std::vector<std::shared_ptr<DeployPlan::EventInfo>> &event_infos,
-                                           deployer::SubmodelDesc &submodel_desc) {
-  for (const auto &event_info : event_infos) {
-    auto event_desc = submodel_desc.add_event_descs();
-    event_desc->set_name(event_info->name);
-    event_desc->set_event_type(event_info->event_type);
-    event_desc->set_group_name(event_info->group_name);
-    event_desc->set_tag(event_info->tag);
-    event_desc->set_model_peer_rank(event_info->peer_rank);
-    event_desc->set_logic_peer_rank(event_info->logic_peer_rank);
-  }
-  return SUCCESS;
-}
-
 void FlowModelSender::AddDynamicSchedInfo(const DeployState &deploy_state, const std::string &model_instance_name,
                                           deployer::SubmodelDesc &submodel_desc) {
   uint32_t instance_num = 0U;
@@ -775,7 +761,6 @@ Status FlowModelSender::BuildSubmodelDescs(
             (*proto_invoked_model_queues)[invoked_model_queue_info.first] = std::move(proto_model_queue_indices);
           }
         }
-        AddModelEventDescs(submodel_info.event_infos, submodel_desc);
         submodel_descs[model_instance.first].emplace_back(std::move(submodel_desc));
         ++replica_idx;
       }

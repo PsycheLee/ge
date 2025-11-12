@@ -225,8 +225,6 @@ private:
   PgoConfig &operator=(const PgoConfig &) = delete;
 };
 
-#include <cfloat>
-
 #include <iostream>
 #include <fstream>
 #include <cinttypes>
@@ -586,7 +584,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_PGO_Code)
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
   codegen::Codegen codegen(codegen::CodegenOptions{.tiling_lib_path="asdf",.tiling_lib_codegen_symbol="as"});
-  std::string pgo_codes = codegen.GeneratorPgo(fused_schedule_result, "", "48", "196608");
+  std::string pgo_codes = codegen.GeneratorPgo(fused_schedule_result, "", "48", "196608", "0");
   unsetenv("AUTOFUSE_FLAGS");
   std::string expect_code = R"rawliteral(#include <algorithm>
 #include <cstdint>
@@ -642,7 +640,7 @@ public:
       std::exit(1);
     }
     if (flock(fd_, LOCK_EX) == -1) {
-      std::cerr << "flock LOCK_EX: " << std::strerror(errno) << std::endl;
+      DLOG() << "flock LOCK_EX: " << std::strerror(errno) << std::endl;
       std::exit(1);
     }
   }
@@ -650,9 +648,9 @@ public:
   ~CardLock() {
     if (fd_ != -1) {
       if (flock(fd_, LOCK_UN) == -1) {
-        std::cerr << "flock LOCK_UN: " << std::strerror(errno) << std::endl;
+        DLOG() << "flock LOCK_UN: " << std::strerror(errno) << std::endl;
       }
-    close(fd_);
+      close(fd_);
     }
   }
 
@@ -710,7 +708,7 @@ __attribute__((constructor)) void Init() {
   if (initialized) return;
   handle = dlopen(kernel_file, RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
-    std::cerr << "Failed to load " << kernel_file << ": " << dlerror() << std::endl;
+    DLOG() << "Failed to load " << kernel_file << ": " << dlerror() << std::endl;
     return;
   }
   DLOG() << "Kernel api lib " << kernel_file << " load succeed" << std::endl;
@@ -738,12 +736,13 @@ inline void *GetFunc(const char *func_name) {
 aclrtStream g_stream;
 uint64_t ffts;
 
+void* g_tiling_device_addr = nullptr;
 struct ResLimit {
-    uint32_t valid_num = 0;
-    uint32_t aiv_num = 0;
-    uint32_t aic_num = 0;
-    uint32_t ub_size = 0;
-    uint32_t resv[10];
+  uint32_t valid_num = 0;
+  uint32_t aiv_num = 0;
+  uint32_t aic_num = 0;
+  uint32_t ub_size = 0;
+  uint32_t resv[10];
 };
 ResLimit g_res_limit = {1, {}};
 inline bool IsEqual(double a, double b) {
@@ -767,7 +766,7 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
   static rtArgsEx_t aiv_args = {}, mix_args = {};
   if (!inited) {
     if (get_kernel_bin_fn == nullptr) {
-      std::cerr << "GetKernelBin func not found" << std::endl;
+      DLOG() << "GetKernelBin func not found" << std::endl;
       return -1;
     }
     get_kernel_bin_fn(kernelBin);
@@ -789,27 +788,21 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
     uint32_t len = 0;
     ret = rtGetC2cCtrlAddr(&ffts, &len);
     kMixArgs.ffts = ffts;
-    void *tiling_device_addr = nullptr;
-    ret = aclrtMalloc(&tiling_device_addr, sizeof(AutofuseTilingData), ACL_MEM_MALLOC_HUGE_FIRST);
-    if (ret != ACL_SUCCESS) {
-      DLOG() << "acl malloc tiling data failed, ERROR: " << ret << std::endl;
-      return FAILED;
-    }
-    kAivArgs.tiling_addr = kMixArgs.tiling_addr = reinterpret_cast<uint64_t>(tiling_device_addr);
+    kAivArgs.tiling_addr = kMixArgs.tiling_addr = reinterpret_cast<uint64_t>(g_tiling_device_addr);
     aiv_args.args = reinterpret_cast<void*>(&kAivArgs);
     mix_args.args = reinterpret_cast<void*>(&kMixArgs);
     aiv_args.argsSize = sizeof(AivKernelLaunchOpArgs);
     mix_args.argsSize = sizeof(MixKernelLaunchOpArgs);
-    aiv_args.tilingAddrOffset = (0 + 1) * sizeof(uint64_t);
-    aiv_args.tilingDataOffset = (0 + 2) * sizeof(uint64_t);
-    mix_args.tilingAddrOffset = (0 + 2) * sizeof(uint64_t);
-    mix_args.tilingDataOffset = (0 + 3) * sizeof(uint64_t);
+    aiv_args.tilingAddrOffset = 1 * sizeof(uint64_t);
+    aiv_args.tilingDataOffset = 2 * sizeof(uint64_t);
+    mix_args.tilingAddrOffset = 2 * sizeof(uint64_t);
+    mix_args.tilingDataOffset = 3 * sizeof(uint64_t);
     aiv_args.hasTiling = mix_args.hasTiling = 1;
     aiv_args.isNoNeedH2DCopy = mix_args.isNoNeedH2DCopy = false;
     inited = true;
   }
   if (tiling_data == nullptr) {
-    std::cerr << "test_graph tiling_data is null" << std::endl;
+    DLOG() << "test_graph tiling_data is null" << std::endl;
     return -1;
   }
   uint32_t block_dim = tiling_data->block_dim;
@@ -825,10 +818,10 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
   void *workspace = nullptr;
   if (workspace_size > 0) {
     auto ret = aclrtMalloc(&workspace, workspace_size, ACL_MEM_MALLOC_HUGE_FIRST);
-      if (ret != ACL_SUCCESS) {
-        DLOG() << "test_graph malloc workspace failed, size: " << workspace_size << ", ERROR: " << ret << std::endl;
-        return FAILED;
-      }
+    if (ret != ACL_SUCCESS) {
+      DLOG() << "test_graph malloc workspace failed, size: " << workspace_size << ", ERROR: " << ret << std::endl;
+      return FAILED;
+    }
   }
   kAivArgs.workspace_addr = kMixArgs.workspace_addr = reinterpret_cast<uint64_t>(workspace);
   aiv_args.args = reinterpret_cast<void*>(&kAivArgs);
@@ -874,10 +867,10 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
 #define ALIGN_SIZE (8)
 #define ALIGN_BUFFER(buffer, align) \
     (((uintptr_t) (buffer) & ((align)-1)) ? ((buffer) + (align) - ((uintptr_t) (buffer) & ((align)-1))) : (buffer))
-static size_t group_size = 1000;
+constexpr size_t group_size = 1000;
 static std::map<uint64_t, msptiActivity*> g_profiling_map;
-static uint64_t loop = 20;
-static int max_flush_times = 5;
+constexpr uint64_t loop = 20;
+constexpr int max_flush_times = 5;
 static double best_perf = DBL_MAX;
 
 static const char* GetActivityKindString(msptiActivityKind kind) {
@@ -976,7 +969,7 @@ int ProfilingBatchProcess(uint32_t workspace_size, std::vector<AutofuseTilingDat
     for (uint64_t i = 0; i < loop; ++i) {
       result = WrapperOnlyLaunch(workspace_size, &tiling_data);
       if (result != 0) {
-        std::cerr << "[PGO] test_graph ProfilingBatchProcess launch failed loop:" << i << std::endl;
+        DLOG() << "test_graph ProfilingBatchProcess launch failed loop:" << i << std::endl;
         TearDownMspti(&subscriber);
         return -1;
       }
@@ -994,7 +987,10 @@ int ProfilingBatchProcess(uint32_t workspace_size, std::vector<AutofuseTilingDat
   }
 
   if (g_profiling_map.size() < batch_size * loop) {
-    std::cerr << "[PGO] test_graph ProfilingBatchProcess g_profiling_map size " << g_profiling_map.size() << " is less than batch_size * loop " << batch_size * loop << std::endl;
+    DLOG() << "test_graph ProfilingBatchProcess g_profiling_map size " << g_profiling_map.size() << " is less than batch_size * loop " << batch_size * loop << std::endl;
+    for (auto &item : g_profiling_map) {
+      free(item.second);
+    }
     return -1;
   }
 
@@ -1018,6 +1014,9 @@ int ProfilingBatchProcess(uint32_t workspace_size, std::vector<AutofuseTilingDat
     }
     DLOG() << "average_duration:" << average_duration << " best_perf:" << best_perf << " count:" << count << " batch_size:" << batch_size << " flush_count:" << flush_count << std::endl;
   }
+  for (auto &item : g_profiling_map) {
+    free(item.second);
+  }
   return 0;
 }
 
@@ -1032,7 +1031,7 @@ extern "C" long int PGOGetProfilingBatch(void* stream, uint32_t workspace_size, 
     for (int i = 0; i < 3; i++) {
       result = ProfilingBatchProcess(workspace_size, it, end_it);
       if (result != 0) {
-        std::cerr << "[PGO] test_graph ProfilingBatchProcess failed at start_index:" << start_index << " retry time:" << i << std::endl;
+        DLOG() << "test_graph ProfilingBatchProcess failed at start_index:" << start_index << " retry time:" << i << std::endl;
       } else {
         break;
       }
@@ -1055,7 +1054,7 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
   for (uint64_t j = 0; j < loop; ++j) {
     result = WrapperOnlyLaunch(workspace_size, tiling_data);
     if (result != 0) {
-      std::cerr << "[PGO] test_graph launch failed loop:" << j << std::endl;
+      DLOG() << "test_graph launch failed loop:" << j << std::endl;
       TearDownMspti(&subscriber);
       return -1;
     }
@@ -1063,7 +1062,7 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
 
   result = aclrtSynchronizeStream(g_stream);
   if (result != 0) {
-    std::cerr << "[PGO] test_graph sync stream failed" << std::endl;
+    DLOG() << "test_graph sync stream failed" << std::endl;
     TearDownMspti(&subscriber);
     return -1;
   }
@@ -1077,7 +1076,10 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
   }
 
   if (g_profiling_map.size() != loop) {
-    std::cerr << "[PGO] test_graph map size " << g_profiling_map.size() << " not equals to loop " << loop << std::endl;
+    DLOG() << "test_graph map size " << g_profiling_map.size() << " not equals to loop " << loop << std::endl;
+    for (auto &item : g_profiling_map) {
+      free(item.second);
+    }
     return -1;
   }
 
@@ -1100,6 +1102,9 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
     best_perf = *outCostTime;
   }
   DLOG() << "average_duration:" << *outCostTime << " best_perf:" << best_perf << " count:" << count << " flush_count:" << flush_count << std::endl;
+  for (auto &item : g_profiling_map) {
+    free(item.second);
+  }
   return 0;
 }
 
@@ -1180,6 +1185,11 @@ int main(int argc, char *argv[]) {
     return FAILED;
   }
 
+  ret = aclrtMalloc(&g_tiling_device_addr, sizeof(AutofuseTilingData), ACL_MEM_MALLOC_HUGE_FIRST);
+  if (ret != ACL_SUCCESS) {
+    DLOG() << "acl malloc tiling data failed, ERROR: " << ret << std::endl;
+    return FAILED;
+  }
   if (type == 0) {
     ret = pgo();
   } else if (type == 1) {
@@ -1190,6 +1200,14 @@ int main(int argc, char *argv[]) {
     ret = -1;
   }
 
+  if (g_tiling_device_addr != nullptr) {
+    ret = aclrtFree(g_tiling_device_addr);
+    if (ret != ACL_SUCCESS) {
+      DLOG() << "acl free tiling data failed, ERROR: " << ret << std::endl;
+      return FAILED;
+    }
+    g_tiling_device_addr = nullptr;
+  }
   ret = aclrtDestroyStream(g_stream);
   if (ret != ACL_SUCCESS) {
     DLOG() << "acl destroy stream failed, ERROR: " << ret << std::endl;
@@ -1298,8 +1316,6 @@ private:
   PgoConfig(const PgoConfig &) = delete;
   PgoConfig &operator=(const PgoConfig &) = delete;
 };
-
-#include <cfloat>
 
 #include <iostream>
 #include <fstream>
@@ -1506,15 +1522,16 @@ extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file
     return -1;
   }
   double out_cost = DBL_MAX;
-  for (auto tiling_data_item :tiling_data_list ) { 
-    *workspaceSize = GetWorkspaceSize(tiling_data_item);
-    *workspaceSize += 16 * 1024 * 1024;
-    PgoConfig::Instance().single_callback(stream, *workspaceSize, &tiling_data_item, &out_cost);
+  *workspaceSize = 0;
+  for (const auto &tiling_data_item : tiling_data_list) {
+    *workspaceSize = std::max(GetWorkspaceSize(tiling_data_item), *workspaceSize);
     AutofuseTilingDataPerf tiling_data_perf;
     tiling_data_perf.tiling_data = tiling_data_item;
-    tiling_data_perf.best_perf = out_cost;
+    tiling_data_perf.best_perf = DBL_MAX;
     tiling_data_perf_list.push_back(tiling_data_perf);
-}
+  }
+  *workspaceSize += 16 * 1024 * 1024;
+  PgoConfig::Instance().batch_callback(stream, *workspaceSize, &tiling_data_perf_list);
   best_perf = DBL_MAX;
   SavePGOSearchTilingData(search_file, tiling_data_perf_list);
   SavePGOConfigTilingData(config_file, tiling_data_perf_list, best_perf);
@@ -1538,24 +1555,24 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
   PgoConfig::Instance().batch_callback = prof_batch_callback;
   PgoConfig::Instance().single_callback(stream, *workspaceSize, tiling, &best_perf);
   if (optiling::IsEqual(best_perf, DBL_MAX)) {
-      std::cerr << "axesreorder solution get perf failed " << best_perf << std::endl;
-      return -1;
+    OP_LOGE(OP_NAME, "axesreorder solution get perf failed %lf", best_perf);
+    return -1;
   }
   AutofuseTilingDataPerf tiling_perf;
   tiling_perf.tiling_data = *tiling;
   tiling_perf.best_perf = best_perf;
   tiling_data_list.push_back(tiling_perf);
-  std::cerr << "axesreorder solution base perf is " << best_perf << std::endl;
+  OP_LOGD(OP_NAME, "axesreorder solution base perf is %lf", best_perf);
   if (!optiling::PGOSearchTilingKey(tiling_data_list, *tiling, -1, tiling, stream, *workspaceSize, best_perf)) {
-      return -1;
+    return -1;
   }
   if (optiling::IsEqual(best_perf, DBL_MAX)) {
-      std::cerr << "pgo solution get perf failed " << best_perf << std::endl;
-      return -1;
+    OP_LOGE(OP_NAME, "pgo solution get perf failed %lf", best_perf);
+    return -1;
   }
   SavePGOSearchTilingData(search_file, tiling_data_list);
   SavePGOConfigTilingData(config_file, tiling_data_list, best_perf);
-  std::cerr << "pgo solution best perf is " << best_perf << std::endl;
+  OP_LOGD(OP_NAME, "pgo solution best perf is %lf", best_perf);
 
   return 0;
 }

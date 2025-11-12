@@ -11,6 +11,8 @@ set(proto_src_files
     ${METADEF_PROTO_DIR}/task.proto
 )
 
+add_subdirectory(constant_folding_stub)
+
 protobuf_generate(aicpu PROTO_SRCS PROTO_HDRS ${proto_src_files})
 
 set(local_aicpu_src_files
@@ -87,6 +89,12 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/external
+        ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/common
+        ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/cpu_proto
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc/graph_metadef
     )
 else ()
     # 黄区编译
@@ -97,8 +105,14 @@ else ()
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/external
         ${TOP_DIR}/inc/aicpu/cpu_kernels
         ${TOP_DIR}/inc/external/aicpu
+        ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/common
+        ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/cpu_proto
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc/graph_metadef
     )
 endif ()
 
@@ -237,7 +251,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         aicpu_headers
         air_headers
         -Wl,--no-as-needed
-        constant_folding_ops
+        constant_folding_ops_stub
         slog_headers
         error_manager
         ascend_protobuf
@@ -250,7 +264,7 @@ else ()
         intf_pub
         air_headers
         -Wl,--no-as-needed
-        constant_folding_ops
+        constant_folding_ops_stub
         slog_headers
         error_manager
         ascend_protobuf

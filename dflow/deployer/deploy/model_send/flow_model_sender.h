@@ -109,8 +109,6 @@ class FlowModelSender {
   static Status BuildSubmodelDescs(const DeployState &deploy_state,
                                    std::map<std::string, std::vector<deployer::SubmodelDesc>> &submodel_descs,
                                    std::map<std::string, const DeployPlan::DeviceInfo *> &devices_used);
-  static Status AddModelEventDescs(const std::vector<std::shared_ptr<DeployPlan::EventInfo>> &event_infos,
-                                   deployer::SubmodelDesc &submodel_desc);
 
   Status GetOrCreateFlowRoutePlan(const SendInfo &send_info, deployer::FlowRoutePlan &remote_route);
 

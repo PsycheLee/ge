@@ -45,8 +45,8 @@ class CalcPowTmpSizeV2Test : public ::testing::Test {
  */
 TEST_F(CalcPowTmpSizeV2Test, CalcPowTmpSize_ShouldReturnCorrectSize_WhenNodelsValid) {
   ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
+  auto s0 = graph.CreateSizeVar(7);
+  auto s1 = graph.CreateSizeVar(7);
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -100,7 +100,7 @@ TEST_F(CalcPowTmpSizeV2Test, CalcPowTmpSize_ShouldReturnCorrectSize_WhenNodelsVa
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcPowTmpSizeV2(*node);
   ASSERT_EQ(result.size(), 1);
   // data_type_size * input_size * max_live_node_cnt
-  ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0 * ge::Symbol(2), MAX_TMP_BUFFER_SIZE));
+  ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * Symbol(56) * ge::Symbol(2), MAX_TMP_BUFFER_SIZE));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 

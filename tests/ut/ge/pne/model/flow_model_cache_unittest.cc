@@ -183,29 +183,12 @@ void AddSubModelQueueInfo(const std::shared_ptr<ModelRelation> &model_relation, 
   model_relation->submodel_endpoint_infos.emplace(model_name, model_queue_info);
 }
 
-void AddModelP2pNode(const std::shared_ptr<ModelRelation> &model_relation, const std::vector<std::string> &names) {
-  for (const auto &name : names) {
-    Endpoint p2p_node(name, EndpointType::kQueue);
-    P2pNode(p2p_node)
-        .SetType("HcomSend")
-        .SetGroupName("hccl_world_group")
-        .SetTag(1002L)
-        .SetPeerRank(1001L)
-        .SetLogicPeerRank(10001L)
-        .SetDeviceIndices("0:0:1:NPU")
-        .SetIsOutput(true);
-    model_relation->endpoints.emplace_back(p2p_node);
-  }
-}
-
 void AddSubModelP2pNodeInfo(const std::shared_ptr<ModelRelation> &model_relation, const std::string &model_name,
                           const ModelRelation::ModelEndpointInfo &model_queue_info) {
   AddModelQueueDef(model_relation, model_queue_info.input_endpoint_names);
   AddModelQueueDef(model_relation, model_queue_info.output_endpoint_names);
   AddModelQueueDef(model_relation, model_queue_info.external_input_queue_names);
   AddModelQueueDef(model_relation, model_queue_info.external_output_queue_names);
-  AddModelP2pNode(model_relation, model_queue_info.p2p_input_node_names);
-  AddModelP2pNode(model_relation, model_queue_info.p2p_output_node_names);
   model_relation->submodel_endpoint_infos.emplace(model_name, model_queue_info);
 }
 
@@ -218,12 +201,10 @@ FlowModelPtr BuildFlowModelWithOutP2pNode(const string &name, ComputeGraphPtr gr
   ModelRelation::ModelEndpointInfo model1_queue_info;
   model1_queue_info.input_endpoint_names = {"model1_in1", "model1_in2"};
   model1_queue_info.output_endpoint_names = {"model1_out1", "model1_out2"};
-  model1_queue_info.p2p_output_node_names = {"p2p_node_output1"};
   AddSubModelP2pNodeInfo(model_relation, "model1", model1_queue_info);
   ModelRelation::ModelEndpointInfo model2_queue_info;
   model2_queue_info.input_endpoint_names = {"model2_in1", "model2_in2"};
   model2_queue_info.output_endpoint_names = {"model2_out1", "model2_out2"};
-  model2_queue_info.p2p_input_node_names = {"p2p_node_input1"};
   AddSubModelP2pNodeInfo(model_relation, "model2", model2_queue_info);
 
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);

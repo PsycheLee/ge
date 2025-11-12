@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 #include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/types.h"
-#include "inc/common/util/mem_utils.h"
+#include "common/util/mem_utils.h"
 #include "common/util.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "base/registry/op_impl_register_v2_impl.h"

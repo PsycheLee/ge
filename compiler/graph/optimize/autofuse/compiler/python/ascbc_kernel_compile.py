@@ -99,6 +99,7 @@ def _build_options(temp_build_dir, impl_mode):
     options.append("-I" + os.path.join(tikcpp_path, "tikcfw", "interface"))
     options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc"))
     options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "include"))
+    options.append("-I" + os.path.join(tikcpp_path, "..", "asc", "include", "tiling"))
     options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "act"))
     options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "act", "include"))
     options.append("-I" + os.path.join(temp_build_dir))

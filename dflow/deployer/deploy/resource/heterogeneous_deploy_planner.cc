@@ -82,19 +82,16 @@ Status RewriteQueueNames(const std::string &model_name,
 }  // namespace
 
 HeterogeneousDeployPlanner::HeterogeneousDeployPlanner(const FlowModelPtr &flow_model,
-                                                       std::vector<DeployPlan::DeviceInfo> device_list,
-                                                       std::vector<DeployPlan::DeviceInfo> ps_list) noexcept
-    : HeterogeneousDeployPlanner({flow_model}, nullptr, std::move(device_list), std::move(ps_list)) {}
+                                                       std::vector<DeployPlan::DeviceInfo> device_list) noexcept
+    : HeterogeneousDeployPlanner({flow_model}, nullptr, std::move(device_list)) {}
 
 HeterogeneousDeployPlanner::HeterogeneousDeployPlanner(std::vector<FlowModelPtr> models,
                                                        const ModelRelation *root_model_relation,
-                                                       std::vector<DeployPlan::DeviceInfo> device_list,
-                                                       std::vector<DeployPlan::DeviceInfo> ps_list) noexcept
+                                                       std::vector<DeployPlan::DeviceInfo> device_list) noexcept
     : DeployPlannerBase(),
       models_(std::move(models)),
       root_model_relation_(root_model_relation),
-      device_list_(std::move(device_list)),
-      ps_list_(std::move(ps_list)) {}
+      device_list_(std::move(device_list)) {}
 
 Status HeterogeneousDeployPlanner::PrepareModelsAndRelation(ModelRelation &model_relation) {
   GE_CHK_BOOL_RET_STATUS(!models_.empty(), PARAM_INVALID, "models is empty");

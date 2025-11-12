@@ -52,8 +52,6 @@ target_include_directories(ge_runner_v2 SYSTEM PRIVATE
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
-    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
     ${METADEF_DIR}/pkg_inc
     )
 
@@ -85,7 +83,7 @@ target_link_libraries(ge_runner_v2
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         static_mmpa
-        slog
+        unified_dlog
         c_sec
         ascend_protobuf
         json
@@ -140,8 +138,6 @@ target_include_directories(ge_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
-    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
     ${METADEF_DIR}/pkg_inc
     )
 

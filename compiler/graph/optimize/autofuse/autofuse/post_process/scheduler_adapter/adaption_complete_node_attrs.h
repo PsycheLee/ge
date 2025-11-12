@@ -316,7 +316,9 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
     auto axis_id = *it;
     // 删除 node_attr->sched.axis 中的 axis_id
     auto sched_axis_it = std::find(node_attr->sched.axis.begin(), node_attr->sched.axis.end(), axis_id);
-    GE_ASSERT_TRUE(sched_axis_it != node_attr->sched.axis.end());
+    if (sched_axis_it == node_attr->sched.axis.end()) {
+      continue; // 找不到可认为是已经删除
+    }
     GELOGD("node %s(%s) sched_axis id %ld is del.", node->GetName().c_str(), node->GetType().c_str(), axis_id);
     node_attr->sched.axis.erase(sched_axis_it);  // 直接通过迭代器删除
     if ((BackendUtils::IsOutputNode(node)) || IsGatherData(node)) {
@@ -330,7 +332,7 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
       GE_ASSERT_NOTNULL(tensor_attr);
       auto axis_it = std::find(tensor_attr->axis.begin(), tensor_attr->axis.end(), axis_id);
       if (axis_it == tensor_attr->axis.end()) {
-        continue;
+        continue; // 找不到可认为是已经删除
       }
       // 每一次删除使用的idx都是当前循环里查找出来的，所以不会删除错误
       auto axis_idx = static_cast<int64_t>(std::distance(tensor_attr->axis.begin(), axis_it));

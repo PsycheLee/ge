@@ -92,7 +92,6 @@
 
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
-#include "dflow/deployer/executor/model_events_builder.h"
 #include "external/flow_graph/data_flow.h"
 #include "proto/dflow.pb.h"
 #include "faker/ge_model_builder.h"
@@ -183,100 +182,6 @@ void *mock_handle = nullptr;
 void *mock_method = nullptr;
 namespace {
 constexpr int32_t kLoadSyncEventModel = 1;
-void GetEventRank(EventNode &event_node, const std::pair<int32_t, int32_t> &rank_pair) {
-  event_node.model_peer_rank = rank_pair.first;
-  event_node.logic_peer_rank = rank_pair.second;
-}
-
-std::string model_events_json_str[] = {R"(
-  [
-        {
-          "event_type":"HcomReceive",
-          "group_name":"HcclWorldGroup",
-          "event_name":"PartitionedCall0:sr_tag_10000",
-          "group_tag":10000,
-          "model_peer_rank":1,
-          "logic_peer_rank":4
-        },
-        {
-          "event_type":"HcomReceive",
-          "group_name":"HcclWorldGroup",
-          "event_name":"PartitionedCall0:sr_tag_10001",
-          "group_tag":10001,
-          "model_peer_rank":2,
-          "logic_peer_rank":5
-        },
-        {
-          "event_type":"HcomSend",
-          "group_name":"HcclWorldGroup",
-          "event_name":"PartitionedCall0:sr_tag_10002",
-          "group_tag":10002,
-          "model_peer_rank":3,
-          "logic_peer_rank":6
-        }
-  ]
-  )",
-                                       R"(
-  [
-        {
-          "event_type":"HcomReceive",
-          "group_name":"HcclWorldGroup",
-          "event_name":"PartitionedCall0:sr_tag_10002",
-          "group_tag":10002,
-          "model_peer_rank":1,
-          "logic_peer_rank":1
-        },
-        {
-          "event_type":"HcomSend",
-          "group_name":"HcclWorldGroup",
-          "event_name":"PartitionedCall0:sr_tag_10001",
-          "group_tag":10001,
-          "model_peer_rank":1,
-          "logic_peer_rank":1
-        }
-  ])"};
-void SetHostExeFlag() {
-  std::map<std::string, string> options;
-  options["ge.exec.placement"] = "HOST";
-  GetThreadLocalContext().SetGraphOption(options);
-}
-
-void InitBatchLoadModelMessage(const std::vector<QueueAttrs> &input_queues,
-                               const std::vector<QueueAttrs> &output_queues,
-                               const int32_t rank_id,
-                               const DeployPlan::LoadMode load_mode,
-                               deployer::ExecutorRequest &request) {
-  auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(rank_id));
-  auto options = batch_load_model_messgae->mutable_options();
-  options->mutable_global_options()->insert({OP_WAIT_TIMEOUT, "10"});
-  options->mutable_global_options()->insert({OP_EXECUTE_TIMEOUT, "20"});
-  options->mutable_global_options()->insert({"ge.exec.float_overflow_mode", "saturation"});
-//  batch_load_model_messgae->set_event_table(model_events_json_str[rank_id]);
-  deployer::ExecutorRequest_LoadModelRequest model_request;
-  for (auto &in_queue : input_queues) {
-    auto *queue_def = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
-    queue_def->set_queue_id(in_queue.queue_id);
-    queue_def->set_device_type(in_queue.device_type);
-    queue_def->set_device_id(in_queue.device_id);
-  }
-  for (auto &out_queue : output_queues) {
-    auto *queue_def = model_request.mutable_model_queues_attrs()->add_output_queues_attrs();
-    queue_def->set_queue_id(out_queue.queue_id);
-    queue_def->set_device_type(out_queue.device_type);
-    queue_def->set_device_id(out_queue.device_id);
-  }
-  model_request.set_root_model_id(0);
-  model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(load_mode));
-  model_request.set_replica_num(1);
-  model_request.set_replica_idx(0);
-  model_request.set_model_path("./");
-  model_request.set_model_event_table(model_events_json_str[rank_id - 1]);
-  auto model = batch_load_model_messgae->mutable_models();
-  model->Add(std::move(model_request));
-}
 
 static std::vector<uint8_t> g_buffer(1024 * 1024);
 
@@ -5009,45 +4914,6 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServer) {
   unsetenv("GE_PROFILING_TO_STD_OUT");
 }
 
-TEST_F(STEST_helper_runtime, Build_GetModelEvents_NormalModelEventsJson) {
-  std::string json_str = R"(
-  [
-        {
-          "event_type":"HcomRecv",
-          "group_name":"HcclWorldGroup",
-          "event_name":"PartitionedCall0:sr_tag_10002",
-          "group_tag":10002,
-          "model_peer_rank":1,
-          "logic_peer_rank":1
-        }
-  ]
-  )";
-  auto model_builder = ModelEventsBuilder(json_str);
-  auto ret = model_builder.Build();
-  const auto event_nodes = model_builder.GetModelEvents();
-  ASSERT_TRUE(ret == SUCCESS);
-  EXPECT_EQ(event_nodes.size(), 1);
-  EXPECT_EQ(event_nodes[0].model_peer_rank, 1);
-  EXPECT_EQ(event_nodes[0].logic_peer_rank, 1);
-  EXPECT_EQ(event_nodes[0].group_tag, 10002);
-  EXPECT_EQ(event_nodes[0].event_name, "PartitionedCall0:sr_tag_10002");
-  EXPECT_EQ(event_nodes[0].group_name, "HcclWorldGroup");
-  EXPECT_EQ(event_nodes[0].type, "HcomRecv");
-}
-
-TEST_F(STEST_helper_runtime, BuildExecRankMap_GetExecRankMap_NormalModelEvents) {
-  std::vector<EventNode> event_nodes;
-  for (int32_t gen_rank_id = 0; gen_rank_id < 5; gen_rank_id++) {
-    EventNode event_node;
-    GetEventRank(event_node, {gen_rank_id, gen_rank_id + 1});
-    event_nodes.emplace_back(event_node);
-  }
-  auto exec_rank_map = HcomExecUtils::ToJson(event_nodes);
-  std::string expect_json_str =
-      R"({"rank_map":[{"logic_rank_id":1,"model_rank_id":0},{"logic_rank_id":2,"model_rank_id":1},{"logic_rank_id":3,"model_rank_id":2},{"logic_rank_id":4,"model_rank_id":3},{"logic_rank_id":5,"model_rank_id":4}]})";
-  EXPECT_EQ(expect_json_str, exec_rank_map);
-}
-
 TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueMbufTensorSuccess) {
   HeterogeneousExchangeService exchange_service;
   exchange_service.subscribed_enqueues_[0] = false;
@@ -5233,70 +5099,6 @@ TEST_F(STEST_helper_runtime, DeployFlowModelWithHcomClusterDesc) {
   ExecutionRuntime::FinalizeExecutionRuntime();
   TsdClient::GetInstance().Finalize();
   unsetenv("RESOURCE_CONFIG_PATH");
-}
-
-/***************************************
- *
-  DATA0(0, recv)->ADD->(send)NETOUTPUT
-  DATA1(1, recv)->|
- *
-***************************************/
-TEST_F(STEST_helper_runtime, DoLoadModelWithQ_Success_LoadWithEventOnHost) {
-  {
-    auto options = GetThreadLocalContext().GetAllOptions();
-    SetHostExeFlag();
-    MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-    GE_MAKE_GUARD(recover_cfg, [&options]() {
-      MmpaStub::GetInstance().Reset();
-      GetThreadLocalContext().SetGraphOption(options);
-    });
-    DEF_GRAPH(g1) {
-      auto data_0 = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto data_1 = OP_CFG(DATA).InCnt(2).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto add0 = OP_CFG(ADD).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      CHAIN(NODE("_arg_0", data_0)->NODE("add_0", add0)->NODE("Node_Output", net_output));
-      CHAIN(NODE("_arg_1", data_1)->NODE("add_1", add0));
-    };
-    auto root_graph = ToComputeGraph(g1);
-    root_graph->TopologicalSorting();
-    // init root graph & model
-    auto root_model = std::make_shared<GeRootModel>();
-    root_model->SetRootGraph(root_graph);
-    GeModelPtr ge_model = MakeShared<GeModel>();
-    ge_model->SetGraph(root_graph);
-    // init davinci model
-    auto hybrid_model_ptr = ge::hybrid::HybridDavinciModel::Create(root_model);
-    auto shared_model = std::shared_ptr<ge::hybrid::HybridDavinciModel>(hybrid_model_ptr.release());
-    ;
-    ModelManager::GetInstance().InsertModel(UINT32_MAX, shared_model);
-    // init request
-    deployer::ExecutorRequest request;
-    InitBatchLoadModelMessage({}, {}, 1, DeployPlan::LoadMode::kLoadWithSyncEvent, request);
-    EventHandler handler;
-    EXPECT_EQ(handler.Initialize(), SUCCESS);
-    handler.context_ = MakeUnique<MockExecutorContext>(kLoadSyncEventModel);
-    handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
-    ASSERT_FALSE(handler.context_.get() == nullptr);
-    auto ret = handler.BatchLoadModels(request);
-    EXPECT_EQ(ret, SUCCESS);
-    EXPECT_EQ(handler.context_->rank_id_, "1");
-    EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
-    ASSERT_EQ(handler.context_->model_handles_.size(), 1);
-    auto &handle = handler.context_->model_handles_[0U][0U];
-    EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
-    EXPECT_EQ(handle->dynamic_model_executor_->output_queues_num_, 0);
-    EXPECT_EQ(handle->dynamic_model_executor_->output_events_num_, 1);
-    EXPECT_EQ(handle->dynamic_model_executor_->num_inputs_, 2);
-    EXPECT_EQ(handle->dynamic_model_executor_->input_queues_num_, 0);
-    EXPECT_EQ(handle->dynamic_model_executor_->input_events_num_, 2);
-    EXPECT_EQ(handle->dynamic_model_executor_->model_.inputs_events_.size(), 2);
-    EXPECT_EQ(handle->dynamic_model_executor_->model_.outputs_events_.size(), 1);
-  }
 }
 
 TEST_F(STEST_helper_runtime, TestBuiltinExecutorClient_host) {
@@ -7404,8 +7206,6 @@ TEST_F(STEST_helper_runtime, TestLoadModelWithInvoke) {
   submodel_desc->set_model_path("model.om");
   submodel_desc->set_is_dynamic(false);
   submodel_desc->set_engine_name("MOCK_ENGINE_NAME");
-  auto event_desc = submodel_desc->add_event_descs();
-  event_desc->set_name("event_info");
   auto proto_invoked_model_queues = submodel_desc->mutable_invoked_model_queues();
   deployer::ModelQueueIndices proto_model_queue_indices;
   proto_model_queue_indices.add_input_queue_indices(0);

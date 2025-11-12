@@ -130,7 +130,6 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/base/model/flow_model.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_loader.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_saver.cc"
-    "${AIR_CODE_DIR}/dflow/deployer/executor/model_events_builder.cc"
     "${AIR_CODE_DIR}/base/common/model/model_introduction.cc"
     "${AIR_CODE_DIR}/base/common/model/tlv/model_tensor_descs_value.cc"
     "${AIR_CODE_DIR}/base/common/model/tlv/vec_int_int_value.cc"
@@ -216,6 +215,7 @@ set(DATA_FLOW_GRAPH_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/convert_batch_attr_to_udf_pass.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_prune_pass.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_attr_utils.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_utils.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/process_point_loader.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.cc"
@@ -884,8 +884,7 @@ set(HETEROGENEOUS_MODEL_TEST_FILES
     "common/model_relation_unittest.cc"
     "common/model_introduction_unittest.cc"
     "common/deploy_planner_unittest.cc"
-    "common/model_events_builder_unittest.cc"
-    "graph/load/heterogeneous_model_executor_unittest.cc"
+        "graph/load/heterogeneous_model_executor_unittest.cc"
     "graph/load/inner_process_msg_forwarding_unittest.cc"
     "graph/load/data_flow_exception_handler_unittest.cc"
     "graph/load/data_flow_data_aligner_unittest.cc"
@@ -1473,7 +1472,6 @@ list(APPEND COMMON_SHARED_LIBRARIES
     platform
     hccl_stub
     qos_manager_stub
-    amct_stub
     error_manager
     ascend_protobuf
     json
@@ -1513,6 +1511,7 @@ target_include_directories(ge_ut_common PRIVATE
     ${AIR_CODE_DIR}
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_compile_definitions(ge_ut_common PRIVATE
@@ -1538,7 +1537,6 @@ target_link_libraries(ge_ut_common PRIVATE
     ge_ut_parser
     json
     runtime_stub
-    amct_stub
     profiler_stub
     crypto_static
     ascendcl_stub
@@ -1608,8 +1606,6 @@ add_library(ge_davinci_model STATIC ${GRAPH_DAVINCI_MODEL_SRC_FILES} ${PROTO_HDR
 
 target_include_directories(ge_davinci_model PRIVATE
         ${AIR_CODE_DIR}
-        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 target_compile_definitions(ge_davinci_model PRIVATE
@@ -1672,8 +1668,6 @@ target_include_directories(ge_build_common PRIVATE
     ${AIR_CODE_DIR}
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
-        ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 # build graph pass common
@@ -1804,8 +1798,6 @@ target_include_directories(helper_ut_runtime PRIVATE
     ${AIR_CODE_DIR}/tests/ut/ge/runtime/stub
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
 # ut binary
@@ -1833,6 +1825,7 @@ target_include_directories(ut_libge_multiparts_utest PRIVATE
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
 )
 
 target_link_libraries(ut_libge_multiparts_utest

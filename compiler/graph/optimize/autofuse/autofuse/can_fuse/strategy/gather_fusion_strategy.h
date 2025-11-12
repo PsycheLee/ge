@@ -27,6 +27,7 @@ class GatherFusionStrategy : public FusionStrategy {
 
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
+  static bool CheckGatherFuseAxis(const NodePtr &node1, const NodePtr &node2);
 
  private:
   static bool IsForwardFuseGather(const NodePtr &node1, const NodePtr &node2);

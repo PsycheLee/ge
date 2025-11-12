@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS constant_folding_ops aicpu_headers)
+foreach(_cmake_expected_target IN ITEMS aicpu_headers)
     list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
     if(TARGET "${_cmake_expected_target}")
         list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -44,15 +44,13 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(aicpu_INCLUDE_DIR
-    NAMES aicpu/cpu_kernel_register.h
+    NAMES cpu_kernel_register.h
+    PATH_SUFFIXES
+        aicpu
+        aicpu_common/context/common
     NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
-
-find_library(aicpu_SHARED_LIBRARY
-    NAMES libconstant_folding_ops.so
-    PATH_SUFFIXES lib64 opp/built-in/op_impl/host_cpu
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+    NO_CMAKE_FIND_ROOT_PATH
+)
 
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(aicpu
@@ -60,29 +58,19 @@ find_package_handle_standard_args(aicpu
         aicpu_FOUND
     REQUIRED_VARS
         aicpu_INCLUDE_DIR
-        aicpu_SHARED_LIBRARY
 )
 
 if(aicpu_FOUND)
     include(CMakePrintHelpers)
     message(STATUS "Variables in aicpu module:")
     cmake_print_variables(aicpu_INCLUDE_DIR)
-    cmake_print_variables(aicpu_SHARED_LIBRARY)
-
-    add_library(constant_folding_ops SHARED IMPORTED)
-    set_target_properties(constant_folding_ops PROPERTIES
-        IMPORTED_LOCATION "${aicpu_SHARED_LIBRARY}"
-    )
 
     add_library(aicpu_headers INTERFACE IMPORTED)
     set_target_properties(aicpu_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR};${aicpu_INCLUDE_DIR}/aicpu;"
+        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR}"
     )
 
     include(CMakePrintHelpers)
-    cmake_print_properties(TARGETS constant_folding_ops
-        PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LOCATION
-    )
     cmake_print_properties(TARGETS aicpu_headers
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )

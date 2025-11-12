@@ -121,7 +121,6 @@ set(COMPILER_SRC_LIST
     "graph/build/memory/block_type_list.cc"
     "graph/build/memory/checker/dependency_analyzer.cc"
     "graph/build/memory/checker/reuse_checker.cc"
-    "graph/build/memory/checker/reuse_checker.cc"
     "graph/build/memory/checker/node_checker_register.cc"
     "graph/build/memory/checker/node_checker_utils.cc"
     "graph/build/memory/checker/special_node_checker.cc"
@@ -410,6 +409,7 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${METADEF_DIR}/base/registry
     ${METADEF_DIR}/register
     ${METADEF_DIR}/pkg_inc
@@ -449,6 +449,7 @@ target_link_libraries(ge_compiler
         crypto_static
     PUBLIC
         air_headers
+        metadef_headers
 )
 
     ###############################################################

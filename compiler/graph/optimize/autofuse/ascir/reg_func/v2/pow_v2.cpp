@@ -42,15 +42,17 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcPowTmpSizeV2(const ge::AscNode 
     uint32_t max_live_node_cnt = 0U;
     constexpr uint32_t POW_DOUBLE = 2U;
     // f32双倍tmp_buf，f16四倍tmp_buf
-    if(data_type == ge::DT_INT32){
+    if (data_type == ge::DT_INT32) {
       max_live_node_cnt = 0U;
-    }else if (data_type_size == sizeof(float)) {
+    } else if (data_type_size == sizeof(float)) {
       max_live_node_cnt = POW_DOUBLE;
     } else {
       max_live_node_cnt = POW_DOUBLE * POW_DOUBLE;
     }
 
-    const Expression total_size = ge::Symbol(data_type_size) * input_size * ge::Symbol(max_live_node_cnt);
+    // 乘以存活节点系数之前，做一次32B对齐
+    const Expression total_size =
+        sym::Align(ge::Symbol(data_type_size) * input_size, 32) * ge::Symbol(max_live_node_cnt);
 
     GELOGD("Node %s[%s] inputs are not all scalar or ub scalar, return size= %s.", node.GetTypePtr(), node.GetNamePtr(),
            total_size.Str().get());

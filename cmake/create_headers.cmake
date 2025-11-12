@@ -50,12 +50,6 @@ target_include_directories(runtime_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external/runtime
 )
 
-add_library(amct_headers INTERFACE)
-target_include_directories(amct_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/amct
-)
-
 add_library(datagw_headers INTERFACE)
 target_include_directories(datagw_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment
@@ -92,21 +86,12 @@ add_library(adump_headers INTERFACE)
 target_include_directories(adump_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-    ${ASCEND_INSTALL_PATH}/pkg_inc/adump/external
 )
 
 add_library(qos_manager_headers INTERFACE)
 target_include_directories(qos_manager_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment
     ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager
-)
-
-add_library(tprt_headers INTERFACE)
-target_include_directories(tprt_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/tprt
-    ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src
-    ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src/api
 )
 
 add_library(ascendcl_headers INTERFACE)

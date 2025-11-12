@@ -144,11 +144,8 @@ ge::ExecuteCondition NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr 
 void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    if (!ge::ops::IsOps<ge::ascir_op::Load>(asc_node)) {
-      asc_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
-    } else {
-      asc_node->attr.sched.exec_condition = condition;
-    }
+    // 由于引入精度问题，暂时关闭，待后续找到具体片段后再定位
+    asc_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
   }
 }
 

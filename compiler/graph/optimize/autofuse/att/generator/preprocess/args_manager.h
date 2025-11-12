@@ -207,6 +207,10 @@ public:
    * @brief 获取轴优先级信息
    */
   ExprUintMap GetAxesPriority() const;
+  /**
+   * @brief 获取Model Info
+   */
+  const ModelInfo& GetModelInfo() const;
 private:
   /**
    * @brief 对model_info中的信息进行解析，提取出可替换的变量，并对model_info中的表达式进行变量替换

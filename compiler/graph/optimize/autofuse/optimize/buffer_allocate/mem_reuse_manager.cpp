@@ -11,13 +11,6 @@
 
 namespace optimize {
 size_t kDbReuseThreshold = 2UL;
-struct GroupKeyHash {
-  std::size_t operator()(const std::pair<int64_t, ge::Position> &key) const {
-    std::size_t hash1 = std::hash<int64_t>{}(key.first);
-    std::size_t hash2 = std::hash<int32_t>{}(static_cast<int32_t>(key.second));
-    return hash1 ^ (hash2 << 1);
-  }
-};
 
 bool MemReuseManager::IsLifetimeOverlap(int64_t start1, int64_t end1, int64_t start2, int64_t end2) {
   if (end1 == std::numeric_limits<int64_t>::max() || end2 == std::numeric_limits<int64_t>::max()) {
@@ -29,12 +22,12 @@ bool MemReuseManager::IsLifetimeOverlap(int64_t start1, int64_t end1, int64_t st
 void MemReuseManager::MergeTensorByGroupId(std::vector<TensorGroup> &copy_in_groups,
                                            std::vector<TensorGroup> &copy_out_groups,
                                            std::vector<TensorGroup> &calc_groups) const {
-  using GroupKey = std::pair<int64_t, ge::Position>;
-  std::unordered_map<GroupKey, TensorGroup, GroupKeyHash> temp_groups;
+  using GroupKey = int64_t;
+  std::unordered_map<GroupKey, TensorGroup> temp_groups;
   for (auto &info : tensor_attr_to_tensor_info_) {
     auto cur_tensor = &info.second;
 
-    GroupKey key = {cur_tensor->group_id, cur_tensor->mem_position};
+    GroupKey key = cur_tensor->group_id;
     auto [it, is_new] = temp_groups.try_emplace(key);
     TensorGroup &group = it->second;
     if (is_new) {
@@ -61,6 +54,10 @@ void MemReuseManager::MergeTensorByGroupId(std::vector<TensorGroup> &copy_in_gro
           cur_tensor->is_can_reuse_others != group.group_is_can_reuse_others) {
         group.group_is_reusable = false;
         group.group_is_can_reuse_others = false;
+      }
+      // 前序vec复用后面的que
+      if ((group.mem_position == ge::Position::kPositionVecCalc) && (group.mem_position != cur_tensor->mem_position)) {
+        group.mem_position = cur_tensor->mem_position;
       }
     }
     GELOGD("[MemReuse] Refresh group id [%ld] with life_time_range:[%ld, %ld] size_level:[%d].", cur_tensor->group_id,

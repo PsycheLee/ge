@@ -19,9 +19,9 @@ PYTHON_PATH=python3
 # print usage message
 usage() {
   echo "Usage:"
-  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--engines] [--executor_c]"
+  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--engines] [--executor_c] [--pkg]"
   echo "              [--build_type=<Release|Debug>]"
-  echo "              [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>] [--output_path=<PATH>]"
+  echo "              [--cann_3rd_lib_path=<PATH>] [--output_path=<PATH>]"
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
@@ -30,11 +30,10 @@ usage() {
   echo "    --ge              Build GE libraries"
   echo "    --engines         Build ENGINES libraries"
   echo "    --executor_c      Build EXECUTOR_C libraries"
+  echo "    --pkg             Build run package with kernel bin"
   echo "    --build_type=<Release|Debug>"
   echo "                      Set build type, default Release"
-  echo "    --ascend_install_path=<PATH>"
-  echo "                      Set ascend package install path, default /usr/local/Ascend/ascend-toolkit/latest"
-  echo "    --ascend_3rd_lib_path=<PATH>"
+  echo "    --cann_3rd_lib_path=<PATH>"
   echo "                      Set ascend third_party package install path, default ./output/third_party"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
@@ -54,6 +53,31 @@ check_build_type() {
   fi
 }
 
+# check build model in open source env or not
+check_build_model() {
+  if [ -d "${BASEPATH}/../open_source" ]; then
+    echo "Dir ${BASEPATH}/../open_source exist."
+    BUILD_COMPONENT_COMPILER="ge-compiler"
+    BUILD_COMPONENT_EXECUTOR="ge-executor"
+    THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
+    BUILD_OUT_PATH="${BASEPATH}/build_out"
+    OPEN_SOURCE_BUILD=False
+    if [ -n "$ASCEND_HOME_PATH" ]; then
+      ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
+    else
+      ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
+    fi
+  else
+    echo "Dir ${BASEPATH}/../open_source not exist."
+    OPEN_SOURCE_BUILD=True
+    if [ -n "$ASCEND_INSTALL_PATH" ]; then
+      ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
+    else
+      ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
+    fi
+  fi
+}
+
 # parse and set options
 checkopts() {
   VERBOSE=""
@@ -64,20 +88,16 @@ checkopts() {
   ENABLE_EXECUTOR_C_COMPILE="off"
 
   OUTPUT_PATH="${BASEPATH}/output"
-  ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
+  CANN_3RD_LIB_PATH="${BASEPATH}/output/third_party"
   BUILD_METADEF="on"
   CMAKE_BUILD_TYPE="Release"
 
-  if [ -n "$ASCEND_INSTALL_PATH" ]; then
-    ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
-  else
-    ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
-  fi
-
+  check_build_model
+  
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,cann_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || { 
     usage
-    exit 1
+    exit 1 
   }
 
   eval set -- "$parsed_args"
@@ -114,6 +134,13 @@ checkopts() {
         ;;
       --ascend_3rd_lib_path)
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
+        shift 2
+        ;;
+      --pkg)
+        shift
+        ;;
+      --cann_3rd_lib_path)
+        CANN_3RD_LIB_PATH="$(realpath $2)"
         shift 2
         ;;
       --output_path)
@@ -158,7 +185,60 @@ mk_dir() {
   echo "created ${create_dir}"
 }
 
+download_3rd_lib() {
+  bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH}
+  CANN_3RD_LIB_PATH=${BASEPATH}/output/third_party
+}
+
+make_package() {
+  rm -rf ${BUILD_PATH}_CPack_Packages/makeself_staging/
+  cmake -D BUILD_OPEN_PROJECT=True \
+        -D ENABLE_OPEN_SRC=True \
+        -D ENABLE_GE_COMPILE=${ENABLE_GE_COMPILE} \
+        -D ENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
+        -D ENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
+        -D BUILD_METADEF=${BUILD_METADEF} \
+        -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
+        -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+        -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+        -D ASCEND_3RD_LIB_PATH=${CANN_3RD_LIB_PATH} \
+        -D HI_PYTHON=${PYTHON_PATH} \
+        -D FORCE_REBUILD_CANN_3RD=False \
+        -D BUILD_COMPONENT=$1 \
+        -D CMAKE_FIND_DEBUG_MODE=OFF \
+        ..
+  make ${VERBOSE} select_targets -j${THREAD_NUM}
+  make install
+  cpack
+  mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
+  cp ${OUTPUT_PATH}/cann-*.run ${BUILD_OUT_PATH}/
+}
+
 build_air() {
+  echo "Create build directory and build AIR";
+  # 当前编译仍然需要metadef仓，蓝区在子仓中，黄区暂时采用软连接方式编译
+  if [ ! -d "${BASEPATH}/base/metadef" ]; then  # 子仓不存在，创建软连接
+    echo "Sub module ${BASEPATH}/base/metadef not exist, creating..."
+    if [ ! -d "${BASEPATH}/../metadef" ]; then
+      echo "ERROR: ${BASEPATH}/../metadef not exist, exiting..."
+      exit 2
+    else
+      ln -s ${BASEPATH}/../metadef base/
+    fi
+  fi
+  download_3rd_lib
+  mk_dir "${BUILD_PATH}"
+  cd "${BUILD_PATH}"
+
+  make_package "${BUILD_COMPONENT_COMPILER}"
+  make_package "${BUILD_COMPONENT_EXECUTOR}"
+
+  ls -l ${OUTPUT_PATH}/cann-*.run
+  ls -l ${BUILD_OUT_PATH}/cann-*.run
+  echo "AIR package success!"
+}
+
+build_opensource_air() {
   echo "create build directory and build AIR";
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
@@ -172,7 +252,6 @@ build_air() {
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
         -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
         -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
-        -D HI_PYTHON=${PYTHON_PATH} \
         ..
 
   make ${VERBOSE} select_targets -j${THREAD_NUM} && make install
@@ -206,7 +285,15 @@ main() {
   g++ -v
 
   mk_dir ${OUTPUT_PATH}
-  build_air || { echo "AIR build failed."; exit 1; }
+  if [ ${OPEN_SOURCE_BUILD} = "True" ]
+  then
+    echo "---------------- OPEN_SOURCE_BUILD ----------------"
+    build_opensource_air || { echo "AIR build failed."; exit 1; }
+  else
+    echo "---------------- NOT_OPEN_SOURCE_BUILD ----------------"
+    mk_dir ${BUILD_OUT_PATH}
+    build_air || { echo "AIR build failed."; exit 1; }
+  fi
   echo "---------------- AIR build finished ----------------"
 }
 
