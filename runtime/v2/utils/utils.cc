@@ -66,6 +66,9 @@ ge::Status GetKernelStream(const Node *node, rtStream_t &stream) {
 }
 
 bool IsInputPlacementOnDeviceHbm() {
+  if (ge::GetContext().GetHostExecFlag()) {
+    return false;
+  }
   std::string input_placement;
   (void)ge::GetThreadLocalContext().GetOption("ge.inputPlacement", input_placement);
   return input_placement == "DeviceHbm";

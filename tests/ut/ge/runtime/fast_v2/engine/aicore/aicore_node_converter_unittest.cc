@@ -30,8 +30,6 @@
 #include "graph/utils/graph_dump_utils.h"
 #include "graph/ge_local_context.h"
 
-extern std::string g_qos_manager_stub_mock;
-
 using namespace ge;
 using namespace gert::bg;
 
@@ -160,11 +158,9 @@ class AicoreNodeConverterUT : public bg::BgTestAutoCreate3StageFrame {
   void SetUp() override {
     //BgTest::SetUp();
     BgTestAutoCreate3StageFrame::SetUp();
-    g_qos_manager_stub_mock = "";
   }
   void TearDown() override {
     BgTestAutoCreate3StageFrame::TearDown();
-    g_qos_manager_stub_mock = "";
   }
   void TestAicoreNodeConvert(int type) {
     auto graph = ShareGraph::AicoreGraph();
@@ -541,32 +537,6 @@ TEST_F(AicoreNodeConverterUT, AddDataNodeForCleanAtomicTestOK) {
   clean_node = graph->FindNode("AtomicClean");
   ASSERT_NE(clean_node, nullptr);
   EXPECT_EQ(clean_node->GetInDataNodesAndAnchors().size(), output_size + 1UL);
-}
-
-TEST_F(AicoreNodeConverterUT, GetQosInfoQosIsEnableSUCCESS) {
-  auto graph = ShareGraph::AicoreGraph();
-  auto add_node = graph->FindNode("add1");
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  bg::ValueHolderPtr qos = nullptr;
-  EXPECT_EQ(GetQosInfo(add_node, qos), ge::SUCCESS);
-}
-
-TEST_F(AicoreNodeConverterUT, GetQosInfoQosIsEnableFAILED) {
-  auto graph = ShareGraph::AicoreGraph();
-  auto add_node = graph->FindNode("add1");
-  ge::AttrUtils::SetInt(add_node->GetOpDesc(), ge::ATTR_NAME_PARALLEL_GROUP_ID, 0xFFFF0FFF);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  bg::ValueHolderPtr qos = nullptr;
-  EXPECT_EQ(GetQosInfo(add_node, qos), ge::FAILED);
-}
-
-TEST_F(AicoreNodeConverterUT, GetQosInfoQosForServiceLabelSUCCESS) {
-  auto graph = ShareGraph::AicoreGraph();
-  auto add_node = graph->FindNode("add1");
-  ge::AttrUtils::SetInt(add_node->GetOpDesc(), ge::ATTR_NAME_PARALLEL_GROUP_ID, 1);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  bg::ValueHolderPtr qos = nullptr;
-  EXPECT_EQ(GetQosInfo(add_node, qos), ge::SUCCESS);
 }
 
 TEST_F(AicoreNodeConverterUT, ConvertThirdClassAicoreNode) {

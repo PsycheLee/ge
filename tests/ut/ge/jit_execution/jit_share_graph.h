@@ -19,6 +19,9 @@ struct JitShareGraph {
   static UniqueGraphPtr OneUniqueNode();
   static UniqueGraphPtr OneReshapeNode(const std::vector<int64_t> &input1_dims = {},
                                        const std::vector<int64_t> &input2_dims = {});
+  static UniqueGraphPtr OneReshapeNodeWithHostInput(const std::vector<int64_t> &input1_dims = {},
+                                                    const std::vector<int64_t> &input2_dims = {},
+                                                    const std::vector<int64_t> &input3_dims = {});
   static UniqueGraphPtr OneReshapeNodeTwoRelu();
   static UniqueGraphPtr TwoReshapeNodeTwoRelu();
   static UniqueGraphPtr AddUniqueNode();

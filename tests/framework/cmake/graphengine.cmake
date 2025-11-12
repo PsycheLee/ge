@@ -205,7 +205,6 @@ list(APPEND STUB_LIBS
     platform
     profiler_stub
     hccl_stub
-    qos_manager_stub
     error_manager
     ascend_protobuf
     metadef

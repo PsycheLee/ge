@@ -1471,7 +1471,6 @@ list(APPEND COMMON_SHARED_LIBRARIES
     mmpa_stub
     platform
     hccl_stub
-    qos_manager_stub
     error_manager
     ascend_protobuf
     json
@@ -1628,7 +1627,6 @@ target_link_libraries(ge_davinci_model PRIVATE
     msprof_headers
     hccl_headers
     datagw_headers
-    qos_manager_headers
     adump_headers
     c_sec
     ascend_protobuf
@@ -1660,7 +1658,6 @@ target_link_libraries(ge_build_common PRIVATE
     ascend_protobuf
     json
     gert
-    qos_manager_headers
     ascendcl_stub
 )
 
@@ -1739,7 +1736,6 @@ target_link_libraries(ge_single_op PRIVATE
     msprof_headers
     adump_headers
     hccl_headers
-    qos_manager_headers
     datagw_headers
     ascend_protobuf
     json

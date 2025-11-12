@@ -100,7 +100,6 @@ class SuperKernelV2TaskInfo : public TaskInfo {
 
   Status SetHcomAttr(const size_t node_idx);
 
-  Status SetQosCfg();
   void UpdateTaskId();
 
   Status InitKernel(const domi::TaskDef &task_def, const PisToArgs &args);

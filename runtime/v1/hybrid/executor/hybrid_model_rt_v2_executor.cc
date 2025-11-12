@@ -702,6 +702,16 @@ static void InitTraningTraceInfo(const ComputeGraphPtr compute_graph,
   }
 }
 
+Status HybridModelRtV2Executor::CheckInputIsOnDevice() {
+  // 如果输入Data是kOnDeviceHbm，后续rt2 lowering时就会减少构图，避免执行时判断是否需要H2D
+  if (!run_ctx_.host_exec_flag_ && IsInputPlacementOnDeviceHbm()) {
+    for (size_t i = 0U; i < num_inputs_; i++) {
+      GE_ASSERT_TRUE(rt_inputs_[i]->GetPlacement() == gert::kOnDeviceHbm);
+    }
+  }
+  return SUCCESS;
+}
+
 Status HybridModelRtV2Executor::InitCtx() {
   GE_ASSERT_SUCCESS(run_ctx_.Init(model_));
   if (run_ctx_.host_exec_flag_ && gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kDataDump) != 0UL) {
@@ -1062,6 +1072,8 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
     rt_inputs_[i] = const_cast<gert::Tensor*>(&inputs[i]);
   }
 
+  GE_ASSERT_SUCCESS(CheckInputIsOnDevice());
+
   GE_ASSERT_EQ(outputs.size(), num_outputs_);
   for (size_t i = 0U; i < num_outputs_; i++) {
     rt_outputs_[i] = &outputs[i];
@@ -1321,12 +1333,9 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
 
       input_mem_block.emplace_back(mem_block_to_keep);
     }
-    // 如果输入Data是kOnDeviceHbm，后续rt2 lowering时就会减少构图，避免执行时判断是否需要H2D
-    if (!run_ctx_.host_exec_flag_ && IsInputPlacementOnDeviceHbm()) {
-      GE_ASSERT_TRUE(input->GetPlacement() == gert::kOnDeviceHbm);
-    }
     GELOGI("  Input %zu %s", i, DebugString(*input).c_str());
   }
+  GE_ASSERT_SUCCESS(CheckInputIsOnDevice());
 
   if (run_ctx_.enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
     GE_ASSERT_SUCCESS(TryBatchMemcpy(batch_memcpy_args_));

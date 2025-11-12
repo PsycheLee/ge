@@ -114,10 +114,10 @@ bool IsAivNode(const NodePtr &node) {
   const auto op_desc = node->GetOpDesc();
   bool is_aiv = false;
   if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
-    if (core_type == kTaskTypeAiv) {
+    if ((core_type == kTaskTypeAiv) || (core_type == kTaskTypeMixAiv)) {
       is_aiv = true;
     } else {
-      if ((core_type == kTaskTypeMixAic) || (core_type == kTaskTypeMixAiv)) {
+      if ((core_type == "MIX")) {
         (void)ge::AttrUtils::GetBool(op_desc, "_mix_is_aiv", is_aiv);
       }
     }

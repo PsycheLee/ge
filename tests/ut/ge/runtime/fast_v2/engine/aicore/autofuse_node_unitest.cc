@@ -32,8 +32,6 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/utils/file_utils.h"
 
-extern std::string g_qos_manager_stub_mock;
-
 using namespace ge;
 using namespace gert::bg;
 
@@ -153,11 +151,9 @@ class AutofuseNodeUT : public bg::BgTestAutoCreate3StageFrame {
   void SetUp() override {
     //BgTest::SetUp();
     BgTestAutoCreate3StageFrame::SetUp();
-    g_qos_manager_stub_mock = "";
   }
   void TearDown() override {
     BgTestAutoCreate3StageFrame::TearDown();
-    g_qos_manager_stub_mock = "";
   }
 };
 

@@ -12,6 +12,7 @@
 #include "ge/ge_api.h"
 #include "ge_running_env/fake_engine.h"
 #include "ge_running_env/ge_running_env_faker.h"
+#include "utils/taskdef_builder.h"
 #include "ge_running_env/fake_op.h"
 #include "ge/framework/common/taskdown_common.h"
 #include "common/env_path.h"
@@ -179,6 +180,16 @@ class FakeAiCoreEngineOptimizer : public FakeGraphOptimizer {
     return SUCCESS;
   }
 };
+
+class FakeHostcpuOpsKernelBuilder : public FakeOpsKernelBuilder {
+ public:
+  explicit FakeHostcpuOpsKernelBuilder(const std::string &engine_name) : FakeOpsKernelBuilder(engine_name) {}
+  Status GenerateTask(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) override {
+    tasks.emplace_back(AicpuTaskDefBuilder(node).BuildHostCpuTask(0));
+    return SUCCESS;
+  }
+};
+
 class FakeAiCoreOpsKernelBuilder : public FakeOpsKernelBuilder {
  public:
   explicit FakeAiCoreOpsKernelBuilder(const std::string &engine_name) : FakeOpsKernelBuilder(engine_name) {}

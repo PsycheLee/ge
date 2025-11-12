@@ -173,6 +173,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status PrepareInputData(InputData &current_data, const HybridModelExecutor::ExecuteArgs &args) const;
   Status PostProcResult(std::vector<GeTensor> &outputs) const;
   Status InitCtx();
+  Status CheckInputIsOnDevice();
   Status AllocatorRecycle(const rtStream_t stream) const;
   Status RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const;
   void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);

@@ -40,8 +40,6 @@
 
 using namespace ge;
 using namespace gert::bg;
-extern std::string g_qos_manager_stub_mock;
-extern std::string g_qos_manager_ret;
 
 namespace gert {
 
@@ -348,7 +346,6 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_proto_trans_test) {
   FftsPlusProtoTransfer ffts_proto_transfer(0U, io_addrs, runtime_param, ext_args, mode_addr_idx);
   ffts_proto_transfer.SetFindNodeHandle(find_node_handle);
   size_t total_size = 0;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   auto trans_task_info = ffts_proto_transfer.Transfer(part_desc, ffts_plus_task_def, total_size);
   ASSERT_NE(trans_task_info, nullptr);
   aic_ctx_def->set_atm(0);
@@ -372,173 +369,7 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_proto_trans_test) {
   mix_ctx_def->add_kernel_name("kernel3");
   mix_ctx_def->add_kernel_name("kernel4");
   auto trans_task_info2 = ffts_proto_transfer.Transfer(part_desc, ffts_plus_task_def, total_size);
-  g_qos_manager_stub_mock = "";
   ASSERT_NE(trans_task_info2, nullptr);
-}
-
-TEST_F(FFTSGraphLoweringUT, ffts_plus_proto_trans_set_qos_test) {
-  ComputeGraphPtr ffts_plus_graph = nullptr;
-  ComputeGraphPtr root_graph = nullptr;
-  TBEKernelStore tbe_kernel_store;
-  BuildFftsPlusSingleOpGraph(root_graph, ffts_plus_graph, &tbe_kernel_store);
-
-  auto conv_node = ffts_plus_graph->FindNode("sgt_graph/Conv2D");
-  auto conv_desc = conv_node->GetOpDesc();
-  const auto find_node_handle = [&conv_desc](const uint32_t op_index) -> ge::OpDescPtr {
-    return conv_desc;
-  };
-  std::vector<uintptr_t> io_addrs;
-  std::vector<size_t> mode_addr_idx;
-  const ge::RuntimeParam runtime_param;
-  std::vector<void *> ext_args;
-  FftsPlusProtoTransfer ffts_proto_transfer(0U, io_addrs, runtime_param, ext_args, mode_addr_idx);
-  ffts_proto_transfer.SetFindNodeHandle(find_node_handle);
-
-  // Build FftsTaskDef. aic aiv
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  ctx_def_0.set_context_id(0);
-  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_AICORE));
-  auto aic_ctx_def = ctx_def_0.mutable_aic_aiv_ctx();
-  aic_ctx_def->set_atm(0);
-  aic_ctx_def->set_thread_dim(0);
-  aic_ctx_def->add_successor_list(1);
-  size_t total_size = 0;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  ge::AttrUtils::SetInt(conv_desc, ge::ATTR_NAME_PARALLEL_GROUP_ID, 0xFFFF01FF);
-  auto part_node = root_graph->FindNode("PartitionedCall_0");
-  auto part_opdesc = part_node->GetOpDesc();
-  auto trans_task_info = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def, total_size);
-  ASSERT_EQ(trans_task_info, nullptr);
-
-  // Build FftsTaskDef. mix aic aiv
-  std::shared_ptr<domi::ModelTaskDef> model_task_def1 = MakeShared<domi::ModelTaskDef>();
-  auto &task_def1 = *model_task_def1->add_task();
-  auto &ffts_plus_task_def1 = *task_def1.mutable_ffts_plus_task();
-  auto &ctx_def_1 = *ffts_plus_task_def1.add_ffts_plus_ctx();
-  ctx_def_1.set_context_id(0);
-  ctx_def_1.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
-  auto mix_ctx_def = ctx_def_1.mutable_mix_aic_aiv_ctx();
-  mix_ctx_def->set_atm(0);
-  mix_ctx_def->set_thread_dim(0);
-  size_t total_size1 = 0;
-  auto trans_task_info1 = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def1, total_size1);
-  ASSERT_EQ(trans_task_info1, nullptr);
-
-  // Build FftsTaskDef. SDMA
-  std::shared_ptr<domi::ModelTaskDef> model_task_def2 = MakeShared<domi::ModelTaskDef>();
-  auto &task_def2 = *model_task_def2->add_task();
-  auto &ffts_plus_task_def2 = *task_def2.mutable_ffts_plus_task();
-  auto &ctx_def_2 = *ffts_plus_task_def2.add_ffts_plus_ctx();
-  ctx_def_2.set_context_id(0);
-  ctx_def_2.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_SDMA));
-  auto sdma_ctx_def = ctx_def_2.mutable_sdma_ctx();
-  sdma_ctx_def->set_atm(0);
-  sdma_ctx_def->set_thread_dim(0);
-  size_t total_size2 = 0;
-  auto trans_task_info2 = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def2, total_size2);
-  ASSERT_EQ(trans_task_info2, nullptr);
-
-  // Build FftsTaskDef. data
-  std::shared_ptr<domi::ModelTaskDef> model_task_def3 = MakeShared<domi::ModelTaskDef>();
-  auto &task_def3 = *model_task_def3->add_task();
-  auto &ffts_plus_task_def3 = *task_def3.mutable_ffts_plus_task();
-  auto &ctx_def_3 = *ffts_plus_task_def3.add_ffts_plus_ctx();
-  ctx_def_3.set_context_id(0);
-  ctx_def_3.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_FLUSH_DATA));
-  auto data_ctx_def = ctx_def_3.mutable_data_ctx();
-  data_ctx_def->set_atm(0);
-  data_ctx_def->set_thread_dim(0);
-  size_t total_size3 = 0;
-  ge::AttrUtils::SetInt(part_opdesc, ge::ATTR_NAME_PARALLEL_GROUP_ID, 1);
-  auto trans_task_info3 = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def3, total_size3);
-  g_qos_manager_stub_mock = "";
-  ASSERT_NE(trans_task_info3, nullptr);
-}
-
-TEST_F(FFTSGraphLoweringUT, ffts_plus_proto_trans_get_qos_failed_test) {
-  ComputeGraphPtr ffts_plus_graph = nullptr;
-  ComputeGraphPtr root_graph = nullptr;
-  TBEKernelStore tbe_kernel_store;
-  BuildFftsPlusSingleOpGraph(root_graph, ffts_plus_graph, &tbe_kernel_store);
-
-  auto conv_node = ffts_plus_graph->FindNode("sgt_graph/Conv2D");
-  auto conv_desc = conv_node->GetOpDesc();
-  const auto find_node_handle = [&conv_desc](const uint32_t op_index) -> ge::OpDescPtr {
-    return conv_desc;
-  };
-  std::vector<uintptr_t> io_addrs;
-  std::vector<size_t> mode_addr_idx;
-  const ge::RuntimeParam runtime_param;
-  std::vector<void *> ext_args;
-  FftsPlusProtoTransfer ffts_proto_transfer(0U, io_addrs, runtime_param, ext_args, mode_addr_idx);
-  ffts_proto_transfer.SetFindNodeHandle(find_node_handle);
-
-  // Build FftsTaskDef. aic aiv
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  ctx_def_0.set_context_id(0);
-  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_AICORE));
-  auto aic_ctx_def = ctx_def_0.mutable_aic_aiv_ctx();
-  aic_ctx_def->set_atm(0);
-  aic_ctx_def->set_thread_dim(0);
-  aic_ctx_def->add_successor_list(1);
-  size_t total_size = 0;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  g_qos_manager_ret = "ERROR";
-  auto part_node = root_graph->FindNode("PartitionedCall_0");
-  auto part_opdesc = part_node->GetOpDesc();
-  auto trans_task_info = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def, total_size);
-  ASSERT_EQ(trans_task_info, nullptr);
-
-  // Build FftsTaskDef. mix aic aiv
-  std::shared_ptr<domi::ModelTaskDef> model_task_def1 = MakeShared<domi::ModelTaskDef>();
-  auto &task_def1 = *model_task_def1->add_task();
-  auto &ffts_plus_task_def1 = *task_def1.mutable_ffts_plus_task();
-  auto &ctx_def_1 = *ffts_plus_task_def1.add_ffts_plus_ctx();
-  ctx_def_1.set_context_id(0);
-  ctx_def_1.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
-  auto mix_ctx_def = ctx_def_1.mutable_mix_aic_aiv_ctx();
-  mix_ctx_def->set_atm(0);
-  mix_ctx_def->set_thread_dim(0);
-  size_t total_size1 = 0;
-  auto trans_task_info1 = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def1, total_size1);
-  ASSERT_EQ(trans_task_info1, nullptr);
-
-  // Build FftsTaskDef. SDMA
-  std::shared_ptr<domi::ModelTaskDef> model_task_def2 = MakeShared<domi::ModelTaskDef>();
-  auto &task_def2 = *model_task_def2->add_task();
-  auto &ffts_plus_task_def2 = *task_def2.mutable_ffts_plus_task();
-  auto &ctx_def_2 = *ffts_plus_task_def2.add_ffts_plus_ctx();
-  ctx_def_2.set_context_id(0);
-  ctx_def_2.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_SDMA));
-  auto sdma_ctx_def = ctx_def_2.mutable_sdma_ctx();
-  sdma_ctx_def->set_atm(0);
-  sdma_ctx_def->set_thread_dim(0);
-  size_t total_size2 = 0;
-  auto trans_task_info2 = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def2, total_size2);
-  ASSERT_EQ(trans_task_info2, nullptr);
-
-  // Build FftsTaskDef. data
-  std::shared_ptr<domi::ModelTaskDef> model_task_def3 = MakeShared<domi::ModelTaskDef>();
-  auto &task_def3 = *model_task_def3->add_task();
-  auto &ffts_plus_task_def3 = *task_def3.mutable_ffts_plus_task();
-  auto &ctx_def_3 = *ffts_plus_task_def3.add_ffts_plus_ctx();
-  ctx_def_3.set_context_id(0);
-  ctx_def_3.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_FLUSH_DATA));
-  auto data_ctx_def = ctx_def_3.mutable_data_ctx();
-  data_ctx_def->set_atm(0);
-  data_ctx_def->set_thread_dim(0);
-  size_t total_size3 = 0;
-  ge::AttrUtils::SetInt(part_opdesc, ge::ATTR_NAME_PARALLEL_GROUP_ID, 1);
-  auto trans_task_info3 = ffts_proto_transfer.Transfer(part_opdesc, ffts_plus_task_def3, total_size3);
-  g_qos_manager_stub_mock = "";
-  g_qos_manager_ret = "";
-  ASSERT_EQ(trans_task_info3, nullptr);
 }
 
 TEST_F(FFTSGraphLoweringUT, ffts_plus_proto_trans_aicpu_test) {

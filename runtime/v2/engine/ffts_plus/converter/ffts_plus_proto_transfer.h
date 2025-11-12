@@ -19,7 +19,7 @@
 #include "proto/task.pb.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
-#include "lib_qos_manager.h"
+
 namespace gert {
 void CleanRtFftsPlusTask(rtFftsPlusTaskInfo_t &ffts_plus_task_info);
 using FftsRunAddrHandle = std::function<ge::Status(const uintptr_t logic_addr, uint8_t *&addr)>;
@@ -102,17 +102,6 @@ class FftsPlusProtoTransfer {
   ge::Status InitThrdIoAddrs(const T &ctx_def, const uint16_t thread_id, const int32_t addr_count,
                        const int32_t start_idx = 0) const;
 
-  ge::Status GetStreamTypeForNode(const domi::FftsPlusCtxDef &task_def, uint32_t &parallel_group_id,
-                                  std::string &op_type) const;
-
-  void GetStreamTypeForDataCtx(rtFftsPlusDataCtx_t *const ctx, uint32_t &parallel_group_id) const;
-
-  template<typename T>
-  ge::Status SetQos2Ctx(const domi::FftsPlusCtxDef &task_def, uint32_t &parallel_group_id, string &op_type,
-                        T *const ctx) const;
-
-  bool qos_is_enable_{false};
-  bool qos_label_tuning_{false};
   uintptr_t args_base_{0U};     // runtime args memory
   std::vector<uintptr_t> &io_addrs_;
   std::vector<void *> &ext_info_addrs_;

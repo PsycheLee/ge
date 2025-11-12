@@ -27,7 +27,6 @@
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/op_tiling/tiling_memcheck.h"
 #include "common/op_tiling/tiling_dfx.h"
-#include "lib_qos_manager.h"
 #include "common/dump/dump_utils.h"
 #include "runtime/kernel.h"
 #include "register/op_tiling_registry.h"
@@ -749,7 +748,6 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   args_ex_.argsSize =
       customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
   args_ex_.isNoNeedH2DCopy = 1U;
-  GE_CHK_STATUS_RET_NOLOG(SetQosCfg());
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
 
@@ -2717,33 +2715,6 @@ uint8_t KernelTaskInfo::IsL2CpToDDR(const uint8_t origain_L2_load_to_ddr) const 
     return kL2LoadToDdr;
   }
   return kL2NotLoadToDdr;
-}
-
-Status KernelTaskInfo::SetQosCfg() {
-  bool qos_is_enable = false;
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
-    GE_CHECK_NOTNULL(op_desc_);
-    QosConfig info = {};
-    int32_t device_id = 0;
-    GE_CHK_RT_RET(rtGetDevice(&device_id));
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
-    qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
-    if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-                         parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-             parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      return FAILED;
-    }
-    GELOGI("Kernel task set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u",
-           op_desc_->GetName().c_str(), parallel_group_id, info.qos, info.mpamId);
-    cfg_.qos = static_cast<uint8_t>(info.qos);
-    cfg_.partId = static_cast<uint8_t>(info.mpamId);
-  }
-  return SUCCESS;
 }
 
 Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {

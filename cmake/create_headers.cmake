@@ -88,12 +88,6 @@ target_include_directories(adump_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/pkg_inc/adump
 )
 
-add_library(qos_manager_headers INTERFACE)
-target_include_directories(qos_manager_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager
-)
-
 add_library(ascendcl_headers INTERFACE)
 target_include_directories(ascendcl_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include
