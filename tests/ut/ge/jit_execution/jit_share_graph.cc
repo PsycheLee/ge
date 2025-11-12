@@ -115,6 +115,40 @@ UniqueGraphPtr JitShareGraph::OneUniqueNode() {
   es_graph.SetOutput(relu1, 0);
   return es_graph.Build();
 }
+
+UniqueGraphPtr JitShareGraph::OneReshapeNodeWithHostInput(const std::vector<int64_t> &input1_dims,
+                                                          const std::vector<int64_t> &input2_dims,
+                                                          const std::vector<int64_t> &input3_dims) {
+  es::Graph es_graph("test_graph");
+  auto data = es_graph.CreateInput(0, "data0", nullptr);
+  auto data1 = es_graph.CreateInput(1, "data1", nullptr);
+  auto data2 = es_graph.CreateInput(2, "data2", nullptr);
+  if (input1_dims.size() == 0) {
+    data.SetShape({-1, -1, -1, -1});
+  } else {
+    data.SetShape(input1_dims);
+  }
+
+  if (input2_dims.size() == 0) {
+    data1.SetShape({-1, -1, -1, -1});
+  } else {
+    data1.SetShape(input1_dims);
+  }
+
+  if (input3_dims.size() == 0) {
+    data2.SetShape({-1});
+  } else {
+    data2.SetShape(input2_dims);
+  }
+  auto add = es::Add(data, data1);
+  auto reshape = es::Reshape(add, data2, 4, 4);
+  auto relu1 = es::Relu(reshape);
+  es_graph.SetOutput(relu1, 0);
+  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+                   "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
+                   "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
+  return es_graph.Build();
+}
 /**
  *      data0
  *        |

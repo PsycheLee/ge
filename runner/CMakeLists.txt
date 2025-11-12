@@ -87,7 +87,6 @@ target_link_libraries(ge_runner_v2
         c_sec
         ascend_protobuf
         json
-        qos_manager
         jit_exe
         -Wl,--no-as-needed
         -lrt
@@ -175,7 +174,6 @@ target_link_libraries(ge_runner
         c_sec
         ascend_protobuf
         json
-        qos_manager
         jit_exe
         -Wl,--no-as-needed
         -lrt

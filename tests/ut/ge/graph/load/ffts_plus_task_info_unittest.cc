@@ -38,8 +38,6 @@
 #include "base/registry/op_impl_space_registry_v2_impl.h"
 
 using namespace ge;
-extern std::string g_qos_manager_stub_mock;
-extern std::string g_qos_manager_ret;
 namespace ge {
 class MockRuntime : public RuntimeStub {
  public:
@@ -56,14 +54,10 @@ class UtestFftsPlusTaskInfo : public testing::Test {
  protected:
   void SetUp() {
     ResetNodeIndex();
-    g_qos_manager_stub_mock = "";
-    g_qos_manager_ret = "";
   }
 
   void TearDown() {
     MockRuntime::Reset();
-    g_qos_manager_stub_mock = "";
-    g_qos_manager_ret = "";
     if (g_dev != nullptr) {
       rtFree(g_dev);
       g_dev = nullptr;
@@ -520,7 +514,6 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_hardware_sdma_ctx) {
                                      0UL};
   davinci_model.logical_mem_allocations_.push_back(fm_mem_allocation);
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
 
@@ -1224,7 +1217,6 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_aicaiv_ctx) {
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aivtest"].emplace_back(std::make_pair((void *)(0x1235), 2));
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
 
@@ -1442,7 +1434,6 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
                  rtKernelDetailInfo_t *kernelInfo) -> int {
@@ -1619,7 +1610,6 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx)
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
                  rtKernelDetailInfo_t *kernelInfo) -> int {
@@ -2639,7 +2629,6 @@ TEST_F(UtestFftsPlusTaskInfo, update_ctx_level1_addr_success) {
   smdadef->set_dst_addr_base(0x200);
 
   // cmo
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   domi::FftsPlusCtxDef *datactx = ffts_plus_task_def->add_ffts_plus_ctx();
   datactx->set_op_index(0);
   datactx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_FLUSH_DATA));
@@ -2669,98 +2658,6 @@ TEST_F(UtestFftsPlusTaskInfo, update_ctx_level1_addr_success) {
   const uint32_t addr_low = static_cast<uint32_t>(0x12445 & 0xFFFFFFFFU);
   EXPECT_EQ(ctx->sourceAddressBaseH, addr_high);
   EXPECT_EQ(ctx->sourceAddressBaseL, addr_low);
-}
-
-TEST_F(UtestFftsPlusTaskInfo, test_qos_fail) {
-  DavinciModel davinci_model(0, nullptr);
-  davinci_model.SetFeatureBaseRefreshable(true);
-  domi::ModelTaskDef model_task_def;
-  auto &task_def = *model_task_def.add_task();
-  FftsPlusTaskInfo task_info;
-  rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
-  davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  davinci_model.stream_list_ = {stream};
-  davinci_model.runtime_param_.mem_size = 0x45678;
-
-  task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
-
-  davinci_model.op_list_[0] = CreateOpDesc("test", PARTITIONEDCALL);
-  AttrUtils::SetInt(davinci_model.op_list_[0], "_parallel_group_id", 1);
-
-  ffts_plus_task_def->set_op_index(0);
-  ffts_plus_task_def->set_addr_size(2);
-  InitTaskSQEInfo(ffts_plus_task_def);
-
-  // sdma
-  domi::FftsPlusCtxDef *sdmactx = ffts_plus_task_def->add_ffts_plus_ctx();
-  sdmactx->set_op_index(0);
-  sdmactx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_SDMA));
-  domi::FftsPlusSdmaCtxDef *smdadef = sdmactx->mutable_sdma_ctx();
-  InitSdmaCtx(smdadef);
-  smdadef->set_src_addr_base(0x100);
-  smdadef->set_dst_addr_base(0x200);
-  TaskRunParam task_run_param = {};
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
-
-  PisToArgs args;
-  g_arg_len = task_run_param.args_descs[0U].args_len;
-  rtMalloc(&g_dev, g_arg_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
-  g_host = malloc(g_arg_len);
-  args[0U].host_addr = g_host;
-  args[0U].dev_addr = PtrToValue(g_dev);
-  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
-  task_info.Release();
-  ffts_plus_task_def->clear_ffts_plus_ctx();
-  free(g_host);
-  g_host = nullptr;
-  rtFree(g_dev);
-  g_dev = nullptr;
-
-  // aicaiv
-  domi::FftsPlusCtxDef *aicaivctx = ffts_plus_task_def->add_ffts_plus_ctx();
-  aicaivctx->set_op_index(0);
-  aicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_AICORE));
-  domi::FftsPlusAicAivCtxDef *aicaivdef = aicaivctx->mutable_aic_aiv_ctx();
-  InitAicAivCtx(aicaivdef);
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
-
-  EXPECT_NE(task_info.Init(task_def, &davinci_model, args), SUCCESS);
-  task_info.Release();
-  ffts_plus_task_def->clear_ffts_plus_ctx();
-
-  // mixaicaiv
-  domi::FftsPlusCtxDef *mixaicaivctx = ffts_plus_task_def->add_ffts_plus_ctx();
-  mixaicaivctx->set_op_index(0);
-  mixaicaivctx->set_context_id(0);
-  mixaicaivctx->set_op_type(domi::FftsPlusCtxDef::ATOMIC);
-  mixaicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
-  domi::FftsPlusMixAicAivCtxDef *mixctxdef = mixaicaivctx->mutable_mix_aic_aiv_ctx();
-  InitMixAicAivCtx(mixctxdef);
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
-  PisToArgs args2;
-  g_arg_len = task_run_param.args_descs[0U].args_len;
-  rtMalloc(&g_dev, g_arg_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
-  g_host = malloc(g_arg_len);
-  args2[0U].host_addr = g_host;
-  args2[0U].dev_addr = PtrToValue(g_dev);
-  EXPECT_NE(task_info.Init(task_def, &davinci_model, args2), SUCCESS);
-  task_info.Release();
-  ffts_plus_task_def->clear_ffts_plus_ctx();
-
-  // cmo
-  g_qos_manager_ret = "ERROR";
-  domi::FftsPlusCtxDef *datactx = ffts_plus_task_def->add_ffts_plus_ctx();
-  datactx->set_op_index(0);
-  datactx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_FLUSH_DATA));
-  domi::FftsPlusDataCtxDef *datadef = datactx->mutable_data_ctx();
-  InitDataCtx(datadef);
-  datadef->set_addr_base(0x300);
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
-  EXPECT_NE(task_info.Init(task_def, &davinci_model, args), SUCCESS);
-  task_info.Release();
 }
 
 static void BuildFftsPlusGraphWithSlice2(ComputeGraphPtr &root_graph, ComputeGraphPtr &ffts_subgraph) {
@@ -3220,7 +3117,6 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_aicaiv_ctx) {
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aivtest"].emplace_back(std::make_pair((void *)(0x1235), 2));
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
 
@@ -3268,7 +3164,6 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_cmo_ctx) {
   davinci_model.bin_kernel_handle_.addr_and_pref_cnt_["aivtest"].emplace_back(std::make_pair((void *)(0x1235), 2));
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
 
@@ -3316,7 +3211,6 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaiv_ctx) {
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
                  rtKernelDetailInfo_t *kernelInfo) -> int {
@@ -3382,7 +3276,6 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaic_ctx) {
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
                  rtKernelDetailInfo_t *kernelInfo) -> int {
@@ -3640,7 +3533,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   davinci_model.stream_list_ = {stream};
   davinci_model.runtime_param_.mem_size = 0x45678;
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
                  rtKernelDetailInfo_t *kernelInfo) -> int {
@@ -3765,7 +3657,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_ifa_with_tiling_dependence_successfully) {
                                      0UL};
   davinci_model.logical_mem_allocations_.push_back(fm_mem_allocation);
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc,
                  const uint32_t flag, rtKernelDetailInfo_t *kernelInfo) -> int {
@@ -3888,7 +3779,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_with_l0_exception_dump
                                      0UL};
   davinci_model.logical_mem_allocations_.push_back(fm_mem_allocation);
   task_def.set_stream_id(0);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
   auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc,
                  const uint32_t flag, rtKernelDetailInfo_t *kernelInfo) -> int {

@@ -10,8 +10,8 @@
 #ifndef __ASCENDC_API_REGBASE_ERF_H__
 #define __ASCENDC_API_REGBASE_ERF_H__
 
-static constexpr AscendC::ErfAlgo algo = AscendC::ErfAlgo::SUBSECTION_POLYNOMIAL_APPROXIMATION;
-static constexpr AscendC::ErfConfig erf_config = {algo};
+static constexpr AscendC::ErfAlgo erf_algo = AscendC::ErfAlgo::SUBSECTION_POLYNOMIAL_APPROXIMATION;
+static constexpr AscendC::ErfConfig erf_config = {erf_algo};
 
 template <typename T>
 inline __aicore__ void ErfExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,

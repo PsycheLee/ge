@@ -16,7 +16,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/types.h"
 #include "graph/utils/op_type_utils.h"
-#include "lib_qos_manager.h"
 
 namespace ge {
 std::vector<std::vector<void *>> BuildTaskUtils::GetAddresses(const OpDescPtr &op_desc,
@@ -136,46 +135,5 @@ std::string BuildTaskUtils::GetTaskInfo(const hybrid::TaskContext &task_context)
     }
   }
   return InnerGetTaskInfo(op_desc, input_addrs, output_addrs);
-}
-
-Status BuildTaskUtils::SetQosCfg(const OpDescPtr &op_desc, rtTaskCfgInfo_t &cfg) {
-  GE_CHECK_NOTNULL(op_desc);
-  bool qos_is_enable = false;
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
-    QosConfig info = {};
-    int32_t device_id = 0;
-    GE_CHK_RT_RET(rtGetDevice(&device_id));
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    bool reserved = false;
-    qos_ret = RT_IS_PAR_GID_RESERVED(parallel_group_id, &reserved);
-    GE_ASSERT_TRUE(((qos_ret == QosErrorCode::QOS_SUCCESS) || (qos_ret == QosErrorCode::QOS_NULL_FUNC)),
-                   "Single op task parse gid reserved failed, ret=%d", static_cast<int32_t>(qos_ret));
-    if (reserved) {
-      const std::string reason = "Single op task parallel group id must not be reserved, opname:" + op_desc->GetName() +
-                                 ", group id=" + std::to_string(parallel_group_id);
-      REPORT_PREDEFINED_ERR_MSG("E14002", std::vector<const char_t *>({"attribute", "reason"}),
-                                std::vector<const char_t *>({ATTR_NAME_PARALLEL_GROUP_ID.c_str(), reason.c_str()}));
-      GELOGE(INTERNAL_ERROR,
-             "Single op task parallel group id must not be reserved, group id:0x%x, deviceid:%d, opname:%s",
-             parallel_group_id, device_id, op_desc->GetName().c_str());
-      return FAILED;
-    }
-    qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
-    if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d", parallel_group_id,
-                         device_id, static_cast<int32_t>(qos_ret));
-      GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-             parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      return FAILED;
-    }
-    cfg.qos = static_cast<uint8_t>(info.qos);
-    cfg.partId = static_cast<uint8_t>(info.mpamId);
-    GELOGI("Single op set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u",
-           op_desc->GetName().c_str(), parallel_group_id, info.qos, info.mpamId);
-  }
-
-  return SUCCESS;
 }
 }  // namespace ge

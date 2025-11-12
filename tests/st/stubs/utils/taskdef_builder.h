@@ -17,6 +17,7 @@
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "framework/common/taskdown_common.h"
 #include "register/op_tiling_info.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 class ExtInfoBuilder {

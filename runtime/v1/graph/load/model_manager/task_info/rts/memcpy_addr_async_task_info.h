@@ -33,7 +33,6 @@ class MemcpyAddrAsyncTaskInfo : public TaskInfo {
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
 
  private:
-  Status SetQosCfg(const std::shared_ptr<OpDesc> &op_desc);
   Status HandleZeroCopy(DavinciModel *const davinci_model, uintptr_t base, uint64_t logic_addr);
 
   OpDescPtr op_desc_{nullptr};

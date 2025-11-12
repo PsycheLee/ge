@@ -70,27 +70,12 @@ Status ModelExecutor::Initialize(const std::map<std::string, std::string> &optio
   session_id_ = session_id;
   const auto var_manager = VarManager::Instance(session_id);
   GE_ASSERT_NOTNULL(var_manager);
-  if (!ExecutionRuntime::IsHeterogeneousHost()) {
-    size_t free_mem = 0U;
-    size_t total_mem_size = 0U;
-    GE_CHK_STATUS_RET_NOLOG(GetDeviceMemorySize(free_mem, total_mem_size));
-    const Status status = var_manager->SetMemoryMallocSize(options, total_mem_size);
-    if (status != SUCCESS) {
-      GELOGE(status, "[Set][MemoryMallocSize] failed.");
-      REPORT_INNER_ERR_MSG("E19999", "VarManager SetMemoryMallocSize failed, InnerSession:%" PRIu64 ".", session_id_);
-      return status;
-    }
-  } else {
-    const Status status = var_manager->SetAllMemoryMaxValue(options);
-    if (status != SUCCESS) {
-      GELOGE(status, "[Set][MemoryMallocSize] failed.");
-      REPORT_INNER_ERR_MSG("E19999", "VarManager SetAllMemoryMaxValue failed, InnerSession:%" PRIu64 ".", session_id_);
-      return status;
-    }
-  }
-
+  size_t free_mem = 0U;
+  size_t total_mem_size = 0U;
+  GE_CHK_STATUS_RET_NOLOG(GetDeviceMemorySize(free_mem, total_mem_size));
+  GE_CHK_STATUS_RET(var_manager->SetMemoryMallocSize(options, total_mem_size),
+                    "VarManager SetMemoryMallocSize failed, InnerSession:%" PRIu64 ".", session_id_);
   thread_run_flag_.store(true);
-
   init_flag_ = true;
   return SUCCESS;
 }

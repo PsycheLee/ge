@@ -12769,7 +12769,7 @@ Graph ShareGraph::BuildCVParallelGraph() {
 
   AttrUtils::SetStr(aiv1->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAiv);
   AttrUtils::SetStr(aiv2->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeAiv);
-  AttrUtils::SetStr(aiv3->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kTaskTypeMixAiv);
+  AttrUtils::SetStr(aiv3->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
   AttrUtils::SetBool(aiv3->GetOpDesc(), "_mix_is_aiv", true);
 
   auto aic1 = root_graph->FindNode("aic1");

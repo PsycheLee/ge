@@ -25,7 +25,6 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph/utils/node_utils.h"
-#include "lib_qos_manager.h"
 #include "runtime/kernel.h"
 
 namespace {
@@ -170,7 +169,6 @@ Status SuperKernelV2TaskInfo::Distribute() {
   args_ex_.args = args_;
   args_ex_.argsSize = args_size_;
   args_ex_.isNoNeedH2DCopy = 1U;
-  GE_CHK_STATUS_RET_NOLOG(SetQosCfg());
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
 
@@ -972,33 +970,6 @@ Status SuperKernelV2TaskInfo::InitKernel(const domi::TaskDef &task_def, const Pi
     dump_flag_ = RT_KERNEL_DUMPFLAG;
   }
   return ret;
-}
-
-Status SuperKernelV2TaskInfo::SetQosCfg() {
-  bool qos_is_enable = false;
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
-    GE_CHECK_NOTNULL(op_desc_);
-    QosConfig info = {};
-    int32_t device_id = 0;
-    GE_CHK_RT_RET(rtGetDevice(&device_id));
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
-    qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
-    if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-                         parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-             parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
-      return FAILED;
-    }
-    GELOGI("Super kernel task set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u",
-           op_desc_->GetName().c_str(), parallel_group_id, info.qos, info.mpamId);
-    cfg_.qos = static_cast<uint8_t>(info.qos);
-    cfg_.partId = static_cast<uint8_t>(info.mpamId);
-  }
-  return SUCCESS;
 }
 
 void SuperKernelV2TaskInfo::UpdateTaskId() {

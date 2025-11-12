@@ -19,25 +19,12 @@
 namespace ge {
 namespace {
 /**
- * P2pNode 扩展属性的索引，若需要扩展，请新增枚举类型
- */
-constexpr const char_t kP2pNodeType[] = "P2pNodeType";
-constexpr const char_t kP2pNodeGroupName[] = "P2pNodeGroupName";
-constexpr const char_t kP2pNodeTag[] = "P2pNodeTag";
-constexpr const char_t kP2pNodePeerRank[] = "P2pNodePeerRank";
-constexpr const char_t kP2pNodeRealEventPeerRank[] = "P2pNodeRealEventPeerRank";
-constexpr const char_t kP2pNodeDeviceIndices[] = "P2pNodeDeviceIndices";
-constexpr const char_t kP2pNodeIsOutput[] = "P2pNodeIsOutput";
-constexpr const char_t kP2pNodeNeedDeploy[] = "P2pNodeNeedDeploy";
-
-/**
  * QueueDef 属性的索引，若需要扩展，请新增枚举类型
  */
 constexpr const char_t kQueueDepth[] = "QueueDepth";
 constexpr const char_t kQueueEnqueuePolicy[] = "QueueEnqueuePolicy";
 constexpr const char_t kQueueNodeAction[] = "QueueNodeAction";
 
-constexpr bool kDefaultBool = false;
 constexpr char_t kDefaultStrVal[] = "";
 constexpr int64_t kDefaultInt64Val = -1;
 constexpr char_t kDefaultEnqueuePolicy[] = "FIFO";
@@ -186,93 +173,6 @@ Status Endpoint::Deserialize(const ge::flow_model::proto::ModelRelationDef_Endpo
   return SUCCESS;
 }
 
-Status P2pNode::GetNameByWrappedPartitionedCall(const NodePtr &src_node, std::string &new_endpoint_name) const {
-  // all pair endpoint's src anchors are all same
-  const ge::ComputeGraphPtr &src_graph = src_node->GetOwnerComputeGraph();
-  GE_ASSERT_NOTNULL(src_graph);
-  const auto &parent_node = src_graph->GetParentNode();
-  GE_CHECK_NOTNULL(parent_node);
-  // must call after partitioned call has been wrapped
-  // PARTITIONED_CALL all data output has been used as the name of queue,
-  // send/recv event relation is not shown in the graph, out index should add out data size
-  // so, use wrapped PARTITIONED_CALL node name + event tag as the unique endpoint name,
-  new_endpoint_name = parent_node->GetName() + ":sr_tag_" + std::to_string(GetTag()) + "_" + GetType();
-  GELOGD("Get endpoint name %s, partitioned call out size[%u], tag[%ld]", new_endpoint_name.c_str(),
-         parent_node->GetOutDataNodesSize(), GetTag());
-  return SUCCESS;
-}
-
-P2pNode &P2pNode::SetType(const std::string &event_type) {
-  endpoint_.SetAttr(kP2pNodeType, event_type);
-  return *this;
-}
-
-P2pNode &P2pNode::SetGroupName(const std::string &group_name) {
-  endpoint_.SetAttr(kP2pNodeGroupName, group_name);
-  return *this;
-}
-
-P2pNode &P2pNode::SetTag(const int64_t tag) {
-  endpoint_.SetAttr(kP2pNodeTag, tag);
-  return *this;
-}
-
-P2pNode &P2pNode::SetPeerRank(const int64_t peer_rank) {
-  endpoint_.SetAttr(kP2pNodePeerRank, peer_rank);
-  return *this;
-}
-
-P2pNode &P2pNode::SetLogicPeerRank(const int64_t logic_peer_rank) {
-  endpoint_.SetAttr(kP2pNodeRealEventPeerRank, logic_peer_rank);
-  return *this;
-}
-
-P2pNode &P2pNode::SetDeviceIndices(const std::string &indices) {
-  endpoint_.SetAttr(kP2pNodeDeviceIndices, indices);
-  return *this;
-}
-
-P2pNode &P2pNode::SetIsOutput(const bool is_output) {
-  endpoint_.SetAttr(kP2pNodeIsOutput, is_output);
-  return *this;
-}
-
-P2pNode &P2pNode::SetNeedDeploy(const bool need_deploy) {
-  endpoint_.SetAttr(kP2pNodeNeedDeploy, need_deploy);
-  return *this;
-}
-
-std::string P2pNode::GetType() const {
-  return endpoint_.GetAttr<std::string>(kP2pNodeType, kDefaultStrVal);
-}
-
-std::string P2pNode::GetGroupName() const {
-  return endpoint_.GetAttr<std::string>(kP2pNodeGroupName, kDefaultStrVal);
-}
-
-int64_t P2pNode::GetTag() const {
-  return endpoint_.GetAttr<int64_t>(kP2pNodeTag, kDefaultInt64Val);
-}
-
-int64_t P2pNode::GetPeerRank() const {
-  return endpoint_.GetAttr<int64_t>(kP2pNodePeerRank, kDefaultInt64Val);
-}
-
-int64_t P2pNode::GetLogicPeerRank() const {
-  return endpoint_.GetAttr<int64_t>(kP2pNodeRealEventPeerRank, kDefaultInt64Val);
-}
-
-std::string P2pNode::GetDeviceIndices() const {
-  return endpoint_.GetAttr<std::string>(kP2pNodeDeviceIndices, kDefaultStrVal);
-}
-
-bool P2pNode::IsOutput() const {
-  return endpoint_.GetAttr<bool>(kP2pNodeIsOutput, kDefaultBool);
-}
-
-bool P2pNode::GetNeedDeploy() const {
-  return endpoint_.GetAttr<bool>(kP2pNodeNeedDeploy, kDefaultBool);
-}
 QueueNodeUtils &QueueNodeUtils::SetDepth(const int64_t depth) {
   endpoint_.SetAttr(kQueueDepth, depth);
   return *this;

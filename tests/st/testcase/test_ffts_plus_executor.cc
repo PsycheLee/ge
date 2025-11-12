@@ -45,14 +45,10 @@ using namespace std;
 using namespace testing;
 using namespace optiling;
 
-extern std::string g_qos_manager_stub_mock;
-extern std::string g_qos_manager_ret;
 namespace ge {
 class FftsPlusTest : public testing::Test {
  protected:
   void SetUp() {
-    g_qos_manager_stub_mock = "";
-    g_qos_manager_ret = "";
     char runtime2_env[MMPA_MAX_PATH] = {'0'};
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
     ReInitGe();
@@ -89,8 +85,6 @@ class FftsPlusTest : public testing::Test {
   }
 
   void TearDown() {
-    g_qos_manager_stub_mock = "";
-    g_qos_manager_ret = "";
     RTS_STUB_TEARDOWN();
     OpTilingFuncRegistry::RegisteredOpFuncInfo().erase(CONV2D);
     OpTilingRegistryInterf_V2::RegisteredOpInterf().erase(CONV2D);
@@ -416,11 +410,7 @@ static void RunPureStaticFftsPlusGraph(const ComputeGraphPtr &root_graph, const 
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
-  if (g_qos_manager_ret == "ERROR") {
-    EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
-  } else {
-    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
-  }
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
   EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
@@ -804,7 +794,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
     DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
 
     // Test for Load.
-    g_qos_manager_stub_mock = "rtGetQosEnableStatus";
     ModelExecutor model_executor;
     ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
@@ -847,7 +836,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
     DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
 
     // Test for Load.
-    g_qos_manager_stub_mock = "rtGetQosEnableStatus";
     ModelExecutor model_executor;
     ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
@@ -950,7 +938,6 @@ TEST_F(FftsPlusTest, ffts_plus_error_tracking_test) {
   DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
 
   // Test for Load.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
@@ -1353,7 +1340,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_init_task_def) {
   AttrUtils::SetInt(ffts_plus_graph->GetParentNode()->GetOpDesc(), "_parallel_group_id", 0);
 
   // Build FftsTaskDef.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   InitFftsplusTaskDef(ffts_plus_graph, task_def);
@@ -1366,33 +1352,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_init_task_def) {
   InitCondSwitchCtx(ffts_plus_graph, switch_def, "sgt_graph/Relu");
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
 
-  g_qos_manager_ret = "ERROR";
-  RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
-}
-
-TEST_F(FftsPlusTest, ffts_plus_graph_qos_reserved_id) {
-  ComputeGraphPtr root_graph;
-  ComputeGraphPtr ffts_plus_graph;
-  BuildFftsPlusGraph(root_graph, ffts_plus_graph);
-  AttrUtils::SetInt(ffts_plus_graph->GetParentNode()->GetOpDesc(), "_parallel_group_id", 0x30000U);
-
-  // Build FftsTaskDef.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  InitFftsplusTaskDef(ffts_plus_graph, task_def);
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-  auto &sdma_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitSdmaDef(ffts_plus_graph, sdma_def, "sgt_graph/Conv2D");
-  auto &data_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitDataCtx(ffts_plus_graph, data_def, "sgt_graph/Add");
-  auto &switch_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitCondSwitchCtx(ffts_plus_graph, switch_def, "sgt_graph/Relu");
-
-  const auto Conv2D = ffts_plus_graph->FindNode("sgt_graph/Conv2D");
-  const auto op_desc = Conv2D->GetOpDesc();
-  AttrUtils::SetInt(op_desc, "_parallel_group_id", 0x30000U);
-  g_qos_manager_ret = "ERROR";
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
 }
 
@@ -1402,7 +1361,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def) {
   BuildFftsPlusGraph(root_graph, ffts_plus_graph);
 
   // Build FftsTaskDef.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   InitFftsplusTaskDef(ffts_plus_graph, task_def);
@@ -1416,7 +1374,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def) {
 
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
 
-  g_qos_manager_ret = "ERROR";
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
 }
 
@@ -1427,7 +1384,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_ptr) {
   BuildFftsPlusGraph(root_graph, ffts_plus_graph);
 
   // Build FftsTaskDef.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   InitFftsplusTaskDef(ffts_plus_graph, task_def);
@@ -1441,7 +1397,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_ptr) {
 
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
 
-  g_qos_manager_ret = "ERROR";
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
@@ -1453,7 +1408,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_dump) {
   BuildFftsPlusGraph(root_graph, ffts_plus_graph);
 
   // Build FftsTaskDef.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   InitFftsplusTaskDef(ffts_plus_graph, task_def);
@@ -1474,7 +1428,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_dump) {
   DumpManager::GetInstance().GetDumpProperties(session_id).SetDumpList("");
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
 
-  g_qos_manager_ret = "ERROR";
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
@@ -1537,7 +1490,6 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_auto_graph_with_mix_load_fail) {
   graph_node->SetAsync(true);
 
   // Test for Load.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   ModelExecutor model_executor;
   ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();

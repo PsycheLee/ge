@@ -12,8 +12,8 @@
 
 #include "kernel_operator.h"
 
-static constexpr AscendC::TanhAlgo algo = AscendC::TanhAlgo::SUBSECTION_COMPENSATION;
-static constexpr AscendC::TanhConfig tanh_config = {algo};
+static constexpr AscendC::TanhAlgo tanh_algo = AscendC::TanhAlgo::SUBSECTION_COMPENSATION;
+static constexpr AscendC::TanhConfig tanh_config = {tanh_algo};
 
 template <typename T>
 inline __aicore__ void TanhExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,

@@ -61,8 +61,6 @@
 #include "common/dump/dump_manager.h"
 
 USING_FAKE_NS
-extern std::string g_qos_manager_stub_mock;
-extern std::string g_qos_manager_ret;
 namespace ge {
 constexpr int64_t kMemtypeHostCompileIndependent = 2;
 REG_OP(FakeOpForSingleOp)
@@ -392,14 +390,10 @@ class SingleOpTest : public testing::Test {
   void SetUp() {
     env_.InstallDefault();
     rtStreamCreate(&stream_, 0);
-    g_qos_manager_stub_mock = "";
-    g_qos_manager_ret = "";
     gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
   }
 
   void TearDown() {
-    g_qos_manager_stub_mock = "";
-    g_qos_manager_ret = "";
     MockRuntime::SetInstance(nullptr);
     GeExecutor::ReleaseSingleOpResource(stream_);
     GeExecutor::ReleaseResource();
@@ -759,7 +753,6 @@ TEST_F(SingleOpTest, TestStaticAiCore) {
   registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
 }
 
@@ -787,64 +780,6 @@ TEST_F(SingleOpTest, TestStaticAiCoreErrorTracking) {
   rt_exception_info.streamid = 0;
   rt_exception_info.taskid = 0;
   ErrorTrackingCallback(&rt_exception_info);
-}
-
-TEST_F(SingleOpTest, TestStaticAiCoreQosFail) {
-  MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
-  auto op_desc = CreateOp(RELU);
-  AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
-  AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
-  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
-  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-  AttrUtils::SetInt(op_desc, "op_para_size", 512);
-  AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0xFFFFFFFE);
-
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  ModelBufferData model_buffer;
-  EXPECT_EQ(BuildSingleOp(op_desc, model_buffer), SUCCESS);
-  ModelData model_data;
-  model_data.model_data = model_buffer.data.get();
-  model_data.model_len = model_buffer.length;
-  SingleOp *single_op = nullptr;
-  GeExecutor ge_executor;
-  EXPECT_NE(ge_executor.LoadSingleOpV2("aicore_op", model_data, stream_, &single_op, model_id++), SUCCESS);
-}
-
-TEST_F(SingleOpTest, TestStaticAiCoreQosReservedId) {
-  MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
-  auto op_desc = CreateOp(RELU);
-  AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
-  AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
-  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
-  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-  AttrUtils::SetInt(op_desc, "op_para_size", 512);
-  AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0x30000U);
-
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  ModelBufferData model_buffer;
-  EXPECT_EQ(BuildSingleOp(op_desc, model_buffer), SUCCESS);
-  ModelData model_data;
-  model_data.model_data = model_buffer.data.get();
-  model_data.model_len = model_buffer.length;
-  SingleOp *single_op = nullptr;
-  GeExecutor ge_executor;
-  EXPECT_NE(ge_executor.LoadSingleOpV2("aicore_op", model_data, stream_, &single_op, model_id++), SUCCESS);
 }
 
 /**
@@ -1079,7 +1014,6 @@ TEST_F(SingleOpTest, TestMixl2StaticOpHostMem) {
 TEST_F(SingleOpTest, TestMemcpyAsync) {
   MockForGenerateTask("RTSLib", GenerateTaskForMemcpyAsync);
   auto op_desc = CreateOp(MEMCPYASYNC);
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
 }
 

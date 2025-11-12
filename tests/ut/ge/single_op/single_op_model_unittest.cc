@@ -41,12 +41,11 @@ struct AicpuTaskStruct {
 }__attribute__((packed));
 }  // namespace
 
-extern std::string g_qos_manager_stub_mock;
 class UtestSingleOpModel : public testing::Test {
  protected:
-  void SetUp() {g_qos_manager_stub_mock = "";}
+  void SetUp() {}
 
-  void TearDown() {g_qos_manager_stub_mock = "";}
+  void TearDown() {}
 };
 
 //rt api stub
@@ -138,7 +137,6 @@ TEST_F(UtestSingleOpModel, test_init_model) {
 
   ASSERT_EQ(model.SetInputsAndOutputs(single_op), SUCCESS);
 
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   ASSERT_NE(model.BuildTaskList(*stream_resource, single_op), SUCCESS);
 
@@ -543,102 +541,7 @@ TEST_F(UtestSingleOpModel, BuildTaskList) {
   model.model_helper_.model_ = ge_model;
   model.op_list_.emplace(0, node);
   model.root_ge_model_ = ge_model;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
   ASSERT_EQ(model.BuildTaskList(*res, single_op), SUCCESS);
-  MemcpyAsyncTask mem_task;
-  for (auto &task: single_op.tasks_) {
-    ASSERT_EQ(task->LaunchKernel(single_op.stream_), SUCCESS);
-  }
-  rtStreamDestroy(stream);
-  delete res;
-}
-
-TEST_F(UtestSingleOpModel, BuildTaskListQosFail) {
-  ComputeGraphPtr graph = make_shared<ComputeGraph>("single_op");
-  GeModelPtr ge_model = make_shared<GeModel>();
-  ge_model->SetGraph(graph);
-  shared_ptr<domi::ModelTaskDef> model_task_def = make_shared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_task_def);
-  NodePtr node = nullptr;
-  {
-    auto op_desc2 = std::make_shared<ge::OpDesc>("memcpy", MEMCPYASYNC);
-    GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
-    op_desc2->AddInputDesc(tensor);
-    op_desc2->AddOutputDesc(tensor);
-    op_desc2->SetInputOffset({0});
-    op_desc2->SetOutputOffset({0});
-    (void)AttrUtils::SetInt(op_desc2, "_parallel_group_id", 0xFFFFFFFE);
-    node = graph->AddNode(op_desc2);
-
-    domi::TaskDef *task_def = model_task_def->add_task();
-    task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
-    domi::MemcpyAsyncDef *memcpy_async2 = task_def->mutable_memcpy_async();
-    memcpy_async2->set_src(0);
-    memcpy_async2->set_dst(0);
-    memcpy_async2->set_dst_max(512);
-    memcpy_async2->set_count(1);
-    memcpy_async2->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
-    memcpy_async2->set_op_index(0);
-  }
-
-  string model_data_str = "123456789";
-  SingleOpModel model("model", model_data_str.c_str(), model_data_str.size());
-  StreamResource *res = new (std::nothrow) StreamResource(1);
-  std::mutex stream_mu1;
-  rtStream_t stream = nullptr;
-  rtStreamCreate(&stream, 0);
-  SingleOpImpl single_op(res, &stream_mu1, stream);
-  model.model_helper_.model_ = ge_model;
-  model.op_list_.emplace(0, node);
-  model.root_ge_model_ = ge_model;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  ASSERT_NE(model.BuildTaskList(*res, single_op), SUCCESS);
-  rtStreamDestroy(stream);
-  delete res;
-}
-
-TEST_F(UtestSingleOpModel, BuildTaskListQosReservedId) {
-  ComputeGraphPtr graph = make_shared<ComputeGraph>("single_op");
-  GeModelPtr ge_model = make_shared<GeModel>();
-  ge_model->SetGraph(graph);
-  shared_ptr<domi::ModelTaskDef> model_task_def = make_shared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_task_def);
-  NodePtr node = nullptr;
-  {
-    auto op_desc_ptr = std::make_shared<ge::OpDesc>("memcpy", MEMCPYASYNC);
-    GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
-    op_desc_ptr->AddInputDesc(tensor);
-    op_desc_ptr->AddOutputDesc(tensor);
-    op_desc_ptr->SetInputOffset({0});
-    op_desc_ptr->SetOutputOffset({0});
-    (void)AttrUtils::SetInt(op_desc_ptr, "_parallel_group_id", 0x30000U);
-    node = graph->AddNode(op_desc_ptr);
-
-    domi::TaskDef *task_def = model_task_def->add_task();
-    task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
-    domi::MemcpyAsyncDef *memcpy_async_def = task_def->mutable_memcpy_async();
-    memcpy_async_def->set_src(0);
-    memcpy_async_def->set_dst(0);
-    memcpy_async_def->set_dst_max(512);
-    memcpy_async_def->set_count(1);
-    memcpy_async_def->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
-    memcpy_async_def->set_op_index(0);
-  }
-
-  string model_data_str = "123456789";
-  SingleOpModel model("model", model_data_str.c_str(), model_data_str.size());
-  StreamResource *res = new (std::nothrow) StreamResource(1);
-  std::mutex stream_mutex;
-  rtStream_t stream = nullptr;
-  rtStreamCreate(&stream, 0);
-  SingleOpImpl single_op(res, &stream_mutex, stream);
-  model.model_helper_.model_ = ge_model;
-  model.op_list_.emplace(0, node);
-  model.root_ge_model_ = ge_model;
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  ASSERT_NE(model.BuildTaskList(*res, single_op), SUCCESS);
   MemcpyAsyncTask mem_task;
   for (auto &task: single_op.tasks_) {
     ASSERT_EQ(task->LaunchKernel(single_op.stream_), SUCCESS);

@@ -107,7 +107,6 @@ list(APPEND STUB_LIBS
     mmpa_stub
     profiler_stub
     hccl_stub
-    qos_manager_stub
     error_manager
     ascend_protobuf
     json

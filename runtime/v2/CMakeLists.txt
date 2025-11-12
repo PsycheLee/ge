@@ -62,7 +62,6 @@ target_link_libraries(gert_static PRIVATE
         metadef_headers
         runtime_headers
         datagw_headers
-        qos_manager
         ascend_dump
         json
         ascend_protobuf_static
@@ -94,7 +93,6 @@ target_link_libraries(gert PRIVATE
         graph
         register
         opp_registry
-        qos_manager
         error_manager
         ascend_protobuf
         c_sec

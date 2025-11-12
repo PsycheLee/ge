@@ -37,7 +37,6 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "engine/node_converter_utils.h"
 #include "engine/aicore/graph_builder/bg_aicore_memory.h"
-#include "lib_qos_manager.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "exe_graph/lowering/value_holder_utils.h"
@@ -67,7 +66,6 @@ constexpr char const *kAtomicCoreTypeKey = "_atomic_cube_vector_core_type";
 constexpr char const *kTbeOpAtomicInt64Values = "tbe_op_atomic_int64_values";
 constexpr char const *kTbeOpAtomicFloatValues = "tbe_op_atomic_float_values";
 constexpr size_t const AtomicTaskdefMinNum = 2;
-constexpr uint32_t DefaultParallelGroupId = 0xFFFFFFFFU;
 
 ge::ComputeGraphPtr GetOriginGraphFromUbNode(const ge::NodePtr &node) {
   ge::ComputeGraphPtr graph_ptr = nullptr;
@@ -258,41 +256,11 @@ std::vector<bg::ValueHolderPtr> SetOutputShape(const ge::NodePtr &node,
   return ref_output_shapes;
 }
 
-ge::Status GetQosInfo(const ge::NodePtr &node, bg::ValueHolderPtr &qos) {
-  bool qos_is_enable = false;
-  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
+ge::Status GetQosInfo(bg::ValueHolderPtr &qos) {
   rtTaskCfgInfo_t qos_info = {};
   qos_info.qos = 0;
   qos_info.partId = 0;
-  if (qos_ret != QosErrorCode::QOS_SUCCESS || !qos_is_enable) {
-    qos = bg::ValueHolder::CreateConst(&qos_info, sizeof(qos_info));
-    return ge::SUCCESS;
-  }
-
-  uint32_t parallel_group_id = DefaultParallelGroupId;
-  if (ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id)) {
-    if ((parallel_group_id > static_cast<uint32_t>(QosStreamGroupId::STREAM_MAX_GROUP_ID)) &&
-        (parallel_group_id != static_cast<uint32_t>(DefaultParallelGroupId))) {
-      GELOGE(ge::FAILED, "[GetStmType][Node:%s] Qos parallel_group_id %u is invalid.",
-             node->GetOpDesc()->GetName().c_str(), parallel_group_id);
-      return ge::FAILED;
-    }
-  }
-
-  int32_t device_id = 0;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
-
-  QosConfig qos_cfg;
-  if (RT_GET_QOS_CONFIG(parallel_group_id, device_id, &qos_cfg) !=
-      QosErrorCode::QOS_SUCCESS) {
-    GELOGE(ge::FAILED, "[GetStmType][Node:%s] Get stream engine qos failed.", node->GetOpDesc()->GetName().c_str());
-    return ge::FAILED;
-  }
-  qos_info.qos = qos_cfg.qos;
-  qos_info.partId = qos_cfg.mpamId;
   qos = bg::ValueHolder::CreateConst(&qos_info, sizeof(qos_info));
-  GELOGD("node[%s]'s groupId value is %u, qos is %d, mpamId is %d.", node->GetOpDesc()->GetName().c_str(),
-         parallel_group_id, qos_cfg.qos, qos_cfg.mpamId);
   return ge::SUCCESS;
 }
 
@@ -572,7 +540,7 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
 
   // 4. get qos info
   bg::ValueHolderPtr qos = nullptr;
-  if (GetQosInfo(atomic_node, qos) != ge::SUCCESS) {
+  if (GetQosInfo(qos) != ge::SUCCESS) {
     return nullptr;
   }
 
@@ -647,7 +615,7 @@ static bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const Lowe
 
   // 3. get qos info
   bg::ValueHolderPtr qos = nullptr;
-  if (GetQosInfo(atomic_node, qos) != ge::SUCCESS) {
+  if (GetQosInfo(qos) != ge::SUCCESS) {
     return nullptr;
   }
 
@@ -752,7 +720,7 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::Node
 
   // 6. get qos info
   bg::ValueHolderPtr qos = nullptr;
-  if (GetQosInfo(node, qos) != ge::SUCCESS) {
+  if (GetQosInfo(qos) != ge::SUCCESS) {
     return {};
   }
 
@@ -919,7 +887,7 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
 
   // 6. get qos info
   bg::ValueHolderPtr qos = nullptr;
-  if (GetQosInfo(node, qos) != ge::SUCCESS) {
+  if (GetQosInfo(qos) != ge::SUCCESS) {
     return {};
   }
   DfxExeArg dfx_exe_arg = GetOpDfxExeArg(node);
@@ -1121,7 +1089,7 @@ LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &
 
   // 5. get qos info
   bg::ValueHolderPtr qos = nullptr;
-  if (GetQosInfo(node, qos) != ge::SUCCESS) {
+  if (GetQosInfo(qos) != ge::SUCCESS) {
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Get qos info failed.")), {}, {}, {}};
   }
   DfxExeArg dfx_exe_arg = GetOpDfxExeArg(node);

@@ -17,7 +17,6 @@
 #include "single_op/single_op.h"
 #include "single_op/single_op_model.h"
 #include "hybrid/node_executor/task_context.h"
-#include "lib_qos_manager.h"
 
 namespace ge {
 class BuildTaskUtils {
@@ -35,7 +34,6 @@ class BuildTaskUtils {
                                  const std::vector<DataBuffer> &inputs,
                                  const std::vector<DataBuffer> &outputs);
   static std::string GetTaskInfo(const hybrid::TaskContext& task_context);
-  static Status SetQosCfg(const OpDescPtr &op_desc, rtTaskCfgInfo_t &cfg);
 
   template<typename T>
   static std::string VectorToString(const std::vector<T> &values) {

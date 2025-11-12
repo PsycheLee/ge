@@ -24,7 +24,6 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "common/op_tiling/op_tiling_rt2.h"
-#include "lib_qos_manager.h"
 
 namespace ge {
 void CleanRtFftsPlusTask(rtFftsPlusTaskInfo_t &ffts_plus_task_info) noexcept;
@@ -194,9 +193,6 @@ class FftsPlusProtoTransfer {
   Status GetThreadIoAddr(ge::AttrHolder &obj, const T &ctx_def, std::vector<uint64_t> &addr_offset,
                          const uint32_t thread_id, const int32_t idx, const int32_t start_idx) const;
 
-  template<typename T>
-  Status SetQos2Ctx(const uint32_t parallel_group_id, T *const ctx) const;
-
   Status ConstructArgsFromFormat(const domi::FftsPlusMixAicAivCtxDef &ctx_def, const ArgsFormatHolder &format_holder);
 
   Status AssembleTilingContextArgs(const ArgDesc &arg_desc);
@@ -213,8 +209,6 @@ class FftsPlusProtoTransfer {
   uint32_t block_dim_ = 0U;
   std::unordered_map<std::shared_ptr<optiling::OpRunInfoV2>,
       std::unordered_map<std::string, size_t>> tiling_info_addr_pos_;
-  bool qos_is_enable_{false};
-  bool qos_label_tuning_{false};
   int32_t device_id_{0};
 
   std::vector<void *> &ext_info_addrs_;

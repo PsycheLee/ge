@@ -19,7 +19,6 @@
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include <iostream>
-extern std::string g_qos_manager_stub_mock;
 
 namespace ge {
 namespace {
@@ -66,10 +65,8 @@ class UtestHcclTaskInfo : public testing::Test {
  protected:
   void SetUp() {
     g_unload_called_count = 0;
-    g_qos_manager_stub_mock = "";
   }
   void TearDown() {
-    g_qos_manager_stub_mock = "";
   }
 };
 
@@ -617,62 +614,6 @@ TEST_F(UtestHcclTaskInfo, Calculate_Update_Args) {
   EXPECT_NE(ret, SUCCESS);
   task_def.clear_kernel_hccl();
   RuntimeStub::SetInstance(nullptr);
-}
-
-TEST_F(UtestHcclTaskInfo, success_task_init_with_qos) {
-  PisToArgs args;
-  const PisToPersistentWorkspace persistant_workspace = {};
-  IowAddrs iow_addrs;
-  args[0].dev_addr = 3;
-  args[1].dev_addr = 3;
-  iow_addrs.input_logic_addrs = {{1, 0}};
-  iow_addrs.output_logic_addrs = {{2, 0}};
-  iow_addrs.workspace_logic_addrs = {{1, 0}};
-
-  DavinciModel model(0, nullptr);
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_ = {stream};
-  model.stream_flag_list_ = {0};
-  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
-  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
-  OpsKernelExecutorManager::GetInstance().Initialize({});
-  OpsKernelExecutorManager::GetInstance().executors_[kEngineNameHccl] = std::make_shared<HcclOpsKernelInfoStore>();
-
-  domi::TaskDef task_def;
-  domi::KernelHcclDef *kernel_hccl_def = task_def.mutable_kernel_hccl();
-  kernel_hccl_def->set_op_index(0);
-  kernel_hccl_def->set_hccl_type("HcomAllReduce");
-  GeTensorDesc desc;
-  auto op_desc = std::make_shared<OpDesc>("hcom_reduce", HCOMREDUCE);
-  AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, 0);
-  AttrUtils::SetStr(op_desc, HCOM_ATTR_REDUCE_TYPE, "min");
-  AttrUtils::SetBool(op_desc, ATTR_NAME_IS_UNKNOWN_SHAPE, true);
-  op_desc->SetStreamId(0);
-  op_desc->SetId(0);
-  op_desc->AddInputDesc(desc);
-  op_desc->AddOutputDesc(desc);
-  op_desc->SetInputOffset({8});
-  op_desc->SetWorkspaceBytes({150});
-  op_desc->SetWorkspace({200});   // offset
-  op_desc->SetOpKernelLibName(kEngineNameHccl);
-  model.op_list_[op_desc->GetId()] = op_desc;
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-
-  HcclTaskInfo hccl_task_info;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 1);
-  EXPECT_EQ(hccl_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-  for (size_t i = 0U; i < hccl_task_info.kernel_hccl_infos_.size(); i++) {
-      EXPECT_EQ(hccl_task_info.kernel_hccl_infos_[i].hcclQosCfg, 0x0011);
-  }
-
-  HcclTaskInfo hccl_task_info1;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0xFFFFFFFE);
-  EXPECT_EQ(hccl_task_info1.Init(task_def, &model, args, persistant_workspace, iow_addrs), FAILED);
-  task_def.clear_kernel_hccl();
-  OpsKernelExecutorManager::GetInstance().executors_.clear();
 }
 
 TEST_F(UtestHcclTaskInfo, AllToAll_GetCount_Success) {

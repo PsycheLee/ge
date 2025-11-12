@@ -67,6 +67,20 @@ Status FreeInputsAllocByJit(std::vector<MemBlock *> &input_blocks) {
   }
   return SUCCESS;
 }
+
+Status CopyHostInputToDeviceAfterSlice(std::vector<gert::Tensor> *inputs, std::vector<MemBlock *> &input_mem_block,
+                                       std::shared_ptr<ge::Allocator> device_allocator) {
+  MemBlock *mem_block_to_keep = nullptr;
+  for (size_t i = 0U; i < inputs->size(); i++) {
+    if ((*inputs)[i].GetPlacement() == gert::TensorPlacement::kOnHost) {
+      GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(
+          device_allocator.get(), (*inputs)[i].GetAddr(), (*inputs)[i].GetSize(), (*inputs)[i], mem_block_to_keep));
+      GE_ASSERT_NOTNULL(mem_block_to_keep);
+      input_mem_block.emplace_back(mem_block_to_keep);
+    }
+  }
+  return SUCCESS;
+}
 }  // namespace
 JitExecutor::JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
                          CompileContext &compile_context, CompiledModelCache &cmc, std::mutex &mutex)
@@ -193,6 +207,15 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
   auto inputs = &tensors0;
   auto outputs = &tensors1;
 
+  std::vector<MemBlock *> input_mem_block;
+  auto free_mem_block_callback = [&input_mem_block] () {
+    for (auto &mem_block : input_mem_block) {
+      mem_block->Free();
+    }
+    input_mem_block.clear();
+  };
+  GE_MAKE_GUARD(free_mem, free_mem_block_callback);
+
   while (ep != nullptr) {
     PrepareOutputs(*ep, *outputs, ge_tensors);
     GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream_, *inputs, *outputs, ep));
@@ -200,8 +223,10 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
       JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]), task);
     }
     JIT_ASSERT_SUCCESS(order_.NextPoint(*ep, ge_tensors, ep), task);
+    free_mem_block_callback();
     if (ep != nullptr) {
       std::swap(inputs, outputs);
+      GE_ASSERT_SUCCESS(CopyHostInputToDeviceAfterSlice(inputs, input_mem_block, device_allocator_));
     }
   }
   std::vector<Tensor> final_outputs;

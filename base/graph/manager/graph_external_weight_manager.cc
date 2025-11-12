@@ -95,8 +95,7 @@ bool ExternalWeightManager::TryGetSlicedFileConstantInfo(const std::string &shar
 
 std::string ExternalWeightManager::GetWeightPathFromOption(){
   std::string option_str;
-  std::string option_external_weight_dir = "ge.externalWeightDir";
-  (void)GetThreadLocalContext().GetOption(option_external_weight_dir, option_str);
+  (void)GetThreadLocalContext().GetOption(OPTION_EXTERNAL_WEIGHT_DIR, option_str);
   return option_str;
 }
 

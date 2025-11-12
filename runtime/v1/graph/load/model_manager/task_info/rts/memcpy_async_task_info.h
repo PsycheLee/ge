@@ -44,7 +44,6 @@ class MemcpyAsyncTaskInfo : public TaskInfo {
 
  private:
   Status SetIoAddrs(const IowAddrs &iow_addrs);
-  Status SetQosCfg(const std::shared_ptr<OpDesc> &op_desc);
 
   uint8_t *dst_{nullptr};
   uint64_t dst_max_{0U};

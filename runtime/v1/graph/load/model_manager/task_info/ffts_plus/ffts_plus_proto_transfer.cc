@@ -21,7 +21,6 @@
 #include "graph/load/model_manager/task_info/ffts_plus/ffts_plus_context_adapter.h"
 #include "graph/utils/op_desc_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "lib_qos_manager.h"
 
 namespace {
 constexpr int32_t kRequiredUserDataNum = 6;
@@ -46,9 +45,7 @@ constexpr int32_t kAutoMixAicAivCtxPcNum = 4;
 constexpr size_t kAicAivCtxPcAddrNum = 1U;
 
 constexpr uint32_t k2BitsMask = 0x00000003U;   // 2  bits, 0000,0011
-constexpr uint32_t k4BitsMask = 0x0000000FU;   // 4  bits, 0000,1111
 constexpr uint32_t k5BitsMask = 0x0000001FU;   // 5  bits, 0001,1111
-constexpr uint32_t k8BitsMask = 0x000000FFU;   // 8  bits, 1111,1111
 
 constexpr uint32_t k16BitsMask = 0x0000FFFFU;  // 16 bits, 1111,1111,1111,1111
 
@@ -123,17 +120,6 @@ Status FftsPlusProtoTransfer::Transfer(const OpDescPtr &op_desc, const domi::Fft
   const size_t tiling_data_len = ffts_plus_args_helper_->GetTilingDataLen();
   tiling_addr_base_.resize(tiling_data_len);
   ffts_plus_args_helper_->SetTilingDataHost(tiling_addr_base_.data());
-
-  bool qos_is_enable = false;
-  const QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
-  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
-    GE_CHK_RT_RET(rtGetDevice(&device_id_));
-    qos_is_enable_ = true;
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    if (AttrUtils::GetInt(op_desc, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id)) {
-      qos_label_tuning_ = true;
-    }
-  }
 
   rtFftsPlusSqe_t *ffts_plus_sqe = nullptr;
   if (desc_buf == nullptr) {
@@ -347,16 +333,6 @@ Status FftsPlusProtoTransfer::InitAicAivCtx(const domi::FftsPlusCtxDef &task_def
   ctx->taskParamPtrBaseL = static_cast<uint32_t>(task_param_ptr_base & k32BitsMask);
   ctx->taskParamPtrBaseH = static_cast<uint16_t>((task_param_ptr_base >> 32U) & k16BitsMask);
 
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
-    if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to aic_aiv_ctx failed.");
-      GELOGE(FAILED, "[InitAicAivCtx][SetQos2Ctx] Set qos to aic_aiv_ctx failed.");
-      return FAILED;
-    }
-  }
   if (ctx->threadDim == 0U) {
     GELOGD("Context thread dim is zero, Dynamic shape mode.");
     return SUCCESS;
@@ -540,16 +516,7 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
     ffts_plus_args_helper_->AppendIoAddrs(mode_addr);
     GELOGD("save mode addr:0x%" PRIx64 " to mix_aic/mix_aiv args.", mode_addr);
   }
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
-    if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to mix_aic_aiv_ctx failed.");
-      GELOGE(FAILED, "[InitMixAicAivCtx][SetQos2Ctx] Set qos to mix_aic_aiv_ctx failed.");
-      return FAILED;
-    }
-  }
+
   if (ctx->threadDim == 0U) {
     GELOGD("Context thread dim is zero, Dynamic shape mode.");
     return SUCCESS;
@@ -1008,16 +975,7 @@ Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_def,
   rtFftsPlusSdmaCtx_t *const ctx = PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusSdmaCtx_t>(com_ctx);
   GE_CHECK_NOTNULL(ctx);
   const domi::FftsPlusSdmaCtxDef &ctx_def = task_def.sdma_ctx();
-  if (qos_is_enable_) {
-    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
-    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
-    if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to sdma_ctx failed.");
-      GELOGE(FAILED, "[InitSdmaCtx][SetQos2Ctx] Set qos to sdma_ctx failed.");
-      return FAILED;
-    }
-  }
+
   uint8_t *src_addr_base = nullptr;
   uint64_t src_mem_type = kAbsoluteMemType;
   if ((run_addr_handle_ != nullptr) &&
@@ -1049,16 +1007,7 @@ Status FftsPlusProtoTransfer::InitDataCtx(const domi::FftsPlusCtxDef &task_def,
                                           rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusDataCtx_t *const ctx = PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusDataCtx_t>(com_ctx);
   GE_CHECK_NOTNULL(ctx);
-  if (qos_is_enable_) {
-    const uint32_t parallel_group_id = qos_label_tuning_ ?
-      static_cast<uint32_t>(QosStreamGroupId::STREAM_L2CACHE_PREFETCH_GROUP_ID) :
-      static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
-    if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to data_ctx failed.");
-      GELOGE(FAILED, "[InitDataCtx][SetQos2Ctx] Set qos to data_ctx failed.");
-      return FAILED;
-    }
-  }
+
   const domi::FftsPlusDataCtxDef &ctx_def = task_def.data_ctx();
   auto logic_base = ctx_def.addr_base();
   int64_t addr_offset{0};
@@ -2069,25 +2018,5 @@ void FftsPlusProtoTransfer::ExpandMixOnlyInfos(const OpDesc &op_desc,
   }
   (void)addr_pref_cnt.insert(addr_pref_cnt.cend(), addr_pref_cnt.cbegin(), addr_pref_cnt.cend());
   GELOGI("%s %s is mix only, double pc and pref_cnt.", op_desc.GetName().c_str(), op_desc.GetType().c_str());
-}
-
-template <typename T>
-Status FftsPlusProtoTransfer::SetQos2Ctx(const uint32_t parallel_group_id, T *const ctx) const {
-  QosConfig qos_cfg = {};
-  const QosErrorCode qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id_, &qos_cfg);
-  if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
-                    parallel_group_id, device_id_, static_cast<int32_t>(qos_ret));
-    GELOGE(FAILED, "Call rtGetQosConfig fail, group id:0x%x, device_id:%d, ret:%d",
-           parallel_group_id, device_id_, qos_ret);
-    return FAILED;
-  }
-
-  ctx->qos = static_cast<uint16_t>(qos_cfg.qos & k4BitsMask);
-  ctx->partId = static_cast<uint16_t>(qos_cfg.mpamId & k8BitsMask);
-  GELOGI("Ffts plus set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u", op_desc_->GetName().c_str(),
-         parallel_group_id, qos_cfg.qos, qos_cfg.mpamId);
-
-  return SUCCESS;
 }
 }  // namespace ge

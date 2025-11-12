@@ -46,7 +46,6 @@
 #include "plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "lib_qos_manager.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
 #include "base/err_msg.h"
@@ -269,10 +268,6 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     return FAILED;
   }
   GE_TIMESTAMP_EVENT_END(InitProfiling, "GEInitialize::InitProfiling");
-
-  const QosErrorCode qos_ret = RT_INIT_QOS_CONFIG();
-  GE_ASSERT_TRUE(((qos_ret == QosErrorCode::QOS_SUCCESS) || (qos_ret == QosErrorCode::QOS_NULL_FUNC)),
-                 "rtInitQosConfig failed, ret=%d", qos_ret);
 
   // 6. init tbe PluginManager
   GE_TIMESTAMP_START(InitPreparation);

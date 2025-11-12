@@ -39,8 +39,6 @@
 #include "graph/manager/mem_manager.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 
-extern std::string g_qos_manager_stub_mock;
-
 namespace ge {
 namespace {
 const std::string kAttrNameAtomicWspMode = "wspMode";
@@ -51,12 +49,10 @@ class UtestKernelTaskInfo : public testing::Test {
  protected:
   void SetUp() {
     RTS_STUB_SETUP();
-    g_qos_manager_stub_mock = "";
   }
 
   void TearDown() {
     RTS_STUB_TEARDOWN();
-    g_qos_manager_stub_mock = "";
   }
 };
 
@@ -2780,31 +2776,6 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_atomic) {
   }
 }
 
-TEST_F(UtestKernelTaskInfo, test_SetQosCfg) {
-  KernelTaskInfo kernel_task_info;
-  DavinciModel model(0, nullptr);
-  const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 1);
-  kernel_task_info.op_desc_ = op_desc;
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-
-  // rtKernelLaunchWithFlag -> RT_ERROR_INVALID_VALUE
-  EXPECT_EQ(kernel_task_info.SetQosCfg(), SUCCESS);
-  EXPECT_EQ(kernel_task_info.cfg_.qos, 1);
-  EXPECT_EQ(kernel_task_info.cfg_.partId, 1);
-
-  KernelTaskInfo kernel_task_info1;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0xFFFFFFFE);
-  kernel_task_info1.op_desc_ = op_desc;
-  EXPECT_EQ(kernel_task_info1.SetQosCfg(), FAILED);
-
-  KernelTaskInfo kernel_task_info2;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0x30000U);
-  kernel_task_info2.op_desc_ = op_desc;
-  EXPECT_NE(kernel_task_info2.SetQosCfg(), SUCCESS);
-}
-
 TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump) {
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
@@ -3501,31 +3472,6 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
 
   free((void*)args[0].dev_addr);
   DumpManager::GetInstance().RemoveDumpProperties(0);
-}
-
-TEST_F(UtestKernelTaskInfo, super_kernel_test_SetQosCfg) {
-  SuperKernelV2TaskInfo kernel_task_info;
-  DavinciModel model(0, nullptr);
-  const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 1);
-  kernel_task_info.op_desc_ = op_desc;
-
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-
-  // rtKernelLaunchWithFlag -> RT_ERROR_INVALID_VALUE
-  EXPECT_EQ(kernel_task_info.SetQosCfg(), SUCCESS);
-  EXPECT_EQ(kernel_task_info.cfg_.qos, 1);
-  EXPECT_EQ(kernel_task_info.cfg_.partId, 1);
-
-  SuperKernelV2TaskInfo kernel_task_info1;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0xFFFFFFFE);
-  kernel_task_info1.op_desc_ = op_desc;
-  EXPECT_EQ(kernel_task_info1.SetQosCfg(), FAILED);
-
-  SuperKernelV2TaskInfo kernel_task_info2;
-  (void)AttrUtils::SetInt(op_desc, "_parallel_group_id", 0x30000U);
-  kernel_task_info2.op_desc_ = op_desc;
-  EXPECT_NE(kernel_task_info2.SetQosCfg(), SUCCESS);
 }
 
 TEST_F(UtestKernelTaskInfo, super_kernel_findSkSubNode_failed) {

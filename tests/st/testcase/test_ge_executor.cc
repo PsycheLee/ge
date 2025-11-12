@@ -40,7 +40,6 @@
 
 using namespace std;
 using namespace testing;
-extern std::string g_qos_manager_stub_mock;
 namespace ge {
 
 class MockMemRuntime : public ge::RuntimeStub {
@@ -63,14 +62,12 @@ class GeExecutorTest : public testing::Test {
   void SetUp() override {
     ReInitGe();
     BenchEnv::Init();
-    g_qos_manager_stub_mock = "";
     actual_info_type.clear();
     ModelManager::GetInstance().cust_aicpu_so_.clear();
     VarManagerPool::Instance().Destory();
   }
   void TearDown() override {
     actual_info_type.clear();
-    g_qos_manager_stub_mock = "";
     ModelManager::GetInstance().cust_aicpu_so_.clear();
     VarManagerPool::Instance().Destory();
   }
@@ -2062,9 +2059,6 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
   GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
   GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
   const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
-
-  //打开qos 会使用默认值，不影响原流程
-  g_qos_manager_stub_mock = "QosIsEnabled";
 
   std::vector<uint32_t> model_ids;
   DumpCommandInit(ge_executor_);
