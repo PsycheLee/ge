@@ -202,6 +202,7 @@ private:
   bool InitMulticoreVars();
   bool GetMinMulticoreVars();
   bool MulticoreTiling(bool block_loop_auto_tune, bool enable_workload_balance=false);
+  bool MulticoreTilingCore(bool block_loop_auto_tune);
   bool NaiveLocalBufTiling(bool block_loop_auto_tune);
   bool BinaryLocalBufTiling();
   void ApplyPromptAlign(TilingVariable *var);
@@ -347,6 +348,8 @@ inline std::string GenWorkLoadBalance() {
   codes += "  if (cur_corenum != 2) {\n";
   codes += "    return true;\n";
   codes += "  }\n";
+  codes += "  const int32_t num_vars = input_.pure_mc_vars_size;\n";
+  codes += "  auto *vars = input_.pure_mc_vars;\n";
   codes += "  double cur_corenum_fp = 0.0;\n";
   codes += "  CalUsedCoreNum(cur_corenum_fp);\n";
   codes += "  TilingVariable optimal_mc_vars[input_.pure_mc_vars_size];\n";
@@ -422,18 +425,9 @@ inline std::string GenApplyPromptAlign() {
   return codes;
 }
 
-inline std::string GenMulticoreTiling() {
+inline std::string GenMutiCoreTilingCore() {
   std::string codes = R"(
-bool AxesReorderSolver::MulticoreTiling(bool block_loop_auto_tune, bool enable_workload_balance) {
-  if (!InitMulticoreVars()) {
-    OP_LOGW(OP_NAME, "multicore tiling failed");
-    return false;
-  }
-  if (!SatisfyMCCons()) {
-    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
-            input_.DebugString().c_str());
-    return false;
-  }
+bool AxesReorderSolver::MulticoreTilingCore(bool block_loop_auto_tune) {
   const int32_t num_vars = input_.pure_mc_vars_size;
   auto *vars = input_.pure_mc_vars;
   for (int32_t i = num_vars - 1; i >= 0; --i) {
@@ -480,6 +474,29 @@ bool AxesReorderSolver::MulticoreTiling(bool block_loop_auto_tune, bool enable_w
     OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the final check, input: %s", input_.DebugString().c_str());
     return false;
   }
+  return true;
+}
+)";
+  return codes;
+}
+
+inline std::string GenMulticoreTiling() {
+  std::string codes = R"(
+bool AxesReorderSolver::MulticoreTiling(bool block_loop_auto_tune, bool enable_workload_balance) {
+  if (!InitMulticoreVars()) {
+    OP_LOGW(OP_NAME, "multicore tiling failed");
+    return false;
+  }
+  if (!SatisfyMCCons()) {
+    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
+            input_.DebugString().c_str());
+    return false;
+  }
+  if (!MulticoreTilingCore(block_loop_auto_tune)) {
+    OP_LOGW(OP_NAME, "Multicore tiling core calculation failed in the core check, block_loop_auto_tune: %d, input: %s.",
+            block_loop_auto_tune, input_.DebugString().c_str());
+    return false;
+  }
 )";
   return codes + GenWorkLoadBalance() + "  return true;\n}\n";
 }
@@ -504,25 +521,41 @@ inline std::string GenNaiveLocalBufTilingImpl() {
   return R"(
   uint32_t num_vars = input_.local_buffer_vars_size;
   auto *vars = input_.local_buffer_vars;
+  double threshold = input_.corenum_threshold;
+  int64_t max_core_num = static_cast<int64_t>(threshold * static_cast<double>(input_.core_num));
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);
     int64_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    TilingVariable pure_mc_vars[input_.pure_mc_vars_size];
+    int64_t var_tiling_times = 0L;
     for (int64_t val = boundary; val >= var->align; val -= var->align) {
+      // 保存变量，以在发现劣化解的时候回退解
+      TilingVariable tiling_var[input_.tiling_vars_size];
+      SaveInputTilingVars(tiling_var, nullptr, nullptr);
       var->SetValue(val);
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
         if (var->mc_related && SatisfyThresholdUBSize()) {
-          if (!MulticoreTiling(block_loop_auto_tune, false)) {
-            OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
-                    input_.DebugString().c_str());
-            return false;
+          if (var_tiling_times == 0L) {
+            if (!MulticoreTilingCore(block_loop_auto_tune)) {
+              OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
+                      input_.DebugString().c_str());
+              return false;
+            }
           }
-          int64_t max_corenum = 0;
-          double threshold = input_.corenum_threshold;
-          CalRealUsedCoreNum(max_corenum);
-          if (max_corenum >= static_cast<int64_t>(threshold * static_cast<double>(input_.core_num))) {
+          int64_t available_core_num = 0L;
+          CalRealUsedCoreNum(available_core_num);
+          // 减少多核轴，核数应该提高，除非是核数超出上限，此时会导致更多地核内循环，会生成劣化解，退出调节
+          if (available_core_num >= max_core_num) {
+            OP_LOGW(OP_NAME, "Restore input tiling vars as current tiling has more core loop may cause"
+                    " performance issue, available_core_num:%ld, max_core_num:%ld, input: %s.", available_core_num,
+                    max_core_num, input_.DebugString().c_str());
+            if (var_tiling_times > 0L) {
+              RestoreInputTilingVars(tiling_var, nullptr, nullptr);
+            }
             break;
           }
+          var_tiling_times++;
         } else {
           break;
         }
@@ -824,14 +857,20 @@ inline std::string GenSaveInputTilingVars() {
 inline void AxesReorderSolver::SaveInputTilingVars(TilingVariable *tiling_vars,
                                                    TilingVariable *pure_mc_vars,
                                                    TilingVariable *local_buffer_vars) const {
-  for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
-    tiling_vars[i] = *(input_.tiling_vars[i]);
+  if (tiling_vars != nullptr) {
+    for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
+      tiling_vars[i] = *(input_.tiling_vars[i]);
+    }
   }
-  for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
-    pure_mc_vars[i] = *(input_.pure_mc_vars[i]);
+  if (pure_mc_vars != nullptr) {
+    for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
+      pure_mc_vars[i] = *(input_.pure_mc_vars[i]);
+    }
   }
-  for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
-    local_buffer_vars[i] = *(input_.local_buffer_vars[i]);
+  if (local_buffer_vars != nullptr) {
+    for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
+      local_buffer_vars[i] = *(input_.local_buffer_vars[i]);
+    }
   }
 }
 )";
@@ -842,14 +881,20 @@ inline std::string GenRestoreInputTilingVars() {
 inline void AxesReorderSolver::RestoreInputTilingVars(const TilingVariable *tiling_vars,
                                                       const TilingVariable *pure_mc_vars,
                                                       const TilingVariable *local_buffer_vars) const {
-  for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
-    *(input_.tiling_vars[i]) = tiling_vars[i];
+  if (tiling_vars != nullptr) {
+    for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
+      *(input_.tiling_vars[i]) = tiling_vars[i];
+    }
   }
-  for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
-    *(input_.pure_mc_vars[i]) = pure_mc_vars[i];
+  if (pure_mc_vars != nullptr) {
+    for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
+      *(input_.pure_mc_vars[i]) = pure_mc_vars[i];
+    }
   }
-  for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
-    *(input_.local_buffer_vars[i]) = local_buffer_vars[i];
+  if (local_buffer_vars != nullptr) {
+    for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
+      *(input_.local_buffer_vars[i]) = local_buffer_vars[i];
+    }
   }
 }
 )";
@@ -1131,6 +1176,7 @@ inline string GetAxesSolverSolverFunc() {
   general_solver += GenInitAllVars();
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();
+  general_solver += GenMutiCoreTilingCore();
   general_solver += GenMulticoreTiling();
   general_solver += GenApplyPromptAlign();
   general_solver += GenNaiveLocalBufTiling();
