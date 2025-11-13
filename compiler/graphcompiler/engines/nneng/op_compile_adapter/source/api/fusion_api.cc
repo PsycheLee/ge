@@ -471,7 +471,7 @@ extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
             TE_DBGLOG("Get finished task[%lu:%lu] status[%s] from FinishedTask", finComTaskItem.graphId,
                       finComTaskItem.taskId, (finComTaskItem.status == 0) ? "success" : "unsuccess");
             if (!tmpBuildTaskPtr->superKernelUniqueKey.empty()) {
-                TE_EVENTLOG("Superkernel compile task finished, kernel_name: %s.",
+                TE_INFOLOG("Superkernel compile task finished, kernel_name: %s.",
                             tmpBuildTaskPtr->superKernelUniqueKey.c_str());
             }
         }

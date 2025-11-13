@@ -77,12 +77,11 @@ target_compile_definitions(fusion_pass PRIVATE
 target_link_libraries(fusion_pass PRIVATE
         intf_pub
         msprof_headers
-        $<$<BOOL:${BUILD_OPEN_PROJECT}>:ascend_hal_headers>
         $<$<BOOL:${BUILD_OPEN_PROJECT}>:opcompiler_headers>
         $<$<NOT:$<BOOL:${BUILD_OPEN_PROJECT}>>:$<BUILD_INTERFACE:tensor_engine_headers>>
         $<BUILD_INTERFACE:atrace_headers>
         atrace_share
-        slog
+        unified_dlog
         exe_graph
         graph
         ge_common

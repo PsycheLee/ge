@@ -64,9 +64,8 @@ target_include_directories(datagw_headers INTERFACE
 
 add_library(slog_headers INTERFACE)
 target_include_directories(slog_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/slog
-    ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 add_library(opat_headers INTERFACE)
@@ -96,6 +95,6 @@ target_include_directories(ascendcl_headers INTERFACE
 
 add_library(unified_dlog_headers INTERFACE)
 target_include_directories(unified_dlog_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include
-    ${ASCEND_INSTALL_PATH}/include/toolchain
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )

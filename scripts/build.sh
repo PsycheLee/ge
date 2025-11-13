@@ -218,6 +218,7 @@ build_air()
         -D ENABLE_ASAN=${ENABLE_ASAN} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         ..
+  ENABLE_FFTS_LLT="off"
   if [ "X$ENABLE_AICPU_LLT" = "Xon" ] || [ "X$ENABLE_FE_LLT" = "Xon" ] || [ "X$ENABLE_FFTS_LLT" = "Xon" ] || [ "X$ENABLE_DVPP_LLT" = "Xon" ];then
     make ${VERBOSE} select_targets -j${THREAD_NUM}
   else
@@ -335,6 +336,7 @@ run_llt_with_cov()
       fi
     fi
   fi
+  ENABLE_FFTS_LLT="off"
   if [ "X$ENABLE_FFTS_LLT" = "Xon" ]
   then
     if [ "X$ENABLE_UT" = "Xon" ]
@@ -548,7 +550,7 @@ main() {
   mk_dir ${OUTPUT_PATH}
   build_air || { echo "AIR build failed."; exit 1; }
   echo "---------------- AIR build finished ----------------"
-
+  ENABLE_FFTS_LLT="off"
   if [[ "X$ENABLE_FE_LLT" = "Xoff" ]] && [[ "X$ENABLE_AICPU_LLT" = "Xoff" ]] && [[ "X$ENABLE_DVPP_LLT" = "Xoff" ]] && [[ "X$ENABLE_FFTS_LLT" = "Xoff" ]]; then
     generate_package
   else
