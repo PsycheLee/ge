@@ -913,6 +913,13 @@ Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeE
   return ge::SUCCESS;
 }
 
+static bool IsNextNodeSupportScalar(const ascir::NodeView &node) {
+  std::set<std::string> support_ub_scalar_nodes = {Load::Type, Store::Type, Div::Type, TrueDiv::Type, Mul::Type, 
+    Add::Type, Sub::Type, Minimum::Type, Maximum::Type, LogicalOr::Type, LogicalAnd::Type, Broadcast::Type,
+    ClipByValue::Type, Eq::Type, Ne::Type, Gt::Type, Lt::Type, Ge::Type, Le::Type, Pow::Type, Where::Type};
+  return support_ub_scalar_nodes.count(node->GetType()) > 0U;
+}
+
 Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const {
   is_ub_scalar = true;
   auto desc = node->GetOpDesc();
@@ -960,8 +967,9 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
          static_cast<int32_t>(t.is_ub_scalar));
   bool is_all_link_vf = IsOutputOnlyLink2VFNode(tensor);
   if (t.is_ub_scalar && !ge::ops::IsOps<ge::ascir_op::Scalar>(node) && !is_all_link_vf) {
-    // 下游节点有其中之一输出tensor不是ub_scalar, 则本tensor需要生成get value
+    // 下游节点有其中之一输出tensor不是ub_scalar, 且下游节点支持scalar输入, 则本tensor需要生成get value
     bool a_tenor_of_next_node_is_not_ub_scalar = false;
+    bool is_next_node_support_ub_scalar = false;
     for (auto &out : node->outputs()) {
       if (out == nullptr) {
         continue;
@@ -975,6 +983,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
         GE_CHK_STATUS_RET(OutputTensorIsUbScalar(next_node, is_ub_scalar));
         if (!is_ub_scalar) {
           a_tenor_of_next_node_is_not_ub_scalar = true;
+          is_next_node_support_ub_scalar = IsNextNodeSupportScalar(next_node);
           break;
         }
       }
@@ -986,7 +995,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
     if (t.need_alloc_local_blk_tensor_from_tbuf) {
       this->tpipe.need_alloc_local_blk_tensor_tensors.emplace_back(id);
     }
-    t.need_gen_get_value_of_ub_scalar = a_tenor_of_next_node_is_not_ub_scalar;
+    t.need_gen_get_value_of_ub_scalar = a_tenor_of_next_node_is_not_ub_scalar && is_next_node_support_ub_scalar;
     GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d", node->GetNamePtr(),
            static_cast<int32_t>(id), static_cast<int32_t>(t.is_ub_scalar),
            static_cast<int32_t>(t.need_gen_get_value_of_ub_scalar));
