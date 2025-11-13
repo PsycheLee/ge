@@ -566,6 +566,13 @@ Status HeterogeneousDeployPlanner::AssignSubmodelsQueueDeviceInfo(const std::str
   return SUCCESS;
 }
 
+void HeterogeneousDeployPlanner::RecordDeviceDeployedModelNum(const DeployPlan::DeviceInfo &device_info) {
+  device_deployed_model_num_[device_info]++;
+  if (device_info.WithProxy()) {
+    device_deployed_model_num_[device_info.ProxyDevice()]++;
+  }
+}
+
 Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, PneModelPtr> &name_to_models,
                                                         ModelRelation &model_relation) {
   // device selection is not supported yet, deploy to all given devices
@@ -594,10 +601,7 @@ Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, Pn
                                                               model_relation.submodel_endpoint_infos.at(model_name));
       auto &model_queue_info = resolved_model_relation.submodel_endpoint_infos.at(model_instance_name);
       model_queue_info.model_name = model_name;
-      device_deployed_model_num_[target_device.first]++;
-      if (target_device.first.WithProxy()) {
-        device_deployed_model_num_[target_device.first.ProxyDevice()]++;
-      }
+      RecordDeviceDeployedModelNum(target_device.first);
       GELOGI("Model[%s] emplace model instance[%s].", model_name.c_str(), model_instance_name.c_str());
     }
   }
@@ -605,6 +609,10 @@ Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, Pn
   for (auto &model_instance : model_instance_to_models) {
     name_to_models.emplace(model_instance.first, model_instance.second.first);
   }
+  DeployPlan::DeviceInfo model_io_device_info{};
+  SelectHeadAndTailDevice(model_io_device_info);
+  // dynamic sched need send relation to model io flowgw
+  RecordDeviceDeployedModelNum(model_io_device_info);
   AddDynamicSchedRelation(name_to_models, resolved_model_relation);
   model_relation = std::move(resolved_model_relation);
 

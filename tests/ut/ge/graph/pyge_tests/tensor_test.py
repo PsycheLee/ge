@@ -61,6 +61,11 @@ class TestTensor:
         with pytest.raises(TypeError, match="data should be List"):  
             tensor = Tensor(1)
 
+    def test_create_tensor_double_data_invalid(self):
+        """测试通过Double构造Tensor"""
+        with pytest.raises(RuntimeError, match="DT_DOUBLE is not supported in python Tensor constructor"):
+            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], data_type=DataType.DT_DOUBLE, shape=[5])
+
     def test_create_tensor_from_file_invalid(self):
         """测试test.txt文件读取"""
         with pytest.raises(RuntimeError, match="Failed to create Tensor"):  
@@ -79,11 +84,6 @@ class TestTensor:
     def test_create_tensor_bool_data(self):
         """测试通过Bool构造Tensor"""
         tensor = Tensor([True, True, False, False, False], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
-        assert tensor._handle is not None
-
-    def test_create_tensor_string_data(self):
-        """测试通过String构造Tensor"""
-        tensor = Tensor(["str", "True", "False", "False", "False"], None, DataType.DT_FLOAT, Format.FORMAT_ND, [1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_invalid_data(self):

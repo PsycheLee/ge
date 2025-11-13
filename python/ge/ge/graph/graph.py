@@ -13,6 +13,7 @@
 """Graph module for GraphEngine graph operations."""
 
 import ctypes
+from enum import Enum
 from typing import List, Optional, Any, TYPE_CHECKING
 from ge._capi.pygraph_wrapper import graph_lib
 from .node import Node
@@ -21,6 +22,10 @@ from ._attr import _AttrValue
 if TYPE_CHECKING:
     from ge.es.graph_builder import GraphBuilder
 
+class DumpFormat(Enum):
+    kOnnx = 0
+    kTxt = 1
+    kReadable = 2
 
 class Graph:
     """Graph class for GraphEngine graph operations.
@@ -82,6 +87,10 @@ class Graph:
     def __deepcopy__(self, memodict) -> None:
         """Deep copy is not supported."""
         raise RuntimeError("Graph does not support deepcopy")
+
+    def __str__(self) -> str:
+        """Dump graph to stream in readable format."""
+        return self.dump_to_stream(DumpFormat.kReadable)
 
     @classmethod
     def _create_from(cls, handle: ctypes.c_void_p) -> 'Graph':
@@ -225,34 +234,61 @@ class Graph:
         if ret != 0:  # GRAPH_SUCCESS
             raise RuntimeError(f"Failed to set attribute '{key}' on Graph {self.name}")
 
-    def dump_to_onnx(self, path: str = ".", suffix: str = "") -> None:
-        """Dump graph to ONNX pbtxt format.
+
+    def dump_to_file(self, format: DumpFormat = DumpFormat.kReadable, suffix: str = "") -> None:
+        """Dump graph to file.
 
         Args:
-            path: Directory path to save the ONNX file. Defaults to current directory.
+            format: Format of the file. Defaults to "kReadable". Can be "kOnnx" or "kTxt" or "kReadable".
             suffix: Suffix to append to the filename. Defaults to empty string. eg: xxxx
-            If path and suffix is not empty, the file name will be like: path/ge_onnx_00000_graph_0_xxxx.pbtxt
-        
+            If path and suffix is not empty, the file name will be like: path/ge_<onnx/txt/readable>_00000_graph_0_xxxx.<txt/pbtxt>
+        Note:
+            pbtxt has only graph structure, no weights data or other attributes.
         Raises:
-            TypeError: If path or suffix is not a string.
+            TypeError: If format is not in [DumpFormat.kOnnx, DumpFormat.kTxt, DumpFormat.kReadable].
+            TypeError: If suffix is not a string.
             RuntimeError: If dump operation fails.
         """
-        if not isinstance(path, str):
-            raise TypeError("Path must be a string")
+
         if not isinstance(suffix, str):
             raise TypeError("Suffix must be a string")
 
-        path_bytes = path.encode('utf-8')
-        suffix_bytes = suffix.encode('utf-8')
+        if format not in [DumpFormat.kOnnx, DumpFormat.kTxt, DumpFormat.kReadable]:
+            raise TypeError("Format must be in [DumpFormat.kOnnx, DumpFormat.kTxt, DumpFormat.kReadable]")
 
-        ret = graph_lib.GeApiWrapper_Graph_Dump_To_Onnx(
+        suffix_bytes = suffix.encode('utf-8')
+        ret = graph_lib.GeApiWrapper_Graph_Dump_To_File(
             self._handle,
-            path_bytes,
+            format.value,
             suffix_bytes
         )
-
         if ret != 0:
-            raise RuntimeError(f"Failed to dump graph: {self.name} to ONNX format at {path}")
+            raise RuntimeError(f"Failed to dump graph: {self.name} to file format {format} with suffix {suffix}")
+
+    def dump_to_stream(self, format: DumpFormat = DumpFormat.kReadable) -> str:
+        """Dump graph to stream.
+
+        Args:
+            format: Format of the stream. Defaults to "kReadable". Can be "kOnnx" or "kTxt" or "kReadable".
+
+        Returns:
+            Stream of the graph.
+        """
+        if format not in [DumpFormat.kOnnx, DumpFormat.kTxt, DumpFormat.kReadable]:
+            raise TypeError("Format must be in [DumpFormat.kOnnx, DumpFormat.kTxt, DumpFormat.kReadable]")
+
+        c_str = graph_lib.GeApiWrapper_Graph_Dump_To_Stream(
+            self._handle,
+            format.value
+        )
+        if not c_str:
+            raise RuntimeError(f"Failed to dump graph: {self.name} to stream")
+
+        try:
+            return ctypes.string_at(c_str).decode('utf-8')
+        finally:
+            graph_lib.GeApiWrapper_FreeString(c_str)
+
 
     def save_to_air(self, file_path: str) -> None:
         """Save graph to AIR format.

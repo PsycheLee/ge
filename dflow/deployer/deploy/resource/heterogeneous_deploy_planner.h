@@ -64,6 +64,7 @@ class HeterogeneousDeployPlanner : public DeployPlannerBase {
   static Status GetDeployEngineType(const PneModel &pne_model, std::string &deploy_type);
   Status PrepareTargetDevices(std::map<std::string, PneModelPtr> &name_to_models,
                               ModelRelation &model_relation);
+  void RecordDeviceDeployedModelNum(const DeployPlan::DeviceInfo &device_info);
   static Status CheckAssignedDevice(const std::string &model_name,
                                     const std::string &engine_type,
                                     const std::string &device_index,

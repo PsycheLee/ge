@@ -367,7 +367,7 @@ exit 1
     if (TARGET gen_esb)
         # 黄区环境/源码编译环境: 使用源码编译的 gen_esb target
         set(USE_EXTERNAL_GEN_ESB FALSE)
-        message(STATUS "黄区环境: 使用源码编译的 gen_esb target")
+        message(STATUS "Yellow Zone Environment: Use the source-compiled gen_esb target")
 
         # 为 gen_esb 及其依赖添加 JOB_POOL 保护
         # 防止 ar 和 ld 的文件竞态（特别是在高负载下）
@@ -411,9 +411,9 @@ exit 1
                 set(ASCEND_LIB_DIR "${INSTALL_BASE}/lib64")
             endif ()
 
-            message(STATUS "  ✅ Found gen_esb in PATH (环境变量已设置)")
-            message(STATUS "    - gen_esb 路径: ${GEN_ESB_EXE}")
-            message(STATUS "    - 库路径: ${ASCEND_LIB_DIR}")
+            message(STATUS "    Found gen_esb in PATH (environment variables configured)")
+            message(STATUS "    - gen_esb path: ${GEN_ESB_EXE}")
+            message(STATUS "    - library path: ${ASCEND_LIB_DIR}")
         else ()
             # 方法 2: 从 cmake 文件路径推导 run 包中的 gen_esb
             # 如果当前文件在 /usr/local/ascend/latest/include/ge/cmake/，则 gen_esb 在相对路径 ../../../bin/gen_esb
@@ -464,10 +464,10 @@ exit 1
                     if (EXISTS "${ARCH_OR_BASE_DIR}/lib64")
                         set(ASCEND_LIB_DIR "${ARCH_OR_BASE_DIR}/lib64")
                     endif ()
-                    message(STATUS "  ✅ Found gen_esb by path deduction (从 cmake 路径推导)")
-                    message(STATUS "    - gen_esb 路径: ${GEN_ESB_EXE}")
-                    message(STATUS "    - 库路径: ${ASCEND_LIB_DIR}")
-                    message(STATUS "    - 自动检测架构: ${ASCEND_ARCH} (uname -m: ${UNAME_MACHINE})")
+                    message(STATUS "    Found gen_esb by path deduction (derived from cmake path)")
+                    message(STATUS "    - gen_esb path: ${GEN_ESB_EXE}")
+                    message(STATUS "    - library path: ${ASCEND_LIB_DIR}")
+                    message(STATUS "    - detected architecture: ${ASCEND_ARCH} (uname -m: ${UNAME_MACHINE})")
                     break()
                 endif ()
             endforeach ()
@@ -475,27 +475,27 @@ exit 1
 
         # 如果所有方法都失败了
         if (NOT USE_EXTERNAL_GEN_ESB)
-            message(FATAL_ERROR "add_es_package: gen_esb 不可用\n"
-                    "未能找到可用的 gen_esb，尝试了以下方法：\n"
-                    "  1. 查找源码编译的 gen_esb target - 未找到\n"
-                    "  2. 查找 PATH 环境变量中的 gen_esb - 未找到\n"
-                    "  3. 从 cmake 文件路径推导 gen_esb - 失败\n"
+            message(FATAL_ERROR "add_es_package: gen_esb unavailable\n"
+                    "Failed to locate a usable gen_esb. Tried the following:\n"
+                    "  1. Looked for the source-built gen_esb target - not found\n"
+                    "  2. Looked for gen_esb in the PATH environment variable - not found\n"
+                    "  3. Derived gen_esb from the cmake file path - failed\n"
                     "\n"
-                    "请确保：\n"
-                    "  1. 按照装包指导正确安装了完整的 run 包\n"
-                    "  2. 执行了 'source /usr/local/Ascend/latest/bin/setenv.bash' 设置环境变量\n"
-                    "  3. 或确保 cmake 文件从 run 包路径被 include (如 /usr/local/ascend/latest/include/ge/cmake/)\n"
+                    "Please ensure:\n"
+                    "  1. The run package is installed completely according to the installation guide\n"
+                    "  2. 'source /usr/local/Ascend/latest/bin/setenv.bash' has been executed to configure environment variables\n"
+                    "  3. This cmake file is included from the run package path (e.g. /usr/local/ascend/latest/include/ge/cmake/)\n"
                     "\n"
-                    "调试信息：\n"
-                    "  - 当前 cmake 脚本路径: ${CMAKE_SCRIPT_DIR}\n"
-                    "  - 推导的基础目录: ${POTENTIAL_BASE_DIR}\n"
-                    "  - 尝试的 gen_esb 路径: ${POTENTIAL_GEN_ESB_PATHS}")
+                    "Debug info:\n"
+                    "  - current cmake script path: ${CMAKE_SCRIPT_DIR}\n"
+                    "  - derived base directory: ${POTENTIAL_BASE_DIR}\n"
+                    "  - gen_esb paths attempted: ${POTENTIAL_GEN_ESB_PATHS}")
         endif ()
     endif ()
 
     # 2.5. 使用从 OPP_PROTO_TARGET 推导的原型库路径
     set(OPP_PROTO_PATH ${OPP_BASE_PATH})
-    message(STATUS "使用原型库路径（从 OPP_PROTO_TARGET 推导）: ${OPP_PROTO_PATH}")
+    message(STATUS "Using proto library path (derived from OPP_PROTO_TARGET): ${OPP_PROTO_PATH}")
 
     # 2.6. 提取 gen_esb 需要的 module name
     # ES_LINKABLE_AND_ALL_TARGET 如果是 "es_math"，则 MODULE_NAME 是 "math"（用于 gen_esb --module_name）
@@ -506,7 +506,7 @@ exit 1
     if (MODULE_NAME STREQUAL ARG_ES_LINKABLE_AND_ALL_TARGET)
         # 没有 es_ 前缀，建议用户使用 es_ 前缀
         message(WARNING "add_es_package: ES_LINKABLE_AND_ALL_TARGET '${ARG_ES_LINKABLE_AND_ALL_TARGET}' does not start with 'es_'\n"
-                "  建议使用 es_ 前缀以遵循命名规范，例如: es_math, es_nn")
+                "  It is recommended to use the es_ prefix to follow the naming convention, for example: es_math, es_nn")
     endif ()
 
     message(STATUS "add_es_package: Module name for gen_esb: ${MODULE_NAME}")
@@ -519,10 +519,10 @@ exit 1
         # 源码编译的 target
         set(HAS_ES_BASE_TARGET TRUE)
         set(ES_BASE_LIB eager_style_graph_builder_base)
-        message(STATUS "使用源码编译的 eager_style_graph_builder_base target")
+        message(STATUS "Using source-built eager_style_graph_builder_base target")
     elseif (USE_EXTERNAL_GEN_ESB AND ASCEND_LIB_DIR)
         # 使用 run 包环境，尝试从 run 包中查找库
-        message(STATUS "尝试从 run 包查找 eager_style_graph_builder_base 库...")
+        message(STATUS "Trying to locate eager_style_graph_builder_base library from run package...")
 
         # 在 run 包路径中查找库
         find_library(ES_BASE_LIB_FOUND
@@ -533,18 +533,18 @@ exit 1
 
         if (ES_BASE_LIB_FOUND)
             set(ES_BASE_LIB ${ES_BASE_LIB_FOUND})
-            message(STATUS "  找到 run 包中的库: ${ES_BASE_LIB}")
+            message(STATUS "  Found library in run package: ${ES_BASE_LIB}")
         else ()
-            message(WARNING "  未在 run 包中找到 eager_style_graph_builder_base 库\n"
-                    "  路径: ${ASCEND_LIB_DIR}\n"
-                    "  将尝试使用库名称进行链接")
+            message(WARNING "  Failed to find eager_style_graph_builder_base library in run package\n"
+                    "  Path: ${ASCEND_LIB_DIR}\n"
+                    "  Will fall back to linking by library name")
             # 如果找不到，使用库名称，依赖运行时 LD_LIBRARY_PATH
             set(ES_BASE_LIB eager_style_graph_builder_base)
         endif ()
     else ()
         # 黄区环境但 target 不存在
-        message(WARNING "eager_style_graph_builder_base target 不存在，将尝试使用库名称进行链接\n"
-                "  请确保运行时 LD_LIBRARY_PATH 中包含该库的路径")
+        message(WARNING "eager_style_graph_builder_base target not available, will try to link by library name\n"
+                "  Please ensure the runtime LD_LIBRARY_PATH contains the directory of this library")
         set(ES_BASE_LIB eager_style_graph_builder_base)
     endif ()
 
@@ -565,7 +565,7 @@ exit 1
     set(WHL_DIR "${ARG_OUTPUT_PATH}/whl")
 
     message(STATUS "Configuring ES package: ${ARG_ES_LINKABLE_AND_ALL_TARGET}")
-    message(STATUS "  - Exported target: ${EXPORTED_TARGET} (对外暴露)")
+    message(STATUS "  - Exported target: ${EXPORTED_TARGET} (public interface)")
     message(STATUS "  - Internal .so target: ${SO_NAME}")
     message(STATUS "  - Module name (for gen_esb): ${MODULE_NAME}")
     message(STATUS "  - OPP proto target: ${ARG_OPP_PROTO_TARGET}")
@@ -900,7 +900,7 @@ endforeach()
                 # 创建 setup.py
                 COMMAND ${CMAKE_COMMAND} -P ${CREATE_SETUP_SCRIPT}
                 # 构建 wheel 包 - 修复 chdir 语法
-                COMMAND cd ${PYTHON_BUILD_DIR} && ${Python3_EXECUTABLE} setup.py bdist_wheel --dist-dir=${PYTHON_BUILD_DIR}/dist
+                COMMAND ${CMAKE_COMMAND} -E chdir ${PYTHON_BUILD_DIR} ${Python3_EXECUTABLE} -m pip wheel . --no-deps --wheel-dir=${PYTHON_BUILD_DIR}/dist
                 # 标记完成
                 COMMAND ${CMAKE_COMMAND} -E touch ${WHL_GEN_FLAG}
                 DEPENDS ${CODE_GEN_TARGET}
@@ -1025,9 +1025,9 @@ if(NUM_FILES GREATER 0)
         message(FATAL_ERROR \"[Smart Build] Rebuild failed with code \${REBUILD_RESULT}\")
     endif()
     
-    message(STATUS \"[Smart Build] ✓ Successfully built ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' with \${NUM_FILES} source file(s)\")
+    message(STATUS \"[Smart Build]  Successfully built ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' with \${NUM_FILES} source file(s)\")
 else()
-    message(STATUS \"[Smart Build] ✓ Build completed (no generated sources found)\")
+    message(STATUS \"[Smart Build]  Build completed (no generated sources found)\")
 endif()
 ")
 
@@ -1124,9 +1124,9 @@ endif()
         message(STATUS "  - ES base library: ${ES_BASE_LIB} (from library)")
     endif ()
     message(STATUS "")
-    message(STATUS "快速开始:")
-    message(STATUS "  1. 链接:  target_link_libraries(your_target PRIVATE ${EXPORTED_TARGET})")
-    message(STATUS "  2. 构建:  make your_target  (推荐，自动触发)")
+    message(STATUS "Quick start:")
+    message(STATUS "  1. Link:    target_link_libraries(your_target PRIVATE ${EXPORTED_TARGET})")
+    message(STATUS "  2. Build:   make your_target  (recommended, triggers automatically)")
     message(STATUS "")
 
 endfunction()

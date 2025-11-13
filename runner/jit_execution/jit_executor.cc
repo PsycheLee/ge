@@ -195,11 +195,14 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
   GE_MAKE_GUARD(free_input_mem, [&task]() { (void)FreeInputsAllocByJit(task.inputs_memblocks); });
 
   std::vector<GeTensor> ge_tensors;
-  ge_tensors.reserve(task.external_inputs.size());
-  for (auto &input_tensor : task.external_inputs) {
-    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
+  ep = order_.GetFirstPoint();
+  if (ep == nullptr) {
+    ge_tensors.reserve(task.external_inputs.size());
+    for (auto &input_tensor : task.external_inputs) {
+      ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
+    }
+    JIT_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep), task);  
   }
-  JIT_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep), task);
   GELOGD("Get EP[%ld] of USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
 
   std::vector<gert::Tensor> tensors0 = std::move(task.rt_inputs);

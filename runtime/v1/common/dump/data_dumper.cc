@@ -160,7 +160,6 @@ void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc, const 
         GELOGI("workspace_info[%zu] addr[0x%llx]", j, space_addr[j]);
         op_list_[i].space_addr.emplace_back(space_addr[j]);
       }
-      break;
     }
   }
 }
@@ -173,7 +172,6 @@ void DataDumper::SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc
         GELOGI("workspace_info[%zu] addr[0x%llx]", j, space_addr[j]);
         op_print_list_[i].space_addr.emplace_back(space_addr[j]);
       }
-      break;
     }
   }
 }

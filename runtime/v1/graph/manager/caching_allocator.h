@@ -12,6 +12,7 @@
 
 #include <iostream>
 #include <unordered_set>
+#include <map>
 
 #include "graph/node.h"
 #include "graph/manager/block_memory.h"
@@ -32,6 +33,14 @@ constexpr size_t kMByteSize = 1048576U;   // 1024 * 1024
 constexpr size_t kGByteSize = 1073741824U;   // 1024 * 1024 * 1024
 
 constexpr uint32_t kNumBins = 7U;
+enum class GeLogLevel : int32_t {
+  kDebug = 0,
+  kInfo = 1,
+  kWarn = 2,
+  kError = 3,
+  kNull = 4,
+  kEvent = 10
+};
 
 class CachingAllocator {
  public:
@@ -155,7 +164,7 @@ class CachingAllocator {
   /// @brief print the memory info in pool
   /// @param [in] log level
   /// @return void
-  void PrintStatics(const int32_t level = DLOG_INFO);
+  void PrintStatics(const GeLogLevel geLogLevel = GeLogLevel::kInfo);
 
  private:
   rtMemType_t memory_type_;

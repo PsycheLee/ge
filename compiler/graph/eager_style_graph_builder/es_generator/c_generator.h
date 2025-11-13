@@ -285,6 +285,7 @@ class CGenerator : public ICodeGenerator {
       if (strcmp(attr.type_info.c_api_type, "EsCTensor *") == 0) {
         cc_stream << "  auto " << GetStoredAttrTensorName(op, attr.name) << " = "
                   << GetAttrTensorStoringFun(op, attr.name) << std::endl;
+        GenAssertCheck(cc_stream, GetStoredAttrTensorName(op, attr.name), Es_NOTNULL);
       }
     }
   }
@@ -553,7 +554,7 @@ class CGenerator : public ICodeGenerator {
     } else if (strcmp(attr.type_info.c_api_type, "C_DataType ") == 0) {
       ss << "static_cast<ge::DataType>(" << AttrName(attr.name, op) << ")";
     } else if (strcmp(attr.type_info.c_api_type, "EsCTensor *") == 0) {
-      ss << GetStoredAttrTensorName(op, attr.name);
+      ss << "*" << GetStoredAttrTensorName(op, attr.name); // 需要解引用
     } else if (strcmp(attr.type_info.c_api_type, "const int64_t *") == 0) {
       ss << "std::vector<int64_t>(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << " + "
          << AttrName(attr.name, op) << "_num)";
