@@ -19,7 +19,7 @@
 #include "mockcpp/mockcpp.hpp"
 #undef private
 #include "config/global_config.h"
-#include "slog.h"
+#include "dlog_pub.h"
 #include "toolchain/dump/udf_dump_manager.h"
 #include "utils/udf_test_helper.h"
 

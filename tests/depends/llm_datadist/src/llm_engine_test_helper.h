@@ -19,7 +19,7 @@
 #include "common/llm_ge_api.h"
 #include "common/llm_utils.h"
 #include "common/mem_utils.h"
-#include "slog/toolchain/slog.h"
+#include "dlog_pub.h"
 #include <nlohmann/json.hpp>
 #include "common/llm_log.h"
 #include "common/llm_checker.h"

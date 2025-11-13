@@ -20,7 +20,7 @@
 #include "cache_engine_stubs.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/utils/op_desc_utils.h"
-#include "slog/toolchain/slog.h"
+#include "dlog_pub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "external/runtime/rt_error_codes.h"
 #include "mem_utils.h"

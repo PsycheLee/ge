@@ -20,7 +20,7 @@
 #include "execute/flow_model_impl.h"
 #include "model/attr_value_impl.h"
 #include "utils/udf_test_helper.h"
-#include "slog.h"
+#include "dlog_pub.h"
 
 namespace FlowFunc {
 namespace {

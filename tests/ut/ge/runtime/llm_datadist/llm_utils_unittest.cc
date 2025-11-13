@@ -13,10 +13,9 @@
 
 #include "nlohmann/json.hpp"
 #include "common/llm_utils.h"
-#include "slog/toolchain/slog.h"
+#include "dlog_pub.h"
 #include "common/llm_inner_types.h"
 #include "external/flow_graph/flow_graph.h"
-#include "slog/toolchain/slog.h"
 #include "llm_test_helper.h"
 #include "common/llm_file_saver.h"
 #include "common/llm_ge_api.h"

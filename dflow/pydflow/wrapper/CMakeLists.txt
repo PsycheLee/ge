@@ -22,7 +22,7 @@ target_link_libraries(dflow_wrapper PRIVATE
         $<BUILD_INTERFACE:metadef_headers>
         $<BUILD_INTERFACE:parser_headers>
         $<BUILD_INTERFACE:air_headers>
-        alog
+        unified_dlog
         flow_graph
         ge_runner
         fmk_parser

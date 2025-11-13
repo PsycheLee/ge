@@ -12,7 +12,7 @@
 #include "ge/ge_api.h"
 #include "parser/onnx_parser.h"
 #include "parser/tensorflow_parser.h"
-#include "toolchain/slog.h"
+#include "dlog_pub.h"
 
 void DlogErrorInner(int moduleId, const char *fmt, ...) {}
 void DlogRecord(int moduleId, int level, const char *fmt, ...) {}

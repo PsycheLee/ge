@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "slog.h"
+#include "dlog_pub.h"
 
 #include <stdarg.h>
 #include <stdio.h>
