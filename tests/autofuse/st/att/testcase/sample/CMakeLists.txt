@@ -61,7 +61,7 @@ find_package(SymEngine CONFIG REQUIRED)
 find_package(securec MODULE REQUIRED)
 find_package(ascend_protobuf_shared MODULE REQUIRED)
 find_package(ascend_protobuf_static MODULE REQUIRED)
-find_package(slog MODULE REQUIRED)
+find_package(unified_dlog MODULE REQUIRED)
 find_package(mmpa MODULE REQUIRED)
 find_package(atrace MODULE REQUIRED)
 include(${GE_METADEF_DIR}/cmake/intf_pub_linux.cmake)
@@ -147,7 +147,7 @@ target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
 target_link_libraries(code_gen PRIVATE
         aihac_ir_register # depend on metadef
         c_sec
-        slog
+        unified_dlog
         graph_base
         graph
         metadef
@@ -198,7 +198,6 @@ target_include_directories(data_gen PRIVATE
 # tiling context depend on platform, need to mock platform and c_sec
 target_link_libraries(data_gen PRIVATE
         $<BUILD_INTERFACE:mmpa_headers>
-        $<BUILD_INTERFACE:slog_headers>
         graph_base
         graph
         metadef
@@ -206,7 +205,7 @@ target_link_libraries(data_gen PRIVATE
         exe_graph
         lowering
         register
-        slog
+        unified_dlog
         mmpa
         c_sec
         )

@@ -87,7 +87,8 @@ class BaseAlignmentStrategy {
   inline static uint32_t align_width_ = 32U;
 };
 
-bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load);
+bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node);
+bool IsLoadNeedAlign(const ge::AscNodePtr &node_load);
 Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load);
 
 }  // namespace optimize

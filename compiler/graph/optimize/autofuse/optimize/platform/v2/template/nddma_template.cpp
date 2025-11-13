@@ -178,7 +178,7 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
       is_nddma_generated_cur = true;
     }
     is_nddma_generated |= is_nddma_generated_cur;
-    if (!is_nddma_generated_cur && IsTailAxisTransposeV2(node)) {
+    if (!is_nddma_generated_cur && IsLoadNeedAlign(node)) {
       GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
     }
   }

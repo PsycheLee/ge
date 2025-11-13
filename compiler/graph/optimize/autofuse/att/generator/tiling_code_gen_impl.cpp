@@ -46,7 +46,6 @@ namespace att {
      {DLOG_INFO, R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))"},
      {DLOG_WARN, R"( GELOGW("[%s]" fmt, name, ##__VA_ARGS__))"},
      {DLOG_ERROR, R"( GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))"},
-     {DLOG_EVENT, R"( GEEVENT("[%s]" fmt, name, ##__VA_ARGS__))"},
  };
  inline bool IsEventEnable() {
    ge::char_t env_path[MMPA_MAX_PATH] = {};
@@ -91,9 +90,9 @@ namespace att {
  
  inline const std::string &GetGeLogDefine(const int64_t log_level) {
    // event log is special, it will be enabled when event enable is true
-   const bool is_enable1 = IsEventEnable() && (log_level == DLOG_EVENT);
+   const bool is_enable1 = IsEventEnable();
    // other log is enabled when log level is enabled and log level is not event
-   const bool is_enable2 = IsLogLevelEnable(log_level) && (log_level != DLOG_EVENT);
+   const bool is_enable2 = IsLogLevelEnable(log_level);
    const auto iter = kGeLogLevelMap.find(log_level);
    if ((is_enable1 || is_enable2) && (iter != kGeLogLevelMap.cend())) {
      return iter->second;
@@ -109,7 +108,7 @@ namespace att {
    std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(GetGeLogDefine(DLOG_INFO));
    std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(GetGeLogDefine(DLOG_WARN));
    std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(GetGeLogDefine(DLOG_ERROR));
-   std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(GetGeLogDefine(DLOG_EVENT));
+   std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(GetGeLogDefine(DLOG_INFO));
    print.AddLine(extend_define);
    print.AddLine(debug_log_define);
    print.AddLine(info_log_define);

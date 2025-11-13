@@ -100,7 +100,6 @@ target_link_libraries(att_st
         att
         asc_slog_stub
         runtime_stub
-        slog
         aihac_ir
         ascir_builtin_ops
         aihac_symbolizer

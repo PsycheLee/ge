@@ -113,7 +113,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(TARGETS parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                     eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
-                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer rts_engine
+                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -295,6 +295,23 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     )
     install(TARGETS deployer_daemon npu_executor_main host_cpu_executor_main
             RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
+    )
+    install(FILES
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/ascend_string.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/balance_config.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_func_log.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_msg_queue.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_flow_func.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_params.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/out_options.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/attr_value.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_func_defines.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_msg.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_context.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_multi_func.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_run_context.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/tensor_data_type.h
+            DESTINATION ${BUILD_COMPONENT}/include/flow_func
     )
 endif()
 

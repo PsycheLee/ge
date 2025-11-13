@@ -13,6 +13,73 @@
 
 namespace optimize {
 
+bool IsTailAxisTranspose(const ge::AscTensorAttr &attr) {
+  const size_t axis_size = attr.vectorized_axis.size();
+  if (axis_size <= 1UL) {
+    return false;
+  }
+  // check tail_axis
+  auto tail_axis_iter = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[axis_size - 1UL]);
+  GE_ASSERT_TRUE(tail_axis_iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.",
+                 attr.vectorized_axis[axis_size - 1UL]);
+  const size_t tail_index = std::distance(attr.axis.begin(), tail_axis_iter);
+  if (ge::SymbolicUtils::StaticCheckEq(attr.strides[tail_index], ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
+    return false;
+  }
+
+  for (size_t i = static_cast<size_t>(axis_size - 1UL); i > 0UL; --i) {
+    auto iter = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[i]);
+    GE_ASSERT_TRUE(tail_axis_iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.",
+                   attr.vectorized_axis[i]);
+    const size_t index = std::distance(attr.axis.begin(), iter);
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
+      return true;
+    }
+  }
+
+  // 非连续搬运
+  for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
+    auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
+    GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
+    const size_t index = std::distance(attr.axis.begin(), iter);
+    // 考虑到通用模板要兼顾reduce的限制, 因此,尾轴为1的非连续load,不会当成DisContinuous处理
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+      continue;
+    }
+    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::kTrue;
+  }
+  return false;
+}
+
+bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node) {
+  bool is_tail_axis_transpose = IsTailAxisTranspose(node->outputs[0].attr);
+  if (!is_tail_axis_transpose) {
+    return false;
+  }
+
+  std::set<ge::Node *> visited_nodes;
+  std::queue<ge::Node *> node_queue;
+  node_queue.emplace(node.get());
+  visited_nodes.emplace(node.get());
+  while (!node_queue.empty()) {
+    const auto top_node = node_queue.front();
+    node_queue.pop();
+    for (auto &out_node : top_node->GetOutNodes()) {
+      auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+      if ((asc_node == nullptr) || optimize::ScheduleUtils::IsBuffer(asc_node)) {
+        continue;
+      }
+      if (optimize::ScheduleUtils::IsReduce(asc_node)) {
+        return true;
+      }
+      if (visited_nodes.insert(asc_node.get()).second) {
+        node_queue.push(asc_node.get());
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * 功能：判断尾轴是否做了transpose
  * 判断逻辑：tensor的最后一根有效轴和向量化的最后一根有效轴是否不同
@@ -44,6 +111,19 @@ bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
     if (ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
       return true;
     }
+  }
+  return false;
+}
+
+/**
+ * 功能：判断load节点是否需要做对齐
+ * 判断逻辑：IsTailAxisTransposeV2为A5判断尾轴转置的逻辑；IsVectorizedAxisContinuousInGM和IsLoadNeedAlignForReduce是继承的A3判断是否需要针对reduce做对齐的逻辑
+ */
+
+bool IsLoadNeedAlign(const ge::AscNodePtr &node_load) {
+  const auto &output_attr = node_load->outputs[0].attr;
+  if (IsTailAxisTransposeV2(node_load) || !ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) || IsLoadNeedAlignForReduce(node_load)) {
+    return true;
   }
   return false;
 }

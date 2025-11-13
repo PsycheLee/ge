@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "slog_stub.h"
-#include "toolchain/dlog_pub.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -18,8 +17,9 @@
 #include <unistd.h>
 
 namespace ge {
-int ge_log_level = DLOG_ERROR;
-auto ins = ge::SlogStub::GetInstance(); // 让log提前初始化
+namespace {
+auto ins = ge::SlogStub::GetInstance();  // 让log提前初始化
+}
 class DefaultSlogStub : public SlogStub {
  public:
   DefaultSlogStub() : SlogStub() {
@@ -28,6 +28,10 @@ class DefaultSlogStub : public SlogStub {
       SetLevel(atoi(log_level));
     } else {
       SetLevel(DLOG_ERROR);
+    }
+    auto log_event_level = getenv("ASCEND_GLOBAL_EVENT_ENABLE");
+    if (log_event_level != nullptr) {
+      SetEventLevel(atoi(log_event_level));
     }
   }
 
@@ -44,12 +48,15 @@ class DefaultSlogStub : public SlogStub {
 
 SlogStub::~SlogStub() {
   log_init = false;
-  ge_log_level = DLOG_ERROR;
+  ge_log_level_ = DLOG_ERROR;
 }
 
+void SlogStub::SetEventLevel(int event_level) {
+  event_log_level_ = event_level;
+}
 void SlogStub::SetLevel(int level) {
   log_level_ = level;
-  ge_log_level = level;
+  ge_log_level_ = level;
 }
 
 std::shared_ptr<SlogStub> stub_ins = nullptr;
@@ -104,7 +111,7 @@ int SlogStub::Format(char *buff, size_t buff_len, int module_id, int level, cons
   struct tm *lt = localtime(&t);
 
   auto pos =
-      snprintf(buff, buff_len, "%s %s(%d,ut):%04d-%02d-%02d-%02d:%02d:%02d.%03d.%03d ", GetLevelStr(level),
+      snprintf(buff, buff_len, "%s %s(%u,ut):%04d-%02d-%02d-%02d:%02d:%02d.%03d.%03d ", GetLevelStr(level),
                GetModuleIdStr(module_id), getpid(), (lt->tm_year + 1900), (lt->tm_mon + 1), lt->tm_mday, lt->tm_hour,
                lt->tm_min, lt->tm_sec, static_cast<int>(ts.tv_usec / 1000), static_cast<int>(ts.tv_usec % 1000));
   if (pos < 0) {
@@ -126,7 +133,11 @@ void dav_log(int module_id, const char *fmt, ...) {}
 void DlogRecord(int moduleId, int level, const char *fmt, ...) {
   va_list valist;
   va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log(moduleId, level, fmt, valist);
+  if (moduleId & RUN_LOG_MASK) {
+    ge::SlogStub::GetInstance()->Log(moduleId & (~RUN_LOG_MASK), DLOG_INFO, fmt, valist);
+  } else {
+    ge::SlogStub::GetInstance()->Log(moduleId, level, fmt, valist);
+  }
   va_end(valist);
 }
 
@@ -148,7 +159,7 @@ void DlogInfoInner(int module_id, const char *fmt, ...) {
   va_list valist;
   va_start(valist, fmt);
   if (module_id & RUN_LOG_MASK) {
-    ge::SlogStub::GetInstance()->Log(module_id & (~RUN_LOG_MASK), DLOG_EVENT, fmt, valist);
+    ge::SlogStub::GetInstance()->Log(module_id & (~RUN_LOG_MASK), DLOG_INFO, fmt, valist);
   } else {
     ge::SlogStub::GetInstance()->Log(module_id, DLOG_INFO, fmt, valist);
   }
@@ -165,7 +176,7 @@ void DlogDebugInner(int module_id, const char *fmt, ...) {
 void DlogEventInner(int module_id, const char *fmt, ...) {
   va_list valist;
   va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log((module_id & (~RUN_LOG_MASK)), DLOG_EVENT, fmt, valist);
+  ge::SlogStub::GetInstance()->Log((module_id & (~RUN_LOG_MASK)), DLOG_INFO, fmt, valist);
   va_end(valist);
 }
 
@@ -178,9 +189,7 @@ int dlog_setlevel(int module_id, int level, int enable_event) {
   // 设置环境变量时忽略用例代码里的设置
   if (log_level == nullptr) {
     ge::SlogStub::GetInstance()->SetLevel(level);
-    if (module_id == GE) {
-      ge::ge_log_level = level;
-    }
+    ge::SlogStub::GetInstance()->SetEventLevel(enable_event);
   }
   return 0;
 }
@@ -194,7 +203,7 @@ int CheckLogLevel(int moduleId, int log_level_check) {
     return 1;
   }
   if (moduleId == GE) {
-    return log_level_check >= ge::ge_log_level;
+    return log_level_check >= ge::SlogStub::GetInstance()->GetGeLevel();
   }
   return log_level_check >= dlog_getlevel(moduleId, nullptr);
 }

@@ -230,7 +230,7 @@ private:
 #include <cinttypes>
 #include <sys/syscall.h>
 #include <unistd.h>
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 #define OP_LOGD(name, fmt, ...)
 #define OP_LOGI(name, fmt, ...)
 #define GE_MODULE_NAME static_cast<int32_t>(45)
@@ -1322,7 +1322,7 @@ private:
 #include <cinttypes>
 #include <sys/syscall.h>
 #include <unistd.h>
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 #define OP_LOGD(name, fmt, ...)
 #define OP_LOGI(name, fmt, ...)
 #define GE_MODULE_NAME static_cast<int32_t>(45)

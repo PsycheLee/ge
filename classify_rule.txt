@@ -9,9 +9,6 @@ compiler/graphcompiler/engines/fftseng
 [aicpu]
 compiler/engines/cpu_engine
 
-[rts]
-compiler/graphcompiler/engines/rts_engine
-
 [fe_llt]
 tests/engines/nneng
 

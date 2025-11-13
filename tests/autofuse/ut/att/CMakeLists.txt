@@ -94,7 +94,6 @@ target_link_libraries(att_ut PRIVATE
         att
         asc_slog_stub
         runtime_stub
-        slog
         aihac_ir
         aihac_symbolizer
         ascir_builtin_ops
