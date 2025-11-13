@@ -47,17 +47,6 @@ if (GE_DT)
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)
 elseif (ENGINE_DT OR GE_C_DT)
     message(STATUS "ENGINE OR GE_C DT mode")
-    add_library(slog_headers INTERFACE)
-    target_include_directories(slog_headers INTERFACE
-        ${ASCEND_INSTALL_PATH}/include/experiment
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
-    )
-    add_library(unified_dlog_headers INTERFACE)
-    target_include_directories(unified_dlog_headers INTERFACE
-        ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/toolchain
-    )
     add_library(licctrl_headers INTERFACE)
     target_include_directories(licctrl_headers INTERFACE
         ${ASCEND_INSTALL_PATH}/include/experiment
@@ -66,6 +55,7 @@ elseif (ENGINE_DT OR GE_C_DT)
 
     include(cmake/function.cmake)
     find_package_if_target_not_exists(slog MODULE REQUIRED)
+    find_package_if_target_not_exists(unified_dlog MODULE REQUIRED)
     find_package_if_target_not_exists(atrace MODULE REQUIRED)
     find_package_if_target_not_exists(compress MODULE REQUIRED)
     find_package_if_target_not_exists(platform MODULE REQUIRED)

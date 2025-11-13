@@ -20,6 +20,8 @@ target_include_directories(cann_kb_stub PRIVATE
         ${ASCEND_INSTALL_PATH}/include/experiment/opat
         ${FE_ROOT_PATH}/utils
         ${AIR_CODE_DIR}/inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
         )
 
 # add it for slog compile at 12.16

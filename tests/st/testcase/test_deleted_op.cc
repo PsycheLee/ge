@@ -16,7 +16,7 @@
 #include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_local_context.h"
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include "optimization_option_registry.h"
 
 namespace ge {

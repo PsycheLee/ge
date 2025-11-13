@@ -19,6 +19,13 @@ target_compile_options(slog_aicpu_stub PRIVATE
     -fPIC
 )
 
+target_include_directories(slog_aicpu_stub PRIVATE
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/toolchain
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+)
+
 target_link_libraries(slog_aicpu_stub
     PRIVATE
         intf_pub

@@ -10,8 +10,7 @@
 #include <stdint.h>
 #include <cstdlib>
 #include <cstring>
-#include "toolchain/slog.h"
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include "securec.h"
 #include "inc/te_fusion_error_code.h"
 #include "common/util/error_manager/error_manager.h"
@@ -48,8 +47,6 @@ namespace fusion {
  */
 #define TE_FUSION_LOG_DEBUG DLOG_DEBUG
 
-#define TE_FUSION_LOG_EVENT DLOG_EVENT
-
 inline uint64_t TeGetTid() {
     thread_local static uint64_t tid = static_cast<uint64_t>(syscall(__NR_gettid));
     return tid;
@@ -80,10 +77,7 @@ constexpr const char *g_levelStr[] = {"ERROR", "WARN", "INFO", "DEBUG"};
         }                                                               \
         if ((level == TE_FUSION_LOG_ERROR) || (level == TE_FUSION_LOG_FATAL)) { \
             dlog_error(TEFUSION, "%lu %s " format "\n", TeGetTid(), __FUNCTION__, ##__VA_ARGS__); \
-        }                                                               \
-        if ((level == TE_FUSION_LOG_EVENT)) { \
-            dlog_info(static_cast<int32_t>(static_cast<uint32_t>(RUN_LOG_MASK) | static_cast<uint32_t>(TEFUSION)), "%lu %s " format "\n", TeGetTid(), __FUNCTION__, ##__VA_ARGS__); \
-        }                                                               \
+        }                                                               \                                                              \
                                                                         \
     } while (0);
 #endif
@@ -137,7 +131,6 @@ constexpr const int MAX_LOG_SIZE = 8192;
 #define TE_INFOLOG(format, ...)  TE_FUSION_LOG(TE_FUSION_LOG_INFO, format, ##__VA_ARGS__)
 #define TE_ERRLOG(format, ...)  TE_FUSION_LOG(TE_FUSION_LOG_ERROR, format, ##__VA_ARGS__)
 #define TE_WARNLOG(format, ...)  TE_FUSION_LOG(TE_FUSION_LOG_WARNING, format, ##__VA_ARGS__)
-#define TE_EVENTLOG(format, ...)  TE_FUSION_LOG(TE_FUSION_LOG_EVENT, format, ##__VA_ARGS__)
 
 #define TE_DBGLOGF(format, ...)  TE_FUSION_LOG_FULL(TE_FUSION_LOG_DEBUG, format, ##__VA_ARGS__)
 #define TE_INFOLOGF(format, ...)  TE_FUSION_LOG_FULL(TE_FUSION_LOG_INFO, format, ##__VA_ARGS__)

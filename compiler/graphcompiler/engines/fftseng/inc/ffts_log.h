@@ -14,7 +14,7 @@
 #include <unistd.h>
 #include <cstdint>
 #include <string>
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include "inc/ffts_error_codes.h"
 #include "base/err_msg.h"
 namespace ffts {
@@ -34,14 +34,11 @@ inline uint64_t FFTSGetTid() {
                                                   __FUNCTION__, ##__VA_ARGS__)
 #define D_FFTS_LOGE(MOD_NAME, fmt, ...) dlog_error(static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", FFTSGetTid(), \
                                                    __FUNCTION__, ##__VA_ARGS__)
-#define D_FFTS_LOGV(MOD_NAME, fmt, ...) dlog_event(RUN_LOG_MASK | static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", \
-                                                   FFTSGetTid(), __FUNCTION__, ##__VA_ARGS__)
 
 #define FFTS_LOGDEBUG(...) D_FFTS_LOGD(FFTS_MODULE_NAME, __VA_ARGS__)
 #define FFTS_LOGI(...) D_FFTS_LOGI(FFTS_MODULE_NAME, __VA_ARGS__)
 #define FFTS_LOGW(...) D_FFTS_LOGW(FFTS_MODULE_NAME, __VA_ARGS__)
 #define FFTS_LOGE(...) D_FFTS_LOGE(FFTS_MODULE_NAME, __VA_ARGS__)
-#define FFTS_LOGV(...) D_FFTS_LOGV(FFTS_MODULE_NAME, __VA_ARGS__)
 
 constexpr const int FFTS_MAX_LOG_SIZE = 8192;
 constexpr const int FFTS_MSG_LEN = 1024;

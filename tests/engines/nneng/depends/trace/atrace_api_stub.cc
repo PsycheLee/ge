@@ -1,4 +1,4 @@
-#include "utrace/atrace_api.h"
+#include "utrace/atrace_pub.h"
 #include <map>
 #include <iostream>
 
@@ -171,6 +171,6 @@ TraStatus AtraceEventSetAttr(TraEventHandle eventHandle, const TraceEventAttr *a
  * @param [in]  eventHandle:    event handle
  * @return      TraStatus
  */
-TraStatus AtraceEventReport(TraEventHandle eventHandle) {
+TraStatus AtraceEventReportSync(TraEventHandle eventHandle) {
   return TRACE_SUCCESS;
 }

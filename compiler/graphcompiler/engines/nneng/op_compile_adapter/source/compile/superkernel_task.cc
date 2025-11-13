@@ -251,7 +251,7 @@ bool SuperKernelTaskManager::SuperKernelTask(OpBuildTaskPtr &opTask)
                     opTask->opNodes[0]->GetName().c_str(), opTask->kernel.c_str(), opTask->graphId, opTask->taskId);
         return true;
     }
-    TE_EVENTLOG("Superkernel compile task dispatched, kernel_name: %s.", superKernelName.c_str());
+    TE_INFOLOG("Superkernel compile task dispatched, kernel_name: %s.", superKernelName.c_str());
     bool res = PythonAdapterManager::Instance().BuildOpAsync(opTask, "dispatch_super_kernel_task", "sO",
                                                              opTask->jsonStr.c_str(), optionValues);
     std::string superKernelUniqueKey = opTask->superKernelUniqueKey;

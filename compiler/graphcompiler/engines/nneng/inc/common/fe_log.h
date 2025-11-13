@@ -17,7 +17,7 @@
 #include <string>
 #include <cstring>
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include "base/err_msg.h"
 #include "common/fe_error_code.h"
 
