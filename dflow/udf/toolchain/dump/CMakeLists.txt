@@ -65,7 +65,6 @@ target_link_libraries(udf_dump PRIVATE
     $<BUILD_INTERFACE:aicpu_headers>
     PUBLIC c_sec
     ascend_protobuf_static
-    alog
     flow_func
 )
 
