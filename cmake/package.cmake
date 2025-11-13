@@ -296,6 +296,23 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     install(TARGETS deployer_daemon npu_executor_main host_cpu_executor_main
             RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
     )
+    install(FILES
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/ascend_string.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/balance_config.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_func_log.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_msg_queue.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_flow_func.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_params.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/out_options.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/attr_value.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_func_defines.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/flow_msg.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_context.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_multi_func.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/meta_run_context.h
+            ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/tensor_data_type.h
+            DESTINATION ${BUILD_COMPONENT}/include/flow_func
+    )
 endif()
 
 
