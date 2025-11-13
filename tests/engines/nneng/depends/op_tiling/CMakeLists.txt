@@ -23,6 +23,11 @@ add_library(op_tiling_rt2_stub SHARED
             ${FE_TILING_CPP}
             ${PROTO_HDRS})
 
+target_link_directories(op_tiling_rt2_stub PUBLIC
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+)
+
 add_dependencies(op_tiling_rt2_stub op_tiling_rt2_proto)
 
 target_include_directories(op_tiling_rt2_stub PRIVATE
@@ -35,6 +40,8 @@ target_include_directories(op_tiling_rt2_stub PRIVATE
         ${AIR_CODE_DIR}
         ${CMAKE_BINARY_DIR}/proto/op_tiling_rt2_proto
         ${METADEF_DIR}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 # add it for slog compile at 12.16

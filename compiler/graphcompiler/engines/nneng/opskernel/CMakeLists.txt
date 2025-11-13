@@ -37,7 +37,7 @@ target_link_libraries(opskernel PRIVATE
         runtime_headers
         -O2
         c_sec
-        slog
+        unified_dlog
         graph
 #        graph_base
         error_manager

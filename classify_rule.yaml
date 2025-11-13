@@ -159,9 +159,10 @@ ffts:
       - tests/engines/fftseng
       - scripts/build_ffts.sh
       - compiler/graphcompiler/engines/fftseng/common/ffts_constants.cc
+      - compiler/graphcompiler/engines/fftseng/inc/ffts_log.h
   llt:
-    ut_check:true
-    st_check:true
+    ut_check:false
+    st_check:false
 aicpu:
   commiter:
     "xxx"

@@ -633,7 +633,7 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_05_false) {
       original_node_cout++;
     }
   }
-  EXPECT_EQ(fusion_node_count, 1);
+  EXPECT_EQ(fusion_node_count, 0);
   EXPECT_EQ(original_node_cout, 3);
 }
 

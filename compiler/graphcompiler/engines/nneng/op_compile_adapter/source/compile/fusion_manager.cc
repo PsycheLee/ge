@@ -738,7 +738,7 @@ bool TeFusionManager::BuildSingleOp(OpBuildTaskPtr &opTask)
         DfxInfoManager::Instance().RecordStatistics(StatisticsType::ONLINE_COMPILE, RecordEventType::TASK_SUBMIT);
     }
     if (spSubId != -1) {
-        TE_EVENTLOG("Superkernel sub node[%s, %s] compile task dispatched.", node->GetNamePtr(), node->GetTypePtr());
+        TE_INFOLOG("Superkernel sub node[%s, %s] compile task dispatched.", node->GetNamePtr(), node->GetTypePtr());
     }
     return res;
 }

@@ -6,9 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-
-#include "toolchain/slog.h"
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include <stdio.h>
 #include <fstream>
 #include <string.h>
@@ -19,8 +17,10 @@
 #define SET_MOUDLE_ID_MAP_NAME(x) { #x, x}
 
 #ifdef __cplusplus
+#ifndef LOG_CPP
 extern "C" {
 #endif
+#endif // __cplusplus
 
 #ifndef LINUX
 #define LINUX 0
@@ -41,16 +41,6 @@ typedef struct _dcode_stub {
   int c_val;
 } DCODE_STUB;
 
-//#if (OS_TYPE == LINUX)
-//extern void dlog_init(void);
-//void DlogErrorInner(int module_id, const char *fmt, ...);
-//void DlogWarnInner(int module_id, const char *fmt, ...);
-//void DlogInfoInner(int module_id, const char *fmt, ...);
-//void DlogDebugInner(int module_id, const char *fmt, ...);
-//void DlogEventInner(int module_id, const char *fmt, ...);
-//#endif
-}
-
 int CheckLogLevel(int moduleId, int level)
 {
     return level >= DLOG_ERROR;
@@ -61,7 +51,6 @@ const std::map<int, std::string> LOG_LEVEL_STR_MAP {
         {DLOG_INFO, "INFO"},
         {DLOG_WARN, "WARN"},
         {DLOG_ERROR, "ERROR"},
-        {DLOG_EVENT, "EVENT"}
 };
 
 void DlogRecord(int moduleId, int level, const char *fmt, ...) {
@@ -94,3 +83,8 @@ void DlogRecord(int moduleId, int level, const char *fmt, ...) {
   printf("%s",msg);
   return;
 }
+#ifdef __cplusplus
+#ifndef LOG_CPP
+}
+#endif
+#endif // __cplusplus

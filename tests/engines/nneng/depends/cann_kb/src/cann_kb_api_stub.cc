@@ -9,7 +9,7 @@
 
 #include "cann_kb_api_stub.h"
 
-using namespace CannKb;
+using namespace fe::CannKb;
 
 namespace fe {
 CannKBUtils::CannKBUtils() {

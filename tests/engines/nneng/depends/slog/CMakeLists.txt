@@ -42,12 +42,21 @@ add_library(slog_stub SHARED
         ${SRC_FILES}
         )
 
+target_link_directories(slog_stub PUBLIC
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+)
+
 target_link_libraries(slog_stub
         PRIVATE
                 intf_pub
         PUBLIC
-                slog_headers
                 unified_dlog_headers
         )
+target_include_directories(slog_stub
+        PUBLIC
+             ${ASCEND_INSTALL_PATH}/pkg_inc
+             ${ASCEND_INSTALL_PATH}/pkg_inc/base
+)
 
 stub_module(unified_dlog slog_stub)

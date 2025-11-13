@@ -13,7 +13,7 @@
 #include <string>
 #include <map>
 #include <stdarg.h>
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 
 namespace ge {
 class SlogStub {

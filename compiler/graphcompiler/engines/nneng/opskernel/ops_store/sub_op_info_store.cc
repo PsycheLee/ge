@@ -91,6 +91,9 @@ Status SubOpInfoStore::LoadOpInfo(const string &real_path) {
   }
 
   auto CompareByLength = [](const std::string &a, const std::string &b) {
+    // 先读全量，再读分包
+    if (a.find("legacy") != std::string::npos) return true; 
+    if (b.find("legacy") != std::string::npos) return false; 
     return a.length() < b.length();
   };
 
