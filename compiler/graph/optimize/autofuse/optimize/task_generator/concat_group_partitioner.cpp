@@ -35,8 +35,6 @@ Status ConcatGroupPartitioner::Initialize() {
   // 防止group过小
   ascir::ImplGraph graph("");
   GE_ASSERT_SUCCESS(ge::AscGraphUtils::FromComputeGraph(concat_node_->GetOwnerComputeGraph(), graph));
-  GE_ASSERT_SUCCESS(DivideRootNodes(graph));
-  GE_ASSERT_SUCCESS(IndexIo());
   const auto &output_attr = concat_node_->outputs[0].attr;
   dtype_size_ = ge::GetSizeByDataType(output_attr.dtype);
   GE_ASSERT_TRUE(dtype_size_ > 0,
@@ -52,7 +50,7 @@ Status ConcatGroupPartitioner::Initialize() {
   }
   group_type_to_limit_[kGroupTypeDefault] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
-  group_type_to_limit_[kGroupTypeScalar] = kVectorBlockSize / dtype_size_;
+  group_type_to_limit_[kGroupTypeScalar] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTailAndAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
   int64_t known_rows = 1L;
@@ -108,8 +106,7 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     }
     const auto new_group_type = GetGroupType(size);
     // 需要单独一组的case: 动态, 或存在输出多引用, 或大小超过阈值
-    if (!expr.IsConstExpr() || (multi_ref_input_indices_.count(i) > 0)
-        || ((size * dtype_size_) > kGroupEltSizeThreshold) || (new_group_type == kGroupTypeNone)) {
+    if (!expr.IsConstExpr() || ((size * dtype_size_) > kGroupEltSizeThreshold) || (new_group_type == kGroupTypeNone)) {
       if (index_start_ != -1) {
         GroupEnd(i);
       }
@@ -131,7 +128,7 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     GroupEnd(all_in_data_anchors.size());
   }
   MergeSmallGroups(groups);
-  GE_ASSERT_SUCCESS(MergeRootNodes(groups));
+  GE_ASSERT_SUCCESS(RecomputeNodesCrossGroups(groups));
   return ge::SUCCESS;
 }
 
@@ -195,8 +192,9 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
   group_type_ = -1;
 }
 
-ge::Status ConcatGroupPartitioner::IndexIo() {
+ge::Status ConcatGroupPartitioner::IndexIo(std::set<size_t> &multi_ref_input_indices) const {
   // 防止后续拆出同一个图有多个Concat，先简单处理，都转为Store
+  std::map<std::string, std::set<size_t>> root_to_in;
   for (const auto &in_data_anchor : concat_node_->GetAllInDataAnchorsPtr()) {
     GE_CHECK_NOTNULL(in_data_anchor);
     // 遍历到Load为止
@@ -206,13 +204,13 @@ ge::Status ConcatGroupPartitioner::IndexIo() {
     GE_CHECK_NOTNULL(peer_node);
     auto root_nodes = FindRootNodes(peer_node);
     for (const auto &root_node : root_nodes) {
-      root_to_in_[root_node->GetName()].emplace(in_data_anchor->GetIdx());
+      root_to_in[root_node->GetName()].emplace(in_data_anchor->GetIdx());
     }
   }
-  for (const auto &root_and_in : root_to_in_) {
+  for (const auto &root_and_in : root_to_in) {
     if (root_and_in.second.size() > 1U) {
       for (auto index : root_and_in.second) {
-        multi_ref_input_indices_.emplace(index);
+        multi_ref_input_indices.emplace(index);
       }
     }
   }
@@ -250,7 +248,7 @@ int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(uint32_t group_type) con
 
 uint32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
   if (is_concat_scalar_) {
-    return (size == 1L) ? kGroupTypeScalar : kGroupTypeNone;
+    return (size <= (kVectorBlockSize / dtype_size_)) ? kGroupTypeScalar : kGroupTypeNone;
   }
   bool aligned = ((size * dtype_size_) % kAlignment) == 0;
   bool is_small_tail = (can_use_small_tail_ && (size <= kSmallTailLimit));
@@ -300,9 +298,8 @@ bool ConcatGroupPartitioner::CanMerge(const ConcatGroupPartitioner::ConcatGroup 
                                       const ConcatGroupPartitioner::ConcatGroup &rhs) const {
   auto total_num = (lhs.end - lhs.start) + (rhs.end - rhs.start);
   auto any_group_has_single_item = (lhs.end - lhs.start == 1) || (rhs.end - rhs.start == 1);
-  auto max_size = lhs.group_type == kGroupTypeScalar ? group_type_to_limit_.at(kGroupTypeScalar) : kMaxBlockSize;
   return (any_group_has_single_item || (total_num <= max_input_num_per_group_)) &&
-         ((lhs.size + rhs.size) <= max_size);
+         ((lhs.size + rhs.size) <= kMaxBlockSize);
 }
 
 void ConcatGroupPartitioner::ConvertToDefaultIfTooSmall() {
@@ -335,73 +332,91 @@ bool ConcatGroupPartitioner::IsSmallTail(uint32_t group_type) {
   return (group_type & kGroupTypeSmallTail) != 0U;
 }
 
-ge::Status ConcatGroupPartitioner::DivideRootNodes(ascir::ImplGraph &graph) {
-  for (const auto &node : graph.GetAllNodes()) {
-    if (!ge::ops::IsOps<ge::ascir_op::Load>(node) || node->GetOutDataNodes().size() <= 1) {
-      continue;
-    }
-    name_to_origin_name_[node->GetName()] = node->GetName();
-    auto out_anchor = node->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(out_anchor);
-    auto peer_in_anchors = out_anchor->GetPeerInDataAnchors();
-    auto in_data_nodes = node->GetInDataNodes();
-    GE_ASSERT_EQ(in_data_nodes.size(), 1UL);
-    const auto &data_node = in_data_nodes.at(0);
-    for (size_t i = 1UL; i < peer_in_anchors.size(); ++i) {
-      const auto &data_op_desc = ge::GraphUtils::CopyOpDesc(data_node->GetOpDesc(), nullptr);
-      GE_CHECK_NOTNULL(data_op_desc);
-      data_op_desc->SetName(data_node->GetName() + "_dup_" + std::to_string(i));
-      ge::Operator data_op = ge::OpDescUtils::CreateOperatorFromOpDesc(data_op_desc);
-      auto new_data_node = graph.AddNode(data_op);
-      GE_ASSERT_TRUE(
-          ge::AscGraph::CopyAscNodeTensorAttr(std::dynamic_pointer_cast<ge::AscNode>(data_node), new_data_node),
-          "DoCopyAscNodeTensorAttr failed, node = %s[%s]", node->GetNamePtr(), node->GetTypePtr());
-      auto &peer_anchor = peer_in_anchors.at(i);
-      const auto &op_desc = ge::GraphUtils::CopyOpDesc(node->GetOpDesc(), nullptr);
-      GE_CHECK_NOTNULL(op_desc);
-      op_desc->SetName(node->GetName() + "_dup_" + std::to_string(i));
-      ge::Operator op = ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
-      auto new_load_node = graph.AddNode(op);
-      GE_ASSERT_TRUE(ge::AscGraph::CopyAscNodeTensorAttr(node, new_load_node),
-                     "DoCopyAscNodeTensorAttr failed, node = %s[%s]",
-                     node->GetNamePtr(), node->GetTypePtr());
-      peer_anchor->UnlinkAll();
-      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(new_data_node->GetOutDataAnchor(0), new_load_node->GetInDataAnchor(0)));
-      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(new_load_node->GetOutDataAnchor(0), peer_anchor));
-      name_to_origin_name_[new_load_node->GetName()] = node->GetName();
-    }
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status ConcatGroupPartitioner::MergeRootNodes(const std::vector<ConcatGroup> &groups) {
-  const auto &owner_graph = concat_node_->GetOwnerComputeGraph();
+ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups) const {
+  std::set<size_t> multi_ref_input_indices;
+  GE_ASSERT_SUCCESS(IndexIo(multi_ref_input_indices));
   for (const auto &group : groups) {
-    std::map<std::string, std::set<const ge::Node *>> grouped_nodes;
     for (size_t i = group.start; i < group.end; ++i) {
-      const auto in_anchor = concat_node_->GetInDataAnchor(static_cast<int32_t>(i));
-      const auto root_nodes = FindRootNodes(in_anchor->GetPeerOutAnchor()->GetOwnerNode().get());
-      for (const auto &root_node : root_nodes) {
-        const auto &it = name_to_origin_name_.find(root_node->GetName());
-        if (it != name_to_origin_name_.end()) {
-          grouped_nodes[it->second].emplace(root_node);
-        }
-      }
-    }
-    for (const auto &[unused, nodes] : grouped_nodes) {
-      if (nodes.size() <= 1) {
+      if (multi_ref_input_indices.find(i) == multi_ref_input_indices.cend()) {
         continue;
       }
-      auto load_out_anchor = (*nodes.begin())->GetOutDataAnchor(0);
-      for (auto it = std::next(nodes.begin()); it != nodes.end(); ++it) {
-        const auto load_node_to_merge = *it;
-        auto out_anchor = load_node_to_merge->GetOutDataAnchor(0);
-        GE_ASSERT_NOTNULL(out_anchor);
-        for (const auto &peer_anchor : out_anchor->GetPeerInDataAnchors()) {
-          GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(out_anchor, peer_anchor));
-          GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(load_out_anchor, peer_anchor));
-          GE_ASSERT_GRAPH_SUCCESS(owner_graph->RemoveNode(load_node_to_merge->GetInDataNodes().at(0)));
-          GE_ASSERT_GRAPH_SUCCESS(owner_graph->RemoveNode(out_anchor->GetOwnerNode()));
+      GELOGD("input[%zu] has multi-ref ancestor", i);
+      auto const in_anchor = concat_node_->GetInDataAnchor(static_cast<int32_t>(i));
+      int32_t depth = 64;
+      std::map<std::string, ge::AscNodePtr> name_to_new_node;
+      while (--depth >= 0) {
+        ge::InDataAnchorPtr to_split;
+        GE_ASSERT_SUCCESS(FindFirstMultiOutputAnchors(in_anchor, group.end, to_split));
+        if (to_split == nullptr) {
+          break;
+        }
+        GE_ASSERT_SUCCESS(RecomputeInNodes(to_split, i, name_to_new_node));
+      }
+      GE_ASSERT_TRUE(depth >= 0);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ConcatGroupPartitioner::FindFirstMultiOutputAnchors(const ge::InDataAnchorPtr &in_anchor, int32_t end_index,
+                                                               ge::InDataAnchorPtr &to_split) const {
+  std::vector<const ge::Node *> root_nodes;
+  std::vector<ge::InDataAnchorPtr> in_anchors{in_anchor};
+  while (!in_anchors.empty()) {
+    const auto cur_in_anchor = in_anchors.back();
+    in_anchors.pop_back();
+    auto out_anchor = cur_in_anchor->GetPeerOutAnchor();
+    if (out_anchor == nullptr) {
+      continue;
+    }
+    if (out_anchor->GetPeerAnchorsSize() > 1UL) {
+      bool need_split = false;
+      GE_ASSERT_SUCCESS(CheckIsAncestorOfConcat(out_anchor, end_index, need_split));
+      GELOGD("%s has multi-ref output, end_index = %zu, need_split = %d", out_anchor->GetOwnerNode()->GetNamePtr(),
+             end_index, need_split);
+      if (need_split) {
+        to_split = cur_in_anchor;
+        return ge::SUCCESS;
+      }
+    }
+    auto owner_node = out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(owner_node);
+    for (const auto &in_data_anchor : owner_node->GetAllInDataAnchors()) {
+      if (in_data_anchor != nullptr) {
+        in_anchors.emplace_back(in_data_anchor);
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ConcatGroupPartitioner::CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index,
+                                                           bool &need_split) const {
+  std::vector<const ge::Node *> nodes;
+  std::set<const ge::Node *> visited;
+  for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    const auto owner_node = peer_in_anchor->GetOwnerNode().get();
+    GE_ASSERT_NOTNULL(owner_node);
+    if (owner_node == concat_node_.get() && peer_in_anchor->GetIdx() >= start_index) {
+      need_split = true;
+      return ge::SUCCESS;
+    }
+    if (visited.emplace(owner_node).second) {
+      nodes.emplace_back(owner_node);
+    }
+  }
+  while (!nodes.empty()) {
+    auto cur_node = nodes.back();
+    nodes.pop_back();
+    for (const auto &[out_node, in_anchor] : cur_node->GetOutDataNodesAndAnchors()) {
+      if (out_node == concat_node_) {
+        if (in_anchor->GetIdx() >= start_index) {
+          need_split = true;
+          return ge::SUCCESS;
+        }
+      } else {
+        if (visited.emplace(out_node.get()).second) {
+          nodes.emplace_back(out_node.get());
         }
       }
     }
@@ -409,4 +424,39 @@ ge::Status ConcatGroupPartitioner::MergeRootNodes(const std::vector<ConcatGroup>
   return ge::SUCCESS;
 }
 
+ge::Status ConcatGroupPartitioner::RecomputeInNodes(const ge::InDataAnchorPtr &in_anchor, size_t index,
+                                                    std::map<std::string, ge::AscNodePtr> &name_to_new_nodes) const {
+  ascir::ImplGraph owner_graph("");
+  GE_ASSERT_SUCCESS(ge::AscGraphUtils::FromComputeGraph(concat_node_->GetOwnerComputeGraph(), owner_graph));
+  auto out_anchor = in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(out_anchor);
+  auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_anchor->GetOwnerNode());
+  GE_ASSERT_NOTNULL(asc_node);
+  ge::AscNodePtr &dst_new_node = name_to_new_nodes[asc_node->GetName()];
+  if (dst_new_node == nullptr) {
+    GELOGD("concat input index = %zu, ancestor node %s multi-ref output, re-compute it", index, asc_node->GetNamePtr());
+    GE_ASSERT_EQ(asc_node->GetAllOutDataAnchorsSize(), 1U);
+    const auto &op_desc = ge::GraphUtils::CopyOpDesc(asc_node->GetOpDesc(), nullptr);
+    GE_CHECK_NOTNULL(op_desc);
+    op_desc->SetName(asc_node->GetName() + "_recompute_" + std::to_string(index));
+    ge::Operator op = ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+    dst_new_node = owner_graph.AddNode(op);
+    GE_ASSERT_TRUE(ge::AscGraph::CopyAscNodeTensorAttr(asc_node, dst_new_node),
+                 "DoCopyAscNodeTensorAttr failed, node = %s[%s]", asc_node->GetNamePtr(), asc_node->GetTypePtr());
+    // restore input edges
+    for (const auto &in_data_anchor : asc_node->GetAllInDataAnchorsPtr()) {
+      if (in_data_anchor != nullptr) {
+        const auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
+        if (peer_out_anchor != nullptr) {
+          GE_ASSERT_GRAPH_SUCCESS(
+              ge::GraphUtils::AddEdge(peer_out_anchor, dst_new_node->GetInDataAnchor(in_data_anchor->GetIdx())));
+        }
+      }
+    }
+  }
+  // replace output edge
+  in_anchor->UnlinkAll();
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(dst_new_node->GetOutDataAnchor(0), in_anchor));
+  return ge::SUCCESS;
+}
 }  // namespace optimize

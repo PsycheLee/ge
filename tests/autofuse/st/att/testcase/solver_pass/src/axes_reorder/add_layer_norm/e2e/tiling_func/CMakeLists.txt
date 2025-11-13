@@ -67,13 +67,13 @@ target_include_directories(tiling_func PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${TOP_DIR}/sample/depends/fake
         ${TOP_DIR}/sample/gen_data_st/stub
-        ${METADEF_DIR}
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascendc_ir
-        ${METADEF_DIR}/inc/graph/utils
-        ${METADEF_DIR}/graph
+        ${GE_METADEF_DIR}
+        ${GE_METADEF_DIR}/inc
+        ${GE_METADEF_DIR}/inc/external
+        ${GE_METADEF_DIR}/inc/graph
+        ${GE_METADEF_DIR}/inc/graph/ascendc_ir
+        ${GE_METADEF_DIR}/inc/graph/utils
+        ${GE_METADEF_DIR}/graph
         ${ASCEND_INSTALL_PATH}/include
         )
 

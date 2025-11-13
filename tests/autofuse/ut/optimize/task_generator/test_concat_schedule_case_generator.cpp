@@ -871,4 +871,101 @@ TEST_F(ConcatScheduleCaseGeneratorTest, UseSmallTailConcatApi_NonTailDim_Aligned
   EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node, &output_need_align));
   EXPECT_FALSE(output_need_align);
 }
+
+TEST_F(ConcatScheduleCaseGeneratorTest, RecomputeNode) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  auto s0 = ge::Symbol("s0");
+  auto s1_1 = ge::Symbol("s1_1");
+  auto s1_2 = ge::Symbol("s1_2");
+  auto s1_3 = ge::Symbol("s1_3");
+
+  auto s1 = s1_2 + s1_1 + s1_1 + s1_1 + s1_2;
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z1_1 = graph.CreateAxis("z1_1", s1_1);
+  auto z1_2 = graph.CreateAxis("z1_2", s1_2);
+  auto z1_3 = graph.CreateAxis("z1_3", s1_3);
+
+  Data data0("data0", graph);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+
+  Data data1("data1", graph);
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id, z1_1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1_1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.repeats = {s0, s1_1};
+  *load1.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Load load2("load2");
+  load2.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2.y.dtype = ge::DT_FLOAT16;
+  load2.x = data0.y;
+  load2.attr.sched.axis = {z0.id, z1_1.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.axis = {z0.id, z1_1.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.repeats = {s0, s1_1};
+  *load2.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Load load3("load3");
+  load3.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load3.y.dtype = ge::DT_FLOAT16;
+  load3.x = data0.y;
+  load3.attr.sched.axis = {z0.id, z1_1.id};
+  load3.y.dtype = ge::DT_FLOAT16;
+  *load3.y.axis = {z0.id, z1_1.id};
+  load3.y.dtype = ge::DT_FLOAT16;
+  *load3.y.repeats = {s0, s1_1};
+  *load3.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Load load4("load4");
+  load4.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load4.y.dtype = ge::DT_FLOAT16;
+  load4.x = data1.y;
+  load4.attr.sched.axis = {z0.id, z1_2.id};
+  load4.y.dtype = ge::DT_FLOAT16;
+  *load4.y.axis = {z0.id, z1_2.id};
+  load4.y.dtype = ge::DT_FLOAT16;
+  *load4.y.repeats = {s0, s1_2};
+  *load4.y.strides = {s1_2, ge::sym::kSymbolOne};
+
+  Mul mul1("mul1");
+  mul1.x1 = load1.y;
+  mul1.x2 = load2.y;
+  *mul1.y.repeats = {s0, s1_1};
+
+  Mul mul2("mul2");
+  mul2.x1 = load1.y;
+  mul2.x2 = load3.y;
+  *mul2.y.repeats = {s0, s1_1};
+
+  Concat concat("concat");
+  concat.attr.api.compute_type = ge::ComputeType::kComputeConcat;
+  concat.y.dtype = ge::DT_FLOAT16;
+  concat.x = {load4.y, load1.y, mul1.y, mul2.y, load4.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, ge::sym::kSymbolOne};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+
+  ::ascir::utils::DumpGraph(graph, "BeforeGroup");
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+}
 }  // namespace schedule

@@ -111,6 +111,8 @@ std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph 
       continue;
     }
 
+    bool keep_first_axis = false;
+    (void) ge::AttrUtils::GetBool(node->GetOpDesc(), "_keep_first_axis", keep_first_axis);
     const auto &loop_axes = node->attr.sched.axis;
     for (size_t loop_idx = 0UL; loop_idx < loop_axes.size(); ++loop_idx) {
       bool has_non_zero_stride = false;
@@ -123,7 +125,7 @@ std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph 
                        axis_index, output->attr.strides.size());
 
         if (ge::SymbolicUtils::StaticCheckEq(output->attr.strides[axis_index], ge::sym::kSymbolZero) !=
-            ge::TriBool::kTrue ) {
+            ge::TriBool::kTrue || (keep_first_axis && (axis_index == 0))) {
           has_non_zero_stride = true;
           break;
         }
@@ -456,7 +458,11 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
           (ge::SymbolicUtils::StaticCheckEq(pre_size, ge::sym::kSymbolOne) != ge::TriBool::kTrue )) {
         non_continuous_pair.emplace(concat_dim - 1, concat_dim);
       }
-      continue;
+      bool no_merge_first_axis = false;
+      (void) ge::AttrUtils::GetBool(node->GetOpDesc(), "_keep_first_axis", no_merge_first_axis);
+      if (no_merge_first_axis) {
+        non_continuous_pair.emplace(0, 1);
+      }
     }
 
     if (ScheduleUtils::IsLoad(node)) {
@@ -539,7 +545,6 @@ Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
       output->attr.repeats = new_repeats;
     }
   }
-
   return ge::SUCCESS;
 }
 

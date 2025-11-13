@@ -301,7 +301,12 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
   const auto api_perf = GetApiPerf(node_type);
   if (api_perf != nullptr) {
     perf_func = api_perf->GetPerfFunc();
-    tuning_space_->tiling_schedule_config_table = api_perf->GetTilingScheduleConfigTable();
+    if (tuning_space_->tiling_schedule_config_table == nullptr ||
+        (api_perf->GetTilingScheduleConfigTable() != nullptr &&
+         api_perf->GetTilingScheduleConfigTable()->GetConfigPriority() >
+             tuning_space_->tiling_schedule_config_table->GetConfigPriority())) {
+      tuning_space_->tiling_schedule_config_table = api_perf->GetTilingScheduleConfigTable();
+    }
   }
   // 获取pipe的兜底性能
   if (perf_func == nullptr) {

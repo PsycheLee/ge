@@ -104,7 +104,9 @@ function(install_public_packages components)
 endfunction()
 
 # ============= 为不同组件创建install =============
-install_public_packages(${BUILD_COMPONENT})
+if (DEFINED BUILD_COMPONENT)
+    install_public_packages(${BUILD_COMPONENT})
+endif ()
 
 if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     message(STATUS "************Install ge-compiler packages***************")
@@ -206,10 +208,13 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/ge/wheel/dist/ge_py-0.0.1-py3-none-any.whl OPTIONAL
         DESTINATION ${BUILD_COMPONENT}/lib64
     )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/dflow/pydflow/dataflow-0.0.1-py3-none-any.whl OPTIONAL
+            DESTINATION ${BUILD_COMPONENT}/lib64
+    )
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
-    install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register 
-            graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base
+    install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
+            graph lowering register_static graph_base model_deployer data_flow_base
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -253,17 +258,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/fast_graph/fast_node.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/yuv_subformat.h 
     )
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/exe_graph/runtime/dvpp_context.h
-        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/lowering/lowering_opt.h
-        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/lowering
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
         DESTINATION ${BUILD_COMPONENT}/include/register
@@ -289,6 +286,15 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/scope/scope_fusion_pass_register.h
         DESTINATION ${BUILD_COMPONENT}/include/register/scope
+    )
+elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+    message(STATUS "************Install dflow-executor packages***************")
+    install(TARGETS npu_sched_model_loader
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
+            ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
+    )
+    install(TARGETS deployer_daemon npu_executor_main host_cpu_executor_main
+            RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
     )
 endif()
 

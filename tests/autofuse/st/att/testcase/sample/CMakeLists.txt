@@ -16,9 +16,7 @@ set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fsanitize=address -
 include(CMakePrintHelpers)
 set(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
 set(TOP_DIR ${ATT_PROJECT_PATH}/../)
-set(METADEF_DIR ${TOP_DIR}/base/metadef)
 message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
-message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 
 string(TOLOWER ${CMAKE_SYSTEM_NAME} system_name_lower)
 if (NOT DEFINED CMAKE_INCLUDE_PATH)
@@ -35,7 +33,7 @@ endif()
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
-            ${METADEF_DIR}/cmake/modules
+            ${GE_METADEF_DIR}/cmake/modules
             ${CMAKE_CURRENT_LIST_DIR}/depends/cmake/modules
             ${TOP_DIR}/cmake/third_party/scripts/modules
             )
@@ -66,8 +64,8 @@ find_package(ascend_protobuf_static MODULE REQUIRED)
 find_package(slog MODULE REQUIRED)
 find_package(mmpa MODULE REQUIRED)
 find_package(atrace MODULE REQUIRED)
-include(${METADEF_DIR}/cmake/intf_pub_linux.cmake)
-include(${METADEF_DIR}/cmake/test_funcs.cmake)
+include(${GE_METADEF_DIR}/cmake/intf_pub_linux.cmake)
+include(${GE_METADEF_DIR}/cmake/test_funcs.cmake)
 add_subdirectory("${TOP_DIR}/tests/depends/slog" "slog_build")
 add_subdirectory("${TOP_DIR}/tests/depends/trace" "trace_build")
 
@@ -126,15 +124,15 @@ target_include_directories(code_gen PRIVATE
         ${TOP_DIR}/common
         ${TOP_DIR}/build/proto/metadef_protos
         ${TOP_DIR}/build/ascir_builtin_ops
-        ${METADEF_DIR}/inc/graph/utils/
-        ${METADEF_DIR}
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascendc_ir
-        ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph/
-        ${METADEF_DIR}/graph/debug
-        ${METADEF_DIR}/graph/ascendc_ir
+        ${GE_METADEF_DIR}/inc/graph/utils/
+        ${GE_METADEF_DIR}
+        ${GE_METADEF_DIR}/inc
+        ${GE_METADEF_DIR}/inc/graph
+        ${GE_METADEF_DIR}/inc/graph/ascendc_ir
+        ${GE_METADEF_DIR}/inc/external
+        ${GE_METADEF_DIR}/graph/
+        ${GE_METADEF_DIR}/graph/debug
+        ${GE_METADEF_DIR}/graph/ascendc_ir
         ${ATT_PROJECT_PATH}
         ${ATT_PROJECT_PATH}/gen_model_info
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
@@ -192,9 +190,9 @@ target_include_directories(data_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}/depends/common
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${ASCEND_INSTALL_PATH}/include
-        ${METADEF_DIR}
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/external
+        ${GE_METADEF_DIR}
+        ${GE_METADEF_DIR}/inc
+        ${GE_METADEF_DIR}/inc/external
         ${TOP_DIR}/tests/autofuse/st/att/testcase
         )
 # tiling context depend on platform, need to mock platform and c_sec

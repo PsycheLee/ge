@@ -116,9 +116,6 @@ namespace att {
     void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
       enable_autofuse_pgo_ = enable_autofuse_pgo;
     }
-    void SetContainsHeavyOp(const bool enable_contains_heavy_op) {
-      enable_contains_heavy_op_ = enable_contains_heavy_op;
-    }
     void SetHighPerfTiling(const bool enable_high_perf) {
       enable_high_perf_ = enable_high_perf;
     }
@@ -179,7 +176,7 @@ namespace att {
     void InitConcatPromptAlign(const Expr &local_var, const uint32_t prompt_align, std::string &strs);
     std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons,
                              std::vector<Expr> &mc_mixed_cons);
-    std::string GenInput(std::vector<Expr> &all_cons);
+    std::string GenInput(const TradeOffConfig &trade_off_config, std::vector<Expr> &all_cons);
     std::string GenSetTiling();
     std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
     std::pair<std::string, std::string> GenOriginBufExpr(const Expr &expr, const std::string &indent) const;
@@ -219,7 +216,6 @@ namespace att {
     std::string input_output_call_;
     std::string tiling_data_sub_group_item_name_;
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
-    bool enable_contains_heavy_op_{false};
     std::string arrange_code_;
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
   };

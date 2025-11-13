@@ -480,7 +480,6 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetCoreNumThreshold(corenum_threshold_);
   solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
   solver_gen.SetEnableAutofusePGO(enable_autofuse_pgo_);
-  solver_gen.SetContainsHeavyOp(has_heavy_op_);
   solver_gen.SetHighPerfTiling(enable_high_perf_);
   solver_gen.Arrange();
   solver_gen.SetInputOutputDef(input_output_def_);

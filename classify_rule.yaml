@@ -109,6 +109,8 @@ graphengine:
       - dflow/flow_graph/data_flow_attr_define.cc
       - compiler/graph/eager_style/eager_style_generator/main.cc
       - examples
+      - api/acl
+      - inc/external/acl
   llt:
     ut_check:true
     st_check:true

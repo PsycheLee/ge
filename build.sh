@@ -19,7 +19,7 @@ PYTHON_PATH=python3
 # print usage message
 usage() {
   echo "Usage:"
-  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--engines] [--executor_c]"
+  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--dflow] [--engines] [--executor_c]"
   echo "              [--pkg] [--ge_compiler] [--ge_executor]"
   echo "              [--build_cann_3rd_lib] [--cann_3rd_lib_path=<PATH>]"
   echo "              [--build_type=<Release|Debug>] [--output_path=<PATH>]"
@@ -34,6 +34,7 @@ usage() {
   echo "    --pkg             Build run package with kernel bin"
   echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
   echo "      --ge_executor   Build ge-executor run package with kernel bin"
+  echo "      --dflow         Build dflow-executor run package with kernel bin"
   echo "    --build_cann_3rd_lib"
   echo "                      Build third_party package"
   echo "    --cann_3rd_lib_path=<PATH>"
@@ -65,6 +66,7 @@ checkopts() {
 
   ENABLE_ENGINES_COMPILE="off"
   ENABLE_GE_COMPILE="off"
+  ENABLE_DFLOW_COMPILE="off"
   ENABLE_EXECUTOR_C_COMPILE="off"
 
   OUTPUT_PATH="${BASEPATH}/output"
@@ -74,6 +76,7 @@ checkopts() {
 
   BUILD_COMPONENT_COMPILER="ge-compiler"
   BUILD_COMPONENT_EXECUTOR="ge-executor"
+  BUILD_COMPONENT_DFLOW="dflow-executor"
   THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
   BUILD_OUT_PATH="${BASEPATH}/build_out"
 
@@ -87,7 +90,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || {
     usage
     exit 1 
   }
@@ -140,6 +143,11 @@ checkopts() {
         ENABLE_GE_EXECUTOR_PKG="on"
         shift
         ;;
+      --dflow)
+        ENABLE_DFLOW_COMPILE="on"
+        ENABLE_DFLOW_EXECUTOR_PKG="on"
+        shift
+        ;;
       --build_cann_3rd_lib)
         ENABLE_BUILD_CANN_3RD_LIB="on"
         shift
@@ -173,9 +181,10 @@ checkopts() {
     esac
   done
 
-  if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ]; then
+  if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ] && [ "X$ENABLE_DFLOW_EXECUTOR_PKG" != "Xon" ]; then
     ENABLE_GE_COMPILER_PKG="on"
     ENABLE_GE_EXECUTOR_PKG="on"
+    ENABLE_DFLOW_EXECUTOR_PKG="on"
   fi
 
   set +e
@@ -206,6 +215,7 @@ make_package() {
   cmake -D BUILD_OPEN_PROJECT=True \
         -D ENABLE_OPEN_SRC=True \
         -D ENABLE_GE_COMPILE=${ENABLE_GE_COMPILE} \
+        -D ENABLE_DFLOW_COMPILE=${ENABLE_DFLOW_COMPILE} \
         -D ENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
         -D ENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
         -D BUILD_METADEF=${BUILD_METADEF} \
@@ -243,6 +253,9 @@ build_pkg() {
   fi
   if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
     make_package "${BUILD_COMPONENT_EXECUTOR}" || { echo "Build Build ge-executor run package failed."; exit 1; }
+  fi
+  if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
+    make_package "${BUILD_COMPONENT_DFLOW}" || { echo "Build Build dflow-executor run package failed."; exit 1; }
   fi
 
   ls -l ${OUTPUT_PATH}/cann-*.run &&
@@ -288,8 +301,9 @@ main() {
   cd "${BASEPATH}"
   checkopts "$@"
 
-  if [ "X$ENABLE_GE_COMPILE" != "Xon" ] && [ "X$ENABLE_ENGINES_COMPILE" != "Xon" ] && [ "X$ENABLE_EXECUTOR_C_COMPILE" != "Xon" ]; then
+  if [ "X$ENABLE_GE_COMPILE" != "Xon" ] && [ "X$ENABLE_ENGINES_COMPILE" != "Xon" ] && [ "X$ENABLE_EXECUTOR_C_COMPILE" != "Xon" ] && [ "X$ENABLE_DFLOW_COMPILE" != "Xon" ]; then
     ENABLE_GE_COMPILE="on"
+    ENABLE_DFLOW_COMPILE="on"
     ENABLE_ENGINES_COMPILE="on"
   fi
 
