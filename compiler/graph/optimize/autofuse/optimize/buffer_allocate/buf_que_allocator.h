@@ -28,11 +28,11 @@ class BufQueAllocator {
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
   static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
-  static void InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node, const ge::AscTensor *output,
-                                             TensorInfo &tensor_info, bool is_reduce_mem_reuse);
+  void InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node, const ge::AscTensor *output,
+                                      TensorInfo &tensor_info, bool is_reduce_mem_reuse) const;
   static Status InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTensor *output, TensorInfo &tensor_info);
-  static Status InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info,
-                               bool is_reduce_mem_reuse);
+  Status InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info,
+                        bool is_reduce_mem_reuse) const;
   static void AllocateReuseId(const ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info);
   static TensorInfo *FindBestInplaceSource(const ge::AscNodePtr &node, const TensorInfo &output_info,
                                            TensorInfoMap &tensor_attr_to_tensor_info);
@@ -46,6 +46,7 @@ class BufQueAllocator {
   static Status TopoSortByLoadPriority(ge::AscGraph &graph);
 
   int64_t prev_tensor_id_ = 0;
+  ascir::CubeTemplateType cube_type{ascir::CubeTemplateType::kDefault};
   std::map<std::string, std::map<int64_t, int64_t>> node_type_to_index_to_tensor_id_;
   std::map<std::string, std::map<int64_t, ::ascir::NodeView>> node_type_to_index_to_node_;
   // workspace 根据name来表达是否同一块

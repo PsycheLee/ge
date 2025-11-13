@@ -152,7 +152,7 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
       if (is_first) {
         ge::ascir_op::Workspace workspace_pre(GetNewNodeName(node, cube_node, "Workspace").c_str());
         ge::ascir_op::Workspace workspace_post(GetNewNodeName(node, cube_node, "Workspace").c_str());
-        ge::ascir_op::Load load(GetNewNodeName(node, cube_node, "Load").c_str());
+        ge::ascir_op::Load load(("Cube_Load_" + GetNewNodeName(node, cube_node, "Load")).c_str());
         ge::ascir_op::Store store(GetNewNodeName(node, cube_node, "Store").c_str());
         workspace_pre_node = optimize_graph.AddNode(workspace_pre);
         GE_ASSERT_NOTNULL(workspace_pre_node);
