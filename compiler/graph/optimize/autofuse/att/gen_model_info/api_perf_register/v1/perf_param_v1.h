@@ -36,8 +36,23 @@ class PerfParamTableV1 : public PerfParamTable {
 };
 
 class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
-  bool IsEnableBlockLoopAutoTune() const {
+  [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override {
     return true;
+  }
+  [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
+    return TradeOffConfig{false};
+  }
+};
+
+class TilingScheduleConfigTableV1HeavyOp : public TilingScheduleConfigTableV1 {
+  [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override{
+    return false;
+  }
+  [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
+    return TradeOffConfig{true, 0.1, 0.4};
+  }
+  [[nodiscard]] TilingScheduleConfigPriority GetConfigPriority() const override {
+    return TilingScheduleConfigPriority::kHeavyOpPriority;
   }
 };
 // 临时对外，后面AscAttImpl注册后删除

@@ -45,8 +45,19 @@ class PerfParamTableV2 : public PerfParamTableV1 {
 };
 
 class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
-  bool IsEnableBlockLoopAutoTune() const {
+  [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override{
     return false;
+  }
+  [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
+    return TradeOffConfig{true, 0.1, 0.8};
+  }
+};
+class TilingScheduleConfigTableV2HeavyOp : public TilingScheduleConfigTableV2 {
+  [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
+    return TradeOffConfig{true, 0.05, 1.0};
+  }
+  [[nodiscard]] TilingScheduleConfigPriority GetConfigPriority() const override {
+    return TilingScheduleConfigPriority::kHeavyOpPriority;
   }
 };
 extern const std::string kParamV2Info;}  // namespace att

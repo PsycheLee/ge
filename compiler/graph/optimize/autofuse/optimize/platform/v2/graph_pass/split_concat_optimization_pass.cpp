@@ -31,22 +31,22 @@ Status SplitConcatOptimizationPass::RunPass(ge::AscGraph &graph) {
   }
   GE_ASSERT_TRUE(concat_nodes.size() == kExpectedNodeNum, "expect just 1 Concat node, but got %zu ",
                  concat_nodes.size());
-  const auto &concat_node = concat_nodes.front();
-  size_t concat_dim = 0UL;
-  bool is_first_dim_concat = false;
-  GE_ASSERT_SUCCESS(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim, is_first_dim_concat));
-  if (is_first_dim_concat) {
-    GELOGI("%s is first dim concat, optimize out concat", concat_node->GetNamePtr());
-    GE_ASSERT_SUCCESS(OptimizeOutConcat(graph));
-    return ge::SUCCESS;
-  }
-
   const auto &split_node = split_nodes.front();
   size_t split_dim = 0UL;
   bool is_first_dim_split = false;
   GE_ASSERT_SUCCESS(ScheduleUtils::ResolveDiffDim(split_node, split_dim, is_first_dim_split));
-  GE_ASSERT_TRUE(is_first_dim_split, "%s: split_dim = %zu, not the first dim", split_node->GetNamePtr(), split_dim);
-  GE_ASSERT_SUCCESS(OptimizeOutSplit(graph));
+  if (is_first_dim_split) {
+    GELOGI("%s is first dim split, optimize out concat", split_node->GetNamePtr());
+    GE_ASSERT_SUCCESS(OptimizeOutSplit(graph));
+    return ge::SUCCESS;
+  }
+
+  const auto &concat_node = concat_nodes.front();
+  size_t concat_dim = 0UL;
+  bool is_first_dim_concat = false;
+  GE_ASSERT_SUCCESS(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim, is_first_dim_concat));
+  GE_ASSERT_TRUE(is_first_dim_concat, "%s: concat_dim = %zu, not the first dim", concat_node->GetNamePtr(), concat_dim);
+  GE_ASSERT_SUCCESS(OptimizeOutConcat(graph));
   return ge::SUCCESS;
 }
 

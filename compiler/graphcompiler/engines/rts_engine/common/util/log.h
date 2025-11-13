@@ -1,0 +1,93 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#ifndef RTS_LOG_H
+#define RTS_LOG_H
+
+#include <cstdint>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include "common/util/error_manager/error_manager.h"
+#include "toolchain/slog.h"
+
+inline uint64_t GetTid() {
+  thread_local static const uint64_t Tid = static_cast<uint64_t>(syscall(__NR_gettid));
+  return Tid;
+}
+namespace rts {
+#define RTS_ERROR_CODE "EE9999"
+#define ERR_MODULE_GE "3U"
+
+#ifdef RUN_TEST
+#define RTS_LOGD(fmt, ...)                                             \
+  printf("[DEBUG] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_LOGI(fmt, ...)                                            \
+  printf("[INFO] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_LOGW(fmt, ...)                                            \
+  printf("[WARN] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_LOGE(fmt, ...)                                             \
+  printf("[ERROR] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_LOGEVENT(fmt, ...)                                         \
+  printf("[EVENT] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_LOG_RUN_INFO(fmt, ...)                                         \
+  printf("[INFO] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_LOG_RUN_WARN(fmt, ...)                                         \
+  printf("[WARN] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
+         ##__VA_ARGS__)
+#define RTS_REPORT_INNER_ERROR(fmt, ...) RTS_LOGE(fmt, ##__VA_ARGS__)
+#define RTS_REPORT_CALL_ERROR(fmt, ...) RTS_LOGE(fmt, ##__VA_ARGS__)
+#else
+#define RTS_MODULE_NAME static_cast<int32_t>(RUNTIME)
+#define RTS_RUN_MODULE_NAME static_cast<int32_t>(static_cast<uint32_t>(RUNTIME) | static_cast<uint32_t>(RUN_LOG_MASK))
+#define RTS_LOGD(fmt, ...)                                      \
+  dlog_debug(RTS_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
+             ##__VA_ARGS__)
+#define RTS_LOGI(fmt, ...)                                     \
+  dlog_info(RTS_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
+            ##__VA_ARGS__)
+#define RTS_LOGW(fmt, ...)                                     \
+  dlog_warn(RTS_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
+            ##__VA_ARGS__)
+#define RTS_LOGE(fmt, ...)                                      \
+  do {                                                             \
+    dlog_error(RTS_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
+        ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
+  } while(0)
+#define RTS_LOGEVENT(fmt, ...)                                  \
+  dlog_event(RTS_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
+             ##__VA_ARGS__)
+#define RTS_LOG_RUN_INFO(fmt, ...)                                  \
+  dlog_info(RTS_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
+             ##__VA_ARGS__)
+#define RTS_LOG_RUN_WARN(fmt, ...)                                  \
+  dlog_warn(RTS_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
+             ##__VA_ARGS__)
+
+#define RTS_REPORT_INNER_ERROR(fmt, ...) \
+  do { \
+    dlog_error(RTS_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
+        ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
+    REPORT_INNER_ERROR(RTS_ERROR_CODE, fmt, ##__VA_ARGS__);                \
+  } while (0)
+
+#define RTS_REPORT_CALL_ERROR(fmt, ...) \
+  do { \
+    dlog_error(RTS_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
+        ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
+    REPORT_CALL_ERROR(ERR_MODULE_GE, fmt, ##__VA_ARGS__);                 \
+  } while (0)
+
+#endif
+}  // namespace rts
+#endif

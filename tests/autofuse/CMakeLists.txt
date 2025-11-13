@@ -52,13 +52,14 @@ if (ENABLE_OPEN_SRC)
     set(GE_METADEF_DIR ${METADEF_DIR}/../../graph_metadef)
     set(GE_METADEF_INC_DIR ${METADEF_DIR}/../../inc/graph_metadef)
 else ()
-    set(METADEF_DIR ${TOP_DIR}/metadef)
+    set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
+    set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
 endif ()
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
-            ${METADEF_DIR}/cmake/modules
+            ${GE_METADEF_DIR}/cmake/modules
             ${CODE_ROOT_DIR}/cmake/third_party/scripts/modules
     )
 endif()
@@ -90,13 +91,13 @@ include_directories(${GE_METADEF_INC_DIR}/inc/graph)
 include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir)
 include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core)
 include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/utils)
-include_directories(${METADEF_DIR}/inc)
+
+
 include_directories(${GE_METADEF_INC_DIR}/graph/debug)
 include_directories(${GE_METADEF_INC_DIR}/graph/utils)
 include_directories(${GE_METADEF_DIR}/graph)
 include_directories(${GE_METADEF_DIR})
 include_directories(${GE_METADEF_DIR}/../tests/graph_metadef/ut)
-include_directories(${METADEF_DIR})
 include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascendc/api)
 include_directories(${CODE_ROOT_DIR}/compiler/py_module)
@@ -369,7 +370,6 @@ add_library(codegen SHARED
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
 
-message("metadef dir: " ${METADEF_DIR})
 target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}
     ${CODEGEN_DIR}/api_call

@@ -306,7 +306,7 @@ Status CachingAllocator::TryExtendCache(const size_t size, const uint32_t device
     if (bind_stream_) {
       GELOGE(ge::FAILED, "[Malloc][Memory] failed, no enough memory for size = %zu, device_id = %u", memory_size,
              device_id);
-      PrintStatics(DLOG_ERROR);
+      PrintStatics(GeLogLevel::kError);
       return ge::FAILED;
     }
     // try to free caches and malloc again when malloc memory failed
@@ -317,7 +317,7 @@ Status CachingAllocator::TryExtendCache(const size_t size, const uint32_t device
     if (memory_addr == nullptr) {
       GELOGE(ge::FAILED, "[Malloc][Memory] failed, no enough memory for size = %zu, device_id = %u", memory_size,
              device_id);
-      PrintStatics(DLOG_ERROR);
+      PrintStatics(GeLogLevel::kError);
       return ge::FAILED;
     }
   }
@@ -402,7 +402,7 @@ void CachingAllocator::TryFreeBlocks() {
   GELOGI("Try free blocks.");
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   (void)FreeCachedBlocks();
-  PrintStatics(DLOG_INFO);
+  PrintStatics(GeLogLevel::kEvent);
 }
 
 Status CachingAllocator::FreeBlocksAfterSynchronize(rtStream_t const stream) {
@@ -410,7 +410,7 @@ Status CachingAllocator::FreeBlocksAfterSynchronize(rtStream_t const stream) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   (void)FreeCachedBlocks();
-  PrintStatics(DLOG_INFO);
+  PrintStatics(GeLogLevel::kEvent);
   return SUCCESS;
 }
 
@@ -429,7 +429,8 @@ void CachingAllocator::FreeBlockBins() {
   }
 }
 
-void CachingAllocator::PrintStatics(const int32_t level) {
+void CachingAllocator::PrintStatics(const GeLogLevel geLoglevel) {
+  int32_t level = static_cast<int32_t>(geLoglevel);
   if (!IsLogEnable(GE_MODULE_NAME, level)) {
     return;
   }

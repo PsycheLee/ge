@@ -934,7 +934,7 @@ Status BuildTqueTbufAscendGraph_single_case(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildTqueTbufAscendGraph_multi_case_g0(ge::AscGraph &graph) {
+Status BuildTqueTbufAscendGraphMultiCaseG0(ge::AscGraph &graph) {
   auto A = ge::Symbol("A");
   auto R = ge::Symbol("R");
   auto BL = ge::Symbol(8, "BL");
@@ -977,7 +977,7 @@ Status BuildTqueTbufAscendGraph_multi_case_g0(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildTqueTbufAscendGraph_multi_case_g1(ge::AscGraph &graph) {
+Status BuildTqueTbufAscendGraphMultiCaseG1(ge::AscGraph &graph) {
   auto A = ge::Symbol("A");
   auto R = ge::Symbol("R");
   auto BL = ge::Symbol(8, "BL");
@@ -1016,12 +1016,83 @@ Status BuildTqueTbufAscendGraph_multi_case_g1(ge::AscGraph &graph) {
   data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}});
   return ge::SUCCESS;
 }
+
+Status BuildMultiCaseG0(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndT, ndt] = graph.TileSplit(nd.id);
+  auto [ndTB, ndTb] = graph.BlockSplit(ndT->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  auto data3 = graph.CreateContiguousData("input3", DT_FLOAT, {nd});
+  auto data4 = graph.CreateContiguousData("input4", DT_FLOAT, {nd});
+  LOOP(*ndTB) {
+    LOOP(*ndTb) {
+      auto load_tque0 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tbuf0 = Load("load2", data2).TBuf(Position::kPositionVecIn);
+      auto load_tbuf1 = Load("load3", data3).TBuf(Position::kPositionVecIn);
+      auto load_tbuf2 = Load("load4", data4).TBuf(Position::kPositionVecIn);
+      auto store1 = Store("store1", load_tque0);
+      auto store2 = Store("store2", load_tbuf0);
+      auto store3 = Store("store2", load_tbuf1);
+      auto store4 = Store("store2", load_tbuf2);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*ndTB, *ndTb, *ndt}, {load_tque0, load_tbuf0, load_tbuf1, load_tbuf2, store1, store2, store3, store4},
+          1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output2", store3);
+      auto output4 = Output("output2", store4);
+    }
+  }
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  auto data1_node = graph.FindNode("load2");
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}});
+  return ge::SUCCESS;
+}
+
+Status BuildMultiCaseG1(ge::AscGraph &graph) {
+  auto S0 = ge::Symbol("S0");
+  auto z0 = graph.CreateAxis("z0", S0);
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0});
+  auto data3 = graph.CreateContiguousData("input3", DT_FLOAT, {z0});
+  auto data4 = graph.CreateContiguousData("input4", DT_FLOAT, {z0});
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load_tque0 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tque1 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tque2 = Load("load3", data3).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tbuf0 = Load("load4", data4).TBuf(Position::kPositionVecIn);
+      auto store1 = Store("store1", load_tque0);
+      auto store2 = Store("store2", load_tque1);
+      auto store3 = Store("store2", load_tque2);
+      auto store4 = Store("store2", load_tbuf0);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*z0TB, *z0Tb, *z0t}, {load_tque0, load_tque1, load_tque2, load_tbuf0, store1, store2, store3, store4},
+          1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output2", store3);
+      auto output4 = Output("output2", store4);
+    }
+  }
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}});
+  return ge::SUCCESS;
+}
 }
 }
 }
 extern std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
 extern void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
 extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
+const std::string kFirstGraphName = "case0";
+const std::string kSecondGraphName = "case1";
 
 TEST_F(STestGenConcat, tque_tbuf_case0)
 {
@@ -1106,21 +1177,18 @@ int main() {
   EXPECT_EQ(ret, 0);
 }
 
-ge::Status ConstructTQueTBufMultiCaseGroup() {
+ge::Status ConstructTQueTBufScheduleResults(std::vector<ascir::ScheduledResult> &schedule_results) {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
-  const std::string kFirstGraphName = "case0";
-  const std::string kSecondGraphName = "case1";
   ascir::AscGraph graph_0(kFirstGraphName.c_str());
   ascir::AscGraph graph_1(kSecondGraphName.c_str());
-  GE_ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g0(graph_0), ge::SUCCESS);
+  GE_ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraphMultiCaseG0(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
-  GE_ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g1(graph_1), ge::SUCCESS);
+  GE_ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraphMultiCaseG1(graph_1), ge::SUCCESS);
   graph_1.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_0);
   schedule_group2.impl_graphs.emplace_back(graph_1);
@@ -1135,7 +1203,39 @@ ge::Status ConstructTQueTBufMultiCaseGroup() {
       ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
   schedule_results.emplace_back(schedule_result1);
   schedule_results.emplace_back(schedule_result2);
+  return ge::SUCCESS;
+}
 
+ge::Status ConstructAutoTuneResults(std::vector<ascir::ScheduledResult> &schedule_results) {
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::AscGraph graph_0(kFirstGraphName.c_str());
+  ascir::AscGraph graph_1(kSecondGraphName.c_str());
+  GE_ASSERT_EQ(ge::ascir::cg::BuildMultiCaseG0(graph_0), ge::SUCCESS);
+  graph_0.SetTilingKey(0U);
+  GE_ASSERT_EQ(ge::ascir::cg::BuildMultiCaseG1(graph_1), ge::SUCCESS);
+  graph_1.SetTilingKey(1U);
+  schedule_group1.impl_graphs.emplace_back(graph_0);
+  schedule_group2.impl_graphs.emplace_back(graph_1);
+
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.score_func =
+      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.score_func =
+      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+  return ge::SUCCESS;
+}
+
+ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_results) {
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "Concat";
@@ -1151,8 +1251,7 @@ ge::Status ConstructTQueTBufMultiCaseGroup() {
   oss << "#include \"Concat_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
-  EXPECT_EQ(res, true);
-
+  GE_ASSERT_EQ(res, true);
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
@@ -1162,14 +1261,31 @@ ge::Status ConstructTQueTBufMultiCaseGroup() {
   generator_config.tiling_data_type_name = options[ge::sym::kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = false;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  GE_ASSERT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
+  auto ret =
+      std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
+  GE_ASSERT_EQ(ret, 0);
+  return ge::SUCCESS;
+}
+
+ge::Status ConstructTQueTBufMultiCaseGroup() {
+  std::vector<ascir::ScheduledResult> schedule_results;
+  GE_ASSERT_EQ(ConstructTQueTBufScheduleResults(schedule_results), ge::SUCCESS);
+  GE_ASSERT_EQ(GenTilingImpl(schedule_results), ge::SUCCESS);
+  return ge::SUCCESS;
+}
+
+ge::Status ConstructAutoTuneCaseGroup() {
+  std::vector<ascir::ScheduledResult> schedule_results;
+  GE_ASSERT_EQ(ConstructAutoTuneResults(schedule_results), ge::SUCCESS);
+  GE_ASSERT_EQ(GenTilingImpl(schedule_results), ge::SUCCESS);
   return ge::SUCCESS;
 }
 
@@ -1226,39 +1342,27 @@ int main() {
 // 用例描述：复用tque_tbuf_case1的构图，开启DFX --att_accuracy_level=0，使能多核调优，增加使用的核数
 // 用例期望结果：
 // 1.Tiling求解成功；
-// 2.Tiling求解的核数相较tque_tbuf_case1有提升；
-// 3.内存占用有减小；
-TEST_F(STestGenConcat, tque_auto_tuning_success_upper_block_dim)
+// 2.使用核数未用满
+TEST_F(STestGenConcat, auto_tuning_accuracy_level_0)
 {
-  EXPECT_EQ(ConstructTQueTBufMultiCaseGroup(), ge::SUCCESS);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=0", 1);
+  EXPECT_EQ(ConstructAutoTuneCaseGroup(), ge::SUCCESS);
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
 void PrintResult(case0TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  MY_ASSERT_EQ(tilingData.get_block_dim() > 1, true);
+  MY_ASSERT_EQ(tilingData.get_block_dim() < 64, true);
   MY_ASSERT_EQ(tilingData.get_graph0_tiling_key(), 1);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b1_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b2_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b3_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_q0_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_0_size(), 0);
-
-  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_b3_size() < 4096, true);
-  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q0_size() < 4096, true);
-  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q1_size() < 4096, true);
-  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q2_size() < 4096, true);
-  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_tmp_tbuf_0_size(), 16384);
   std::cout << "====================================================" << std::endl;
 }
 
 int main() {
   case0TilingData tilingData;
   tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  tilingData.graph0_result1_g0_tiling_data.set_S0(1024);
+  tilingData.set_ub_size(256 * 1024);
+  tilingData.graph0_result0_g0_tiling_data.set_ND(1024 * 1024);
+  tilingData.graph0_result1_g0_tiling_data.set_S0(1024 * 1024);
   if (GetTiling(tilingData)) {
     PrintResult(tilingData);
   } else {
@@ -1274,6 +1378,48 @@ int main() {
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
+  EXPECT_EQ(ret, 0);
+}
+
+// 用例描述：复用tque_tbuf_case1的构图，开启DFX --att_accuracy_level=1，使能多核调优，增加使用的核数
+// 用例期望结果：
+// 1.Tiling求解成功；
+// 2.使用核数相较level0模式上升；
+TEST_F(STestGenConcat, auto_tuning_accuracy_level_1)
+{
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1", 1);
+  EXPECT_EQ(ConstructAutoTuneCaseGroup(), ge::SUCCESS);
+  std::ofstream oss;
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+void PrintResult(case0TilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  MY_ASSERT_EQ(tilingData.get_block_dim() == 64, true);
+  MY_ASSERT_EQ(tilingData.get_graph0_tiling_key(), 1);
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  case0TilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(256 * 1024);
+  tilingData.graph0_result0_g0_tiling_data.set_ND(1024 * 1024);
+  tilingData.graph0_result1_g0_tiling_data.set_S0(1024 * 1024);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss.close();
+  auto ret = std::system(
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+    ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
 }
 

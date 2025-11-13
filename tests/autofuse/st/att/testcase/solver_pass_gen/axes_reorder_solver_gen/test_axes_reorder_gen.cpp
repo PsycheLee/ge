@@ -461,7 +461,6 @@ TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op) {
   solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
   solver.hardware_use_map_ = hardware_use_map_;
   solver.enable_multicore_ub_tradeoff_ = true;
-  solver.enable_contains_heavy_op_ = true;
   std::string actual = solver.GenSolverFuncImpl();
   EXPECT_TRUE(actual.find("solver.Run(true, ") != std::string::npos);
 }

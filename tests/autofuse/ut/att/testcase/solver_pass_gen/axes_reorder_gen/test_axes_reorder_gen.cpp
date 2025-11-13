@@ -493,7 +493,7 @@ TEST_F(TestAxesReorderSolverGen, GenSolverFuncImpl_WithUBAndVariables) {
   EXPECT_TRUE(actual.find("solver.Run(true, ") != std::string::npos);
 }
 
-TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op) {
+TEST_F(TestAxesReorderSolverGen, test_not_contain_heavy_op) {
   // Case 3: Normal case with UB and variables
   AxesReorderSolverGen solver("case_test", "TilingData");
   std::vector<Expr> mc_args_;
@@ -513,13 +513,13 @@ TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op) {
   hardware_use_map_[HardwareDef::CORENUM] = CreateExpr(100) / var1 * var3;
   hardware_use_map_[HardwareDef::UB] = var3 * var4;
 
+  TilingScheduleConfigTableV1 tiling_schedule_config_table;
   solver.mc_args_ = mc_args_;
   solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
   solver.hardware_use_map_ = hardware_use_map_;
-  solver.enable_multicore_ub_tradeoff_ = true;
-  solver.enable_contains_heavy_op_ = true;
+  solver.tiling_schedule_config_table_ = &tiling_schedule_config_table;
   std::string actual = solver.GenSolverFuncImpl();
-  EXPECT_TRUE(actual.find("solver.Run(true, ") != std::string::npos);
+  EXPECT_TRUE(actual.find("solver.Run(false, ") != std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op_A5) {
@@ -547,13 +547,12 @@ TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op_A5) {
   solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
   solver.hardware_use_map_ = hardware_use_map_;
   solver.enable_multicore_ub_tradeoff_ = false;
-  solver.enable_contains_heavy_op_ = false;
   std::string actual1 = solver.GenSolverFuncImpl();
   EXPECT_TRUE(actual1.find("solver.Run(false, true, ") != std::string::npos);
 
   solver.tiling_schedule_config_table_ = &tiling_schedule_config_table;
   std::string actual2 = solver.GenSolverFuncImpl();
-  EXPECT_TRUE(actual2.find("solver.Run(false, false, ") != std::string::npos);
+  EXPECT_TRUE(actual2.find("solver.Run(true, false, ") != std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, GenPgo_SolverwithClassImpl) {

@@ -165,6 +165,7 @@ Status BufQueAllocator::AllocBufQue(::ascir::FusedScheduledResult &fused_schedul
   GE_CHK_STATUS_RET(AllocateForIoNodes(fused_scheduled_result), "AllocateForIoNodes failed");
   for (auto &scheduled_results : fused_scheduled_result.node_idx_to_scheduled_results) {
     for (auto &scheduled_result : scheduled_results) {
+      cube_type = scheduled_result.cube_type;
       for (auto &schedule_group : scheduled_result.schedule_groups) {
         for (auto &impl_graph : schedule_group.impl_graphs) {
           // partition sub funcs before allocate
@@ -349,11 +350,15 @@ void BufQueAllocator::SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tens
 }
 
 void BufQueAllocator::InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node, const ge::AscTensor *output,
-                                                     TensorInfo &tensor_info, bool is_reduce_mem_reuse) {
+                                                     TensorInfo &tensor_info, bool is_reduce_mem_reuse) const {
   bool is_node_cached = ascgen_utils::IsNodeCacheable(node);
   if (output->attr.mem.position == ge::Position::kPositionVecCalc &&
       ascgen_utils::IsScalarInput(output->attr.repeats)) {
     tensor_info.is_reusable = false;
+  }
+  if (node->GetName().find("Cube_Load_") != string::npos && cube_type == ascir::CubeTemplateType::kUBFuse) {
+    tensor_info.is_reusable = false;
+    tensor_info.is_can_reuse_others = false;
   }
   // Reduce节点是VecOut的时候，其不可复用其他空间
   if (ScheduleUtils::IsReduce(node) && output->attr.mem.position == ge::Position::kPositionVecOut) {
@@ -427,7 +432,7 @@ Status BufQueAllocator::InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTens
 }
 
 Status BufQueAllocator::InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info,
-                                       bool is_reduce_mem_reuse) {
+                                       bool is_reduce_mem_reuse) const {
   bool is_reduce_after = false;
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {

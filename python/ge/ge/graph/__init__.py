@@ -16,11 +16,13 @@ graph模块 - 图操作接口
 这个模块提供了对Graph Engine核心图操作功能的Python封装，包括：
 - Graph: 图对象
 - Node: 节点对象
+- Tensor: 张量对象
 - DataType: 数据类型
 - Format: 数据格式
+- DumpFormat:  dump格式
 """
 
-from .graph import Graph
+from .graph import Graph, DumpFormat
 from .node import Node
 from .tensor import Tensor
 from .types import DataType, Format
@@ -30,5 +32,6 @@ __all__ = [
     'Node',
     'DataType',
     'Format',
-    'Tensor'
+    'Tensor',
+    'DumpFormat',
 ]

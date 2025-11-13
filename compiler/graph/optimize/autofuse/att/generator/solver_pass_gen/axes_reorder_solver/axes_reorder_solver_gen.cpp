@@ -714,7 +714,7 @@ std::string AxesReorderSolverGen::SetTilingVars(VarsType var_type) {
   return strs;
 }
 
-std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
+std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_config, std::vector<Expr> &all_cons) {
   std::string strs;
   strs += "    AxesReorderSolverInput input;\n";
   strs += SetInputVars(InputType::INPUT);
@@ -723,13 +723,27 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   strs += SetTilingVars(VarsType::PUREMC);
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
-
-  if (enable_contains_heavy_op_) {
-    strs += "    input.ub_threshold = 0.1;\n";
+  std::string ub_threshold_str;
+  std::string core_num_threshold_str;
+  // 用户通过环境变量配置使能
+  GELOGD(
+      "GenInput got enable_multicore_ub_tradeoff=%d, config.default_enable=%d， ub_threshold=%lf, "
+      "core_num_threshold=%lf.",
+      enable_multicore_ub_tradeoff_, trade_off_config.default_enable, ub_threshold_, corenum_threshold_);
+  if (enable_multicore_ub_tradeoff_) {
+    ub_threshold_str = std::to_string(ub_threshold_);
+    core_num_threshold_str = std::to_string(corenum_threshold_);
+  } else if (trade_off_config.default_enable) {
+    // 不同原型通过不同配置使能
+    ub_threshold_str = std::to_string(trade_off_config.ub_ratio);
+    core_num_threshold_str = std::to_string(trade_off_config.core_num_ratio);
   } else {
-    strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
+    // 若所有条件不满足，保持与"启用多核权衡"相同的默认行为（原逻辑隐含的默认）
+    ub_threshold_str = std::to_string(ub_threshold_);
+    core_num_threshold_str = std::to_string(corenum_threshold_);
   }
-  strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
+  strs += "    input.ub_threshold = " + ub_threshold_str + ";\n";
+  strs += "    input.corenum_threshold = " + core_num_threshold_str + ";\n";
 
   for (const auto &pair : hardware_use_map_) {
     if (pair.first == HardwareDef::UB) {
@@ -909,21 +923,29 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "  bool ExecuteAxesReorderSolver(" + type_name_ + "& tiling_data) {\n";
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
-  codes += GenInput(all_cons);
+  auto trade_off_config = (tiling_schedule_config_table_ != nullptr)
+                              ? tiling_schedule_config_table_->GetTradeOffConfig()
+                              : TradeOffConfig();
+  codes += GenInput(trade_off_config, all_cons);
   codes += "    " + class_name + " solver(input);\n";
   std::string high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
 
   // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能
   std::string enable_block_loop_trade_off_by_perf =
-      (enable_contains_heavy_op_ || (enable_multicore_ub_tradeoff_)) ? "false" : "true";
+      (((tiling_schedule_config_table_ != nullptr) &&
+        (tiling_schedule_config_table_->GetTradeOffConfig().default_enable)) ||
+       (enable_multicore_ub_tradeoff_))
+          ? "false"
+          : "true";
   // 使能PGO时再修改对应代码
   // 仅显式指定为0时为剪枝算法，默认为控核
   if (enable_high_perf_) {
     high_perf_val = "true";
   }
-
-  if (tiling_schedule_config_table_ != nullptr && !tiling_schedule_config_table_->IsEnableBlockLoopAutoTune()) {
+  bool is_block_loop_auto_tune =
+      tiling_schedule_config_table_ != nullptr && !tiling_schedule_config_table_->IsEnableBlockLoopAutoTune();
+  if (is_block_loop_auto_tune) {
     GELOGD("EnableBlockLoopAutoTune is false");
     enable_block_loop_trade_off_by_perf = "false";
   }
@@ -937,7 +959,8 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
     codes += "      }\n";
     codes += "    } else {\n";
   }
-  std::string enable_multicore_ub_tradeoff = (enable_multicore_ub_tradeoff_ && hit_pattern) ? "true" : "false";
+  std::string enable_multicore_ub_tradeoff =
+      ((enable_multicore_ub_tradeoff_ || trade_off_config.default_enable) && hit_pattern) ? "true" : "false";
   codes += "    if (!solver.Run(" + enable_multicore_ub_tradeoff + ", " + enable_block_loop_trade_off_by_perf + ", " +
            high_perf_val + ")) {\n";
   GELOGD("Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d",
@@ -1013,7 +1036,7 @@ std::string AxesReorderSolverGen::GenPGOSolverFuncImpl() {
            input_output_def_ + "void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) {\n";
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
-  codes += GenInput(all_cons);
+  codes += GenInput(TradeOffConfig(), all_cons);
   codes += "    " + class_name + " solver(input);\n";
   codes += "    if (!solver.PgoSolverGenerateAllTilingData()) {\n";
   codes += "      return false;\n";

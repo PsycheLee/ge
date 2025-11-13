@@ -16,8 +16,6 @@
  * \brief
  */
 
-#include <common/ge_common/debug/log.h>
-
 #include <cmath>
 #include "gtest/gtest.h"
 #include "tikicpulib.h"

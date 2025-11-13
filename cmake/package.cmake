@@ -113,7 +113,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(TARGETS parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                     eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
-                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer
+                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer rts_engine
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -258,17 +258,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/fast_graph/fast_node.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/yuv_subformat.h 
     )
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/exe_graph/runtime/dvpp_context.h
-        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/lowering/lowering_opt.h
-        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/lowering
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
         DESTINATION ${BUILD_COMPONENT}/include/register

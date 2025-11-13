@@ -26,12 +26,11 @@
 #include "graph/utils/file_utils.h"
 #include "graph/utils/readable_dump.h"
 #include "operator_reg.h"
-#include "ge_common/ge_api_error_codes.h"
 #include "es_graph_builder.h"
-#include "graph.h"
 #include "normal_graph/operator_impl.h"
 #include "default_attr_utils.h"
 #include "graph_dump_utils.h"
+#include "common/util/tiling_utils.h"
 
 using namespace ge;
 namespace fs = std::experimental::filesystem;
@@ -455,6 +454,7 @@ REG_OP(phony_attr_tensors)
     .ATTR(t8, Tensor, Tensor())
     .ATTR(t9, Tensor, Tensor())
     .ATTR(t10, Tensor, Tensor())
+    .ATTR(t11, Tensor, Tensor())
     .OP_END_FACTORY_REG(phony_attr_tensors);
 
 TEST_F(UtestReadableDump, test_AttrTensorValues) {
@@ -494,6 +494,15 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
   std::vector data10 = {true, false, true, false};
   std::vector<int64_t> dims10 = {4};
   auto tensor10 = es_builder.CreateBoolTensor(data10, dims10);
+  // Create FP16 tensor
+  std::vector<float> fp16_data_float = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f};
+  std::vector<uint16_t> fp16_data;
+  fp16_data.reserve(fp16_data_float.size());
+  for (const auto &val : fp16_data_float) {
+    fp16_data.push_back(optiling::Float32ToFloat16(val));
+  }
+  std::vector<int64_t> dims11 = {5};
+  auto tensor11 = es_builder.CreateTensor<uint16_t, ge::DT_FLOAT16>(fp16_data, dims11);
 
   auto op = op::phony_attr_tensors("test_attr_tensor")
                 .set_attr_t1(*tensor1)
@@ -505,10 +514,11 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
                 .set_attr_t7(*tensor7)
                 .set_attr_t8(*tensor8)
                 .set_attr_t9(*tensor9)
-                .set_attr_t10(*tensor10);
+                .set_attr_t10(*tensor10)
+                .set_attr_t11(*tensor11);
   (void) graph.AddNodeByOp(op);
   std::string readable_dump = R"(graph(graph_EmptyListAttr):
-  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [true false true false]})
+  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [true false true false], t11: [1.000000 2.000000 3.000000 4.000000 5.000000]})
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));

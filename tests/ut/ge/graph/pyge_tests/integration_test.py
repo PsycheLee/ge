@@ -22,9 +22,8 @@ import os
 # 需要添加 ge 到 Python 路径，否则会报错
 try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
-    from ge.graph import Graph, Node
+    from ge.graph import Graph, Node, DumpFormat
     from ge.graph.types import DataType, Format
-    from ge._capi.pyes_graph_builder_wrapper import is_generated_lib_available
 except ImportError as e:
     pytest.skip(f"无法导入 ge 模块: {e}", allow_module_level=True)
 
@@ -133,35 +132,39 @@ class TestIntegration:
 
         # 创建临时目录进行测试
         with tempfile.TemporaryDirectory() as temp_dir:
-            # 测试指定路径和后缀
-            test_suffix = "test_suffix"
-            graph.dump_to_onnx(path=temp_dir, suffix=test_suffix)
+            original_cwd = os.getcwd()
+            os.chdir(temp_dir)
+            try:
+                test_suffix = "test_suffix"
+                graph.dump_to_file(format=DumpFormat.kOnnx, suffix=test_suffix)
 
-            # 在指定目录中查找文件
-            temp_dir_files = [f for f in os.listdir(temp_dir) if f.startswith('ge_onnx_') and f.endswith('.pbtxt')]
-            assert len(
-                temp_dir_files) > 0, f"Expected ge_onnx_*.pbtxt file not found in {temp_dir}. Found: {os.listdir(temp_dir)}"
+                # 在指定目录中查找文件
+                temp_dir_files = [f for f in os.listdir(temp_dir) if f.startswith('ge_onnx_') and f.endswith('.pbtxt')]
+                assert len(
+                    temp_dir_files) > 0, f"Expected ge_onnx_*.pbtxt file not found in {temp_dir}. Found: {os.listdir(temp_dir)}"
 
-            # 验证文件名格式（包含suffix）
-            expected_pattern_with_suffix = r'ge_onnx_\d+_graph_\d+_' + re.escape(test_suffix) + r'\.pbtxt$'
-            found_valid_file_with_suffix = False
-            for file in temp_dir_files:
-                if re.match(expected_pattern_with_suffix, file):
-                    found_valid_file_with_suffix = True
-                    expected_file = os.path.join(temp_dir, file)
-                    print(f"Found valid ONNX file with suffix: {file}")
-                    break
+                # 验证文件名格式（包含suffix）
+                expected_pattern_with_suffix = r'ge_onnx_\d+_graph_\d+_' + re.escape(test_suffix) + r'\.pbtxt$'
+                found_valid_file_with_suffix = False
+                for file in temp_dir_files:
+                    if re.match(expected_pattern_with_suffix, file):
+                        found_valid_file_with_suffix = True
+                        expected_file = os.path.join(temp_dir, file)
+                        print(f"Found valid ONNX file with suffix: {file}")
+                        break
 
-            assert found_valid_file_with_suffix, f"No file matching pattern {expected_pattern_with_suffix} found. Files: {temp_dir_files}"
+                assert found_valid_file_with_suffix, f"No file matching pattern {expected_pattern_with_suffix} found. Files: {temp_dir_files}"
 
-            # 验证文件内容不为空
-            with open(expected_file, 'r') as f:
-                content = f.read()
-                assert len(content) > 0, "Dumped ONNX file should not be empty"
-                assert "node" in content.lower() or "graph" in content.lower(), "Dumped file should contain graph structure"
+                # 验证文件内容不为空
+                with open(expected_file, 'r') as f:
+                    content = f.read()
+                    assert len(content) > 0, "Dumped ONNX file should not be empty"
+                    assert "node" in content.lower() or "graph" in content.lower(), "Dumped file should contain graph structure"
 
-            print(f"Successfully dumped graph to ONNX format: {expected_file}")
-            print(f"File size: {len(content)} bytes")
+                print(f"Successfully dumped graph to ONNX format: {expected_file}")
+                print(f"File size: {len(content)} bytes")
+            finally:
+                os.chdir(original_cwd)
 
     def test_attr_value_integration_with_graph(self, builder):
         """测试 AttrValue 与 Graph 的集成"""
@@ -319,8 +322,8 @@ class TestIntegration:
         assert const_tensor._handle is not None
         assert graph._handle is not None
 
-    def test_dump_to_onnx_error_handling(self, builder):
-        """测试 dump_to_onnx 错误处理"""
+    def test_dump_to_file_error_handling(self, builder):
+        """测试 dump_to_file 错误处理"""
         # 创建简单的图
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
@@ -332,16 +335,43 @@ class TestIntegration:
 
         # 测试无效参数类型
         with pytest.raises(TypeError):
-            graph.dump_to_onnx(path=123)  # path 应该是字符串
-
+            graph.dump_to_file(format=123, suffix="test_suffix")  # format 应该是 DumpFormat 枚举类型
         with pytest.raises(TypeError):
-            graph.dump_to_onnx(suffix=123)  # suffix 应该是字符串
+            graph.dump_to_file(format=DumpFormat.kOnnx, suffix=123)  # suffix 应该是字符串
 
-        # 测试无效路径（如果系统不支持）
-        try:
-            graph.dump_to_onnx(path="/invalid/path/that/does/not/exist")
-        except RuntimeError as e:
-            assert "Failed to dump graph" in str(e)
+        original_handle = graph._handle
+        graph._handle = None
+        with pytest.raises(RuntimeError):
+            graph.dump_to_file(format=DumpFormat.kOnnx, suffix="test_suffix")
+        graph._handle = original_handle
+
+    def test_dump_to_stream_error_handling(self, builder):
+        input_tensor = builder.create_input(0)
+        builder.set_graph_output(input_tensor, 0)
+        graph = builder.build()
+
+        # 1) 非法参数类型：format 不是 DumpFormat
+        with pytest.raises(TypeError):
+            graph.dump_to_stream(format=123)  # 非法类型
+        with pytest.raises(TypeError):
+            graph.dump_to_stream(format="kReadable")  # 非法类型
+
+        original_handle = graph._handle
+        graph._handle = None
+        with pytest.raises(RuntimeError):
+            graph.dump_to_stream(format=DumpFormat.kReadable)
+        graph._handle = original_handle
+
+        # 2) 合法参数：可读串应非空，且 print(graph) 不抛异常
+        readable = graph.dump_to_stream(format=DumpFormat.kReadable)
+        assert isinstance(readable, str)
+        assert len(readable) > 0
+
+        # 确认 __str__ 使用可读 dump，不抛异常
+        s = str(graph)
+        assert isinstance(s, str)
+        assert len(s) > 0
+        assert ("graph" in s.lower())
 
     def test_save_to_air(self, builder):
         # 创建简单的图

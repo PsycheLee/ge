@@ -3,19 +3,20 @@ from typing import Optional, List, Any, Union, TYPE_CHECKING
 from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
 from .types import DataType, Format
+from ._numeric import float_list_to_fp16_bits
 
 if TYPE_CHECKING:
     from ge.es.graph_builder import GraphBuilder
 
-UnionTensorDataType = Union[List[int], List[float], List[str], List[bool]]
+UnionTensorDataType = Union[List[int], List[float], List[bool]]
 
 class Tensor:
     def __init__(
-        self, 
+        self,
         data: Optional[UnionTensorDataType] = None,
-        file_path: Optional[str] = None, 
+        file_path: Optional[str] = None,
         data_type: Optional[DataType] = DataType.DT_FLOAT,
-        format: Optional[Format] = Format.FORMAT_ND, 
+        format: Optional[Format] = Format.FORMAT_ND,
         shape: Optional[List[int]] = None
         ) -> None:
         """
@@ -48,31 +49,54 @@ class Tensor:
         self._owns_handle = True
         self._owner = None
 
+    @staticmethod
+    def _prepare_ctypes_array(data: List[Any], data_type: DataType):
+        int_type_map = {
+            DataType.DT_INT64: ctypes.c_int64,
+            DataType.DT_UINT64: ctypes.c_uint64,
+            DataType.DT_INT32: ctypes.c_int32,
+            DataType.DT_UINT32: ctypes.c_uint32,
+            DataType.DT_INT16: ctypes.c_int16,
+            DataType.DT_UINT16: ctypes.c_uint16,
+            DataType.DT_INT8: ctypes.c_int8,
+            DataType.DT_UINT8: ctypes.c_uint8,
+        }
+        if all(isinstance(x, bool) for x in data):
+            return ctypes.c_bool, [bool(x) for x in data]
+
+        if data_type in int_type_map:
+            return int_type_map[data_type], [int(x) for x in data]
+
+        if data_type == DataType.DT_FLOAT:
+            return ctypes.c_float, [float(x) for x in data]
+
+        if data_type == DataType.DT_FLOAT16:
+            return ctypes.c_uint16, float_list_to_fp16_bits([float(x) for x in data])
+
+        if data_type == DataType.DT_DOUBLE:
+            raise RuntimeError("DT_DOUBLE is not supported in python Tensor constructor")
+
+        raise RuntimeError("Failed to create Tensor with data type: {}".format(data_type))
+
     def _create_from_data(
-        self, 
-        data: Optional[UnionTensorDataType], 
+        self,
+        data: Optional[UnionTensorDataType],
         data_type: Optional[DataType],
         format: Optional[Format], 
         shape: Optional[List[int]]):
         """Create Tensor from data."""
         if not isinstance(data, list):
             raise TypeError("data should be List")
-        if all(isinstance(x, bool) for x in data):
-            c_data_array = (ctypes.c_bool * len(data))(*data)
-        elif all(isinstance(x, int) for x in data):
-            c_data_array = (ctypes.c_int * len(data))(*data)
-        elif all(isinstance(x, float) for x in data):
-            c_data_array = (ctypes.c_float * len(data))(*data)
-        elif all(isinstance(x, str) for x in data):
-            c_data_array = (ctypes.c_char_p * len(data))(*[a_str.encode("utf-8") for a_str in data])
-        else:
-            raise RuntimeError("Failed to create Tensor")
+
+        c_type, normalized = self._prepare_ctypes_array(data, data_type)
+        c_data_array = (c_type * len(normalized))(*normalized)
+
         dim_num = len(shape) if shape is not None else 0
         c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
         self._handle = esb_lib.EsCreateEsCTensor(c_data_array, c_dims_array, dim_num, data_type, format)
 
     def _create_from_file(
-        self, 
+        self,
         file_path: Optional[str],
         data_type: Optional[DataType],
         format: Optional[Format], 
@@ -117,7 +141,7 @@ class Tensor:
         instance._owns_handle = True
         instance._owner = None
         return instance
-        
+
     def _transfer_ownership_when_pass_as_attr(self, new_owner: 'GraphBuilder') -> None:
         """Transfer ownership of the C++ resource to new_owner.
         
@@ -153,7 +177,7 @@ class Tensor:
         if ret != 0:  # GRAPH_SUCCESS
             raise RuntimeError(f"Failed to set format {format}")
         return self
-        
+
     def get_format(self) -> Format:
         """Get format of tensor.
 
