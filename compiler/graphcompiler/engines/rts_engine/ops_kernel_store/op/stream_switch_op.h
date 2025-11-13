@@ -44,7 +44,7 @@ public:
 
 private:
 
-    aclrtCondition cond_;//
+    aclrtCondition cond_;
 
     uint32_t trueStreamIndex_;
 
