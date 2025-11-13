@@ -35,7 +35,7 @@ target_link_libraries(test_common PRIVATE
     GTest::gtest_main
     -lgcov
     -Wl,--no-as-needed
-    slog
+    asc_slog_stub
     runtime_stub
     atrace
     ascgen_common

@@ -40,9 +40,8 @@ else ()
         json
         graph
         graph_base
-        slog
+        unified_dlog
         $<BUILD_INTERFACE:ascir_ops_headers>
         $<BUILD_INTERFACE:c_sec_headers>
-        $<BUILD_INTERFACE:slog_headers>
         )
 endif ()

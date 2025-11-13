@@ -43,10 +43,9 @@ target_compile_options(aihac_autofusion PRIVATE
 if (ENABLE_OPEN_SRC)
         target_link_libraries(aihac_autofusion PUBLIC
                graph
-               slog
+               unified_dlog
                atrace_share
                graph_base
-               slog_headers
                mmpa_headers
                metadef_headers
                ascir_ops_headers
@@ -60,10 +59,9 @@ if (ENABLE_OPEN_SRC)
 else ()
         target_link_libraries(aihac_autofusion PRIVATE
                graph
-               slog
+               unified_dlog
                atrace_share
                graph_base
-               slog_headers
                mmpa_headers
                metadef_headers
                ascir_ops_headers

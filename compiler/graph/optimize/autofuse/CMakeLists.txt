@@ -120,7 +120,7 @@ if (ENABLE_OPEN_SRC)
     find_package(ascend_protobuf_shared MODULE REQUIRED)
     #find_package(ascend_protobuf_static MODULE REQUIRED)
     #find_package(protoc MODULE REQUIRED)
-    find_package(slog)
+    find_package(unified_dlog)
     find_package(mmpa)
     find_package(runtime)
     find_package(atrace)
@@ -188,7 +188,7 @@ target_link_libraries(aihac_codegen PUBLIC
     $<BUILD_INTERFACE:ascendc_api_cube_extend>
     error_manager
     c_sec
-    slog
+    unified_dlog
     runtime
     atrace_share
     mmpa
