@@ -171,16 +171,6 @@ build_ascgen-dev() {
   fi
   mk_dir "${METADEF_LIB_PATH}"
   echo "cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
-  cp ${BUILD_PATH}/base/metadef/error_manager/*.so ${METADEF_LIB_PATH}/
-  cp ${BUILD_PATH}/base/metadef/graph/*.so ${METADEF_LIB_PATH}/
-  cp ${BUILD_PATH}/base/metadef/graph/ascendc_ir/*.so ${METADEF_LIB_PATH}/
-  cp ${BUILD_PATH}/base/metadef/graph/ascendc_ir/generator/*.so ${METADEF_LIB_PATH}/
-  cp ${BUILD_PATH}/base/metadef/graph/expression/*.so ${METADEF_LIB_PATH}/
-  cp ${BUILD_PATH}/base/metadef/base/*.so ${METADEF_LIB_PATH}/
-#  cp ${BUILD_PATH}/base/metadef/register/*.so ${METADEF_LIB_PATH}/
-#  cp ${BUILD_PATH}/base/metadef/exe_graph/*.so ${METADEF_LIB_PATH}/
-#  cp ${BUILD_PATH}/libaihac_codegen.so ${METADEF_LIB_PATH}/
-#  cp ${BUILD_PATH}/autofuse/libaihac_autofusion.so ${METADEF_LIB_PATH}/
 }
 
 build_test() {
