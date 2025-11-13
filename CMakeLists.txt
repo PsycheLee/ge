@@ -380,6 +380,7 @@ else ()
                                         aicpu_tf_engine
                                         aicpu_const_folding
                                         dvpp_engine
+                                        rts_engine
                                         host_cpu_engine
                                         host_cpu_opskernel_builder)
     endif ()
@@ -517,6 +518,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         aicpu_tf_engine
                         aicpu_const_folding
                         dvpp_engine
+                        rts_engine
                         fe
                         ffts
                         host_cpu_engine
@@ -643,7 +645,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-compiler parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                                      slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                                      eager_style_graph_builder_base eager_style_graph_builder_base_static gen_esb aihac_ir
-                                     aihac_ir_register aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python)
+                                     aihac_ir_register aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python rts_engine)
         add_dependencies(ge-compiler fmk_parser ge_compiler fmk_onnx_parser ge_runner)
         add_dependencies(ge-compiler engine)
         add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder

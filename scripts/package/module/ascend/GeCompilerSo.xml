@@ -46,6 +46,7 @@
         <file value="llm_datadist_v1-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/llm_datadist_v1-0.0.1-py3-none-any.whl"/>
         <file value="ge_py-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/ge_py-0.0.1-py3-none-any.whl"/>
         <file value="dataflow-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/dataflow-0.0.1-py3-none-any.whl"/>
+        <file value="librts_engine.so" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/librts_engine.so"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/host/stub" dst_path="lib64/stub" install_path="$(TARGET_ENV)/devlib" install_type="devel" install_mod="440">
         <file value="libfmk_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_parser.so"/>
