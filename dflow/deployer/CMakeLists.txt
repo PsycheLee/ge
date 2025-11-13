@@ -70,8 +70,7 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         msprof_headers
         datagw_headers
         -Wl,--no-as-needed
-        slog
-        $<$<STREQUAL:${PRODUCT},npuf10>:-lslog>
+        unified_dlog
         runtime
         c_sec
         ge_common
@@ -228,8 +227,7 @@ target_link_libraries(model_deployer PRIVATE
         $<TARGET_NAME_IF_EXISTS:gRPC::grpc>
         -Xlinker "-)"
         -Wl,--no-as-needed
-        slog
-        $<$<STREQUAL:${PRODUCT},npuf10>:-lslog>
+        unified_dlog
         static_mmpa
         runtime
         ascend_protobuf
@@ -292,8 +290,6 @@ target_link_options(deployer_daemon PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
-        $<$<STREQUAL:${PRODUCT},npuf10>:-Wl,-rpath-link,${TOP_DIR}/vendor/sdk/hi3796/drv>
-        $<$<STREQUAL:${PRODUCT},npuf10>:-L$<TARGET_FILE_DIR:slog>>
         )
 
 target_link_libraries(deployer_daemon PRIVATE
@@ -302,8 +298,8 @@ target_link_libraries(deployer_daemon PRIVATE
         datagw_headers
         air_headers
         -Wl,--no-as-needed
-        slog
-        $<$<STREQUAL:${PRODUCT},npuf10>:-lslog>
+        unified_dlog
+        alog
         static_mmpa
         c_sec
         ascend_protobuf
@@ -396,7 +392,7 @@ target_link_libraries(npu_executor_main PRIVATE
         hccl_headers
         -Wl,--no-as-needed
         ascend_protobuf
-        slog
+        unified_dlog
         alog
         error_manager
         c_sec
@@ -490,7 +486,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         hccl_headers
         -Wl,--no-as-needed
         ascend_protobuf
-        slog
+        unified_dlog
         alog
         error_manager
         c_sec

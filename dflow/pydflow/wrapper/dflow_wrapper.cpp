@@ -19,7 +19,7 @@
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
-#include "toolchain/slog.h"
+#include "dlog_pub.h"
 #include "flow_graph/data_flow.h"
 #include "ge/ge_api.h"
 #include "parser/onnx_parser.h"

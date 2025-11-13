@@ -12,7 +12,7 @@
 #include "aicpu/queue_schedule/dgw_client.h"
 #include "runtime/dev.h"
 #include "mmpa/mmpa_api.h"
-#include "toolchain/plog.h"
+#include "plog.h"
 #include "common/debug/log.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/data_flow/event/proxy_event_manager.h"

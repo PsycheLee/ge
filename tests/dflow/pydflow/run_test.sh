@@ -99,7 +99,7 @@ prepare_test_env() {
   export METADEF_INC_DIR=${ASCEND_INSTALL_PATH}/include
   export AIR_INC_DIR=${ASCEND_INSTALL_PATH}/include
   export PARSER_INC_DIR=${ASCEND_INSTALL_PATH}/include
-  export SLOG_INC_DIR=${ASCEND_INSTALL_PATH}/include
+  export SLOG_INC_DIR=${ASCEND_INSTALL_PATH}/pkg_inc/base
 
   cd ${PYDFLOW_TEST_PATH}/stub
   python3 setup.py build_ext --build-temp=${PYDFLOW_TEST_PATH}/build_stub --build-lib=${PYDFLOW_TEST_PATH}/build_stub
