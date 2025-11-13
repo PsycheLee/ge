@@ -37,7 +37,6 @@ target_link_libraries(built_in_flowfunc PRIVATE
     $<BUILD_INTERFACE:ascend_hal_headers>
     $<BUILD_INTERFACE:hccl_headers>
     PUBLIC c_sec
-    alog
     flow_func
     ascend_hal_stub
 )

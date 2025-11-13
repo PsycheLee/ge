@@ -29,7 +29,6 @@ target_compile_options(udf_profiling PRIVATE
 target_link_libraries(udf_profiling PRIVATE
     $<BUILD_INTERFACE:intf_pub>
     $<BUILD_INTERFACE:slog_headers>
-    alog
 )
 
 set(INSTALL_LIBRARY_DIR lib)
