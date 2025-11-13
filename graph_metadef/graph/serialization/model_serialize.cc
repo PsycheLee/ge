@@ -20,7 +20,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "proto/ge_ir.pb.h"
 #include "debug/ge_log.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "graph/utils/file_utils.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "graph/normal_graph/op_desc_impl.h"

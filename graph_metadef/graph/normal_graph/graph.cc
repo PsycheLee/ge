@@ -11,7 +11,7 @@
 #include "external/graph/graph.h"
 #include "external/graph/graph_buffer.h"
 #include <cstring>
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/model.h"

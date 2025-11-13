@@ -12,7 +12,7 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/thread_pool.h"
 #include "nlohmann/json.hpp"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "securec.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"

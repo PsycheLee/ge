@@ -14,7 +14,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "debug/ge_log.h"
 #include "debug/ge_op_types.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "common/checker.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "graph/normal_graph/compute_graph_impl.h"
