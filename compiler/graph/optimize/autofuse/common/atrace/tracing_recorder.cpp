@@ -8,7 +8,7 @@
 * ===================================================================================================================*/
 #include "tracing_recorder.h"
 #include "mmpa/mmpa_api.h"
-#include "utrace/atrace_api.h"
+#include "utrace/atrace_pub.h"
 
 namespace ge {
 namespace {
@@ -103,7 +103,7 @@ void TracingRecorder::Report(const TracingRecord *tracing_record, int64_t record
 void TracingRecorder::Finalize() {
   if (is_ready_) {
     for (const auto &finalize_event_handle : finalize_event_handles_) {
-      (void)AtraceEventReport(finalize_event_handle);
+      (void)AtraceEventReportSync(finalize_event_handle);
       AtraceEventDestroy(finalize_event_handle);
     }
     for (const auto &handle : handles_) {

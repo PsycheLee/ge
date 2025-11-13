@@ -8,7 +8,6 @@
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/exe_graph/runtime" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/exe_graph/lowering" install_mod="555"/>
-        <path value="$(TARGET_ENV)/include/aclnn/opdev/register" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_api_error_codes.h" pkg_inner_softlink="ge-executor:/include/ge/ge_api_error_codes.h"/>
@@ -19,7 +18,23 @@
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/acl/error_codes" install_path="$(TARGET_ENV)/include/acl/error_codes" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_error_codes.h" pkg_inner_softlink="ge-executor:/include/acl/error_codes/ge_error_codes.h" pkg_feature=";nano;nano_liteos"/>
     </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/graph" dst_path="include/graph" install_path="$(TARGET_ENV)/include/graph" install_type="devel" install_mod="440" feature="comm">
+        <file value="graph.h" pkg_inner_softlink="ge-executor:/include/graph/graph.h"/>
+    </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/graph" dst_path="include/graph" install_path="$(TARGET_ENV)/include/graph" install_type="devel" install_mod="440">
+        <file value="ct_infer_shape_range_context.h" pkg_inner_softlink="ge-executor:/include/graph/ct_infer_shape_range_context.h"/>
+        <file value="ct_infer_shape_context.h" pkg_inner_softlink="ge-executor:/include/graph/ct_infer_shape_context.h"/>
+        <file value="operator_reg.h" pkg_inner_softlink="ge-executor:/include/graph/operator_reg.h"/>
+        <file value="gnode.h" pkg_inner_softlink="ge-executor:/include/graph/gnode.h"/>
+        <file value="graph_buffer.h" pkg_inner_softlink="ge-executor:/include/graph/graph_buffer.h"/>
+        <file value="inference_context.h" pkg_inner_softlink="ge-executor:/include/graph/inference_context.h"/>
+        <file value="infer_format_context.h" pkg_inner_softlink="ge-executor:/include/graph/infer_format_context.h"/>
+        <file value="operator.h" pkg_inner_softlink="ge-executor:/include/graph/operator.h"/>
+        <file value="operator_factory.h" pkg_inner_softlink="ge-executor:/include/graph/operator_factory.h"/>
+        <file value="resource_context.h" pkg_inner_softlink="ge-executor:/include/graph/resource_context.h"/>
+        <file value="tensor.h" pkg_inner_softlink="ge-executor:/include/graph/tensor.h"/>
+        <file value="kernel_launch_info.h" pkg_inner_softlink="ge-executor:/include/graph/kernel_launch_info.h"/>
+        <file value="arg_desc_info.h" pkg_inner_softlink="ge-executor:/include/graph/arg_desc_info.h"/>
         <file value="fast_node.h" src_path="include/graph_metadef/graph/fast_graph" pkg_inner_softlink="ge-executor:/include/graph/fast_node.h"/>
         <file value="yuv_subformat.h" src_path="include/graph_metadef/graph" pkg_inner_softlink="ge-executor:/include/graph/yuv_subformat.h"/>
     </file_info>
@@ -33,27 +48,23 @@
         <file value="kernel_registry.h" pkg_inner_softlink="ge-executor:/include/register/kernel_registry.h" feature="comm"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440" feature="comm">
-        <file value="register_base.h" pkg_inner_softlink="ge-compiler:/include/register/register_base.h"/>
-        <file value="op_lib_register.h" pkg_inner_softlink="ge-compiler:/include/register/op_lib_register.h"/>
+        <file value="register_base.h" pkg_inner_softlink="ge-executor:/include/register/register_base.h"/>
+        <file value="op_lib_register.h" pkg_inner_softlink="ge-executor:/include/register/op_lib_register.h"/>
         <file value="device_op_impl_registry.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440">
-        <file value="register_custom_pass.h" pkg_inner_softlink="ge-compiler:/include/register/register_custom_pass.h"/>
-        <file value="op_binary_resource_manager.h" pkg_inner_softlink="ge-compiler:/include/register/op_binary_resource_manager.h"/>
-        <file value="op_config_registry.h" pkg_inner_softlink="ge-compiler:/include/register/op_config_registry.h"/>
-        <file value="op_def.h" pkg_inner_softlink="ge-compiler:/include/register/op_def.h"/>
-        <file value="op_def_registry.h" pkg_inner_softlink="ge-compiler:/include/register/op_def_registry.h"/>
-        <file value="op_def_factory.h" pkg_inner_softlink="ge-compiler:/include/register/op_def_factory.h"/>
-        <file value="register.h" pkg_inner_softlink="ge-compiler:/include/register/register.h"/>
-        <file value="tilingdata_base.h" pkg_inner_softlink="ge-compiler:/include/register/tilingdata_base.h"/>
-        <file value="op_tiling_registry.h" pkg_inner_softlink="ge-compiler:/include/register/op_tiling_registry.h"/>
-        <file value="op_tiling_attr_utils.h" pkg_inner_softlink="ge-compiler:/include/register/op_tiling_attr_utils.h"/>
+        <file value="register_custom_pass.h" pkg_inner_softlink="ge-executor:/include/register/register_custom_pass.h"/>
+        <file value="op_binary_resource_manager.h" pkg_inner_softlink="ge-executor:/include/register/op_binary_resource_manager.h"/>
+        <file value="op_config_registry.h" pkg_inner_softlink="ge-executor:/include/register/op_config_registry.h"/>
+        <file value="op_def.h" pkg_inner_softlink="ge-executor:/include/register/op_def.h"/>
+        <file value="op_def_registry.h" pkg_inner_softlink="ge-executor:/include/register/op_def_registry.h"/>
+        <file value="op_def_factory.h" pkg_inner_softlink="ge-executor:/include/register/op_def_factory.h"/>
+        <file value="register.h" pkg_inner_softlink="ge-executor:/include/register/register.h"/>
+        <file value="tilingdata_base.h" pkg_inner_softlink="ge-executor:/include/register/tilingdata_base.h"/>
+        <file value="op_tiling_registry.h" pkg_inner_softlink="ge-executor:/include/register/op_tiling_registry.h"/>
+        <file value="op_tiling_attr_utils.h" pkg_inner_softlink="ge-executor:/include/register/op_tiling_attr_utils.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register/scope" dst_path="include/register/scope" install_path="$(TARGET_ENV)/include/register/scope" install_type="devel" install_mod="440">
-        <file value="scope_fusion_pass_register.h" pkg_inner_softlink="ge-compiler:/include/register/scope/scope_fusion_pass_register.h"/>
-    </file_info>
-
-    <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/aclnn/opdev/register" install_path="$(TARGET_ENV)/include/aclnn/opdev/register" install_type="devel" install_mod="440">
-        <file value="device_op_impl_registry.h" pkg_inner_softlink="ge-compiler:/include/aclnn/opdev/register/device_op_impl_registry.h"/>
+        <file value="scope_fusion_pass_register.h" pkg_inner_softlink="ge-executor:/include/register/scope/scope_fusion_pass_register.h"/>
     </file_info>
 </block>

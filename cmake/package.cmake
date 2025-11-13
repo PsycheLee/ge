@@ -110,10 +110,12 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     message(STATUS "************Install ge-compiler packages***************")
     install(TARGETS parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
+                    eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
+                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
-    install(TARGETS fmk_parser ge_compiler fmk_onnx_parser ge_runner
+    install(TARGETS fmk_parser ge_compiler fmk_onnx_parser ge_runner ge_runner_v2
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub
     )
@@ -126,6 +128,12 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     )
     install(TARGETS cpu_compiler udf_compiler
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/pnecompiler
+    )
+    install(TARGETS gen_esb OPTIONAL
+            RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
+    )
+    install(TARGETS pyautofuse
+            LIBRARY DESTINATION ${BUILD_COMPONENT}/python/site-packages/autofuse
     )
 
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/inc/external/flow_graph
@@ -145,26 +153,13 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
         DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
     )
-    set(EXTERNAL_GRAPH_FILES
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_range_context.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_context.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_reg.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/gnode.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph_buffer.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/inference_context.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/infer_format_context.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_factory.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
-    )
-    install(FILES ${EXTERNAL_GRAPH_FILES}
-        DESTINATION ${BUILD_COMPONENT}/include/graph
-    )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/cmake/FindGenerateEsPackage.cmake
+                  ${CMAKE_SOURCE_DIR}/cmake/generate_es_package.cmake
+        DESTINATION ${BUILD_COMPONENT}/include/ge/cmake
     )
     set(EXTERNAL_PARSER_FILES
         ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/caffe_parser.h
@@ -175,14 +170,26 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         DESTINATION ${BUILD_COMPONENT}/include/parser
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_v2.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_continuous_tensor_list_api.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_feature_memory.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_data_flow_api.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_graph_compile_summary.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/c/esb_funcs.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/compliant_node_builder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_c_graph_builder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_c_tensor_holder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_graph_builder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_holder.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/op_common/tiling_aicpu_task.h
-        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/op_common
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py
+                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py
+                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py
+                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py
+                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascir_api.py
+                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/__init__.py
+        DESTINATION ${BUILD_COMPONENT}/python/site-packages/autofuse
     )
     install(TARGETS atc_atc.bin OPTIONAL
         RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/atclib
@@ -194,6 +201,9 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
     )
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl OPTIONAL
+        DESTINATION ${BUILD_COMPONENT}/lib64
+    )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/ge/wheel/dist/ge_py-0.0.1-py3-none-any.whl OPTIONAL
         DESTINATION ${BUILD_COMPONENT}/lib64
     )
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
@@ -228,9 +238,25 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
         DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ge_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/fast_graph/fast_node.h 
-                  ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/yuv_subformat.h 
+    set(EXTERNAL_GRAPH_FILES
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_range_context.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_context.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_reg.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/gnode.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph_buffer.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/inference_context.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/infer_format_context.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_factory.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/fast_graph/fast_node.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/yuv_subformat.h 
+    )
+    install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/exe_graph/runtime/dvpp_context.h
@@ -263,12 +289,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/scope/scope_fusion_pass_register.h
         DESTINATION ${BUILD_COMPONENT}/include/register/scope
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
-        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/device_op_impl_registry.h
-        DESTINATION ${BUILD_COMPONENT}/include/aclnn/opdev/register
     )
 endif()
 

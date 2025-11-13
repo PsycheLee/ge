@@ -2,8 +2,4 @@ ascir/generator/v1/ascir_builtin_ops.cpp
 ascir/generator/v2/ascir_builtin_ops.cpp
 tests/depends/slog/src/slog_stub.cc
 tests/depends/runtime/src/runtime_stub.cc
-tests/depends/trace/atrace_api_stub.cc
 tests/depends/ascir/generator/ascir_builtin_ops.cpp
-att/ascir/generator/ascir_builtin_ops.cpp
-att/gen_model_info/api_perf_register/v2/ascendc_regbase_perf.cpp
-att/gen_model_info/api_perf_register/v2/ascir_api_perf_v2.cpp
