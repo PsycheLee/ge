@@ -30,7 +30,7 @@ class ConcatGroupPartitioner {
 
  private:
   Status Initialize();
-  Status IndexIo();
+  Status IndexIo(std::set<size_t> &multi_ref_input_indices) const;
   void GroupEnd(size_t index_end);
   void GroupStart(int64_t index_start, uint32_t group_type, int64_t size);
   static std::vector<const ge::Node *> FindRootNodes(const ge::Node *node);
@@ -46,8 +46,12 @@ class ConcatGroupPartitioner {
   static bool IsSmallTail(uint32_t group_type);
   static void MergeGroups(std::vector<ConcatGroup>::value_type &lhs_group,
                           std::vector<ConcatGroup>::value_type &rhs_group);
-  ge::Status DivideRootNodes(ascir::ImplGraph &graph);
-  ge::Status MergeRootNodes(const std::vector<ConcatGroup> &groups);
+  ge::Status RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups) const;
+  ge::Status FindFirstMultiOutputAnchors(const ge::InDataAnchorPtr &in_anchor, int32_t end_index,
+                                         ge::InDataAnchorPtr &to_split) const;
+  ge::Status CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index, bool &need_split) const;
+  ge::Status RecomputeInNodes(const ge::InDataAnchorPtr &in_anchor, size_t index,
+                              std::map<std::string, ge::AscNodePtr> &name_to_new_nodes) const;
 
   static constexpr uint32_t kGroupTypeDefault = 0x1;
   static constexpr uint32_t kGroupTypeAligned = 0x10;
@@ -73,8 +77,6 @@ class ConcatGroupPartitioner {
   bool can_use_small_tail_ = false;
   bool concat_by_transpose_ = false;
   bool is_concat_scalar_ = false;
-  std::map<std::string, std::set<size_t>> root_to_in_;
-  std::set<size_t> multi_ref_input_indices_;
   std::set<std::string> consumed_;
   std::map<uint32_t, int64_t> group_type_to_limit_;
   std::map<std::string, std::string> name_to_origin_name_;

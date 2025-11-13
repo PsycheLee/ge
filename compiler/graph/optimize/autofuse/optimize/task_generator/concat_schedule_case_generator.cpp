@@ -29,6 +29,7 @@ namespace {
 constexpr uint32_t kMaxInputNum = 48U;
 constexpr size_t kTemplateSizeAll = 3UL;
 constexpr int32_t kConcatAlgTranspose = 0;
+constexpr int64_t kSmallDimSizeThreshold = 256;
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
@@ -48,12 +49,17 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   support_small_tail_ = backend_spec->concat_alg == kConcatAlgTranspose;
   // case1. 首轴concat，转store
   if (is_first_dim) {
-    if ((!convert_to_store_) && (!support_small_tail_) && (concat_node->outputs[0].attr.repeats.size() == 1UL)) {
+    bool is_one_axis = (concat_node->outputs[0].attr.repeats.size() == 1UL);
+    if ((!convert_to_store_) && (!support_small_tail_) && (is_one_axis || (concat_dim_ > 0))) {
       // 单维concat, 在前面补轴，复用非首轴处理逻辑
       // 先限制单维，后续处理多维但小包场景
-      GE_ASSERT_SUCCESS(InsertAxis(graph), "Failed to insert axis for graph:[%s].", graph.GetName().c_str());
-      concat_dim_ = 1;
+      if (is_one_axis) {
+        GE_ASSERT_SUCCESS(InsertAxis(graph), "Failed to insert axis for graph:[%s].", graph.GetName().c_str());
+        concat_dim_ = 1;
+        GE_ASSERT_SUCCESS(AddTemplateIfCanFitInOneKernel(concat_node, graph, graphs));
+      }
       GE_ASSERT_SUCCESS(AddTemplateForSplitConcat(graph, graphs));
+      GE_ASSERT_SUCCESS(MarkNoMergeFirstAxis(graphs));
       return ge::SUCCESS;
     }
     // gm concat
@@ -553,6 +559,39 @@ Status ConcatFusionCaseGenerator::InsertAxis(ascir::ImplGraph &optimized_graph) 
                                          ge::sym::Mul(output_attr->attr.repeats[0UL], output_attr->attr.strides[0UL]));
       }
       output_attr->attr.repeats.insert(output_attr->attr.repeats.begin(), ge::ops::One);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::AddTemplateIfCanFitInOneKernel(const ge::AscNodePtr &concat_node,
+                                                                 ascir::HintGraph &graph,
+                                                                 std::vector<ascir::ImplGraph> &graphs) {
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_node->inputs.Size() > kMaxInputNum, ge::SUCCESS,
+                                 "input num(%u) > max_input_num(%u), can not fit in one kernel",
+                                 concat_node->inputs.Size(), kMaxInputNum);
+  const auto data_type_size = ge::GetSizeByDataType(concat_node->outputs[0].attr.dtype);
+  GE_ASSERT_TRUE(data_type_size > 0);
+  const auto max_dim_size = kSmallDimSizeThreshold / data_type_size;
+  for (uint32_t i = 0U; i < concat_node->inputs.Size(); ++i) {
+    const auto dim_expr = concat_node->inputs[i].attr.repeats.back();
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_expr.IsConstExpr()), ge::SUCCESS, "input[%zu] is not known shape: %s", i,
+                                   ge::ToString(concat_node->inputs[i].attr.repeats).c_str());
+    int64_t dim_size = -1;
+    GE_ASSERT_TRUE(dim_expr.GetConstValue(dim_size));
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((dim_size > max_dim_size), ge::SUCCESS,
+                                   "input[%zu] dim_size(%ld) is larger than threshold(%ld)", i, dim_size, max_dim_size);
+  }
+  graphs.emplace_back(graph);
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::MarkNoMergeFirstAxis(std::vector<ascir::ImplGraph> &graphs) {
+  for (const auto &graph : graphs) {
+    for (const auto &node : graph.GetAllNodes()) {
+      if (ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
+        GE_ASSERT_TRUE(ge::AttrUtils::SetBool(node->GetOpDesc(), "_keep_first_axis", true));
+      }
     }
   }
   return ge::SUCCESS;

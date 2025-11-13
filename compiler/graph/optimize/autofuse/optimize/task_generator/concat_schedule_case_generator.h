@@ -70,6 +70,9 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   static ge::Status UpdateRepeatAndStrides(const ge::AscNodePtr &node, size_t axis_index,
                                            const ge::Expression &axis_size, ge::AscTensorAttr &tensor_attr);
   static Status InsertAxis(ascir::ImplGraph &optimized_graph);
+  static Status AddTemplateIfCanFitInOneKernel(const ge::AscNodePtr &concat_node, ascir::HintGraph &graph,
+                                               std::vector<ascir::ImplGraph> &graphs);
+  static Status MarkNoMergeFirstAxis(std::vector<ascir::ImplGraph> &graphs);
 
   std::vector<ge::AscNodePtr> post_concat_nodes_;
   std::map<std::string, std::vector<int32_t>> out_node_name_to_indices_;
