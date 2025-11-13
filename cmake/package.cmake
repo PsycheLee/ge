@@ -258,17 +258,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/fast_graph/fast_node.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/graph/yuv_subformat.h 
     )
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/exe_graph/runtime/dvpp_context.h
-        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/lowering/lowering_opt.h
-        DESTINATION ${BUILD_COMPONENT}/include/exe_graph/lowering
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
         DESTINATION ${BUILD_COMPONENT}/include/register

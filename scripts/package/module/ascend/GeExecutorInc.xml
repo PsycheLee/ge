@@ -6,8 +6,6 @@
         <path value="$(TARGET_ENV)/include/register" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/register/scope" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
-        <path value="$(TARGET_ENV)/include/exe_graph/runtime" install_mod="555"/>
-        <path value="$(TARGET_ENV)/include/exe_graph/lowering" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_api_error_codes.h" pkg_inner_softlink="ge-executor:/include/ge/ge_api_error_codes.h"/>
@@ -35,14 +33,6 @@
         <file value="tensor.h" pkg_inner_softlink="ge-executor:/include/graph/tensor.h"/>
         <file value="kernel_launch_info.h" pkg_inner_softlink="ge-executor:/include/graph/kernel_launch_info.h"/>
         <file value="arg_desc_info.h" pkg_inner_softlink="ge-executor:/include/graph/arg_desc_info.h"/>
-        <file value="fast_node.h" src_path="include/graph_metadef/graph/fast_graph" pkg_inner_softlink="ge-executor:/include/graph/fast_node.h"/>
-        <file value="yuv_subformat.h" src_path="include/graph_metadef/graph" pkg_inner_softlink="ge-executor:/include/graph/yuv_subformat.h"/>
-    </file_info>
-    <file_info value="include" copy_type="source" src_path="include/graph_metadef/exe_graph/runtime" dst_path="include/exe_graph/runtime" install_path="$(TARGET_ENV)/include/exe_graph/runtime" install_type="devel" install_mod="440" feature="comm">
-        <file value="dvpp_context.h" pkg_inner_softlink="ge-executor:/include/exe_graph/runtime/dvpp_context.h"/>
-    </file_info>
-    <file_info value="include" copy_type="source" src_path="include/graph_metadef/external/exe_graph/lowering" dst_path="include/exe_graph/lowering" install_path="$(TARGET_ENV)/include/exe_graph/lowering" install_type="devel" install_mod="440" feature="comm">
-        <file value="lowering_opt.h" pkg_inner_softlink="ge-executor:/include/exe_graph/lowering/lowering_opt.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440">
         <file value="kernel_registry.h" pkg_inner_softlink="ge-executor:/include/register/kernel_registry.h" feature="comm"/>
