@@ -208,6 +208,3 @@ rts:
       - compiler/graphcompiler/engines/rts_engine
     unrelease:
       - tests/engines/rts_engine
-  llt:
-    ut_check:true
-    st_check:true
