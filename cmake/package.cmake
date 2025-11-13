@@ -113,7 +113,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(TARGETS parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                     eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
-                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer rts_engine
+                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
