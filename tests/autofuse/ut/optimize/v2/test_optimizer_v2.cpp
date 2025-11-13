@@ -1321,7 +1321,7 @@ TEST_F(TestOptimizerV2, LoadCastBrcMulMinCase) {
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   EXPECT_EQ(autoschedule.DoAutoSchedule(), ge::SUCCESS);
   EXPECT_EQ(impl_graphs.size(), 4);
-  EXPECT_EQ(impl_graphs[2].scheduled_graph.GetName(), "nddma_alignment_general_0_nil_2_0_nddma");
+  EXPECT_EQ(impl_graphs[2].scheduled_graph.GetName(), "nddma_alignment_general_0_nil_1_0_load_to_nddma");
 }
 
 TEST_F(TestOptimizerV2, LoadToNddmaCase) {

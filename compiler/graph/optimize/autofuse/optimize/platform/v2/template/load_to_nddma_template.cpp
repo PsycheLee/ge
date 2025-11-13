@@ -35,7 +35,7 @@ ge::Status LoadToNddmaTemplate::Generate(const ge::AscGraph &origin_graph, const
     if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
       continue;
     }
-    if (IsTailAxisTransposeV2(node)) {
+    if (IsLoadNeedAlign(node)) {
       GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
       is_nddma_generated = true;
     }
