@@ -17,8 +17,8 @@ DEFAULT_NORMAL_DIR="${HOME}/Ascend"   # 普通用户默认安装路径
 
 curpath="$(dirname $(readlink -f $0))" # 脚本目录
 common_func_path="${curpath}/common_func.inc"
-ge_compiler_func_path="${curpath}/ge_compiler_func.sh"
-UNINSTALL_SHELL="${curpath}/run_ge_compiler_uninstall.sh" # 卸载脚本路径
+ge_compiler_func_path="${curpath}/ge-compiler_func.sh"
+UNINSTALL_SHELL="${curpath}/run_ge-compiler_uninstall.sh" # 卸载脚本路径
 install_path_param="$(dirname "${curpath}")"
 
 SCENE_INFO_FILE="$install_path_param/scene.info"

@@ -18,7 +18,7 @@ common_func_path="${curpath}/common_func.inc"
 version_compat_func_path="${curpath}/version_compatiable.inc"
 common_func_v2_path="${curpath}/common_func_v2.inc"
 version_cfg_path="${curpath}/version_cfg.inc"
-ge_executor_func_path="${curpath}/ge_executor_func.sh"
+ge_executor_func_path="${curpath}/ge-executor_func.sh"
 pkg_version_path="${curpath}/../../version.info"
 install_info_old="/etc/ascend_install.info"
 run_dir="$(echo "$2" | cut -d'-' -f 3-)"
@@ -704,7 +704,7 @@ install_run() {
         chmod_start
         new_echo "INFO" "install ${ge_executor_install_path_param} ${ge_executor_install_type}"
         log "INFO" "install ${ge_executor_install_path_param} ${ge_executor_install_type}"
-        bash "${curpath}/run_ge_executor_install.sh" "install" "${ge_executor_input_install_path}" "${ge_executor_install_type}" \
+        bash "${curpath}/run_ge-executor_install.sh" "install" "${ge_executor_input_install_path}" "${ge_executor_install_type}" \
             "${is_quiet}" "${pylocal}" "${input_setenv}" "${docker_root}" "${in_install_for_all}"
         if [ $? -eq 0 ]; then
             update_version_info_version
@@ -746,7 +746,7 @@ upgrade_run() {
         chmod_start
         new_echo "INFO" "upgrade ${ge_executor_install_path_param} ${ge_executor_install_type}"
         log "INFO" "upgrade ${ge_executor_install_path_param} ${ge_executor_install_type}"
-        bash "${curpath}/run_ge_executor_upgrade.sh" "upgrade" "${ge_executor_input_install_path}" "${ge_executor_install_type}" \
+        bash "${curpath}/run_ge-executor_upgrade.sh" "upgrade" "${ge_executor_input_install_path}" "${ge_executor_install_type}" \
             "${is_quiet}" "${pylocal}" "${input_setenv}" "${docker_root}" "${in_install_for_all}"
         if [ $? -eq 0 ]; then
             update_version_info_version
@@ -788,15 +788,15 @@ uninstall_run() {
         ge_executor_install_path_param="${ge_executor_input_install_path}"
     fi
     local upgrade_default_dir="$(dirname $upgrade_install_info)"
-    if [ ! -f "$upgrade_default_dir/script/run_ge_executor_uninstall.sh" ]; then
-        log "WARNING" "run_ge_executor_uninstall.sh not found."
+    if [ ! -f "$upgrade_default_dir/script/run_ge-executor_uninstall.sh" ]; then
+        log "WARNING" "run_ge-executor_uninstall.sh not found."
         return $?
     fi
     if [ "$1" = "uninstall" ]; then
         chmod_start "$upgrade_default_dir"
         new_echo "INFO" "uninstall ${ge_executor_install_path_param} ${ge_executor_install_type}"
         log "INFO" "uninstall ${ge_executor_install_path_param} ${ge_executor_install_type}"
-        bash "$upgrade_default_dir/script/run_ge_executor_uninstall.sh" "uninstall" "${ge_executor_input_install_path}" "${ge_executor_install_type}" "${is_quiet}" \
+        bash "$upgrade_default_dir/script/run_ge-executor_uninstall.sh" "uninstall" "${ge_executor_input_install_path}" "${ge_executor_install_type}" "${is_quiet}" \
             "${is_docker_install}" "${docker_root}" "${is_recreate_softlink}"
         if [ $? -eq 0 ]; then
             if [ "$is_remove_info_files" = "y" ]; then
@@ -1270,7 +1270,7 @@ fi
 if [ "$check" = "y" ]; then
     ver_check
     if [ -z "$pkg_version_dir" ]; then
-        preinstall_check --install-path="$install_path_param" --script-dir="$curpath" --package="ge-executor" --logfile="$logfile" --docker-root="$docker_root"
+        preinstall_check --install-path="$install_path_param" --script-dir="$curpath" --package="ge_executor" --logfile="$logfile" --docker-root="$docker_root"
         if [ $? -ne 0 ]; then
             exit_install_log 1
         else
@@ -1283,7 +1283,7 @@ if [ "$check" = "y" ]; then
 elif [ "$full_install" = "y" ] || [ "$run_install" = "y" ] || [ "$devel_install" = "y" ] || [ "$upgrade" = "y" ]; then
     ver_check
     if [ -z "$pkg_version_dir" ]; then
-        preinstall_process --install-path="$install_path_param" --script-dir="$curpath" --package="ge-executor" --logfile="$logfile" --docker-root="$docker_root"
+        preinstall_process --install-path="$install_path_param" --script-dir="$curpath" --package="ge_executor" --logfile="$logfile" --docker-root="$docker_root"
         if [ $? -ne 0 ]; then
             exit_install_log 1
         else
