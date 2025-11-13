@@ -7,8 +7,6 @@
 #ifndef CCE_RUNTIME_ACL_RT_MODEL_H
 #define CCE_RUNTIME_ACL_RT_MODEL_H
 
-
-//tagModelTaskType
 typedef enum acltagModelTaskType {
     ACL_RT_MODEL_TASK_KERNEL = 0,
     ACL_RT_MODEL_TASK_EVENT_RECORD,

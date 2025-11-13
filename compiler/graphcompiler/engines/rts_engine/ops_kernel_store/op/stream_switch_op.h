@@ -43,13 +43,11 @@ public:
     ge::Status GenerateCtxDef(const ge::Node &node) override;
 
 private:
-    // switch condition
-   //rtCondition_t cond_;
+
     aclrtCondition cond_;//
-    // true branch stream
+
     uint32_t trueStreamIndex_;
-    // switch condition date type
-    //rtSwitchDataType_t data_type_;
+
     aclrtCompareDataType data_type_; 
 };
 }  // namespace runtime

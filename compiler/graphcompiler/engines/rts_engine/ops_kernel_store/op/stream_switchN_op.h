@@ -43,8 +43,7 @@ private:
     uint32_t size_;
     std::vector<int32_t> target_value_;
     std::vector<int64_t> target_value64_;
-    //rtSwitchDataType_t data_type_;
-    aclrtCompareDataType data_type_; //新的类型
+    aclrtCompareDataType data_type_;
     vector<uint32_t> activeStreamList_;
 };
 }

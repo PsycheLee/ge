@@ -12,7 +12,6 @@
  * @ingroup dvrt_mem
  * @brief memory copy type
  */
- //When switching to the ge side, it needs to be adapted to ACLRT, and the conversion logic should be provided.
 typedef enum tagRtMemcpyKind {
     RT_MEMCPY_HOST_TO_HOST = 0,  // host to host
     RT_MEMCPY_HOST_TO_DEVICE,    // host to device

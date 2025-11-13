@@ -25,8 +25,8 @@
 #include "common/util/trace_manager/trace_manager.h"
 #include "common/util/log.h"
 #define RT_ERROR_INVALID_VALUE 0x07110001
-const uint32_t RT_MEMORY_DEFAULT = 0x0U;// default memory on device 
-const uint32_t RT_MEMORY_TS = 0x40U;// Used for Ts memory 
+const uint32_t RT_MEMORY_DEFAULT = 0x0U;
+const uint32_t RT_MEMORY_TS = 0x40U;
 
 using namespace ge;
 namespace cce {
