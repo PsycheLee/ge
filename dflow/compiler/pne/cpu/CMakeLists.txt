@@ -69,7 +69,7 @@ target_link_libraries(cpu_compiler PRIVATE
     register
     c_sec
     error_manager
-    slog
+    unified_dlog
     runtime
     -Wl,--as-needed
     json

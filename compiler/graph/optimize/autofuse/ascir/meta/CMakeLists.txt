@@ -12,7 +12,7 @@ target_link_libraries(ascir PUBLIC
         graph graph_base
         ascir_ops_headers
         c_sec
-        slog
+        unified_dlog
         mmpa
         aihac_ir
         ascend_protobuf

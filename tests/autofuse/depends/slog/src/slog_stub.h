@@ -13,7 +13,7 @@
 #include <string>
 #include <map>
 #include <stdarg.h>
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 namespace ge {
 class SlogStub {
  public:
@@ -52,7 +52,16 @@ class SlogStub {
   int GetLevel() const {
     return log_level_;
   }
+
+  int GetGeLevel() const {
+    return ge_log_level_;
+  }
+
+  int GetEventLevel() const {
+    return event_log_level_;
+  }
   void SetLevel(int level);
+  void SetEventLevel(int event_level);
   void SetLevelDebug() {
     SetLevel(DLOG_DEBUG);
   }
@@ -65,10 +74,22 @@ class SlogStub {
 
  private:
   int log_level_ = DLOG_ERROR;
-  std::map<int, std::string> level_str = {{DLOG_DEBUG, "[DEBUG]"}, {DLOG_INFO, "[INFO]"},   {DLOG_WARN, "[WARNING]"},
-                                          {DLOG_ERROR, "[ERROR]"}, {DLOG_DEBUG, "[TRACE]"}, {DLOG_NULL, "[NULL]"},
-                                          {DLOG_EVENT, "[EVENT]"}};
-  std::map<int, std::string> module_id_str = {{GE, "GE"}, {FE, "FE"}, {HCCL, "HCCL"}, {RUNTIME, "RUNTIME"}};
+  int event_log_level_ = 0;
+  int ge_log_level_ = DLOG_ERROR;
+  std::map<int, std::string> level_str = {
+      {DLOG_DEBUG, "[DEBUG]"},
+      {DLOG_INFO, "[INFO]"},
+      {DLOG_WARN, "[WARNING]"},
+      {DLOG_ERROR, "[ERROR]"},
+      {DLOG_DEBUG, "[TRACE]"},
+      {DLOG_NULL, "[NULL]"}
+  };
+  std::map<int, std::string> module_id_str = {
+      {GE, "GE"},
+      {FE, "FE"},
+      {HCCL, "HCCL"},
+      {RUNTIME, "RUNTIME"}
+  };
 };
 }  // namespace ge
 #endif  // AIR_CXX_TESTS_DEPENDS_SLOG_SRC_SLOG_STUB_H_

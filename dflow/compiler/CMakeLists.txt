@@ -97,7 +97,7 @@ target_link_libraries(dflow_runner
         runtime
         error_manager
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
-        slog
+        unified_dlog
         c_sec
         ascend_protobuf
         profapi_share
