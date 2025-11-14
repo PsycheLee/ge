@@ -91,7 +91,7 @@ target_link_libraries(dvpp_engine PRIVATE
     cce_headers
     air_headers
     -Wl,--no-as-needed
-    slog
+    unified_dlog
     error_manager
     graph
     register
