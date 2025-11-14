@@ -29,7 +29,7 @@ struct CompressConfig {
     int32_t compressType = 0; // compress type flag only 0 and 1 supported (0: low_sparse, 1: high_sparse)
 };
 
-CmpStatus CompressWeights(char* input,
+CmpStatus CompressWeights(const char* input,
                           const CompressConfig& compressConfig,
                           char* indexs,
                           char* output,
