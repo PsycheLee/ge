@@ -200,3 +200,10 @@ ge_autofuse:
   llt:
     ut_check:true
     st_check:true
+rts:
+  commiter:
+    "xxx"
+  team: "rts_engine"
+  src:
+    release:
+      - compiler/graphcompiler/engines/rts_engine

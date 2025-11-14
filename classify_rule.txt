@@ -18,6 +18,9 @@ tests/engines/fftseng
 [aicpu_llt]
 tests/engines/cpueng
 
+[rts]
+compiler/graphcompiler/engines/rts_engine
+
 [dvpp_llt]
 tests/engines/dvppeng
 
