@@ -492,7 +492,7 @@ generate_package()
   OPSKERNEL_FFTS_CONFIG_PATH="plugin/opskernel/ffts_config"
   OPSKERNEL_CPU_CONFIG_PATH="plugin/opskernel/config"
 
-  COMMON_LIB=("libaicore_utils.so" "libopskernel.so" "libaicpu_engine_common.so")
+  COMMON_LIB=("libaicore_utils.so" "libopskernel.so" "libaicpu_engine_common.so" "libop_compile_adapter.so")
   OPSKERNEL_LIB=("libfe.so" "libffts.so" "libaicpu_ascend_engine.so"
                  "libaicpu_tf_engine.so" "libdvpp_engine.so" "libhost_cpu_opskernel_builder.so" "libhost_cpu_engine.so")
   PLUGIN_OPSKERNEL_FE=("fe.ini")
