@@ -668,6 +668,37 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main
                 udf_dump reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
 
+        if (DEFINED ENV{TOOLCHAIN_DIR})
+            message(STATUS $ENV{TOOLCHAIN_DIR})
+            set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
+            set(CMAKE_CXX_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++")
+            set(CMAKE_C_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc")
+            set(CMAKE_C_AR "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-ar")
+            set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
+            if (NOT DEFINED TOP_DIR)
+                set(TOP_DIR ${CMAKE_SOURCE_DIR})
+                message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
+            endif()
+            include(ExternalProject)
+            ExternalProject_Add(udf_device
+                    SOURCE_DIR ${CMAKE_SOURCE_DIR}/dflow/udf/cmake/device
+                    BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
+                    CMAKE_ARGS
+                    -DTOP_DIR=${TOP_DIR}
+                    -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
+                    -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
+                    -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
+                    -DOPEN_SOURCE_DIR=${OPEN_SOURCE_DIR}
+                    -DCMAKE_C_AR=${CMAKE_C_AR}
+                    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER_}
+                    -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER_}
+                    -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
+                    -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
+                    -DHI_PYTHON=${HI_PYTHON}
+                    BUILD_ALWAYS TRUE)
+            add_dependencies(dflow-executor udf_device)
+        endif()
+
         include(cmake/package.cmake)
     endif()
 endif()

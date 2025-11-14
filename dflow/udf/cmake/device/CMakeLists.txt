@@ -34,13 +34,14 @@ endif()
 
 include(func.cmake)
 include(${TOP_DIR}/cmake/intf_pub_linux.cmake)
-include(${TOP_DIR}/cmake/air_headers.cmake)
 include(protobuf.cmake)
 include(Findaicpu.cmake)
 include(Findhccl.cmake)
 include(Findmmpa.cmake)
 include(Findslog.cmake)
 include(Findsecurec.cmake)
+include(${TOP_DIR}/cmake/air_headers.cmake)
+include(${TOP_DIR}/cmake/modules/Findmetadef.cmake)
 
 add_subdirectory(${TOP_DIR}/dflow/udf ${CMAKE_BINARY_DIR}/udf_device)
 
