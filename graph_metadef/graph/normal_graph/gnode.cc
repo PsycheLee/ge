@@ -8,8 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/gnode.h"
-
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "graph/ge_attr_value.h"
 #include "graph/ge_tensor.h"
 #include "graph/anchor.h"

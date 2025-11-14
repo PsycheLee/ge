@@ -18,7 +18,7 @@
 #include <fstream>
 #include <iomanip>
 #include "graph/debug/ge_attr_define.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "graph/model_serialize.h"
 #include "graph/utils/file_utils.h"

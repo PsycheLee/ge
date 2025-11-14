@@ -10,7 +10,7 @@
 #include <sstream>
 #include "deploy/rpc/deployer_client.h"
 #include "framework/common/debug/ge_log.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "daemon/daemon_service.h"
 #include "exec_runtime/execution_runtime.h"
