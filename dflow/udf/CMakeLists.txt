@@ -54,6 +54,7 @@ SET(udf_inc_path
     $<$<STREQUAL:${PRODUCT_SIDE},device>:/usr/local/include>
     ${TOP_DIR}/inc
     ${TOP_DIR}/inc/graph_metadef
+    ${TOP_DIR}/inc/graph_metadef/external
     ${TOP_DIR}/dflow/inc
     ${TOP_DIR}/air/dflow/inc
 )
@@ -87,11 +88,11 @@ target_link_libraries(udf_executor PRIVATE
     $<BUILD_INTERFACE:intf_pub>
     $<BUILD_INTERFACE:slog_headers>
     $<BUILD_INTERFACE:mmpa_headers>
-#    $<BUILD_INTERFACE:metadef_headers>
+    $<BUILD_INTERFACE:metadef_headers>
 #    $<BUILD_INTERFACE:air_headers>
     $<BUILD_INTERFACE:ascend_hal_headers>
     PUBLIC c_sec ascend_protobuf_static
-    alog
+    $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>
     reader_writer
     flow_func
     mmpa

@@ -36,8 +36,8 @@ target_link_libraries(reader_writer PRIVATE
     $<BUILD_INTERFACE:slog_headers>
     $<BUILD_INTERFACE:ascend_hal_headers>
     PUBLIC c_sec
-    alog
     ascend_hal_stub
+    $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>
 )
 
 set(INSTALL_LIBRARY_DIR lib)

@@ -55,6 +55,7 @@ target_link_libraries(flow_func PRIVATE
     PUBLIC c_sec
     reader_writer
     ascend_hal_stub
+    $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>
 )
 set(INSTALL_LIBRARY_DIR lib)
 
