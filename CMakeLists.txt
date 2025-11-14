@@ -653,7 +653,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-compiler cpu_compiler udf_compiler)
         add_dependencies(ge-compiler atc_atc.bin)
         add_dependencies(ge-compiler fwk_atc.bin)
-        add_dependencies(ge-compiler compress compress_static compressweight compressweight_static)
+        add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine)
 
         add_custom_target(ge-executor)
         add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
