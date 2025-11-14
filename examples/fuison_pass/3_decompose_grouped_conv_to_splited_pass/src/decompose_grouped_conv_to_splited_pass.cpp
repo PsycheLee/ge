@@ -86,8 +86,9 @@ class DecomposeGroupedConvToSplitedPass : public DecomposePass {
     }
 
     auto replacement_graph_builder = es::EsGraphBuilder("replacement");
-    auto r_tensor = replacement_graph_builder.CreateInput(0).SetFormat(FORMAT_NCHW);
-    auto r_filter = replacement_graph_builder.CreateInput(1).SetFormat(FORMAT_NCHW);
+    auto [r_tensor, r_filter] = replacement_graph_builder.CreateInputs<2>();
+    r_tensor = r_tensor.SetFormat(FORMAT_NCHW);
+    r_filter = r_filter.SetFormat(FORMAT_NCHW);
     auto r_tensors = es::Split(replacement_graph_builder.CreateScalar(1), r_tensor, groups, groups);
     auto r_filters = es::Split(replacement_graph_builder.CreateScalar(0), r_filter, groups, groups);
     std::vector<es::EsTensorHolder> convs;

@@ -14,11 +14,8 @@
 ├── CMakeLists.txt               // 编译脚本
 ├── data         
 |   ├──torch_gen_onnx.py         // torch脚本用于导出onnx
+|   ├──torch_forward.py          // torch脚本用于在线推理
 |—— gen_es_api
-|   |——temp                      // 临时目录，待头文件发布后删除
-|   |    |——compliant_node_builder.h
-|   |    |——es_c_graph_builder.h
-|   |    |——es_c_tensor_holder.h
 |   |——CMakeLists.txt            // 生成eager style api的编译脚本
 ```
 
@@ -84,7 +81,8 @@
 
 4. 执行如下命令编译自定义pass so，并将编译后的动态库文件libdecompose_grouped_conv_to_splited_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
    ```
-   make && cp ./libdecompose_grouped_conv_to_splited_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libdecompose_grouped_conv_to_splited_pass.so
+   make
+   cp ./libdecompose_grouped_conv_to_splited_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libdecompose_grouped_conv_to_splited_pass.so
    ```
 
 ## 验证
