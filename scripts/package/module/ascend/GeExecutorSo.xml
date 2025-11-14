@@ -14,6 +14,7 @@
         <file value="libge_common.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libge_common.so"/>
         <file value="libmodel_deployer.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libmodel_deployer.so"/>
         <file value="libgraph_base.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libgraph_base.so"/>
+        <file value="libhcom_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libhcom_executor.so"/>
         <file value="liblowering.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/liblowering.so"/>
         <file value="libge_executor.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libge_executor.so"/>
         <file value="libge_common_base.so" file_type="shared" pkg_inner_softlink="ge-executor:/lib64/libge_common_base.so"/>

@@ -30,6 +30,8 @@
         <file value="es_c_tensor_holder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_c_tensor_holder.h"/>
         <file value="es_graph_builder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_graph_builder.h"/>
         <file value="es_tensor_holder.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/es_tensor_holder.h"/>
+        <file value="hcom_ops_stores.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/hcom_ops_stores.h"/>
+        <file value="hcom_gradient_split_tune.h" src_path="include/external/ge/eager_style_graph_builder/cpp" pkg_inner_softlink="ge-compiler:/include/ge/hcom_gradient_split_tune.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge/cmake" dst_path="include/ge/cmake" install_path="$(TARGET_ENV)/include/ge/cmake" install_type="devel" install_mod="440" feature="comm">
         <file value="FindGenerateEsPackage.cmake" pkg_inner_softlink="ge-compiler:/include/ge/cmake/FindGenerateEsPackage.cmake"/>

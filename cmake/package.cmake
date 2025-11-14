@@ -114,6 +114,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                     slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                     eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
                     aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight rts_engine
+                    hcom_gradient_split_tune hcom_graph_adaptor hcom_opskernel_builder hcom_gradtune_opskernel_builder
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -214,7 +215,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
     install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
-            graph lowering register_static graph_base model_deployer data_flow_base
+            graph lowering register_static graph_base model_deployer data_flow_base hcom_executor
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )

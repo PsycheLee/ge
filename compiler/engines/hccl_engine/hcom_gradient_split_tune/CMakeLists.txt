@@ -24,13 +24,13 @@ if(BUILD_OPEN_PROJECT)
     target_include_directories(hcom_gradient_split_tune  PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/inc
         ${CMAKE_CURRENT_SOURCE_DIR}/../inc
-        ${ASCEND_INSTALL_PATH}/hccl/include
         ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/air
-        ${ASCEND_INSTALL_PATH}/include/experiment
-        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+        ${ASCEND_INSTALL_PATH}/include/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+        ${ASCEND_INSTALL_PATH}/include/msprof
+        ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
         ${METADEF_DIR}/inc
