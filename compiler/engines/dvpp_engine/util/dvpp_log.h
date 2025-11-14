@@ -13,7 +13,7 @@
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "slog.h"
+#include "dlog_pub.h"
 #include "util/dvpp_error_code.h"
 #include "base/err_msg.h"
 namespace dvpp {

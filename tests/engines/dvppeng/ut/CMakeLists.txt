@@ -117,7 +117,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     mmpa
     json
     -Wl,--no-as-needed
-    slog
+    unified_dlog
     -ldl
     -lrt
     -lpthread
