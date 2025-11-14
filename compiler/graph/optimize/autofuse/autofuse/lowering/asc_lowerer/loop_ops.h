@@ -26,6 +26,7 @@
 #include "loop_op_overrides.h"
 #include "../op_helper/cube.h"
 
+
 namespace ge {
 namespace loop {
 struct LoopCtx {
@@ -1060,6 +1061,73 @@ class StoreMatMulOp : public LoopOp {
   std::vector<Expression> dims_;
   const ge::OutDataAnchor *dst_;
   std::vector<std::vector<Expression>> input_dims_;
+};
+
+class ReshapeOp : public LoopOp {
+ public:
+  explicit ReshapeOp(LoopOpPtr input, const std::vector<Expression> &src_dims, const std::vector<Expression> &dst_dims,
+                     size_t short_idx, const std::vector<size_t> &mul_idx)
+      : LoopOp(std::move(input)), src_dims_(src_dims), dst_dims_(dst_dims), short_idx_(short_idx), mul_idx_(mul_idx) {}
+  graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    GE_WARN_ASSERT(index.size() == dst_dims_.size(), "reshape index size %zu not equal dst_dims %zu", index.size(),
+                   dst_dims_.size());
+    reindex = index;
+    if (src_dims_.size() > dst_dims_.size()) {
+      // [A * B] -> [A, B]
+      for (size_t i = 0U; mul_idx_.size() > 0U && i < mul_idx_.size() - 1; i++) {
+        reindex.insert(reindex.begin() + short_idx_, Symbol(0));
+      }
+    } else {
+      // [A, B] -> [A * B]
+      size_t offset = 0U;
+      Expression erase_index = Symbol(0);
+      for (size_t i = 0U; i < mul_idx_.size(); i++) {
+        Expression index_i = index[mul_idx_[i]];
+        for (size_t j = i + 1U; j < mul_idx_.size(); j++) {
+          index_i = index_i * dst_dims_[mul_idx_[j]];
+        }
+        erase_index = erase_index + index_i;
+        reindex.erase(reindex.begin() + mul_idx_[i] - offset);
+        offset++;
+      }
+      reindex.insert(reindex.begin() + short_idx_, erase_index);
+    }
+
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return ctx.Get(inputs_[0]);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.Reshape";
+    return kType;
+  }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<ReshapeOp>(*this);
+  };
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                   std::vector<DataType> &expect_output_dtypes) const override {
+    if (!input_dtypes.empty()) {
+      expect_output_dtypes.emplace_back(input_dtypes[0]);
+    }
+    return true;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(" << var_names[0] << ", " << loop::StrJoin(src_dims_).c_str() << " -> " << loop::StrJoin(dst_dims_).c_str() << ")";
+    return ss.str();
+  }
+
+private:
+  std::vector<Expression> src_dims_;
+  std::vector<Expression> dst_dims_;
+  size_t short_idx_;
+  std::vector<size_t> mul_idx_;
 };
 }  // namespace loop
 }  // namespace ge

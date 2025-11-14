@@ -3495,6 +3495,167 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape3) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.GetEsbTensor()->SetSymbolShape({Symbol(2), Symbol(3), Symbol(2), Symbol(3)});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"4"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.GetEsbTensor()->SetSymbolShape({Symbol(2), Symbol(6), Symbol(3)});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:2, 1:6, 2:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [2, 6, 3], strides = [18, 3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [2, 6, 3], strides = [18, 3, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [2, 6, 3], strides = [18, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape4) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.GetEsbTensor()->SetSymbolShape({Symbol(2), Symbol(6), Symbol(3)});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"4"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.GetEsbTensor()->SetSymbolShape({Symbol(2), Symbol(3), Symbol(2), Symbol(3)});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:2, 1:3, 2:2, 3:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3], repeats = [2, 3, 2, 3], strides = [18, 6, 3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3], repeats = [2, 3, 2, 3], strides = [18, 6, 3, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2, 3], repeats = [2, 3, 2, 3], strides = [18, 6, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape5) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(2), Symbol(2)});
+    auto abs = es::Abs(x);
+    abs.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(2), Symbol(2)});
+    auto abs1 = es::Abs(abs);
+    abs1.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(2), Symbol(2)});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(abs1, shape);
+    reshape.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(4)});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_2");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:4, 1:4])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
+tmp2 = ascir.Abs(Abs_0, [tmp1])
+tmp3 = ascir.Abs(Abs_1, [tmp2])
+tmp4 = ascir.Store(Store_0, [tmp3])
+tmp4.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
+tmp5 = ascir.Output(Output_0, [tmp4])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape6) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(4), Symbol(3)});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"4"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(2), Symbol(2), Symbol(3)});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:4, 1:2, 2:2, 3:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3], repeats = [4, 2, 2, 3], strides = [12, 6, 3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3], repeats = [4, 2, 2, 3], strides = [12, 6, 3, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2, 3], repeats = [4, 2, 2, 3], strides = [12, 6, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape7) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(2), Symbol(2), Symbol(3)});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"4"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.GetEsbTensor()->SetSymbolShape({Symbol(4), Symbol(4), Symbol(3)});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:4, 1:4, 2:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [4, 4, 3], strides = [12, 3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [4, 4, 3], strides = [12, 3, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [4, 4, 3], strides = [12, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
 TEST_F(LoopLoweringToAscBackendUT, SimpleReshapeFailure1) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
