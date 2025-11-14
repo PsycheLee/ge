@@ -11,7 +11,6 @@
 #include <nlohmann/json.hpp>
 #include <iostream>
 #include <list>
-
 #define private public
 #define protected public
 #include "adapter/ffts_adapter/ffts_task_builder_adapter.h"

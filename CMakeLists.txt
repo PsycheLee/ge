@@ -260,9 +260,9 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     if (ENABLE_FE_LLT AND ENABLE_ST_WHOLE_PROCESS)
         add_dependencies(select_targets fe_st_whole_process)
     endif()
-    # if (ENABLE_FFTS_LLT AND ENABLE_UT)
-    #     add_dependencies(select_targets ffts_ut)
-    # endif()
+    if (ENABLE_FFTS_LLT AND ENABLE_UT)
+        add_dependencies(select_targets ffts_ut)
+    endif()
     if (ENABLE_FFTS_LLT AND ENABLE_ST)
         add_dependencies(select_targets ffts_st)
     endif()
@@ -381,7 +381,8 @@ else ()
                                         aicpu_const_folding
                                         dvpp_engine
                                         host_cpu_engine
-                                        host_cpu_opskernel_builder)
+                                        host_cpu_opskernel_builder
+                                        op_compile_adapter)
     endif ()
 
     if (ENABLE_GE_COMPILE)
@@ -506,6 +507,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 
     if (ENABLE_ENGINES_COMPILE)
         install(TARGETS aicore_utils
+                        op_compile_adapter
                         aicpu_engine_common
                         opskernel
                         fusion_pass
@@ -640,7 +642,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         include(CPack)
     else()
         add_custom_target(ge-compiler)
-        add_dependencies(ge-compiler parser_common aicore_utils aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
+        add_dependencies(ge-compiler parser_common aicore_utils op_compile_adapter aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                                      slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                                      eager_style_graph_builder_base eager_style_graph_builder_base_static gen_esb aihac_ir
                                      aihac_ir_register aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python)

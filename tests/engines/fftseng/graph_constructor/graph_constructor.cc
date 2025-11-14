@@ -9,7 +9,11 @@
 
 #include "graph_constructor.h"
 #include "nneng/inc/common/string_utils.h"
+#undef private
+#undef protected
 #include "graph/utils/graph_utils.h"
+#define private public
+#define protected public
 using namespace std;
 
 namespace ffts {

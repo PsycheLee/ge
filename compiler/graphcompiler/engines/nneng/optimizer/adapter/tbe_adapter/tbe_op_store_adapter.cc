@@ -43,6 +43,7 @@
 namespace fe {
 namespace {
 constexpr char const *kTbeSoName = "libte_fusion.so";
+constexpr char const *kOpCompileSoName = "libop_compile_adapter.so";
 constexpr char const *kHiddenSize = "hidden_size";
 constexpr char const *kInputSize = "input_size";
 constexpr char const *kStateSize = "state_size";
@@ -1868,9 +1869,16 @@ Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::strin
 
   string root_path = Configuration::Instance(engine_name_).GetRootPath();
   FE_LOGD("Start to initialize tbe compiler adapter.");
-  const string real_path = root_path + kTbeSoName;
+  string real_path = root_path + kTbeSoName;
+  string plugin_mgr_name = kTbeSoName;
 
-  FE_MAKE_SHARED(plugin_manager_ptr = std::make_shared<PluginManager>(kTbeSoName), return FAILED);
+  if (!GetRealPath(root_path + kOpCompileSoName).empty()) {
+    real_path = root_path + kOpCompileSoName;
+    plugin_mgr_name = kOpCompileSoName;
+    FE_LOGI("FE using libop_compile_adapter.so.");
+  }
+
+  FE_MAKE_SHARED(plugin_manager_ptr = std::make_shared<PluginManager>(plugin_mgr_name), return FAILED);
   FE_CHECK(plugin_manager_ptr == nullptr,
            REPORT_FE_ERROR("[GraphOpt][InitializeInner][InitTbeFunc]pluginManagerPtr is nullptr."),
            return FAILED);

@@ -86,13 +86,13 @@ bool PythonAdapterManager::InitCannKB()
     sysConfig.insert(std::pair<std::string, std::string> ("soc_version", TeConfigInfo::Instance().GetSocVersion()));
     sysConfig.insert(std::pair<std::string, std::string> ("core_num", TeConfigInfo::Instance().GetAiCoreNum()));
     loadConfig.insert(std::pair<std::string, std::string> ("op_bank_path", TeConfigInfo::Instance().GetOpBankPath()));
-    auto cann_kb_utils = CannKBUtils::Instance();
+    auto cann_kb_utils = fe::CannKBUtils::Instance();
     if(!cann_kb_utils.InitCannKb()) {
         TE_ERRLOG("Op_compile_adapter failed to call initCannKb.");
         return false;
     }
-    CannKb::CANN_KB_STATUS cannKbStatus = cann_kb_utils.CannKbInit(sysConfig, loadConfig);
-    if (cannKbStatus != CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
+    fe::CannKb::CANN_KB_STATUS cannKbStatus = cann_kb_utils.CannKbInit(sysConfig, loadConfig);
+    if (cannKbStatus != fe::CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
         TE_ERRLOG("Call CannKbInit failed. Result = [%d]. Init parameters: [%s, %s, %s]", cannKbStatus,
                   TeConfigInfo::Instance().GetSocVersion().c_str(), TeConfigInfo::Instance().GetAiCoreNum().c_str(),
                   TeConfigInfo::Instance().GetOpBankPath().c_str());
@@ -234,12 +234,12 @@ bool PythonAdapterManager::Finalize()
         return true;
     }
     if (!TeConfigInfo::Instance().IsDisableOpCompile()) {
-        if(!CannKBUtils::Instance().InitCannKb()) {
+        if(!fe::CannKBUtils::Instance().InitCannKb()) {
             TE_ERRLOG("Op_compile_adapter failed to call initCannKb.");
             return false;
         }
-        CannKb::CANN_KB_STATUS cannKbStatus = CannKBUtils::Instance().CannKbFinalize();
-        if (cannKbStatus != CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
+        fe::CannKb::CANN_KB_STATUS cannKbStatus = fe::CannKBUtils::Instance().CannKbFinalize();
+        if (cannKbStatus != fe::CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
             TE_ERRLOG("call CannKbFinalize failed. res = [%d].", cannKbStatus);
         } else {
             TE_INFOLOG("cann_kb_finalize success.");

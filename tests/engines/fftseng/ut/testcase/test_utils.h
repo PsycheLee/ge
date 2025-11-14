@@ -26,7 +26,11 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
+#undef private
+#undef protected
 #include "graph/utils/graph_utils.h"
+#define private public
+#define protected public
 #include "graph/utils/node_utils.h"
 #include "graph/compute_graph.h"
 #include "graph/node.h"

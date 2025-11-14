@@ -35,7 +35,11 @@
  #include "graph/utils/node_utils.h"
  #include "graph/debug/ge_attr_define.h"
  #include "graph/utils/op_desc_utils.h"
+ #undef private
+ #undef protected
  #include "graph/utils/graph_utils.h"
+ #define private public
+ #define protected public
  #include "graph/utils/tensor_utils.h"
  #include "../test_utils.h"
 
