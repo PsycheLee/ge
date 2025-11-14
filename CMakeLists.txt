@@ -661,7 +661,9 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-executor graph register lowering)
 
         add_custom_target(dflow-executor)
-        add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main)
+        add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main
+                udf_dump reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
+
         include(cmake/package.cmake)
     endif()
 endif()

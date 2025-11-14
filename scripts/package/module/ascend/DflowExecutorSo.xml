@@ -2,8 +2,29 @@
 <block name="DflowExecutorSo" copy_type="delivery" src_path="" dst_path="" install_path="" install_own="$username:$usergroup" install_mod="550" install_type="all">
     <dir_info value="DflowExecutorSo">
         <path value="$(TARGET_ENV)/lib64"/>
+        <path value="$(TARGET_ENV)/lib64/stub"/>
+        <path value="$(TARGET_ENV)/lib64/stub/linux"/>
+        <path value="$(TARGET_ENV)/lib64/stub/linux/$(ARCH)"/>
+        <path value="$(TARGET_ENV)/devlib"/>
+        <path value="$(TARGET_ENV)/devlib/$(ARCH)"/>
+        <path value="$(TARGET_ENV)/devlib/device"/>
     </dir_info>
-    <file_info value="lib64" copy_type="delivery" src_path="" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
+    <file_info value="lib64" copy_type="delivery" src_path="" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="550">
         <file value="libnpu_sched_model_loader.so" file_type="shared" pkg_inner_softlink="dflow-executor:/lib64/libnpu_sched_model_loader.so"/>
+        <file value="libudf_dump.so" file_type="shared"/>
+        <file value="libreader_writer.so" file_type="shared"/>
+        <file value="libudf_profiling.so" file_type="shared"/>
+        <file value="libflow_func.so" file_type="shared"/>
+        <file value="libbuilt_in_flowfunc.so" file_type="shared"/>
+        <file value="udf-device.tar.gz" optional="true" install_mod="440"/>
+    </file_info>
+    <file_info value="udf_stublib" copy_type="delivery" src_path="" dst_path="lib64" install_path="$(TARGET_ENV)/lib64/stub/linux/$(ARCH)" install_type="all" install_mod="550">
+        <file value="libflow_func.so" file_type="shared"/>
+    </file_info>
+    <file_info value="udf_devlib" copy_type="delivery" src_path="" dst_path="lib64" install_path="$(TARGET_ENV)/devlib/$(ARCH)" install_type="all" install_mod="550">
+        <file value="libflow_func.so" file_type="shared"/>
+    </file_info>
+    <file_info value="udf_devlib_device" copy_type="delivery" src_path="" dst_path="devlib/device" install_path="$(TARGET_ENV)/devlib/device" install_type="all" install_mod="550">
+        <file value="libflow_func.so" file_type="shared" optional="true"/>
     </file_info>
 </block>

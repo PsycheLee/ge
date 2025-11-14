@@ -289,11 +289,11 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
 elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     message(STATUS "************Install dflow-executor packages***************")
-    install(TARGETS npu_sched_model_loader
+    install(TARGETS npu_sched_model_loader udf_dump reader_writer udf_profiling flow_func built_in_flowfunc
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
-    install(TARGETS deployer_daemon npu_executor_main host_cpu_executor_main
+    install(TARGETS deployer_daemon npu_executor_main host_cpu_executor_main udf_executor
             RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
     )
     install(FILES

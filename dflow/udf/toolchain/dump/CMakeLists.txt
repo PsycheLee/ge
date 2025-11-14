@@ -66,6 +66,7 @@ target_link_libraries(udf_dump PRIVATE
     PUBLIC c_sec
     ascend_protobuf_static
     flow_func
+    $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>
 )
 
 set(INSTALL_LIBRARY_DIR lib)

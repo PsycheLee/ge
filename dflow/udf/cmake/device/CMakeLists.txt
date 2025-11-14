@@ -29,7 +29,7 @@ if (NOT DEFINED DEV_FIND_LIB_PATHS)
 endif()
 
 if (NOT DEFINED CMAKE_INCLUDE_PATH) 
-    set(CMAKE_INCLUDE_PATH  ${ASCEND_INSTALL_PATH}/include)
+    set(CMAKE_INCLUDE_PATH  ${ASCEND_INSTALL_PATH}/include ${ASCEND_INSTALL_PATH})
 endif()
 
 include(func.cmake)
