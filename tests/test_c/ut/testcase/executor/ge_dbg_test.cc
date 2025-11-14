@@ -23,7 +23,7 @@
 #include "parse_json_file.h"
 #include "tlv_parse.h"
 #include "dump_config.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "gmock_stub/ascend_rt_stub.h"
 #include "vector.h"
 using namespace testing;

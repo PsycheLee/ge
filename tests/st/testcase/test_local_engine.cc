@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "engines/local_engine/common/constant/constant.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "framework/common/types.h"
 
 #include "framework/ge_running_env/src/env/ge_default_running_env.h"

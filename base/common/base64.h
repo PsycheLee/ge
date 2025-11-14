@@ -14,7 +14,7 @@
 #include <string>
 
 #include "framework/common/debug/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 
 namespace ge {
 namespace {

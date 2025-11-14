@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <map>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "init/gelib.h"
 #include "engines/manager/engine/engine_manager.h"

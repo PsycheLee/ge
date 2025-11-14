@@ -15,7 +15,7 @@
 #include "faker/global_data_faker.h"
 #include "faker/fake_value.h"
 #include "runtime/base.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "graph/execute/model_executor.h"
@@ -40,7 +40,7 @@
 #include "graph/ge_global_options.h"
 #include "utils/synchronizer.h"
 #include "common/global_variables/diagnose_switch.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 
 extern ge::SessionManager *GetSessionManager();

@@ -20,7 +20,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/anchor_utils.h"
 #include "test_std_structs.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/util/mem_utils.h"
 

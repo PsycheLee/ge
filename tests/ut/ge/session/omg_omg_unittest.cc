@@ -14,7 +14,7 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "proto/ge_ir.pb.h"
 #include "framework/omg/omg.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "framework/common/types.h"
 #include "graph/utils//graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"

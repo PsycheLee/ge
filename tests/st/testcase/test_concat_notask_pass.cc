@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/build/graph_builder.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"

@@ -15,8 +15,8 @@
 #ifndef EXTERNAL_OP_COMMON_INFERSHAPE_FNS_H_
 #define EXTERNAL_OP_COMMON_INFERSHAPE_FNS_H_
 
-#include "external/exe_graph/runtime/shape.h"
-#include "external/exe_graph/runtime/infer_shape_context.h"
+#include "exe_graph/runtime/shape.h"
+#include "exe_graph/runtime/infer_shape_context.h"
 
 namespace opcommon {
 ge::graphStatus InferShape4BroadcastOp(gert::InferShapeContext* context);

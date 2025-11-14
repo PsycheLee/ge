@@ -12,7 +12,7 @@
 #include <map>
 #include <set>
 #include "common/op/transop_util.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "inc/graph_pass.h"

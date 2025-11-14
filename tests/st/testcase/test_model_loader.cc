@@ -12,7 +12,7 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/compute_graph.h"
 #include "framework/common/types.h"
 #include "graph/ge_local_context.h"

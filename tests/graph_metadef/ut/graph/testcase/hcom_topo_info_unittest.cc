@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 namespace ge {
 class UtestHcomTopoInfo : public testing::Test {
  protected:

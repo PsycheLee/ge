@@ -14,7 +14,7 @@
 #include "graph/passes/shape_optimize/infer_base_pass.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "graph/resource_context_mgr.h"
-#include "external/graph/inference_context.h"
+#include "graph/inference_context.h"
 
 namespace ge {
 class InferShapePass : public InferBasePass {

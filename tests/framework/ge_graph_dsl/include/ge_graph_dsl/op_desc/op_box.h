@@ -13,7 +13,7 @@
 #include "ge_graph_dsl/ge.h"
 #include "easy_graph/graph/node_id.h"
 #include "easy_graph/graph/box.h"
-#include "external/graph/gnode.h"
+#include "graph/gnode.h"
 
 GE_NS_BEGIN
 

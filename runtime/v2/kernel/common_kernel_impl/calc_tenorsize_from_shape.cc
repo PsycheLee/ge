@@ -11,7 +11,7 @@
 #include "graph/ge_error_codes.h"
 #include "register/kernel_registry.h"
 #include "exe_graph/runtime/storage_shape.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/math_util.h"
 #include "graph/utils/type_utils.h"
 #include "common/checker.h"

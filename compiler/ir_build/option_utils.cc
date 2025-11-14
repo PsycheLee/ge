@@ -19,7 +19,7 @@
 #include "common/plugin/plugin_manager.h"
 #include "common/checker.h"
 #include "common/screen_printer.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/string_util.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"

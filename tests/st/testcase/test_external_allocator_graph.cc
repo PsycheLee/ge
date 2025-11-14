@@ -15,7 +15,7 @@
 #include "faker/global_data_faker.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "runtime/base.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "graph/execute/model_executor.h"

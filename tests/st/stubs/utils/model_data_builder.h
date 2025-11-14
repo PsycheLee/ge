@@ -13,7 +13,7 @@
 #include "stdint.h"
 #include "ge_running_env/fake_ns.h"
 #include <string>
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 
 FAKE_NS_BEGIN
 

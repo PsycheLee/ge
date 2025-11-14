@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include "graph/operator_factory_impl.h"
 #include "init/gelib.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "ge_running_env/ge_running_env_faker.h"

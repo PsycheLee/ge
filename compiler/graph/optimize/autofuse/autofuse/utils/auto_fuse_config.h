@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "base/base_types.h"
 #include "common/checker.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "mmpa/mmpa_api.h"
 
 #include "common/autofuse_base_type.h"

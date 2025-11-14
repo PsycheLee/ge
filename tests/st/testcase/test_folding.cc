@@ -10,11 +10,11 @@
 #include <gtest/gtest.h>
 #include <map>
 #include <vector>
-#include <operator_reg.h>
+#include <graph/operator_reg.h>
 #include <ge_running_env/fake_op.h>
 #include <ge_running_env/ge_running_env_faker.h>
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"

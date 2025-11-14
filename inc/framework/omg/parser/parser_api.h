@@ -12,7 +12,7 @@
 
 #include <map>
 #include <string>
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/ascend_string.h"
 
 namespace ge {

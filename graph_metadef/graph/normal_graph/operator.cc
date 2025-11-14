@@ -7,18 +7,18 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 
 #include <cstdint>
 #include <algorithm>
 #include <mutex>
 #include <queue>
 #include <set>
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "debug/ge_log.h"
 #include "debug/ge_op_types.h"
 #include "graph/debug/ge_util.h"
-#include "external/graph/attr_value.h"
+#include "graph/attr_value.h"
 #include "graph/compute_graph.h"
 #include "graph/ge_context.h"
 #include "graph/runtime_inference_context.h"

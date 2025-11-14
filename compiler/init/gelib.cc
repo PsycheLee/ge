@@ -18,7 +18,7 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "platform/platform_info.h"
 #include "common/platform_info_util.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/omg/ge_init.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/bin_cache/op_binary_cache.h"

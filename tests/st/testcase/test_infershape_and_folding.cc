@@ -16,14 +16,14 @@
 #include <utils/mock_ops_kernel_builder.h>
 #include <utils/synchronizer.h>
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_adapter.h"
 #include "framework/common/types.h"
 #include "graph/utils/op_desc_utils.h"
-#include "external/graph/operator_reg.h"
-#include "external/graph/operator.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_reg.h"
+#include "graph/operator.h"
+#include "graph/operator_factory.h"
 #include "graph/graph.h"
 #include "graph/tuning_utils.h"
 #include "init/gelib.h"

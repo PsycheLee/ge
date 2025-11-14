@@ -10,8 +10,8 @@
 #ifndef PARSER_MESSAGE2OPERATOR_H
 #define PARSER_MESSAGE2OPERATOR_H
 
-#include "external/ge/ge_api_error_codes.h"
-#include "external/graph/operator.h"
+#include "ge/ge_api_error_codes.h"
+#include "graph/operator.h"
 #include "google/protobuf/message.h"
 
 namespace ge {

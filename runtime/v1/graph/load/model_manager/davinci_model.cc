@@ -44,7 +44,7 @@
 #include "common/model/executor.h"
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/platform_info_util.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
 

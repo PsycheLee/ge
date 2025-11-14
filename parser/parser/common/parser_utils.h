@@ -13,8 +13,8 @@
 #include <unordered_map>
 #include "graph/graph.h"
 #include "graph/node.h"
-#include "external/ge/ge_api_error_codes.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_error_codes.h"
+#include "ge/ge_api_types.h"
 
 namespace ge {
 class ParserUtils {

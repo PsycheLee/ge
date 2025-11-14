@@ -25,7 +25,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "faker/space_registry_faker.h"
 #include "common/path_utils.h"
-#include "external/ge/framework/common/taskdown_common.h"
+#include "ge/framework/common/taskdown_common.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/share_graph.h"
 #include "proto/task.pb.h"

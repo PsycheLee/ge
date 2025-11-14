@@ -10,14 +10,14 @@
 #ifndef RUNTIME_DEPLOY_HETEROGENEOUS_MODEL_DEPLOYER_H_
 #define RUNTIME_DEPLOY_HETEROGENEOUS_MODEL_DEPLOYER_H_
 
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 #include "common/config/device_debug_config.h"
 #include "exec_runtime/deploy/model_deployer.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/config/device_debug_config.h"
 #include "common/data_flow/route/rank_table_builder.h"
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"
 #include "deploy/deployer/deployer_proxy.h"
 #include "deploy/abnormal_status_handler/abnormal_status_handler.h"

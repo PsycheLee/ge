@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 
 #include <vector>
 #include "graph/utils/graph_utils_ex.h"
@@ -15,8 +15,8 @@
 #include "common/model/ge_model.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/screen_printer.h"
-#include "external/ge/ge_api_types.h"
-#include "external/register/register_types.h"
+#include "ge/ge_api_types.h"
+#include "register/register_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/string_util.h"

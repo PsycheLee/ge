@@ -24,7 +24,7 @@
 #include "common/model/ge_root_model.h"
 #include "common/model/executor.h"
 #include "common/context/ome_context.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/helper/model_helper.h"
 #include "framework/common/helper/om_file_helper.h"

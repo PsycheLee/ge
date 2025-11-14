@@ -16,7 +16,7 @@
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/model/model_relation.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "exec_runtime/deploy/exchange_service.h"
 

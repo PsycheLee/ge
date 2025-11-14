@@ -11,7 +11,7 @@
 #define INC_EXTERNAL_REGISTER_OP_INFO_RECORD_REGISTRY_H_
 #include <string>
 
-#include "external/exe_graph/runtime/tiling_context.h"
+#include "exe_graph/runtime/tiling_context.h"
 
 namespace OpInfoRecord {
 struct OpCompilerOption {

@@ -10,9 +10,9 @@
 #ifndef INC_REGISTER_INFER_DATA_SLICE_REGISTRY_H_
 #define INC_REGISTER_INFER_DATA_SLICE_REGISTRY_H_
 
-#include "external/graph/ge_error_codes.h"
-#include "external/graph/operator.h"
-#include "external/graph/types.h"
+#include "graph/ge_error_codes.h"
+#include "graph/operator.h"
+#include "graph/types.h"
 
 namespace ge {
 using InferDataSliceFunc = std::function<graphStatus(Operator &)>;

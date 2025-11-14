@@ -18,8 +18,8 @@
 #include "dflow/compiler/model/flow_model_builder.h"
 #include "flow_graph/data_flow.h"
 // external
-#include "external/ge/ge_api_types.h"
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_api_types.h"
+#include "ge/ge_data_flow_api.h"
 #include "framework/common/ge_types.h"
 #include "graph/preprocess/graph_prepare.h"
 

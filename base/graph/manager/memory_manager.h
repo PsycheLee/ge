@@ -12,7 +12,7 @@
 
 #include <string>
 #include <sstream>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "runtime/mem.h"
 
 namespace ge {

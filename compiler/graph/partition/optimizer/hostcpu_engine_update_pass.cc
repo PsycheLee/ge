@@ -13,7 +13,7 @@
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/ge_local_context.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/math/math_util.h"
 #include "graph/option/optimization_option_info.h"
 #include "register/optimization_option_registry.h"

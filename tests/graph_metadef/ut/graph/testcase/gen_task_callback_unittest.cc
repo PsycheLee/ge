@@ -12,7 +12,7 @@
 #include "graph/arg_desc_info.h"
 #include "runtime/rt_model.h"
 #include "proto/task.pb.h"
-#include "external/exe_graph/runtime/exe_res_generation_context.h"
+#include "exe_graph/runtime/exe_res_generation_context.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #include "ge/framework/common/taskdown_common.h"
 #include "graph/utils/args_format_desc_utils.h"

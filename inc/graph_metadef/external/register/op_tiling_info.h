@@ -13,9 +13,9 @@
 #include <sstream>
 #include <map>
 #include <memory>
-#include "external/graph/ge_error_codes.h"
-#include "external/graph/ascend_string.h"
-#include "external/graph/tensor.h"
+#include "graph/ge_error_codes.h"
+#include "graph/ascend_string.h"
+#include "graph/tensor.h"
 
 namespace optiling {
 using ByteBuffer = std::stringstream;

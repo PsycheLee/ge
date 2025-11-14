@@ -14,7 +14,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
-#include "external/register/op_impl_registry.h"
+#include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
 #include "expand_dimension.h"
 #include "faker/space_registry_faker.h"

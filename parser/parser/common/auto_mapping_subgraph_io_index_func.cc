@@ -9,7 +9,7 @@
 
 #include "auto_mapping_subgraph_io_index_func.h"
 #include <vector>
-#include "external/register/register.h"
+#include "graph_metadef/register/register.h"
 #include "graph/compute_graph.h"
 #include "graph/op_desc.h"
 #include "graph/utils/attr_utils.h"

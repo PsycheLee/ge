@@ -13,7 +13,7 @@
 #include <thread>
 #include <functional>
 #include "common/thread_pool.h"
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "graph/ge_tensor.h"
 #include "exec_runtime/deploy/model_deployer.h"

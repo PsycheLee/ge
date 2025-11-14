@@ -13,7 +13,7 @@
 #include <map>
 #include <functional>
 #include "graph/axis_type_info.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "slice/data_slice_infer_base.h"
 namespace ge {
 // automatic register factory

@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 #include "framework/common/types.h"
 #include "framework/common/ge_types.h"
 #include "graph/model.h"

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "register/infer_axis_slice_registry.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/operator_factory_impl.h"
 
 namespace ge {

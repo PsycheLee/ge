@@ -12,7 +12,7 @@
 
 #include <memory>
 #include "common/plugin/plugin_manager.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "common/ge_visibility.h"
 #include "common/ge_types.h"
 #include "graph/compute_graph.h"

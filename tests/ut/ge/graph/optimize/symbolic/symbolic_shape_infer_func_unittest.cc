@@ -21,7 +21,7 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "exe_graph/runtime/symbolic_shape.h"
 #include "exe_graph/runtime/symbolic_tensor.h"
-#include "external/register/op_impl_registry.h"
+#include "register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"

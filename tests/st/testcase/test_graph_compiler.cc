@@ -8,8 +8,8 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
-#include "external/ge/ge_api_v2.h"
+#include "ge/ge_api.h"
+#include "ge/ge_api_v2.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "graph/utils/graph_utils.h"
@@ -44,7 +44,7 @@
 #include "ge_running_env/tensor_utils.h"
 #include "framework/common/ge_types.h"
 #include "framework/memory/memory_api.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/passes/memory_conflict/set_input_output_offset_pass.h"
 #include "common/sgt_slice_type.h"
 #include "ge_running_env/fake_op.h"

@@ -12,7 +12,7 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/checker.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "framework/common/taskdown_common.h"
 #include "framework/generator/ge_generator.h"
 #include "graph/bin_cache/op_binary_cache.h"

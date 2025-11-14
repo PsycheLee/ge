@@ -14,7 +14,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
 #include "graph/ge_tensor.h"

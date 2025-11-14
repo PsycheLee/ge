@@ -39,7 +39,7 @@
 #include "aicpu/common/aicpu_task_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "single_op/single_op_manager.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"

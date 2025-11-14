@@ -14,8 +14,8 @@
 #include <memory>
 #include <mutex>
 #include <vector>
-#include "external/graph/ge_error_codes.h"
-#include "external/graph/tensor.h"
+#include "graph/ge_error_codes.h"
+#include "graph/tensor.h"
 #include "graph/ge_attr_value.h"
 
 namespace ge {

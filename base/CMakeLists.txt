@@ -179,6 +179,7 @@ target_compile_definitions(ge_common PRIVATE
 target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_include_directories(ge_common PRIVATE
+    ${ASCEND_INSTALL_PATH}/include/graph
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/inc
@@ -186,11 +187,7 @@ target_include_directories(ge_common PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
-    ${METADEF_DIR}
-    ${METADEF_DIR}/inc
-    ${METADEF_DIR}/pkg_inc
     ${ASCGEN_DIR}/inc
-    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_options(ge_common PRIVATE
@@ -217,7 +214,8 @@ target_link_libraries(ge_common
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
-        air_headers
+        $<BUILD_INTERFACE:air_headers>
+        $<BUILD_INTERFACE:metadef_headers>
 )
 
 ############ libge_common_base.so ############
@@ -250,11 +248,7 @@ target_include_directories(ge_common_base PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
-    ${METADEF_DIR}
-    ${METADEF_DIR}/inc
-    ${METADEF_DIR}/pkg_inc
-    ${ASCGEN_DIR}/inc
-    ${METADEF_DIR}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/include/graph
 )
 
 target_link_options(ge_common_base PRIVATE
@@ -431,6 +425,7 @@ target_compile_definitions(ge_common_base PRIVATE
 target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_include_directories(ge_common_base PRIVATE
+    ${ASCEND_INSTALL_PATH}/include/graph
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
@@ -440,7 +435,7 @@ target_include_directories(ge_common_base PRIVATE
     ${ASCGEN_DIR}/inc
     ${ASCEND_INSTALL_PATH}/include/external
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-    ${METADEF_DIR}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc
 )
 
 target_link_options(ge_common_base PRIVATE

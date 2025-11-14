@@ -43,7 +43,7 @@
 #include "graph/load/model_manager/model_args_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "stub/gert_runtime_stub.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "runtime_stub.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 

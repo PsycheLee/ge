@@ -16,7 +16,7 @@
 #include <map>
 #include <mutex>
 #include "graph/ge_tensor.h"
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "common/ge_common/ge_types.h"
 #include "exec_runtime/deploy/exchange_service.h"
 

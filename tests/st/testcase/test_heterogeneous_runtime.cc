@@ -12,7 +12,7 @@
 #include <condition_variable>
 #include <memory>
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "graph/utils/graph_utils.h"

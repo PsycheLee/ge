@@ -21,6 +21,7 @@ if (GE_DT)
         set(GE_METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../graph_metadef)
         set(GE_METADEF_INC_DIR ${CMAKE_CURRENT_LIST_DIR}/../inc/graph_metadef)
         target_include_directories(metadef_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include
             ${METADEF_DIR}
             ${METADEF_DIR}/pkg_inc
             ${METADEF_DIR}/inc

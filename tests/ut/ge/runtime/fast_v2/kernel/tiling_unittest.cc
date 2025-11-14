@@ -13,7 +13,7 @@
 #include "register/op_impl_registry_base.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
-#include "external/register/op_impl_registry.h"
+#include "register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "kernel/memory/caching_mem_allocator.h"

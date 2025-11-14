@@ -10,7 +10,7 @@
 #include "common/dump/dump_manager.h"
 #include "common/ge_inner_attrs.h"
 #include "common/global_variables/diagnose_switch.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"

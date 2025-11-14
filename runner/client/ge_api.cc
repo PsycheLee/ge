@@ -7,11 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include <atomic>
 #include <iostream>
 #include <malloc.h>
-#include "external/ge/ge_api_v2.h"
+#include "ge/ge_api_v2.h"
 #include "ge_is_initialize.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/plugin/datatype_util.h"
@@ -20,8 +20,8 @@
 #include "common/profiling/profiling_init.h"
 #include "common/profiling/profiling_properties.h"
 #include "base/err_msg.h"
-#include "external/ge/ge_api_types.h"
 #include "rt_error_codes.h"
+#include "ge/ge_api_types.h"
 #include "register/custom_pass_helper.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"

@@ -12,7 +12,7 @@
 
 #include <map>
 #include <unordered_set>
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 
 namespace ge {

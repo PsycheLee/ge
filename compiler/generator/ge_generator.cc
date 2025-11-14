@@ -44,7 +44,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "init/gelib.h"
 #include "common/ge_inner_attrs.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/checker.h"
 #include "graph/utils/op_type_utils.h"
 #include "exec_runtime/execution_runtime.h"

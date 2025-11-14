@@ -18,7 +18,7 @@
 #include "framework/common/helper/model_helper.h"
 #include "graph/execute/model_executor.h"
 #include "ut/ge/test_tools_task_info.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/command_handle.h"
 #include "common/profiling/profiling_properties.h"

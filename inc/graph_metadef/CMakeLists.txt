@@ -23,6 +23,7 @@ endif()
 target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/base>
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph>
+    $<BUILD_INTERFACE:${AIR_CODE_DIR}/inc>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/common>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/exe_graph>
@@ -32,6 +33,11 @@ target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph/utils>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/register>
+    $<INSTALL_INTERFACE:include/base>
+    $<INSTALL_INTERFACE:include/graph>
+    $<INSTALL_INTERFACE:include/base/exe_graph>
+    $<INSTALL_INTERFACE:pkg_inc>
+    $<INSTALL_INTERFACE:pkg_inc/base>
 
     # --------------------start------------------------
     $<BUILD_INTERFACE:${GE_METADEF_DIR}>
@@ -45,13 +51,25 @@ target_include_directories(metadef_headers INTERFACE
     # ---------------------end-----------------------
 )
 
+target_include_directories(metadef_headers BEFORE INTERFACE
+    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:include/graph>
+)
+
 message(STATUS "inc gaph_metadef")
 #恢复原有metadef头文件，减少依赖组件的修改
 
-message(STATUS "copy head files from ${GE_METADEF_INC_DIR} to ${METADEF_DIR}/inc")
-# 兼容以./方式包含其他头文件，如#include "./operator.h"
-file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
-file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
+if (NOT EXISTS "${ASCEND_INSTALL_PATH}/include/graph")
+    message(STATUS "copy head files from ${METADEF_DIR}/inc/external/graph to ${GE_METADEF_INC_DIR}/external/graph")
+    # 兼容以./方式包含其他头文件，如#include "./operator.h"
+    file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
+    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
+else ()
+    message(STATUS "copy head files from ${ASCEND_INSTALL_PATH}/include/graph to ${GE_METADEF_INC_DIR}/external/graph")
+    # 兼容以./方式包含其他头文件，如#include "./operator.h"
+    file(GLOB METADEF_HEAD_FILES "${ASCEND_INSTALL_PATH}/include/graph/*.h")
+    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
+endif ()
 
 get_target_property(INCLUDE_PATHS metadef_headers INTERFACE_INCLUDE_DIRECTORIES)
 foreach(line IN LISTS INCLUDE_PATHS)

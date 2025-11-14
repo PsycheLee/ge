@@ -20,7 +20,7 @@
 #include "common/util.h"
 #include "common/ge_common/util.h"
 #include "graph/utils/file_utils.h"
-#include "external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 #include "framework/runtime/device_memory_recorder.h"
 #include "graph/compute_graph.h"
 #include "aprof_pub.h"

@@ -14,7 +14,7 @@
 #include "graph/node.h"
 #include "graph_builder_utils.h"
 #include "graph/utils/transformer_utils.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 namespace {

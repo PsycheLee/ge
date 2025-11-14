@@ -12,7 +12,7 @@
 
 #include "easy_graph/graph/graph_visitor.h"
 #include "graph/compute_graph.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "ge_graph_dsl/ge.h"
 
 GE_NS_BEGIN

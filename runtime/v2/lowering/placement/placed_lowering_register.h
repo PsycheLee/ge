@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include "graph/node.h"
 #include "exe_graph/lowering/lowering_global_data.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "lowering/placement/placed_lowering_result.h"
 namespace gert {
 using PlacedLower = std::function<ge::graphStatus(

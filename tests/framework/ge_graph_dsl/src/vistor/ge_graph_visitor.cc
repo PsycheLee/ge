@@ -13,7 +13,7 @@
 #include "easy_graph/graph/edge_type.h"
 #include "easy_graph/builder/box_builder.h"
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_utils.h"

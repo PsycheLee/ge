@@ -10,7 +10,7 @@
 #ifndef GE_HYBRID_NODE_EXECUTOR_NODE_EXECUTOR_H_
 #define GE_HYBRID_NODE_EXECUTOR_NODE_EXECUTOR_H_
 
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "common/opskernel/ops_kernel_builder.h"
 #include "graph/node.h"
 #include "hybrid/node_executor/task_context.h"

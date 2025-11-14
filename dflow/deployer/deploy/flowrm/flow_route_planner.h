@@ -10,7 +10,7 @@
 #ifndef AIR_RUNTIME_HETEROGENEOUS_DEPLOY_FLOWRM_FLOW_ROUTE_PLANNER_H_
 #define AIR_RUNTIME_HETEROGENEOUS_DEPLOY_FLOWRM_FLOW_ROUTE_PLANNER_H_
 
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "deploy/deployer/deploy_state.h"
 #include "proto/deployer.pb.h"

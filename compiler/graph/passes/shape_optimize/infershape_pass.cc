@@ -24,7 +24,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "graph_metadef/graph/ge_context.h"
 
 namespace ge {

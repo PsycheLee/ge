@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "framework/executor/ge_executor.h"
 #include "session/session_manager.h"
 #include "common/dump/dump_manager.h"

@@ -10,7 +10,7 @@
 #ifndef AIR_TEST_ENGINES_NNENG_FRAMEWORK_FE_RUNNING_ENV_INCLUDE_FE_RUNNING_ENV_H_
 #define AIR_TEST_ENGINES_NNENG_FRAMEWORK_FE_RUNNING_ENV_INCLUDE_FE_RUNNING_ENV_H_
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "itf_handler/itf_handler.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include <sstream>

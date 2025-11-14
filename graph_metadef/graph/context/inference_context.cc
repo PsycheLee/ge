@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/graph/inference_context.h"
+#include "graph/inference_context.h"
 #include "graph/debug/ge_util.h"
 #include "debug/ge_log.h"
 #include "graph/ge_context.h"

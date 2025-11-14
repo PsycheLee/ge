@@ -22,7 +22,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/omg/omg_inner_types.h"
 #include "mmpa/mmpa_api.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "common/proto_util.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/file_utils.h"

@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"

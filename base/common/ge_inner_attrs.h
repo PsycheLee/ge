@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_BASE_COMMON_GE_INNER_ATTRS_H_
 #define AIR_CXX_BASE_COMMON_GE_INNER_ATTRS_H_
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 constexpr char_t const *kAttrNameSingleOpType = "GE_INNER_SINGLE_OP_TYPE";

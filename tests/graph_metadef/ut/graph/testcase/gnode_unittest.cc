@@ -13,7 +13,7 @@
 #define private public
 
 #include "graph/gnode.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 #include "graph/normal_graph/node_impl.h"
 #include "graph/utils/node_adapter.h"

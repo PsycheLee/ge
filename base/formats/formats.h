@@ -12,7 +12,7 @@
 
 #include <vector>
 #include "formats/register_format_transfer.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/ge_tensor.h"
 

@@ -11,7 +11,7 @@
 #define INC_22AB7AD26BB44415A28DDF92D6FB08D5
 
 #include "ge_running_env/fake_ns.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 FAKE_NS_BEGIN
 
 struct GraphFactory{

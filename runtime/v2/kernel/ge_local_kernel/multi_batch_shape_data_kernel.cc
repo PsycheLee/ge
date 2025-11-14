@@ -16,7 +16,7 @@
 #include "exe_graph/runtime/storage_shape.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "graph/node.h"
-#include "external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 #include "common/plugin/ge_make_unique_util.h"
 
 namespace gert {

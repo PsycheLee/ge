@@ -42,7 +42,7 @@
 #include "common/checker.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/constant_utils.h"
-#include "external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 #include "ge_dump_graph_whitelist.h"
 #include "graph/utils/readable_dump.h"
 

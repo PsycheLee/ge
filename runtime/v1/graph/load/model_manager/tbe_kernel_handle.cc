@@ -14,7 +14,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/ge_types.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "external/register/op_tiling_info.h"
+#include "register/op_tiling_info.h"
 
 namespace ge {
 namespace {

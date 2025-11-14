@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "graph/node.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "exe_graph/lowering/dev_mem_value_holder.h"
 #include "exe_graph/lowering/lowering_global_data.h"
 

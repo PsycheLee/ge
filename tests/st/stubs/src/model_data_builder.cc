@@ -12,7 +12,7 @@
 #include "runtime/rt.h"
 #include "graph/model.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "framework/executor/ge_executor.h"
 #include "proto/task.pb.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"

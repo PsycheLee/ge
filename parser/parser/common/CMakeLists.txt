@@ -57,6 +57,7 @@ target_compile_definitions(parser_common PRIVATE
 )
 message(${AIR_CODE_DIR}/parser/parser)
 target_include_directories(parser_common PRIVATE
+    ${ASCEND_INSTALL_PATH}/include/graph
     ${AIR_CODE_DIR}/parser
     ${AIR_CODE_DIR}/parser/parser
     ${CMAKE_BINARY_DIR}

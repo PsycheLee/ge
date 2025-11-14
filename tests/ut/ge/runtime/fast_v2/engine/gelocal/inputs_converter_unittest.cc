@@ -22,7 +22,7 @@
 #include "lowering/exe_graph_attrs.h"
 #include "lowering/placement/placed_lowering_result.h"
 #include "exe_graph/lowering/lowering_definitions.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/ge_context.h"
 #include "graph/utils/fast_node_utils.h"
 #include "graph/utils/execute_graph_utils.h"

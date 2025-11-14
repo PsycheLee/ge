@@ -10,7 +10,7 @@
 #ifndef INC_GRAPH_COMMON_ERROR_CODES_H_
 #define INC_GRAPH_COMMON_ERROR_CODES_H_
 
-#include "external/graph/ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 
 namespace ge {
 constexpr graphStatus NO_DEPENDENCE_FUNC = 50331647U;

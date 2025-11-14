@@ -74,7 +74,6 @@ target_include_directories(fmk_parser PRIVATE
     ${AIR_CODE_DIR}/inc/parser
     ${AIR_CODE_DIR}/parser/parser
     ${AIR_CODE_DIR}/parser/
-    ${METADEF_DIR}/pkg_inc
 )
 
 target_link_options(fmk_parser PRIVATE

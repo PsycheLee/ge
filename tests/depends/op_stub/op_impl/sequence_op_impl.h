@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_SEQUENCE_OP_H
 #define AIR_CXX_RUNTIME_V2_SEQUENCE_OP_H
 #include <cstdint>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/node.h"
 
 namespace gert {

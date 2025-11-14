@@ -15,7 +15,7 @@
 #include <string>
 
 #include "error_code/error_code.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/compute_graph.h"
 #include "proto/aicpu/cpu_node_def.pb.h"
 #include "aicpu_ops_kernel_info_store/op_struct.h"

@@ -11,7 +11,7 @@
 
 #include <unordered_map>
 #include "common/checker.h"
-#include "inc/external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 
 namespace gert {
 // 各属性在POD内存中的偏移量，属性排列为：

@@ -11,7 +11,7 @@
 #define REGISTER_SCOPE_SCOPE_PASS_REGISTRY_IMPL_H
 
 #include <mutex>
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 
 namespace ge {
 struct CreatePassFnPack;

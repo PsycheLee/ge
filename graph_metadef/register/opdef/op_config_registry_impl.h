@@ -11,7 +11,7 @@
 #define INC_REGISTER_OP_CONFIG_REGISTRY_IMPL_H_
 
 #include <map>
-#include "external/register/op_config_registry.h"
+#include "register/op_config_registry.h"
 
 namespace ops {
 class OpConfigRegistryImpl {

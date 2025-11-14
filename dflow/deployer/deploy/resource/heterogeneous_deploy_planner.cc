@@ -9,7 +9,7 @@
 
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include <regex>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "common/model/model_deploy_resource.h"
 #include "deploy/resource/resource_manager.h"

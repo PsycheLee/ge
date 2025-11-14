@@ -18,7 +18,7 @@
 #include "common/fe_utils.h"
 #include "common/util/op_info_util.h"
 #include "graph/compute_graph.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace fe {
 /** @brief provide one interface: 1. optimize sub graph */

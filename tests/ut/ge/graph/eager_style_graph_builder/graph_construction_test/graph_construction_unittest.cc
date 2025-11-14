@@ -19,7 +19,7 @@
 #include "es_graph_builder.h"
 #include "es_tensor_holder.h"
 #include "graph_utils.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 
 class GraphConstructionTest : public ::testing::Test {
  protected:

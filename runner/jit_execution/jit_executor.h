@@ -15,7 +15,7 @@
 
 #include "runtime/base.h"
 #include "exe_graph/runtime/tensor.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 #include "exe_points/execution_order.h"
 #include "cache/compiled_model_cache.h"

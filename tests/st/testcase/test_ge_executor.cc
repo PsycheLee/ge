@@ -18,7 +18,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "framework/executor/ge_executor.h"
 #include "graph/execute/model_executor.h"
 #include "graph/utils/attr_utils.h"

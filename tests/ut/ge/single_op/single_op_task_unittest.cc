@@ -24,7 +24,7 @@
 #include "single_op/task/op_task.h"
 #include "single_op/task/tbe_task_builder.h"
 #include "common/profiling/profiling_manager.h"
-#include "external/register/op_tiling_registry.h"
+#include "register/op_tiling_registry.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
 #include "register/op_impl_registry_base.h"

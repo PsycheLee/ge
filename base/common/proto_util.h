@@ -14,8 +14,8 @@
 #include <string>
 
 #include "google/protobuf/text_format.h"
-#include "external/ge/ge_error_codes.h"
-#include "external/graph/types.h"
+#include "ge/ge_error_codes.h"
+#include "graph/types.h"
 
 namespace ge {
 /**

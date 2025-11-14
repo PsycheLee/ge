@@ -12,7 +12,7 @@
 #include "framework/common/ge_types.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"

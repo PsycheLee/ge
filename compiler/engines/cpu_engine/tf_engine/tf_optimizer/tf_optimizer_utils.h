@@ -11,7 +11,7 @@
 #define AICPU_TF_OPTIMIZER_UTILS_H_
 
 #include "graph/compute_graph.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 namespace aicpu {
 class TfVariableGraph {
  public:

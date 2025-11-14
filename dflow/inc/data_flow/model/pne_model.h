@@ -20,7 +20,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
 #include "framework/engine/dnnengine.h"
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 #include "common/model/model_deploy_resource.h"
 namespace ge {
 const std::string PNE_ID_NPU = "NPU";

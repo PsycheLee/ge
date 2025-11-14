@@ -11,7 +11,7 @@
 #include <dirent.h>
 #include "mmpa/mmpa_api.h"
 #include "framework/common/taskdown_common.h"
-#include "external/graph/ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 #include "register/op_impl_registry_api.h"
 #include "register/op_impl_registry_base.h"
 #include "graph/any_value.h"

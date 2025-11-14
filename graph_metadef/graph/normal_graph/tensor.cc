@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 
 #include <numeric>
 #include "graph/debug/ge_util.h"

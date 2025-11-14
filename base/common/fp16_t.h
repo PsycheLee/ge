@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/def_types.h"
 
 namespace ge {

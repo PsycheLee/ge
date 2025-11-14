@@ -13,7 +13,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/ge_local_context.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/ge_inner_error_codes.h"
 #include "inc/pass_manager.h"
 #include "utils/graph_utils.h"

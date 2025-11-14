@@ -31,7 +31,7 @@
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "hybrid/common/npu_memory_allocator.h"
-#include "external/register/op_tiling_registry.h"
+#include "register/op_tiling_registry.h"
 #include "graph/types.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"

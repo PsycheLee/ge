@@ -13,7 +13,7 @@
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
-#include "external/register/register_base.h"
+#include "register/register_base.h"
 
 namespace te {
 namespace fusion {

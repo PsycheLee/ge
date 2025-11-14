@@ -10,7 +10,7 @@
 #ifndef REGISTER_SCOPE_SCOPE_PASS_IMPL_H
 #define REGISTER_SCOPE_SCOPE_PASS_IMPL_H
 
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 
 namespace ge {
 class ScopesResult::ScopesResultImpl {

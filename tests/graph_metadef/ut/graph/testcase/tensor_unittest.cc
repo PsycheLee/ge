@@ -14,7 +14,7 @@
 #include "ge_ir.pb.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/normal_graph/ge_tensor_impl.h"
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 #include <iostream>
 #include "graph/utils/tensor_adapter.h"
 

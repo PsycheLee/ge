@@ -9,7 +9,7 @@
 
 #include "graph/passes/feature/recompute_pass.h"
 
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"

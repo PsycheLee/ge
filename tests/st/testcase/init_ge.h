@@ -11,7 +11,7 @@
 #define AIR_CXX_TESTS_ST_TESTCASE_INIT_GE_H_
 #include <map>
 #include <iostream>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ge_running_env/ge_running_env_faker.h"
 namespace ge {
 inline void ReInitGe() {

@@ -11,7 +11,7 @@
 #define AIR_COMPILER_PNE_MODEL_FLOW_MODEL_CACHE_H_
 
 #include <mutex>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "nlohmann/json.hpp"
 #include "graph/manager/graph_var_manager.h"
