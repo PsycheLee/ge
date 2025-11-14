@@ -18,7 +18,7 @@
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
 
-#include "slog/toolchain/slog.h"
+#include "dlog_pub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "llm_engine_test_helper.h"
 #include "common/mem_utils.h"

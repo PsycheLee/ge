@@ -492,7 +492,7 @@ generate_package()
 
   COMMON_LIB=("libaicore_utils.so" "libopskernel.so" "libaicpu_engine_common.so")
   OPSKERNEL_LIB=("libfe.so" "libffts.so" "libaicpu_ascend_engine.so"
-                 "libaicpu_tf_engine.so" "libdvpp_engine.so" "libhost_cpu_opskernel_builder.so" "libhost_cpu_engine.so")
+                 "libaicpu_tf_engine.so" "libdvpp_engine.so" "librts_engine.so" "libhost_cpu_opskernel_builder.so" "libhost_cpu_engine.so")
   PLUGIN_OPSKERNEL_FE=("fe.ini")
   PLUGIN_OPSKERNEL_FFTS=("ffts.ini")
   PLUGIN_OPSKERNEL_CPU=("init.conf" "ir2tf_op_mapping_lib.json" "aicpu_ops_parallel_rule.json")

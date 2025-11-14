@@ -56,7 +56,7 @@ if (NOT TARGET flow_graph)
             graph_base
             graph
             c_sec
-            slog
+            unified_dlog
             json
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

@@ -26,7 +26,7 @@
 #include "flow_func/meta_params.h"
 #include "flow_func/tensor_data_type.h"
 #include "graph/tensor.h"
-#include "toolchain/slog.h"
+#include "dlog_pub.h"
 
 namespace {
 namespace py = pybind11;

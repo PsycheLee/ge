@@ -455,6 +455,112 @@ LoopVar Unsqueeze(const LoopVar &op, int64_t dim) {
   return LoopVar(std::make_shared<UnsqueezeOp>(op.Op(), dim));
 }
 
+bool CheckAndGetDims(const std::vector<Expression> &long_dims, const std::vector<Expression> &short_dims, std::vector<int64_t> &dims) {
+  std::vector<bool> is_exist(long_dims.size(), false);
+  size_t dims_idx = 0U;
+  for (const auto &short_dim : short_dims) {
+    bool is_find = false;
+    string longdim_str;
+    for (size_t i = dims_idx; i < long_dims.size(); i++) {
+      longdim_str += " " + SymbolicUtils::ToString(long_dims[i]);
+      if (SymbolicUtils::StaticCheckEq(long_dims[i], short_dim) == kTrue && !is_exist[i]) {
+        is_find = true;
+        is_exist[i] = true;
+        dims_idx = i;
+        break;
+      }
+    }
+    GE_WARN_ASSERT(
+        is_find,
+        "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s",
+        SymbolicUtils::ToString(short_dim).c_str(), longdim_str.c_str());
+  }
+
+  for (size_t i = 0U; i < is_exist.size(); i++) {
+    if ((!is_exist[i]) && (long_dims[i] != Symbol(1))) {
+      GELOGW("Axes that do not exist must be 1, Long axes: %zu, not equal than 1", i);
+      return false;
+    }
+    if (!is_exist[i]) {
+      dims.push_back(static_cast<int64_t>(i));
+    }
+  }
+  return !dims.empty();
+}
+
+// 检测是否存在[a,b,c]->[a*b,c]的情况, 从第一个未找到shape开始，到shape大小相同为止，划定下标范围。
+bool CheckAndMulDetect(const std::vector<Expression> &long_dims, const std::vector<Expression> &short_dims, size_t &sort_idx, std::vector<size_t> &mul_idx) {
+  size_t dims_idx = 0U;
+  mul_idx.clear();
+  Expression total = Symbol(1);
+  for (size_t i = 0U; i < short_dims.size(); ++i) {
+    while (dims_idx < long_dims.size()) {
+      if (((i < short_dims.size()) && (SymbolicUtils::StaticCheckEq(short_dims[i], long_dims[dims_idx]) == kTrue)) &&
+          (SymbolicUtils::StaticCheckEq(total, Symbol(1)) == kTrue ||
+           SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue)) {
+        ++dims_idx;
+        break;
+      }
+      if (mul_idx.empty()) {
+        sort_idx = i;
+        ++i;
+      } else if (((dims_idx > 0U) && (mul_idx[mul_idx.size() - 1] != dims_idx - 1)) ||
+                 SymbolicUtils::StaticCheckEq(long_dims[dims_idx], Symbol(1)) == kTrue) {
+        return false;
+      }
+      mul_idx.push_back(dims_idx);
+      total = total * long_dims[dims_idx];
+      auto chk = SymbolicUtils::StaticCheckGt(total, short_dims[sort_idx]);
+      if (chk == kTrue || chk == kUnknown) {
+        return false;
+      }
+
+      ++dims_idx;
+    }
+  }
+  if (dims_idx < long_dims.size()) {
+    return false;
+  }
+
+  return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue;
+}
+// Reshape只做attr为默认参数，且不进行轴转换，能进行unsqueeze/squeeze的情况。[3,4]->[1,3,4]/[2,1,3]->[2,3]
+// 新增支持 [A*B, C]->[A,B,C]/[A,B,C]->[A*B,C]
+LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, const std::vector<Expression> &dst_dims) {
+  std::vector<int64_t> dims_new;
+  GE_WARN_ASSERT(src_dims.size() != dst_dims.size(),
+               "Input dims size equal than output dims");
+  LoopVar reshape = op;
+  size_t short_idx = 0U;
+  std::vector<size_t> mul_idx;
+  if (src_dims.size() > dst_dims.size()) {
+    if (CheckAndGetDims(src_dims, dst_dims, dims_new)) {
+      for (size_t i = 0U; i < dims_new.size(); i++) {
+        // -i为后续减轴，index维度有变化需要更新
+        reshape = loop::Squeeze(reshape, dims_new[i] - static_cast<int64_t>(i));
+      }
+      return reshape;
+    }
+    if (CheckAndMulDetect(src_dims, dst_dims, short_idx, mul_idx)) {
+      reshape = LoopVar(std::make_shared<ReshapeOp>(op.Op(), src_dims, dst_dims, short_idx, mul_idx));
+      return reshape;
+    }
+  } else {
+    if (CheckAndGetDims(dst_dims, src_dims, dims_new)) {
+      for (const auto &new_dim : dims_new) {
+        reshape = loop::Unsqueeze(reshape, new_dim);
+      }
+      return reshape;
+    }
+    if (CheckAndMulDetect(dst_dims, src_dims, short_idx, mul_idx)) {
+      reshape = LoopVar(std::make_shared<ReshapeOp>(op.Op(), src_dims, dst_dims, short_idx, mul_idx));
+      return reshape;
+    }
+  }
+
+  return LoopVar();
+}
+
 LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
   GE_WARN_ASSERT(offset.IsValid());
   LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };

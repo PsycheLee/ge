@@ -4,7 +4,7 @@
  */
 
 #include "gtest/gtest.h"
-#include "slog.h"
+#include "dlog_pub.h"
 #include "flow_func/logger/flow_func_logger_impl.h"
 #include "flow_func/logger/flow_func_logger_manager.h"
 

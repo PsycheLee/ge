@@ -1704,24 +1704,9 @@ REGISTER_LOWERING(Reshape) {
   std::vector<Expression> output_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
   auto x = loop::Load(node->GetInDataAnchor(0));
-  vector<int64_t> dims_new;
-  GE_WARN_ASSERT(dims.size() != output_dims.size(),
-                 "Skip lowering node %s, as: Input dims size equal than output dims", node->GetNamePtr());
-  if (dims.size() > output_dims.size()) {
-    GE_WARN_ASSERT(CheckAndGetDims(dims, output_dims, dims_new),
-                   "Skip lowering node %s, as: Reshape CheckAndGetDims failed", node->GetNamePtr());
-    for (size_t i = 0; i < dims_new.size(); i++) {
-      // -i为后续减轴，index维度有变化需要更新
-      x = loop::Squeeze(x, dims_new[i] - static_cast<int64_t>(i));
-    }
-  } else {
-    GE_WARN_ASSERT(CheckAndGetDims(output_dims, dims, dims_new),
-                   "Skip lowering node %s, as: Reshape CheckAndGetDims failed", node->GetNamePtr());
-    for (const auto &new_dim : dims_new) {
-      x = loop::Unsqueeze(x, new_dim);
-    }
-  }
-  loop::Store(node->GetOutDataAnchor(0), x);
+  auto reshape = loop::Reshape(x, dims, output_dims);
+  GE_WARN_ASSERT(reshape.IsValid(), "skip lowering node %s, as: no specific reshape pattern matched", node->GetNamePtr());
+  loop::Store(node->GetOutDataAnchor(0), reshape);
   return GRAPH_SUCCESS;
 }
 

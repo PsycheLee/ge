@@ -41,6 +41,7 @@ function(do_backend_e2e_st_test)
                           optimize
                           att
                           codegen
+                          common_stub
                           share_graph
                           ascgen_common
                           aihac_symbolizer
