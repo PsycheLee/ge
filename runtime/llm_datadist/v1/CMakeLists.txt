@@ -60,6 +60,8 @@ target_link_libraries(llm_engine PRIVATE
         msprof_headers
         ascend_protobuf
         -O2 -fPIC -Wextra -Wfloat-equal
+        -Wl,--no-as-needed
+        unified_dlog
         )
 
 set(INSTALL_LIBRARY_DIR lib)

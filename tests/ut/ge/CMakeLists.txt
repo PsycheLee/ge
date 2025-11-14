@@ -1500,6 +1500,7 @@ target_link_libraries(ge_ut_parser PRIVATE
     ascend_protobuf
     json
     ascendcl_stub
+    mmpa_headers
 )
 
 # build common

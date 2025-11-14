@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 
-#include "toolchain/plog.h"
+#include "plog.h"
 #include "slog_stub.h"
 
 void dav_log(int module_id, const char *fmt, ...) {}
