@@ -77,7 +77,7 @@ constexpr const char *g_levelStr[] = {"ERROR", "WARN", "INFO", "DEBUG"};
         }                                                               \
         if ((level == TE_FUSION_LOG_ERROR) || (level == TE_FUSION_LOG_FATAL)) { \
             dlog_error(TEFUSION, "%lu %s " format "\n", TeGetTid(), __FUNCTION__, ##__VA_ARGS__); \
-        }                                                               \                                                              \
+        }                                                               \
                                                                         \
     } while (0);
 #endif

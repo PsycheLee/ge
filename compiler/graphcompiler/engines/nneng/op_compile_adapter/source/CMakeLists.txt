@@ -1,8 +1,7 @@
 add_library(op_compile_adapter_headers INTERFACE)
 target_include_directories(op_compile_adapter_headers INTERFACE
-    $<BUILD_INTERFACE:${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc>
-    $<BUILD_INTERFACE:${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine>
-    #$<BUILD_INTERFACE:${AIR_CODE_DIR}/asl/aoetools/opat/auto_tune/repository_manager_cpp>
+    $<BUILD_INTERFACE:${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc>
+    $<BUILD_INTERFACE:${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/tensor_engine>
     $<INSTALL_INTERFACE:include>
     $<INSTALL_INTERFACE:include/opcompiler>
     $<INSTALL_INTERFACE:include/opcompiler/tensor_engine>
@@ -63,19 +62,9 @@ target_link_libraries(op_compile_adapter
         op_compile_adapter_headers
 )
 
-# # install_package(
-# #     PACKAGE opcompiler
-# #     TARGETS op_compile_adapter op_compile_adapter_headers
-# #     FILES   ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/op_compile_adapter/source/inc/op_compile_adapter_check.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/op_compile_adapter/source/inc/op_compile_adapter_log.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/op_compile_adapter/source/inc/op_compile_adapter_util_constants.h
-# #     DESTINATION ${INSTALL_INCLUDE_DIR}/opcompiler
-# #     FILES   ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/fusion_api.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/fusion_types.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/fusion_constants.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/tbe_op_info.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/tbe_attr_value.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/tbe_op_tensor.h
-# #             ${AIR_CODE_DIR}/air/compiler/graphcompiler/engines/nneng/inc/tensor_engine/tbe_op_param.h
-# #     DESTINATION ${INSTALL_INCLUDE_DIR}/opcompiler/tensor_engine
-# # )
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    install(TARGETS op_compile_adapter OPTIONAL
+            EXPORT op_compile_adapter-targets
+            LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+            )
+endif()
