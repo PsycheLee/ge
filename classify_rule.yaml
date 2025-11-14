@@ -161,8 +161,8 @@ ffts:
       - compiler/graphcompiler/engines/fftseng/common/ffts_constants.cc
       - compiler/graphcompiler/engines/fftseng/inc/ffts_log.h
   llt:
-    ut_check:false
-    st_check:false
+    ut_check:true
+    st_check:true
 aicpu:
   commiter:
     "xxx"

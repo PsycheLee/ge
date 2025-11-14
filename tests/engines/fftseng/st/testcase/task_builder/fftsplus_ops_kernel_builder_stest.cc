@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <iostream>
+#include <algorithm>
 #include <list>
 #include "ffts_llt_utils.h"
 #include "register/op_ct_impl_registry.h"
@@ -45,8 +46,6 @@
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
 #include "../test_utils.h"
-#include  <iostream>
-#include <algorithm>
 
 using namespace std;
 using namespace ffts;

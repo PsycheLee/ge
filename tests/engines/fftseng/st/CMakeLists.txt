@@ -104,7 +104,7 @@ target_include_directories(ffts_st PRIVATE
         ${AIR_CODE_DIR}/tests/engines/fftseng/stub
         ${OP_PROTO_DIR}
         ${GTEST_INCLUDE}
-        ${CMAKE_BINARY_DIR}/proto/ffts_st
+        ${CMAKE_BINARY_DIR}/proto/ffts_st)
 
 # get sys_version
 execute_process(COMMAND grep -Po "^\\d+\\.\\d+" ${TOP_DIR}/build/product/onetrack/sys_version/sys_version.conf
