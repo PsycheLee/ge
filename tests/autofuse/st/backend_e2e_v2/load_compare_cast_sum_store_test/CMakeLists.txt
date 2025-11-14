@@ -4,5 +4,4 @@ backend_e2e_st_test(load_compare_cast_sum_store_test
         load_compare_cast_sum_store_test_kernel.cpp
         load_compare_cast_sum_store_test_tiling.cpp
         autofuse_tiling_data.h
-    TEST_SRC test_e2e_load_compare_cast_sum_store_kernel.cpp
-    TILING_KEY 0)
+    TEST_SRC test_e2e_load_compare_cast_sum_store_kernel.cpp)
