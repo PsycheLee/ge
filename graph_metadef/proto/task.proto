@@ -1029,6 +1029,7 @@ message CcuTaskInfo {
 
 message CcuTaskGroup {
     repeated CcuTaskInfo ccu_task_info = 1;
+    repeated string group = 2;
 }
 
 message FusionSubTaskDef {
