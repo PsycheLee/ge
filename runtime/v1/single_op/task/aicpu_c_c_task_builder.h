@@ -11,7 +11,7 @@
 #define GE_SINGLE_OP_TASK_AICPU_C_C_TASK_BUILDER_H_
 
 #include "graph/op_desc.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "single_op/single_op.h"
 #include "single_op/single_op_model.h"
 #include "runtime/mem.h"

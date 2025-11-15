@@ -9,7 +9,7 @@
 
 #include "executor/cpu_tasks.h"
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "aicpu/queue_schedule/dgw_client.h"
 #include "framework/common/debug/log.h"
 #include "graph/def_types.h"

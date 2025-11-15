@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "hybrid/node_executor/compiledsubgraph/known_node_executor.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/fmk_error_codes.h"
 #include "common/dump/dump_manager.h"

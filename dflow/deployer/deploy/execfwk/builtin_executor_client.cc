@@ -21,7 +21,7 @@
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "deploy/flowrm/flowgw_client.h"
-#include "toolchain/prof_common.h"
+#include "prof_common.h"
 
 namespace ge {
 namespace {

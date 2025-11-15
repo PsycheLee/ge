@@ -9,7 +9,7 @@
 
 #include "executor/npu_sched_model_configurator.h"
 #include "runtime/rt.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "graph/def_types.h"
 #include "framework/common/debug/log.h"
 

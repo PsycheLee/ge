@@ -13,7 +13,7 @@
 #include <aicore/launch_kernel/ai_core_launch_kernel.h>
 #include <anchor_utils.h>
 #include <tuning_utils.h>
-#include <toolchain/dlog_pub.h>
+#include <dlog_pub.h>
 #include <anchor.h>
 #include <iostream>
 #include <string>

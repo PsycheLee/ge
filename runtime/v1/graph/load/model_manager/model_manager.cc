@@ -9,7 +9,7 @@
 
 #include "graph/load/model_manager/model_manager.h"
 
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "aicpu/aicpu_schedule/aicpu_op_type_list.h"
 #include "common/helper/model_parser_base.h"
 #include "common/dump/dump_manager.h"

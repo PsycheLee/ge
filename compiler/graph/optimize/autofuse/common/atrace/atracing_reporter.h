@@ -10,8 +10,8 @@
 #ifndef AUTOFUSE_ATRACING_REPORTER_H
 #define AUTOFUSE_ATRACING_REPORTER_H
 #include "common/tracing_type.h"
-#include "utrace/atrace_types.h"
-#include "utrace/atrace_pub.h"
+#include "atrace_types.h"
+#include "atrace_pub.h"
 namespace ge {
 class AtracingReporter {
  public:

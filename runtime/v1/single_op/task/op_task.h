@@ -27,7 +27,7 @@
 #include "graph/runtime_inference_context.h"
 #include "graph/load/model_manager/tbe_kernel_handle.h"
 #include "graph/utils/op_desc_utils.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "register/op_tiling.h"
 #include "proto/task.pb.h"

@@ -20,7 +20,7 @@
 #include <string>
 #include <map>
 #include <mutex>
-#include "utrace/atrace_types.h"
+#include "atrace_types.h"
 #include "trace_handle_manager/trace_msg/trace_msg_base.h"
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
 

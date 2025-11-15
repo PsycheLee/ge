@@ -16,7 +16,7 @@
 #include "framework/common/scope_guard.h"
 #include "runtime/mem.h"
 #include "runtime/context.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "register/kernel_registry.h"
 #include "register/host_cpu_context.h"
 #include "mmpa/mmpa_api.h"

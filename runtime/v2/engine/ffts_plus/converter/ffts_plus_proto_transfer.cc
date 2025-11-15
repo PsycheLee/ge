@@ -14,7 +14,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "ffts_plus_proto_transfer.h"
