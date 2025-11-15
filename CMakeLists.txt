@@ -697,6 +697,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                     -DHI_PYTHON=${HI_PYTHON}
                     BUILD_ALWAYS TRUE)
             add_dependencies(dflow-executor udf_device)
+        else()
+            message(WARNING "ENV TOOLCHAIN_DIR is not defined, can't build udf device pkg!!!")
         endif()
 
         include(cmake/package.cmake)

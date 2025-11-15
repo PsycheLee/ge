@@ -51,7 +51,6 @@ SET(udf_inc_path
     ${CMAKE_CURRENT_SOURCE_DIR}/
     ${CMAKE_CURRENT_SOURCE_DIR}/inc/external
     ${CMAKE_BINARY_DIR}/proto/udf_exe/proto
-    $<$<STREQUAL:${PRODUCT_SIDE},device>:/usr/local/include>
     ${TOP_DIR}/inc
     ${TOP_DIR}/inc/graph_metadef
     ${TOP_DIR}/inc/graph_metadef/external
