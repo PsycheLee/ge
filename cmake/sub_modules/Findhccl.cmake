@@ -48,12 +48,19 @@ find_path(hccl_INCLUDE_DIR
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
+find_path(hccl_PKG_INCLUDE_DIR
+        NAMES hccl/base.h
+        PATH_SUFFIXES pkg_inc
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(hccl
     FOUND_VAR
         hccl_FOUND
     REQUIRED_VARS
         hccl_INCLUDE_DIR
+        hccl_PKG_INCLUDE_DIR
 )
 
 if(hccl_FOUND)
@@ -63,7 +70,7 @@ if(hccl_FOUND)
 
     add_library(hccl_headers INTERFACE IMPORTED)
     set_target_properties(hccl_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl"
+        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;${hccl_PKG_INCLUDE_DIR};${hccl_PKG_INCLUDE_DIR}/hccl"
     )
 
     include(CMakePrintHelpers)

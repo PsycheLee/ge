@@ -308,9 +308,8 @@ target_link_libraries(deployer_daemon PRIVATE
         dl
         runtime
         dgw_client
-        ge_common_base
-        ge_executor_shared
-        model_deployer
+        $<$<STREQUAL:${BUILD_COMPONENT},dflow-executor>: -L${ASCEND_INSTALL_PATH}/lib64 -lge_common_base -lge_executor -lmodel_deployer>
+        $<$<NOT:$<STREQUAL:${BUILD_COMPONENT},dflow-executor>>: ge_common_base ge_executor_shared model_deployer>
         -Wl,--as-needed
         json
         )
@@ -390,6 +389,7 @@ target_link_libraries(npu_executor_main PRIVATE
         intf_pub
         datagw_headers
         hccl_headers
+        air_headers
         -Wl,--no-as-needed
         ascend_protobuf
         unified_dlog
@@ -402,17 +402,10 @@ target_link_libraries(npu_executor_main PRIVATE
         msprofiler_fwk_share
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
-        ge_common
-        ge_common_base
-        graph
-        graph_base
+        $<$<STREQUAL:${BUILD_COMPONENT},dflow-executor>: -L${ASCEND_INSTALL_PATH}/lib64 -lge_common -lge_common_base -lgraph -lgraph_base -lge_executor -ldavinci_executor -lhybrid_executor -lgert -lnpu_sched_model_loader>
+        $<$<NOT:$<STREQUAL:${BUILD_COMPONENT},dflow-executor>>: ge_common ge_common_base graph graph_base ge_executor_shared davinci_executor hybrid_executor gert npu_sched_model_loader>
         metadef
-        ge_executor_shared
-        davinci_executor
-        hybrid_executor
-        npu_sched_model_loader
         static_mmpa
-        gert
         json
         dl
         rt
@@ -484,6 +477,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         intf_pub
         datagw_headers
         hccl_headers
+        air_headers
         -Wl,--no-as-needed
         ascend_protobuf
         unified_dlog
@@ -496,16 +490,9 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         profapi_share
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
-        ge_common
-        ge_common_base
-        graph
-        graph_base
+        $<$<STREQUAL:${BUILD_COMPONENT},dflow-executor>: -L${ASCEND_INSTALL_PATH}/lib64 -lge_common -lge_common_base -lgraph -lgraph_base -lge_executor -ldavinci_executor -lhybrid_executor -lgert -lnpu_sched_model_loader>
+        $<$<NOT:$<STREQUAL:${BUILD_COMPONENT},dflow-executor>>: ge_common ge_common_base graph graph_base ge_executor_shared davinci_executor hybrid_executor gert npu_sched_model_loader>
         metadef
-        gert
-        ge_executor_shared
-        davinci_executor
-        hybrid_executor
-        npu_sched_model_loader
         static_mmpa
         json
         dl
