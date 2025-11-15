@@ -12,7 +12,6 @@
 
 #include <memory.h>
 #include <array>
-#include "graph/utils/math_util.h"
 #include "exe_graph/runtime/shape.h"
 
 namespace transformer {

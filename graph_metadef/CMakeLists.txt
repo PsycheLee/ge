@@ -167,6 +167,7 @@ install(FILES   ${GE_METADEF_DIR}/third_party/transformer/inc/axis_util.h
                 ${GE_METADEF_DIR}/third_party/transformer/inc/transfer_shape_utils.h
                 ${GE_METADEF_DIR}/third_party/transformer/inc/transfer_range_according_to_format.h
                 ${GE_METADEF_DIR}/third_party/transformer/inc/transfer_shape_according_to_format.h
+                ${GE_METADEF_DIR}/third_party/transformer/inc/transfer_shape_according_to_format_ext.h
                 ${GE_METADEF_DIR}/third_party/transformer/inc/transfer_def.h
         DESTINATION ${INSTALL_INCLUDE_DIR}/metadef/transformer COMPONENT opensdk EXCLUDE_FROM_ALL
 )

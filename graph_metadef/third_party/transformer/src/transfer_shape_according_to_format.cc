@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "transfer_shape_according_to_format.h"
+#include "transfer_shape_according_to_format_ext.h"
 #include <algorithm>
 #include "axis_constants.h"
 #include "graph/utils/attr_utils.h"
@@ -179,5 +180,20 @@ bool ShapeTransferAccordingToFormat::GetAlignedShape(const AlignShapeInfo &align
 
 bool ShapeTransferAccordingToFormat::TransferDims(const TransferDimsInfo &transfer_dims_info, AxisIndexMapping &axis_index_mapping) {
   return TransferShapeUtils::TransferDims(transfer_dims_info, axis_index_mapping);
+}
+
+bool ShapeTransferAccordingToFormatExt::TransferShape(const ge::Format &origin_format, const ge::Format &format,
+                                                      const ge::DataType &data_type, gert::Shape &shape,
+                                                      const ExtAxisOpValue &op_value,
+                                                      const fe::PlatFormInfos *platform_infos_ptr) {
+  return ShapeTransferAccordingToFormat::TransferShape(origin_format, format, data_type, shape, op_value,
+                                                       platform_infos_ptr);
+}
+
+bool ShapeTransferAccordingToFormatExt::TransferShape(const ge::Format &origin_format, const ge::Format &format,
+                                                      const ge::DataType &data_type, const gert::Shape &origin_shape,
+                                                      gert::Shape &shape, const ExtAxisOpValue &op_value) {
+  return ShapeTransferAccordingToFormat::TransferShape(origin_format, format, data_type, origin_shape,
+                                                       shape, op_value);
 }
 } // namespace transformer
