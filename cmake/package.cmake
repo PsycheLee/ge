@@ -287,6 +287,10 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/scope/scope_fusion_pass_register.h
         DESTINATION ${BUILD_COMPONENT}/include/register/scope
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/graph_metadef/third_party/transformer/inc/transfer_def.h
+                  ${CMAKE_SOURCE_DIR}/graph_metadef/third_party/transformer/inc/transfer_shape_according_to_format_ext.h
+        DESTINATION ${BUILD_COMPONENT}/include/transformer
+    )
 elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     message(STATUS "************Install dflow-executor packages***************")
     install(TARGETS npu_sched_model_loader udf_dump reader_writer udf_profiling flow_func built_in_flowfunc

@@ -14,6 +14,7 @@
 #include "axis_util.h"
 #include "expand_dimension.h"
 #include "transfer_shape_according_to_format.h"
+#include "transfer_shape_according_to_format_ext.h"
 #include "transfer_range_according_to_format.h"
 #include "platform/platform_info.h"
 #include "transfer_def.h"
@@ -1075,4 +1076,20 @@ TEST_F(TransformerTransferShapeUT, get_aligned_shape_and_transfer_dim_13) {
   EXPECT_EQ(axis_index_mapping.src_to_dst_transfer_dims, tmp1);
   EXPECT_EQ(axis_index_mapping.dst_to_src_transfer_dims, tmp2);
 }
+
+// TEST_F(TransformerTransferShapeUT, ext_transfershape_case1) {
+//   ShapeTransferAccordingToFormatExt shape_transfer_ext;
+//   ExtAxisOpValue op_value = {1, 1, 1};
+//   gert::Shape shape_1 = {3, 4, 5, 6};
+//   fe::PlatFormInfos platform_infos;
+//   shape_transfer_ext.TransferShape(ge::FORMAT_ND, ge::FORMAT_ND, DT_INT8, shape_1, op_value, &platform_infos);
+// }
+
+// TEST_F(TransformerTransferShapeUT, ext_transfershape_case2) {
+//   ShapeTransferAccordingToFormatExt shape_transfer_ext;
+//   ExtAxisOpValue op_value = {1, 1, 1};
+//   gert::Shape shape_1 = {3, 4, 5, 6};
+//   gert::Shape shape_2 = {3, 4, 5, 6};
+//   shape_transfer_ext.TransferShape(ge::FORMAT_ND, ge::FORMAT_ND, DT_INT8, shape_1, shape_2, op_value);
+// }
 }  // namespace ge

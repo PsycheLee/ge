@@ -6,6 +6,7 @@
         <path value="$(TARGET_ENV)/include/register" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/register/scope" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/transformer" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_api_error_codes.h" pkg_inner_softlink="ge-executor:/include/ge/ge_api_error_codes.h"/>
@@ -56,5 +57,9 @@
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register/scope" dst_path="include/register/scope" install_path="$(TARGET_ENV)/include/register/scope" install_type="devel" install_mod="440">
         <file value="scope_fusion_pass_register.h" pkg_inner_softlink="ge-executor:/include/register/scope/scope_fusion_pass_register.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="graph_metadef/third_party/transformer/inc" dst_path="include/transformer" install_path="$(TARGET_ENV)/include/transformer" install_type="devel" install_mod="440" feature="comm">
+        <file value="transfer_def.h"/>
+        <file value="transfer_shape_according_to_format_ext.h"/>
     </file_info>
 </block>
