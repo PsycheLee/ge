@@ -9,7 +9,7 @@
 
 #include "cpu_kernel_builder.h"
 #include <runtime/rt.h>
-#include "cce/fwk_adpt_struct.h"
+#include "fwk_adpt_struct.h"
 #include "aicpu_task_struct.h"
 #include "util/constant.h"
 #include "error_code/error_code.h"

@@ -19,7 +19,7 @@
 #include <vector>
 #include <thread>
 
-#include "cce/fwk_adpt_struct.h"
+#include "fwk_adpt_struct.h"
 #include "common/dump/dump_properties.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/executor.h"

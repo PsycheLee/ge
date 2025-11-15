@@ -11,7 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_KERNEL_LAUNCH_KERNEL_AICPU_AICPU_EXT_INFO_H_
 
 #include "external/ge/ge_api_error_codes.h"
-#include "cce/fwk_adpt_struct.h"
+#include "fwk_adpt_struct.h"
 #include "aicpu_engine_struct.h"
 #include "graph/op_desc.h"
 #include "exe_graph/runtime/shape.h"
