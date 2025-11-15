@@ -16,7 +16,6 @@ find_path(aicpu_INCLUDE_DIR
     NAMES aicpu/aicpu_schedule/aicpusd_info.h
     PATH_SUFFIXES
         pkg_inc/
-        include/experiment/datagw/
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 

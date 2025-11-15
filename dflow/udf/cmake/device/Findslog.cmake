@@ -46,7 +46,6 @@ find_path(_INCLUDE_DIR
     NAMES dlog_pub.h
     PATH_SUFFIXES
         pkg_inc/base
-        include/toolchain
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
