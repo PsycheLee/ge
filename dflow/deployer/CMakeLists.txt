@@ -219,6 +219,7 @@ target_link_options(model_deployer PRIVATE
 target_link_libraries(model_deployer PRIVATE
         intf_pub
         msprof_headers
+        cce_headers
         datagw_headers
         metadef_headers
         hccl_headers
@@ -388,6 +389,7 @@ target_link_options(npu_executor_main PRIVATE
 target_link_libraries(npu_executor_main PRIVATE
         intf_pub
         datagw_headers
+        cce_headers
         hccl_headers
         air_headers
         -Wl,--no-as-needed
@@ -478,6 +480,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         datagw_headers
         hccl_headers
         air_headers
+        cce_headers
         -Wl,--no-as-needed
         ascend_protobuf
         unified_dlog
