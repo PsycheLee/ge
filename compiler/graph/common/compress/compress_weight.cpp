@@ -115,7 +115,7 @@ void LogCompressOpConfig(CompressOpConfig *const param)
 CmpStatus CompressConv2d(CompressOpConfig *const param, char *const weightRe, CompressParametersConv2d&
                          compressParameters, char *const zipBuffer,  char *const infoBuffer)
 {
-    const char* weightData = weightRe + compressParameters.dataBase;
+    char* weightData = const_cast<char*>(weightRe) + compressParameters.dataBase;
     if (param->compressConfig.inputSize == 0) {
         LogFatal("The inputSize of compressConfig is zero.");
         return RET_ERROR;
