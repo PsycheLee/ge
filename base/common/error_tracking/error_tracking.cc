@@ -12,7 +12,7 @@
 #include "framework/common/debug/log.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "base/err_msg.h"
 
 namespace ge {

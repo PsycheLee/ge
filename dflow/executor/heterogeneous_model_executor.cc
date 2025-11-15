@@ -18,7 +18,7 @@
 #include "graph/ge_global_options.h"
 #include "framework/common/types.h"
 #include "common/model/ge_root_model.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/ge_context.h"
 #include "graph/execute/graph_executor.h"
 #include "graph/utils/op_type_utils.h"

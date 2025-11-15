@@ -32,7 +32,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "ge/ge_api_types.h"
 #include "utils/utils.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "core/utils/tensor_utils.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"

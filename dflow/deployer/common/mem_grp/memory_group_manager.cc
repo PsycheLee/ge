@@ -9,7 +9,7 @@
 
 #include "common/mem_grp/memory_group_manager.h"
 #include <regex>
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "runtime/dev.h"
 #include "graph/ge_context.h"
 #include "common/config/configurations.h"

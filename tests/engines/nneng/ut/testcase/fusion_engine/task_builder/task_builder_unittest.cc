@@ -26,7 +26,7 @@
 #include "common/fe_gentask_utils.h"
 #include "common/resource_def.h"
 #include "runtime/rt_model.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/ge_tensor.h"
 #include "graph/op_desc.h"
 #include "graph/compute_graph.h"

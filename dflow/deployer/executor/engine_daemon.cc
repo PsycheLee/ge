@@ -10,7 +10,7 @@
 #include "executor/engine_daemon.h"
 #include <csignal>
 #include "runtime/rt_mem_queue.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "mmpa/mmpa_api.h"
 #include "exec_runtime/execution_runtime.h"
 #include "proto/deployer.pb.h"

@@ -49,6 +49,11 @@ find_path(runtime_INCLUDE_DIR
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
+find_path(runtime_acl_INCLUDE_DIR
+        NAMES acl/error_codes/rt_error_codes.h
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
+
 find_library(runtime_SHARED_LIBRARY
     NAMES libruntime.so
     PATH_SUFFIXES lib64
@@ -61,6 +66,7 @@ find_package_handle_standard_args(runtime
         runtime_FOUND
     REQUIRED_VARS
         runtime_INCLUDE_DIR
+        runtime_acl_INCLUDE_DIR
         runtime_SHARED_LIBRARY
 )
 
@@ -78,7 +84,7 @@ if(runtime_FOUND)
 
     add_library(runtime_headers INTERFACE IMPORTED)
     set_target_properties(runtime_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${runtime_INCLUDE_DIR};${runtime_INCLUDE_DIR}/runtime;${runtime_INCLUDE_DIR}/runtime/runtime"
+        INTERFACE_INCLUDE_DIRECTORIES "${runtime_INCLUDE_DIR};${runtime_INCLUDE_DIR}/runtime;${runtime_INCLUDE_DIR}/runtime/runtime";${runtime_acl_INCLUDE_DIR};${runtime_acl_INCLUDE_DIR}/acl;${runtime_acl_INCLUDE_DIR}/acl/error_codes
     )
 
     include(CMakePrintHelpers)

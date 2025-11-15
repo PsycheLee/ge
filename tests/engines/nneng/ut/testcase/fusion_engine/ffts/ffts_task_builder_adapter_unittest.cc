@@ -21,7 +21,7 @@
 #include "common/fe_inner_error_codes.h"
 #include "common/aicore_util_constants.h"
 #include "../fe_test_utils.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "register/graph_optimizer/fusion_common/fusion_turbo.h"
 #include "../../../../graph_constructor/graph_constructor.h"
 

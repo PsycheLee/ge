@@ -17,7 +17,7 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling_definitions.h"
 #include "graph/def_types.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/ge_context.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 

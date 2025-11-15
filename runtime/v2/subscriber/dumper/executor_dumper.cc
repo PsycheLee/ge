@@ -28,7 +28,7 @@
 #include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "lowering/placement/placed_lowering_result.h"
 #include "runtime/model_v2_executor.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "engine/aicpu/kernel/aicpu_ext_info_handle.h"
 #include "engine/aicpu/kernel/aicpu_args_handler.h"
 #include "exe_graph/lowering/exe_graph_attrs.h"

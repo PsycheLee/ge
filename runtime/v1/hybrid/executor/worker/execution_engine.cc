@@ -14,7 +14,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling_definitions.h"
 #include "graph/ge_context.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "common/dump/dump_manager.h"
 
 namespace ge {

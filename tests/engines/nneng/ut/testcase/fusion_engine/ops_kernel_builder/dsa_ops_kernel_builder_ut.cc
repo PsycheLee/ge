@@ -23,7 +23,7 @@
 #include "graph/compute_graph.h"
 #include "common/constants_define.h"
 #include "common/aicore_util_attr_define.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 

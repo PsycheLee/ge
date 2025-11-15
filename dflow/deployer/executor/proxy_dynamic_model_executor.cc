@@ -9,7 +9,7 @@
 
 #include "executor/proxy_dynamic_model_executor.h"
 #include "external/ge/ge_data_flow_api.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "common/utils/heterogeneous_profiler.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/scope_guard.h"

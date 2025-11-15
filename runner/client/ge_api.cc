@@ -21,7 +21,7 @@
 #include "common/profiling/profiling_properties.h"
 #include "base/err_msg.h"
 #include "external/ge/ge_api_types.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "register/custom_pass_helper.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"

@@ -9,7 +9,7 @@
 
 #include "utils.h"
 #include "ge/ge_api_types.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "runtime/rt.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"

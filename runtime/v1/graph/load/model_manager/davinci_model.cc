@@ -17,7 +17,7 @@
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
 #include "framework/common/runtime_tensor_desc.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "common/file_constant_utils.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "framework/common/op/ge_op_utils.h"
