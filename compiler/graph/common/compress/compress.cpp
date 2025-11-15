@@ -83,7 +83,7 @@ amctcmp::CompressMode GetMode(const CompressConfig& param)
 }
 }
 
-CmpStatus CompressWeights(char* input,
+CmpStatus CompressWeights(const char* input,
                           const CompressConfig& compressConfig,
                           char* indexs,
                           char* output,

@@ -17,7 +17,7 @@
 #include "external/graph/operator_factory.h"
 #include "debug/ge_log.h"
 #include "debug/ge_op_types.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "external/graph/attr_value.h"
 #include "graph/compute_graph.h"
 #include "graph/ge_context.h"

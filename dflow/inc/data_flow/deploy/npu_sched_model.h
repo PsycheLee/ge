@@ -10,7 +10,7 @@
 #ifndef INC_FRAMEWORK_HETEROGENEOUS_NPU_SCHED_MODEL_H_
 #define INC_FRAMEWORK_HETEROGENEOUS_NPU_SCHED_MODEL_H_
 #include <stdlib.h>
-#include "framework/common/ge_types.h"
+#include "common/ge_common/ge_types.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

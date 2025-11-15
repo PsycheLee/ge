@@ -11,7 +11,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "proto/task.pb.h"
 #include "graph_builder/bg_memory.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "graph_builder/bg_infer_shape.h"
 #include "common/checker.h"
 #include "engine/aicpu/kernel/aicpu_resource_manager.h"

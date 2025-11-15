@@ -80,6 +80,8 @@ set(engine_common_includes
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${OP_PROTO_DIR}
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 set(engine_src_path ${AIR_CODE_DIR}/compiler/engines/cpu_engine)
@@ -287,7 +289,7 @@ target_link_libraries(tf_engine_utest PRIVATE
     json
     runtime_aicpu_stub
     -Wl,--no-as-needed
-    slog
+    unified_dlog
     -ldl
     -lrt
     -lpthread
@@ -317,7 +319,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         json
         runtime_aicpu_stub
         -Wl,--no-as-needed
-        slog
+        unified_dlog
         -ldl
         -lrt
         -lpthread
@@ -345,7 +347,7 @@ else ()
         json
         runtime_aicpu_stub
         -Wl,--no-as-needed
-        slog
+        unified_dlog
         -ldl
         -lrt
         -lpthread
@@ -374,7 +376,7 @@ target_link_libraries(host_engine_utest PRIVATE
     json
     runtime_aicpu_stub
     -Wl,--no-as-needed
-    slog 
+    unified_dlog
     -ldl
     -lrt
     -lpthread

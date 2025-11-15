@@ -65,6 +65,7 @@ if (NOT DEFINED CMAKE_MODULE_PATH)
         )
     else()
         set(CMAKE_MODULE_PATH
+            ${CMAKE_CURRENT_LIST_DIR}/cmake/sub_modules
             ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
             ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -653,7 +654,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-compiler cpu_compiler udf_compiler)
         add_dependencies(ge-compiler atc_atc.bin)
         add_dependencies(ge-compiler fwk_atc.bin)
-        add_dependencies(ge-compiler compress compress_static compressweight compressweight_static)
+        add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine)
 
         add_custom_target(ge-executor)
         add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
@@ -663,7 +664,9 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-executor graph register lowering)
 
         add_custom_target(dflow-executor)
-        add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main)
+        add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main
+                udf_dump reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
+
         include(cmake/package.cmake)
     endif()
 endif()

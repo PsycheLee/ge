@@ -13,7 +13,7 @@
 #include "graph/op_desc.h"
 #include "single_op/single_op.h"
 #include "single_op/single_op_model.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 
 namespace ge {
 class AiCpuTaskBuilder {

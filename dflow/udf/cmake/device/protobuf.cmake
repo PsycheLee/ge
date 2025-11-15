@@ -29,8 +29,8 @@ set(PROTOBUF_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 set(CMAKE_CXX_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++)
 set(CMAKE_C_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc)
 
-if (BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
-set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v3.13.0/protobuf-3.13.0.tar.gz")
+if(NOT EXISTS ${OPEN_SOURCE_DIR})
+  set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v3.13.0/protobuf-3.13.0.tar.gz")
 
   # 下载/解压 protobuf 源码
   ExternalProject_Add(protobuf_src
@@ -89,7 +89,7 @@ else()
         -DLIB_PREFIX=base_ascend_
         -DCMAKE_SKIP_RPATH=TRUE
         -Dprotobuf_BUILD_TESTS=OFF
-        -DCMAKE_CXX_FLAGS=${HOST_PROTOBUF_CXXFLAGS}
+        -DCMAKE_CXX_FLAGS=${PROTOBUF_CXXFLAGS}
         -DCMAKE_INSTALL_PREFIX=${PROTOBUF_STATIC_PKG_DIR}
         -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
         -DABSL_COMPILE_OBJ=TRUE
@@ -173,7 +173,7 @@ set_target_properties(host_protoc PROPERTIES
 )
 add_dependencies(host_protoc protobuf_host_build)
 
-if (BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+if(NOT EXISTS ${OPEN_SOURCE_DIR})
   ExternalProject_Add(protobuf_static_build
     DEPENDS protobuf_src
     SOURCE_DIR ${PROTOBUF_SRC_DIR}

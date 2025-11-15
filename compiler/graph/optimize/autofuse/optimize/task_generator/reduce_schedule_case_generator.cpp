@@ -18,7 +18,7 @@
 #include "node_utils.h"
 #include "reduce_schedule_case_generator.h"
 #include "register/op_def_factory.h"
-
+#include "common/util/error_manager/error_manager.h"
 #include "graph/symbolizer/symbolic.h"
 
 namespace optimize {

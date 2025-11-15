@@ -18,7 +18,7 @@
 #include "framework/common/types.h"
 #include "common/hyper_status.h"
 #include "graph/debug/ge_attr_define.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "engine/aicpu/graph_builder/bg_aicpu_arg.h"
 #include "engine/aicpu/graph_builder/bg_ext_info.h"
 #include "graph/utils/node_utils.h"

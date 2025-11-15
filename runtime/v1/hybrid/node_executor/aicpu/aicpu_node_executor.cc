@@ -10,7 +10,7 @@
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
 #include "framework/common/taskdown_common.h"
 #include "formats/formats.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/utils/node_utils.h"
 #include "hybrid/executor/hybrid_execution_context.h"

@@ -9,7 +9,7 @@
 
 #include "graph/option/optimization_option_info.h"
 #include <unordered_set>
-#include "ge_common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 
 namespace {
 const std::map<ge::OoLevel, std::string> kOoLevelStr = {{ge::OoLevel::kO1, "O1"}, {ge::OoLevel::kO3, "O3"}};

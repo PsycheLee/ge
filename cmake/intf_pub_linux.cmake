@@ -27,7 +27,6 @@ target_compile_definitions(intf_pub_base INTERFACE
     $<$<CONFIG:Release>:CFG_BUILD_NDEBUG>
     $<$<CONFIG:Debug>:CFG_BUILD_DEBUG>
     LINUX=0
-    LOG_CPP
     $<$<BOOL:${ENABLE_TEST}>:SUPPORT_LARGE_MODEL_ENABLE=1>
 )
 

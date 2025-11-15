@@ -12,7 +12,7 @@
 #include "bg_ext_info.h"
 #include "runtime/kernel.h"
 #include "cce/fwk_adpt_struct.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "graph_builder/bg_infer_shape.h"
 
 namespace gert {

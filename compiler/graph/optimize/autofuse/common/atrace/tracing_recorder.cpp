@@ -8,7 +8,7 @@
 * ===================================================================================================================*/
 #include "tracing_recorder.h"
 #include "mmpa/mmpa_api.h"
-#include "utrace/atrace_pub.h"
+#include "atrace_pub.h"
 
 namespace ge {
 namespace {

@@ -15,7 +15,7 @@ endif()
 find_path(hccl_INCLUDE_DIR
     NAMES hccl/base.h
     PATH_SUFFIXES
-        include
+        pkg_inc
         include/experiment
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)

@@ -11,7 +11,7 @@
 
 #include <securec.h>
 #include "common/checker.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "framework/common/types.h"
 #include "graph/load/model_manager/memory_app_type_classifier.h"

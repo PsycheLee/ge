@@ -13,7 +13,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/load/model_manager/model_utils.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "graph/detail/attributes_holder.h"
 #include "common/checker.h"
 #include "common/dump/dump_utils.h"

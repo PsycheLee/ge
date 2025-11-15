@@ -120,6 +120,7 @@ target_link_libraries(st_parser_graph PRIVATE
     slog_headers
     json
     c_sec ascend_protobuf platform_stub_parser
+    mmpa_headers
     )
 
 
@@ -305,6 +306,7 @@ target_link_libraries(st_parser_common PRIVATE
     st_parser_proto st_parser_graph c_sec
     ascend_protobuf
     json
+    mmpa_headers
 )
 
 

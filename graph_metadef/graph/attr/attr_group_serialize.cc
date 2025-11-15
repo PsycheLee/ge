@@ -10,7 +10,7 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "attribute_group/attr_group_serialize.h"
 #include "attribute_group/attr_group_serializer_registry.h"
-#include "checker.h"
+#include "common/checker.h"
 
 namespace ge {
 graphStatus AttrGroupSerialize::SerializeAllAttr(proto::AttrGroups &attr_groups, const AttrStore &attr_store) {

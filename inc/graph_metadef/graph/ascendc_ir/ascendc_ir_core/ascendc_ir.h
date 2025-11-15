@@ -17,7 +17,7 @@
 #include "graph/symbolizer/symbolic.h"
 #include "graph/node.h"
 #include "graph/anchor.h"
-#include "debug/ge_util.h"
+#include "graph/debug/ge_util.h"
 #include "graph/utils/op_desc_utils.h"
 #include "external/graph/operator.h"
 #include "graph/utils/type_utils.h"

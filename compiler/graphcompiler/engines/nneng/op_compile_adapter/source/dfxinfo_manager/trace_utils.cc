@@ -6,7 +6,7 @@
 #include "dfxinfo_manager/trace_utils.h"
 #include <sstream>
 #include "common/common_utils.h"
-#include "utrace/atrace_pub.h"
+#include "atrace_pub.h"
 
 namespace te {
 namespace fusion {
