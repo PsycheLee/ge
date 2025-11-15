@@ -20,7 +20,7 @@
 #include "session/inner_session.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime_stub.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 namespace ge {
 namespace {

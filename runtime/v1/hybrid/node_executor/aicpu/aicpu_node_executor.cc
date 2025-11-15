@@ -16,7 +16,7 @@
 #include "hybrid/executor/hybrid_execution_context.h"
 #include "hybrid/model/hybrid_model.h"
 #include "runtime/rt.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/def_types.h"
 #include "common/utils/executor_utils.h"
 #include "graph/ge_context.h"

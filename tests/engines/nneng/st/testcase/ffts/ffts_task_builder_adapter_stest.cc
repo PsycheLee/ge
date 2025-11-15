@@ -20,7 +20,7 @@
 #include "common/util/op_info_util.h"
 #include "common/fe_inner_error_codes.h"
 #include "../fe_test_utils.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "../../../graph_constructor/graph_constructor.h"
 
 

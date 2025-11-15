@@ -14,7 +14,7 @@
 #include "dflow_session_manager.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
 

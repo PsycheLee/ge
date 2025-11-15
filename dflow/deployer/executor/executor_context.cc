@@ -9,7 +9,7 @@
 
 #include "executor/executor_context.h"
 #include <fstream>
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "nlohmann/json.hpp"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "executor/cpu_sched_event_dispatcher.h"

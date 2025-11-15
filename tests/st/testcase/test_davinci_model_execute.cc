@@ -48,7 +48,7 @@
 #include "depends/profiler/src/dump_stub.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "common/error_tracking/error_tracking.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
 #include "common/helper/model_parser_base.h"
 #include "common/global_variables/diagnose_switch.h"

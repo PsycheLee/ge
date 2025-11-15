@@ -22,7 +22,7 @@
 #include "graph/utils/anchor_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "framework/common/ge_types.h"
 
 namespace fe {

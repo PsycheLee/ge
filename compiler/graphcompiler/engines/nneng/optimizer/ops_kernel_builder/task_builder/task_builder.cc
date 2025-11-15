@@ -25,7 +25,7 @@
 #include "ops_kernel_builder/task_builder/cmo_task_builder.h"
 #include "adapter/common/task_builder_adapter_factory.h"
 #include "graph/utils/node_utils.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "runtime/rt_model.h"
 #include "runtime/mem.h"
 #include "runtime/stream.h"

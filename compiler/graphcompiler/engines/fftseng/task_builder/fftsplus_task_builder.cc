@@ -14,7 +14,7 @@
 #include "inc/ffts_type.h"
 #include "graph/utils/node_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "runtime/rt_model.h"
 #include "runtime/mem.h"
 #include "inc/ffts_utils.h"

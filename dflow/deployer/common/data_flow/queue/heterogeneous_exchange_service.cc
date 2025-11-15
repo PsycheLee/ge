@@ -17,7 +17,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "runtime/rt_mem_queue.h"
 #include "common/utils/bind_cpu_utils.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "common/utils/rts_api_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/util/mem_utils.h"

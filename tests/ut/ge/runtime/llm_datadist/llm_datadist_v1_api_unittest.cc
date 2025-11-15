@@ -22,7 +22,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "dlog_pub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "mem_utils.h"
 #include "llm_test_helper.h"
 

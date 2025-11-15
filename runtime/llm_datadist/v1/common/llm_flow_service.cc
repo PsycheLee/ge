@@ -9,7 +9,7 @@
 
 #include "ge/ge_error_codes.h"
 #include "common/llm_flow_service.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "swap_impl.h"
 #include "common/llm_checker.h"
 #include "common/llm_scope_guard.h"

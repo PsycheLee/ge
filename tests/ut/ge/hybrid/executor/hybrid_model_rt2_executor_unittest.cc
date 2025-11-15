@@ -32,7 +32,7 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
 #include "runtime/subscriber/global_dumper.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 using namespace ge;
 using namespace hybrid;

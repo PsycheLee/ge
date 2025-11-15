@@ -13,7 +13,7 @@
 
 #include "common/dump/dump_manager.h"
 #include "graph/ge_context.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 namespace ge {
 namespace hybrid {

@@ -21,7 +21,7 @@
 #include "graph/buffer.h"
 #include "../../fe_test_utils.h"
 #include "securec.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 #define protected public
 #define private public

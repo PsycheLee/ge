@@ -39,7 +39,7 @@
 #include "common/share_graph.h"
 #include "common/mem_conflict_share_graph.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/load/model_manager/model_args_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "stub/gert_runtime_stub.h"

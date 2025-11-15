@@ -24,7 +24,7 @@
 #include "ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "common/error_tracking/error_tracking.h"
 

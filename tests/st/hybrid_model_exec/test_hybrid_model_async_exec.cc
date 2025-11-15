@@ -62,7 +62,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "common/env_path.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 using namespace ge;
 using namespace gert;

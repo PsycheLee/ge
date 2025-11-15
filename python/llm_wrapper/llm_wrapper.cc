@@ -17,7 +17,7 @@
 #include <vector>
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "runtime/rt.h"
 #include "ge/ge_api.h"
 #include "graph/types.h"

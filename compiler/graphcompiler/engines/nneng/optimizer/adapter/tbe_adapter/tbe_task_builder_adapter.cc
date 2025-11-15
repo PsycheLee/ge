@@ -25,7 +25,7 @@
 #include "common/fe_inner_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/tuning_utils.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "securec.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_kernel_builder/task_builder/args_format_constructor.h"

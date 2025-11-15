@@ -32,7 +32,7 @@
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
 #include "../test_utils.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 using namespace std;
 using namespace ffts;

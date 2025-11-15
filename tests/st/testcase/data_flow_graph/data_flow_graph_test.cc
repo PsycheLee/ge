@@ -12,7 +12,7 @@
 #include <fstream>
 #include "external/ge/ge_api.h"
 #include "external/flow_graph/data_flow.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_graph_dsl/graph_dsl.h"

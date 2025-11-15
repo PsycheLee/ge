@@ -12,7 +12,7 @@
 
 #include <vector>
 #include "runtime/rt_model.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "graph/ge_tensor.h"
 #include "graph/compute_graph.h"
 #include "graph/op_desc.h"

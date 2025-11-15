@@ -9,7 +9,7 @@
 
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "graph/bin_cache/op_binary_cache.h"
-#include "external/runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "framework/common/taskdown_common.h"
 #include "graph/ge_context.h"
 #include "hybrid/executor/hybrid_execution_context.h"

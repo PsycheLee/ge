@@ -9,7 +9,7 @@
 
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/checker.h"
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 
 namespace ge {
 namespace {

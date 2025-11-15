@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <vector>
-#include "runtime/rt_error_codes.h"
+#include "rt_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
