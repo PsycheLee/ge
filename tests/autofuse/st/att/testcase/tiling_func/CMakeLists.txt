@@ -22,9 +22,7 @@ include(CMakePrintHelpers)
 cmake_print_variables(TOP_DIR)
 cmake_print_variables(CMAKE_CURRENT_SOURCE_DIR)
 
-SET(METADEF_DIR ${TOP_DIR}/base/metadef)
 message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
-message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 message(STATUS "Using environment variable ASCEND_INSTALL_LIB_PATH: ${ASCEND_INSTALL_LIB_PATH}")
 message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
 

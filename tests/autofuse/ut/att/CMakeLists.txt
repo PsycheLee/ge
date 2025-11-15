@@ -50,13 +50,6 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/
         ${TOP_DIR}/compiler/graph/optimize/autofuse
         ${TOP_DIR}/common
-        ${TOP_DIR}/base
-        ${TOP_DIR}/base/metadef
-        ${TOP_DIR}/base/metadef/inc
-        ${TOP_DIR}/base/metadef/inc/graph
-        ${TOP_DIR}/base/metadef/inc/external
-        ${TOP_DIR}/base/metadef/inc/graph/ascendc_ir
-        ${TOP_DIR}/base/metadef/inc/graph/utils
         ${ATT_DIR}/util
         ${ATT_DIR}/dtree
         ${ATT_DIR}/common_utils

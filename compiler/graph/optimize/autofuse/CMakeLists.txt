@@ -35,7 +35,6 @@ set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
 set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 if (ENABLE_OPEN_SRC)
-    set(METADEF_DIR ${CODE_ROOT_DIR}/../../../../base/metadef)
     set(GE_METADEF_DIR ${CODE_ROOT_DIR}/../../../../graph_metadef)
     set(GE_METADEF_INC_DIR ${CODE_ROOT_DIR}/../../../../inc/graph_metadef)
 
@@ -48,7 +47,6 @@ if (ENABLE_OPEN_SRC)
                 "Please using build_third_party.sh compile first.")
     endif ()
 else ()
-    set(METADEF_DIR ${TOP_DIR}/metadef)
     set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
     set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
 endif ()
@@ -56,7 +54,7 @@ endif ()
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
-        ${METADEF_DIR}/cmake/modules
+        ${GE_METADEF_DIR}/cmake/modules
         ${CODE_ROOT_DIR}/cmake/third_party/scripts/modules
     )
 endif()
@@ -88,12 +86,8 @@ include_directories(${GE_METADEF_INC_DIR}/graph)
 include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir)
 include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core)
 include_directories(${GE_METADEF_INC_DIR}/graph/ascendc_ir/utils)
-include_directories(${METADEF_DIR}/inc)
-include_directories(${METADEF_DIR}/pkg_inc)
-include_directories(${METADEF_DIR}/inc/external/exe_graph/runtime)
 include_directories(${GE_METADEF_INC_DIR}/graph/utils)
 include_directories(${GE_METADEF_DIR}/graph)
-include_directories(${METADEF_DIR})
 include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascendc/api)
 include_directories(${CODE_ROOT_DIR}/compiler/py_module)

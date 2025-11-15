@@ -49,13 +49,11 @@ target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register ascend_protobu
 target_include_directories(ascir_builtin_ops PRIVATE
         ../reg_func/v1/default_reg_func.h
         ../reg_func/v2/default_reg_func_v2.h
-        ${METADEF_DIR}
         ${GE_METADEF_INC_DIR}
         ${GE_METADEF_INC_DIR}/graph
         ${GE_METADEF_INC_DIR}/graph/ascendc_ir
         ${GE_METADEF_INC_DIR}/external
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator
-        #${METADEF_DIR}/graph/ascendc_ir/utils
         )
 
 set(ops_header_dir ${CMAKE_BINARY_DIR}/ascir_builtin_ops)
@@ -108,7 +106,6 @@ target_sources(aihac_codegen PRIVATE
 )
 
 target_include_directories(aihac_codegen PRIVATE
-    ${METADEF_DIR}
     ${GE_METADEF_INC_DIR}
     ${GE_METADEF_INC_DIR}/graph
     ${GE_METADEF_INC_DIR}/graph/ascendc_ir

@@ -10,5 +10,4 @@ target_include_directories(aihac_codegen PRIVATE
     ${CODE_ROOT_DIR}
     ${CODE_ROOT_DIR}/autofuse
     ${CODE_ROOT_DIR}/common
-    ${METADEF_DIR}/inc
 )

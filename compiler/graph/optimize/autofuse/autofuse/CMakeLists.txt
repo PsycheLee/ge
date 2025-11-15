@@ -8,7 +8,6 @@
 # ======================================================================================================================
 
 #########
-include_directories(${METADEF_DIR}/pkg_inc)
 
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 add_library(aihac_autofusion SHARED

@@ -10,7 +10,6 @@
 
 # print usage message
 ATT_PROJECT_PATH=${HOME}
-export METADEF_BASE_PATH=$ATT_PROJECT_PATH/../base/metadef/
 echo "Set ATT_PROJECT_PATH to $ATT_PROJECT_PATH"
 usage() {
   echo "Usage:"
@@ -75,8 +74,7 @@ cmake_command() {
 set_env() {
   # 优先使用ATT工程生成的so
   so_directories=$(find "$ATT_PROJECT_PATH/../build/" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
-  metadef_so_directories=$(find "${METADEF_BASE_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
-  all_directories="$so_directories $metadef_so_directories"
+  all_directories="$so_directories
   for dir in $all_directories; do
     export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
     echo "Scans dir=$dir"
