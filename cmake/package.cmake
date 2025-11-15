@@ -215,7 +215,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
     install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
-            graph lowering register_static graph_base model_deployer data_flow_base hcom_executor
+            graph lowering register_static graph_base model_deployer npu_sched_model_loader data_flow_base hcom_executor
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -294,7 +294,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
 elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     message(STATUS "************Install dflow-executor packages***************")
-    install(TARGETS npu_sched_model_loader udf_dump reader_writer udf_profiling flow_func built_in_flowfunc
+    install(TARGETS udf_dump reader_writer udf_profiling flow_func built_in_flowfunc
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )

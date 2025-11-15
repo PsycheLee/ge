@@ -10,7 +10,6 @@
         <path value="$(TARGET_ENV)/devlib/device"/>
     </dir_info>
     <file_info value="lib64" copy_type="delivery" src_path="" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="550">
-        <file value="libnpu_sched_model_loader.so" file_type="shared" pkg_inner_softlink="dflow-executor:/lib64/libnpu_sched_model_loader.so"/>
         <file value="libudf_dump.so" file_type="shared"/>
         <file value="libreader_writer.so" file_type="shared"/>
         <file value="libudf_profiling.so" file_type="shared"/>

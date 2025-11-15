@@ -181,10 +181,10 @@ checkopts() {
     esac
   done
 
+  # dflow-executor子包依赖ge-executor包，所以不能同时编译
   if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ] && [ "X$ENABLE_DFLOW_EXECUTOR_PKG" != "Xon" ]; then
     ENABLE_GE_COMPILER_PKG="on"
     ENABLE_GE_EXECUTOR_PKG="on"
-    ENABLE_DFLOW_EXECUTOR_PKG="on"
   fi
 
   set +e
@@ -303,7 +303,6 @@ main() {
 
   if [ "X$ENABLE_GE_COMPILE" != "Xon" ] && [ "X$ENABLE_ENGINES_COMPILE" != "Xon" ] && [ "X$ENABLE_EXECUTOR_C_COMPILE" != "Xon" ] && [ "X$ENABLE_DFLOW_COMPILE" != "Xon" ]; then
     ENABLE_GE_COMPILE="on"
-    ENABLE_DFLOW_COMPILE="on"
     ENABLE_ENGINES_COMPILE="on"
   fi
 
