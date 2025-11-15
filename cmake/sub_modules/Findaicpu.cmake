@@ -65,7 +65,7 @@ if(aicpu_FOUND)
 
     add_library(aicpu_headers INTERFACE IMPORTED)
     set_target_properties(aicpu_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR};${aicpu_INCLUDE_DIR}/.."
+        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR}/..;${aicpu_INCLUDE_DIR};${aicpu_INCLUDE_DIR}/aicpu_schedule;${aicpu_INCLUDE_DIR}/common;${aicpu_INCLUDE_DIR}/cpu_kernels;${aicpu_INCLUDE_DIR}/queue_schedule;${aicpu_INCLUDE_DIR}/tsd"
     )
 
     include(CMakePrintHelpers)
