@@ -189,11 +189,18 @@ std::vector<gert::bg::ValueHolderPtr> LaunchHcomOpKernel(const HcomLaunchArg &ar
     inputs.emplace_back(args.stream);
     inputs.emplace_back(gert::bg::ValueHolder::CreateConst(&inputNum, sizeof(inputNum)));
     inputs.emplace_back(gert::bg::ValueHolder::CreateConst(&outputNum, sizeof(outputNum)));
-    inputs.insert(inputs.end(), inputAddrs.begin(), inputAddrs.end());
-    inputs.insert(inputs.end(), outputAddrs.begin(), outputAddrs.end());
     inputs.insert(inputs.end(), inputShapes.begin(), inputShapes.end());
     inputs.insert(inputs.end(), outputShapes.begin(), outputShapes.end());
-    return gert::bg::ValueHolder::CreateDataOutput("LaunchHcomKernel", inputs, outputAddrs.size());
+    auto prepareHcomKernel = gert::bg::ValueHolder::CreateDataOutput("PrepareHcomKernel", inputs, 1);
+    if (prepareHcomKernel.size() == 0) {
+        HCCL_ERROR("[LaunchHcomOpKernel] prepareHcomKernel size is 0, please check input param");
+        return prepareHcomKernel;
+    }
+    std::vector<gert::bg::ValueHolderPtr> launchInputs;
+    launchInputs.emplace_back(prepareHcomKernel[0]);
+    launchInputs.insert(launchInputs.end(), inputAddrs.begin(), inputAddrs.end());
+    launchInputs.insert(launchInputs.end(), outputAddrs.begin(), outputAddrs.end());
+    return gert::bg::ValueHolder::CreateDataOutput("LaunchHcomKernel", launchInputs, outputAddrs.size());
 }
 
 std::vector<gert::bg::DevMemValueHolderPtr> LaunchRecvOpKernel(const HcomLaunchArg &args, const ge::NodePtr &node,

@@ -13,8 +13,8 @@
 
 #include "base/err_msg.h"
 #include <dlog_pub.h>
-#include <hccl/base.h>
-#include <hccl/hccl_types.h>
+#include "hccl/base.h"
+#include "hccl/hccl_types.h"
 #include <securec.h>
 #include <iostream>
 #include <sstream>

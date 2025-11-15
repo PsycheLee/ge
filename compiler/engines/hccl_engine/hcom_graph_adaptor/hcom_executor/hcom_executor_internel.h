@@ -20,7 +20,7 @@
 #include <hcom_executor.h>
 #include "executor_message.h"
 #include "hcom_log.h"
-#include "hcom.h"
+#include "hccl/hcom.h"
 #include "hcom_acl_adapter.h"
 
 #ifdef __cplusplus

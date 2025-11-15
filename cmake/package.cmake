@@ -150,6 +150,10 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
         ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_gradient_split_tune.h
+                  ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_ops_stores.h
+        DESTINATION ${BUILD_COMPONENT}/include/ge
+    )
     install(FILES ${EXTERNAL_GE_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
@@ -265,6 +269,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
         DESTINATION ${BUILD_COMPONENT}/include/register
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_executor.h
+        DESTINATION ${BUILD_COMPONENT}/include/graph
     )
     set(EXTERNAL_REGISTER_FILES
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_base.h
