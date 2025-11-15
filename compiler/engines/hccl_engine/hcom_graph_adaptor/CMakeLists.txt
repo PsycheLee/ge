@@ -101,14 +101,17 @@ if(BUILD_OPEN_PROJECT)
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/auto_tuning
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/calculation_tool
-        ${ASCEND_INSTALL_PATH}/hccl/include
         ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/experiment
-        ${ASCEND_INSTALL_PATH}/include/experiment/hccl
-        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+        ${ASCEND_INSTALL_PATH}/include/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+        ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+        ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu
+        ${ASCEND_INSTALL_PATH}/pkg_inc/dump
+        ${ASCEND_INSTALL_PATH}/include/msprof
+        ${ASCEND_INSTALL_PATH}/include/adump/external
+        ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
         ${METADEF_DIR}/inc
@@ -123,14 +126,17 @@ if(BUILD_OPEN_PROJECT)
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/auto_tuning
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/calculation_tool
-        ${ASCEND_INSTALL_PATH}/hccl/include
         ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/experiment
-        ${ASCEND_INSTALL_PATH}/include/experiment/hccl
-        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+        ${ASCEND_INSTALL_PATH}/include/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+        ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+        ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu
+        ${ASCEND_INSTALL_PATH}/pkg_inc/dump
+        ${ASCEND_INSTALL_PATH}/include/msprof
+        ${ASCEND_INSTALL_PATH}/include/adump/external
+        ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
         ${METADEF_DIR}/inc
@@ -146,14 +152,17 @@ if(BUILD_OPEN_PROJECT)
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/auto_tuning
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/calculation_tool
-        ${ASCEND_INSTALL_PATH}/hccl/include
         ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/experiment
-        ${ASCEND_INSTALL_PATH}/include/experiment/hccl
-        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+        ${ASCEND_INSTALL_PATH}/include/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+        ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+        ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu
+        ${ASCEND_INSTALL_PATH}/pkg_inc/dump
+        ${ASCEND_INSTALL_PATH}/include/msprof
+        ${ASCEND_INSTALL_PATH}/include/adump/external
+        ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
         ${METADEF_DIR}/inc
@@ -169,14 +178,17 @@ if(BUILD_OPEN_PROJECT)
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/auto_tuning
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin
         ${CMAKE_CURRENT_SOURCE_DIR}/ge_plugin/calculation_tool
-        ${ASCEND_INSTALL_PATH}/hccl/include
         ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/experiment
-        ${ASCEND_INSTALL_PATH}/include/experiment/hccl
-        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
-        ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
-        ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+        ${ASCEND_INSTALL_PATH}/include/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+        ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+        ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu
+        ${ASCEND_INSTALL_PATH}/pkg_inc/dump
+        ${ASCEND_INSTALL_PATH}/include/msprof
+        ${ASCEND_INSTALL_PATH}/include/adump/external
+        ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
         ${METADEF_DIR}/inc
@@ -210,7 +222,6 @@ if(BUILD_OPEN_PROJECT)
         lowering
         gert
         platform
-        hccl
         error_manager
         -Wl,--as-needed
         -lpthread
@@ -228,7 +239,6 @@ if(BUILD_OPEN_PROJECT)
         lowering
         gert
         platform
-        hccl
         error_manager
         -Wl,--as-needed
         -lpthread
@@ -246,7 +256,6 @@ if(BUILD_OPEN_PROJECT)
         lowering
         gert
         platform
-        hccl
         error_manager
         -Wl,--as-needed
         -lpthread
@@ -264,7 +273,6 @@ if(BUILD_OPEN_PROJECT)
         lowering
         gert
         platform
-        hccl
         error_manager
         -Wl,--as-needed
         -lpthread

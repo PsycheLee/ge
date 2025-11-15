@@ -34,6 +34,7 @@
         <file value="tensor.h" pkg_inner_softlink="ge-executor:/include/graph/tensor.h"/>
         <file value="kernel_launch_info.h" pkg_inner_softlink="ge-executor:/include/graph/kernel_launch_info.h"/>
         <file value="arg_desc_info.h" pkg_inner_softlink="ge-executor:/include/graph/arg_desc_info.h"/>
+        <file value="hcom_executor.h" pkg_inner_softlink="ge-executor:/include/graph/hcom_executor.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440">
         <file value="kernel_registry.h" pkg_inner_softlink="ge-executor:/include/register/kernel_registry.h" feature="comm"/>

@@ -646,7 +646,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-compiler parser_common aicore_utils op_compile_adapter aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
                                      slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
                                      eager_style_graph_builder_base eager_style_graph_builder_base_static gen_esb aihac_ir
-                                     aihac_ir_register aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python)
+                                     aihac_ir_register aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python
+                                     hcom_gradient_split_tune hcom_graph_adaptor hcom_opskernel_builder hcom_gradtune_opskernel_builder)
         add_dependencies(ge-compiler fmk_parser ge_compiler fmk_onnx_parser ge_runner)
         add_dependencies(ge-compiler engine)
         add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder
@@ -658,7 +659,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 
         add_custom_target(ge-executor)
         add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
-                                     graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base)
+                                     graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base hcom_executor)
         add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering)
         add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering register_static)
         add_dependencies(ge-executor graph register lowering)
