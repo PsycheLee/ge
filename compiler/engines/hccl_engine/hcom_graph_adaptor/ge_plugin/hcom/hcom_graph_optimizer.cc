@@ -46,7 +46,7 @@ HcomGraphOptimizer::~HcomGraphOptimizer()
 std::map<HcclCMDType, std::pair<std::string, std::string>> AivSuperKernelMap = {
     {HcclCMDType::HCCL_CMD_ALLTOALL, {"/hccl_a2a_superkernel",  "sk_alltoall"}},
     {HcclCMDType::HCCL_CMD_ALLGATHER, {"/hccl_ag_superkernel",  "sk_allgather"}},
-    {HcclCMDType::HCCL_CMD_REDUCE_SCATTER, {"/hccl_rs_superkernel", "sk_reduce_scatter"}},
+    {HcclCMDType::HCCL_CMD_REDUCE_SCATTER, {"/hccl_rs_superkernel", "sk_reducescatter"}},
     {HcclCMDType::HCCL_CMD_ALLREDUCE, {"/hccl_ar_superkernel", "sk_allreduce"}},
 };
 
@@ -234,8 +234,8 @@ ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph)
         HCCL_ERROR("[Optimize][OriginalGraph]graph[%s]: Original Optimize failed. ret[%d]",
             graph.GetName().c_str(), ret), ge::INTERNAL_ERROR);
     ge::TraceManager::GetInstance().ClearTraceOwner();
-    ge::GraphUtils::DumpGEGraph(graph.shared_from_this(), "HcclAfaterOptimizeOriginalGraph");
-    ge::GraphUtils::DumpGEGraphToOnnx(graph, "HcclAfaterOptimizeOriginalGraph");
+    ge::GraphUtils::DumpGEGraph(graph.shared_from_this(), "HcclAfterOptimizeOriginalGraph");
+    ge::GraphUtils::DumpGEGraphToOnnx(graph, "HcclAfterOptimizeOriginalGraph");
     HCCL_INFO("graph[%s] end fusion HcomReduce Op.", graph.GetName().c_str());
     return ge::SUCCESS;
 }
@@ -760,7 +760,7 @@ HcclResult HcomGraphOptimizer::SetSuperKernelScopeAttr(ge::ComputeGraph &graph)
                 ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
                 ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
                 funcName = it->second.second;
-                ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+                ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
             } else {
                 HCCL_INFO("no support aiv, del superKernelScope attr");
                 opDescPtr->DelAttr("_super_kernel_scope");

@@ -261,33 +261,8 @@ HcclResult hrtMalloc(void **devPtr, u64 size, bool level2Address)
 #endif
 }
 
-// // 后续替换aclrtMemcpyAsyncWithOffset
-// HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset, const void **src, uint64_t count,
-//     uint64_t srcOffset, rtStream_t stream)
-// {
-//     CHK_PTR_NULL(dst);
-//     CHK_PTR_NULL(src);
-//     CHK_PTR_NULL(stream);
-
-//     if (count == 0) {
-//         HCCL_WARNING("Call hrtMemcpyAddrAsync, count [%d]", count);
-//         return HCCL_SUCCESS;
-//     }
-
-//     rtError_t ret = rtMemcpyAsyncWithOffset(dst, destMax, destOffset, src, count, srcOffset,
-//         RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, stream);
-
-//     HCCL_DEBUG("Call hrtMemcpyAddrAsync, return value[%d], dstAddr[%p], destMax[%llu], destOffset[%llu], "\
-//         "srcAddr[%p], count[%llu], srcOffset[%llu]", ret, dst, destMax, destOffset, src, count, srcOffset);
-
-//     CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[AsyncCopy][Mem] rt memory async copy failed, "\
-//         "return[%d], para: dstAddr[%p], destMax[%llu], destOffset[%llu], srcAddr[%p], count[%llu], srcOffset[%llu], "\
-//         "stream[%p].",\
-//         ret, dst, destMax, destOffset, src, count, srcOffset, stream), HCCL_E_RUNTIME);
-
-//     return HCCL_SUCCESS;
-// }
-HcclResult hrtMemcpyAddrAsync(void *dst, uint64_t destMax, uint64_t destOffset, const void *src, uint64_t count,
+// 后续替换aclrtMemcpyAsyncWithOffset
+HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset, const void **src, uint64_t count,
     uint64_t srcOffset, rtStream_t stream)
 {
     CHK_PTR_NULL(dst);
@@ -299,21 +274,17 @@ HcclResult hrtMemcpyAddrAsync(void *dst, uint64_t destMax, uint64_t destOffset, 
         return HCCL_SUCCESS;
     }
 
-    rtError_t ret = rtMemcpyD2DAddrAsync(dst, destMax, destOffset, src, count, srcOffset, stream);
+    aclError ret = aclrtMemcpyAsyncWithOffset(dst, destMax, destOffset, src, count, srcOffset,
+        ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, stream);
 
     HCCL_DEBUG("Call hrtMemcpyAddrAsync, return value[%d], dstAddr[%p], destMax[%llu], destOffset[%llu], "\
         "srcAddr[%p], count[%llu], srcOffset[%llu]", ret, dst, destMax, destOffset, src, count, srcOffset);
 
-    if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
-        HCCL_WARNING("hrtMemcpyAddrAsync is not supported.", ret);
-        return HCCL_E_NOT_SUPPORT;
-    }
-
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[AsyncCopy][Mem]errNo[0x%016llx] rt memory async copy failed, "\
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[AsyncCopy][Mem] rt memory async copy failed, "\
         "return[%d], para: dstAddr[%p], destMax[%llu], destOffset[%llu], srcAddr[%p], count[%llu], srcOffset[%llu], "\
         "stream[%p].",\
-        HCCL_ERROR_CODE(HCCL_E_RUNTIME), ret, dst, destMax, destOffset, src, count, srcOffset, stream), HCCL_E_RUNTIME);
-        
+        ret, dst, destMax, destOffset, src, count, srcOffset, stream), HCCL_E_RUNTIME);
+
     return HCCL_SUCCESS;
 }
 

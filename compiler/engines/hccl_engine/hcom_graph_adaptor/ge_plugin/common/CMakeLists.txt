@@ -14,6 +14,8 @@ target_sources(hcom_graph_adaptor  PRIVATE
     hcom_base_funs.cc
     hcom_acl_adapter.cc
     hcom_log.cc
+    dlhcclops_function.cc
+    adatper_hcclops.cc
 )
 
 target_sources(hcom_executor  PRIVATE
@@ -22,6 +24,8 @@ target_sources(hcom_executor  PRIVATE
     hcom_base_funs.cc
     hcom_acl_adapter.cc
     hcom_log.cc
+    dlhcclops_function.cc
+    adatper_hcclops.cc
 )
 
 target_sources(hcom_opskernel_builder PRIVATE

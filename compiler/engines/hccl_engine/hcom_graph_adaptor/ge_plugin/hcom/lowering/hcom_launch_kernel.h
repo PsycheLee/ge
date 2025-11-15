@@ -39,61 +39,89 @@ struct HcomOpLaunchArgs {
     std::vector<gert::Shape> outputShapes;
 };
 
-std::vector<std::string> PrintLaunchArgs(const gert::KernelContext *context);
-ge::graphStatus LaunchHcomKernel(gert::KernelContext *context);
+struct HcomOpInputStruct {
+    HcomOpLaunchArgs launchArgs;
+    HcclComm hcclComm;
 #ifndef OPEN_BUILD_PROJECT
-ge::graphStatus LaunchHcomKernelV2(gert::KernelContext *context);
+    void *hcclCommPtr = nullptr;
 #endif
-HcclResult GetHcomOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs& args);
-ge::graphStatus LaunchHcomKernelInitComm(gert::KernelContext *context);
+    void* commInputPtr = nullptr;
+    void* commOutputPtr = nullptr;
+    std::vector<uint64_t> inputsCount = {};
+    std::vector<uint32_t> sliceIdxs = {};
+    u64 commInputSize = 0;
+    u64 commOutputSize = 0;
+    uint64_t count = 0;
+    uint64_t sendCount = 0;
+    uint64_t recvCount = 0;
+    HcclWorkflowMode lastWorkflowMode = HcclWorkflowMode::HCCL_WORKFLOW_MODE_RESERVED;
+};
 
-ge::graphStatus BuildHcclOutputShapeOutputs(const ge::FastNode *node, gert::KernelContext *context);
-HcclResult GetRecvOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs& args);
-ge::graphStatus HcomGetRecvBeforeKernel(HcomOpLaunchArgs& args, std::vector<int64_t>& recvShape);
+std::vector<std::string> PrintLaunchArgs(const gert::KernelContext *context);
+ge::graphStatus PrepareHcomKernel(gert::KernelContext *context);
+#ifndef OPEN_BUILD_PROJECT
+ge::graphStatus PrepareHcomKernelV2(gert::KernelContext *context);
+#endif
+ge::graphStatus LaunchHcomKernel(gert::KernelContext *context);
 ge::graphStatus LaunchRecvKernel(gert::KernelContext *context);
-HcclResult HcomReduceScatterVKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomAllGatherVKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomAllToAllVKernel(HcomOpLaunchArgs& launchArgs);
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllToAllVKernelV2(HcomOpLaunchArgs& launchArgs);
-#endif
-HcclResult HcomAllToAllVCKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomAllToAllKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomGatherAllToAllVKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomAllGatherKernel(HcomOpLaunchArgs& launchArgs);
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllGatherKernelV2(HcomOpLaunchArgs& launchArgs);
-#endif
-HcclResult HcomAllReduceKernel(HcomOpLaunchArgs& launchArgs);
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllReduceKernelV2(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomAllToAllVCKernelV2(HcomOpLaunchArgs& launchArgs);
-#endif
-HcclResult HcomBroadcastKernel(HcomOpLaunchArgs& launchArgs);
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomBroadcastKernelV2(HcomOpLaunchArgs& launchArgs);
-#endif
-HcclResult HcomReduceScatterKernel(HcomOpLaunchArgs& launchArgs);
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomReduceScatterKernelV2(HcomOpLaunchArgs& launchArgs);
-#endif
-HcclResult HcomReduceKernel(HcomOpLaunchArgs& launchArgs);
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomReduceKernelV2(HcomOpLaunchArgs& launchArgs);
-#endif
-HcclResult RemoteScatterWriteKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomCollRemotePairedParaCheck(const HcomRemoteOperationParams &params);
-HcclResult HcomSendKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomRemoteReadKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomRemoteWriteKernel(HcomOpLaunchArgs& launchArgs);
-HcclResult HcomRemoteRefReadKernel(HcomOpLaunchArgs& launchArgs);
+ge::graphStatus LaunchHcomKernelInitComm(gert::KernelContext *context);
+ge::graphStatus BuildHcclOutputShapeOutputs(const ge::FastNode *node, gert::KernelContext *context);
+ge::graphStatus BuildPrepareHcomKernelOutput(const ge::FastNode *node, gert::KernelContext *context);
+ge::graphStatus HcomGetRecvBeforeKernel(HcomOpLaunchArgs& args, std::vector<int64_t>& recvShape);
+
+HcclResult GetHcomOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs& args);
+HcclResult GetRecvOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs& args);
 HcclResult HcomGetBatchAllReduceInfo(const HcomOpLaunchArgs &launchArgs, uint64_t maxCommCount,
     std::vector<uint32_t> &sliceIdxs, std::vector<uint64_t> &inputsCount);
 HcclResult HcomCopyInputsToCCLbuff(const HcomOpLaunchArgs &launchArgs, uint32_t inputsNum, uint32_t inputsOffset,
-    std::vector<uint64_t> &inputsCount, void *cclBuff, uint64_t cclBuffSize, uint64_t &commCount);
+    std::vector<uint64_t> &inputsCount, void *cclBuff, uint64_t cclBuffSize, uint64_t &commCount, std::vector<void*>& inputAddrs);
+HcclResult HcomCopyCCLbuffToOutnputs(const HcomOpLaunchArgs &launchArgs, uint32_t outputsNum, uint32_t outputsOffset,
+    std::vector<uint64_t> &outputsCount, void *cclBuff, std::vector<void*>& outputAddrs);
 HcclResult GetCountByShape(const gert::Shape& shape, HcclDataType dataType, uint64_t& count);
 HcclResult GetSendCountByShapeAlign(const gert::Shape& shape, HcclDataType dataType, uint64_t& count);
 uint64_t RoundUp(const uint64_t originValue, const uint64_t multiple);
-bool IsRemoteOpType(HcomOpType opType);
+
+HcclResult HcomAllGatherKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllGatherVKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllReduceKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomBroadcastKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomReduceScatterKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomReduceScatterVKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllToAllVKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllToAllVCKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllToAllKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomReduceKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomSendKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+
+HcclResult HcomLaunchAllGatherKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllGatherVKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllReduceKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchBroadcastKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchReduceScatterKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchReduceScatterVKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllToAllVKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllToAllVCKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllToAllKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchReduceKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchSendKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomAllGatherKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllReduceKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomBroadcastKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomReduceScatterKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllToAllVKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomAllToAllVCKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+HcclResult HcomReduceKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct);
+
+HcclResult HcomLaunchAllGatherKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllReduceKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchBroadcastKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchReduceScatterKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllToAllVKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchAllToAllVCKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+HcclResult HcomLaunchReduceKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs);
+#endif
+
 } // namespace hccl
 #endif // HCOM_LAUNCH_KERNEL_H

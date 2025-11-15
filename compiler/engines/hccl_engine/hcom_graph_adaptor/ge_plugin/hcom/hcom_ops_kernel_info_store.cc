@@ -21,7 +21,7 @@
 #include "framework/memory/memory_api.h"
 #include "framework/common/ge_types.h" // ge对外options
 #include "external/graph/types.h"
-#include "hcom.h"
+#include "hccl/hcom.h"
 #include "hcom_graph_optimizer.h"
 #include "graph/ge_local_context.h"
 #include "hccl/hccl_ex.h"
@@ -1283,11 +1283,11 @@ HcclResult HcomOpsKernelInfoStore::RefreshAllgatherOutputAddr(DevType deviceType
             u64 userOutMemOffset = outputOffset + (count * unitSize * i);
             u64 indirectOutCCLBufOffset = curSize * i;
             u64 outputMaxSize = count * unitSize * rankSize;
-            // CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, userOutMemOffset,
-            //     static_cast<const void**>(static_cast<void*>(&indirectOutCCLbufPtr)),
-            //     curSize, indirectOutCCLBufOffset, stream));
-            CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, userOutMemOffset, indirectOutCCLbufPtr,
+            CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, userOutMemOffset,
+                static_cast<const void**>(static_cast<void*>(&indirectOutCCLbufPtr)),
                 curSize, indirectOutCCLBufOffset, stream));
+            // CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, userOutMemOffset, indirectOutCCLbufPtr,
+            //     curSize, indirectOutCCLBufOffset, stream));
 
             HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p curSize=%llu "\
                 "userOutMemOffset=%llu indirectOutCCLBufOffset=%llu.", outputAddr, indirectOutCCLbufPtr, &commOutputPtr,
@@ -1604,11 +1604,11 @@ HcclResult HcomOpsKernelInfoStore::RefreshReduceScatterInputAddr(DevType deviceT
             u64 userInMemOffset = inputOffset + (count * unitSize * i);
             u64 indirectInCCLBufOffset = curSize * i;
 
-            // CHK_RET(hrtMemcpyAddrAsync(&indirectInCCLbufPtr, commInputSize, indirectInCCLBufOffset,
-            //     static_cast<const void**>(static_cast<void*>(&inputAddr)),
-            //     curSize, userInMemOffset, stream));
-            CHK_RET(hrtMemcpyAddrAsync(indirectInCCLbufPtr, commInputSize, indirectInCCLBufOffset, inputAddr,
-                 curSize, userInMemOffset, stream));
+            CHK_RET(hrtMemcpyAddrAsync(&indirectInCCLbufPtr, commInputSize, indirectInCCLBufOffset,
+                static_cast<const void**>(static_cast<void*>(&inputAddr)),
+                curSize, userInMemOffset, stream));
+            // CHK_RET(hrtMemcpyAddrAsync(indirectInCCLbufPtr, commInputSize, indirectInCCLBufOffset, inputAddr,
+            //      curSize, userInMemOffset, stream));
 
             HCCL_DEBUG("indirectInCCLbufPtr=%p, inputAddr=%p, &commInputPtr=%p commInputPtr=%p curSize=%llu "\
                 "userInMemOffset=%llu indirectInCCLBufOffset=%llu.", indirectInCCLbufPtr, inputAddr, &commInputPtr,
@@ -2638,11 +2638,11 @@ HcclResult HcomOpsKernelInfoStore::RefreshInputAddr(DevType deviceType, u32 shap
         HCCL_DEBUG("indirectInCCLbufPtr=%p, inputAddr=%p, &commInputPtr=%p commInputPtr=%p", indirectInCCLbufPtr,
             inputAddr, &commInputPtr, commInputPtr);
     } else {
-        // CHK_RET(hrtMemcpyAddrAsync(&indirectInCCLbufPtr, commInputSize, 0,
-        //     static_cast<const void**>(static_cast<void*>(&inputAddr)),
-        //     curSize, inputOffset, stream));
-        CHK_RET(hrtMemcpyAddrAsync(indirectInCCLbufPtr, commInputSize, 0, inputAddr,
-             curSize, inputOffset, stream));
+        CHK_RET(hrtMemcpyAddrAsync(&indirectInCCLbufPtr, commInputSize, 0,
+            static_cast<const void**>(static_cast<void*>(&inputAddr)),
+            curSize, inputOffset, stream));
+        // CHK_RET(hrtMemcpyAddrAsync(indirectInCCLbufPtr, commInputSize, 0, inputAddr,
+        //      curSize, inputOffset, stream));
 
         HCCL_DEBUG("indirectInCCLbufPtr=%p, inputAddr=%p, &commInputPtr=%p commInputPtr=%p curSize=%llu "\
             "inputOffset=%llu", indirectInCCLbufPtr, inputAddr, &commInputPtr, commInputPtr, curSize, inputOffset);
@@ -2700,10 +2700,10 @@ HcclResult HcomOpsKernelInfoStore::RefreshOutputAddr(DevType deviceType, u32 sha
         HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p", outputAddr,
             indirectOutCCLbufPtr, &commOutputPtr, commOutputPtr);
     } else {
-        // CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, outputOffset,
-        //     static_cast<const void**>(static_cast<void*>(&indirectOutCCLbufPtr)), curSize, 0, stream));
-        CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, outputOffset, indirectOutCCLbufPtr,
-            curSize, 0, stream));
+        CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, outputOffset,
+            static_cast<const void**>(static_cast<void*>(&indirectOutCCLbufPtr)), curSize, 0, stream));
+        // CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, outputOffset, indirectOutCCLbufPtr,
+        //     curSize, 0, stream));
 
         HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p curSize=%llu "\
             "outputOffset=%llu", outputAddr, indirectOutCCLbufPtr, &commOutputPtr, commOutputPtr, curSize,
@@ -2747,10 +2747,10 @@ HcclResult HcomOpsKernelInfoStore::RefreshOutputAddr(DevType deviceType, u32 sha
         HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p", outputAddr,
             indirectInCCLbufPtr, &commInputPtr, commInputPtr);
     } else {
-        // CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, outputOffset,
-        //     static_cast<const void**>(static_cast<void*>(&indirectInCCLbufPtr)), curSize, 0, stream));
-        CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, outputOffset, indirectInCCLbufPtr,
-            curSize, 0, stream));
+        CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, outputOffset,
+            static_cast<const void**>(static_cast<void*>(&indirectInCCLbufPtr)), curSize, 0, stream));
+        // CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, outputOffset, indirectInCCLbufPtr,
+        //     curSize, 0, stream));
 
         HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p curSize=%llu "\
             "outputOffset=%llu", outputAddr, indirectInCCLbufPtr, &commInputPtr, commInputPtr, curSize, outputOffset);
