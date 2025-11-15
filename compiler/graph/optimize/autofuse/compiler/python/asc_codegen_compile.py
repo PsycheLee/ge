@@ -66,6 +66,7 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
                f" tiling_api graph_base register)\n")
     source += f"target_include_directories({kernel_name} PRIVATE\n"
     source += f"    {ASCEND_PATH}/include\n"
+    source += f"    {ASCEND_PATH}/pkg_inc/base\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api\n"
@@ -204,7 +205,6 @@ def timestamp_set(is_start_stamp, graph_name, stage, need_report=False):
         ascir.utils.duration_record([stage, graph_name], int(start), int(cost_time))
     if need_report:
         ascir.utils.report_durations()
-
 
 def ascendc_clean(temp_dir):
     src_directory = os.getcwd()
@@ -434,6 +434,7 @@ def build_pgo_compile_command(source_file, output_file):
     base_cmd = ["g++", "-std=c++17", "-O2", "-fPIC"]
     includes = [
         f"-I{ASCEND_PATH}/include/",
+        f"-I{ASCEND_PATH}/pkg_inc/base",
         f"-I{ASCEND_PATH}/include/experiment/runtime",
         f"-I{ASCEND_PATH}/include/experiment/msprof",
         f"-I{mspti_dir}/include"
