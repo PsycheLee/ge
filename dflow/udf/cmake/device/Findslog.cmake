@@ -30,7 +30,6 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
     unset(_cmake_targets_not_defined)
     unset(_cmake_expected_targets)
     unset(CMAKE_IMPORT_FILE_VERSION)
-    cmake_policy(POP)
     return()
 endif()
 
@@ -47,7 +46,6 @@ find_path(_INCLUDE_DIR
     NAMES dlog_pub.h
     PATH_SUFFIXES
         pkg_inc/base
-        include/toolchain
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 

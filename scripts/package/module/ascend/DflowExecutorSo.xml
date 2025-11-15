@@ -15,6 +15,8 @@
         <file value="libudf_profiling.so" file_type="shared"/>
         <file value="libflow_func.so" file_type="shared"/>
         <file value="libbuilt_in_flowfunc.so" file_type="shared"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="" dst_path="lib64" install_path="dflow-executor:/pkg" install_type="all" install_mod="550">
         <file value="udf-device.tar.gz" optional="true" install_mod="440"/>
     </file_info>
     <file_info value="udf_stublib" copy_type="delivery" src_path="" dst_path="lib64" install_path="$(TARGET_ENV)/lib64/stub/linux/$(ARCH)" install_type="all" install_mod="550">

@@ -10,13 +10,11 @@ add_library(seccomp_stub SHARED
 )
 
 set_target_properties(seccomp_stub PROPERTIES
+    INTERFACE_LINK_LIBRARIES "seccomp_headers"
     OUTPUT_NAME "seccomp"
     SOVERSION 2)
 
-target_include_directories(seccomp_stub PRIVATE
-    ${SECCOMP_FILE_DIR}
-    /usr/local/include
-)
 target_link_libraries(seccomp_stub PRIVATE
     $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:seccomp_headers>
 )

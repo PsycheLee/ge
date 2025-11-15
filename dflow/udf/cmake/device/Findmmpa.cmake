@@ -30,7 +30,6 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
     unset(_cmake_targets_not_defined)
     unset(_cmake_expected_targets)
     unset(CMAKE_IMPORT_FILE_VERSION)
-    cmake_policy(POP)
     return()
 endif()
 
@@ -48,7 +47,6 @@ find_path(mmpa_INCLUDE_DIR
     NAMES mmpa/mmpa_api.h
     PATH_SUFFIXES
         include
-        include/experiment
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 

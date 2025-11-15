@@ -34,19 +34,21 @@ endif()
 
 include(func.cmake)
 include(${TOP_DIR}/cmake/intf_pub_linux.cmake)
-include(${TOP_DIR}/cmake/air_headers.cmake)
 include(protobuf.cmake)
+include(seccomp.cmake)
 include(Findaicpu.cmake)
 include(Findhccl.cmake)
 include(Findmmpa.cmake)
 include(Findslog.cmake)
 include(Findsecurec.cmake)
+include(${TOP_DIR}/cmake/air_headers.cmake)
+include(${TOP_DIR}/cmake/modules/Findmetadef.cmake)
 
 add_subdirectory(${TOP_DIR}/dflow/udf ${CMAKE_BINARY_DIR}/udf_device)
 
 install(TARGETS flow_func reader_writer udf_profiling built_in_flowfunc udf_executor udf_dump
-    LIBRARY DESTINATION runtime/lib64
-    RUNTIME DESTINATION runtime/bin
+    LIBRARY DESTINATION lib64
+    RUNTIME DESTINATION bin
 )
 
 install(TARGETS flow_func
@@ -57,6 +59,6 @@ install(CODE "
     message(STATUS \"Creating flat tar package in ${CMAKE_INSTALL_PREFIX}...\")
     execute_process(
         COMMAND tar czf \"${CMAKE_INSTALL_PREFIX}/udf-device.tar.gz\"
-            -C \"${CMAKE_INSTALL_PREFIX}\" runtime
+            -C \"${CMAKE_INSTALL_PREFIX}\" bin lib64
     )
 ")

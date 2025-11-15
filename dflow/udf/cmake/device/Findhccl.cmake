@@ -16,7 +16,6 @@ find_path(hccl_INCLUDE_DIR
     NAMES hccl/base.h
     PATH_SUFFIXES
         pkg_inc
-        include/experiment
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -29,7 +28,7 @@ if (hccl_INCLUDE_DIR)
 
     add_library(hccl_headers INTERFACE IMPORTED)
     set_target_properties(hccl_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;${hccl_INCLUDE_DIR}/hccl/external;${hccl_INCLUDE_DIR}/hccl/external/hccl"
+        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;"
     )
 
     include(CMakePrintHelpers)

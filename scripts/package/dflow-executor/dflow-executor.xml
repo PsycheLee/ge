@@ -38,5 +38,6 @@
         <path value="dflow-executor/bin" install_mod="555"/>
         <path value="dflow-executor/lib64" install_mod="555"/>
         <path value="dflow-executor/include" install_mod="555"/>
+        <path value="dflow-executor/pkg" install_mod="555"/>
     </dir_info>
 </config>
