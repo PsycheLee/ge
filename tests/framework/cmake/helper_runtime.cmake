@@ -168,6 +168,7 @@ target_link_libraries(helper_runtime PUBLIC
     slog_headers
     metadef_headers
     runtime_headers
+    cce_headers
     datagw_headers
     ascend_hal_headers
     adump_headers
