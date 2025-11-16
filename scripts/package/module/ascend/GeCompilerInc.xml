@@ -5,6 +5,7 @@
         <path value="$(TARGET_ENV)/include/ge" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/ge/cmake" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/flow_graph" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/acl" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/parser" install_mod="555"/>
         <path value="python/site-packages/autofuse" install_mod="555"/>
@@ -39,6 +40,9 @@
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/acl/error_codes" install_path="$(TARGET_ENV)/include/acl/error_codes" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_error_codes.h" pkg_inner_softlink="ge-compiler:/include/acl/error_codes/ge_error_codes.h" pkg_feature=";nano;nano_liteos"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/acl" dst_path="include/acl" install_path="$(TARGET_ENV)/include/acl" install_type="devel" install_mod="440" feature="comm">
+        <file value="acl_op_compiler.h" pkg_inner_softlink="ge-compiler:/include/acl/acl_op_compiler.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="llm_error_codes.h" pkg_inner_softlink="ge-compiler:/include/ge/llm_error_codes.h"/>

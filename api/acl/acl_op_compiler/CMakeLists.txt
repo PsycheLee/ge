@@ -28,23 +28,18 @@ target_include_directories(acl_op_compiler PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/utils
     ${CMAKE_CURRENT_LIST_DIR}/single_op
     ${CMAKE_CURRENT_LIST_DIR}/../acl_op_executor/single_op
-    ${CMAKE_CURRENT_LIST_DIR}/../../../include/external
-    ${CMAKE_CURRENT_LIST_DIR}/../../../include/external/acl
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module/runtime
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module/runtime/acl
-    ${ASCEND_OPENSDK_DIR}/include/air
-    ${ASCEND_OPENSDK_DIR}/include/air/framework
-    ${ASCEND_OPENSDK_DIR}/include/metadef
-    ${ASCEND_OPENSDK_DIR}/include/metadef/external
-    ${ASCEND_OPENSDK_DIR}/include/awatchdog
-    ${ASCEND_OPENSDK_DIR}/json/include
-    ${ASCEND_OPENSDK_DIR}/include/msprof
+
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/../metadef/inc ## TODO: common/util/error_manager/error_manager.h
 
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/prof
-
-    # ${CMAKE_CURRENT_LIST_DIR}/../acl_op_executor
+    ${ASCEND_INSTALL_PATH}/include/external
 )
 
 target_compile_options(acl_op_compiler PRIVATE
@@ -87,14 +82,15 @@ target_link_libraries(acl_op_compiler PRIVATE
     mmpa
     profapi_share
     platform
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libgert.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libgraph_base.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libgraph.so
-    ${ASCEND_INSTALL_PATH}/lib64/libge_compiler.so
-    ${ASCEND_INSTALL_PATH}/lib64/libge_runner.so
-    ${ASCEND_INSTALL_PATH}/lib64/libge_common_base.so
-    ${ASCEND_INSTALL_PATH}/lib64/liberror_manager.so
+    gert
+    graph_base
+    graph
+    ge_compiler
+    ge_runner
+    ge_common_base
+    error_manager
     -Wl,--as-needed
     -ldl
      $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
+    json
 )
