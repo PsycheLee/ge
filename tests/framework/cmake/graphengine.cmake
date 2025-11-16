@@ -243,6 +243,7 @@ target_link_libraries(metadef_graph PUBLIC
         metadef_headers
         -Wl,-z,muldefs
         runtime_headers
+        cce_headers
         ${AIR_COMMON_LINK_OPTION}
         ${STUB_LIBS}
         ge_metadef_inc
@@ -276,6 +277,7 @@ target_link_libraries(local_engine PUBLIC
     intf_pub
     metadef_headers
     runtime_headers
+    cce_headers
     ${STUB_LIBS}
     graphengine_inc
     ${AIR_COMMON_LINK_OPTION}

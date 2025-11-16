@@ -184,6 +184,7 @@ target_link_libraries(ut_parser_register PRIVATE
     air_headers
     slog_headers
     runtime_headers
+    cce_headers
     msprof_headers
     metadef_headers
     c_sec ascend_protobuf json
