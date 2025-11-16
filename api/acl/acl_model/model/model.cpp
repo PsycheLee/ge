@@ -18,7 +18,7 @@
 #include "executor/ge_executor.h"
 #include "common/ge_inner_error_codes.h"
 #include "common/acl_model_log_inner.h"
-#include "runtime/acl_rt_impl.h"
+#include "acl/acl_rt_impl.h"
 #include "runtime/stream.h"
 #include "runtime/mem.h"
 #include "graph/tensor.h"

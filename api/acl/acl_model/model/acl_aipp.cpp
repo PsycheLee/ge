@@ -27,7 +27,7 @@
 #include "acl_resource_manager.h"
 #include "framework/runtime/model_v2_executor.h"
 #include "utils/acl_model_math_utils.h"
-#include "runtime/acl_rt_impl.h"
+#include "acl/acl_rt_impl.h"
 #include "acl_model_impl.h"
 
 namespace {

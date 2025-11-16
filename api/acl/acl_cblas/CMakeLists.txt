@@ -17,13 +17,16 @@ add_library(acl_cblas SHARED
 
 target_include_directories(acl_cblas PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-    ${CMAKE_CURRENT_LIST_DIR}/../../../include/external
 
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/../metadef/inc ## TODO: common/util/error_manager/error_manager.h
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/prof
 
-    #TODO from ge
-    ${ASCEND_OPENSDK_DIR}/include/metadef
+    ${ASCEND_INSTALL_PATH}/include/acl
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
 )
 
 target_compile_options(acl_cblas PRIVATE

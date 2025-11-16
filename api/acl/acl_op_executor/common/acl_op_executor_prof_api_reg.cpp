@@ -13,7 +13,7 @@
 #include <unordered_set>
 #include <map>
 #include "mmpa/mmpa_api.h"
-#include "experiment/runtime/runtime/base.h"
+#include "runtime/base.h"
 #include "common/acl_op_executor_log_inner.h"
 
 namespace {

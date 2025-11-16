@@ -115,6 +115,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                     eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
                     aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight rts_engine
                     hcom_gradient_split_tune hcom_graph_adaptor hcom_opskernel_builder hcom_gradtune_opskernel_builder
+                    acl_op_compiler
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -216,10 +217,14 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/dflow/pydflow/dataflow-0.0.1-py3-none-any.whl OPTIONAL
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op_compiler.h
+            DESTINATION ${BUILD_COMPONENT}/include/acl
+    )
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
     install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
             graph lowering register_static graph_base model_deployer npu_sched_model_loader data_flow_base hcom_executor
+            acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -247,6 +252,14 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
         DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_mdl.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_base_mdl.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op.h
+        DESTINATION ${BUILD_COMPONENT}/include/acl
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/ops/acl_cblas.h
+        DESTINATION ${BUILD_COMPONENT}/include/acl/ops
     )
     set(EXTERNAL_GRAPH_FILES
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h

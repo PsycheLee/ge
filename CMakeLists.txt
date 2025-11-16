@@ -147,6 +147,12 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     find_package(GTest CONFIG REQUIRED)
 endif ()
 
+if(DEFINED BUILD_COMPONENT)
+    find_package(acl_rt MODULE REQUIRED)
+    find_package(aclrtimpl MODULE REQUIRED)
+    find_package(awatchdog MODULE REQUIRED)
+endif()
+
 # CANN软件包
 include(cmake/find_common_cann_packages.cmake)
 if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
@@ -235,6 +241,13 @@ add_subdirectory(runner)
 add_subdirectory(python)
 add_subdirectory(parser)
 add_subdirectory(dflow)
+
+if(DEFINED BUILD_COMPONENT)
+    add_subdirectory(api/acl/acl_model)
+    add_subdirectory(api/acl/acl_op_executor)
+    add_subdirectory(api/acl/acl_cblas)
+    add_subdirectory(api/acl/acl_op_compiler)
+endif()
 
 if (GE_DT)
     add_subdirectory(tests)
@@ -657,6 +670,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             add_dependencies(ge-compiler atc_atc.bin)
             add_dependencies(ge-compiler fwk_atc.bin)
             add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine)
+            add_dependencies(ge-compiler acl_op_compiler)
 
             add_custom_target(ge-executor)
             add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
@@ -664,6 +678,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering)
             add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering register_static)
             add_dependencies(ge-executor graph register lowering)
+            add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
 
             add_custom_target(dflow-executor)
             add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main

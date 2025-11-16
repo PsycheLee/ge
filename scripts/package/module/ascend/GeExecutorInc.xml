@@ -5,6 +5,8 @@
         <path value="$(TARGET_ENV)/include/graph" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/register" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/register/scope" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/acl" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/acl/ops" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/transformer" install_mod="555"/>
     </dir_info>
@@ -16,6 +18,14 @@
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/acl/error_codes" install_path="$(TARGET_ENV)/include/acl/error_codes" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_error_codes.h" pkg_inner_softlink="ge-executor:/include/acl/error_codes/ge_error_codes.h" pkg_feature=";nano;nano_liteos"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/acl" dst_path="include/acl" install_path="$(TARGET_ENV)/include/acl" install_type="devel" install_mod="440" feature="comm">
+        <file value="acl_mdl.h" pkg_inner_softlink="ge-executor:/include/acl/acl_mdl.h"/>
+        <file value="acl_base_mdl.h" pkg_inner_softlink="ge-executor:/include/acl/acl_base_mdl.h"/>
+        <file value="acl_op.h" pkg_inner_softlink="ge-executor:/include/acl/acl_op.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/acl/ops" dst_path="include/acl/ops" install_path="$(TARGET_ENV)/include/acl/ops" install_type="devel" install_mod="440" feature="comm">
+        <file value="acl_cblas.h" pkg_inner_softlink="ge-executor:/include/acl/ops/acl_cblas.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/graph" dst_path="include/graph" install_path="$(TARGET_ENV)/include/graph" install_type="devel" install_mod="440" feature="comm">
         <file value="graph.h" pkg_inner_softlink="ge-executor:/include/graph/graph.h"/>

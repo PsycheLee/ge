@@ -14,7 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "acl_base.h"
+#include "acl_base_rt.h"
 #include "acl_rt.h"
 #include "acl_mdl.h"
 #include "acl_base_mdl.h"
