@@ -10,9 +10,17 @@
 file(GLOB_RECURSE SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/*.cc")
 
 add_library(asc_slog_stub SHARED ${SRC_FILES})
+
+target_include_directories(asc_slog_stub PRIVATE
+        ${ASCEND_INSTALL_PATH}/pkg_inc
+        ${ASCEND_INSTALL_PATH}/pkg_inc/base
+)
+
 target_link_libraries(asc_slog_stub
     PRIVATE
         intf_pub
+    PUBLIC
+    unified_dlog_headers
 )
 stub_module(slog asc_slog_stub)
 stub_module(unified_dlog asc_slog_stub)
