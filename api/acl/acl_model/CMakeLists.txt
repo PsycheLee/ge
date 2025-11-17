@@ -16,7 +16,7 @@ add_library(acl_mdl_impl SHARED
     model/acl_resource_manager.cpp
     model/init_callback_register.cpp
     types/acl_model_tensor_desc_internal.cpp
-    common/acl_model_json_parser.h
+    common/acl_model_json_parser.cpp
     common/acl_model_log_inner.cpp
     utils/acl_model_string_utils.cpp
     common/acl_model_prof_api_reg.cpp
