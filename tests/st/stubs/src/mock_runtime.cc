@@ -11,7 +11,7 @@
 #include "securec.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "graph/def_types.h"
-#include "cce/fwk_adpt_struct.h"
+#include "fwk_adpt_struct.h"
 
 namespace ge {
 

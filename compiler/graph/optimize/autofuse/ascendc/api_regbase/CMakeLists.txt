@@ -20,6 +20,7 @@ set(ascendc_api_regbase_extend_src
         sub.h
         div.h
         sign.h
+        reduce_init.h
 )
 
 set(generated_regbase_files)

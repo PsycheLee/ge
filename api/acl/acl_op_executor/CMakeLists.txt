@@ -42,26 +42,21 @@ add_library(acl_op_executor_impl SHARED
 target_include_directories(acl_op_executor_impl PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/common
-    ${CMAKE_CURRENT_LIST_DIR}/../../../include/external
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module/runtime
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module/runtime/acl
-    # TODO: runtime和msprof绑定，后续删除需要一起删
-    ${ASCEND_OPENSDK_DIR}/include/runtime
-    ${ASCEND_OPENSDK_DIR}/json/include
-    ${ASCEND_OPENSDK_DIR}/include/awatchdog
-
-    #TODO from ge
-    ${ASCEND_OPENSDK_DIR}/include/air/framework
-    ${ASCEND_OPENSDK_DIR}/include/air
-    ${ASCEND_OPENSDK_DIR}/include/metadef
-    ${ASCEND_OPENSDK_DIR}/include/metadef/external
-
-    ${ASCEND_INSTALL_PATH}/pkg_inc/base
-    ${ASCEND_INSTALL_PATH}/include/prof
 
     #TODO from acl_mdl
     ${CMAKE_CURRENT_LIST_DIR}/../acl_model
+
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/../metadef/inc ## TODO: graph/any_value.h、common/ge_common/ge_inner_error_codes.h
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/include/external
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/include/prof
 )
 
 target_compile_options(acl_op_executor_impl PRIVATE
@@ -108,15 +103,17 @@ target_link_libraries(acl_op_executor_impl PRIVATE
     unified_dlog
     mmpa
     profapi_share
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libruntime.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/liberror_manager.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libascend_watchdog.so
+    runtime
+    error_manager
+    awatchdog_headers
+    awatchdog_share
+    json
     
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libgert.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libge_executor.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libge_common_base.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libgraph_base.so
-    ${ASCEND_INSTALL_PATH}/runtime/lib64/libgraph.so
+    gert
+    ge_executor_shared
+    ge_common_base
+    graph_base
+    graph
 
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -130,10 +127,12 @@ add_library(acl_op_executor SHARED
 )
 
 target_include_directories(acl_op_executor PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR}/../../../include/external
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module/runtime
-    ${CMAKE_CURRENT_LIST_DIR}/inc_other_module/runtime/acl
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/external/acl
+
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
 )
 
 target_compile_options(acl_op_executor PRIVATE

@@ -8,7 +8,7 @@
 * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-#include "runtime/acl_rt_impl.h"
+#include "acl/acl_rt_impl.h"
 #include "acl_op_executor_error_codes_inner.h"
 #include "common/acl_op_executor_log_inner.h"
 #include "single_op/acl_op_resource_manager.h"

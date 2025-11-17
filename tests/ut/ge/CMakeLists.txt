@@ -1625,6 +1625,7 @@ target_link_libraries(ge_davinci_model PRIVATE
     metadef_headers
     slog_headers
     runtime_headers
+    cce_headers
     msprof_headers
     hccl_headers
     datagw_headers
@@ -1733,6 +1734,7 @@ target_link_libraries(ge_single_op PRIVATE
     intf_pub
     metadef_headers
     runtime_headers
+    cce_headers
     slog_headers
     msprof_headers
     adump_headers
@@ -1762,6 +1764,7 @@ target_link_libraries(helper_ut_runtime PUBLIC
     intf_pub
     metadef_headers
     slog_headers
+    cce_headers
     msprof_headers
     datagw_headers
     ascend_hal_headers

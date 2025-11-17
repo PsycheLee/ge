@@ -238,7 +238,7 @@ int32_t FlowFuncThreadPool::ThreadSecureCompute() {
         SCMP_SYS(write), SCMP_SYS(getcpu), SCMP_SYS(madvise), SCMP_SYS(munmap),
         SCMP_SYS(sched_getaffinity), SCMP_SYS(set_robust_list), SCMP_SYS(rt_sigprocmask),
         SCMP_SYS(clock_nanosleep), SCMP_SYS(uname), SCMP_SYS(sysinfo),
-        SCMP_SYS(tgkill), SCMP_SYS(fchmod), SCMP_SYS(rt_sigreturn), SCMP_SYS(faccessat2), SCMP_SYS(brk)};
+        SCMP_SYS(tgkill), SCMP_SYS(fchmod), SCMP_SYS(rt_sigreturn), SCMP_SYS(brk)};
 
     const size_t system_call_size = sizeof(filter_system_call) / sizeof(int32_t);
     // filter enable system calls

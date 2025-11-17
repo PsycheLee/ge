@@ -9,13 +9,13 @@
  */
 
 #include "hcom_launch_kernel.h"
-#include "hccl/hccl.h"
 #include "hccl/hcom.h"
 #include "hcom_ops_kernel_info_store.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "acl/acl_rt.h"
 #include "hcom_acl_adapter.h"
+#include "adapter_hcclops.h"
 
 namespace hccl {
 enum class HcomOpLaunchInput {
@@ -65,12 +65,12 @@ HcclResult GetCountByShape(const gert::Shape& shape, HcclDataType dataType, uint
     return HCCL_SUCCESS;
 }
 
-HcclResult HcomAllGatherKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomAllGatherKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
 #ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
-    if(devType == DevType::DEV_TYPE_910_95){
-        return HcomAllGatherKernelV2(launchArgs);
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomAllGatherKernelV2(launchArgs, inputStruct);
     }
 #endif
     HcclComm commHandle = nullptr;
@@ -81,40 +81,81 @@ HcclResult HcomAllGatherKernel(HcomOpLaunchArgs& launchArgs)
     uint64_t count;
     CHK_RET(GetCountByShape(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
 
-    CHK_RET(HcclAllGather(launchArgs.inputAddrs[0], launchArgs.outputAddrs[0], count,
-        launchArgs.opAttr.dataType, commHandle, launchArgs.stream));
+    inputStruct->launchArgs = launchArgs;
+    inputStruct->hcclComm = commHandle;
+    inputStruct->count = count;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchAllGatherKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchAllGatherKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+    uint64_t count = inputStruct->count;
+
+    CHK_RET(HcomHcclAllGather(inputAddrs[0], outputAddrs[0], count,
+        launchArgs.opAttr.dataType, hcclComm, launchArgs.stream));
     return HCCL_SUCCESS;
 }
 
 #ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllGatherKernelV2(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomAllGatherKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
     std::shared_ptr<HcclComm> hcclComm;
-    void* hccl_comm_ptr = hcclComm.get();
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hccl_comm_ptr));
+    void* hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
     uint64_t count = 0;
     CHK_RET(GetCountByShape(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclAllGather(launchArgs.inputAddrs[0],
-        launchArgs.outputAddrs[0],
-        count,
-        launchArgs.opAttr.dataType,
-        hccl_comm_ptr,
-        launchArgs.stream));
+    inputStruct->launchArgs = launchArgs;
+    inputStruct->hcclCommPtr = hcclCommPtr;
+    inputStruct->count = count;
     return HCCL_SUCCESS;
 }
 #endif
 
-HcclResult HcomAllGatherVKernel(HcomOpLaunchArgs& launchArgs)
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchAllGatherKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+    uint64_t count = inputStruct->count;
+
+    CHK_RET(HcomHcclAllGather(inputAddrs[0], outputAddrs[0], count,
+        launchArgs.opAttr.dataType, hcclCommPtr, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+#endif
+
+HcclResult HcomAllGatherVKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
     HcclComm commHandle = nullptr;
     CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
     uint64_t sendCount;
     CHK_RET(GetCountByShape(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, sendCount));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->sendCount = sendCount;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchAllGatherVKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
     u32 rankSize = 0;
     CHK_RET(HcomGetRankSize(launchArgs.opAttr.group, &rankSize));
     uint64_t dimzero = static_cast<uint64_t>(launchArgs.inputShapes[0].GetDim(0));
-    uint64_t multiplier = (dimzero == 0) ? 1 : (sendCount / dimzero);
-    uint64_t* recvcounts = static_cast<uint64_t *>(const_cast<void*>(launchArgs.inputAddrs[2]));
+    uint64_t multiplier = (dimzero == 0) ? 1 : (inputStruct->sendCount / dimzero);
+    uint64_t* recvcounts = static_cast<uint64_t *>(const_cast<void*>(inputAddrs[2]));
     std::vector<uint64_t> recvDispls;
     uint64_t tempSum = 0;
     for (u32 i = 0; i < rankSize; i++) {
@@ -125,8 +166,8 @@ HcclResult HcomAllGatherVKernel(HcomOpLaunchArgs& launchArgs)
     const void* recvDisplsPtr = static_cast<const void*>(recvDispls.data());
     const void* recvcountsPtr = static_cast<const void*>(recvcounts);
 
-    CHK_RET(HcclAllGatherV(launchArgs.inputAddrs[0], sendCount, launchArgs.outputAddrs[0],
-        recvcountsPtr, recvDisplsPtr, launchArgs.opAttr.dataType, commHandle,
+    CHK_RET(HcomHcclAllGatherV(inputAddrs[0], inputStruct->sendCount, outputAddrs[0],
+        recvcountsPtr, recvDisplsPtr, launchArgs.opAttr.dataType, hcclComm,
         launchArgs.stream));
     return HCCL_SUCCESS;
 }
@@ -181,18 +222,18 @@ HcclResult HcomGetBatchAllReduceInfo(const HcomOpLaunchArgs &launchArgs, uint64_
 
 // 将从inputsOffset开始的连续inputsNum个通信算子输入tensor copy至CCL buffer，并输出copy完成的数据量
 HcclResult HcomCopyInputsToCCLbuff(const HcomOpLaunchArgs &launchArgs, uint32_t inputsNum, uint32_t inputsOffset,
-    std::vector<uint64_t> &inputsCount, void *cclBuff, uint64_t cclBuffSize, uint64_t &commCount)
+    std::vector<uint64_t> &inputsCount, void *cclBuff, uint64_t cclBuffSize, uint64_t &commCount, std::vector<void*>& inputAddrs)
 {
     uint32_t unitSize = SIZE_TABLE[launchArgs.opAttr.dataType];
     u8 *dstBuff = static_cast<u8 *>(cclBuff);
     uint64_t maxDstSize = cclBuffSize;
     for (uint32_t j = 0; j < inputsNum; j++) {
         uint32_t inputIdx = inputsOffset + j;
-        CHK_RET(hrtMemAsyncCopy(dstBuff, maxDstSize, launchArgs.inputAddrs[inputIdx],
+        CHK_RET(hrtMemAsyncCopy(dstBuff, maxDstSize, inputAddrs[inputIdx],
             inputsCount[inputIdx] * unitSize, HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE,
             launchArgs.stream));
         HCCL_DEBUG("HcomAllReduceKernel: copy input[%u] addr[%p] len[%u] to cclbuffer[%p].", inputIdx,
-            launchArgs.inputAddrs[inputIdx], inputsCount[inputIdx] * unitSize, dstBuff);
+            inputAddrs[inputIdx], inputsCount[inputIdx] * unitSize, dstBuff);
         dstBuff += inputsCount[inputIdx] * unitSize;
         maxDstSize -= inputsCount[inputIdx] * unitSize;
         commCount += inputsCount[inputIdx];
@@ -202,28 +243,28 @@ HcclResult HcomCopyInputsToCCLbuff(const HcomOpLaunchArgs &launchArgs, uint32_t 
 
 // 将CCL buffer中的数据copy至从outputsOffset开始的连续outputsNum个通信算子输出tensor
 HcclResult HcomCopyCCLbuffToOutnputs(const HcomOpLaunchArgs &launchArgs, uint32_t outputsNum, uint32_t outputsOffset,
-    std::vector<uint64_t> &outputsCount, void *cclBuff)
+    std::vector<uint64_t> &outputsCount, void *cclBuff, std::vector<void*>& outputAddrs)
 {
     uint32_t unitSize = SIZE_TABLE[launchArgs.opAttr.dataType];
     u8 *srcBuff = static_cast<u8 *>(cclBuff);
     for (uint32_t j = 0; j < outputsNum; j++) {
         uint32_t outputIdx = outputsOffset + j;
-        CHK_RET(hrtMemAsyncCopy(launchArgs.outputAddrs[outputIdx], outputsCount[outputIdx] * unitSize, srcBuff,
+        CHK_RET(hrtMemAsyncCopy(outputAddrs[outputIdx], outputsCount[outputIdx] * unitSize, srcBuff,
             outputsCount[outputIdx] * unitSize, HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE,
             launchArgs.stream));
         HCCL_DEBUG("HcomAllReduceKernel: copy cclbuffer[%p] to output[%u] addr[%p] len[%u].", srcBuff, outputIdx,
-            launchArgs.outputAddrs[outputIdx], outputsCount[outputIdx] * unitSize);
+            outputAddrs[outputIdx], outputsCount[outputIdx] * unitSize);
         srcBuff += outputsCount[outputIdx] * unitSize;
     }
     return HCCL_SUCCESS;
 }
 
-HcclResult HcomAllReduceKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomAllReduceKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
-#ifndef OPEN_BUILD_PROJECT    
+#ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
-    if(devType == DevType::DEV_TYPE_910_95){
-        return HcomAllReduceKernelV2(launchArgs);
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomAllReduceKernelV2(launchArgs, inputStruct);
     }
 #endif
     HcclComm commHandle = nullptr;
@@ -241,27 +282,49 @@ HcclResult HcomAllReduceKernel(HcomOpLaunchArgs& launchArgs)
     std::vector<uint32_t> sliceIdxs; // 按照cclbuffer size将输入tensors分段，每一段的tensor个数
     std::vector<uint64_t> inputsCount;
     CHK_RET(HcomGetBatchAllReduceInfo(launchArgs, maxCommCount, sliceIdxs, inputsCount));
+    inputStruct->launchArgs = launchArgs;
+    inputStruct->commInputPtr = commInputPtr;
+    inputStruct->commInputSize = commInputSize;
+    inputStruct->commOutputPtr = commOutputPtr;
+    inputStruct->inputsCount = inputsCount;
+    inputStruct->sliceIdxs = sliceIdxs;
+    inputStruct->hcclComm = commHandle;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchAllReduceKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchAllReduceKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    std::vector<uint32_t> sliceIdxs = inputStruct->sliceIdxs;
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    std::vector<uint64_t> inputsCount = inputStruct->inputsCount;
+    HcclComm hcclComm = inputStruct->hcclComm;
     uint32_t inputOffset = 0;
     for (uint32_t i = 0; i < sliceIdxs.size(); i++) {
         if (sliceIdxs[i] == 1) {
-            u8 *curInputPtr = static_cast<u8 *>(launchArgs.inputAddrs[inputOffset]);
-            u8 *curOutputPtr = static_cast<u8 *>(launchArgs.outputAddrs[inputOffset]);
+            u8 *curInputPtr = static_cast<u8 *>(inputAddrs[inputOffset]);
+            u8 *curOutputPtr = static_cast<u8 *>(outputAddrs[inputOffset]);
 
-            CHK_RET(HcclAllReduce(curInputPtr, curOutputPtr, inputsCount[inputOffset], launchArgs.opAttr.dataType,
-                    launchArgs.opAttr.op.allreduce.reduction, commHandle,
-                    launchArgs.stream));
+            CHK_RET(HcomHcclAllReduce(curInputPtr, curOutputPtr, inputsCount[inputOffset], launchArgs.opAttr.dataType,
+                    launchArgs.opAttr.op.allreduce.reduction, hcclComm, launchArgs.stream));
         } else {
             uint64_t commCount = 0;
             // step1 将allreduce的输入tensor copy到in cclbuffer
-            CHK_RET(HcomCopyInputsToCCLbuff(launchArgs, sliceIdxs[i], inputOffset, inputsCount, commInputPtr,
-                commInputSize, commCount));
+            CHK_RET(HcomCopyInputsToCCLbuff(launchArgs, sliceIdxs[i], inputOffset, inputsCount, inputStruct->commInputPtr,
+                inputStruct->commInputSize, commCount, inputAddrs));
 
             // step2 执行allreduce
-            CHK_RET(HcclAllReduce(commInputPtr, commOutputPtr, commCount, launchArgs.opAttr.dataType,
-                launchArgs.opAttr.op.allreduce.reduction, commHandle, launchArgs.stream));
+            CHK_RET(HcomHcclAllReduce(inputStruct->commInputPtr, inputStruct->commOutputPtr, commCount, launchArgs.opAttr.dataType,
+                launchArgs.opAttr.op.allreduce.reduction, hcclComm, launchArgs.stream));
 
             // step3 将out cclbuffer的内容copy到allreduce的输出tensor
-            CHK_RET(HcomCopyCCLbuffToOutnputs(launchArgs, sliceIdxs[i], inputOffset, inputsCount, commOutputPtr));
+            CHK_RET(HcomCopyCCLbuffToOutnputs(launchArgs, sliceIdxs[i], inputOffset, inputsCount, inputStruct->commOutputPtr, outputAddrs));
         }
 
         inputOffset += sliceIdxs[i];
@@ -270,7 +333,7 @@ HcclResult HcomAllReduceKernel(HcomOpLaunchArgs& launchArgs)
 }
 
 #ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllReduceKernelV2(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomAllReduceKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
     CHK_PRT_RET((launchArgs.inputNum < 1), HCCL_ERROR("HcomAllReduce input num[%u] is invalid.", launchArgs.inputNum),
         HCCL_E_PARA);
@@ -281,53 +344,67 @@ HcclResult HcomAllReduceKernelV2(HcomOpLaunchArgs& launchArgs)
     u64 commOutputSize = 0;
     std::vector<uint32_t> sliceIdxs; // 按照cclbuffer size将输入tensors分段，每一段的tensor个数
     std::vector<uint64_t> inputsCount;
-    HcclComm commHandle;
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
+    std::shared_ptr<HcclComm> hcclComm;
+    void *hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
     CHK_RET(HcomGetInCclBuf(0, launchArgs.opAttr.group, commInputPtr, commInputSize));
     CHK_RET(HcomGetOutCclBuf(0, launchArgs.opAttr.group, commOutputPtr, commOutputSize));
     uint64_t maxCommCount = commInputSize / SIZE_TABLE[launchArgs.opAttr.dataType];
 
     CHK_RET(HcomGetBatchAllReduceInfo(launchArgs, maxCommCount, sliceIdxs, inputsCount));
-    uint32_t inputOffset = 0;
-    for (uint32_t i = 0; i < sliceIdxs.size(); i++) {
-        if (sliceIdxs[i] == 1) {
-            u8 *curInputPtr = static_cast<u8 *>(launchArgs.inputAddrs[inputOffset]);
-            u8 *curOutputPtr = static_cast<u8 *>(launchArgs.outputAddrs[inputOffset]);
-
-            CHK_RET(HcclAllReduce(curInputPtr,
-                curOutputPtr,
-                inputsCount[inputOffset],
-                launchArgs.opAttr.dataType,
-                launchArgs.opAttr.op.allreduce.reduction,
-                commHandle,
-                launchArgs.stream));
-        } else {
-            uint64_t commCount = 0;
-            // step1 将allreduce的输入tensor copy到in cclbuffer
-            CHK_RET(HcomCopyInputsToCCLbuff(launchArgs, sliceIdxs[i], inputOffset, inputsCount, commInputPtr,
-                commInputSize, commCount));
-
-            // step2 执行allreduce
-            CHK_RET(HcclAllReduce(commInputPtr, commOutputPtr, commCount, launchArgs.opAttr.dataType,
-                launchArgs.opAttr.op.allreduce.reduction, commHandle, launchArgs.stream)); 
-
-            // step3 将out cclbuffer的内容copy到allreduce的输出tensor
-            CHK_RET(HcomCopyCCLbuffToOutnputs(launchArgs, sliceIdxs[i], inputOffset, inputsCount, commOutputPtr));
-        }
-
-        inputOffset += sliceIdxs[i];
-    }
-    
+    inputStruct->launchArgs = launchArgs;
+    inputStruct->commInputPtr = commInputPtr;
+    inputStruct->commInputSize = commInputSize;
+    inputStruct->commOutputPtr = commOutputPtr;
+    inputStruct->inputsCount = inputsCount;
+    inputStruct->sliceIdxs = sliceIdxs;
+    inputStruct->hcclCommPtr = hcclCommPtr;
     return HCCL_SUCCESS;
 }
 #endif
 
-HcclResult HcomBroadcastKernel(HcomOpLaunchArgs& launchArgs)
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchAllReduceKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    std::vector<uint32_t> sliceIdxs = inputStruct->sliceIdxs;
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    std::vector<uint64_t> inputsCount = inputStruct->inputsCount;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+    uint32_t inputOffset = 0;
+    for (uint32_t i = 0; i < sliceIdxs.size(); i++) {
+        if (sliceIdxs[i] == 1) {
+            u8 *curInputPtr = static_cast<u8 *>(inputAddrs[inputOffset]);
+            u8 *curOutputPtr = static_cast<u8 *>(outputAddrs[inputOffset]);
+
+            CHK_RET(HcomHcclAllReduce(curInputPtr, curOutputPtr, inputsCount[inputOffset], launchArgs.opAttr.dataType,
+                    launchArgs.opAttr.op.allreduce.reduction, hcclCommPtr,
+                    launchArgs.stream));
+        } else {
+            uint64_t commCount = 0;
+            // step1 将allreduce的输入tensor copy到in cclbuffer
+            CHK_RET(HcomCopyInputsToCCLbuff(launchArgs, sliceIdxs[i], inputOffset, inputsCount, inputStruct->commInputPtr,
+                inputStruct->commInputSize, commCount, inputAddrs));
+
+            // step2 执行allreduce
+            CHK_RET(HcomHcclAllReduce(inputStruct->commInputPtr, inputStruct->commOutputPtr, commCount, launchArgs.opAttr.dataType,
+                launchArgs.opAttr.op.allreduce.reduction, hcclCommPtr, launchArgs.stream));
+
+            // step3 将out cclbuffer的内容copy到allreduce的输出tensor
+            CHK_RET(HcomCopyCCLbuffToOutnputs(launchArgs, sliceIdxs[i], inputOffset, inputsCount, inputStruct->commOutputPtr, outputAddrs));
+        }
+
+        inputOffset += sliceIdxs[i];
+    }
+    return HCCL_SUCCESS;
+}
+#endif
+
+HcclResult HcomBroadcastKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
 #ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
     if (devType == DevType::DEV_TYPE_910_95) {
-        return HcomBroadcastKernelV2(launchArgs);
+        return HcomBroadcastKernelV2(launchArgs, inputStruct);
     }
 #endif
     HcclComm commHandle = nullptr;
@@ -337,34 +414,68 @@ HcclResult HcomBroadcastKernel(HcomOpLaunchArgs& launchArgs)
 
     uint64_t count;
     CHK_RET(GetCountByShapeAlign(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclBroadcast(launchArgs.inputAddrs[0], count, launchArgs.opAttr.dataType,
-        launchArgs.opAttr.op.broadcast.root, commHandle, launchArgs.stream));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->count = count;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchBroadcastKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchBroadcastKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+    uint64_t count = inputStruct->count;
+
+    CHK_RET(HcomHcclBroadcast(inputAddrs[0], count, launchArgs.opAttr.dataType,
+        launchArgs.opAttr.op.broadcast.root, hcclComm, launchArgs.stream));
     return HCCL_SUCCESS;
 }
 
 #ifndef OPEN_BUILD_PROJECT
-HcclResult HcomBroadcastKernelV2(HcomOpLaunchArgs &launchArgs)
+HcclResult HcomBroadcastKernelV2(HcomOpLaunchArgs &launchArgs, HcomOpInputStruct* inputStruct)
 {
     std::shared_ptr<HcclComm> hcclComm;
-    void *hccl_comm_ptr = hcclComm.get();
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hccl_comm_ptr));
+    void *hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
     CHK_PRT_RET((launchArgs.inputNum < 1), HCCL_ERROR("HcomBroadcast input num[%u] is invalid.", launchArgs.inputNum),
         HCCL_E_PARA);
 
     uint64_t count;
     CHK_RET(GetCountByShapeAlign(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclBroadcast(launchArgs.inputAddrs[0], count, launchArgs.opAttr.dataType,
-        launchArgs.opAttr.op.broadcast.root, hccl_comm_ptr, launchArgs.stream));
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclCommPtr = hcclCommPtr;
+    inputStruct->count = count;
     return HCCL_SUCCESS;
 }
 #endif
 
-HcclResult HcomReduceScatterKernel(HcomOpLaunchArgs& launchArgs)
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchBroadcastKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+    uint64_t count = inputStruct->count;
+
+    CHK_RET(HcomHcclBroadcast(inputAddrs[0], count, launchArgs.opAttr.dataType,
+        launchArgs.opAttr.op.broadcast.root, hcclCommPtr, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+#endif
+
+HcclResult HcomReduceScatterKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
 #ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
     if (devType == DevType::DEV_TYPE_910_95) {
-        return HcomReduceScatterKernelV2(launchArgs);
+        return HcomReduceScatterKernelV2(launchArgs, inputStruct);
     }
 #endif
     HcclComm commHandle = nullptr;
@@ -374,41 +485,56 @@ HcclResult HcomReduceScatterKernel(HcomOpLaunchArgs& launchArgs)
 
     uint64_t count;
     CHK_RET(GetCountByShape(launchArgs.outputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclReduceScatter(launchArgs.inputAddrs[0], launchArgs.outputAddrs[0], count, launchArgs.opAttr.dataType,
-        launchArgs.opAttr.op.reducescatter.reduction, commHandle, launchArgs.stream));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->count = count;
+
     return HCCL_SUCCESS;
 }
 
-#ifndef OPEN_BUILD_PROJECT
-HcclResult HcomReduceScatterKernelV2(HcomOpLaunchArgs &launchArgs)
+HcclResult HcomLaunchReduceScatterKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
 {
-    std::shared_ptr<HcclComm> hcclComm;
-    void *hccl_comm_ptr = hcclComm.get();
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hccl_comm_ptr));
-     CHK_PRT_RET((launchArgs.inputNum != 1), HCCL_ERROR("HcomReduceScatter input num[%u] is invalid.",
-        launchArgs.inputNum), HCCL_E_PARA);
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchReduceScatterKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+    uint64_t count = inputStruct->count;
 
-    uint64_t count;
-    CHK_RET(GetCountByShape(launchArgs.outputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclReduceScatter(launchArgs.inputAddrs[0], launchArgs.outputAddrs[0], count, launchArgs.opAttr.dataType,
-        launchArgs.opAttr.op.reducescatter.reduction, hccl_comm_ptr, launchArgs.stream));
+    CHK_RET(HcomHcclReduceScatter(inputAddrs[0], outputAddrs[0], count, launchArgs.opAttr.dataType,
+        launchArgs.opAttr.op.reducescatter.reduction, hcclComm, launchArgs.stream));
     return HCCL_SUCCESS;
 }
-#endif
 
-HcclResult HcomReduceScatterVKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomReduceScatterVKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
     HcclComm commHandle = nullptr;
     CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
 
     uint64_t recvCount;
     CHK_RET(GetCountByShape(launchArgs.outputShapes[0], launchArgs.opAttr.dataType, recvCount));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->recvCount = recvCount;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchReduceScatterVKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
     u32 rankSize = 0;
     CHK_RET(HcomGetRankSize(launchArgs.opAttr.group, &rankSize));
     // 计算第0维后的维度乘积
     uint64_t dimzero = static_cast<uint64_t>(launchArgs.outputShapes[0].GetDim(0));
-    uint64_t multiplier = (dimzero == 0) ? 1 : (recvCount / dimzero);
-    uint64_t* sendCounts = static_cast<uint64_t *>(const_cast<void*>(launchArgs.inputAddrs[INPUT_INDEX_2]));
+    uint64_t multiplier = (dimzero == 0) ? 1 : (inputStruct->recvCount / dimzero);
+    uint64_t* sendCounts = static_cast<uint64_t *>(const_cast<void*>(inputAddrs[INPUT_INDEX_2]));
     vector<int64_t> sendDispls;
     int64_t tmpCount = 0;
     for(size_t i=0; i<rankSize; i++) {
@@ -416,77 +542,168 @@ HcclResult HcomReduceScatterVKernel(HcomOpLaunchArgs& launchArgs)
         sendDispls.push_back(tmpCount);
         tmpCount += sendCounts[i];
     }
-
-    const void* sendCountsPtr = static_cast<const void*>(sendCounts);
     const void* sendDisplsPtr = static_cast<const void*>(sendDispls.data());
+    const void* sendCountsPtr = static_cast<const void*>(sendCounts);
 
-    CHK_RET(HcclReduceScatterV(launchArgs.inputAddrs[0], sendCountsPtr, sendDisplsPtr,
-        launchArgs.outputAddrs[0], recvCount,
+    CHK_RET(HcomHcclReduceScatterV(inputAddrs[0], sendCountsPtr, sendDisplsPtr,
+        outputAddrs[0], inputStruct->recvCount,
         launchArgs.opAttr.dataType, launchArgs.opAttr.op.reducescatterv.reduction,
-        commHandle, launchArgs.stream));
-    return HCCL_SUCCESS;
-}
-
-HcclResult HcomAllToAllVKernel(HcomOpLaunchArgs& launchArgs)
-{
-    HcclComm commHandle = nullptr;
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
-
-    CHK_RET(HcclAlltoAllV(launchArgs.inputAddrs[0], launchArgs.inputAddrs[1], launchArgs.inputAddrs[INPUT_INDEX_2],
-        launchArgs.opAttr.dataType, launchArgs.outputAddrs[0], launchArgs.inputAddrs[INPUT_INDEX_3],
-        launchArgs.inputAddrs[INPUT_INDEX_4], launchArgs.opAttr.op.alltoallv.recvType,
-        commHandle, launchArgs.stream));
+        hcclComm, launchArgs.stream));
     return HCCL_SUCCESS;
 }
 
 #ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllToAllVKernelV2(HcomOpLaunchArgs &launchArgs)
+HcclResult HcomReduceScatterKernelV2(HcomOpLaunchArgs &launchArgs, HcomOpInputStruct* inputStruct)
 {
-    HcclComm commHandle = nullptr;
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
-    CHK_RET(HcclAlltoAllV(launchArgs.inputAddrs[0],
-        launchArgs.inputAddrs[1],
-        launchArgs.inputAddrs[INPUT_INDEX_2],
-        launchArgs.opAttr.dataType,
-        launchArgs.outputAddrs[0],
-        launchArgs.inputAddrs[INPUT_INDEX_3],
-        launchArgs.inputAddrs[INPUT_INDEX_4],
-        launchArgs.opAttr.op.alltoallv.recvType,
-        commHandle,
-        launchArgs.stream));
+    std::shared_ptr<HcclComm> hcclComm;
+    void *hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
+     CHK_PRT_RET((launchArgs.inputNum != 1), HCCL_ERROR("HcomReduceScatter input num[%u] is invalid.",
+        launchArgs.inputNum), HCCL_E_PARA);
+
+    uint64_t count;
+    CHK_RET(GetCountByShape(launchArgs.outputShapes[0], launchArgs.opAttr.dataType, count));
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclCommPtr = hcclCommPtr;
+    inputStruct->count = count;
     return HCCL_SUCCESS;
 }
 #endif
 
-HcclResult HcomAllToAllVCKernel(HcomOpLaunchArgs& launchArgs)
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchReduceScatterKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+    uint64_t count = inputStruct->count;
+
+    CHK_RET(HcomHcclReduceScatter(inputAddrs[0], outputAddrs[0], count, launchArgs.opAttr.dataType,
+        launchArgs.opAttr.op.reducescatter.reduction, hcclCommPtr, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+#endif
+
+HcclResult HcomAllToAllVKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
 #ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
     if (devType == DevType::DEV_TYPE_910_95) {
-        return HcomAllToAllVCKernelV2(launchArgs);
+        return HcomAllToAllVKernelV2(launchArgs, inputStruct);
     }
 #endif
     HcclComm commHandle = nullptr;
     CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
- 
-    CHK_RET(HcclAlltoAllVC(launchArgs.inputAddrs[0], launchArgs.inputAddrs[1], launchArgs.opAttr.dataType,        launchArgs.outputAddrs[0], launchArgs.opAttr.dataType, commHandle, launchArgs.stream));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchAllToAllVKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchAllToAllVKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+
+    CHK_RET(HcomHcclAlltoAllV(inputAddrs[0], inputAddrs[1], inputAddrs[INPUT_INDEX_2],
+        launchArgs.opAttr.dataType, outputAddrs[0], inputAddrs[INPUT_INDEX_3],
+        inputAddrs[INPUT_INDEX_4], launchArgs.opAttr.op.alltoallv.recvType,
+        hcclComm, launchArgs.stream));
     return HCCL_SUCCESS;
 }
 
 #ifndef OPEN_BUILD_PROJECT
-HcclResult HcomAllToAllVCKernelV2(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomAllToAllVKernelV2(HcomOpLaunchArgs &launchArgs, HcomOpInputStruct* inputStruct)
 {
     std::shared_ptr<HcclComm> hcclComm;
-    void* hccl_comm_ptr = hcclComm.get();
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hccl_comm_ptr));
-    CHK_RET(HcclAlltoAllVC(launchArgs.inputAddrs[0], launchArgs.inputAddrs[1], launchArgs.opAttr.dataType,
-       launchArgs.outputAddrs[0], launchArgs.opAttr.dataType, hccl_comm_ptr,
+    void *hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclCommPtr = hcclCommPtr;
+    return HCCL_SUCCESS;
+}
+#endif
+
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchAllToAllVKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+
+    CHK_RET(HcomHcclAlltoAllV(inputAddrs[0], inputAddrs[1], inputAddrs[INPUT_INDEX_2],
+        launchArgs.opAttr.dataType, outputAddrs[0], inputAddrs[INPUT_INDEX_3],
+        inputAddrs[INPUT_INDEX_4], launchArgs.opAttr.op.alltoallv.recvType,
+        hcclCommPtr, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+#endif
+
+HcclResult HcomAllToAllVCKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
+{
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if (devType == DevType::DEV_TYPE_910_95) {
+        return HcomAllToAllVCKernelV2(launchArgs, inputStruct);
+    }
+#endif
+    HcclComm commHandle = nullptr;
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomLaunchAllToAllVCKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+#ifndef OPEN_BUILD_PROJECT
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchAllToAllVCKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+
+    CHK_RET(HcomHcclAlltoAllVC(inputAddrs[0], inputAddrs[1], launchArgs.opAttr.dataType,
+        outputAddrs[0], launchArgs.opAttr.dataType, hcclComm,
+        launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomAllToAllVCKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
+{
+    std::shared_ptr<HcclComm> hcclComm;
+    void* hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclCommPtr = hcclCommPtr;
+    return HCCL_SUCCESS;
+}
+#endif
+
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchAllToAllVCKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+
+    CHK_RET(HcomHcclAlltoAllVC(inputAddrs[0], inputAddrs[1], launchArgs.opAttr.dataType,
+        outputAddrs[0], launchArgs.opAttr.dataType, hcclCommPtr,
         launchArgs.stream));
     return HCCL_SUCCESS;
 }
 #endif
 
-HcclResult HcomAllToAllKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomAllToAllKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
     HcclComm commHandle = nullptr;
     uint64_t sendCount;
@@ -494,20 +711,28 @@ HcclResult HcomAllToAllKernel(HcomOpLaunchArgs& launchArgs)
     CHK_RET(GetCountByShape(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, sendCount));
     CHK_RET(GetCountByShape(launchArgs.outputShapes[0], launchArgs.opAttr.dataType, recvCount));
     CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
-    CHK_RET(HcclAlltoAll(
-        launchArgs.inputAddrs[0], sendCount, launchArgs.opAttr.dataType,
-        launchArgs.outputAddrs[0], recvCount, launchArgs.opAttr.dataType,
-        commHandle, launchArgs.stream));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->sendCount = sendCount;
+    inputStruct->recvCount = recvCount;
+
     return HCCL_SUCCESS;
 }
 
-HcclResult HcomGatherAllToAllVKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomLaunchAllToAllKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
 {
-    HCCL_ERROR("HcomGatherAllToAllVKernel is not support.");
-    return HCCL_E_NOT_SUPPORT;
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+
+    CHK_RET(HcomHcclAlltoAll(
+        inputAddrs[0], inputStruct->sendCount, launchArgs.opAttr.dataType,
+        outputAddrs[0], inputStruct->recvCount, launchArgs.opAttr.dataType,
+        hcclComm, launchArgs.stream));
+    return HCCL_SUCCESS;
 }
 
-HcclResult HcomSendKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomSendKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
     HcclComm commHandle = nullptr;
     CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &commHandle));
@@ -541,25 +766,37 @@ HcclResult HcomSendKernel(HcomOpLaunchArgs& launchArgs)
                            shapeSize, HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE));
 
     // send
-    CHK_RET(HcclSend(sendShapeMemPtr, SHAPE_INFO_COUNT, HCCL_DATA_TYPE_INT64, launchArgs.opAttr.op.send.destRank,
+    CHK_RET(HcomHcclSend(sendShapeMemPtr, SHAPE_INFO_COUNT, HCCL_DATA_TYPE_INT64, launchArgs.opAttr.op.send.destRank,
         commHandle, launchArgs.stream));
 
     CHK_RET(hcclStreamSynchronize(launchArgs.stream));
 
     uint64_t count = 0;
     CHK_RET(GetSendCountByShapeAlign(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclSend(launchArgs.inputAddrs[0], count, launchArgs.opAttr.dataType, launchArgs.opAttr.op.send.destRank,
-        commHandle, launchArgs.stream));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->count = count;
 
     return HCCL_SUCCESS;
 }
 
-HcclResult HcomReduceKernel(HcomOpLaunchArgs& launchArgs)
+HcclResult HcomLaunchSendKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+
+    CHK_RET(HcomHcclSend(inputAddrs[0], inputStruct->count, launchArgs.opAttr.dataType, launchArgs.opAttr.op.send.destRank,
+        hcclComm, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcomReduceKernel(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct* inputStruct)
 {
 #ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
     if (devType == DevType::DEV_TYPE_910_95) {
-        return HcomReduceKernelV2(launchArgs);
+        return HcomReduceKernelV2(launchArgs, inputStruct);
     }
 #endif
     HcclComm commHandle = nullptr;
@@ -569,33 +806,64 @@ HcclResult HcomReduceKernel(HcomOpLaunchArgs& launchArgs)
 
     uint64_t count;
     CHK_RET(GetCountByShape(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclReduce(launchArgs.inputAddrs[0], launchArgs.outputAddrs[0], count, launchArgs.opAttr.dataType,
-        launchArgs.opAttr.op.reduce.reduction, launchArgs.opAttr.op.reduce.root,
-        commHandle, launchArgs.stream));
+
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclComm = commHandle;
+    inputStruct->count = count;
 
     return HCCL_SUCCESS;
 }
 
+HcclResult HcomLaunchReduceKernel(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
 #ifndef OPEN_BUILD_PROJECT
-HcclResult HcomReduceKernelV2(HcomOpLaunchArgs &launchArgs)
+    DevType devType = HcomGetDeviceType();
+    if(devType == DevType::DEV_TYPE_910_95) {
+        return HcomLaunchReduceKernelV2(inputStruct, inputAddrs, outputAddrs);
+    }
+#endif
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    HcclComm hcclComm = inputStruct->hcclComm;
+
+    CHK_RET(HcomHcclReduce(inputAddrs[0], outputAddrs[0], inputStruct->count, launchArgs.opAttr.dataType,
+        launchArgs.opAttr.op.reduce.reduction, launchArgs.opAttr.op.reduce.root,
+        hcclComm, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomReduceKernelV2(HcomOpLaunchArgs &launchArgs, HcomOpInputStruct* inputStruct)
 {
     std::shared_ptr<HcclComm> hcclComm;
-    void *hccl_comm_ptr = hcclComm.get();
-    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hccl_comm_ptr));
+    void *hcclCommPtr = hcclComm.get();
+    CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
     CHK_PRT_RET((launchArgs.inputNum < 1), HCCL_ERROR("HcomReduce input num[%u] is invalid.", launchArgs.inputNum),
         HCCL_E_PARA);
 
     uint64_t count;
     CHK_RET(GetCountByShape(launchArgs.inputShapes[0], launchArgs.opAttr.dataType, count));
-    CHK_RET(HcclReduce(launchArgs.inputAddrs[0], launchArgs.outputAddrs[0], count, launchArgs.opAttr.dataType,
-        launchArgs.opAttr.op.reduce.reduction, launchArgs.opAttr.op.reduce.root,
-        hccl_comm_ptr, launchArgs.stream));
+    inputStruct->launchArgs = launchArgs;
+	inputStruct->hcclCommPtr = hcclCommPtr;
+    inputStruct->count = count;
 
     return HCCL_SUCCESS;
 }
 #endif
 
-std::vector<std::function<HcclResult(HcomOpLaunchArgs&)>> HcomOpKernelFuncs = {
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomLaunchReduceKernelV2(const HcomOpInputStruct* inputStruct, std::vector<void*>& inputAddrs, std::vector<void*>& outputAddrs)
+{
+    HcomOpLaunchArgs launchArgs = inputStruct->launchArgs;
+    void *hcclCommPtr = inputStruct->hcclCommPtr;
+
+    CHK_RET(HcomHcclReduce(inputAddrs[0], outputAddrs[0], inputStruct->count, launchArgs.opAttr.dataType,
+        launchArgs.opAttr.op.reduce.reduction, launchArgs.opAttr.op.reduce.root,
+        hcclCommPtr, launchArgs.stream));
+    return HCCL_SUCCESS;
+}
+#endif
+
+std::vector<std::function<HcclResult(HcomOpLaunchArgs&, HcomOpInputStruct*)>> HcomOpKernelFuncs = {
     HcomAllGatherKernel,
     HcomAllGatherVKernel,
     HcomAllReduceKernel,
@@ -607,6 +875,20 @@ std::vector<std::function<HcclResult(HcomOpLaunchArgs&)>> HcomOpKernelFuncs = {
     HcomAllToAllKernel,
     HcomSendKernel,
     HcomReduceKernel
+};
+
+std::vector<std::function<HcclResult(const HcomOpInputStruct*, std::vector<void*>&, std::vector<void*>&)>> HcomOpLaunchKernelFuncs = {
+    HcomLaunchAllGatherKernel,
+    HcomLaunchAllGatherVKernel,
+    HcomLaunchAllReduceKernel,
+    HcomLaunchBroadcastKernel,
+    HcomLaunchReduceScatterKernel,
+    HcomLaunchReduceScatterVKernel,
+    HcomLaunchAllToAllVKernel,
+    HcomLaunchAllToAllVCKernel,
+    HcomLaunchAllToAllKernel,
+    HcomLaunchSendKernel,
+    HcomLaunchReduceKernel,
 };
 
 HcclResult GetHcomOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs& args)
@@ -621,29 +903,24 @@ HcclResult GetHcomOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs& a
     args.inputShapes.resize(args.inputNum);
     args.outputShapes.resize(args.outputNum);
 
-    // 为提高性能，维测信息搬迁到PrintLaunchArgs函数中
-    uint32_t ioNum = args.inputNum + args.outputNum;
+    //为提高性能，维测信息搬迁到PrintLaunchArgs函数中
     uint32_t i = 0U;
     auto addrStart = static_cast<int32_t>(HcomOpLaunchInput::OUTPUT_NUM) + 1;
     for (; i < args.inputNum; i++) {
-        auto tensorData = context->GetInputValue<gert::TensorData*>(addrStart + i);
-        args.inputAddrs[i] = tensorData->GetAddr();
-        // allreduce 和 broadcast会格式扩散，导致original shape和storage shape不一致
+        //allreduce 和 broadcast会格式扩散，导致original shape和storage shape不一致
         if (args.opAttr.opType == HcomOpType::HCOM_ALL_REDUCE || args.opAttr.opType == HcomOpType::HCOM_BROADCAST) {
-            args.inputShapes[i] = context->GetInputPointer<gert::StorageShape>(addrStart + i + ioNum)->GetStorageShape();
+            args.inputShapes[i] = context->GetInputPointer<gert::StorageShape>(addrStart + i)->GetStorageShape();
         } else {
-            args.inputShapes[i] = *(context->GetInputPointer<gert::Shape>(addrStart + i + ioNum));
+            args.inputShapes[i] = *(context->GetInputPointer<gert::Shape>(addrStart + i));
         }
     }
 
     uint32_t j = 0U;
     for (; j < args.outputNum; j++) {
-        auto tensorData = context->GetInputValue<gert::TensorData*>(addrStart + i + j);
-        args.outputAddrs[j] = tensorData->GetAddr();
         if (args.opAttr.opType == HcomOpType::HCOM_ALL_REDUCE || args.opAttr.opType == HcomOpType::HCOM_BROADCAST) {
-            args.outputShapes[j] = context->GetInputPointer<gert::StorageShape>(addrStart + ioNum + args.inputNum + j)->GetStorageShape();
+            args.outputShapes[j] = context->GetInputPointer<gert::StorageShape>(addrStart + args.inputNum + j)->GetStorageShape();
         } else {
-            args.outputShapes[j] = *(context->GetInputPointer<gert::Shape>(addrStart + ioNum + args.inputNum + j));
+            args.outputShapes[j] = *(context->GetInputPointer<gert::Shape>(addrStart + args.inputNum + j));
         }
     }
 
@@ -657,29 +934,12 @@ std::vector<std::string> PrintLaunchArgs(const gert::KernelContext *context) {
     args.outputNum = context->GetInputValue<uint32_t>(static_cast<int32_t>(HcomOpLaunchInput::OUTPUT_NUM));
 
     std::stringstream ss;
-    std::stringstream inputAddr;
-    std::stringstream outputAddr;
-    ss << "GetHcomOpLaunchArgs:" 
+    ss << "GetHcomOpLaunchArgs:"
        << " opType:" << static_cast<int32_t>(args.opAttr.opType) << ", dataType:" << GetDataTypeEnumStr(args.opAttr.dataType)
        << ", group:" << args.opAttr.group << ", input_num:" << args.inputNum << ", output_num:" << args.outputNum;
 
-    uint32_t i = 0U;
-    auto addrStart = static_cast<int32_t>(HcomOpLaunchInput::OUTPUT_NUM) + 1;
-    for (; i < args.inputNum; i++) {
-        auto tensorData = context->GetInputValue<gert::TensorData*>(addrStart + i);
-        inputAddr << "GetHcomOpLaunchArgs: inputAddrs: " << i << ":" << tensorData->GetAddr() << ";";
-    }
-
-    uint32_t j = 0U;
-    for (; j < args.outputNum; j++) {
-        auto tensorData = context->GetInputValue<gert::TensorData*>(addrStart + i + j);
-        outputAddr << "GetHcomOpLaunchArgs: outputAddr: " << j << ":" << tensorData->GetAddr() << ";";
-    }
-
     std::vector<std::string> msgs;
     msgs.emplace_back(ss.str());
-    msgs.emplace_back(inputAddr.str());
-    msgs.emplace_back(outputAddr.str());
     return msgs;
 }
 
@@ -688,19 +948,19 @@ std::vector<std::string> PrintLaunchArgs(const gert::KernelContext *context) {
  * 注册kernel函数，提供kernel函数的执行原型
  * **********************************************************************
  */
-ge::graphStatus LaunchHcomKernel(gert::KernelContext *context)
+ge::graphStatus PrepareHcomKernel(gert::KernelContext *context)
 {
     // 获取算子输入输出资源
     HcomOpLaunchArgs launchArgs;
     if (GetHcomOpLaunchArgs(context, launchArgs) != HCCL_SUCCESS) {
-        HCCL_ERROR("LaunchHcomKernel: get hcom op launch args failed.");
+        HCCL_ERROR("PrepareHcomKernel: get hcom op launch args failed.");
         return ge::GRAPH_FAILED;
     }
-#ifndef OPEN_BUILD_PROJECT   
+#ifndef OPEN_BUILD_PROJECT
     DevType devType = HcomGetDeviceType();
-    HCCL_INFO("LaunchHcomKernel, opType: %d, devType: %d", launchArgs.opAttr.opType, devType);
+    HCCL_INFO("PrepareHcomKernel, opType: %d, devType: %d", launchArgs.opAttr.opType, devType);
     if(devType == DevType::DEV_TYPE_910_95){
-        return LaunchHcomKernelV2(context);
+        return PrepareHcomKernelV2(context);
     }
 #endif
 
@@ -710,6 +970,11 @@ ge::graphStatus LaunchHcomKernel(gert::KernelContext *context)
         return ge::GRAPH_FAILED;
     }
 
+    HcomOpInputStruct* inputStruct = context->GetOutputPointer<struct HcomOpInputStruct>(0U);
+    if (inputStruct == nullptr) {
+        HCCL_ERROR("PrepareHcomKernel: inputStruct is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     // 设置单算子mode
     HcclWorkflowMode lastWorkflowMode = HcomGetWorkflowMode();
     if (HcomSetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) != HCCL_SUCCESS) {
@@ -718,22 +983,63 @@ ge::graphStatus LaunchHcomKernel(gert::KernelContext *context)
     }
     HcomSetLaunchKernelMode(true);
     // 调用算子kernel，实现算子下发
-    if (HcomOpKernelFuncs[static_cast<int32_t>(launchArgs.opAttr.opType)](launchArgs) != HCCL_SUCCESS) {
+    if (HcomOpKernelFuncs[static_cast<int32_t>(launchArgs.opAttr.opType)](launchArgs, inputStruct) != HCCL_SUCCESS) {
+        HcomSetLaunchKernelMode(false);
+        return ge::GRAPH_FAILED;
+    }
+    inputStruct->lastWorkflowMode = lastWorkflowMode;
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus LaunchHcomKernel(gert::KernelContext *context)
+{
+    const HcomOpInputStruct* inputStruct = context->GetInputPointer<struct HcomOpInputStruct>(0);
+    if (inputStruct == nullptr) {
+        HCCL_ERROR("LaunchHcomKernel: inputStruct is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
+    auto addrStart = 1;
+    std::vector<void*> inputAddrs;
+    std::vector<void*> outputAddrs;
+    inputAddrs.resize(inputStruct->launchArgs.inputNum);
+    outputAddrs.resize(inputStruct->launchArgs.outputNum);
+    for (uint32_t i = 0; i < inputStruct->launchArgs.inputNum; i++) {
+        auto tensorData = context->GetInputValue<gert::TensorData *>(addrStart + i);
+        inputAddrs[i] = tensorData->GetAddr();
+    }
+
+    for (uint32_t i = 0; i < inputStruct->launchArgs.outputNum; i++) {
+        auto tensorData = context->GetInputValue<gert::TensorData *>(addrStart + inputStruct->launchArgs.inputNum + i);
+        outputAddrs[i] = tensorData->GetAddr();
+    }
+    if (HcomOpLaunchKernelFuncs[static_cast<int32_t>(inputStruct->launchArgs.opAttr.opType)](inputStruct, inputAddrs, outputAddrs) != HCCL_SUCCESS) {
         HcomSetLaunchKernelMode(false);
         return ge::GRAPH_FAILED;
     }
     HcomSetLaunchKernelMode(false);
     // workflowmode状态回置
-    if (HcomSetWorkflowMode(lastWorkflowMode) != HCCL_SUCCESS) {
+    if (HcomSetWorkflowMode(inputStruct->lastWorkflowMode) != HCCL_SUCCESS) {
         HCCL_ERROR("LaunchHcomKernel: restore hccl mode failed");
         return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(LaunchHcomKernel).RunFunc(LaunchHcomKernel).TracePrinter(PrintLaunchArgs);
+
+ge::graphStatus BuildPrepareHcomKernelOutput(const ge::FastNode *node, gert::KernelContext *context) {
+    (void)node;
+    auto inputStructChain = context->GetOutput(0);
+    HcomOpInputStruct* inputStruct = new (std::nothrow) HcomOpInputStruct{};
+    inputStructChain->Set(inputStruct, [](void *const data) {
+        delete reinterpret_cast<HcomOpInputStruct *>(data);
+    });
+    return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(PrepareHcomKernel).RunFunc(PrepareHcomKernel).TracePrinter(PrintLaunchArgs).OutputsCreator(BuildPrepareHcomKernelOutput);
+REGISTER_KERNEL(LaunchHcomKernel).RunFunc(LaunchHcomKernel);
 
 #ifndef OPEN_BUILD_PROJECT
-ge::graphStatus LaunchHcomKernelV2(gert::KernelContext *context)
+ge::graphStatus PrepareHcomKernelV2(gert::KernelContext *context)
 {
     // 获取算子输入输出资源
     HcomOpLaunchArgs launchArgs;
@@ -750,18 +1056,18 @@ ge::graphStatus LaunchHcomKernelV2(gert::KernelContext *context)
         HCCL_ERROR("LaunchHcomKernel: config opbase mode failed");
         return ge::GRAPH_FAILED;
     }
+    HcomOpInputStruct* inputStruct = context->GetOutputPointer<struct HcomOpInputStruct>(0U);
+    if (inputStruct == nullptr) {
+        HCCL_ERROR("PrepareHcomKernel: inputStruct is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     HcomSetLaunchKernelMode(true);
     // 调用算子kernel，实现算子下发
-    if (HcomOpKernelFuncs[static_cast<int32_t>(launchArgs.opAttr.opType)](launchArgs) != HCCL_SUCCESS) {
+    if (HcomOpKernelFuncs[static_cast<int32_t>(launchArgs.opAttr.opType)](launchArgs, inputStruct) != HCCL_SUCCESS) {
         HcomSetLaunchKernelMode(false);
         return ge::GRAPH_FAILED;
     }
-    HcomSetLaunchKernelMode(false);
-    // workflowmode状态回置
-    if (HcomSetWorkflowMode(lastWorkflowMode) != HCCL_SUCCESS) {
-        HCCL_ERROR("LaunchHcomKernel: restore hccl mode failed");
-        return ge::GRAPH_FAILED;
-    }
+    inputStruct->lastWorkflowMode = lastWorkflowMode;
     return ge::GRAPH_SUCCESS;
 }
 #endif
@@ -831,7 +1137,7 @@ ge::graphStatus HcomGetRecvBeforeKernel(HcomOpLaunchArgs& args, std::vector<int6
     std::unique_ptr<void, decltype(deleter)> recvShapeMemPtrUnique(recvShapeMemPtr, deleter);
 
     // 2、recv
-    CHK_RET(HcclRecv(recvShapeMemPtr, SHAPE_INFO_COUNT, HCCL_DATA_TYPE_INT64, args.opAttr.op.recv.srcRank,
+    CHK_RET(HcomHcclRecv(recvShapeMemPtr, SHAPE_INFO_COUNT, HCCL_DATA_TYPE_INT64, args.opAttr.op.recv.srcRank,
         commHandle, args.stream));
 
     CHK_RET(hcclStreamSynchronize(args.stream));
@@ -925,7 +1231,7 @@ ge::graphStatus LaunchRecvKernel(gert::KernelContext *context)
 
     // 调用算子kernel，实现算子下发
     uint64_t recvCount = (tensorSize - 32) / SIZE_TABLE[launchArgs.opAttr.dataType];
-    if (HcclRecv(outputTensorData->GetAddr(), recvCount, launchArgs.opAttr.dataType, launchArgs.opAttr.op.recv.srcRank,
+    if (HcomHcclRecv(outputTensorData->GetAddr(), recvCount, launchArgs.opAttr.dataType, launchArgs.opAttr.op.recv.srcRank,
         commHandle, launchArgs.stream) != HCCL_SUCCESS) {
         HcomSetLaunchKernelMode(false);
         return ge::GRAPH_FAILED;

@@ -513,7 +513,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
     return "Max";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 
@@ -530,7 +530,7 @@ class SumAscIrCodegenImplV2 : public AscIrCodegen {
     return "Sum";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 
@@ -547,7 +547,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
     return "Min";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 
@@ -564,7 +564,7 @@ class MeanAscIrCodegenImplV2 : public AscIrCodegen {
     return "Mean";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 
@@ -581,7 +581,7 @@ class ProdAscIrCodegenImplV2 : public AscIrCodegen {
     return "Prod";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override{
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 
@@ -598,7 +598,7 @@ class AnyAscIrCodegenImplV2 : public AscIrCodegen {
     return "Any";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 
@@ -615,7 +615,7 @@ class AllAscIrCodegenImplV2 : public AscIrCodegen {
     return "All";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"reduce_init.h"};
+    return {"reduce_init_reg_base.h"};
   }
 };
 

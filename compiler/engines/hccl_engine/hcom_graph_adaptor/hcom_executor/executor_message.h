@@ -16,7 +16,7 @@
 #include <queue>
 #include <string>
 #include <functional>
-#include <hccl/hccl_types.h>
+#include "hccl/hccl_types.h"
 #include "hccl/base.h"
 
 namespace hccl {

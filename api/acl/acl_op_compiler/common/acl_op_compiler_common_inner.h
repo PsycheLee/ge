@@ -13,7 +13,7 @@
 
 #include <map>
 #include "acl/acl_base.h"
-#include "runtime/acl_rt_impl.h"
+#include "acl/acl_rt_impl.h"
 #include "runtime/mem_base.h"
 #include "log_inner.h"
 

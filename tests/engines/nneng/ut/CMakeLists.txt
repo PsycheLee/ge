@@ -221,6 +221,7 @@ target_link_libraries(fe_ut PRIVATE
         $<$<STREQUAL:${ENABLE_ASAN},true>:-fsanitize=address>
         slog_headers
         mmpa_headers
+        cce_headers
         msprof_headers
         runtime_headers
         opcompiler_headers

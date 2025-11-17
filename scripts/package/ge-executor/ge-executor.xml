@@ -41,6 +41,8 @@
         <path value="ge-executor/lib64/stub/minios/aarch64" install_mod="555"/>
         <path value="ge-executor/lib64/stub/aoskernel/aarch64" install_mod="555"/>
         <path value="ge-executor/include" install_mod="555"/>
+        <path value="ge-executor/include/acl" install_mod="555"/>
+        <path value="ge-executor/include/acl/ops" install_mod="555"/>
         <path value="ge-executor/include/acl/error_codes" install_mod="555"/>
         <path value="ge-executor/include/ge" install_mod="555"/>
         <path value="ge-executor/include/graph" install_mod="555"/>

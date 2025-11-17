@@ -13,7 +13,7 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "cce/fwk_adpt_struct.h"
+#include "fwk_adpt_struct.h"
 
 namespace aicpu {
 

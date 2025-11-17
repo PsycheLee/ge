@@ -11,8 +11,8 @@
 #ifndef HCOM_EXECUTOR_H
 #define HCOM_EXECUTOR_H
 
-#include <hccl/base.h>
-#include <hccl/hccl_types.h>
+#include "hccl/base.h"
+#include "hccl/hccl_types.h"
 #include <functional>
 #include <vector>
 #include <string>

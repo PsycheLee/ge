@@ -36,6 +36,7 @@ target_link_libraries(ge_running_env PUBLIC
         intf_pub
         metadef_headers
         runtime_headers
+        cce_headers
         slog_headers
         ge_running_env_inc graphengine_inc ${STUB_LIBS}
         )

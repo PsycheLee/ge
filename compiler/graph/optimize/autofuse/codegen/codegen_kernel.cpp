@@ -4099,6 +4099,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcReduce_initStr = {
     #include "reduce_init_str.h"
   };
+  const string kAscendcReduce_initRegBase = {
+    #include "reduce_init_reg_base.h"
+  };
   const string kAscendcRemovePadStr = {
     #include "removepad_str.h"
   };
@@ -4314,6 +4317,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},
+      {"reduce_init_reg_base.h", kAscendcReduce_initRegBase},
       {"removepad.h", kAscendcRemovePadStr},
       {"reduce_prod.h", kAscendcReduce_prodStr},
       {"reduce.h", kAscendcReduceStr},
