@@ -107,12 +107,12 @@ target_compile_definitions(register PRIVATE
 )
 
 target_include_directories(register PRIVATE
-    ${ASCEND_INSTALL_PATH}/include/graph
     ${CMAKE_CURRENT_LIST_DIR}
     ${GE_METADEF_DIR}
     ${CMAKE_BINARY_DIR}
     ${AIR_CODE_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
+    ${ASCEND_INSTALL_PATH}/include/graph
 )
 
 target_link_options(register PRIVATE
@@ -172,13 +172,13 @@ target_compile_definitions(register_static PRIVATE
 )
 
 target_include_directories(register_static PUBLIC
-    ${ASCEND_INSTALL_PATH}/include/graph
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/
     ${ASCEND_INSTALL_PATH}/include/base
     ${AIR_CODE_DIR}/inc
     ${TOP_DIR}/ace/npuruntime/runtime/platform/inc
+    ${ASCEND_INSTALL_PATH}/include/graph
 )
 
 target_include_directories(register_static PRIVATE

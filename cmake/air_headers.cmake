@@ -11,8 +11,6 @@ include_guard(GLOBAL)
 
 add_library(air_headers INTERFACE)
 target_include_directories(air_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include
-    ${ASCEND_INSTALL_PATH}/include/graph
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../inc>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../inc/external>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../inc/framework>
@@ -24,4 +22,6 @@ target_include_directories(air_headers INTERFACE
     $<INSTALL_INTERFACE:include/air/framework>
     $<INSTALL_INTERFACE:include/air/nneng>
     $<INSTALL_INTERFACE:include/air/nneng/common>
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/graph
 )
