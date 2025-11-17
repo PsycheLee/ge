@@ -306,6 +306,10 @@ main() {
     ENABLE_ENGINES_COMPILE="on"
   fi
 
+  if [ "X$ENABLE_DFLOW_COMPILE" == "Xon" ] && [[ -n "${ASCEND_INSTALL_PATH}" ]]; then
+      export TOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc
+  fi
+
   env
   g++ -v
   if [ "X$NOT_BUILD_CANN_3RD_LIB" != "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then

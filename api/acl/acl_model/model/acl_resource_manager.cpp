@@ -18,7 +18,7 @@
 #include "common/acl_model_log_inner.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "external/ge/ge_allocator.h"
-#include "runtime/acl_rt_impl.h"
+#include "acl/acl_rt_impl.h"
 
 namespace {
 std::atomic<std::uint64_t> atomicModelId(0UL);

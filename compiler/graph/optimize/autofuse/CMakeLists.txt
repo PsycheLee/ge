@@ -95,6 +95,9 @@ include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories(${CODE_ROOT_DIR}/inc)
 include_directories(${ASCEND_ROOT}/include)
+include_directories(${ASCEND_INSTALL_PATH}/pkg_inc)
+include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/base)
+
 if(DEFINED BUILD_COMPONENT)
     include_directories(${ASCEND_ROOT}/pkg_inc)
     include_directories(${ASCEND_ROOT}/pkg_inc/runtime)
@@ -105,8 +108,6 @@ else()
     include_directories(${ASCEND_ROOT}/include/experiment/msprof)
 endif()
 include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
-
-
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 if (ENABLE_OPEN_SRC)

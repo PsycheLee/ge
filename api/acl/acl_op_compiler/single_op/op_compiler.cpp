@@ -18,7 +18,7 @@
 #include "common/prof_api_reg.h"
 #include "types/acl_op.h"
 #include "utils/array_utils.h"
-#include "runtime/acl_rt_impl.h"
+#include "acl/acl_rt_impl.h"
 
 namespace {
 constexpr size_t COMPILE_OPT_SIZE = 256U;
