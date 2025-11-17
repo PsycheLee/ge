@@ -9,9 +9,9 @@
  */
 
 #include "hcom_graph_mc2.h"
-#include "external/register/hidden_inputs_func_registry.h"
-#include "external/register/op_tiling_info.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "register/hidden_inputs_func_registry.h"
+#include "register/op_tiling_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "hccl/hcom.h"
 #include "hcom_op_utils.h"
 #include "hcom_plugin.h"

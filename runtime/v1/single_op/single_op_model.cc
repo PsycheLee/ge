@@ -122,14 +122,14 @@ Status CheckGeLocalNeedHybrid(const ComputeGraphPtr &comp_graph, bool &is_ge_loc
 Status GetAicoreTask(const std::vector<domi::TaskDef> &task_defs, std::vector<domi::TaskDef> &aicore_task_defs) {
   for (size_t i = 0UL; i < task_defs.size(); ++i) {
     const domi::TaskDef &task_def = task_defs[i];
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-    if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
+    if (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
       aicore_task_defs.emplace_back(task_def);
       continue;
     }
 
-    if ((task_type == RT_MODEL_TASK_KERNEL) || (task_type == RT_MODEL_TASK_ALL_KERNEL)) {
-      const auto &context = (task_type == RT_MODEL_TASK_KERNEL) ? task_def.kernel().context() :
+    if ((task_type == ModelTaskType::MODEL_TASK_KERNEL) || (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL)) {
+      const auto &context = (task_type == ModelTaskType::MODEL_TASK_KERNEL) ? task_def.kernel().context() :
                                                                   task_def.kernel_with_handle().context();
       const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
       if (kernel_type == ccKernelType::TE) {
@@ -422,16 +422,16 @@ Status SingleOpModel::BuildTEKernelAndTask(const domi::TaskDef &task_def, OpTask
 
 Status SingleOpModel::BuildKernelAndExTask(const domi::TaskDef &task_def, OpTask *&op_task,
                                            StreamResource &stream_resource) {
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-  if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
+  if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
     const uint64_t singleop_kernel_id = aicpu_kernel_id++;
     GELOGI("Build singleOp TfTask, kernel_id = %" PRIu64, singleop_kernel_id);
     return BuildKernelExTask(task_def.kernel_ex(), PtrToPtr<OpTask *, AiCpuTask *>(&op_task), singleop_kernel_id);
   }
 
-  // RT_MODEL_TASK_KERNEL or RT_MODEL_TASK_ALL_KERNEL
+  // ModelTaskType::MODEL_TASK_KERNEL or ModelTaskType::MODEL_TASK_ALL_KERNEL
   const auto &context =
-      (task_type == RT_MODEL_TASK_KERNEL) ? task_def.kernel().context() : task_def.kernel_with_handle().context();
+      (task_type == ModelTaskType::MODEL_TASK_KERNEL) ? task_def.kernel().context() : task_def.kernel_with_handle().context();
   const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
   if (kernel_type == ccKernelType::TE) {
     GELOGD("Building TBE task");
@@ -461,23 +461,23 @@ Status SingleOpModel::BuildTaskList(StreamResource &stream_resource, SingleOpImp
     return SUCCESS;
   };
 
-  std::map<rtModelTaskType_t, StaticTaskBuildFunc> convert_map = {
-      {RT_MODEL_TASK_KERNEL, std::bind(&SingleOpModel::BuildKernelAndExTask, this, _1, _2, _3)},
-      {RT_MODEL_TASK_ALL_KERNEL, std::bind(&SingleOpModel::BuildKernelAndExTask, this, _1, _2, _3)},
-      {RT_MODEL_TASK_KERNEL_EX, std::bind(&SingleOpModel::BuildKernelAndExTask, this, _1, _2, _3)},
-      {RT_MODEL_TASK_FFTS_PLUS_TASK, std::bind(&SingleOpModel::BuildMixL2KernelTask, this, _1, _2, _3)},
-      {RT_MODEL_TASK_DSA_TASK, std::bind(&DsaTaskBuilder::BuildDsaTask, get_op_desc_func, model_params_, _1, _2, _3)},
-      {RT_MODEL_TASK_MEMCPY_ASYNC, std::bind(&RtsKernelTaskBuilder::BuildMemcpyAsyncTask,
+  std::map<ModelTaskType, StaticTaskBuildFunc> convert_map = {
+      {ModelTaskType::MODEL_TASK_KERNEL, std::bind(&SingleOpModel::BuildKernelAndExTask, this, _1, _2, _3)},
+      {ModelTaskType::MODEL_TASK_ALL_KERNEL, std::bind(&SingleOpModel::BuildKernelAndExTask, this, _1, _2, _3)},
+      {ModelTaskType::MODEL_TASK_KERNEL_EX, std::bind(&SingleOpModel::BuildKernelAndExTask, this, _1, _2, _3)},
+      {ModelTaskType::MODEL_TASK_FFTS_PLUS, std::bind(&SingleOpModel::BuildMixL2KernelTask, this, _1, _2, _3)},
+      {ModelTaskType::MODEL_TASK_DSA, std::bind(&DsaTaskBuilder::BuildDsaTask, get_op_desc_func, model_params_, _1, _2, _3)},
+      {ModelTaskType::MODEL_TASK_MEMCPY_ASYNC, std::bind(&RtsKernelTaskBuilder::BuildMemcpyAsyncTask,
                                              get_op_desc_func, model_params_, _1, _2, _3)},
-      {RT_MODEL_TASK_MEMCPY_ADDR_ASYNC, std::bind(&RtsKernelTaskBuilder::BuildMemcpyAsyncTask,
+      {ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC, std::bind(&RtsKernelTaskBuilder::BuildMemcpyAsyncTask,
                                                   get_op_desc_func, model_params_, _1, _2, _3)},
-      {RT_MODEL_TASK_NPU_CLEAR_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuClearFloatStatusTask,
+      {ModelTaskType::MODEL_TASK_NPU_CLEAR_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuClearFloatStatusTask,
                                                        get_op_desc_func, _1, _2, _3)},
-      {RT_MODEL_TASK_NPU_GET_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuGetFloatStatusTask,
+      {ModelTaskType::MODEL_TASK_NPU_GET_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuGetFloatStatusTask,
                                                      get_op_desc_func, model_params_, _1, _2, _3)},
-      {RT_MODEL_TASK_NPU_CLEAR_DEBUG_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuClearFloatDebugStatusTask,
+      {ModelTaskType::MODEL_TASK_NPU_CLEAR_DEBUG_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuClearFloatDebugStatusTask,
                                                              get_op_desc_func, _1, _2, _3)},
-      {RT_MODEL_TASK_NPU_GET_DEBUG_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuGetFloatDebugStatusTask,
+      {ModelTaskType::MODEL_TASK_NPU_GET_DEBUG_FLOAT_STATUS, std::bind(&RtsKernelTaskBuilder::BuildNpuGetFloatDebugStatusTask,
                                                            get_op_desc_func, model_params_, _1, _2, _3)},
   };
 
@@ -487,7 +487,7 @@ Status SingleOpModel::BuildTaskList(StreamResource &stream_resource, SingleOpImp
     const domi::TaskDef &task_def = tasks[i];
     GELOGI("[%s] Task[%d], type = %u, DebugString = %s", model_name_.c_str(), i, task_def.type(),
            task_def.DebugString().c_str());
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     const auto iter = convert_map.find(task_type);
     if (iter != convert_map.cend()) {
       OpTask *op_task = nullptr;
@@ -539,12 +539,12 @@ void SingleOpModel::ParseArgTable(OpTask *const task, SingleOpImpl &op) {
 Status SingleOpModel::BuildKernelTask(const domi::TaskDef &task_def, TbeOpTask **const task,
                                       StreamResource &stream_resource) {
   GE_CHECK_NOTNULL(task);
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-  if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
+  if (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
     return BuildMixL2KernelTask(task_def, *PtrToPtr<TbeOpTask *, OpTask *>(task), stream_resource);
   }
 
-  const auto &context = (task_type == RT_MODEL_TASK_KERNEL) ? task_def.kernel().context() :
+  const auto &context = (task_type == ModelTaskType::MODEL_TASK_KERNEL) ? task_def.kernel().context() :
                                                               task_def.kernel_with_handle().context();
   const auto &iter = op_list_.find(context.op_index());
   if (iter == op_list_.cend()) {

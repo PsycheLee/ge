@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "ge_graph_dsl/op_desc/op_desc_ptr_box.h"
-#include "external/graph/gnode.h"
+#include "graph/gnode.h"
 
 USING_GE_NS
 

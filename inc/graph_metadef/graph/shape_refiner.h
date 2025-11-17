@@ -11,9 +11,9 @@
 #define INC_GRAPH_SHAPE_REFINER_H_
 
 #include <string>
-#include "external/graph/inference_context.h"
+#include "graph/inference_context.h"
 
-#include "external/graph/ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 #include "graph/node.h"
 #include "graph/resource_context_mgr.h"
 

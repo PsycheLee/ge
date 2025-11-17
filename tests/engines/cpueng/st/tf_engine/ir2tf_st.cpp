@@ -13,7 +13,7 @@
 #include "ir2tf/ir2tf_base_parser.h"
 #undef private
 #include "graph/compute_graph.h"
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 #include "graph/utils/attr_utils.h"
 
 using namespace aicpu;

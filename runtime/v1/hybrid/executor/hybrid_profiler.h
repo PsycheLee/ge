@@ -13,7 +13,7 @@
 #include <chrono>
 #include <ostream>
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 namespace hybrid {

@@ -14,7 +14,7 @@
 #include "common/helper/file_saver.h"
 #include "common/math/math_util.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "runtime/rt.h"
 
 namespace {

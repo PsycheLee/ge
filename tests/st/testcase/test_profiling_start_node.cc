@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "common/profiling/profiling_properties.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "framework/common/types.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "ge_graph_dsl/graph_dsl.h"

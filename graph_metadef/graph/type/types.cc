@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include <cmath>
 #include <utility>
 #include "common/ge_common/debug/ge_log.h"

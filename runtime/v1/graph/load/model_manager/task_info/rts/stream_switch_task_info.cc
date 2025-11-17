@@ -158,5 +158,5 @@ int64_t StreamSwitchTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const 
   return static_cast<int64_t>(stream_switch_def.op_index());
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_STREAM_SWITCH, StreamSwitchTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_STREAM_SWITCH, StreamSwitchTaskInfo);
 }  // namespace ge

@@ -12,7 +12,7 @@
 
 #include <functional>
 #include <memory>
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/ge_tensor.h"
 #include "framework/common/debug/ge_log.h"
 #include "runtime/rt_mem_queue.h"

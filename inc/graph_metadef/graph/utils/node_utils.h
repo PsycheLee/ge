@@ -14,8 +14,8 @@
 #include <map>
 #include <vector>
 #include <cstring>
-#include "external/graph/operator.h"
-#include "external/graph/types.h"
+#include "graph/operator.h"
+#include "graph/types.h"
 #include "graph/anchor.h"
 #include "graph/node.h"
 #include "graph/compute_graph.h"

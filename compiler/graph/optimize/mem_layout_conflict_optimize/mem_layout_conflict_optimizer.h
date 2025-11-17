@@ -15,7 +15,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/types.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker.h"
 

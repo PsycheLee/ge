@@ -17,8 +17,8 @@
 #include <string>
 #include <vector>
 
-#include "external/ge/ge_api_error_codes.h"
-#include "external/register/register.h"
+#include "ge/ge_api_error_codes.h"
+#include "graph_metadef/register/register.h"
 
 namespace ge {
 using SoHandlesVec = std::vector<void *>;

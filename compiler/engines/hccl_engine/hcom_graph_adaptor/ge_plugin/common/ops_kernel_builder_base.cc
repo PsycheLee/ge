@@ -10,7 +10,7 @@
 
 #include <securec.h>
 #include <functional>
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
 

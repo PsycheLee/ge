@@ -12,7 +12,7 @@
 #include "nlohmann/json.hpp"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "external/flow_graph/data_flow.h"
+#include "flow_graph/data_flow.h"
 #include "graph/ge_local_context.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"

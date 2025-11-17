@@ -84,13 +84,6 @@ set(SRC_LIST
     "${GE_METADEF_DIR}/exe_graph/lowering/buffer_pool.cc"
     "${GE_METADEF_DIR}/exe_graph/lowering/bg_ir_attrs.cc"
 )
-# 兼容处理
-if (NOT EXISTS ${METADEF_DIR}/register/ascendc/tilingdata_base.cc)
-    message(STATUS "not exists ${METADEF_DIR}/register/ascendc/tilingdata_base.cc")
-    file(COPY ${GE_METADEF_DIR}/register/ DESTINATION ${METADEF_DIR}/register PATTERN "CMakeLists.txt" EXCLUDE)
-else ()
-    message(STATUS "exists ${METADEF_DIR}/register/ascendc/tilingdata_base.cc")
-endif ()
 
 ############ libregister.so ############
 add_library(register SHARED
@@ -114,10 +107,11 @@ target_compile_definitions(register PRIVATE
 )
 
 target_include_directories(register PRIVATE
+    ${ASCEND_INSTALL_PATH}/include/graph
     ${CMAKE_CURRENT_LIST_DIR}
-    ${METADEF_DIR}
     ${GE_METADEF_DIR}
     ${CMAKE_BINARY_DIR}
+    ${AIR_CODE_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
 )
 
@@ -178,13 +172,12 @@ target_compile_definitions(register_static PRIVATE
 )
 
 target_include_directories(register_static PUBLIC
-    ${METADEF_DIR}/graph
-    ${METADEF_DIR}/inc
-    ${METADEF_DIR}/pkg_inc
-    ${METADEF_DIR}/inc/base
-    ${METADEF_DIR}/inc/external
-    ${METADEF_DIR}/inc/external/base
-    ${METADEF_DIR}/inc/register
+    ${ASCEND_INSTALL_PATH}/include/graph
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/include/
+    ${ASCEND_INSTALL_PATH}/include/base
+    ${AIR_CODE_DIR}/inc
     ${TOP_DIR}/ace/npuruntime/runtime/platform/inc
 )
 

@@ -19,6 +19,7 @@
 #include "hybrid/node_executor/aicore/aicore_op_task.h"
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "framework/common/types.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -57,7 +58,7 @@ TEST_F(UtestAiCoreTaskBuilder, test_load_aicpu_task) {
   args.head.ioAddrNum = 2;
 
   domi::TaskDef *task_def1 = model_task_def->add_task();
-  task_def1->set_type(RT_MODEL_TASK_KERNEL);
+  task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def1 = task_def1->mutable_kernel();
   domi::KernelContext *context1 = kernel_def1->mutable_context();
   context1->set_kernel_type(6);    // ccKernelType::AI_CPU
@@ -72,14 +73,14 @@ TEST_F(UtestAiCoreTaskBuilder, test_load_aicpu_task) {
   hybrid_model.node_items_[node]->num_outputs = 1;
 
   domi::TaskDef *task_def2 = model_task_def->add_task();
-  task_def2->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   auto kernel_def2 = task_def2->mutable_kernel_with_handle();
   auto context2 = kernel_def2->mutable_context();
   context2->set_kernel_type(2);    // ccKernelType::TE
   task_defs.emplace_back(*task_def2);
 
   domi::TaskDef *task_def3 = model_task_def->add_task();
-  task_def3->set_type(RT_MODEL_TASK_KERNEL);
+  task_def3->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def3 = task_def3->mutable_kernel();
   domi::KernelContext *context3 = kernel_def3->mutable_context();
   context3->set_kernel_type(2);    // ccKernelType::TE

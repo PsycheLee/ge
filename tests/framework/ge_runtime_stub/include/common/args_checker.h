@@ -302,7 +302,7 @@ private:
     for (size_t i = 0; i < task_size; ++i) {
       const auto &task_def = model_task_def->task(i);
       const auto &task_info = TaskInfoFactory::Instance().Create(
-          static_cast<rtModelTaskType_t>(task_def.type()));
+          static_cast<ModelTaskType>(task_def.type()));
       GE_CHECK_NOTNULL(task_info);
       const auto op_index = task_info->ParseOpIndex(task_def);
       auto parser = ArgsParserFactory::CreateBy(task_def, std::move(index_to_desc[op_index]));

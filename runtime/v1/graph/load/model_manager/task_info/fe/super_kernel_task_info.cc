@@ -69,7 +69,7 @@ Status SuperKernelV2TaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, D
   op_desc_ = davinci_model->GetOpByIndex(context.op_index());
   GE_CHECK_NOTNULL(op_desc_);
 
-  task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+  task_type_ = static_cast<ModelTaskType>(task_def.type());
 
   GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(op_desc_, context.args_format(), args_format_holder_.arg_descs),
                     "Formatted args [%s] parsed failed.", context.args_format().c_str());
@@ -624,7 +624,7 @@ Status SuperKernelV2TaskInfo::AssembleTilingSinkTensors(
     io_addrs_.resize(addr_num);
     io_addr_mem_types_.resize(addr_num, kAbsoluteMemType);
     size_t tensor_cnt = 0UL;
-    const auto args = (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL) ?
+    const auto args = (task_type_ != ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL) ?
                       PtrToValue(args_) : (PtrToValue(args_) + sizeof(aicpu::AicpuParamHead));
     GELOGI("tiling sink task[%u] args[0x%" PRIx64 "] for [%s]",
       static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
@@ -986,5 +986,5 @@ void SuperKernelV2TaskInfo::PostProcess(const domi::TaskDef &task_def) {
   ResetArgsEx();
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_SUPER_KERNEL, SuperKernelV2TaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_SUPER_KERNEL, SuperKernelV2TaskInfo);
 }  // namespace ge

@@ -11,10 +11,10 @@
 #define SLICE_DATASLICE_DATA_SLICE_INFER_BASE_H_
 
 #include <vector>
-#include "external/graph/ge_error_codes.h"
-#include "external/graph/operator.h"
-#include "external/graph/types.h"
-#include "external/ge/ge_api_types.h"
+#include "graph/ge_error_codes.h"
+#include "graph/operator.h"
+#include "graph/types.h"
+#include "ge/ge_api_types.h"
 #include "graph/axis_type_info.h"
 namespace ge {
 using DataSliceType = std::vector<std::vector<std::vector<int64_t>>>;

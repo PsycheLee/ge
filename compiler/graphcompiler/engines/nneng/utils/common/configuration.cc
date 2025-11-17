@@ -32,7 +32,7 @@
 #include "graph/tuning_utils.h"
 #include "graph/ge_local_context.h"
 #include "framework/common/ge_types.h"
-#include "external/register/register_base.h"
+#include "register/register_base.h"
 namespace fe {
 namespace {
 enum OpStoreInfoIndex {

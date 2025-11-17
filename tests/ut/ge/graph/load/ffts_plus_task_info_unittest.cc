@@ -36,6 +36,7 @@
 
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace ge;
 namespace ge {
@@ -2058,7 +2059,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx) {
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   davinci_model.op_list_[0] = CreateOpDesc("test", DSAGENBITMASK);
   GeTensorDesc ge_tensor_desc(GeShape({10}));
 
@@ -2145,7 +2146,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx_2) {
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   davinci_model.op_list_[0] = CreateOpDesc("test", DSAGENBITMASK);
   GeTensorDesc ge_tensor_desc(GeShape({10}));
 
@@ -2215,7 +2216,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_stateless_dsa_ctx) {
   davinci_model.stream_list_ = {stream};
   task_def.set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   davinci_model.op_list_[0] = CreateOpDesc("test", DSAGENBITMASK);
   GeTensorDesc ge_tensor_desc(GeShape({10}));
 

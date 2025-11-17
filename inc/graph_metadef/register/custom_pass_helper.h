@@ -12,8 +12,8 @@
 
 #include <set>
 #include "external/ge_common/ge_api_error_codes.h"
-#include "external/register/register_custom_pass.h"
-#include "external/register/register_types.h"
+#include "register/register_custom_pass.h"
+#include "register/register_types.h"
 
 namespace ge {
 class CustomPassHelper {

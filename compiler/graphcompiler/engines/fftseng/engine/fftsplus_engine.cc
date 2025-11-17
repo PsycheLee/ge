@@ -12,7 +12,7 @@
 #include <string>
 #include "inc/ffts_utils.h"
 #include "inc/ffts_configuration.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "engine_manager.h"
 
 /* List of all engine names */

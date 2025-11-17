@@ -392,7 +392,7 @@ void ProfilingTaskUtils::AssembleTaskForProfilerTrace(const int64_t stream_id, c
                                                       bool is_iteration_end,
                                                       std::vector<domi::TaskDef> &task_def_list) {
   TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task_def.set_stream_id(static_cast<uint32_t>(stream_id));
   LogTimeStampDef *log_def = task_def.mutable_log_timestamp();
   if (log_def != nullptr) {
@@ -511,7 +511,7 @@ Status ProfilingTaskUtils::InsertProfilingArTaskAfter(const OpDescPtr &op_desc,
     GELOGI("The start allreduce operator is %s, idx %ld, log_id %ld", op_desc->GetName().c_str(), node_index,
            ar_log_id);
     TaskDef ar_task_def;
-    ar_task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    ar_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
     ar_task_def.set_stream_id(op_desc->GetStreamId());
     LogTimeStampDef *ar_log_def = ar_task_def.mutable_log_timestamp();
     if (ar_log_def != nullptr) {

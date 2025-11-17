@@ -314,7 +314,7 @@ class KernelTaskInfo : public TaskInfo {
   bool has_tiling_{false};
   std::string node_info_;
   void *handle_ = nullptr;
-  rtModelTaskType_t task_type_ = RT_MODEL_TASK_KERNEL;
+  ModelTaskType task_type_ = ModelTaskType::MODEL_TASK_KERNEL;
   uint32_t op_index_ = 0U;
   bool clear_atomic_ = false;
   bool is_soft_sync_op_ = false;

@@ -17,7 +17,7 @@
 #include <map>
 #include <vector>
 
-#include "register/register.h"
+#include "graph_metadef/register/register.h"
 
 namespace domi {
 enum class RemoveInputType : uint16_t {

@@ -18,6 +18,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 #include <iostream>
 
 namespace ge {
@@ -74,8 +75,8 @@ class UtestHcclTaskInfo : public testing::Test {
 TEST_F(UtestHcclTaskInfo, success_get_task_id) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_KERNEL);
-  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task->type()));
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task->type()));
 
   EXPECT_EQ(task_info->GetTaskID(), 0);
 
@@ -376,7 +377,7 @@ TEST_F(UtestHcclTaskInfo, success_hccl_get_private_def_by_task_def) {
   domi::TaskDef *task7 = model_task_def.add_task();
   domi::KernelHcclDef *kernel_hccl_def = task7->mutable_kernel_hccl();
   kernel_hccl_def->set_op_index(0);
-  task7->set_type(RT_MODEL_TASK_HCCL);
+  task7->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   // for SetStream
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -389,7 +390,7 @@ TEST_F(UtestHcclTaskInfo, success_hccl_get_private_def_by_task_def) {
   std::string value = "hccl_task";
   task7->set_private_def(value);
 
-  TaskInfoPtr task_info7 = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task7->type()));
+  TaskInfoPtr task_info7 = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task7->type()));
 
   OpsKernelExecutorManager::GetInstance().Initialize({});
   OpsKernelExecutor *p_executor = nullptr;

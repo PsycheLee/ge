@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "framework/common/types.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 // dump

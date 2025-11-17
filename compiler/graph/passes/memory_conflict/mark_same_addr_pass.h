@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 
 #ifndef GE_GRAPH_PASSES_MARK_SAME_ADDR_PASS_H_

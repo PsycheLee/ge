@@ -48,5 +48,5 @@ Status CmoBarrierTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_BARRIER, CmoBarrierTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_BARRIER, CmoBarrierTaskInfo);
 }  // namespace ge

@@ -14,7 +14,7 @@
 
 #include "graph/graph.h"
 #include "exe_graph/runtime/tensor.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 #include "user_graph_ctrl.h"
 #include "compile_context.h"

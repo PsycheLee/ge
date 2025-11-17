@@ -36,9 +36,9 @@
 #include "graph/node.h"
 #include "graph/normal_graph/node_impl.h"
 #include "test_std_structs.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 
 #include "graph/utils/node_utils.h"
 #include "proto/ge_ir.pb.h"

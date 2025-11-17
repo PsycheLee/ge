@@ -22,6 +22,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/passes/graph_builder_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 class UTEST_nano_dbg_data : public testing::Test {
@@ -103,7 +104,7 @@ class UTEST_nano_dbg_data : public testing::Test {
 
 TEST_F(UTEST_nano_dbg_data, dsa_dbg) {
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_DSA_TASK);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
   task_def->set_stream_id(0);
   task_def->mutable_dsa_task()->set_op_index(op_desc_->GetId());
 
@@ -117,7 +118,7 @@ TEST_F(UTEST_nano_dbg_data, dsa_dbg) {
 
 TEST_F(UTEST_nano_dbg_data, kernel_ex_dbg) {
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_KERNEL_EX);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
   task_def->set_stream_id(0);
   task_def->mutable_kernel_ex()->set_op_index(op_desc_->GetId());
 
@@ -131,7 +132,7 @@ TEST_F(UTEST_nano_dbg_data, kernel_ex_dbg) {
 
 TEST_F(UTEST_nano_dbg_data, kernel_dbg_check) {
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def->set_stream_id(0);
   task_def->mutable_kernel()->set_block_dim(10);
   task_def->mutable_kernel()->mutable_context()->set_op_index(op_desc_->GetId());
@@ -182,7 +183,7 @@ TEST_F(UTEST_nano_dbg_data, kernel_dbg_check) {
 
 TEST_F(UTEST_nano_dbg_data, kernel_tlv_check) {
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def->set_stream_id(0);
   task_def->mutable_kernel()->set_block_dim(10);
   task_def->mutable_kernel()->mutable_context()->set_op_index(op_desc_->GetId());
@@ -300,7 +301,7 @@ TEST_F(UTEST_nano_dbg_data, empty_kernel) {
 
 TEST_F(UTEST_nano_dbg_data, task_all_kernel_dbg_data) {
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def->set_stream_id(0);
   task_def->mutable_kernel_with_handle()->set_block_dim(10);
   task_def->mutable_kernel_with_handle()->mutable_context()->set_op_index(op_desc_->GetId());
@@ -314,7 +315,7 @@ TEST_F(UTEST_nano_dbg_data, task_all_kernel_dbg_data) {
 
 TEST_F(UTEST_nano_dbg_data, task_map_not_find) {
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_EVENT_RECORD);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_RECORD));
   task_def->set_stream_id(0);
   task_def->mutable_kernel()->set_block_dim(10);
   task_def->mutable_kernel()->mutable_context()->set_op_index(op_desc_->GetId());
@@ -329,7 +330,7 @@ TEST_F(UTEST_nano_dbg_data, task_map_not_find) {
 TEST_F(UTEST_nano_dbg_data, empty_tlv_list) {
   NanoDbgOpDesc dbg_empty_op = {};
   domi::TaskDef *task_def = ge_model_->GetModelTaskDefPtr()->mutable_task(0);
-  task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def->set_stream_id(0);
   task_def->mutable_kernel()->set_block_dim(10);
   task_def->mutable_kernel()->mutable_context()->set_op_index(op_desc_->GetId());
@@ -466,10 +467,10 @@ TEST_F(UTEST_nano_dbg_data, DbgSuspended) {
   //add two task for add1&add2
   domi::TaskDef *task1 = model_task->add_task();
   domi::TaskDef *task2 = model_task->add_task();
-  task1->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task1->mutable_kernel_with_handle()->set_block_dim(10);
   task1->mutable_kernel_with_handle()->mutable_context()->set_op_index(add1_op->GetId());
-  task2->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task2->mutable_kernel_with_handle()->set_block_dim(10);
   task2->mutable_kernel_with_handle()->mutable_context()->set_op_index(add2_op->GetId());
 
@@ -534,7 +535,7 @@ TEST_F(UTEST_nano_dbg_data, DbgOneInputMultiOutput) {
 
   std::shared_ptr<domi::ModelTaskDef> model_task = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *task1 = model_task->add_task();
-  task1->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task1->mutable_kernel_with_handle()->set_block_dim(10);
   task1->mutable_kernel_with_handle()->mutable_context()->set_op_index(splitv->GetId());
   ge_model->SetModelTaskDef(model_task);

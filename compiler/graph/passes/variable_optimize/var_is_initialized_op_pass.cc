@@ -34,7 +34,7 @@ Status VarIsInitializedOpPass::Run(NodePtr &node) {
     return ret;
   }
 
-  if (node->GetType() != VARISINITIALIZEDOP) {
+  if ((node->GetType() != VARISINITIALIZEDOP) && (node->GetType() != ISVARIABLEINITIALIZED)) {
     return SUCCESS;
   }
 

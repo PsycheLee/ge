@@ -10,7 +10,7 @@
 #include "utils/graph_factory.h"
 #include <gtest/gtest.h>
 #include <map>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "utils/synchronizer.h"
 #include "ge_running_env/tensor_utils.h"
 #include "utils/tensor_adapter.h"

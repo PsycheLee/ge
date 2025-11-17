@@ -80,7 +80,7 @@
 #include <vector>
 #include "inc/ffts_error_codes.h"
 #include "inc/ffts_log.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/op_kernel_bin.h"
 #include "graph/ge_tensor.h"
 #include "graph/op_desc.h"

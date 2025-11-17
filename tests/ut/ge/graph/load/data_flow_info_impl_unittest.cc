@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "dflow/executor/data_flow_info_utils.h"
 
 using namespace std;

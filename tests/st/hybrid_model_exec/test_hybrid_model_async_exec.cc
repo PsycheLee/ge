@@ -51,7 +51,7 @@
 #include "faker/aicore_taskdef_faker.h"
 #include "faker/ge_model_builder.h"
 #include "faker/magic_ops.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/ge_attr_value.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "stub/gert_runtime_stub.h"

@@ -16,8 +16,8 @@
 
 #include "external/ge_common/ge_api_error_codes.h"
 #include "ge/ge_api_types.h"
-#include "external/graph/graph.h"
-#include "external/graph/tensor.h"
+#include "graph/graph.h"
+#include "graph/tensor.h"
 #include "ge/ge_data_flow_api.h"
 #include "flow_graph/data_flow.h"
 namespace ge {

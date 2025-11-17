@@ -14,7 +14,7 @@
 #include <vector>
 #include <bitset>
 #include "mem_layout_conflict_optimizer.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 #include "graph/node.h"
 #include "framework/common/ge_types.h"

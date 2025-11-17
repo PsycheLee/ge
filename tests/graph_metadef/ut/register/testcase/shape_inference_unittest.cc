@@ -15,7 +15,7 @@
 #include <gtest/gtest.h>
 #include "graph/utils/graph_utils.h"
 #include "graph/attr_value.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "register/op_impl_space_registry.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "common/ge_common/ge_inner_error_codes.h"

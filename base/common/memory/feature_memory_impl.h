@@ -10,7 +10,7 @@
 #ifndef GE_COMMON_MEMORY__FEATURE_MEMORY_IMPL_H
 #define GE_COMMON_MEMORY__FEATURE_MEMORY_IMPL_H
 
-#include "external/ge/ge_feature_memory.h"
+#include "ge/ge_feature_memory.h"
 
 namespace ge {
 class FeatureMemory::FeatureMemoryData {

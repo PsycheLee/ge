@@ -19,7 +19,7 @@
 #include "faker/aicore_taskdef_faker.h"
 #include "stub/gert_runtime_stub.h"
 #include "check/executor_statistician.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "faker/space_registry_faker.h"
 

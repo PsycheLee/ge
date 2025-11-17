@@ -16,6 +16,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "runtime/kernel.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -36,11 +37,11 @@ uint32_t GetOpIndexLabelSet(const domi::TaskDef &task_def) {
 }
 
 using GetOpIndexFunc = std::function<uint32_t(const domi::TaskDef &)>;
-static const std::map<rtModelTaskType_t, GetOpIndexFunc> task_map = {
-    {RT_MODEL_TASK_KERNEL, &GetOpIndexKernel},
-    {RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX, &GetOpIndexSwitchByIndex},
-    {RT_MODEL_TASK_STREAM_LABEL_GOTO, &GetOpIndexLabelGoto},
-    {RT_MODEL_TASK_LABEL_SET, &GetOpIndexLabelSet},
+static const std::map<ModelTaskType, GetOpIndexFunc> task_map = {
+    {ModelTaskType::MODEL_TASK_KERNEL, &GetOpIndexKernel},
+    {ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX, &GetOpIndexSwitchByIndex},
+    {ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO, &GetOpIndexLabelGoto},
+    {ModelTaskType::MODEL_TASK_LABEL_SET, &GetOpIndexLabelSet},
 };
 
 // COND_TASKID 是64Bits SPR 低16bit表示TaskID（task在模型中的位置编号）
@@ -58,8 +59,8 @@ constexpr uint32_t kIoaOffsetSize = 8U;
 }  // namespace
 
 static std::atomic<std::uint32_t> g_task_id(0U);
-static const std::set<rtModelTaskType_t> kNanoModelTaskType{
-    RT_MODEL_TASK_KERNEL, RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX, RT_MODEL_TASK_STREAM_LABEL_GOTO};
+static const std::set<ModelTaskType> kNanoModelTaskType{
+    ModelTaskType::MODEL_TASK_KERNEL, ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX, ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO};
 
 Status NanoDavinciModel::Init() {
   GELOGI("begin init nano davinci model.");
@@ -99,7 +100,7 @@ Status NanoDavinciModel::InitTaskId() {
   const int32_t task_num = static_cast<int32_t>(model_task_def->task_size());
   for (int32_t i = 0; i < task_num; ++i) {
     const auto &task_def = model_task_def->task(i);
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     GELOGI("get task type[%u]", static_cast<uint32_t>(task_type));
     const auto iter = task_map.find(task_type);
     if (iter == task_map.end()) {
@@ -126,7 +127,7 @@ Status NanoDavinciModel::MatchIndexToTaskIndex(const uint32_t label_idx, uint32_
   const int32_t task_num = static_cast<int32_t>(model_task_def->task_size());
   for (int32_t i = 0; i < task_num; ++i) {
     const auto &task_def = model_task_def->task(i);
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     const auto iter = task_map.find(task_type);
     if (iter == task_map.end()) {
       GELOGD("Match label[%u], skip task type:%d", label_idx, task_def.type());
@@ -142,7 +143,7 @@ Status NanoDavinciModel::MatchIndexToTaskIndex(const uint32_t label_idx, uint32_
       continue;
     }
     const auto match_op_desc = GetOpByIndex(iter->second(task_def));
-    if (task_type == RT_MODEL_TASK_LABEL_SET) {
+    if (task_type == ModelTaskType::MODEL_TASK_LABEL_SET) {
       uint32_t match_label_idx = 0U;
       GE_ASSERT_TRUE(AttrUtils::GetInt(match_op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, match_label_idx));
       if (match_label_idx == label_idx) {

@@ -34,6 +34,7 @@
 #include "runtime/rt_model.h"
 #include "adump_pub.h"
 #include "mmpa/mmpa_api.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 namespace bg {
@@ -481,7 +482,7 @@ ge::Status GetArgsFormatForTilingData(const ge::NodePtr &node, std::string &args
     const domi::TaskDef *task_def = GetTaskDef(node, compile_result, TaskDefType::kAICore);
     GE_IF_BOOL_EXEC(task_def == nullptr, GELOGW("Node[%s] get task null", node->GetNamePtr());
                     return ge::UNSUPPORTED);
-    if (task_def->type() == RT_MODEL_TASK_ALL_KERNEL) {
+    if (static_cast<ge::ModelTaskType>(task_def->type()) == ge::ModelTaskType::MODEL_TASK_ALL_KERNEL) {
       args_format_str = task_def->kernel_with_handle().context().args_format();
     } else {
       args_format_str = task_def->kernel().context().args_format();

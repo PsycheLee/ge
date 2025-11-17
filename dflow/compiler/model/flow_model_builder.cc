@@ -11,7 +11,7 @@
 #include "common/debug/log.h"
 #include "common/model/model_relation.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"

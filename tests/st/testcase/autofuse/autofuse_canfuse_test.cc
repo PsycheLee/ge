@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ascendc_ir/utils/asc_graph_utils.h"
 #include "ascir_ops.h"
 #include "graph_utils_ex.h"

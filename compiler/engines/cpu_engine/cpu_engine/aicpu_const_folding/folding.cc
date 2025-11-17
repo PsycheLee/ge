@@ -24,7 +24,7 @@
 #include "proto/aicpu/cpu_tensor.pb.h"
 #include "proto/aicpu/cpu_tensor_shape.pb.h"
 #include "util/log.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace {
 const char* const kVtString = "VT_STRING";

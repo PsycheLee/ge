@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include "register/infer_axis_slice_registry.h"
 #include "graph/operator_factory_impl.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 
 namespace ge {
 REG_OP(test)

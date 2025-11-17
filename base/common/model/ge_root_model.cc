@@ -16,6 +16,8 @@
 #include "common/host_resource_center/host_resource_serializer.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/file_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+
 namespace ge {
 namespace {
 /*
@@ -119,7 +121,7 @@ Status GeRootModel::CheckAndSetOpMasterDevice() {
     for (int32_t i = 0; i < tasks.size(); ++i) {
       const domi::TaskDef &task_def = tasks[i];
       GELOGI("Task id = %d, task type = %u", i, task_def.type());
-      if (task_def.type() != RT_MODEL_TASK_PREPROCESS_KERNEL) {
+      if (static_cast<ModelTaskType>(task_def.type()) != ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL) {
         continue;
       }
       const auto &so_name = task_def.kernel().so_name();

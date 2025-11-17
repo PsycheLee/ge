@@ -14,7 +14,7 @@
 #include <mutex>
 #include <unordered_map>
 #include "graph/utils/profiler.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "aprof_pub.h"
 namespace gert {
 namespace profiling {

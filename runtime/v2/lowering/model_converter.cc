@@ -26,6 +26,7 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "common/host_resource_center/host_resource_center.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 // Number of stream resources used in dynamic graphs.
@@ -62,8 +63,8 @@ ge::graphStatus GetNonRootModelResourceNum(const std::map<std::string, ge::GeMod
 }
 
 ge::graphStatus LoadSgtKernelBinToOpDesc(const ge::NodePtr &node, const ge::ComputeGraphPtr &graph,
-                                         const ge::GeModelPtr &ge_model, const rtModelTaskType_t task_type) {
-  if (task_type != RT_MODEL_TASK_FFTS_PLUS_TASK) {
+                                         const ge::GeModelPtr &ge_model, const ge::ModelTaskType task_type) {
+  if (task_type != ge::ModelTaskType::MODEL_TASK_FFTS_PLUS) {
     return ge::GRAPH_SUCCESS;
   }
   const auto op_desc = node->GetOpDescBarePtr();
@@ -85,9 +86,10 @@ ge::graphStatus LoadSgtKernelBinToOpDesc(const ge::NodePtr &node, const ge::Comp
   return ge::GRAPH_SUCCESS;
 }
 namespace {
-void LoadTbeKernelBinToOpDesc(const rtModelTaskType_t task_type, const ge::GeModelPtr &ge_model,
+void LoadTbeKernelBinToOpDesc(const ge::ModelTaskType task_type, const ge::GeModelPtr &ge_model,
                               const ge::NodePtr &node) {
-  if ((task_type == RT_MODEL_TASK_KERNEL) || (task_type == RT_MODEL_TASK_ALL_KERNEL)) {
+  if ((task_type == ge::ModelTaskType::MODEL_TASK_KERNEL) ||
+      (task_type == ge::ModelTaskType::MODEL_TASK_ALL_KERNEL)) {
     ge_model->GetTBEKernelStore().LoadTBEKernelBinToOpDesc(node->GetOpDesc());
   }
 }
@@ -115,22 +117,22 @@ ge::graphStatus ReadInModelTaskDefs(const ge::ComputeGraphPtr &graph, const ge::
   for (int32_t i = 0; i < tasks.size(); ++i) {
     const domi::TaskDef &task_def = tasks[i];
     GELOGI("Task id = %d, task type = %d", i, task_def.type());
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ge::ModelTaskType>(task_def.type());
     // todo 这里挺挫的，下一步归一或去掉TaskDef
     uint32_t op_index = std::numeric_limits<uint32_t>::max();
-    if (task_type == RT_MODEL_TASK_KERNEL) {
+    if (task_type == ge::ModelTaskType::MODEL_TASK_KERNEL) {
       op_index = task_def.kernel().context().op_index();
-    } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_KERNEL_EX) {
       op_index = task_def.kernel_ex().op_index();
-    } else if (task_type == RT_MODEL_TASK_HCCL) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_HCCL) {
       op_index = task_def.kernel_hccl().op_index();
-    } else if (task_type == RT_MODEL_TASK_ALL_KERNEL) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_ALL_KERNEL) {
       op_index = task_def.kernel_with_handle().context().op_index();
-    } else if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_FFTS_PLUS) {
       op_index = task_def.ffts_plus_task().op_index();
-    } else if (task_type == RT_MODEL_TASK_DVPP) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_DVPP) {
       op_index = task_def.dvpp_task().op_index();
-    } else if (task_type == RT_MODEL_TASK_DSA_TASK) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_DSA) {
       op_index = task_def.dsa_task().op_index();
     } else {
       GELOGD("Skip task type: %d", static_cast<int32_t>(task_type));

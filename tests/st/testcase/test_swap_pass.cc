@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/ge_local_context.h"

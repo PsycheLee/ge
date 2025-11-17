@@ -26,7 +26,7 @@
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "base/common/model/external_allocator_manager.h"
 #include "graph/ge_context.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "executor/ge_executor.h"
 #include "exec_runtime/execution_runtime.h"
 

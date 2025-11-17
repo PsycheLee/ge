@@ -15,7 +15,7 @@
 #include <unordered_set>
 #include <string>
 
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 namespace ge {
 struct OpBlacklist {

@@ -25,7 +25,7 @@
 #include "common/thread_pool.h"
 #include "framework/runtime/mem_allocator.h"
 #include "common/checker.h"
-#include "external/ge/ge_allocator.h"
+#include "ge/ge_allocator.h"
 
 namespace ge {
 constexpr int64_t kOverflowSize = 512;

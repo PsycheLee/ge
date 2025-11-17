@@ -13,7 +13,7 @@
 #include <algorithm>
 #include "graph/buffer.h"
 #include "graph/debug/ge_util.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 namespace {

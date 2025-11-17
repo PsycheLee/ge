@@ -11,7 +11,7 @@
 #include "tlv_parse.h"
 #include "parse_json_file.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "vector.h"
 #include "dump_config.h"
 

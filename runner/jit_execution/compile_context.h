@@ -10,7 +10,7 @@
 #ifndef COMPILE_CONTEXT_H
 #define COMPILE_CONTEXT_H
 #include <cstdint>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "exe_graph/runtime/tensor.h"
 #include "graph/compute_graph.h"
 #include "runner/session/inner_session.h"

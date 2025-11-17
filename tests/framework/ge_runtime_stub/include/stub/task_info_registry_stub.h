@@ -35,9 +35,9 @@ namespace ge {
 class TaskInfoRegistryStub {
  public:
   ~TaskInfoRegistryStub();
-  TaskInfoRegistryStub &StubTaskInfo(rtModelTaskType_t type, std::shared_ptr<TaskInfo> task_info_ins);
+  TaskInfoRegistryStub &StubTaskInfo(ModelTaskType type, std::shared_ptr<TaskInfo> task_info_ins);
   template <typename T>
-  TaskInfoRegistryStub &StubTaskInfo(rtModelTaskType_t type) {
+  TaskInfoRegistryStub &StubTaskInfo(ModelTaskType type) {
     return StubTaskInfo(type, [this]() { return std::make_shared<T>(this); });
   }
 
@@ -72,7 +72,7 @@ class TaskInfoRegistryStub {
   }
 
  private:
-  TaskInfoRegistryStub &StubTaskInfo(rtModelTaskType_t type, TaskInfoFactory::TaskInfoCreatorFun creator);
+  TaskInfoRegistryStub &StubTaskInfo(ModelTaskType type, TaskInfoFactory::TaskInfoCreatorFun creator);
   void StubRegistryIfNeed();
   static void TaskInfoFactoryDeleter(TaskInfoFactory *ins);
 

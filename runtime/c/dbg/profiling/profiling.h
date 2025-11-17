@@ -10,7 +10,7 @@
 #ifndef GE_EXECUTOR_C_DBG_PROFILING_H_
 #define GE_EXECUTOR_C_DBG_PROFILING_H_
 #include "framework/executor_c/ge_executor.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

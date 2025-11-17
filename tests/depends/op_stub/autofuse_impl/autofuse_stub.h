@@ -9,7 +9,7 @@
 
 #include <cstdint>
 #include <cstddef>
-#include "external/graph/ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 #include "exe_graph/runtime/kernel_context.h"
 
 struct AfTilingParseData {

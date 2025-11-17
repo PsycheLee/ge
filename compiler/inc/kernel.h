@@ -14,7 +14,7 @@
 
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/compute_graph.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "graph/op_desc.h"
 
 namespace ge {

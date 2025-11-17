@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 
 #include "graph/debug/ge_log.h"
 namespace ge {

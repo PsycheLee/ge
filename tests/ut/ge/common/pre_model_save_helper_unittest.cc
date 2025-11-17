@@ -28,7 +28,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "framework/common/taskdown_common.h"
 #include "macro_utils/dt_public_unscope.h"
-
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "proto/task.pb.h"
 
 using namespace std;
@@ -81,7 +81,7 @@ static GeRootModelPtr GenGeRootModel() {
   ge_model->SetModelTaskDef(model_task);
   
   domi::TaskDef *task_def0 = model_task->add_task();
-  task_def0->set_type(RT_MODEL_TASK_KERNEL);
+  task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def0->set_stream_id(op_desc->GetStreamId());
   domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
   kernel_def0->set_stub_func("stub_func");
@@ -176,7 +176,7 @@ TEST_F(UtestPreModelSaveHelper, RepackSoToOm)
 
     // task 0
     domi::TaskDef *task_def0 = model_def->add_task();
-    task_def0->set_type(RT_MODEL_TASK_KERNEL);
+    task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def0->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
     kernel_def0->set_stub_func("stub_func");
@@ -193,7 +193,7 @@ TEST_F(UtestPreModelSaveHelper, RepackSoToOm)
 
     // task 1
     domi::TaskDef *task_def1 = model_def->add_task();
-    task_def1->set_type(RT_MODEL_TASK_KERNEL);
+    task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def1->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def1 = task_def1->mutable_kernel();
     kernel_def1->set_stub_func("stub_func");

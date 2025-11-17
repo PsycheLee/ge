@@ -12,7 +12,7 @@
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "sort_vector.h"
 #include "model_manager.h"
 

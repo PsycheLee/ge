@@ -23,7 +23,7 @@
 #include "ops_store/ops_kernel_manager.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
-#include "external/base/err_msg.h"
+#include "base/err_msg.h"
 
 namespace fe {
 namespace {

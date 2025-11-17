@@ -20,7 +20,7 @@
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "macro_utils/dt_public_unscope.h"
 

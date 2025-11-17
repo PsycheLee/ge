@@ -13,7 +13,7 @@
 #include <sstream>
 #include <stack>
 
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph_optimizer/fusion_common/graph_node_map_util.h"

@@ -14,7 +14,7 @@
 #include <vector>
 #include "common/fe_log.h"
 #include "common/op_info_common.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"

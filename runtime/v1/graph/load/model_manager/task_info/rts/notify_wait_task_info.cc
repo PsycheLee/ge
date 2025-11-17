@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/load/model_manager/task_info/rts/notify_wait_task_info.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
 
 namespace ge {
@@ -77,5 +77,5 @@ Status NotifyWaitTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_NOTIFY_WAIT, NotifyWaitTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_NOTIFY_WAIT, NotifyWaitTaskInfo);
 }  // namespace ge

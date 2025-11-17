@@ -13,9 +13,9 @@
 #include <vector>
 #include <memory>
 #include "common/model/ge_model.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/model/ge_root_model.h"
-#include "external/ge/ge_graph_compile_summary.h"
+#include "ge/ge_graph_compile_summary.h"
 #include "common/memory/feature_memory_impl.h"
 
 namespace ge {

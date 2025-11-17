@@ -27,7 +27,7 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "core/debug/kernel_tracing.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "aicpu_json_load_manager.h"
 
 using namespace ge;

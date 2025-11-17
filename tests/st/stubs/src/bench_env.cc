@@ -22,7 +22,7 @@
 #include "ge_running_env/fake_ns.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "register/op_tiling_registry.h"
 #include "graph/debug/ge_attr_define.h"
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"

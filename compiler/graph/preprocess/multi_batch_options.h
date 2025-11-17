@@ -12,8 +12,8 @@
 
 #include <vector>
 
-#include "external/ge/ge_api_error_codes.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_error_codes.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_tensor.h"
 #include "graph/op_desc.h"
 #include "graph/node.h"

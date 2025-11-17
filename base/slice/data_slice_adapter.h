@@ -11,7 +11,7 @@
 #define SLICE_DATASLICE_DATA_SLICE_ADAPTER_H_
 
 #include <vector>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/axis_type_info.h"
 #include "graph/utils/op_desc_utils.h"

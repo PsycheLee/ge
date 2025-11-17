@@ -9,7 +9,7 @@
 
 #ifndef GE_GRAPH_PASSES_CONCAT_NOTASK_PASS_H
 #define GE_GRAPH_PASSES_CONCAT_NOTASK_PASS_H
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 #include "exe_graph/runtime/shape.h"
 #include "transfer_shape_utils.h"

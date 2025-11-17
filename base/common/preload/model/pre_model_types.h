@@ -12,6 +12,7 @@
 #include <string>
 #include <map>
 #include "framework/common/taskdown_common.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 constexpr uint32_t DEFAULT_INFO_VALUE_ZERO = 0U;
@@ -49,19 +50,19 @@ const std::map<uint32_t, std::string> kKernelTypeToNanoEngineName = {
     {static_cast<uint32_t>(ccKernelType::TE), kPreEngineNanoAiCore},
     {static_cast<uint32_t>(ccKernelType::AI_CPU), kPreEngineNanoAiCpu}};
 const std::map<uint32_t, std::string> kTaskTypeToEngineName = {
-    {static_cast<uint32_t>(RT_MODEL_TASK_EVENT_RECORD), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_EVENT_WAIT), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_STREAM_SWITCH), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_STREAM_ACTIVE), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX), kPreEngineNanoAiCore},
-    {static_cast<uint32_t>(RT_MODEL_TASK_STREAM_LABEL_GOTO), kPreEngineNanoAiCore},
-    {static_cast<uint32_t>(RT_MODEL_TASK_LABEL_SET), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_LABEL_SWITCH), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_LABEL_GOTO), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_MEMCPY_ASYNC), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_MEMCPY_ADDR_ASYNC), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_FUSION_START), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_FUSION_END), kPreEngineDefault},
-    {static_cast<uint32_t>(RT_MODEL_TASK_MODEL_END_GRAPH), kPreEngineDefault}};
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_RECORD), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_WAIT), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_SWITCH), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX), kPreEngineNanoAiCore},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO), kPreEngineNanoAiCore},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SWITCH), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_GOTO), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_START), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_END), kPreEngineDefault},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH), kPreEngineDefault}};
 }  // namespace ge
 #endif  // GE_COMMON_PRELOAD_PRE_MODEL_UTILS_H_

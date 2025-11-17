@@ -12,7 +12,7 @@
 
 #include <sys/types.h>
 #include "mmpa/mmpa_api.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 
 namespace ge {
 class ProcessUtils {

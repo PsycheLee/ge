@@ -12,7 +12,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/attr_value.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "graph/operator_factory_impl.h"
 
 namespace ge {

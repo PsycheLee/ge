@@ -15,7 +15,7 @@
 #include <vector>
 
 #include <google/protobuf/message.h>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/omg/omg_inner_types.h"
 #include "framework/omg/parser/parser_inner_ctx.h"
 #include "proto/ge_ir.pb.h"

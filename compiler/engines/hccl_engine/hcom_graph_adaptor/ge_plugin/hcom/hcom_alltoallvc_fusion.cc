@@ -15,7 +15,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/node.h"
 #include "graph/ge_tensor.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 using namespace hccl;
 using namespace std;

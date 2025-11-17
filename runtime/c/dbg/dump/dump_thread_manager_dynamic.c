@@ -11,7 +11,7 @@
 #include "dump_thread_manager.h"
 #include "runtime/rt_model.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 typedef int(*CAC_AICPU_INIT_FUNC)(void);
 typedef int(*CAC_AICPU_STOP_FUNC)(void);
 static void *g_aicpuHandle = NULL;

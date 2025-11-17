@@ -16,9 +16,9 @@
 #include <set>
 #include "common/dump/dump_properties.h"
 #include "framework/common/ge_types.h"
-#include "external/ge/ge_api_types.h"
-#include "external/ge/ge_data_flow_api.h"
-#include "external/ge/ge_continuous_tensor_list_api.h"
+#include "ge/ge_api_types.h"
+#include "ge/ge_data_flow_api.h"
+#include "ge/ge_continuous_tensor_list_api.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/execute/model_executor.h"
 #include "ge/ge_allocator.h"

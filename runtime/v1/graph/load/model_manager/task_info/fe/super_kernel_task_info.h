@@ -136,7 +136,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   DavinciModel *davinci_model_{nullptr};
   size_t io_addr_offset_{0U};
   rtTaskCfgInfo_t cfg_ = {};
-  rtModelTaskType_t task_type_ = RT_MODEL_TASK_KERNEL;
+  ModelTaskType task_type_ = ModelTaskType::MODEL_TASK_KERNEL;
   std::shared_ptr<Operator> operator_;
   ArgsIoAddrsUpdater args_io_addrs_updater_;
   ArgsPlacement args_placement_{ArgsPlacement::kArgsPlacementHbm};

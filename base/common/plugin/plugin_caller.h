@@ -11,7 +11,7 @@
 #define GE_COMMON_GE_PLUGIN_CALLER_H_
 
 #include <mutex>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/debug/log.h"
 #include "common/ge_common/scope_guard.h"
 #include "mmpa/mmpa_api.h"

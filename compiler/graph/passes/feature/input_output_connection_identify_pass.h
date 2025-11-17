@@ -12,7 +12,7 @@
 
 #include <map>
 #include <vector>
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 
 namespace ge {

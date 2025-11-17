@@ -20,7 +20,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_local_context.h"
 #include "framework/memory/memory_api.h"
-#include "external/ge/ge_api_types.h" // ge对内options
+#include "ge/ge_api_types.h" // ge对内options
 #include "framework/common/ge_types.h" // ge对外options
 #include "common/util/trace_manager/trace_manager.h"
 #include "offline_build_config_parse.h"

@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "common/ge_common/util.h"
 #include "framework/common/string_util.h"
 

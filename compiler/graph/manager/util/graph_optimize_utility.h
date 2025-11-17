@@ -11,7 +11,7 @@
 #define GE_GRAPH_OPTIMIZE_GRAPH_OPTIMIZE_UTILITY_H_
 
 #include "common/optimizer/optimize_utility.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 
 namespace ge {

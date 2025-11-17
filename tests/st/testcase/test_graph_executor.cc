@@ -41,6 +41,7 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "exe_graph/runtime/tensor.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -104,7 +105,7 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
     kernel_def->set_args_size(64);
@@ -127,7 +128,7 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(5120);
@@ -235,7 +236,7 @@ void AddTask(shared_ptr<domi::ModelTaskDef> &model_task_def,
   // add task def
   domi::TaskDef *task_def = model_task_def->add_task();
   task_def->set_stream_id(stream_id);
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   // add kernel def
   domi::KernelDef *kernel_def = task_def->mutable_kernel();
   kernel_def->set_stub_func(stub_func_name);
@@ -502,7 +503,7 @@ TEST_F(StestGraphExecutor, execute_graph_async_multi) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
     kernel_def->set_args_size(64);
@@ -525,7 +526,7 @@ TEST_F(StestGraphExecutor, execute_graph_async_multi) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(5120);

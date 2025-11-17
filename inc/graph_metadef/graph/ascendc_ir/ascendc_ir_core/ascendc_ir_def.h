@@ -19,7 +19,7 @@
 #include "graph/anchor.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/op_desc_utils.h"
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 #include "graph/utils/type_utils.h"
 #include "graph/ascendc_ir/ascendc_ir_check.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"

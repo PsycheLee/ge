@@ -160,5 +160,5 @@ int64_t LabelSwitchByIndexTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) 
   return static_cast<int64_t>(label_switch.op_index());
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX, LabelSwitchByIndexTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX, LabelSwitchByIndexTaskInfo);
 }  // namespace ge

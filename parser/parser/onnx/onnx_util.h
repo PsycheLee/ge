@@ -12,7 +12,7 @@
 
 #include <string>
 #include <cstdint>
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace OnnxDataType {
 enum OnnxDataType {

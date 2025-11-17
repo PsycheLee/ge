@@ -13,7 +13,7 @@
 #include <mutex>
 #include <string>
 #include <unistd.h>
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 class ScreenPrinter {

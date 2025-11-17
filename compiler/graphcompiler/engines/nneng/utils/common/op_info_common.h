@@ -18,7 +18,7 @@
 #include "common/fe_utils.h"
 #include "common/string_utils.h"
 #include "ops_store/op_kernel_info.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "transfer_shape_according_to_format.h"
 
 namespace fe {

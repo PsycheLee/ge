@@ -11,7 +11,7 @@
 #define AICPU_ERROR_CODE_H
 #include <string>
 
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 
 namespace aicpu {
 enum ErrorCode {

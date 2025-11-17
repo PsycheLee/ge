@@ -19,7 +19,7 @@
 #include <fstream>
 #include <atomic>
 
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/node.h"
 #include "mmpa/mmpa_api.h"

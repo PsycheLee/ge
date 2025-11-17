@@ -59,7 +59,7 @@ Status TbeTaskBuilder::DoRegisterBinary(const OpKernelBin &kernel_bin, void **co
   binary.length = kernel_bin.GetBinDataSize();
   GE_CHK_STATUS_RET_NOLOG(GetMagic(binary.magic));
   rtError_t ret = RT_ERROR_NONE;
-  if (task_def_.type() == RT_MODEL_TASK_ALL_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     ret = rtRegisterAllKernel(&binary, bin_handle);
   } else {
     ret = rtDevBinaryRegister(&binary, bin_handle);
@@ -114,7 +114,7 @@ Status TbeTaskBuilder::DoRegisterKernel(const ge::OpKernelBin &tbe_kernel, const
   if (ret != SUCCESS) {
     return ret;
   }
-  if (task_def_.type() == RT_MODEL_TASK_ALL_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     *bin_handle = handle;
     return SUCCESS;
   }
@@ -255,8 +255,8 @@ Status TbeTaskBuilder::SetKernelArgs(TbeOpTask &task, const SingleOpModelParam &
     GE_CHK_STATUS_RET_NOLOG(InitTilingInfo(task));
   }
 
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def_.type());
-  const bool is_task_all_kernel = (task_type == RT_MODEL_TASK_ALL_KERNEL);
+  const auto task_type = static_cast<ModelTaskType>(task_def_.type());
+  const bool is_task_all_kernel = (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL);
   size_t arg_size = 0U;
   size_t kernel_def_arg_size = 0U;
   // distance of tiling_addr to the end
@@ -266,12 +266,12 @@ Status TbeTaskBuilder::SetKernelArgs(TbeOpTask &task, const SingleOpModelParam &
   std::unique_ptr<uint8_t[]> args = nullptr;
   const void *kernel_def_args = nullptr;
   if (is_task_all_kernel) {
-    GELOGD("SetKernelArgs of %s in branch of RT_MODEL_TASK_ALL_KERNEL.", op_desc->GetName().c_str());
+    GELOGD("SetKernelArgs of %s in branch of ModelTaskType::MODEL_TASK_ALL_KERNEL.", op_desc->GetName().c_str());
     kernel_def_arg_size = kernel_def_with_handle_.args_size();
     GE_CHECK_GE(kernel_def_with_handle_.args().size(), kernel_def_arg_size);
     kernel_def_args = kernel_def_with_handle_.args().data();
   } else {
-    GELOGD("SetKernelArgs of %s in branch of RT_MODEL_TASK_KERNEL.", op_desc->GetName().c_str());
+    GELOGD("SetKernelArgs of %s in branch of ModelTaskType::MODEL_TASK_KERNEL.", op_desc->GetName().c_str());
     kernel_def_arg_size = kernel_def_.args_size();
     GE_CHECK_GE(kernel_def_.args().size(), kernel_def_arg_size);
     kernel_def_args = kernel_def_.args().data();
@@ -290,7 +290,7 @@ Status TbeTaskBuilder::SetKernelArgs(TbeOpTask &task, const SingleOpModelParam &
     GE_CHK_RT_RET(rtMemcpy(args.get() + argsize_idx_with_overflow, sizeof(void *), &(task.overflow_addr_),
                            sizeof(void *), RT_MEMCPY_HOST_TO_HOST));
   }
-  const domi::KernelContext &context = (task_type == RT_MODEL_TASK_ALL_KERNEL) ?
+  const domi::KernelContext &context = (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ?
                                        kernel_def_with_handle_.context() : kernel_def_.context();
   const auto *const args_offset_tmp = PtrToPtr<const char_t, const uint16_t>(context.args_offset().data());
   uint16_t offset = *args_offset_tmp;
@@ -337,8 +337,8 @@ Status TbeTaskBuilder::BuildTask(TbeOpTask &task, const SingleOpModelParam &para
     return ret;
   }
 
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def_.type());
-  if (task_type == RT_MODEL_TASK_ALL_KERNEL) {
+  const auto task_type = static_cast<ModelTaskType>(task_def_.type());
+  if (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     stub_name_ = model_name_ + "/" + node_->GetName() + "_tvmbin";
     ret = RegisterKernelWithHandle(param);
   } else {
@@ -355,7 +355,7 @@ Status TbeTaskBuilder::BuildTask(TbeOpTask &task, const SingleOpModelParam &para
   const auto task_info = BuildTaskUtils::GetTaskInfo(op_desc_);
   GELOGI("[TASK_INFO] %s %s", stub_name_.c_str(), task_info.c_str());
 
-  if (task_type != RT_MODEL_TASK_ALL_KERNEL) {
+  if (task_type != ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     void *stub_func = nullptr;
     const auto rt_ret = rtGetFunctionByName(stub_name_.c_str(), &stub_func);
     if (rt_ret != RT_ERROR_NONE) {

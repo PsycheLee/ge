@@ -32,9 +32,9 @@ AiCoreTaskBuilder::AiCoreTaskBuilder(const NodePtr &node, const std::vector<domi
 Status AiCoreTaskBuilder::InitTaskDef() {
   for (size_t i = 0U; i < task_defs_.size(); ++i) {
     const domi::TaskDef &task_def = task_defs_[i];
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-    if ((task_type == RT_MODEL_TASK_KERNEL) || (task_type == RT_MODEL_TASK_ALL_KERNEL)) {
-      const auto &context = (task_type == RT_MODEL_TASK_KERNEL) ? task_def.kernel().context() :
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
+    if ((task_type == ModelTaskType::MODEL_TASK_KERNEL) || (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL)) {
+      const auto &context = (task_type == ModelTaskType::MODEL_TASK_KERNEL) ? task_def.kernel().context() :
           task_def.kernel_with_handle().context();
       const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
       if (kernel_type == ccKernelType::TE) {
@@ -50,12 +50,14 @@ Status AiCoreTaskBuilder::InitTaskDef() {
             static_cast<int32_t>(kernel_type));
         return ACL_ERROR_GE_OP_KERNEL_TYPE_INVALID;
       }
-    } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+    } else if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
       aicpu_task_defs_.emplace_back(&task_def);
     } else {
-      GELOGE(INTERNAL_ERROR, "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d", task_type);
+      GELOGE(INTERNAL_ERROR, "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d",
+          static_cast<int32_t>(task_type));
       REPORT_INNER_ERR_MSG("E19999",
-          "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d", task_type);
+          "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d",
+          static_cast<int32_t>(task_type));
       return INTERNAL_ERROR;
     }
   }
@@ -181,9 +183,9 @@ Status AiCoreTaskBuilder::LoadAicpuTask() {
     GE_CHECK_NOTNULL(node_item);
     const auto &task_def = *(aicpu_task_defs_[0U]);
     std::unique_ptr<AicpuNodeTaskBase> aicpu_task;
-    if (task_def.type() == RT_MODEL_TASK_KERNEL_EX) {
+    if (static_cast<ModelTaskType>(task_def.type()) == ModelTaskType::MODEL_TASK_KERNEL_EX) {
       aicpu_task = MakeUnique<AicpuTfNodeTask>(node_item, task_def);
-    } else if (task_def.type() == RT_MODEL_TASK_KERNEL) {
+    } else if (static_cast<ModelTaskType>(task_def.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
       aicpu_task = MakeUnique<AicpuNodeTask>(node_item, task_def);
     } else {
       REPORT_INNER_ERR_MSG("E19999", "Node[%s] task type=%u is not supported by aicpu node executor.",

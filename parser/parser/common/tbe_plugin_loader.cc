@@ -24,7 +24,7 @@
 #include <string>
 #include <regex>
 
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/plugin/plugin_manager.h"
 #include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"

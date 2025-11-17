@@ -13,6 +13,7 @@
 
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 
@@ -29,7 +30,7 @@ TEST_F(UtestProfilerTraceTaskInfo, task_init_infer) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   ProfilerTraceTaskInfo task_info;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
@@ -45,7 +46,7 @@ TEST_F(UtestProfilerTraceTaskInfo, test_init_train) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   ProfilerTraceTaskInfo task_info;
   domi::GetContext().is_online_model = true;
   task->_impl_.stream_id_ = 0;
@@ -62,7 +63,7 @@ TEST_F(UtestProfilerTraceTaskInfo, test_distribute) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   ProfilerTraceTaskInfo task_info;
   domi::GetContext().is_online_model = false;
   task->_impl_.stream_id_ = 0;
@@ -83,7 +84,7 @@ TEST_F(UtestProfilerTraceTaskInfo, test_distribute_out_range) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   ProfilerTraceTaskInfo task_info;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
@@ -100,7 +101,7 @@ TEST_F(UtestProfilerTraceTaskInfo, TestDistribute_MockFail) {
   model.SetId(0xffffffffU);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   ProfilerTraceTaskInfo task_info;
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;

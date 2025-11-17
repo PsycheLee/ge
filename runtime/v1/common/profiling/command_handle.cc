@@ -13,7 +13,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/omg/omg_inner_types.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "aprof_pub.h"
 #include "graph/ge_context.h"
@@ -196,14 +195,6 @@ rtError_t ExecuteCommand(const ProfCommandHandleType type,
   return RT_ERROR_NONE;
 }
 
-void HandleHeterogeneousCtrlSwitch(const MsprofCommandHandle &prof_command_handle) {
-  const auto type = static_cast<ProfCommandHandleType>(prof_command_handle.type);
-  if ((type == ProfCommandHandleType::kProfCommandHandleStart) ||
-      (type == ProfCommandHandleType::kProfCommandHandleStop)) {
-    ProfilingProperties::Instance().UpdateDeviceIdCommandParams(std::string(prof_command_handle.params.profData));
-  }
-}
-
 rtError_t HandleCtrlSwitch(const MsprofCommandHandle &prof_command_handle) {
   if (prof_command_handle.type >= kCommandNum) {
     GELOGE(PARAM_INVALID, "[Check][Type]Type %u is invalid", prof_command_handle.type);
@@ -213,15 +204,6 @@ rtError_t HandleCtrlSwitch(const MsprofCommandHandle &prof_command_handle) {
   GELOGD("Type is %u", prof_command_handle.type);
   std::vector<std::string> prof_params;
   const auto type = static_cast<ProfCommandHandleType>(prof_command_handle.type);
-
-  if (ge::ExecutionRuntime::IsHeterogeneous()) {
-    HandleHeterogeneousCtrlSwitch(prof_command_handle);
-    const std::string kHeterogeneousHost = "heterogeneous_host";
-    prof_params.emplace_back(kHeterogeneousHost);
-    prof_params.emplace_back("1");
-    return ExecuteCommand(type, prof_command_handle, prof_params);
-  }
-
   Status ret = NeedHandleStartEnd(type, prof_command_handle, prof_params);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Handle][Command]Handle command failed, the command type is %d.", static_cast<int32_t>(type));

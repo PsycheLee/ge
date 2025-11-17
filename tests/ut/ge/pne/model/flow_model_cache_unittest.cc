@@ -26,6 +26,7 @@
 #include "framework/common/helper/om_file_helper.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -1464,7 +1465,7 @@ TEST_F(FlowModelCacheTest, update_model_task_addr) {
   ge_model->SetGraph(compute_graph);
   auto model_task_def = MakeShared<domi::ModelTaskDef>();
   auto task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto ffts_plus_task = task_def->mutable_ffts_plus_task();
   auto ctx_def = ffts_plus_task->add_ffts_plus_ctx();
   auto mutable_mix_aic_aiv_ctx = ctx_def->mutable_mix_aic_aiv_ctx();

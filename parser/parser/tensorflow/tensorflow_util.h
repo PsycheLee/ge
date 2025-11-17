@@ -14,8 +14,8 @@
 #include <string>
 #include <unordered_map>
 #include "parser/common/op_def/operator.h"
-#include "external/graph/attr_value.h"
-#include "external/graph/graph.h"
+#include "graph/attr_value.h"
+#include "graph/graph.h"
 #include "framework/omg/parser/parser_types.h"
 #include "framework/omg/omg_inner_types.h"
 #include "graph/compute_graph.h"

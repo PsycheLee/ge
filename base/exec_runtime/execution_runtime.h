@@ -13,7 +13,7 @@
 #include <memory>
 #include <map>
 #include <string>
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "common/model/model_deploy_resource.h"
 #include "exec_runtime/deploy/model_deployer.h"
 #include "exec_runtime/deploy/exchange_service.h"

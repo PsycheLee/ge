@@ -20,8 +20,8 @@
 #include "register/graph_optimizer/fusion_common/pattern_fusion_base_pass.h"
 #include "register/graph_optimizer/fusion_common/fusion_turbo.h"
 
-#include "external/graph/operator_factory.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_factory.h"
+#include "graph/operator_reg.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/debug/ge_log.h"
 

@@ -10,7 +10,7 @@
 #ifndef GE_COMMON_EXECUTOR_H
 #define GE_COMMON_EXECUTOR_H
 
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "exe_graph/runtime/tensor.h"

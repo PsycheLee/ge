@@ -13,7 +13,7 @@
 #include <memory>
 #include <vector>
 #include <mutex>
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "graph/utils/graph_thread_pool.h"
 
 namespace ge {

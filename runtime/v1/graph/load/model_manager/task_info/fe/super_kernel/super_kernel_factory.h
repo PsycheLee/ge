@@ -14,7 +14,7 @@
 #include "graph/load/model_manager/task_info/fe/super_kernel/super_kernel.h"
 #include "framework/common/debug/log.h"
 #include "mmpa/mmpa_api.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/load/model_manager/davinci_model.h"
 
 namespace ge {

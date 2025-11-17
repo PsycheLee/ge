@@ -27,7 +27,7 @@
 #include <map>
 #include <vector>
 #include "proto/onnx/ge_onnx.pb.h"
-#include "external/register/register_error_codes.h"
+#include "register/register_error_codes.h"
 #include "framework/omg/parser/parser_types.h"
 namespace ge {
 class PARSER_FUNC_VISIBILITY SubgraphAdapter {

@@ -38,19 +38,19 @@ class ArgsParserFactory {
   using Creator = std::unique_ptr<ArgsParser> (*)(const domi::TaskDef &, OpDescPtr);
 public:
   static std::unique_ptr<ArgsParser> CreateBy(const domi::TaskDef &task_def, OpDescPtr op_desc) {
-    auto iter = map_.find(static_cast<rtModelTaskType_t>(task_def.type()));
+    auto iter = map_.find(static_cast<ModelTaskType>(task_def.type()));
     if (iter == map_.end()) {
       return nullptr;
     }
     return iter->second(task_def, std::move(op_desc));
   }
   class Registerar {
-    Registerar(rtModelTaskType_t type, Creator creator) {
+    Registerar(ModelTaskType type, Creator creator) {
       ArgsParserFactory::map_.emplace(type, creator);
     }
   };
 private:
-  inline static std::unordered_map<rtModelTaskType_t, Creator> map_;
+  inline static std::unordered_map<ModelTaskType, Creator> map_;
 };
 
 #define REGISTER_PARSER_CREATOR(type, T)                                                        \
@@ -74,7 +74,7 @@ public:
     return *reinterpret_cast<uint64_t *>(args_addr + offset);
   }
 private:
-  REGISTER_PARSER_CREATOR(RT_MODEL_TASK_KERNEL, KernelArgsParser);
+  REGISTER_PARSER_CREATOR(ModelTaskType::MODEL_TASK_KERNEL, KernelArgsParser);
 };
 
 class DsaTaskArgsParser : public ArgsParser {
@@ -99,7 +99,7 @@ public:
     return (static_cast<uint64_t>(addr_high) << 32) | addr_low;
   }
 private:
-  REGISTER_PARSER_CREATOR(RT_MODEL_TASK_DSA_TASK, DsaTaskArgsParser);
+  REGISTER_PARSER_CREATOR(ModelTaskType::MODEL_TASK_DSA, DsaTaskArgsParser);
 };
 
 class MemcpyAsyncArgsParser : public ArgsParser {
@@ -109,7 +109,7 @@ public:
     return in ? args[0] : args[1];
   }
 private:
-  REGISTER_PARSER_CREATOR(RT_MODEL_TASK_MEMCPY_ASYNC, MemcpyAsyncArgsParser);
+  REGISTER_PARSER_CREATOR(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC, MemcpyAsyncArgsParser);
 };
 
 class StreamSwitchArgsParser : public ArgsParser {
@@ -119,7 +119,7 @@ public:
     return args[io_index];
   }
 private:
-  REGISTER_PARSER_CREATOR(RT_MODEL_TASK_STREAM_SWITCH, StreamSwitchArgsParser);
+  REGISTER_PARSER_CREATOR(ModelTaskType::MODEL_TASK_STREAM_SWITCH, StreamSwitchArgsParser);
 };
 
 class MemcpyAddrAsyncArgsParser : public ArgsParser {
@@ -165,7 +165,7 @@ public:
     return true;
   }
 private:
-  REGISTER_PARSER_CREATOR(RT_MODEL_TASK_MEMCPY_ADDR_ASYNC, MemcpyAddrAsyncArgsParser);
+  REGISTER_PARSER_CREATOR(ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC, MemcpyAddrAsyncArgsParser);
   ArgsFormatDesc format_;
 };
 

@@ -10,8 +10,8 @@
 #ifndef GE_HYBRID_KERNEL_AICPU_NODE_EXECUTOR_H_
 #define GE_HYBRID_KERNEL_AICPU_NODE_EXECUTOR_H_
 
-#include "external/graph/types.h"
 #include "aicpu_engine_struct.h"
+#include "graph/types.h"
 #include "hybrid/node_executor/node_executor.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 

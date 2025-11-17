@@ -11,7 +11,7 @@
 #include "aprof_pub.h"
 #include "core/builder/node_types.h"
 #include "runtime/subscriber/global_profiler.h"
-#include "external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 namespace gert {
 bool SubscriberUtils::IsNodeNeedProf(const char *kernel_type) {
   // todo ge profiling register all kernel type

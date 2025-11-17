@@ -13,7 +13,7 @@
 #include "graph/load/model_manager/task_info/rts/notify_wait_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "register/hidden_inputs_func_registry.h"
 
 using namespace std;

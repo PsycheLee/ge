@@ -11,7 +11,7 @@
 #include "kernel/common_kernel_impl/tiling.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
-#include "external/register/op_impl_registry.h"
+#include "register/op_impl_registry.h"
 // v1 need
 #include "register/op_tiling/op_tiling_constants.h"
 #include "register/op_tiling/op_compile_info_manager.h"

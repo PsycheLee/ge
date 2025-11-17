@@ -15,7 +15,7 @@
 #include <memory>
 
 #include "exe_graph/runtime/tensor.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 #include "graph/compute_graph.h"
 

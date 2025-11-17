@@ -14,7 +14,7 @@
 #include "common/proto_util.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace {
 const char *const kInitialize = "Initialize";

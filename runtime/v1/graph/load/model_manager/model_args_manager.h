@@ -29,7 +29,7 @@
 #include "common/dump/opdebug_register.h"
 #include "common/opskernel/ge_task_info.h"
 #include "device_memory_ptr.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/ge_types.h"
 #include "framework/common/helper/model_helper.h"
 #include "framework/common/helper/om_file_helper.h"

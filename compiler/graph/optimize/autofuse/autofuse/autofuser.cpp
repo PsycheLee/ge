@@ -13,7 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
-#include "operator_reg.h"
+#include "graph/operator_reg.h"
 #include "pattern_fusion/pattern_fusion.h"
 #include "lowering/asc_ir_lowerer.h"
 #include "can_fuse/fusion_strategy_solver.h"

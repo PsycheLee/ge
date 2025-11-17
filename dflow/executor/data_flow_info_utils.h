@@ -9,7 +9,7 @@
 
 #ifndef GE_GRAPH_LOAD_MODEL_MANAGER_DATA_FLOW_INFO_UTILS_H_
 #define GE_GRAPH_LOAD_MODEL_MANAGER_DATA_FLOW_INFO_UTILS_H_
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "exec_runtime/deploy/exchange_service.h"
 
 namespace ge {

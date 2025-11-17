@@ -30,7 +30,7 @@
 #include "ge_running_env/fake_op.h"
 #include "init/gelib.h"
 #include "common/share_graph.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
 

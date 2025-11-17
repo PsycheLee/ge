@@ -46,5 +46,5 @@ Status EventMemRecordTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_MEM_EVENT_RECORD, EventMemRecordTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_MEM_EVENT_RECORD, EventMemRecordTaskInfo);
 }  // namespace ge

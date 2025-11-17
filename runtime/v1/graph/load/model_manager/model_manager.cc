@@ -13,7 +13,6 @@
 #include "aicpu_op_type_list.h"
 #include "common/helper/model_parser_base.h"
 #include "common/dump/dump_manager.h"
-#include "exec_runtime/execution_runtime.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/file_constant_utils.h"
@@ -70,8 +69,6 @@ const std::string kRecordFilePrefix = "exec_record_";
 const std::string kPathSeparator = "/";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
 constexpr const char_t *const kUnloadDumpFuncName = "Unload";
-constexpr const char_t *const kHeterogeneousHost = "heterogeneous_host";
-constexpr const char_t *const kIsHeterogeneousHost = "1";
 
 #pragma pack(push, 1)
 struct CustAicpuSoBuf {
@@ -1174,17 +1171,6 @@ Status ModelManager::HandleProfStartCommand(const Command &cmd_info) {
     GELOGE(FAILED, "[Handle][ProfStartProfiling] failed, module_index:%" PRIu64 ".", module_index);
     return FAILED;
   }
-  const auto device_num_iter = cmd_params_map.find(kHeterogeneousHost);
-  if ((device_num_iter != cmd_params_map.end()) && (device_num_iter->second == kIsHeterogeneousHost) &&
-      (!ProfilingProperties::Instance().IsExecuteProfiling())) {
-    auto *const execution_runtime = ExecutionRuntime::GetInstance();
-    if (execution_runtime == nullptr) {
-      GELOGW("Execution runtime does not exist.");
-      return SUCCESS;;
-    }
-    auto &model_deployer = execution_runtime->GetModelDeployer();
-    GE_CHK_STATUS(model_deployer.UpdateProfilingInfo(true), "Start host profiling failed.");
-  }
   return SUCCESS;
 }
 
@@ -1223,17 +1209,6 @@ Status ModelManager::HandleProfStopCommand(const Command &cmd_info) {
   if (ProfilingManager::Instance().ProfStopProfiling(module_index, cmd_params_map) != SUCCESS) {
     GELOGE(FAILED, "[Handle][ProfStopProfiling] failed, module_index:%" PRIu64 ".", module_index);
     return FAILED;
-  }
-  const auto device_num_iter = cmd_params_map.find(kHeterogeneousHost);
-  if ((device_num_iter != cmd_params_map.end()) && (device_num_iter->second == kIsHeterogeneousHost) &&
-      (!ProfilingProperties::Instance().IsExecuteProfiling())) {
-    auto *const execution_runtime = ExecutionRuntime::GetInstance();
-    if (execution_runtime == nullptr) {
-      GELOGW("Execution runtime does not exist.");
-      return SUCCESS;;
-    }
-    auto &model_deployer = execution_runtime->GetModelDeployer();
-    GE_CHK_STATUS(model_deployer.UpdateProfilingInfo(false), "Stop host profiling failed.");
   }
   return SUCCESS;
 }

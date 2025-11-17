@@ -15,7 +15,7 @@
 #include "faker/global_data_faker.h"
 #include "faker/fake_value.h"
 #include "runtime/base.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "graph/execute/model_executor.h"
@@ -40,8 +40,9 @@
 #include "graph/ge_global_options.h"
 #include "utils/synchronizer.h"
 #include "common/global_variables/diagnose_switch.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {
@@ -85,7 +86,7 @@ void MockGenerateTask() {
     size_t arg_size = 100;
     std::vector<uint8_t> args(arg_size, 0);
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     auto kernel_info = task_def.mutable_kernel();
     kernel_info->set_args(args.data(), args.size());
     kernel_info->set_args_size(arg_size);
@@ -122,7 +123,7 @@ Status GenerateTaskForMemCopyAyncTsMemory(const Node &node,
     }
 
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     auto kernel_def = task_def.mutable_memcpy_async();
     kernel_def->set_op_index(node.GetOpDesc()->GetId());
     kernel_def->set_kind(RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
@@ -171,7 +172,7 @@ Status GenerateTaskForHcomAllReduce(const Node &node, RunContext &run_context, s
   }
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   task_def.set_stream_id(0);
   const auto op_desc = node.GetOpDesc();
   OpsKernelInfoStore *ptr = &g_fake_ops_kernel_info_store;
@@ -194,7 +195,7 @@ Status GenerateTaskForHcomAllToAll(const Node &node, RunContext &run_context, st
   }
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   task_def.set_stream_id(0);
   const auto op_desc = node.GetOpDesc();
   OpsKernelInfoStore *ptr = &g_fake_ops_kernel_info_store;
@@ -228,7 +229,7 @@ Status GenerateTaskForMemCopyAync(const Node &node,
   }
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   auto kernel_def = task_def.mutable_memcpy_async();
   kernel_def->set_op_index(node.GetOpDesc()->GetId());
   kernel_def->set_kind(RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
@@ -262,7 +263,7 @@ Status GenerateTaskForDsa(const Node &node,
     op_desc->SetWorkspaceBytes({150, 150});
 
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_DSA_TASK);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
     domi::DSATaskDef *dsa_task = task_def.mutable_dsa_task();
 
     dsa_task->set_op_index(op_desc->GetId());
@@ -290,7 +291,7 @@ Status GenerateTaskForStreamSwitch(const Node &node,
     }
 
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_STREAM_SWITCH);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_SWITCH));
     auto kernel_def = task_def.mutable_stream_switch();
     kernel_def->set_op_index(node.GetOpDesc()->GetId());
     tasks.emplace_back(task_def);
@@ -8234,7 +8235,7 @@ Status GenerateTaskForMemcpyAddrAsync(const Node &node, RunContext &run_context,
   const auto base = reinterpret_cast<uintptr_t>(run_context.dataMemBase);
   const auto &op_desc = node.GetOpDesc();
   domi::TaskDef &task_def = tasks.emplace_back();
-  task_def.set_type(RT_MODEL_TASK_MEMCPY_ADDR_ASYNC);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC));
 
   auto memcpy_async = task_def.mutable_memcpy_async();
   memcpy_async->set_src(base + op_desc->GetInputOffset()[0]);

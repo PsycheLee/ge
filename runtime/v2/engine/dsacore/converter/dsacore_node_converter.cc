@@ -28,6 +28,7 @@
 #include "graph_builder/converter_checker.h"
 #include "engine/node_converter_utils.h"
 #include "common/plugin/ge_make_unique_util.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "exe_graph/lowering/frame_selector.h"
 
 namespace gert {
@@ -203,7 +204,7 @@ LowerResult LoweringDsaCoreNode(const ge::NodePtr &node, const LowerInput &lower
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Unexpected task defs count")), {}, {}, {}};
   }
   const domi::TaskDef *task_def = &compile_result->task_defs[0];
-  if (task_def->type() == RT_MODEL_TASK_DSA_TASK) {
+  if (static_cast<ge::ModelTaskType>(task_def->type()) == ge::ModelTaskType::MODEL_TASK_DSA) {
     return LoweringDsaCoreNodeCommon(node, lower_input, task_def);
   }
   return {ret, {}, {}, {}};

@@ -10,7 +10,7 @@
 /*lint -e* */
 #ifndef INC_FRAMEWORK_COMMON_GE_INNER_ERROR_CODES_H_
 #define INC_FRAMEWORK_COMMON_GE_INNER_ERROR_CODES_H_
-#include "external/ge/ge_api_error_codes.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_api_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 #endif  // INC_FRAMEWORK_COMMON_GE_INNER_ERROR_CODES_H_

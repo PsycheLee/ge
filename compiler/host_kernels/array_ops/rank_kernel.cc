@@ -12,7 +12,7 @@
 #include <memory>
 #include <vector>
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/debug/ge_log.h"

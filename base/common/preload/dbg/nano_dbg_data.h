@@ -16,7 +16,7 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/model/ge_root_model.h"
 
 #include "proto/op_mapping.pb.h"

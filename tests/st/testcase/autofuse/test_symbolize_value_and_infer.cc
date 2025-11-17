@@ -37,7 +37,7 @@
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "base/registry/op_impl_register_v2_impl.h"
-#include "operator_reg.h"
+#include "graph/operator_reg.h"
 
 #include <graph/manager/graph_manager.h>
 #include <graph/optimize/symbolic/shape_env_guarder.h>

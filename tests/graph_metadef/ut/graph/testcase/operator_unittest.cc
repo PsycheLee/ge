@@ -9,12 +9,12 @@
 
 #include <gtest/gtest.h>
 
-#include "external/graph/operator.h"
-#include "external/graph/operator_factory.h"
-#include "external/graph/attr_value.h"
+#include "graph/operator.h"
+#include "graph/operator_factory.h"
+#include "graph/attr_value.h"
 #include "graph/ge_attr_value.h"
 #include "graph/normal_graph/operator_impl.h"
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/normal_graph/op_desc_impl.h"
 #include "graph/type/tensor_type_impl.h"
@@ -27,8 +27,8 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
-#include "external/graph/graph.h"
-#include "external/graph/operator_reg.h"
+#include "graph/graph.h"
+#include "graph/operator_reg.h"
 #include "checker/summary_checker.h"
 #include "checker/topo_checker.h"
 #include "graph/any_value.h"

@@ -9,7 +9,7 @@
 
 #include "parser/common/parser_fp16_t.h"
 
-#include "external/register/register_types.h"
+#include "register/register_types.h"
 #include "graph/def_types.h"
 
 namespace {

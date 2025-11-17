@@ -14,7 +14,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "exec_runtime/deploy/model_deployer.h"
 #include "common/blocking_queue.h"
 #include "proto/task.pb.h"

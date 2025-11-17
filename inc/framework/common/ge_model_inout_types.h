@@ -14,7 +14,7 @@
 #include <vector>
 #include <map>
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
     struct ModelInOutTensorDesc {

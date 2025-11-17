@@ -12,7 +12,7 @@
 
 #include <functional>
 #include "common/plugin/ge_make_unique_util.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "runtime/stream.h"
 
 namespace ge {

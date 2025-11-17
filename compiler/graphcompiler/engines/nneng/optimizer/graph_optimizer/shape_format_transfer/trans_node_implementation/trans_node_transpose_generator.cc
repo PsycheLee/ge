@@ -12,7 +12,7 @@
 #include "common/util/op_info_util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_insertion/trans_node_insertion.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 
 namespace fe {

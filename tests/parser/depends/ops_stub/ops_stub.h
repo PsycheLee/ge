@@ -10,7 +10,7 @@
 #ifndef MAIN_OPS_STUB_H
 #define MAIN_OPS_STUB_H
 
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "register/op_registry.h"
 #include "graph/utils/op_desc_utils.h"
 

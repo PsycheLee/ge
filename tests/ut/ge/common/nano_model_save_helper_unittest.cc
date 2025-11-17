@@ -34,7 +34,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "framework/common/taskdown_common.h"
 #include "macro_utils/dt_public_unscope.h"
-
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "proto/task.pb.h"
 
 using namespace std;
@@ -87,7 +87,7 @@ static GeRootModelPtr GenGeRootModel() {
   ge_model->SetModelTaskDef(model_task);
   
   domi::TaskDef *task_def0 = model_task->add_task();
-  task_def0->set_type(RT_MODEL_TASK_KERNEL);
+  task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def0->set_stream_id(op_desc->GetStreamId());
   domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
   kernel_def0->set_stub_func("stub_func");
@@ -179,7 +179,7 @@ TEST_F(UtestNanoModelSaveHelper, RepackSoToOm)
 
     // task 0
     domi::TaskDef *task_def0 = model_def->add_task();
-    task_def0->set_type(RT_MODEL_TASK_KERNEL);
+    task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def0->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
     kernel_def0->set_stub_func("stub_func");
@@ -196,7 +196,7 @@ TEST_F(UtestNanoModelSaveHelper, RepackSoToOm)
 
     // task 1
     domi::TaskDef *task_def1 = model_def->add_task();
-    task_def1->set_type(RT_MODEL_TASK_KERNEL);
+    task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def1->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def1 = task_def1->mutable_kernel();
     kernel_def1->set_stub_func("stub_func");
@@ -306,7 +306,7 @@ TEST_F(UtestNanoModelSaveHelper, GenHostFuncExeom)
 
     // task 0
     domi::TaskDef *task_def0 = model_def->add_task();
-    task_def0->set_type(RT_MODEL_TASK_KERNEL);
+    task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def0->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
     kernel_def0->set_stub_func("stub_func");
@@ -391,7 +391,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
 
     // task 0 switch_by_index
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -411,7 +411,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
 
     // task 1 label_set 0
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -424,7 +424,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
 
     // task 2 stream active
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
@@ -441,7 +441,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
 
     // task 3 add
     domi::TaskDef *task_def0 = model_def->add_task();
-    task_def0->set_type(RT_MODEL_TASK_KERNEL);
+    task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def0->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
     kernel_def0->set_stub_func("stub_func");
@@ -463,7 +463,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
 
     // task 4 label_set 1
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -480,7 +480,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
 
     // task 5 add_n
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -563,7 +563,7 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
 
     // task 0 label goto
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_LABEL_GOTO);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -582,7 +582,7 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
 
     // task 1 label_set 2
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -595,7 +595,7 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
 
     // task 2 stream active
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
@@ -612,7 +612,7 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
 
     // task 3 add_n
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -714,7 +714,7 @@ TEST_F(UtestNanoModelSaveHelper, GenExeomSubGraph)
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -835,7 +835,7 @@ TEST_F(UtestNanoModelSaveHelper, GenWindowCacheExeom)
 
     // task 0 fillwindowcache
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -862,7 +862,7 @@ TEST_F(UtestNanoModelSaveHelper, GenWindowCacheExeom)
 
     // task 1 add
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -981,7 +981,7 @@ TEST_F(UtestNanoModelSaveHelper, NanoEnablePrefetchTest)
 
     // task 0 add
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -1008,7 +1008,7 @@ TEST_F(UtestNanoModelSaveHelper, NanoEnablePrefetchTest)
 
     // task 1 relu
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");

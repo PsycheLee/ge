@@ -18,7 +18,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/load/model_manager/task_info/task_info.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace ge {

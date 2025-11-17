@@ -18,7 +18,7 @@
 #define private public
 #include "common/graph_comm.h"
 #include "common/scope_allocator.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "pass_manager.h"
 #include "common/configuration.h"
 #include "graph/compute_graph.h"

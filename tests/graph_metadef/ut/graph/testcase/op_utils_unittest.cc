@@ -18,13 +18,13 @@
 #include "graph/common_error_codes.h"
 #include "graph/operator_factory_impl.h"
 #include "register/op_tiling_registry.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "external/graph/operator_reg.h"
-#include "external/register/op_impl_registry.h"
+#include "graph/operator_reg.h"
+#include "register/op_impl_registry.h"
 #include "register/op_impl_space_registry.h"
 #include "register/op_impl_kernel_registry.h"
-#include "external/graph/infer_format_context.h"
+#include "graph/infer_format_context.h"
 
 namespace ge {
 class UtestOpDescUtilsEx : public testing::Test {

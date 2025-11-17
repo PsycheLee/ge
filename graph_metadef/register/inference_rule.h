@@ -13,8 +13,8 @@
 #include <string>
 #include <sstream>
 
-#include "external/exe_graph/runtime/infer_shape_context.h"
-#include "external/exe_graph/runtime/infer_datatype_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
+#include "exe_graph/runtime/infer_datatype_context.h"
 #include "graph/op_desc.h"
 
 /**

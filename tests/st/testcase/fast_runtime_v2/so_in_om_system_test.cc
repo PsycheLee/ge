@@ -21,7 +21,7 @@
 #include "op_impl/less_important_op_impl.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/op_tiling/op_tiling_constants.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_local_context.h"
 #include "common/plugin/plugin_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"

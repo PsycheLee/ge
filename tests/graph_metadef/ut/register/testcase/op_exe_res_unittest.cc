@@ -22,7 +22,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_log.h"
 #define protected public
-#include "external/exe_graph/runtime/exe_res_generation_context.h"
+#include "exe_graph/runtime/exe_res_generation_context.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #undef protected
 

@@ -89,5 +89,5 @@ Status StreamActiveTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_STREAM_ACTIVE, StreamActiveTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_STREAM_ACTIVE, StreamActiveTaskInfo);
 }  // namespace ge

@@ -37,6 +37,7 @@
 #include "common/preload/model/pre_model_partition_utils.h"
 #include "ge_local_context.h"
 #include "common/path_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 using namespace gert;
@@ -161,7 +162,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoHostFunc) {
 
   // task 0
   domi::TaskDef *task_def0 = model_def->add_task();
-  task_def0->set_type(RT_MODEL_TASK_KERNEL);
+  task_def0->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def0->set_stream_id(op_desc->GetStreamId());
   domi::KernelDef *kernel_def0 = task_def0->mutable_kernel();
   kernel_def0->set_stub_func("stub_func");
@@ -214,7 +215,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 0 label_set 0
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -227,7 +228,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 1 stream0 active
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
@@ -244,7 +245,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 2 LessThan_5
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -271,7 +272,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 3 switch_by_index
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -291,7 +292,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 4 label_set 1
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -304,7 +305,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 5 stream1 active
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
@@ -321,7 +322,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 6 add
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -348,7 +349,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 7 label goto
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_LABEL_GOTO);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -367,7 +368,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 8 label_set 2
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -384,7 +385,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
 
     // task 9 NetOutput
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -442,7 +443,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 0 SwitchByIndex
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -462,7 +463,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 1 label_set 0
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -475,7 +476,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 2 stream0 active
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
@@ -492,7 +493,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 3 shape
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -519,7 +520,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 4 label goto
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_LABEL_GOTO);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -538,7 +539,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 5 label_set 1
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -551,7 +552,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 6 stream1 active
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_STREAM_ACTIVE);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
@@ -568,7 +569,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 7 shape
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -590,7 +591,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 8 label_set 2
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     task_def->set_stream_id(op_desc->GetStreamId());
 
     domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
@@ -607,7 +608,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
 
     // task 9 NetOutput
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -677,7 +678,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoFIFOtest) {
 
     // task 0 fillwindowcache
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -707,7 +708,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoFIFOtest) {
 
     // task 1 add
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -801,7 +802,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_Nano_Suspended) {
 
     // task 1 add
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");
@@ -825,7 +826,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_Nano_Suspended) {
 
     // task 2 add
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_stub_func("stub_func");

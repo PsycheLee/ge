@@ -23,6 +23,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_tiling_info.h"
 #include "register/op_tiling/op_tiling_constants.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 namespace {
@@ -133,12 +134,12 @@ bg::ValueHolderPtr BuildBinData(const ge::NodePtr &node, const domi::TaskDef &ta
   // todo AiCoreOpTask::InitWithKernelDef中，有计算launch使用args最大值的逻辑
   //    这里引申出一个需要做的特性：kernel-launch的args需要支持零拷贝
   // todo AiCoreOpTask::ValidateTaskDef
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-  if (task_type == RT_MODEL_TASK_ALL_KERNEL) {
+  const auto task_type = static_cast<ge::ModelTaskType>(task_def.type());
+  if (task_type == ge::ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     // todo SinkNodeBinWithHandle的实现参考AiCoreOpTask::RegisterKernelHandle
     auto hash_data = bg::ValueHolder::CreateConst(kernel_bin_id.c_str(), kernel_bin_id.size() + 1U, true);
     return bg::ValueHolder::CreateSingleDataOutput("SinkNodeBinWithHandle", {bin_data, hash_data});
-  } else if (task_type == RT_MODEL_TASK_KERNEL) {
+  } else if (task_type == ge::ModelTaskType::MODEL_TASK_KERNEL) {
     // todo 单算子这里不太一样
     if (kernel_bin_id.empty()) {
       kernel_bin_id = task_def.kernel().stub_func();

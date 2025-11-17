@@ -12,7 +12,7 @@
 #include "graph/arg_desc_info.h"
 #include "runtime/rt_model.h"
 #include "proto/task.pb.h"
-#include "external/exe_graph/runtime/exe_res_generation_context.h"
+#include "exe_graph/runtime/exe_res_generation_context.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #include "ge/framework/common/taskdown_common.h"
 #include "graph/utils/args_format_desc_utils.h"
@@ -20,6 +20,7 @@
 #include "graph/utils/graph_utils.h"
 #include "common/checker.h"
 #include "graph/debug/ge_attr_define.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -202,7 +203,7 @@ TEST_F(TestGenTaskCallback, TestNormalMc2NodeGenTaskCallback) {
   auto res_context_holder = CreateNodeExeResContext(mc2_node);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_context_holder->GetKernelContext());
   domi::TaskDef aicore_task_def;
-  aicore_task_def.set_type(RT_MODEL_TASK_KERNEL);
+  aicore_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   aicore_task_def.set_id(op_exe_res_ctx->GetOpId());
   aicore_task_def.set_stream_id(op_exe_res_ctx->GetStreamId());
   auto kernel_def = aicore_task_def.mutable_kernel();
@@ -237,13 +238,13 @@ TEST_F(TestGenTaskCallback, TestNormalMc2NodeGenTaskCallback) {
   wait_task.ParseFromArray(tasks[0].data(), tasks[0].size());
   EXPECT_EQ(wait_task.id(), 4);
   EXPECT_EQ(wait_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(wait_task.type(), RT_MODEL_TASK_NOTIFY_WAIT);
+  EXPECT_EQ(wait_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   EXPECT_EQ(wait_task.private_def(), "group");
   EXPECT_EQ(wait_task.stream_id(), 4);
   // 校验aicpu算子结果
   domi::TaskDef aicpu_task;
   aicpu_task.ParseFromArray(tasks[1].data(), tasks[1].size());
-  EXPECT_EQ(aicpu_task.type(), RT_MODEL_TASK_KERNEL);
+  EXPECT_EQ(aicpu_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   EXPECT_EQ(aicpu_task.stream_id(), 4);
   auto aicpu_kernel_def = aicpu_task.mutable_kernel();
   EXPECT_EQ(aicpu_kernel_def->so_name(), "libccl_kernel.so");
@@ -259,13 +260,13 @@ TEST_F(TestGenTaskCallback, TestNormalMc2NodeGenTaskCallback) {
   record_task.ParseFromArray(tasks[2].data(), tasks[2].size());
   EXPECT_EQ(record_task.id(), 4);
   EXPECT_EQ(record_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(record_task.type(), RT_MODEL_TASK_NOTIFY_RECORD);
+  EXPECT_EQ(record_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
   EXPECT_EQ(record_task.private_def(), "group");
   EXPECT_EQ(record_task.stream_id(), 2);
   // 校验aicore算子结果
   domi::TaskDef aicore_task;
   aicore_task.ParseFromArray(tasks[3].data(), tasks[3].size());
-  EXPECT_EQ(aicore_task.type(), RT_MODEL_TASK_KERNEL);
+  EXPECT_EQ(aicore_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   EXPECT_EQ(aicore_task.stream_id(), 2);
   auto aicore_kernel_def = aicore_task.mutable_kernel();
   EXPECT_EQ(aicore_kernel_def->block_dim(), 32);
@@ -284,7 +285,7 @@ TEST_F(TestGenTaskCallback, TestMc2NodeWithHandleGenTaskCallback) {
   auto res_context_holder = CreateNodeExeResContext(mc2_node);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_context_holder->GetKernelContext());
   domi::TaskDef aicore_task_def;
-  aicore_task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  aicore_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   aicore_task_def.set_id(op_exe_res_ctx->GetOpId());
   aicore_task_def.set_stream_id(op_exe_res_ctx->GetStreamId());
   auto kernel_def_with_handle = aicore_task_def.mutable_kernel_with_handle();
@@ -319,13 +320,13 @@ TEST_F(TestGenTaskCallback, TestMc2NodeWithHandleGenTaskCallback) {
   wait_task.ParseFromArray(tasks[0].data(), tasks[0].size());
   EXPECT_EQ(wait_task.id(), 4);
   EXPECT_EQ(wait_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(wait_task.type(), RT_MODEL_TASK_NOTIFY_WAIT);
+  EXPECT_EQ(wait_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   EXPECT_EQ(wait_task.private_def(), "group");
   EXPECT_EQ(wait_task.stream_id(), 4);
   // 校验aicpu算子结果
   domi::TaskDef aicpu_task;
   aicpu_task.ParseFromArray(tasks[1].data(), tasks[1].size());
-  EXPECT_EQ(aicpu_task.type(), RT_MODEL_TASK_KERNEL);
+  EXPECT_EQ(aicpu_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   EXPECT_EQ(aicpu_task.stream_id(), 4);
   auto aicpu_kernel_def = aicpu_task.mutable_kernel();
   EXPECT_EQ(aicpu_kernel_def->so_name(), "libccl_kernel.so");
@@ -341,13 +342,13 @@ TEST_F(TestGenTaskCallback, TestMc2NodeWithHandleGenTaskCallback) {
   record_task.ParseFromArray(tasks[2].data(), tasks[2].size());
   EXPECT_EQ(record_task.id(), 4);
   EXPECT_EQ(record_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(record_task.type(), RT_MODEL_TASK_NOTIFY_RECORD);
+  EXPECT_EQ(record_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
   EXPECT_EQ(record_task.private_def(), "group");
   EXPECT_EQ(record_task.stream_id(), 2);
   // 校验aicore算子结果
   domi::TaskDef aicore_task;
   aicore_task.ParseFromArray(tasks[3].data(), tasks[3].size());
-  EXPECT_EQ(aicore_task.type(), RT_MODEL_TASK_ALL_KERNEL);
+  EXPECT_EQ(aicore_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   EXPECT_EQ(aicore_task.stream_id(), 2);
   auto aicore_kernel_def = aicore_task.mutable_kernel_with_handle();
   EXPECT_EQ(aicore_kernel_def->block_dim(), 32);
@@ -366,7 +367,7 @@ TEST_F(TestGenTaskCallback, TestMixL2Mc2NodeGenTaskCallback) {
   auto res_context_holder = CreateNodeExeResContext(mc2_node);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_context_holder->GetKernelContext());
   domi::TaskDef aicore_task_def;
-  aicore_task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  aicore_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   aicore_task_def.set_id(op_exe_res_ctx->GetOpId());
   aicore_task_def.set_stream_id(op_exe_res_ctx->GetStreamId());
   auto kernel_def_with_handle = aicore_task_def.mutable_kernel_with_handle();
@@ -402,13 +403,13 @@ TEST_F(TestGenTaskCallback, TestMixL2Mc2NodeGenTaskCallback) {
   wait_task.ParseFromArray(tasks[0].data(), tasks[0].size());
   EXPECT_EQ(wait_task.id(), 4);
   EXPECT_EQ(wait_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(wait_task.type(), RT_MODEL_TASK_NOTIFY_WAIT);
+  EXPECT_EQ(wait_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   EXPECT_EQ(wait_task.private_def(), "group");
   EXPECT_EQ(wait_task.stream_id(), 4);
   // 校验aicpu算子结果
   domi::TaskDef aicpu_task;
   aicpu_task.ParseFromArray(tasks[1].data(), tasks[1].size());
-  EXPECT_EQ(aicpu_task.type(), RT_MODEL_TASK_KERNEL);
+  EXPECT_EQ(aicpu_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   EXPECT_EQ(aicpu_task.stream_id(), 4);
   auto aicpu_kernel_def = aicpu_task.mutable_kernel();
   EXPECT_EQ(aicpu_kernel_def->so_name(), "libccl_kernel.so");
@@ -424,13 +425,13 @@ TEST_F(TestGenTaskCallback, TestMixL2Mc2NodeGenTaskCallback) {
   record_task.ParseFromArray(tasks[2].data(), tasks[2].size());
   EXPECT_EQ(record_task.id(), 4);
   EXPECT_EQ(record_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(record_task.type(), RT_MODEL_TASK_NOTIFY_RECORD);
+  EXPECT_EQ(record_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
   EXPECT_EQ(record_task.private_def(), "group");
   EXPECT_EQ(record_task.stream_id(), 2);
   // 校验aicore算子结果
   domi::TaskDef aicore_task;
   aicore_task.ParseFromArray(tasks[3].data(), tasks[3].size());
-  EXPECT_EQ(aicore_task.type(), RT_MODEL_TASK_ALL_KERNEL);
+  EXPECT_EQ(aicore_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   EXPECT_EQ(aicore_task.stream_id(), 2);
   auto aicore_kernel_def = aicore_task.mutable_kernel_with_handle();
   EXPECT_EQ(aicore_kernel_def->block_dim(), 32);
@@ -450,7 +451,7 @@ TEST_F(TestGenTaskCallback, TestMc2WithInputInstanceNodeGenTaskCallback) {
   auto res_context_holder = CreateNodeExeResContext(mc2_node);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_context_holder->GetKernelContext());
   domi::TaskDef aicore_task_def;
-  aicore_task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  aicore_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   aicore_task_def.set_id(op_exe_res_ctx->GetOpId());
   aicore_task_def.set_stream_id(op_exe_res_ctx->GetStreamId());
   auto kernel_def_with_handle = aicore_task_def.mutable_kernel_with_handle();
@@ -486,13 +487,13 @@ TEST_F(TestGenTaskCallback, TestMc2WithInputInstanceNodeGenTaskCallback) {
   wait_task.ParseFromArray(tasks[0].data(), tasks[0].size());
   EXPECT_EQ(wait_task.id(), 4);
   EXPECT_EQ(wait_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(wait_task.type(), RT_MODEL_TASK_NOTIFY_WAIT);
+  EXPECT_EQ(wait_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   EXPECT_EQ(wait_task.private_def(), "group");
   EXPECT_EQ(wait_task.stream_id(), 4);
   // 校验aicpu算子结果
   domi::TaskDef aicpu_task;
   aicpu_task.ParseFromArray(tasks[1].data(), tasks[1].size());
-  EXPECT_EQ(aicpu_task.type(), RT_MODEL_TASK_KERNEL);
+  EXPECT_EQ(aicpu_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   EXPECT_EQ(aicpu_task.stream_id(), 4);
   auto aicpu_kernel_def = aicpu_task.mutable_kernel();
   EXPECT_EQ(aicpu_kernel_def->so_name(), "libccl_kernel.so");
@@ -508,13 +509,13 @@ TEST_F(TestGenTaskCallback, TestMc2WithInputInstanceNodeGenTaskCallback) {
   record_task.ParseFromArray(tasks[2].data(), tasks[2].size());
   EXPECT_EQ(record_task.id(), 4);
   EXPECT_EQ(record_task.notify_id(), UINT32_MAX);
-  EXPECT_EQ(record_task.type(), RT_MODEL_TASK_NOTIFY_RECORD);
+  EXPECT_EQ(record_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
   EXPECT_EQ(record_task.private_def(), "group");
   EXPECT_EQ(record_task.stream_id(), 2);
   // 校验aicore算子结果
   domi::TaskDef aicore_task;
   aicore_task.ParseFromArray(tasks[3].data(), tasks[3].size());
-  EXPECT_EQ(aicore_task.type(), RT_MODEL_TASK_ALL_KERNEL);
+  EXPECT_EQ(aicore_task.type(), static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   EXPECT_EQ(aicore_task.stream_id(), 2);
   auto aicore_kernel_def = aicore_task.mutable_kernel_with_handle();
   EXPECT_EQ(aicore_kernel_def->block_dim(), 32);
@@ -562,7 +563,7 @@ TEST_F(TestGenTaskCallback, TestKernelLaunchInfoCopyConstruct) {
   auto res_context_holder = CreateNodeExeResContext(mc2_node);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_context_holder->GetKernelContext());
   domi::TaskDef aicore_task_def;
-  aicore_task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  aicore_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   aicore_task_def.set_id(op_exe_res_ctx->GetOpId());
   aicore_task_def.set_stream_id(op_exe_res_ctx->GetStreamId());
   auto kernel_def_with_handle = aicore_task_def.mutable_kernel_with_handle();

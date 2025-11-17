@@ -12,7 +12,7 @@
 
 #include "graph/node.h"
 #include "graph/compute_graph.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 
 namespace ge {
 class GraphUtilsEx {

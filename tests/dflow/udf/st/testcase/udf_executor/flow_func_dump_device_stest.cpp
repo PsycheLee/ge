@@ -6,7 +6,7 @@
 #include "gtest/gtest.h"
 #include "securec.h"
 #include "dlog_pub.h"
-#include "inc/external/flow_func/flow_func_defines.h"
+#include "flow_func/flow_func_defines.h"
 #include "toolchain/dump/udf_dump.h"
 #include "toolchain/dump/udf_dump_manager.h"
 #include "flow_func/mbuf_flow_msg.h"

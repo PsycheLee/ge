@@ -14,7 +14,7 @@
 #include <vector>
 #include <cmath>
 #include "common/fe_log.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/compute_graph.h"
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
 

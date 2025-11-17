@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/register/register.h"
+#include "graph_metadef/register/register.h"
 #include <google/protobuf/message.h>
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_op_types.h"

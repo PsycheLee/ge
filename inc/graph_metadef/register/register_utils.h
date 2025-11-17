@@ -11,10 +11,10 @@
 #define REGISTER_REGISTER_UTILS_H
 
 #include <google/protobuf/message.h>
-#include "external/register/register_types.h"
-#include "external/register/register_error_codes.h"
-#include "external/register/register.h"
-#include "external/graph/operator.h"
+#include "register/register_types.h"
+#include "register/register_error_codes.h"
+#include "graph_metadef/register/register.h"
+#include "graph/operator.h"
 
 namespace domi {
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status OperatorAutoMapping(const Message *op_src, ge::Operator &op);

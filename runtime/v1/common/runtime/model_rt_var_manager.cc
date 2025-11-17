@@ -9,7 +9,7 @@
 
 #include "framework/runtime/model_rt_var_manager.h"
 #include "framework/common/debug/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "common/checker.h"
 #include "framework/common/types.h"
 #include "graph/node.h"

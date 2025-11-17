@@ -8,8 +8,8 @@
  * ===================================================================================================================*/
 
 #include "graph/compute_graph.h"
-#include "external/ge/ge_api_types.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_types.h"
+#include "ge/ge_api_error_codes.h"
 
 namespace mdat {
 extern "C" ge::Status MdeRecomputeOptimizeV2(ge::ComputeGraphPtr &origGraph, const uint64_t sessionId) {

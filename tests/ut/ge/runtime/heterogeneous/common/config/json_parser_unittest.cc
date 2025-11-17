@@ -12,7 +12,7 @@
 #include <string>
 
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/env_path.h"
 

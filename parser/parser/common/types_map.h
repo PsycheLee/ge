@@ -10,7 +10,7 @@
 #ifndef GE_TYPES_MAP_H
 #define GE_TYPES_MAP_H
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "proto/tensorflow/graph.pb.h"
 
 namespace ge {

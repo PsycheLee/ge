@@ -13,7 +13,7 @@
 #include <map>
 #include <vector>
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 class DataTypeUtil {
