@@ -14,6 +14,7 @@ if (NOT DEFINED PRODUCT_SIDE)
 endif ()
 
 set(HELPER_RUNTIME_SRC
+    ${AIR_CODE_DIR}/dflow/base/utils/data_flow_utils.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/config/config_parser.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/config/rank_table_file_parser.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/config/numa_config_manager.cc
