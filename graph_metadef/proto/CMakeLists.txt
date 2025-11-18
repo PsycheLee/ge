@@ -47,13 +47,18 @@ set(METADEF_GRAPH_PROTO_SRCS
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/ascendc_ir.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/insert_op.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/task.pb.cc"
-        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/dump_task.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/fwk_adapter.pb.cc"
-        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/op_mapping.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/onnx/ge_onnx.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/var_manager.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/flow_model.pb.cc"
         )
+
+if(NOT DEFINED BUILD_COMPONENT)
+    list(APPEND METADEF_GRAPH_PROTO_SRCS
+        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/dump_task.pb.cc"
+        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/op_mapping.pb.cc"
+    )
+endif()
 
 set(METADEF_TENSORFLOW_PROTO_SRCS
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/tensorflow/graph.pb.cc"
