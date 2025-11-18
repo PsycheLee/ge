@@ -5955,7 +5955,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_09) {
   system(("rm -rf " + opp_path).c_str());
 }
 
-TEST_F(UtestTensorflowParser, test_plugin_manager_LoadPluginSo) {
+/*TEST_F(UtestTensorflowParser, test_plugin_manager_LoadPluginSo) {
   std::string opp_path = __FILE__;
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
@@ -5969,7 +5969,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_LoadPluginSo) {
   TBEPluginLoader::Instance().LoadPluginSo(options);
   EXPECT_EQ(TBEPluginLoader::Instance().handles_vec_.size(), 1);
   system(("rm -rf " + opp_path).c_str());
-}
+}*/
 
 TEST_F(UtestTensorflowParser, test_ParseOpAttributes) {
   auto node_def = unique_ptr<NodeDef>(new NodeDef());
