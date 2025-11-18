@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include "graph_builder_utils.h"
-#include "external/register/register.h"
+#include "graph_metadef/register/register.h"
 #include <google/protobuf/message.h>
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_op_types.h"
@@ -26,7 +26,7 @@
 #include "graph/utils/attr_utils.h"
 #include "proto/tensorflow/node_def.pb.h"
 #include "register/auto_mapping_util.h"
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 #include "register/scope/scope_graph_impl.h"
 
 using namespace ge;

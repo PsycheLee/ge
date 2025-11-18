@@ -14,7 +14,7 @@
 #include <array>
 
 #include "exe_graph/runtime/tensor.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 #include "graph/compute_graph.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"

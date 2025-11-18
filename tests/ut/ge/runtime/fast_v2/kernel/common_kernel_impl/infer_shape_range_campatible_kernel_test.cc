@@ -13,7 +13,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "exe_graph/runtime/infer_shape_range_context.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_factory.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/operator.h"
 #include "graph/utils/op_desc_utils.h"

@@ -41,14 +41,15 @@
 #include "common/context/ome_context.h"
 #include "graph/load/model_manager/aicpu_resources.h"
 #include "graph/load/model_manager/cpu_queue_schedule.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "aprof_pub.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "framework/runtime/subscriber/global_dumper.h"
-#include "external/register/op_tiling_info.h"
+#include "register/op_tiling_info.h"
 #include "reusable_stream_allocator.h"
 #include "memory_block_manager.h"
+
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -629,14 +630,14 @@ class DavinciModel {
   void SaveDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                     const FirstLevelAddressInfo &first_level_address_info = {false, {}},
                     const std::map<uint64_t, uint64_t> &cust_to_relevant_offset = {},
-                    const rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL) {
+                    const ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL) {
     data_dumper_.SaveDumpTask(id, op_desc, args, first_level_address_info, cust_to_relevant_offset, task_type,
                               is_op_debug_reg_);
   }
 
   void SavePrintDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                          const FirstLevelAddressInfo &first_level_address_info = {false, {}},
-                         const rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL) {
+                         const ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL) {
     data_dumper_.SavePrintDumpTask(id, op_desc, args, first_level_address_info, task_type);
   }
 
@@ -679,13 +680,13 @@ class DavinciModel {
     dump_op_in_range_.clear();
   }
 
-  Status SetDumpFsmState(const std::string &op_name, const rtModelTaskType_t task_type) {
+  Status SetDumpFsmState(const std::string &op_name, const ModelTaskType task_type) {
     if (dump_fsm_state_.empty()) {
       return SUCCESS;
     }
 
     bool is_update_dump_op_range = true;
-    if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+    if (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
       is_update_dump_op_range = false;
       GELOGW("op[%s] task type[%d] no support dump with opname range",
         op_name.c_str(), static_cast<int32_t>(task_type));
@@ -1679,7 +1680,7 @@ class DavinciModel {
   MsprofGeTaskType GetTaskType(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetBlockDim(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetThreadId(const domi::FftsPlusCtxDef &ctx_def) const;
-  uint32_t GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def, const OpDescPtr &op_desc) const;
+  uint32_t GetBlockDim(const ModelTaskType type, const domi::TaskDef &task_def, const OpDescPtr &op_desc) const;
   ModelArgsManager args_manager_;
   size_t logical_fm_mem_allocations_size_{0U};
   std::vector<MemAllocation> logical_mem_allocations_;

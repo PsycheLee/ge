@@ -15,7 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/file_utils.h"
 #include "graph/def_types.h"
 #include "common/ge_common/util.h"

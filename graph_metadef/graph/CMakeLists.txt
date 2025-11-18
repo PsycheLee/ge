@@ -156,7 +156,7 @@ target_include_directories(graph_base PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
-    ${METADEF_DIR}
+    ${ASCEND_INSTALL_PATH}/include/graph
 )
 
 target_link_options(graph_base PRIVATE
@@ -226,6 +226,7 @@ target_include_directories(graph PRIVATE
     ${METADEF_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
+    ${ASCEND_INSTALL_PATH}/include/graph
 )
 
 target_link_options(graph PRIVATE

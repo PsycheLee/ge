@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "json_parser.h"
 #include "profiling.h"
 #include "toolchain/prof_api.h"

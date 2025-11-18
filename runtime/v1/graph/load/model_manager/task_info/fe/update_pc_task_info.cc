@@ -74,5 +74,5 @@ Status UpdatePCTaskInfo::GetKernelHandle(void *&handle) {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_UPDATE, UpdatePCTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_UPDATE, UpdatePCTaskInfo);
 }  // namespace ge

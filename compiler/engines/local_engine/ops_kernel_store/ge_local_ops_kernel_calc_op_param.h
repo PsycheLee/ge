@@ -10,7 +10,7 @@
 #ifndef GE_GE_LOCAL_ENGINE_OPS_KERNEL_CALC_OP_PARAM_H_
 #define GE_GE_LOCAL_ENGINE_OPS_KERNEL_CALC_OP_PARAM_H_
 
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/node.h"
 #include "external/ge_common/ge_api_types.h"
 

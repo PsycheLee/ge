@@ -11,7 +11,7 @@
 #include "model_parse.h"
 #include "runtime/mem.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 Status CheckOmHeadWithMem(const ModelData *model_data) {
   if (model_data->modelData == NULL) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "model is invalid.");

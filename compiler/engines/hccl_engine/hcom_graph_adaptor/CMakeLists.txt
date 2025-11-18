@@ -114,6 +114,7 @@ if(BUILD_OPEN_PROJECT)
         ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
         ${METADEF_DIR}/inc
     )
  
@@ -139,6 +140,7 @@ if(BUILD_OPEN_PROJECT)
         ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
         ${METADEF_DIR}/inc
  
     )
@@ -165,8 +167,8 @@ if(BUILD_OPEN_PROJECT)
         ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
         ${METADEF_DIR}/inc
- 
     )
  
     #hcom_gradtune_opskernel_builder头文件
@@ -191,6 +193,7 @@ if(BUILD_OPEN_PROJECT)
         ${ASCEND_INSTALL_PATH}/include/slog/toolchain
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
         ${METADEF_DIR}/inc
     )
  

@@ -19,12 +19,12 @@
 #include <ctime>
 #include <fstream>
 
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/fmk_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "mmpa/mmpa_api.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
 namespace {

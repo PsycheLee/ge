@@ -11,8 +11,8 @@
 #define PARSER_COMMON_AUTO_MAPPING_SUBGRAPH_IO_INDEX_FUNC_H_
 
 #include <functional>
-#include "external/graph/graph.h"
-#include "external/register/register_error_codes.h"
+#include "graph/graph.h"
+#include "register/register_error_codes.h"
 #include "graph/node.h"
 
 namespace ge {

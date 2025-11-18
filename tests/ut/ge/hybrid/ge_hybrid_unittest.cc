@@ -31,7 +31,7 @@
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "hybrid/common/npu_memory_allocator.h"
-#include "external/register/op_tiling_registry.h"
+#include "register/op_tiling_registry.h"
 #include "graph/types.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -44,6 +44,7 @@
 
 #include "register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace ge;
@@ -110,7 +111,7 @@ TEST_F(UtestGeHybrid, aicore_op_task_init_success) {
   // build aicore task
   auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_with_handle = task_def.mutable_kernel_with_handle();
   kernel_with_handle->set_original_kernel_key("");
   kernel_with_handle->set_node_info("");
@@ -148,7 +149,7 @@ TEST_F(UtestGeHybrid, aicore_op_task_init_success2) {
   auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
   aicore_task->is_single_op_ = true;
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel = task_def.mutable_kernel();
   kernel->set_block_dim(32);
   kernel->set_args_size(64);
@@ -232,7 +233,7 @@ TEST_F(UtestGeHybrid, index_taskdefs_failed) {
   ge_model->SetModelTaskDef(model_task_def_ptr);
 
   auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
-  task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
   kernel_with_handle->set_original_kernel_key("");
   kernel_with_handle->set_node_info("");
@@ -320,7 +321,7 @@ TEST_F(UtestGeHybrid, index_taskdefs_success) {
   ge_model->SetModelTaskDef(model_task_def_ptr);
 
   auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new (std::nothrow) hybrid::AiCoreOpTask());
-  task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
   kernel_with_handle->set_original_kernel_key("");
   kernel_with_handle->set_node_info("");

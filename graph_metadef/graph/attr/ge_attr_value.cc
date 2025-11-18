@@ -10,7 +10,7 @@
 #include "graph/ge_attr_value.h"
 
 #include <google/protobuf/text_format.h>
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "graph/utils/attr_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "graph/model_serialize.h"

@@ -9,7 +9,7 @@
 
 #include "feature_memory_impl.h"
 
-#include "external/ge/ge_feature_memory.h"
+#include "ge/ge_feature_memory.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 

@@ -14,7 +14,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/ge_tensor.h"
 #include "formats/register_format_transfer.h"
 #include "exe_graph/runtime/shape.h"

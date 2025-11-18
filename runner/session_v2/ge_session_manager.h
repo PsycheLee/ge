@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 #include "framework/common/ge_inner_error_codes.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "session_v2/inner_ge_session.h"
 #include "jit_execution/user_graphs_manager.h"
 #include "runtime/base.h"

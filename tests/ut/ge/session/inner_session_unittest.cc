@@ -12,7 +12,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
 #include "session/inner_session.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "framework/omg/omg_inner_types.h"
 #include "graph/ge_local_context.h"
 #include "depends/runtime/src/runtime_stub.h"

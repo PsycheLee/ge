@@ -11,7 +11,7 @@
 #define GE_GRAPH_BUILD_MODEL_CACHE_H_
 
 #include <mutex>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/model/ge_root_model.h"
 #include "nlohmann/json.hpp"
 #include "graph/manager/graph_var_manager.h"

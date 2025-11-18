@@ -18,6 +18,7 @@
 #include "framework/common/tlv/nano_dbg_desc.h"
 #include "graph/utils/node_utils.h"
 #include "base/err_msg.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -45,11 +46,11 @@ void GetOpDataDsa(const domi::TaskDef &task_def, uint32_t &id, toolkit::aicpu::d
 }
 
 using GetOpDataFunc = std::function<void(const domi::TaskDef &, uint32_t &, toolkit::aicpu::dump::Task::TaskType &)>;
-static const std::map<rtModelTaskType_t, GetOpDataFunc> task_map = {
-    {RT_MODEL_TASK_KERNEL, &GetOpDataKernel},
-    {RT_MODEL_TASK_KERNEL_EX, &GetOpDataKernelEx},
-    {RT_MODEL_TASK_ALL_KERNEL, &GetOpDataAllKernel},
-    {RT_MODEL_TASK_DSA_TASK, &GetOpDataDsa},
+static const std::map<ModelTaskType, GetOpDataFunc> task_map = {
+    {ModelTaskType::MODEL_TASK_KERNEL, &GetOpDataKernel},
+    {ModelTaskType::MODEL_TASK_KERNEL_EX, &GetOpDataKernelEx},
+    {ModelTaskType::MODEL_TASK_ALL_KERNEL, &GetOpDataAllKernel},
+    {ModelTaskType::MODEL_TASK_DSA, &GetOpDataDsa},
 };
 }  // namespace
 
@@ -83,7 +84,7 @@ Status NanoDbgData::InitDbgData() {
 
   for (int32_t i = 0U; i < model_task_def.task_size(); ++i) {
     const domi::TaskDef &task_def = model_task_def.task(i);
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ModelTaskType>(task_def.type());
     const auto iter = task_map.find(task_type);
     if (iter == task_map.end()) {
       GELOGD("Skip task type:%d", task_def.type());
@@ -96,7 +97,7 @@ Status NanoDbgData::InitDbgData() {
 }
 
 Status NanoDbgData::AddDbgOp(const domi::TaskDef &task_def) {
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
   const auto iter = task_map.find(task_type);
   if (iter == task_map.end()) {
     GELOGD("Skip task type:%d", task_def.type());

@@ -13,7 +13,7 @@
 #include <string>
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/omg_util.h"
 #include "graph/debug/ge_attr_define.h"

@@ -11,7 +11,7 @@
 #include <gmock/gmock.h>
 #include <vector>
 
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 
 using namespace std;
 using namespace testing;

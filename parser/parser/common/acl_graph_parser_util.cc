@@ -21,7 +21,7 @@
 #include "common/string_util.h"
 #include "common/util.h"
 #include "base/err_msg.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/omg/parser/parser_types.h"
 #include "ge/ge_api_types.h"

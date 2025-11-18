@@ -13,7 +13,7 @@
 #include <iostream>
 #include "graph/debug/ge_util.h"
 
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 #include "register/scope/scope_graph_impl.h"
 #include "register/scope/scope_pass_impl.h"
 #include "register/scope/scope_pass_registry_impl.h"

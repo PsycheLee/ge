@@ -37,7 +37,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/attr_utils.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/op_kernel_bin.h"
 
 using namespace fe;

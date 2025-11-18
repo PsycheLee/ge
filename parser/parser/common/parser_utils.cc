@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "parser_utils.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/util.h"
 #include "framework/omg/parser/parser_types.h"

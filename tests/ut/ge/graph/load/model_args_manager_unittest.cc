@@ -26,6 +26,8 @@
 #include "task_args_refresh_type_classifier_common_header.h"
 #include "task_info_init_checker.h"
 #include "task_info_stubs.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+
 namespace ge {
 namespace {
 void InsertStubAllocator(DavinciModel *model) {
@@ -159,7 +161,7 @@ class ModelArgsManagerUT : public testing::Test {};
  */
 TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshable) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -210,7 +212,7 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshable) {
  */
 TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshableAndFmNotRfreshable) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -262,9 +264,9 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_HbmTsSqeArgs) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevelDebug();
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -345,9 +347,9 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_HbmTsSqeArgs) {
 TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRefreshableFm) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -432,9 +434,9 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRef
 TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasNoArgsAndHasFixedAddr) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<RtsLabelSwitchStubTaskInfo>(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<RtsLabelSwitchStubTaskInfo>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildGraphHasLabelSwitch();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -516,10 +518,10 @@ TEST_F(ModelArgsManagerUT, InitV2_AllOthersCorrect_EventTaskHasNoCorrospondingNo
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, 0, 0);
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<EventStubTaskInfo>(RT_MODEL_TASK_EVENT_RECORD)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<EventStubTaskInfo>(ModelTaskType::MODEL_TASK_EVENT_RECORD)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -607,9 +609,9 @@ TEST_F(ModelArgsManagerUT, InitV2_Suceess_NoTaskInModelDef) {
 TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -654,9 +656,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime) {
 TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_With_UpdateModelParamOp) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -699,9 +701,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_With_Upd
 TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_Version_1) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -748,9 +750,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_Version_
 TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FusionChanged) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -812,9 +814,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FusionChanged) {
 TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_SubFmChanged) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -873,9 +875,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_SubFmChanged) {
 TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -960,9 +962,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
 TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged_NoModelIoHit) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -1020,9 +1022,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged_NoModelI
 TEST_F(ModelArgsManagerUT, UpdateForExecute_SqeLaunchedCorrect_SqePlacementExists) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
+      .StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL)
+      .StubTaskInfo<DsaStubTaskInfo>(ModelTaskType::MODEL_TASK_DSA)
+      .StubTaskInfo<RtsStubTaskInfo>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   graph->TopologicalSorting();
   auto model_detail = gert::GeModelBuilder(graph)
@@ -1075,7 +1077,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_SqeLaunchedCorrect_SqePlacementExist
 TEST_F(ModelArgsManagerUT, Compatibility_PrintWarningMessage_WhenHistoryTaskInfoExists) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1116,7 +1118,7 @@ TEST_F(ModelArgsManagerUT, GetRtsMemoryType_HostSvm) {
 
 TEST_F(ModelArgsManagerUT, GenModelArgsRefreshInfosForTask) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1170,7 +1172,7 @@ TEST_F(ModelArgsManagerUT, GenModelArgsRefreshInfosForTask) {
 
 TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1244,7 +1246,7 @@ TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
 
 TEST_F(ModelArgsManagerUT, GenKernelLaunchArgs_with_300_modelio_Test) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1311,7 +1313,7 @@ TEST_F(ModelArgsManagerUT, GenKernelLaunchArgs_with_300_modelio_Test) {
 
 TEST_F(ModelArgsManagerUT, GenAllocationToIowPaRemapInfos_TaskNoSupportPaRemap) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1361,7 +1363,7 @@ TEST_F(ModelArgsManagerUT, GenAllocationToIowPaRemapInfos_TaskNoSupportPaRemap) 
 
 TEST_F(ModelArgsManagerUT, PaRemapped_NoVaCrossOver) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1410,7 +1412,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_NoVaCrossOver) {
 
 TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithNoTensor) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1464,7 +1466,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithNoTensor) {
 //              |tensor4--|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaRightCrossOver) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1524,7 +1526,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaRightCrossOver) {
 //  |tensor1|  |tensor2|  |tensor3|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOver) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1585,7 +1587,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOver) {
 //   |tensor1| |tenosr2|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOverWithHalfOpen) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1641,7 +1643,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOverWithHalfOpen) {
 //     |tensor1| |tenosr2|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOver) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1697,7 +1699,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOver) {
 //   |tensor1|            |tensor2|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithMultiFm) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1758,7 +1760,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithMultiFm) {
 //          |tensor1|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithAbsolute) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1816,7 +1818,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithAbsolute) {
 //        |tensor1 empty|
 TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOverWithEmptyTensor) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)
@@ -1864,7 +1866,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOverWithEmptyTensor) {
 
 TEST_F(ModelArgsManagerUT, CalculateUpdateModelParamTiling_test) {
   gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(ModelTaskType::MODEL_TASK_KERNEL);
   auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   graph->TopologicalSorting();
   auto model = gert::GeModelBuilder(graph)

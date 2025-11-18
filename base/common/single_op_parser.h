@@ -14,9 +14,9 @@
 #include <string>
 
 #include <nlohmann/json.hpp>
-#include "external/ge/ge_api_types.h"
-#include "external/ge/ge_api_error_codes.h"
-#include "external/graph/types.h"
+#include "ge/ge_api_types.h"
+#include "ge/ge_api_error_codes.h"
+#include "graph/types.h"
 #include "graph/ge_attr_value.h"
 #include "graph/op_desc.h"
 #include "common/fp16_t.h"

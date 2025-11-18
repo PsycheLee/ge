@@ -11,7 +11,7 @@
 #define PARSER_TENSORFLOW_SCOPE_SCOPE_PASS_MANAGER_H_
 
 #include <vector>
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 #include "proto/tensorflow/graph.pb.h"
 
 namespace ge {

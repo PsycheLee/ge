@@ -10,7 +10,7 @@
 #ifndef UT_COMMON_GRAPH_OP_STUB_H_
 #define UT_COMMON_GRAPH_OP_STUB_H_
 
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 
 // for ir
 namespace ge {

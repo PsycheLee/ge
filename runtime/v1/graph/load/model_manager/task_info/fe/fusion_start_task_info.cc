@@ -39,5 +39,5 @@ Status FusionStartTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_FUSION_START, FusionStartTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_FUSION_START, FusionStartTaskInfo);
 }  // namespace ge

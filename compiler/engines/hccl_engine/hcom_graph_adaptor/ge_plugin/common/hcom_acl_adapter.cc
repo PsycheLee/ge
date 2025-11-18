@@ -11,7 +11,7 @@
 #include "offline_build_config_parse.h"
 #include "hcom_acl_adapter.h"
 #include "graph/ge_local_context.h"
-#include "external/ge/ge_api_types.h" // ge对内options
+#include "ge/ge_api_types.h" // ge对内options
 #include <cstdlib>
 // #include "rts_mem.h"
 

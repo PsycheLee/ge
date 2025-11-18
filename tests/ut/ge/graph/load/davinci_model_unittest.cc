@@ -43,9 +43,10 @@
 #include "graph/load/model_manager/model_args_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "stub/gert_runtime_stub.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "runtime_stub.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 
@@ -91,7 +92,7 @@ void TestNnExecute() {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -189,7 +190,7 @@ void TestNnExecuteWithGertTensor() {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -270,7 +271,7 @@ void TestNnExecuteWithHostPlsModelIo() {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -349,7 +350,7 @@ void TestNnExecuteWithHostPlsModelIo_ZeroCopyReuse() {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -473,7 +474,7 @@ void BuildDavinciModel(DavinciModel &model){
 
   domi::TaskDef *task_def1 = model_task_def->add_task();
   task_def1->set_stream_id(0);
-  task_def1->set_type(RT_MODEL_TASK_KERNEL);
+  task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def1->mutable_kernel();
   kernel_def->set_stub_func("stub_func");
   kernel_def->set_args_size(64);
@@ -487,7 +488,7 @@ void BuildDavinciModel(DavinciModel &model){
 
   domi::TaskDef *task_def2 = model_task_def->add_task();
   task_def2->set_stream_id(0);
-  task_def2->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   domi::MemcpyAsyncDef *memcpy_async = task_def2->mutable_memcpy_async();
   memcpy_async->set_src(1024);
   memcpy_async->set_dst(5120);
@@ -549,7 +550,7 @@ void BuildDavinciModelWithMultiTasks(DavinciModel &model){
 
   domi::TaskDef *task_def1 = model_task_def->add_task();
   task_def1->set_stream_id(0);
-  task_def1->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   domi::MemcpyAsyncDef *memcpy_async = task_def1->mutable_memcpy_async();
   memcpy_async->set_src(1024);
   memcpy_async->set_dst(5120);
@@ -560,7 +561,7 @@ void BuildDavinciModelWithMultiTasks(DavinciModel &model){
 
   domi::TaskDef *task_def2 = model_task_def->add_task();
   task_def2->set_stream_id(0);
-  task_def2->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   domi::MemcpyAsyncDef *memcpy_async2 = task_def2->mutable_memcpy_async();
   memcpy_async2->set_src(1024);
   memcpy_async2->set_dst(5120);
@@ -591,7 +592,7 @@ void BuildDavinciModelWithFftsTask(DavinciModel &model, bool io_reuse_flag){
   shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   ge_model->SetModelTaskDef(model_task_def);
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task_def->set_stream_id(0);
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def->mutable_ffts_plus_task();
 
@@ -804,7 +805,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     op_desc->SetExtAttr("OpsKernelInfoStorePtr", ops_kernel_store.get());
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_HCCL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
     task_def.set_stream_id(op_desc->GetStreamId());
     task_def.set_private_def("hccl_task"); // for GetPrivateDefByTaskDef
 
@@ -827,7 +828,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     auto &kernel_def = *task_def.mutable_kernel();
@@ -850,7 +851,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     AttrUtils::SetBytes(op_desc, ATTR_NAME_OPATTR, Buffer::CopyFrom((uint8_t *)task, sizeof(task)));
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     auto &kernel_def = *task_def.mutable_kernel();
@@ -877,7 +878,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"ok"}));
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     auto &kernel_def = *task_def.mutable_kernel();
@@ -902,7 +903,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, aicpu_kernel);
 
     domi::TaskDef &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     std::vector<char> args_info(64U, '0');
@@ -924,7 +925,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     op_desc->SetWorkspaceBytes({120U});  // length
 
     domi::TaskDef &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     std::vector<uint8_t> task_info(120U, 0U);
@@ -940,7 +941,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     op_desc->SetOpKernelLibName(kEngineNameRts);
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     auto &memcpy_async = *task_def.mutable_memcpy_async();
@@ -2359,7 +2360,7 @@ TEST_F(UtestDavinciModel, label_task_success) {
 
     domi::TaskDef *task_def1 = model_task_def->add_task();
     task_def1->set_stream_id(0);
-    task_def1->set_type(RT_MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX);
+    task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
     domi::LabelSwitchByIndexDef *label_task_def = task_def1->mutable_label_switch_by_index();
     label_task_def->set_op_index(op_desc->GetId());
     label_task_def->set_label_max(2);
@@ -2372,7 +2373,7 @@ TEST_F(UtestDavinciModel, label_task_success) {
 
     domi::TaskDef *task_def1 = model_task_def->add_task();
     task_def1->set_stream_id(0);
-    task_def1->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     domi::LabelSetDef *label_task_def = task_def1->mutable_label_set();
     label_task_def->set_op_index(op_desc->GetId());
   }
@@ -2384,7 +2385,7 @@ TEST_F(UtestDavinciModel, label_task_success) {
 
     domi::TaskDef *task_def2 = model_task_def->add_task();
     task_def2->set_stream_id(0);
-    task_def2->set_type(RT_MODEL_TASK_STREAM_LABEL_GOTO);
+    task_def2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
     domi::LabelGotoExDef *label_task_def = task_def2->mutable_label_goto_ex();
     label_task_def->set_op_index(op_desc->GetId());
   }
@@ -2396,7 +2397,7 @@ TEST_F(UtestDavinciModel, label_task_success) {
 
     domi::TaskDef *task_def1 = model_task_def->add_task();
     task_def1->set_stream_id(0);
-    task_def1->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     domi::LabelSetDef *label_task_def = task_def1->mutable_label_set();
     label_task_def->set_op_index(op_desc->GetId());
   }
@@ -2408,7 +2409,7 @@ TEST_F(UtestDavinciModel, label_task_success) {
 
     domi::TaskDef *task_def1 = model_task_def->add_task();
     task_def1->set_stream_id(0);
-    task_def1->set_type(RT_MODEL_TASK_LABEL_SET);
+    task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
     domi::LabelSetDef *label_task_def = task_def1->mutable_label_set();
     label_task_def->set_op_index(op_desc->GetId());
   }
@@ -2889,7 +2890,7 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -2983,7 +2984,7 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch_with_gerttensor) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -3167,7 +3168,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -3329,7 +3330,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_GeTensor) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -3446,7 +3447,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -3542,7 +3543,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -3809,7 +3810,7 @@ TEST_F(UtestDavinciModel, run_with_task) {
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -3849,7 +3850,7 @@ TEST_F(UtestDavinciModel, run_with_task_UpdateForExecute_failed) {
   model.listener_ = listener;
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -3889,7 +3890,7 @@ TEST_F(UtestDavinciModel, run_with_task_MallocPhysicalMemory_fail) {
   model.listener_ = listener;
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -3930,7 +3931,7 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -4024,7 +4025,7 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -4159,11 +4160,11 @@ TEST_F(UtestDavinciModel, test_task_distribute_ffts_plus) {
   NodePtr node = graph->AddNode(op_);  // op_index = 0
   model.op_list_[op_->GetId()] = op_;
   domi::TaskDef *task_def1 = model_task_def->add_task();
-  task_def1->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def1->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(op_->GetId());
   model.task_list_.resize(1);
-  model.task_list_[0] = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def1->type()));
+  model.task_list_[0] = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task_def1->type()));
   std::shared_ptr<FftsPlusTaskInfo> ffts_plus_task = std::dynamic_pointer_cast<FftsPlusTaskInfo>(model.task_list_[0]);
   ffts_plus_task->davinci_model_ = &model;
   ffts_plus_task->op_desc_ = op_;
@@ -4411,7 +4412,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
@@ -4442,20 +4443,20 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
   model.SaveProfilingTaskDescInfo(op_desc, *task_info, *task);
   model.SaveProfilingInfoByContext(ffts_plus_task_def->ffts_plus_ctx(0), op_desc, ffts_plus_task_info->prof_api_, true);
   EXPECT_EQ(model.node_basic_infos_[0].node_basic_info.data.nodeBasicInfo.opFlag, 0x1);
-  task->set_type(RT_MODEL_TASK_DSA_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
   op_desc->SetStreamId(0);
   op_desc->SetAttachedStreamId(1);
   ge::AttrUtils::SetInt(op_desc, "_logic_stream_id", 0);
   ge::AttrUtils::SetInt(op_desc, "_logic_attached_stream_id", 1);
   model.SaveProfilingTaskDescInfo(op_desc, *task_info, *task);
-  task->set_type(RT_MODEL_TASK_KERNEL);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   op_desc->SetStreamId(1);
   op_desc->SetAttachedStreamId(0);
   model.SaveProfilingTaskDescInfo(op_desc, *task_info, *task);
-  task->set_type(RT_MODEL_TASK_KERNEL_EX);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
   model.SaveProfilingTaskDescInfo(op_desc, *task_info, *task);
   model.split_logic_stream_2_origin_logic_stream_ = {{3, 1}, {4, 2}};
-  task->set_type(RT_MODEL_TASK_KERNEL);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   OpDescPtr attached_stream_op_desc = CreateOpDesc("attached_stream", PARTITIONEDCALL);
   attached_stream_op_desc->SetStreamId(0);
   ge::AttrUtils::SetListInt(attached_stream_op_desc, "_logic_attached_stream_ids", {1, 2});
@@ -4479,34 +4480,34 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
 
   domi::TaskDef task_def;
   auto ifa_op_desc = MakeShared<OpDesc>("ifa", "IFA");
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   task_def.mutable_kernel()->set_block_dim(7);
   auto &kernel_def = *task_def.mutable_kernel();
   auto &context = *kernel_def.mutable_context();
   context.set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
-  auto block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  auto block_dim = model.GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 7);
   (void)ge::AttrUtils::SetBool(ifa_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
-  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  block_dim = model.GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 0xFFFFFFFF);
   context.set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU));
-  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  block_dim = model.GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 7);
 
   task_def.mutable_kernel()->set_block_dim(0);
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def.mutable_kernel_with_handle()->set_block_dim(8);
   auto & all_kernel_def = *task_def.mutable_kernel_with_handle();
   auto & all_kernel_context = *all_kernel_def.mutable_context();
   all_kernel_context.set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
   (void)ge::AttrUtils::SetBool(ifa_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, false);
-  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  block_dim = model.GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 8);
   (void)ge::AttrUtils::SetBool(ifa_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
-  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  block_dim = model.GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 0xFFFFFFFF);
   all_kernel_context.set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU));
-  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  block_dim = model.GetBlockDim(static_cast<ModelTaskType>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 8);
 }
 
@@ -4534,7 +4535,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
   domi::TaskDef *task1 = model_task_def.add_task();
   task1->mutable_kernel()->set_block_dim(7);
   task1->_impl_.stream_id_ = 0;
-  task1->set_type(RT_MODEL_TASK_VECTOR_KERNEL);
+  task1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_KERNEL));
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info, *task1);
 
   std::shared_ptr<KernelTaskInfo> vector_task_info2 = MakeShared<KernelTaskInfo>();
@@ -4544,7 +4545,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
   model.task_list_.push_back(vector_task_info2);
   domi::TaskDef *task2 = model_task_def.add_task();
   task2->_impl_.stream_id_ = 0;
-  task2->set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+  task2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL));
   task2->mutable_kernel_with_handle()->set_block_dim(15);
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info2, *task2);
 
@@ -4585,7 +4586,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
   domi::TaskDef *task1 = model_task_def.add_task();
   task1->mutable_kernel()->set_block_dim(7);
   task1->_impl_.stream_id_ = 0;
-  task1->set_type(RT_MODEL_TASK_VECTOR_KERNEL);
+  task1->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_KERNEL));
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info, *task1);
 
   // task 1, change core type to MIX_AIV by set MIX_IS_AIV to true,
@@ -4597,7 +4598,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
   model.task_list_.push_back(vector_task_info2);
   domi::TaskDef *task2 = model_task_def.add_task();
   task2->_impl_.stream_id_ = 0;
-  task2->set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+  task2->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL));
   task2->mutable_kernel_with_handle()->set_block_dim(15);
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info2, *task2);
 
@@ -4622,7 +4623,7 @@ TEST_F(UtestDavinciModel, save_aicpu_profile_task_info) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
@@ -4667,7 +4668,7 @@ TEST_F(UtestDavinciModel, save_atomic_profile_task_info) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
@@ -4714,7 +4715,7 @@ TEST_F(UtestDavinciModel, save_cmo_profile_task_info) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
@@ -4749,7 +4750,7 @@ TEST_F(UtestDavinciModel, save_mix_profile_task_info) {
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
@@ -4803,7 +4804,7 @@ TEST_F(UtestDavinciModel, SaveProfileInfo_FftsPlusTask) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_addr_size(2);
@@ -4837,7 +4838,7 @@ TEST_F(UtestDavinciModel, init_model_profile_ffts_plus) {
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(op_desc->GetId());
@@ -5969,7 +5970,7 @@ TEST_F(UtestDavinciModel, run_with_task_fail) {
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -6049,7 +6050,7 @@ TEST_F(UtestDavinciModel, NnExecute_update_step) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6142,7 +6143,7 @@ TEST_F(UtestDavinciModel, NnExecute_set_timeout_when_execute_without_stream) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6238,7 +6239,7 @@ TEST_F(UtestDavinciModel, NnExecute_set_timeout_when_execute_with_stream) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6334,7 +6335,7 @@ TEST_F(UtestDavinciModel, NnExecute_update_step_with_gert_tensor) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6426,7 +6427,7 @@ TEST_F(UtestDavinciModel, NnExecute_triggerZeroCopyMemoryInsufficientError) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6515,7 +6516,7 @@ TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6602,7 +6603,7 @@ TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6622,7 +6623,7 @@ TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -6865,7 +6866,7 @@ TEST_F(UtestDavinciModel, test_copy_model_data) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -7303,7 +7304,7 @@ void BuildGraphRefdataToMemcpy(ComputeGraphPtr &graph, shared_ptr<domi::ModelTas
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -7425,7 +7426,7 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty
 
   // check memcpy task not changed to addr task
   const domi::TaskDef &task_def1 = model_task_def->task(0);
-  EXPECT_EQ(static_cast<rtModelTaskType_t>(task_def1.type()), RT_MODEL_TASK_MEMCPY_ASYNC);
+  EXPECT_EQ(static_cast<ModelTaskType>(task_def1.type()), ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   const domi::MemcpyAsyncDef &memcpy_async1 = task_def1.memcpy_async();
   EXPECT_EQ(static_cast<tagRtMemcpyKind>(memcpy_async1.kind()), RT_MEMCPY_DEVICE_TO_DEVICE);
   dlog_setlevel(0,3,0);
@@ -7453,7 +7454,7 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_not_r
 
   // check memcpy task not changed to addr task
   const domi::TaskDef &task_def1 = model_task_def->task(0);
-  EXPECT_EQ(static_cast<rtModelTaskType_t>(task_def1.type()), RT_MODEL_TASK_MEMCPY_ASYNC);
+  EXPECT_EQ(static_cast<ModelTaskType>(task_def1.type()), ModelTaskType::MODEL_TASK_MEMCPY_ASYNC);
   const domi::MemcpyAsyncDef &memcpy_async1 = task_def1.memcpy_async();
   EXPECT_EQ(static_cast<tagRtMemcpyKind>(memcpy_async1.kind()), RT_MEMCPY_DEVICE_TO_DEVICE);
 }
@@ -8285,7 +8286,7 @@ TEST_F(UtestDavinciModel, davinci_dump_by_original_name) {
     op_desc->SetExtAttr("OpsKernelInfoStorePtr", ops_kernel_store.get());
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_HCCL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
     task_def.set_stream_id(op_desc->GetStreamId());
     task_def.set_private_def("hccl_task"); // for GetPrivateDefByTaskDef
 
@@ -8318,7 +8319,7 @@ TEST_F(UtestDavinciModel, davinci_dump_by_original_name) {
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 
     auto &task_def = *model_def->add_task();
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     task_def.set_stream_id(op_desc->GetStreamId());
 
     auto &kernel_def = *task_def.mutable_kernel();
@@ -8368,7 +8369,7 @@ TEST_F(UtestDavinciModel, run_with_task_no_data) {
     auto data = MakeShared<InputDataWrapper>(input_data, output_data);
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
-    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
     task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -8468,7 +8469,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -8630,7 +8631,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -8788,7 +8789,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GertTensor_OK) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -8952,7 +8953,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GertTensorHugeData_OK) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -9112,7 +9113,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);
@@ -9270,7 +9271,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
     domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
     memcpy_async->set_src(1024);
     memcpy_async->set_dst(1024);

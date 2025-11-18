@@ -12,7 +12,7 @@
 #include "common/preload/model/pre_model_types.h"
 #include "common/preload/model/pre_model_utils.h"
 #include "framework/common/util.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "proto/task.pb.h"
 #include "common/model/ge_model.h"
 

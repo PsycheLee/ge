@@ -80,7 +80,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/helper_runtime/src/caas_dataflow_auth_stub.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/ge_context.h"
@@ -92,7 +92,7 @@
 
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
-#include "external/flow_graph/data_flow.h"
+#include "flow_graph/data_flow.h"
 #include "proto/dflow.pb.h"
 #include "faker/ge_model_builder.h"
 #include "faker/aicore_taskdef_faker.h"

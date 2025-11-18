@@ -13,8 +13,8 @@
 #include <unordered_map>
 #include "host_resource_manager.h"
 #include "graph/host_resource/host_resource.h"
-#include "external/register/op_tiling_info.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "register/op_tiling_info.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/op_desc.h"
 namespace ge {
 using TilingId = int64_t;

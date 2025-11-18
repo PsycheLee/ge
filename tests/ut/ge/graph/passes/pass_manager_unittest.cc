@@ -11,7 +11,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "inc/pass_manager.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 #include "common/debug/log.h"
 #include "common/debug/memory_dumper.h"

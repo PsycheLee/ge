@@ -65,5 +65,5 @@ Status EndGraphTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_MODEL_END_GRAPH, EndGraphTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_END_GRAPH, EndGraphTaskInfo);
 }  // namespace ge

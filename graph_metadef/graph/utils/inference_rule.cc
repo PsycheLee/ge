@@ -26,7 +26,7 @@
 #include <nlohmann/json.hpp>
 
 #include "common/checker.h"
-#include "external/graph/ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
 

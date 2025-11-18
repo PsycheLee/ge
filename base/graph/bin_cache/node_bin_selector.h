@@ -11,7 +11,7 @@
 #define AIR_CXX_EXECUTOR_HYBRID_COMMON_BIN_CACHE_NODE_BIN_SELECTOR_H_
 #include "graph/node.h"
 #include "graph/bin_cache/node_compile_cache_module.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/ge_local_context.h"
 
 namespace ge {

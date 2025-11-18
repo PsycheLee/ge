@@ -148,7 +148,6 @@ target_link_libraries(ge_runner
     PRIVATE
         intf_pub
         cce_headers
-        ge_runner_v2
         ge_compiler
         ge_executor_shared
         davinci_executor
@@ -175,6 +174,7 @@ target_link_libraries(ge_runner
         ascend_protobuf
         json
         jit_exe
+	ge_runner_v2
         -Wl,--no-as-needed
         -lrt
         -ldl

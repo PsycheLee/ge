@@ -11,7 +11,7 @@
 #include <set>
 #include <vector>
 #include <map>
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/types.h"
 #include "graph/compute_graph.h"
 #include "ge/ge_api_types.h"

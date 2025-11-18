@@ -25,7 +25,7 @@
 #include "faker/magic_ops.h"
 #include "stub/gert_runtime_stub.h"
 #include "check/executor_statistician.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "common/checker.h"
 #include "framework/common/ge_types.h"

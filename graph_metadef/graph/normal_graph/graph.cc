@@ -8,8 +8,8 @@
  * ===================================================================================================================*/
 
 #include "common/util/error_manager/error_manager.h"
-#include "external/graph/graph.h"
-#include "external/graph/graph_buffer.h"
+#include "graph/graph.h"
+#include "graph/graph_buffer.h"
 #include <cstring>
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"

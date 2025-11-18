@@ -12,7 +12,7 @@
 #include "proto/dflow.pb.h"
 #include "nlohmann/json.hpp"
 #include "dflow/inc/data_flow/flow_graph/model_pp.h"
-#include "external/flow_graph/data_flow.h"
+#include "flow_graph/data_flow.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"

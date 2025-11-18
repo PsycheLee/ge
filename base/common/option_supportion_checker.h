@@ -12,7 +12,7 @@
 
 #include <map>
 #include <unordered_set>
-#include "external/graph/types.h"
+#include "graph/types.h"
 
 namespace ge {
   using Status = uint32_t;

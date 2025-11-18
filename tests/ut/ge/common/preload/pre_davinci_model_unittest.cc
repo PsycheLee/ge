@@ -25,6 +25,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "framework/common/taskdown_common.h"
 #include "common/preload/task_info/pre_generate_task_registry.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {
@@ -34,8 +35,10 @@ TEST_F(PreDavinciModelUnittest, GetEngineNameFail) {
   PreDavinciModel pre_davinci;
   std::string name;
   pre_davinci.Assign(nullptr);
-  EXPECT_NE(pre_davinci.GetEngineName(static_cast<EngineType>(2U), RT_MODEL_TASK_KERNEL, 0, name), SUCCESS);
-  EXPECT_NE(pre_davinci.GetEngineName(static_cast<EngineType>(2U), RT_MODEL_TASK_ALL_KERNEL, 0, name), SUCCESS);
+  EXPECT_NE(pre_davinci.GetEngineName(static_cast<EngineType>(2U),
+      static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL), 0, name), SUCCESS);
+  EXPECT_NE(pre_davinci.GetEngineName(static_cast<EngineType>(2U),
+      static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL), 0, name), SUCCESS);
 }
 
 TEST_F(PreDavinciModelUnittest, GetEngineNameByTypeFail) {
@@ -46,8 +49,9 @@ TEST_F(PreDavinciModelUnittest, GetEngineNameByTypeFail) {
 TEST_F(PreDavinciModelUnittest, GetHostFuncEngine) {
   PreDavinciModel pre_davinci;
   std::string engine_name;
-  EXPECT_EQ(pre_davinci.GetEngineName(static_cast<EngineType>(EngineType::kNanoEngine), RT_MODEL_TASK_KERNEL,
-            static_cast<uint32_t>(ccKernelType::AI_CPU), engine_name), SUCCESS);
+  EXPECT_EQ(pre_davinci.GetEngineName(static_cast<EngineType>(EngineType::kNanoEngine),
+      static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL),
+      static_cast<uint32_t>(ccKernelType::AI_CPU), engine_name), SUCCESS);
   EXPECT_EQ(engine_name, "nano_aicpu_engine");
   const auto func = PreGenerateTaskRegistry::GetInstance().FindPreGenerateTask(engine_name);
   domi::TaskDef task_def;
@@ -97,7 +101,7 @@ TEST_F(PreDavinciModelUnittest, DoTaskSinkDefaultTaskSuccess) {
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
     domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(RT_MODEL_TASK_EVENT_RECORD);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_RECORD));
     task_def->set_stream_id(op_desc->GetStreamId());
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     domi::KernelContext *context = kernel_def->mutable_context();
@@ -113,8 +117,9 @@ TEST_F(PreDavinciModelUnittest, DoTaskSinkDefaultTaskSuccess) {
 TEST_F(PreDavinciModelUnittest, GenerateTaskDesc) {
   PreDavinciModel pre_davinci;
   std::string engine_name;
-  EXPECT_EQ(pre_davinci.GetEngineName(static_cast<EngineType>(EngineType::kNanoEngine), RT_MODEL_TASK_KERNEL,
-            static_cast<uint32_t>(ccKernelType::TE), engine_name), SUCCESS);
+  EXPECT_EQ(pre_davinci.GetEngineName(static_cast<EngineType>(EngineType::kNanoEngine),
+      static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL),
+      static_cast<uint32_t>(ccKernelType::TE), engine_name), SUCCESS);
   EXPECT_EQ(engine_name, "nano_aicore_engine");
   const auto func = PreGenerateTaskRegistry::GetInstance().FindPreGenerateTask(engine_name);
   domi::TaskDef task_def;

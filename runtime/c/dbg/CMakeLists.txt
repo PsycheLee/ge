@@ -50,6 +50,7 @@ if(${TARGET_SYSTEM_NAME} STREQUAL "Linux")
         ${AIR_CODE_DIR}/runtime/c/dbg/profiling
         ${AIR_CODE_DIR}/runtime/c/dbg/dump
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
         ${AIR_CODE_DIR}/inc/framework/executor_c/c_mmpa
     )

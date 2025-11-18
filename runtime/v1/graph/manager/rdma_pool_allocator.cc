@@ -9,7 +9,7 @@
 
 #include "graph/manager/rdma_pool_allocator.h"
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/def_types.h"

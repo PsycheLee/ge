@@ -11,8 +11,8 @@
 #include <gmock/gmock.h>
 #include "nlohmann/json.hpp"
 #include "mmpa/mmpa_api.h"
-#include "external/ge/ge_api.h"
-#include "external/flow_graph/data_flow.h"
+#include "ge/ge_api.h"
+#include "flow_graph/data_flow.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_graph_dsl/graph_dsl.h"
@@ -22,6 +22,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "common/model/ge_root_model.h"
 #include "common/context/local_context.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace ge;
@@ -252,7 +253,7 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
   ge_model->SetGraph(compute_graph);
   auto model_task_def = MakeShared<domi::ModelTaskDef>();
   auto task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto ffts_plus_task = task_def->mutable_ffts_plus_task();
   auto ctx_def = ffts_plus_task->add_ffts_plus_ctx();
   auto mutable_mix_aic_aiv_ctx = ctx_def->mutable_mix_aic_aiv_ctx();

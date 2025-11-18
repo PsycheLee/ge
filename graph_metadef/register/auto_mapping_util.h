@@ -11,7 +11,7 @@
 #define COMMON_AUTO_MAPPING_UTIL_H_
 
 #include <vector>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "proto/tensorflow/attr_value.pb.h"
 #include "proto/tensorflow/node_def.pb.h"

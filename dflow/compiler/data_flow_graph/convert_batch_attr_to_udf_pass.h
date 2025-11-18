@@ -10,7 +10,7 @@
 #ifndef GE_COMPILER_PNE_DATA_FLOW_GRAPH_CONVERT_BATCH_ATTR_TO_UDF_PASS_H_
 #define GE_COMPILER_PNE_DATA_FLOW_GRAPH_CONVERT_BATCH_ATTR_TO_UDF_PASS_H_
 
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 
 namespace ge {

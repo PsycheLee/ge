@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "inc/graph_pass.h"
 
 namespace ge {

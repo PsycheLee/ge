@@ -36,7 +36,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
             set(${var_name} ${var_value})
         endif()
     endforeach()
-
+ 
     set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
 endif()
 

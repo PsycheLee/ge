@@ -15,7 +15,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_local_context.h"
 #include "framework/memory/memory_api.h"
-#include "external/ge/ge_api_types.h" // ge对内options
+#include "ge/ge_api_types.h" // ge对内options
 #include "framework/common/ge_types.h" // ge对外options
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils.h"

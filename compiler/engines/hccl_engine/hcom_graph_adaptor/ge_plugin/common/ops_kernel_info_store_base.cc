@@ -15,7 +15,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/fmk_error_codes.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "hccl/hcom.h"
 #include "auto_tuning_hcom_ops_kernel_builder.h"
 #include "hcom_op_utils.h"

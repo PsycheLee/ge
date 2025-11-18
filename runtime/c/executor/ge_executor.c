@@ -15,7 +15,7 @@
 #include "model_manager.h"
 #include "model_parse.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "framework/executor_c/ge_executor.h"
 
 enum GeInitStatus {

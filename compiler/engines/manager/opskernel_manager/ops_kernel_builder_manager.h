@@ -13,7 +13,7 @@
 #include "common/plugin/plugin_manager.h"
 #include "common/ge_common/fmk_error_codes.h"
 #include "common/opskernel/ops_kernel_builder.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "register/ops_kernel_builder_registry.h"
 
 namespace ge {

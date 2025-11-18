@@ -13,7 +13,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/operator_factory_impl.h"
 
 using namespace ge::dflow;

@@ -22,7 +22,7 @@
 #include "framework/common/string_util.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/model.h"

@@ -10,7 +10,7 @@
 #ifndef GE_COMMON_SUBEXPRESSION_ELIMINATION_H_
 #define GE_COMMON_SUBEXPRESSION_ELIMINATION_H_
 
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "inc/graph_pass.h"
 
 namespace ge {

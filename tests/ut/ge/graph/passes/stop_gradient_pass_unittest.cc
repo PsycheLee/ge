@@ -16,7 +16,7 @@
 #include "common/debug/log.h"
 #include "common/debug/memory_dumper.h"
 #include "common/types.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/operator.h"

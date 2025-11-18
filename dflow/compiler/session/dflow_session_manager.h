@@ -15,7 +15,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "dflow_session_impl.h"
 
 namespace dflow {

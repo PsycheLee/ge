@@ -374,7 +374,7 @@ Status HcclTaskInfo::GetTypeSizeByDataType(const ge::DataType data_type, int64_t
   return SUCCESS;
 }
 
-void HcclTaskInfo::HcclWatcherModeProcess(const rtModelTaskType_t task_type) {
+void HcclTaskInfo::HcclWatcherModeProcess(const ModelTaskType task_type) {
   if (davinci_model_->OpNeedDumpOnWatcherModel(hccl_op_desc_->GetName())) {
     std::vector<uintptr_t> args;
     for (size_t i = 0U; i < io_addrs_.size(); i++) {
@@ -414,7 +414,7 @@ void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
   if (GetTypeSizeByDataType(src_data_type, type_size) != SUCCESS) {
     return;
   }
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
   if (davinci_model_->GetOpDugReg() || davinci_model_->OpNeedDump(op_desc->GetName())
     || davinci_model_->OpNeedDumpOnWatcherModel(op_desc->GetName())) {
     for (size_t i = 0U; i < hccl_dump_infos_.size(); i++) {
@@ -647,7 +647,7 @@ Status HcclTaskInfo::SetAddrs(const std::shared_ptr<OpDesc> &op_desc,
 
 void HcclTaskInfo::TransToGETaskInfo(GETaskInfo &ge_task) const {
   ge_task.id = id_;
-  ge_task.type = static_cast<uint16_t>(RT_MODEL_TASK_HCCL);
+  ge_task.type = static_cast<uint16_t>(ModelTaskType::MODEL_TASK_HCCL);
   ge_task.stream = stream_;
   ge_task.kernelHcclInfo = kernel_hccl_infos_;
   ge_task.privateDef = private_def_;
@@ -869,5 +869,5 @@ Status HcclTaskInfo::AssembleAttachedRtStream(GETaskInfo &ge_task_info) const {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_HCCL, HcclTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_HCCL, HcclTaskInfo);
 }  // namespace ge

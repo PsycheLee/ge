@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/tensor_utils.h"
@@ -18,7 +18,7 @@
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/attr_value.h"
 #include "init/gelib.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/sgt_slice_type.h"
 #include "omg/ge_init.h"
 #include "stub/gert_runtime_stub.h"
@@ -29,6 +29,7 @@
 #include "graph/manager/mem_manager.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "st/stubs/utils/mock_ops_kernel_builder.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace ge;
@@ -42,7 +43,7 @@ static void MockGenerateTask() {
     size_t arg_size = 100;
     std::vector<uint8_t> args(arg_size, 0);
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     auto kernel_info = task_def.mutable_kernel();
     kernel_info->set_args(args.data(), args.size());
     kernel_info->set_args_size(arg_size);

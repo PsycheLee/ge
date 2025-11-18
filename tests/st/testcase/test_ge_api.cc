@@ -12,7 +12,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "proto/ge_ir.pb.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "session/session_manager.h"
@@ -29,12 +29,13 @@
 #include "common/args_checker.h"
 #include "init_ge.h"
 #include "utils/mock_ops_kernel_builder.h"
-#include "external/register/register_custom_pass.h"
+#include "register/register_custom_pass.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "array_ops.h"
 #include "common/env_path.h"
 #include "common/share_graph.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -390,7 +391,7 @@ auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::T
   size_t arg_size = 100;
   std::vector<uint8_t> args(arg_size, 0);
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto kernel_info = task_def.mutable_kernel();
   kernel_info->set_args(args.data(), args.size());
   kernel_info->set_args_size(arg_size);
@@ -1205,7 +1206,7 @@ Status GenerateTaskForHcomAllReduce(const Node &node, RunContext &run_context, s
   }
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   task_def.set_stream_id(0);
   const auto op_desc = node.GetOpDesc();
   OpsKernelInfoStore *ptr = &g_fake_hccl_ops_kernel_info_store;

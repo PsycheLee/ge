@@ -20,6 +20,7 @@
 #include "common/share_graph.h"
 #include "proto/task.pb.h"
 #include "faker/ge_model_builder.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 const char *const kEnvName = "ASCEND_OPP_PATH";
@@ -31,7 +32,7 @@ const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
 
 static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true,
-                                           rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL,
+                                           ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL,
                                            ccKernelType kernel_type = ccKernelType::TE,
                                            std::string so_name = "") {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
@@ -57,7 +58,7 @@ static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true,
     ge_model1->SetModelTaskDef(model_task_def_ptr);
 
     auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
-    task_def->set_type(task_type);
+    task_def->set_type(static_cast<uint32_t>(task_type));
 
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_block_dim(32);
@@ -151,7 +152,7 @@ TEST_F(AutofuseOfflineSt, CheckLoadAutofuseSo) {
   ModelHelper model_helper;
   model_helper.SetSaveMode(true);
   GeRootModelPtr ge_root_model =
-      ConstructGeRootModel(true, RT_MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU, inner_op_master);
+      ConstructGeRootModel(true, ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU, inner_op_master);
   EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
   EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0xc000);
 

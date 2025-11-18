@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "register/op_lib_register_impl.h"
-#include "external/register/register_base.h"
+#include "register/register_base.h"
 
 #include <gtest/gtest.h>
 #include "graph/debug/ge_log.h"

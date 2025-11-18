@@ -11,7 +11,7 @@
 
 #include "common/plugin/plugin_manager.h"
 #include "common/math/math_util.h"
-#include "external/graph/attr_value.h"
+#include "graph/attr_value.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/manager/util/hcom_ome_util.h"
 #include "graph/utils/type_utils.h"

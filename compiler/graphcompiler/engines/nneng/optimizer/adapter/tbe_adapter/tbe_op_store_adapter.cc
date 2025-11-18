@@ -38,7 +38,7 @@
 #include "register/op_impl_space_registry.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
-#include "external/graph/ascend_string.h"
+#include "graph/ascend_string.h"
 
 namespace fe {
 namespace {

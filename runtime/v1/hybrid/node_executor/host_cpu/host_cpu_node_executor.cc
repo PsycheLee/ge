@@ -150,8 +150,8 @@ Status HostCpuNodeExecutor::PrepareTask(NodeTask &task, TaskContext &context) co
 }
 
 Status HostCpuNodeExecutor::ValidateTaskDef(const domi::TaskDef &task_def) {
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
-  if (task_type != RT_MODEL_TASK_KERNEL) {
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
+  if (task_type != ModelTaskType::MODEL_TASK_KERNEL) {
     REPORT_INNER_ERR_MSG("E19999", "[Check][TaskType]Invalid task type (%d) in host cpu excutor.",
                       static_cast<int32_t>(task_type));
     GELOGE(INTERNAL_ERROR,

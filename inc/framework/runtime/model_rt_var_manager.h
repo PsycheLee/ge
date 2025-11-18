@@ -14,7 +14,7 @@
 #include "rt_var_manager.h"
 #include "exe_graph/runtime/storage_shape.h"
 #include "exe_graph/runtime/tensor_data.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/manager/graph_var_manager.h"
 #include "common/model/ge_model.h"

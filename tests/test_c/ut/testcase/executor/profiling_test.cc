@@ -13,7 +13,7 @@
 #include "profiling.h"
 #include "toolchain/prof_api.h"
 #include "dbg_main.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "gmock_stub/ascend_rt_stub.h"
 #include <stdio.h>
 #include <unistd.h>

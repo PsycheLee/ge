@@ -10,7 +10,7 @@
 #include "graph/passes/control_flow_and_stream/merge_to_stream_merge_pass.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "common/omg_util.h"
 
 namespace ge {

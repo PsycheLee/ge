@@ -370,7 +370,7 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
   }
   const OpDescInfoId id{task_id_, stream_id_, 0U, 0U};
   const FirstLevelAddressInfo first_level_address_info{true, args};
-  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
   GELOGI("Start to SaveDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
          static_cast<uint32_t>(task_type));
   if ((!support_refresh_) || (!davinci_model_->IsFeatureBaseRefreshable())) {
@@ -455,5 +455,5 @@ Status DSATaskInfo::GetTaskIowPaRemapInfos(std::vector<IowPaRemapInfo> &infos) {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_DSA_TASK, DSATaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_DSA, DSATaskInfo);
 }  // namespace ge

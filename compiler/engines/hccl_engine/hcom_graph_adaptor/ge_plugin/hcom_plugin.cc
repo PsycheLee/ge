@@ -10,13 +10,13 @@
 
 #include "hcom_plugin.h"
 #include <sstream>
-#include "external/ge/ge_api_types.h" // ge对内options
+#include "ge/ge_api_types.h" // ge对内options
 #include "framework/common/ge_types.h" // ge对外options
 #include "hccl/hcom.h"
 #include "hccl/hccl_api.h"
 #include "auto_tuning_plugin.h"
 #include "graph/tuning_utils.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "mmpa/mmpa_api.h"
 #include "offline_build_config_parse.h"
 #include "graph/ge_local_context.h"

@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include "external/register/register_types.h"
+#include "register/register_types.h"
 #include "graph/ge_context.h"
 #include "mmpa/mmpa_api.h"
 #include "base/err_msg.h"

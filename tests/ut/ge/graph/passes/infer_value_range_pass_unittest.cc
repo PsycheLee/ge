@@ -15,9 +15,9 @@
 #include "graph/utils/graph_utils.h"
 #include "graph_builder_utils.h"
 
-#include "external/graph/operator_reg.h"
-#include "external/graph/operator.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator_reg.h"
+#include "graph/operator.h"
+#include "graph/operator_factory.h"
 #include "graph/operator_factory_impl.h"
 #include "inc/kernel.h"
 #include "inc/kernel_factory.h"

@@ -16,7 +16,7 @@
 #include "kernel/tensor_attr.h"
 #include "common/checker.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/type_utils.h"
 #include "core/utils/tensor_utils.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"

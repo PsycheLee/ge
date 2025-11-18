@@ -9,7 +9,7 @@
 
 #include "aicpu_update_kernel.h"
 #include "exe_graph/runtime/shape.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "runtime/rt_ffts_plus.h"
 #include "runtime/rt_ffts_plus_define.h"
 #include "register/kernel_registry_impl.h"

@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_CONTROL_NODE_SUBGRAPH_CONFLICT_SOLVE_H_
 #define GE_GRAPH_CONTROL_NODE_SUBGRAPH_CONFLICT_SOLVE_H_
 
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "inc/graph_pass.h"
 #include "framework/common/ge_types.h"
 

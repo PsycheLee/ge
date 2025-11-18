@@ -26,6 +26,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "register/kernel_registry.h"
 #include "register/op_impl_registry_holder_manager.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -57,7 +58,7 @@ class UtestAiCoreOpTask : public testing::Test {
 
 static domi::TaskDef CreateTaskDef() {
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   std::vector<uint8_t> args(100, 0);
   task_def.mutable_kernel()->set_args(args.data(), args.size());
   task_def.mutable_kernel()->set_args_size(100);

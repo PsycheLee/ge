@@ -15,7 +15,7 @@
 
 #include "hybrid/executor/callback_manager.h"
 #include "common/blocking_queue.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "runtime/rt.h"
 namespace ge {
 namespace hybrid {

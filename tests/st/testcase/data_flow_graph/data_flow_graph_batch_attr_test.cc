@@ -9,8 +9,8 @@
 
 #include <gtest/gtest.h>
 #include <fstream>
-#include "external/flow_graph/data_flow.h"
-#include "external/ge/ge_api.h"
+#include "flow_graph/data_flow.h"
+#include "ge/ge_api.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/graph_utils_ex.h"

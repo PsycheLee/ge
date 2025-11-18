@@ -11,7 +11,7 @@
 #define AIR_CXX_EXECUTOR_HYBRID_COMMON_BIN_CACHE_ONE_NODE_SINGLE_BIN_SELECTOR_H_
 
 #include "graph/bin_cache/node_bin_selector.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/bin_cache/node_bin_selector_factory.h"
 namespace ge {
 class OneNodeSingleBinSelector : public NodeBinSelector {

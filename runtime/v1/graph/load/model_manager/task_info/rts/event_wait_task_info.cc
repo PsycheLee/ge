@@ -74,5 +74,5 @@ Status EventWaitTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_EVENT_WAIT, EventWaitTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_EVENT_WAIT, EventWaitTaskInfo);
 }  // namespace ge

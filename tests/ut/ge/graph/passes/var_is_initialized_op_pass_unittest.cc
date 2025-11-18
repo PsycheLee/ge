@@ -490,6 +490,75 @@ static ComputeGraphPtr BuildGraph4() {
   return graph;
 }
 
+/*
+ *           netoutput
+ *              |
+ *            merge
+ *           /    \
+ *  switch_ref     \
+ *      |           \
+ * is_var_init--->switch
+ *     |            |
+ *    var          const
+ */
+static void MakeVarInitGraph(ComputeGraphPtr graph) {
+  GeTensorDesc ge_tensor_desc;
+  GeTensorDesc ge_tensor_desc_var_is;
+  ge_tensor_desc_var_is.SetDataType(DT_BOOL);
+
+  auto variable_op = std::make_shared<OpDesc>("Variable", VARIABLE);
+  variable_op->AddOutputDesc(ge_tensor_desc);
+  auto variable_node = graph->AddNode(variable_op);
+
+  auto const_op = std::make_shared<OpDesc>("const", CONSTANT);
+  const_op->AddOutputDesc(ge_tensor_desc);
+  auto const_node = graph->AddNode(const_op);
+
+  auto var_is_initialized_op = std::make_shared<OpDesc>("ISVARIABLEINITIALIZED", ISVARIABLEINITIALIZED);
+  var_is_initialized_op->AddInputDesc(ge_tensor_desc);
+  var_is_initialized_op->AddOutputDesc(ge_tensor_desc_var_is);
+  auto var_is_initialized_node = graph->AddNode(var_is_initialized_op);
+
+  auto switch_op = std::make_shared<OpDesc>("Switch", SWITCH);
+  switch_op->AddInputDesc(ge_tensor_desc);
+  switch_op->AddInputDesc(ge_tensor_desc);
+  switch_op->AddOutputDesc(ge_tensor_desc);
+  switch_op->AddOutputDesc(ge_tensor_desc);
+  auto switch_node = graph->AddNode(switch_op);
+
+  auto ref_switch_op = std::make_shared<OpDesc>("RefSwitch", REFSWITCH);
+  ref_switch_op->AddInputDesc(ge_tensor_desc);
+  ref_switch_op->AddInputDesc(ge_tensor_desc);
+  ref_switch_op->AddOutputDesc(ge_tensor_desc);
+  ref_switch_op->AddOutputDesc(ge_tensor_desc);
+  auto ref_switch_node = graph->AddNode(ref_switch_op);
+
+  auto merge_op = std::make_shared<OpDesc>("Merge", MERGE);
+  merge_op->AddInputDesc(ge_tensor_desc);
+  merge_op->AddInputDesc(ge_tensor_desc);
+  merge_op->AddOutputDesc(ge_tensor_desc);
+  merge_op->AddOutputDesc(ge_tensor_desc);
+  auto merge_node = graph->AddNode(merge_op);
+
+  auto net_output_op = std::make_shared<OpDesc>("NetOutput", NETOUTPUT);
+  net_output_op->AddInputDesc(ge_tensor_desc);
+  net_output_op->AddOutputDesc(ge_tensor_desc);
+  auto net_output_node = graph->AddNode(net_output_op);
+
+  GraphUtils::AddEdge(variable_node->GetOutDataAnchor(0), var_is_initialized_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), switch_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(var_is_initialized_node->GetOutDataAnchor(0), switch_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(var_is_initialized_node->GetOutDataAnchor(0), ref_switch_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(variable_node->GetOutDataAnchor(0), ref_switch_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(switch_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(ref_switch_node->GetOutDataAnchor(1), merge_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(merge_node->GetOutDataAnchor(0), net_output_node->GetInDataAnchor(0));
+
+  GraphUtils::AddEdge(variable_node->GetOutControlAnchor(), var_is_initialized_node->GetInControlAnchor());
+  GraphUtils::AddEdge(var_is_initialized_node->GetOutControlAnchor(), switch_node->GetInControlAnchor());
+  GraphUtils::AddEdge(var_is_initialized_node->GetOutControlAnchor(), ref_switch_node->GetInControlAnchor());
+}
+
 TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, run_success) {
   uint64_t session_id = 0;
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
@@ -777,5 +846,38 @@ TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, init_delivering) {
     }
     EXPECT_EQ(*var_pass.nodes_to_inited_vars_[node->GetOpDesc()->GetId()], expected);
   }
+}
+
+TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, is_variable_initialized_success) {
+  uint64_t session_id = 0;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_is_var_init_graph");
+  MakeVarInitGraph(graph);
+  graph->SetSessionID(session_id);
+
+  ge::NodePtr node_is_var_init = nullptr;
+  for (ge::NodePtr node : graph->GetDirectNode()) {
+    if (node->GetType() == ISVARIABLEINITIALIZED) {
+      graphStatus graph_ret = node->SetOwnerComputeGraph(graph);
+      EXPECT_EQ(GRAPH_SUCCESS, graph_ret);
+      node_is_var_init = node;
+      break;
+    }
+  }
+  EXPECT_NE(node_is_var_init, nullptr);
+
+  VarIsInitializedOpPass var_pass;
+  Status ret = var_pass.Run(node_is_var_init);
+  EXPECT_EQ(SUCCESS, ret);
+
+  auto const_node = graph->FindNode(node_is_var_init->GetName());
+  EXPECT_NE(const_node, nullptr);
+  EXPECT_EQ(const_node->GetType(), "Const");
+
+  std::shared_ptr<const GeTensor> tensor = nullptr;
+  EXPECT_TRUE(AttrUtils::GetTensor(const_node->GetOpDesc(), ATTR_NAME_WEIGHTS, tensor));
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(*(tensor->GetData().GetData()), 0);
+
+  VarManagerPool::Instance().Destory();
 }
 }  // namespace ge

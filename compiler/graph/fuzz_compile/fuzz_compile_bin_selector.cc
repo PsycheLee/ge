@@ -15,6 +15,7 @@
 #include "init/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "runtime/rt_model.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace hybrid {
@@ -169,7 +170,7 @@ Status FuzzCompileBinSelector::DoRegisterBin(const OpDesc &op_desc, const domi::
   AttrNameOfBinOnOp attr_names_of_bin = {OP_EXTATTR_NAME_TBE_KERNEL, TVM_ATTR_NAME_METADATA, "_kernelname",
                                          TVM_ATTR_NAME_MAGIC};
 
-  if (task_def.type() != RT_MODEL_TASK_ALL_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def.type()) != ModelTaskType::MODEL_TASK_ALL_KERNEL) {
     bin_type = KernelLaunchBinType::kStubFunc;
     ret = BinRegisterUtils::RegisterBin(op_desc, task_def.kernel().stub_func(), attr_names_of_bin, handle);
   } else {

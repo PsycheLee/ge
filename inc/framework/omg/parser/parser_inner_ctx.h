@@ -15,8 +15,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include "external/register/register_fmk_types.h"
-#include "external/register/register_types.h"
+#include "register/register_fmk_types.h"
+#include "register/register_types.h"
 #include "framework/omg/omg_inner_types.h"
 
 namespace ge {

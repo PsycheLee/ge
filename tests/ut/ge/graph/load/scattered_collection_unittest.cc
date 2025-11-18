@@ -25,6 +25,7 @@
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/load/model_manager/reusable_stream_allocator.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -96,7 +97,7 @@ TEST_F(UtestScatteredCollection, FftsPlusProtoTransfer_InitManualAicAivCtx_Faile
 
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
   task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);

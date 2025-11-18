@@ -34,6 +34,7 @@
 #include "hybrid/model/node_item.h"
 #include "graph/ge_context.h"
 #include "exec_runtime/execution_runtime.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -469,12 +470,12 @@ TEST_F(UtestHybridModelBuilder, TestInitHcclExecutorOnDemand) {
 
   // No hccl task
   domi::TaskDef *task_def = model_task_def_ptr->add_task();
-  task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   ASSERT_EQ(HybridModelBuilder::InitHcclExecutorOnDemand(ge_model), SUCCESS);
 
   // get executor failed due to no builder
   task_def = model_task_def_ptr->add_task();
-  task_def->set_type(RT_MODEL_TASK_HCCL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_HCCL));
   ASSERT_EQ(HybridModelBuilder::InitHcclExecutorOnDemand(ge_model), INTERNAL_ERROR);
 
   // get executor success

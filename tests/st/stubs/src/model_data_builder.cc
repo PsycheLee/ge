@@ -12,13 +12,14 @@
 #include "runtime/rt.h"
 #include "graph/model.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "framework/executor/ge_executor.h"
 #include "proto/task.pb.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "graph/utils/graph_utils.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace ge;
 using namespace std;
@@ -70,7 +71,7 @@ ModelDataBuilder &ModelDataBuilder::AddGraph(const Graph &graph) {
 ModelDataBuilder &ModelDataBuilder::AddTask() {
   auto model_task_def = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def->mutable_kernel();
   kernel_def->set_block_dim(32);
   kernel_def->set_args_size(64);
@@ -93,7 +94,7 @@ ModelDataBuilder &ModelDataBuilder::AddTask() {
 ModelDataBuilder &ModelDataBuilder::AddTask(int kernel_type, int op_index, size_t arg_size) {
   auto model_task_def = std::make_shared<domi::ModelTaskDef>();
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def->mutable_kernel();
   kernel_def->set_block_dim(32);
   kernel_def->set_args_size(arg_size);
@@ -120,7 +121,7 @@ ModelDataBuilder &ModelDataBuilder::AddAicpuTask(int op_index) {
   args.head.length = sizeof(args);
   args.head.ioAddrNum = 2;
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_KERNEL);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   domi::KernelDef *kernel_def = task_def->mutable_kernel();
   kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   kernel_def->set_args_size(args.head.length);

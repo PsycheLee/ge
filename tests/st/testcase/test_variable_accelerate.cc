@@ -13,7 +13,7 @@
 #include <chrono>
 
 #include "macro_utils/dt_public_scope.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/preprocess/graph_prepare.h"
 #include "macro_utils/dt_public_unscope.h"
 

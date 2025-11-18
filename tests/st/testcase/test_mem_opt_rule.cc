@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "ge_graph_dsl/assert/check_utils.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "easy_graph/layout/graph_layout.h"
@@ -19,8 +19,8 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_running_env/tensor_utils.h"
 #include "graph/utils/op_desc_utils.h"
-#include "external/graph/operator.h"
-#include "external/graph/operator_factory.h"
+#include "graph/operator.h"
+#include "graph/operator_factory.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_adapter.h"
 #include "framework/common/types.h"

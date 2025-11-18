@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/ge/ge_data_flow_api.h"
+#include "ge/ge_data_flow_api.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "framework/common/debug/ge_log.h"

@@ -10,7 +10,7 @@
 
 #include "plugin_manager.h"
 #include <sstream>
-#include "external/ge/ge_api_types.h" // ge对内options
+#include "ge/ge_api_types.h" // ge对内options
 #include "framework/common/ge_types.h" // ge对外options
 #include "hccl/hcom.h"
 #include "auto_tuning_plugin.h"

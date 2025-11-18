@@ -18,6 +18,7 @@
 #include "framework/common/taskdown_common.h"
 #include "register/op_tiling_info.h"
 #include "graph/debug/ge_attr_define.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 class ExtInfoBuilder {
@@ -91,7 +92,7 @@ class AicpuTaskDefBuilder {
     AttrUtils::SetInt(op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type);
     op_desc->SetOpKernelLibName("aicpu_tf_kernel");
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL_EX));
     domi::KernelExDef *kernel_ex_def = task_def.mutable_kernel_ex();
     kernel_ex_def->set_kernel_ext_info_size(12);
     kernel_ex_def->set_op_index(op_desc->GetId());
@@ -108,7 +109,7 @@ class AicpuTaskDefBuilder {
     domi::TaskDef task_def;
     AttrUtils::SetInt(op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type);
     op_desc->SetOpKernelLibName("aicpu_ascend_kernel");
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     domi::KernelDef *kernel_def = task_def.mutable_kernel();
 
     AicpuTaskStruct args{};
@@ -159,7 +160,7 @@ class MixL2TaskDefBuilder {
     op_desc->SetOpKernelLibName("AIcoreEngine");
 
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FFTS_PLUS));
 
     domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
     ffts_plus_task_def->set_op_index(op_desc->GetId());
@@ -240,7 +241,7 @@ class AiCoreTaskDefBuilder {
 
     std::vector<uint8_t> args(32, 0);
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
     auto kernel_info = task_def.mutable_kernel();
     kernel_info->set_args(args.data(), args.size());
     kernel_info->set_args_size(32);
@@ -290,7 +291,7 @@ class AiCoreTaskDefBuilder {
     AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, bin_name);
 
     domi::TaskDef task_def;
-    task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
     auto *kernel_with_handle = task_def.mutable_kernel_with_handle();
     kernel_with_handle->set_original_kernel_key("");
     kernel_with_handle->set_node_info("");

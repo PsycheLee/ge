@@ -17,7 +17,7 @@
 #include "runtime/rt_model.h"
 #include "runtime/mem.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "dump.h"
 
 const char *DBG_FILE_SUFFIX = ".dbg";

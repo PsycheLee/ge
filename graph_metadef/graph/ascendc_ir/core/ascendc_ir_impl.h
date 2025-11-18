@@ -17,7 +17,7 @@
 #include "graph/anchor.h"
 #include "graph/utils/op_desc_utils.h"
 #include "common/ge_common/debug/ge_log.h"
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 
 namespace ge {
 namespace ascir {

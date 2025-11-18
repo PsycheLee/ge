@@ -12,7 +12,7 @@
 #include <securec.h>
 #include <functional>
 #include <nlohmann/json.hpp>
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
@@ -20,14 +20,14 @@
 #include "framework/common/fmk_error_codes.h"
 #include "framework/memory/memory_api.h"
 #include "framework/common/ge_types.h" // ge对外options
-#include "external/graph/types.h"
-#include "hccl/hcom.h"
+#include "graph/types.h"
+#include "hcom.h"
 #include "hcom_graph_optimizer.h"
 #include "graph/ge_local_context.h"
 #include "hccl/hccl_ex.h"
 #include "hccl/base.h"
 #include "adump_api.h" // 工具dump开关
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "offline_build_config_parse.h"
 #include "hcom_op_utils.h"
 

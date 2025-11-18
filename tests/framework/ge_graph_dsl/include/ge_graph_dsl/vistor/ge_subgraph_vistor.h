@@ -11,7 +11,7 @@
 #define HF900DC04_D202_42ED_992A_35DD7C940CE6
 
 #include "easy_graph/infra/status.h"
-#include "external/graph/gnode.h"
+#include "graph/gnode.h"
 #include "ge_graph_dsl/ge.h"
 #include "ge_graph_dsl/vistor/ge_graph_vistor.h"
 

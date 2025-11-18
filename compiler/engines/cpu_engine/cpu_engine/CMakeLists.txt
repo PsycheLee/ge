@@ -48,8 +48,6 @@ set(local_lib_inc_path
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
-    ${METADEF_DIR}/inc
-    ${METADEF_DIR}/pkg_inc
 )
 
 add_library(aicpu_ascend_engine SHARED
@@ -88,13 +86,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/external
         ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/common
         ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/cpu_proto
-        ${AIR_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc/graph_metadef
     )
 else ()
     # 黄区编译
@@ -104,15 +97,10 @@ else ()
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/external
         ${TOP_DIR}/inc/aicpu/cpu_kernels
         ${TOP_DIR}/inc/external/aicpu
         ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/common
         ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/cpu_proto
-        ${AIR_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc/graph_metadef
     )
 endif ()
 

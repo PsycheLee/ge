@@ -14,7 +14,7 @@
 #include "faker/ge_model_builder.h"
 #include "faker/fake_value.h"
 #include "stub/gert_runtime_stub.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "lowering/model_converter.h"
 #include "graph/any_value.h"
 #include "graph/operator_reg.h"

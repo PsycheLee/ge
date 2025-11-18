@@ -20,18 +20,19 @@
 #include "graph_builder/bg_checker.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "exe_graph/lowering/frame_selector.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "mmpa/mmpa_api.h" // 临时引用，待删除
 
 namespace gert {
 namespace {
 constexpr int64_t kUnknownDimNum = -2;
-const std::set<rtModelTaskType_t> TBE_TASK_SET = {
-    RT_MODEL_TASK_KERNEL,
-    RT_MODEL_TASK_VECTOR_KERNEL,
-    RT_MODEL_TASK_ALL_KERNEL,
-    RT_MODEL_TASK_VECTOR_ALL_KERNEL
+const std::set<ge::ModelTaskType> TBE_TASK_SET = {
+    ge::ModelTaskType::MODEL_TASK_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_VECTOR_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_ALL_KERNEL,
+    ge::ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL
 };
 }
 std::vector<bg::ValueHolderPtr> NodeConverterUtils::CreateOutputShapes(const ge::OpDescPtr &op_desc) {
@@ -143,9 +144,10 @@ const domi::TaskDef *GetTaskDef(const ge::NodePtr &node, const LoweringGlobalDat
   std::vector<const domi::TaskDef *> aicore_task_defs;
   std::vector<const domi::TaskDef *> aicpu_task_defs;
   for (const auto &task_def : compile_result->GetTaskDefs()) {
-    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    const auto task_type = static_cast<ge::ModelTaskType>(task_def.type());
     if (TBE_TASK_SET.count(task_type) == 1) {
-      bool is_sta_kernel = (task_type == RT_MODEL_TASK_KERNEL) || (task_type == RT_MODEL_TASK_VECTOR_KERNEL);
+      bool is_sta_kernel = (task_type == ge::ModelTaskType::MODEL_TASK_KERNEL) ||
+          (task_type == ge::ModelTaskType::MODEL_TASK_VECTOR_KERNEL);
       const auto &context =
           is_sta_kernel ? task_def.kernel().context() : task_def.kernel_with_handle().context();
       const auto kernel_type = static_cast<ge::ccKernelType>(context.kernel_type());
@@ -160,7 +162,7 @@ const domi::TaskDef *GetTaskDef(const ge::NodePtr &node, const LoweringGlobalDat
                static_cast<int32_t>(kernel_type));
         return nullptr;
       }
-    } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+    } else if (task_type == ge::ModelTaskType::MODEL_TASK_KERNEL_EX) {
       aicpu_task_defs.emplace_back(&task_def);
     } else {
       GELOGE(ge::FAILED, "[NodeConverter][GetTaskDef]Only AI_CORE and AI_CPU support, but got task_type %u", task_type);

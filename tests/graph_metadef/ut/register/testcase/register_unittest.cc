@@ -7,9 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 #include "register/scope/scope_graph_impl.h"
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/normal_graph/node_impl.h"
@@ -17,7 +17,7 @@
 #include "graph_builder_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/normal_graph/compute_graph_impl.h"
-#include "external/register/register.h"
+#include "graph_metadef/register/register.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "register/op_impl_space_registry.h"
@@ -38,7 +38,7 @@
 #include "op_tiling.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "register/op_check_register.h"
-#include "external/register/op_check.h"
+#include "register/op_check.h"
 #include "register/tilingdata_base.h"
 
 #include "graph/graph.h"
@@ -55,10 +55,10 @@
 #include "proto/tensorflow/attr_value.pb.h"
 #include "proto/tensorflow/node_def.pb.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
-#include "external/register/op_impl_registry.h"
+#include "register/op_impl_registry.h"
 #include "exe_graph/runtime/continuous_vector.h"
 #include "common/util/tiling_utils.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include <op_desc_utils_ex.h>
 
 using namespace domi;

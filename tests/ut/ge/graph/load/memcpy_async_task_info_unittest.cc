@@ -15,6 +15,7 @@
 #include "graph/load/model_manager/task_info/rts/memcpy_async_task_info.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "graph/load/model_manager/memory_app_type_classifier.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 class UtestMemcpyAsyncTaskInfo : public testing::Test {
@@ -304,14 +305,14 @@ TEST_F(UtestMemcpyAsyncTaskInfo, success_distribute) {
 
   const auto model_task_def = MakeShared<domi::ModelTaskDef>();
   domi::TaskDef *task_def = model_task_def->add_task();
-  task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+  task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   task_def->mutable_memcpy_async()->set_op_index(0);
   task_def->set_stream_id(0);
   task_def->mutable_memcpy_async()->set_dst_max(512);
   task_def->mutable_memcpy_async()->set_count(1);
   task_def->mutable_memcpy_async()->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
 
-  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def->type()));
+  TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task_def->type()));
   EXPECT_EQ(task_info->Init(*task_def, &model, {}, {}, {{}, {}, {}}), FAILED);  // stream empty
 
   rtStream_t stream = nullptr;

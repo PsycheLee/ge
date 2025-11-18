@@ -29,7 +29,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "common/checker.h"
 #include "graph/utils/math_util.h"
-#include "external/hcom/hcom_topo_info.h"
+#include "hcom/hcom_topo_info.h"
 #include "ge_common/ge_api_types.h"
 #include "common/ge_common/util.h"
 namespace ge {

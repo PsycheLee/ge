@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "graph/args_format_desc.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "runtime/rt.h"
 #include "runtime/rt_ffts_plus.h"

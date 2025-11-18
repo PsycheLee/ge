@@ -14,7 +14,7 @@
 #include <map>
 #include <string>
 
-#include "external/graph/ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 
 namespace ge {
 using CutInfo = std::pair<int64_t, std::vector<int64_t>>;

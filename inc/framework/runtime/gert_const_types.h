@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_GE_RT_CONST_TYPES_H
 #define AIR_CXX_GE_RT_CONST_TYPES_H
 #include <string>
-#include "external/graph/types.h"
+#include "graph/types.h"
 namespace gert {
 // ConstData节点所表示的类型
 // ConstData不同于Data, 它将含有执行时信息语义，因此类型需要在lowering时确定

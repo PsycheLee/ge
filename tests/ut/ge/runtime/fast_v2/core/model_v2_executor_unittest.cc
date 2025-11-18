@@ -30,6 +30,7 @@
 #include "graph/utils/graph_dump_utils.h"
 #include "framework/runtime/model_rt_var_manager.h"
 #include "graph/load/model_manager/model_manager.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 // using namespace ge;
 namespace gert {
@@ -88,7 +89,7 @@ static ge::GeRootModelPtr ConstructGeRootModel(
   for (const auto &item : kernel_type_so_names) {
     domi::TaskDef *task_def = model_task_def_ptr->add_task();
     ge_model->SetModelTaskDef(model_task_def_ptr);
-    task_def->set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+    task_def->set_type(static_cast<uint32_t>(ge::ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL));
 
     domi::KernelDef *kernel_def = task_def->mutable_kernel();
     kernel_def->set_so_name(item.second);

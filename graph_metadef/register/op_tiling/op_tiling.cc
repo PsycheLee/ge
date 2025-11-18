@@ -10,7 +10,7 @@
 #include "register/op_tiling.h"
 
 #include <nlohmann/json.hpp>
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 #include "graph/debug/ge_log.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/type_utils.h"

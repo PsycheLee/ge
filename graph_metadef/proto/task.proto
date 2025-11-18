@@ -29,7 +29,6 @@ message ModelTaskDef {
     uint32 batch_num = 18;
 }
 
-
 message TaskDef {
     uint32 id = 1;
     uint32 type = 2;
@@ -1029,6 +1028,7 @@ message CcuTaskInfo {
 
 message CcuTaskGroup {
     repeated CcuTaskInfo ccu_task_info = 1;
+    repeated string group = 2;
 }
 
 message FusionSubTaskDef {

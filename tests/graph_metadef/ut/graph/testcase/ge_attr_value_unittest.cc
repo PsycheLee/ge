@@ -11,10 +11,10 @@
 #include "graph/op_desc.h"
 #include "graph/ge_attr_value.h"
 #include "graph/utils/attr_utils.h"
-#include "external/graph/attr_value.h"
-#include "external/graph/tensor.h"
-#include "external/graph/ascend_string.h"
-#include "external/graph/types.h"
+#include "graph/attr_value.h"
+#include "graph/tensor.h"
+#include "graph/ascend_string.h"
+#include "graph/types.h"
 #include <string>
 #include <limits>
 #include <functional>

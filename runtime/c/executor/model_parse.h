@@ -12,7 +12,7 @@
 #include "framework/executor_c/ge_executor_types.h"
 #include "framework/executor_c/types.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "framework/common/tlv/nano_common_desc.h"
 #include "framework/common/tlv/tlv.h"
 #include "model_manager.h"

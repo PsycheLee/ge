@@ -25,7 +25,7 @@
 #include "init/gelib.h"
 #include "engines/manager/engine/engine_manager.h"
 
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "common/context/local_context.h"
 #include "common/op/transop_util.h"
 #include "graph/ge_context.h"

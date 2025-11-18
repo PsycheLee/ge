@@ -9,7 +9,7 @@
 
 #include <dlfcn.h>
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "framework/executor_c/ge_executor.h"
 #include "maintain_manager.h"
 

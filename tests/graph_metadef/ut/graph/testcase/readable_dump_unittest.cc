@@ -13,7 +13,7 @@
 #include <experimental/filesystem>
 
 #include "graph/utils/graph_utils.h"
-#include "external/graph/graph_buffer.h"
+#include "graph/graph_buffer.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph_builder_utils.h"
 #include "ge_ir.pb.h"
@@ -25,7 +25,7 @@
 #include "graph/ge_context.h"
 #include "graph/utils/file_utils.h"
 #include "graph/utils/readable_dump.h"
-#include "operator_reg.h"
+#include "graph/operator_reg.h"
 #include "es_graph_builder.h"
 #include "normal_graph/operator_impl.h"
 #include "default_attr_utils.h"

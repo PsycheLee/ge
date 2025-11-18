@@ -10,7 +10,7 @@
 #include "ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "easy_graph/infra/status.h"
 #include "ge_graph_dsl/op_desc/op_desc_cfg_repo.h"
-#include "external/graph/gnode.h"
+#include "graph/gnode.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_tensor.h"
 

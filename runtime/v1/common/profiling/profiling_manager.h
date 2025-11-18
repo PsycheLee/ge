@@ -19,7 +19,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/op_desc.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "external/register/register_types.h"
+#include "register/register_types.h"
 #include "runtime/stream.h"
 #include "aprof_pub.h"
 #include "common/profiling/profiling_properties.h"

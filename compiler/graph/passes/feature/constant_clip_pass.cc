@@ -13,7 +13,7 @@
 #include <climits>
 #include <cfloat>
 #include <cmath>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "common/checker.h"

@@ -15,7 +15,7 @@
 #include "common/op_info_common.h"
 #include "common/platform_utils.h"
 #include "common/aicore_util_constants.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"

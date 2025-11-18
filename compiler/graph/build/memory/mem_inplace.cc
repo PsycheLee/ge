@@ -16,7 +16,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
-#include "external/utils/extern_math_util.h"
+#include "utils/extern_math_util.h"
 
 namespace ge {
 namespace {

@@ -17,7 +17,7 @@
 #include "model_desc.h"
 #include "model_loader.h"
 #include "maintain_manager.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "gmock_stub/dbg_stub.h"
 #include "vector.h"
 #include "dump_thread_manager.h"

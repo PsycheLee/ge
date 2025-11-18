@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <array>
 #include <memory>
-#include "external/ge/ge_allocator.h"
+#include "ge/ge_allocator.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/memory/allocator_desc.h"
 #include "kernel/memory/util/object_allocator.h"

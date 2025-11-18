@@ -21,13 +21,13 @@ void TaskInfoRegistryStub::TaskInfoFactoryDeleter(TaskInfoFactory *ins) {
 TaskInfoRegistryStub::~TaskInfoRegistryStub() {
   TaskInfoFactory::Replace(nullptr);
 }
-TaskInfoRegistryStub &TaskInfoRegistryStub::StubTaskInfo(rtModelTaskType_t type,
+TaskInfoRegistryStub &TaskInfoRegistryStub::StubTaskInfo(ModelTaskType type,
                                                          TaskInfoFactory::TaskInfoCreatorFun creator) {
   StubRegistryIfNeed();
   registry_->RegisterCreator(type, creator);
   return *this;
 }
-TaskInfoRegistryStub &TaskInfoRegistryStub::StubTaskInfo(rtModelTaskType_t type,
+TaskInfoRegistryStub &TaskInfoRegistryStub::StubTaskInfo(ModelTaskType type,
                                                          std::shared_ptr<TaskInfo> task_info_ins) {
   return StubTaskInfo(type, [ins = std::move(task_info_ins)]() { return ins; });
 }

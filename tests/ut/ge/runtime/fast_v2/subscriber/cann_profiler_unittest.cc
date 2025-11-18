@@ -51,6 +51,7 @@
 #include "core/executor/executor_base_def.h"
 #include "register/op_compile_info_base.h"
 #include "faker/space_registry_faker.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 class CannProfilerUT : public bg::BgTest {
@@ -969,7 +970,7 @@ TEST_F(CannProfilerUT, ProfilingForFftsPlusL2Mix) {
   // Build FftsTaskDef.
   std::shared_ptr<domi::ModelTaskDef> model_task_def = ge::MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  task_def.set_type(static_cast<uint32_t>(ge::ModelTaskType::MODEL_TASK_FFTS_PLUS));
   auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
 
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();

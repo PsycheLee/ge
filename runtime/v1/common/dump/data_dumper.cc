@@ -179,7 +179,7 @@ void DataDumper::SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc
 void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                               const FirstLevelAddressInfo &first_level_address_info,
                               const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
-                              const rtModelTaskType_t task_type, bool is_op_debug) {
+                              const ModelTaskType task_type, bool is_op_debug) {
   if (op_desc == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param] Opdesc is nullptr");
     return;
@@ -234,7 +234,7 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
 
 void DataDumper::SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                                    const FirstLevelAddressInfo &first_level_address_info,
-                                   const rtModelTaskType_t task_type) {
+                                   const ModelTaskType task_type) {
   if (op_desc == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param] Opdesc is nullptr");
     return;
@@ -242,7 +242,7 @@ void DataDumper::SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr
 
   uint32_t context_id = 0U;
   (void)AttrUtils::GetInt(op_desc, "current_context_id", context_id);
-  if ((op_desc->GetType() != "SuperKernel") || (task_type == RT_MODEL_TASK_SUPER_KERNEL)) {
+  if ((op_desc->GetType() != "SuperKernel") || (task_type == ModelTaskType::MODEL_TASK_SUPER_KERNEL)) {
     GELOGI("Save ascendc printf dump task %s, task id: %u, stream id: %u, context id: %u, thread id: %u.",
            op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
     op_print_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
@@ -1140,7 +1140,7 @@ void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicp
   (void)AttrUtils::GetBool(op_desc, "_is_fftsplus_task", is_fftsplus_task);
 
   if ((op_desc->HasAttr("current_context_id") || (is_fftsplus_task && dump_info.is_op_debug)) &&
-      (dump_info.task_type != RT_MODEL_TASK_PREPROCESS_KERNEL)) {
+      (dump_info.task_type != ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL)) {
     task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
     task.set_context_id(dump_info.context_id);
     GELOGI("op[%s] set task type[FFTSPLUS], context id[%u], is_fftsplus_task: %d", op_desc->GetName().c_str(),
@@ -1164,10 +1164,10 @@ Status DataDumper::BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping
     InitAicpuDumpTask(op_iter, task);
 
     Status ret;
-    if (op_iter.task_type == RT_MODEL_TASK_PREPROCESS_KERNEL) {
+    if (op_iter.task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL) {
       DumpWorkspace(op_iter, task, op_iter.op);
       op_mapping_info.mutable_task()->Add(std::move(task));
-      GELOGD("DumpWorkspace for op[%s], task_type is RT_MODEL_TASK_PREPROCESS_KERNEL", op_iter.op->GetName().c_str());
+      GELOGD("DumpWorkspace for op[%s], task_type is ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL", op_iter.op->GetName().c_str());
       continue;
     }
     if (dump_properties_.GetDumpMode() == kDumpOutput) {

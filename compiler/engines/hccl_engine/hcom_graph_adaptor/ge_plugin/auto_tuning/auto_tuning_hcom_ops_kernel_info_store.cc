@@ -11,7 +11,7 @@
 #include "auto_tuning_hcom_ops_kernel_info_store.h"
 #include <functional>
 #include <securec.h>
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "auto_tuning_hcom_ops_kernel_builder.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"

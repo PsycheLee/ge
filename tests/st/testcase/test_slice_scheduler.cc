@@ -19,11 +19,11 @@
 #include "register/op_tiling_registry.h"
 #include "init/gelib.h"
 
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/ge_attr_value.h"
 #include "ge_graph_dsl/assert/filter_scope_guard.h"
 
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/utils/tensor_adapter.h"
 #include "init_ge.h"
 #include "utils/graph_factory.h"

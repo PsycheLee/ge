@@ -1215,7 +1215,7 @@ Status ModelUtils::CalculateFollowStream(const GeModelPtr &ge_model, uint64_t &h
   std::multimap<int64_t, uint64_t> main_follow_num;
   for (int32_t i = 0; i < model_def->task_size(); i++) {
     const domi::TaskDef &task = model_def->task(i);
-    if (static_cast<rtModelTaskType_t>(task.type()) == RT_MODEL_TASK_HCCL) {
+    if (static_cast<ModelTaskType>(task.type()) == ModelTaskType::MODEL_TASK_HCCL) {
       auto const &hccl_def = task.kernel_hccl();
       const auto it = op_list.find(hccl_def.op_index());
       GE_CHK_BOOL_RET_STATUS(it != op_list.end(), FAILED, "Failed to find op index %u in op list",

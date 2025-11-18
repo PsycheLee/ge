@@ -39,10 +39,10 @@ struct OpRunInfoMsg {
   int32_t tiling_cond;
   uint32_t schedule_mode;
   uint32_t workspace_num;
+  uint32_t local_memory_size;
   uint32_t reserved0;
   uint32_t reserved1;
   uint32_t reserved2;
-  uint32_t reserved3;
   int64_t workspace[0];
 };
 
@@ -148,10 +148,10 @@ static graphStatus SerializeTilingStruct(const optiling::utils::OpRunInfo *const
   msg->clear_atomic = op_run_info->GetClearAtomic();
   msg->workspace_num = static_cast<uint32_t>(op_run_info->GetWorkspaceNum());
   msg->schedule_mode = op_run_info->GetScheduleMode();
+  msg->local_memory_size = op_run_info->GetLocalMemorySize();
   msg->reserved0 = 0U;
   msg->reserved1 = 0U;
   msg->reserved2 = 0U;
-  msg->reserved3 = 0U;
 
   for (size_t i = 0UL; i < msg->workspace_num; ++i) {
     GE_ASSERT_GRAPH_SUCCESS(op_run_info->GetWorkspace(i, msg->workspace[i]));
@@ -249,6 +249,7 @@ static graphStatus InitNewOpRunInfo(std::shared_ptr<optiling::utils::OpRunInfo> 
   op_run_info->SetBlockDim(run_info_msg->block_dim);
   op_run_info->SetClearAtomic(run_info_msg->clear_atomic);
   op_run_info->SetScheduleMode(run_info_msg->schedule_mode);
+  op_run_info->SetLocalMemorySize(run_info_msg->local_memory_size);
   const size_t ws_num = run_info_msg->workspace_num;
   const size_t check_size = sizeof(OpRunInfoMsg) + ws_num * sizeof(int64_t);
   GE_ASSERT_TRUE(check_size <= part_len, "Tiling struct length mismatch, need size:[%zu], value_len:[%u]", check_size,

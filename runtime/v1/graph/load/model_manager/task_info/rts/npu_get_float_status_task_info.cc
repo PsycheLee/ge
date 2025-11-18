@@ -89,5 +89,5 @@ int64_t NpuGetFloatStatusTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) c
   return static_cast<int64_t>(npu_get_float_status.op_index());
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_NPU_GET_FLOAT_STATUS, NpuGetFloatStatusTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_NPU_GET_FLOAT_STATUS, NpuGetFloatStatusTaskInfo);
 }  // namespace ge

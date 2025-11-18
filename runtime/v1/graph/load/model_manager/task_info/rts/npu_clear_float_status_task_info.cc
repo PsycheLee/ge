@@ -38,5 +38,5 @@ Status NpuClearFloatStatusTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_NPU_CLEAR_FLOAT_STATUS, NpuClearFloatStatusTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_NPU_CLEAR_FLOAT_STATUS, NpuClearFloatStatusTaskInfo);
 }  // namespace ge

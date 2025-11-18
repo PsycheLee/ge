@@ -9,7 +9,7 @@
 
 #include "easy_graph/builder/graph_dsl.h"
 #include "easy_graph/graph/graph.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/vistor/ge_graph_vistor.h"
 #include "ge_graph_dsl/vistor/execute_graph_visitor.h"

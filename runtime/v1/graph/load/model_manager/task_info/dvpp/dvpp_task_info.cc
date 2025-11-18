@@ -73,5 +73,5 @@ Status DvppTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_DVPP, DvppTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_DVPP, DvppTaskInfo);
 }  // namespace ge

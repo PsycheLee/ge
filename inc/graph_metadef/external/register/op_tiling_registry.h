@@ -15,11 +15,11 @@
 #include <sstream>
 #include <string>
 #include <vector>
-#include "external/graph/operator.h"
-#include "external/register/register_error_codes.h"
-#include "external/register/register_types.h"
-#include "external/register/op_compile_info_base.h"
-#include "external/register/op_tiling_info.h"
+#include "graph/operator.h"
+#include "register/register_error_codes.h"
+#include "register/register_types.h"
+#include "register/op_compile_info_base.h"
+#include "register/op_tiling_info.h"
 
 #define REGISTER_OP_TILING(optype, opfunc) REGISTER_OP_TILING_UNIQ_HELPER(optype, (opfunc), __COUNTER__)
 

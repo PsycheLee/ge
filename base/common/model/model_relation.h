@@ -12,10 +12,10 @@
 #include <map>
 #include <vector>
 #include "endpoint.h"
-#include "external/graph/gnode.h"
+#include "graph/gnode.h"
 #include "graph/compute_graph.h"
-#include "external/ge/ge_api_error_codes.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_error_codes.h"
+#include "ge/ge_api_types.h"
 #include "common/checker.h"
 
 namespace ge {

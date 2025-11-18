@@ -24,7 +24,7 @@
 #include "framework/common/util.h"
 #include "graph/ge_tensor.h"
 #include "graph/op_desc.h"
-#include "external/graph/tensor.h"
+#include "graph/tensor.h"
 #include "runtime/mem.h"
 
 namespace ge {

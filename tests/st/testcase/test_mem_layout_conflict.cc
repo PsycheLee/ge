@@ -8,12 +8,12 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_adapter.h"
 #include "framework/common/types.h"
 #include "graph/utils/op_desc_utils.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/utils/graph_utils_ex.h"

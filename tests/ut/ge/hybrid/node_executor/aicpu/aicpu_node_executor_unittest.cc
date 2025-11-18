@@ -20,6 +20,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -153,7 +154,7 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_tf_node_task) {
   args.head.ioAddrNum = 4;
 
   domi::TaskDef task_def2;
-  task_def2.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def2.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDef *kernel_def = task_def2.mutable_kernel();
   kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   kernel_def->set_args_size(args.head.length);
@@ -262,7 +263,7 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_node_task_with_host_mem_input) {
   args.head.ioAddrNum = 4;
 
   domi::TaskDef task_def2;
-  task_def2.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def2.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDef *kernel_def = task_def2.mutable_kernel();
   kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   kernel_def->set_args_size(args.head.length);
@@ -321,7 +322,7 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_memcopy_task) {
   args.head.ioAddrNum = 6;
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   kernel_def->set_args_size(args.head.length);
@@ -394,7 +395,7 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_copy_data_to_hbm) {
   AicpuTaskStruct args;
   args.head.length = sizeof(args);
   args.head.ioAddrNum = 4;
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   kernel_def->set_args_size(args.head.length);

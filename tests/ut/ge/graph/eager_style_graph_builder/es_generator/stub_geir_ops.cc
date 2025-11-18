@@ -6,7 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "operator_reg.h"
+#include "graph/operator_reg.h"
 namespace ge {
 REG_OP(Add)
     .INPUT(x1, TensorType::All())

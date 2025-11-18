@@ -21,7 +21,7 @@
 #include "runtime/model_v2_executor.h"
 #include "common/bg_test.h"
 #include "lowering/model_converter.h"
-#include "external/graph/operator_reg.h"
+#include "graph/operator_reg.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "mmpa/mmpa_api.h"

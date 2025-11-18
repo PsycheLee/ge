@@ -20,6 +20,7 @@
 #include "graph/manager/mem_manager.h"
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
 using namespace testing;
@@ -82,7 +83,7 @@ TEST_F(UtestHostCpuNodeTask, test_load) {
   args.head.ioAddrNum = 2;
 
   domi::TaskDef task_def;
-  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
   task_def.mutable_kernel()->set_args(reinterpret_cast<const char *>(&args), args.head.length);
   task_def.mutable_kernel()->set_args_size(args.head.length);
   hybrid_model.task_defs_[node] = {task_def};
@@ -91,7 +92,7 @@ TEST_F(UtestHostCpuNodeTask, test_load) {
   ASSERT_EQ(node_executor.LoadTask(hybrid_model, node, task), INTERNAL_ERROR);
 
   domi::TaskDef &host_task_def = hybrid_model.task_defs_[node][0];
-  host_task_def.set_type(RT_MODEL_TASK_KERNEL);
+  host_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   ASSERT_EQ(node_executor.LoadTask(hybrid_model, node, task), INTERNAL_ERROR);
   domi::KernelContext *context = host_task_def.mutable_kernel()->mutable_context();
   context->set_kernel_type(8);    // ccKernelType::HOST_CPU

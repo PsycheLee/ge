@@ -113,7 +113,7 @@ OpDescPtr PreDavinciModel::GetOpByIndex(const uint32_t op_index) const {
 Status PreDavinciModel::GetEngineName(const EngineType engine_type, const uint32_t task_type,
                                       const uint32_t kernel_type, std::string &engine_name) const {
   GELOGD("GetEngineName engine_type:%u, task_type:%u, kernel_type:%u.", engine_type, task_type, kernel_type);
-  if (task_type == static_cast<uint32_t>(RT_MODEL_TASK_KERNEL)) {
+  if (task_type == static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL)) {
     switch (engine_type) {
       case EngineType::kDefaultEngine:
         engine_name = GetEngineNameByType(kernel_type, kKernelTypeToEngineName);

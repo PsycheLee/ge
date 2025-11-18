@@ -78,7 +78,7 @@ class HybridModelBuilder {
   Status ParseDependentByParallelGroup();
   Status IndexTaskDefs();
   Status IndexTaskDefs(const ComputeGraphPtr &sub_graph, const GeModelPtr &ge_model);
-  static void LoadTbeKernelBinToOpDesc(const rtModelTaskType_t task_type, const GeModelPtr &ge_model,
+  static void LoadTbeKernelBinToOpDesc(const ModelTaskType task_type, const GeModelPtr &ge_model,
                                        const NodePtr &node);
   static void LoadSgtKernelBinToOpDesc(const OpDesc &op_desc, const ComputeGraphPtr &sub_graph,
                                        const GeModelPtr &ge_model);

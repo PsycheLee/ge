@@ -36,7 +36,7 @@
 #include "proto/tensorflow/node_def.pb.h"
 #include "proto/tensorflow/graph_library.pb.h"
 #include "register/scope/scope_graph_impl.h"
-#include "external/register/scope/scope_fusion_pass_register.h"
+#include "register/scope/scope_fusion_pass_register.h"
 #include "scope/scope_pass_manager.h"
 #include "common/parser_utils.h"
 #include "base/err_msg.h"

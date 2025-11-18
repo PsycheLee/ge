@@ -16,7 +16,7 @@
 #include "common/checker.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
 #include "exe_graph/lowering/shape_utils.h"
-#include "external/graph/types.h"
+#include "graph/types.h"
 #include "graph/utils/type_utils.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "exe_graph/runtime/gert_tensor_data.h"

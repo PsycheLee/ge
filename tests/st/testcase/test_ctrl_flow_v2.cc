@@ -12,7 +12,7 @@
 #include "ge/ge_api.h"
 
 #include "ut/ge/test_tools_task_info.h"
-#include "external/ge/ge_ir_build.h"
+#include "ge/ge_ir_build.h"
 #include "framework/executor/ge_executor.h"
 #include "graph/execute/model_executor.h"
 #include "graph/utils/graph_utils_ex.h"

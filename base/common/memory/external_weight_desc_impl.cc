@@ -9,7 +9,7 @@
 
 #include "external_weight_desc_impl.h"
 
-#include "external/ge/ge_external_weight_desc.h"
+#include "ge/ge_external_weight_desc.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 

@@ -11,7 +11,7 @@
 #define INC_EXTERNAL_REGISTER_OP_TILING_ATTR_UTILS_H_
 
 #include <memory>
-#include "external/graph/operator.h"
+#include "graph/operator.h"
 
 namespace optiling {
 class AttrData;

@@ -9,7 +9,7 @@
 
 #include "graph_tunner_rt2_stub.h"
 #include "framework/common/ge_types.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "graph/compute_graph.h"
 #include "common/sgt_slice_type.h"
 #include "register/kernel_registry_impl.h"

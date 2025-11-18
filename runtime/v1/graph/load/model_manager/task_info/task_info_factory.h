@@ -17,7 +17,7 @@
 
 #include "framework/common/debug/ge_log.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "runtime/rt_model.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 class TaskInfo;
@@ -31,7 +31,7 @@ class TaskInfoFactory {
   static TaskInfoFactory &Instance();
   static void Replace(std::shared_ptr<TaskInfoFactory> ins);
 
-  TaskInfoPtr Create(const rtModelTaskType_t task_type) {
+  TaskInfoPtr Create(const ModelTaskType task_type) {
     const auto iter = creator_map_.find(task_type);
     if (iter == creator_map_.end()) {
       GELOGW("Cannot find task type %d in inner map.", static_cast<int32_t>(task_type));
@@ -44,7 +44,7 @@ class TaskInfoFactory {
   // TaskInfo registerar
   class Registerar {
    public:
-    Registerar(const rtModelTaskType_t type, const TaskInfoCreatorFun &func) noexcept {
+    Registerar(const ModelTaskType type, const TaskInfoCreatorFun &func) noexcept {
       TaskInfoFactory::Instance().RegisterCreator(type, func);
     }
 
@@ -58,7 +58,7 @@ class TaskInfoFactory {
   ~TaskInfoFactory() = default;
 
   // register creator, this function will call in the constructor
-  void RegisterCreator(const rtModelTaskType_t type, const TaskInfoCreatorFun &func) {
+  void RegisterCreator(const ModelTaskType type, const TaskInfoCreatorFun &func) {
     const auto iter = creator_map_.find(type);
     if (iter != creator_map_.end()) {
       GELOGD("TaskManagerFactory::RegisterCreator: %d creator already exist", static_cast<int32_t>(type));
@@ -68,17 +68,17 @@ class TaskInfoFactory {
     creator_map_[type] = func;
   }
 
-  std::map<rtModelTaskType_t, TaskInfoCreatorFun> creator_map_;
+  std::map<ModelTaskType, TaskInfoCreatorFun> creator_map_;
 };
 }  // namespace ge
 
-#define REGISTER_TASK_INFO(type, clazz)                                                        \
-namespace {                                                                                    \
-  TaskInfoPtr Creator_Task_Info_##type() {                                                     \
-    std::shared_ptr<clazz> ptr = nullptr;                                                      \
-    ptr = MakeShared<clazz>();                                                                 \
-    return ptr;                                                                                \
-  }                                                                                            \
-  TaskInfoFactory::Registerar g_Task_Info_Creator_##type(type, &Creator_Task_Info_##type);     \
+#define REGISTER_TASK_INFO(type, clazz)                                                                       \
+namespace {                                                                                                   \
+  TaskInfoPtr Creator_Task_Info_##type() {                                                                    \
+    std::shared_ptr<clazz> ptr = nullptr;                                                                     \
+    ptr = MakeShared<clazz>();                                                                                \
+    return ptr;                                                                                               \
+  }                                                                                                           \
+  TaskInfoFactory::Registerar g_Task_Info_Creator_##type(ModelTaskType::type, &Creator_Task_Info_##type);     \
 }  // namespace
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_TASK_INFO_TASK_INFO_FACTORY_H_

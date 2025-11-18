@@ -16,7 +16,7 @@
 #include <nlohmann/json.hpp>
 #include "runner/jit_execution/exe_points/execution_point.h"
 #include "runner/jit_execution/exe_points/guarded_execution_point.h"
-#include "external/graph/graph.h"
+#include "graph/graph.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "mmpa/mmpa_api.h"

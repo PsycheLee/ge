@@ -55,5 +55,5 @@ Status EventMemWaitTaskInfo::Distribute() {
   return SUCCESS;
 }
 
-REGISTER_TASK_INFO(RT_MODEL_TASK_MEM_EVENT_WAIT, EventMemWaitTaskInfo);
+REGISTER_TASK_INFO(MODEL_TASK_MEM_EVENT_WAIT, EventMemWaitTaskInfo);
 }  // namespace ge

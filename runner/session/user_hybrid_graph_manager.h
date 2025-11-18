@@ -15,7 +15,7 @@
 
 #include "graph/graph.h"
 #include "exe_graph/runtime/tensor.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "jit_execution/user_graphs_manager.h"
 
 namespace ge {

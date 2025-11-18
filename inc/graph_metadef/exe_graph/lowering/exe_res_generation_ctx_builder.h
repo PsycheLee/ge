@@ -10,7 +10,7 @@
 #ifndef INC_EXE_GRAPH_LOWERING_EXE_RES_GENERATION_CTX_BUILDER_H
 #define INC_EXE_GRAPH_LOWERING_EXE_RES_GENERATION_CTX_BUILDER_H
 
-#include "external/exe_graph/runtime/exe_res_generation_context.h"
+#include "exe_graph/runtime/exe_res_generation_context.h"
 #include "graph/node.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 

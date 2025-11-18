@@ -10,7 +10,7 @@
 #include <stack>
 #include "register/scope/scope_graph_impl.h"
 #include "register/register_utils.h"
-#include "external/register/register.h"
+#include "graph_metadef/register/register.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/string_util.h"
 #include "graph/debug/ge_util.h"

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "external/ge/ge_continuous_tensor_list_api.h"
+#include "ge/ge_continuous_tensor_list_api.h"
 #include <mutex>
 #include "runtime/rt_mem_queue.h"
 #include "rt_error_codes.h"

@@ -25,7 +25,7 @@
 #include "common/context/local_context.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "external/ge/ge_api_error_codes.h"
+#include "ge/ge_api_error_codes.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"

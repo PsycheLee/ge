@@ -12,11 +12,13 @@
 #include "common/checker.h"
 #include "runtime/rt_model.h"
 #include "ge/framework/common/taskdown_common.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
 bool IsAllKernel(const domi::TaskDef &task_def) {
-  return (task_def.type() == RT_MODEL_TASK_ALL_KERNEL) || (task_def.type() == RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+  return (static_cast<ModelTaskType>(task_def.type()) == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
+      (static_cast<ModelTaskType>(task_def.type()) == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL);
 }
 }
 KernelLaunchInfoImplPtr KernelLaunchInfoImpl::LoadFromData(const gert::ExeResGenerationContext *context,
@@ -34,7 +36,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateAicpuKfcTask(const gert::Exe
   auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
   GE_ASSERT_NOTNULL(impl_ptr);
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
-  impl_ptr->task_def_.set_type(RT_MODEL_TASK_KERNEL);
+  impl_ptr->task_def_.set_type(static_cast<int32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto kernel_def = impl_ptr->task_def_.mutable_kernel();
   GE_ASSERT_NOTNULL(kernel_def);
   kernel_def->set_so_name(so_name);
@@ -55,7 +57,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateHcomRecordTask(const gert::E
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
   impl_ptr->task_def_.set_id(context->GetOpId());
   impl_ptr->task_def_.set_notify_id(UINT32_MAX);
-  impl_ptr->task_def_.set_type(RT_MODEL_TASK_NOTIFY_RECORD);
+  impl_ptr->task_def_.set_type(static_cast<int32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
   impl_ptr->task_def_.set_private_def(group_name);
   return impl_ptr;
 }
@@ -69,7 +71,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateHcomWaitTask(const gert::Exe
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
   impl_ptr->task_def_.set_id(context->GetOpId());
   impl_ptr->task_def_.set_notify_id(UINT32_MAX);
-  impl_ptr->task_def_.set_type(RT_MODEL_TASK_NOTIFY_WAIT);
+  impl_ptr->task_def_.set_type(static_cast<int32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   impl_ptr->task_def_.set_private_def(group_name);
   return impl_ptr;
 }
@@ -89,7 +91,7 @@ void KernelLaunchInfoImpl::SetStreamId(uint32_t stream_id) {
 
 uint32_t KernelLaunchInfoImpl::GetBlockDim() const {
   uint32_t block_dim = 0;
-  if (task_def_.type() == RT_MODEL_TASK_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     block_dim = task_def_.kernel().block_dim();
   } else if (IsAllKernel(task_def_)) {
     block_dim = task_def_.kernel_with_handle().block_dim();
@@ -101,7 +103,7 @@ uint32_t KernelLaunchInfoImpl::GetBlockDim() const {
 }
 
 graphStatus KernelLaunchInfoImpl::SetBlockDim(uint32_t block_dim) {
-  if (task_def_.type() == RT_MODEL_TASK_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     auto kernel_def = task_def_.mutable_kernel();
     GE_ASSERT_NOTNULL(kernel_def);
     kernel_def->set_block_dim(block_dim);
@@ -119,7 +121,7 @@ graphStatus KernelLaunchInfoImpl::SetBlockDim(uint32_t block_dim) {
 
 const char *KernelLaunchInfoImpl::GetArgsFormat() const {
   domi::KernelContext kernel_context;
-  if (task_def_.type() == RT_MODEL_TASK_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     return task_def_.kernel().context().args_format().c_str();
   }
   if (IsAllKernel(task_def_)) {
@@ -132,7 +134,7 @@ const char *KernelLaunchInfoImpl::GetArgsFormat() const {
 graphStatus KernelLaunchInfoImpl::SetArgsFormat(const char *args_format) {
   GE_ASSERT_NOTNULL(args_format);
   domi::KernelContext *kernel_context = nullptr;
-  if (task_def_.type() == RT_MODEL_TASK_KERNEL) {
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     auto kernel_def = task_def_.mutable_kernel();
     GE_ASSERT_NOTNULL(kernel_def);
     kernel_context = kernel_def->mutable_context();

@@ -27,6 +27,7 @@
 #include "framework/common/helper/model_helper.h"
 #include "framework/memory/memory_api.h"
 #include "stub/gert_runtime_stub.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
@@ -329,7 +330,7 @@ class GraphBuilderTest : public testing::Test {
     const GeModelPtr ge_model = MakeShared<GeModel>();
     ge_model->SetGraph(graph);
     const auto model_task_def = MakeShared<domi::ModelTaskDef>();
-    model_task_def->add_task()->set_type(RT_MODEL_TASK_MODEL_END_GRAPH);
+    model_task_def->add_task()->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH));
     ge_model->SetModelTaskDef(model_task_def);
 
     TBEKernelStore tbe_kernel_store;

@@ -11,7 +11,7 @@
 #include "model_manager.h"
 #include "maintain_manager.h"
 #include "framework/executor_c/ge_log.h"
-#include "external/ge/ge_error_codes.h"
+#include "ge/ge_error_codes.h"
 #include "maintain_manager.h"
 #include "runtime/stream.h"
 #include "runtime/mem.h"
