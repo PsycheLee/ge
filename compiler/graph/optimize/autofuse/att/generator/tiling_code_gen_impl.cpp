@@ -1375,7 +1375,15 @@ static TilingOption tiling_option_default{};
        for (const auto &pair : param_map) {
          judge_code += "    uint32_t " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
        }
-       std::string hardware_expr = Str(hardware.second);
+       std::string hardware_orig_expr = Str(hardware.second);
+       judge_code.append("// ").append(name).append(" expr = ").append(hardware_orig_expr + "\n");
+       Optimizer ast_optimizer;
+       Parser parser(hardware_orig_expr);
+       ASTPtr ast = parser.Parse();
+       GE_ASSERT_NOTNULL(ast, "Parse expr failed: %s", hardware_orig_expr.c_str());
+       ast_optimizer.Optimize(ast);
+       std::string hardware_expr = ast_optimizer.RebuildExpr(*ast.get(), 1);
+       judge_code.append(ast_optimizer.GenerateCode() + "\n");
        int64_t value = 0L;
        if (!hardware.second.IsConstExpr() || (!hardware.second.GetConstValue(value) || (value != 0UL))) {
          hardware_expr = hardware.second.IsConstExpr() ? hardware_expr.append("u") : hardware_expr;
