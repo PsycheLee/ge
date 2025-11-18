@@ -62,7 +62,7 @@ check_build_type() {
 # parse and set options
 checkopts() {
   VERBOSE=""
-  THREAD_NUM=8
+  THREAD_NUM=$(grep -c ^processor /proc/cpuinfo)
 
   ENABLE_ENGINES_COMPILE="off"
   ENABLE_GE_COMPILE="off"
@@ -80,13 +80,9 @@ checkopts() {
   THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
   BUILD_OUT_PATH="${BASEPATH}/build_out"
 
-  if [ -n "$ASCEND_INSTALL_PATH" ]; then
-    ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
-  elif [ -n "$ASCEND_HOME_PATH" ]; then
+  if [ -n "$ASCEND_HOME_PATH" ]; then
+    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
     ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
-  else
-    echo "Error: Ascend Toolkit not found in the current environment."
-    exit 1
   fi
   
   # Process the options
