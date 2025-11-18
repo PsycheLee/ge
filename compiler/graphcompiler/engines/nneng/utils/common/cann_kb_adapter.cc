@@ -22,6 +22,7 @@ CannKBUtils::CannKBUtils() {
   cann_kb_plugin_manager_ = nullptr;
   cann_kb_init_func_ = nullptr;
   cann_kb_finalize_func_ = nullptr;
+  cann_kb_search_func_ = nullptr;
 }
  
 CannKBUtils::~CannKBUtils() {
@@ -62,8 +63,24 @@ bool CannKBUtils::InitCannKb() {
     (void)cann_kb_plugin_manager_->CloseHandle();
     return false;
   }
+  ret = cann_kb_plugin_manager_->GetFunction<CannKb::CANN_KB_STATUS,
+    const std::map<std::string, std::string> &,const std::map<std::string, std::string> &>(
+      CANN_KB_INIT_FUNC_NAME, cann_kb_init_func_);
+  if (ret != SUCCESS) {
+    FE_LOGE("Failed to get the %s in the plugin", CANN_KB_INIT_FUNC_NAME);
+    (void)cann_kb_plugin_manager_->CloseHandle();
+    return false;
+  }
+  ret = cann_kb_plugin_manager_->GetFunction<CannKb::CANN_KB_STATUS>(
+      CANN_KB_FINALIZE_FUNC_NAME, cann_kb_finalize_func_);
+  if (ret != SUCCESS) {
+    FE_LOGE("Failed to get the %s in the plugin", CANN_KB_FINALIZE_FUNC_NAME);
+    (void)cann_kb_plugin_manager_->CloseHandle();
+    return false;
+  }
   init_flag_ = true;
-  FE_LOGI("Get the %s in the plugin successfully.", CANN_KB_SEARCH_FUNC_NAME);
+  FE_LOGI("Get the %s, %s, %s in the plugin successfully.", CANN_KB_SEARCH_FUNC_NAME,
+    CANN_KB_INIT_FUNC_NAME, CANN_KB_FINALIZE_FUNC_NAME);
   return true;
 }
  
