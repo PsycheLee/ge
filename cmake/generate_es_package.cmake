@@ -730,13 +730,15 @@ exit 1
     else ()
         # 外部环境默认编译选项
         # 使用 C++17 标准 + ABI 兼容性处理
-        target_compile_options(${SO_NAME} PRIVATE
+        set(ES_SO_COMPILE_OPTION
                 -fPIC
                 -Wall
                 -std=c++17
                 -D_GLIBCXX_USE_CXX11_ABI=0  # 使用旧的 ABI，确保与依赖库兼容
+                -O2
                 )
-        message(STATUS "add_es_library: Using default compile options: -fPIC -Wall -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0")
+        target_compile_options(${SO_NAME} PRIVATE ${ES_SO_COMPILE_OPTION})
+        message(STATUS "add_es_library: Using default compile options: ${ES_SO_COMPILE_OPTION}")
     endif ()
 
     # 13.1 强制添加 ABI 兼容性定义（解决 std::string coredump 问题）
@@ -797,13 +799,6 @@ exit 1
         message(STATUS "add_es_library: Found c_sec target")
     else ()
         message(STATUS "add_es_library: c_sec target not found, skipping")
-    endif ()
-
-    if (TARGET intf_pub)
-        list(APPEND REQUIRED_LIBS intf_pub)
-        message(STATUS "add_es_library: Found intf_pub target")
-    else ()
-        message(STATUS "add_es_library: intf_pub target not found, skipping")
     endif ()
 
     # 设置链接库
