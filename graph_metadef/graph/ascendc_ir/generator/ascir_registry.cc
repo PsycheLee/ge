@@ -54,6 +54,7 @@ struct AscIrDefImpl {
   // TODO 整改后删除
   IRDataTypeSymbolStore dtype_symbol_store;
   std::string comment;
+  ge::ComputeType compute_type = ge::ComputeType::kComputeInvalid;
   CalcTmpBufSizeFunc calc_tmp_buf_size_func;
   std::string tiling_data_name;
   std::map<std::string, AscIrImpl> soc_2_impl_;
@@ -180,6 +181,15 @@ void AscIrDef::SetComment(const string &comment) const {
 const std::string &AscIrDef::GetComment() const {
   return impl_->comment;
 }
+
+void AscIrDef::SetComputeType(ge::ComputeType compute_type) const {
+  impl_->compute_type = compute_type;
+}
+
+ge::ComputeType AscIrDef::GetComputeType() const {
+  return impl_->compute_type;
+}
+
 const std::string &AscIrDef::GetFilePath() const {
   return impl_->file_path;
 }

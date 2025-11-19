@@ -178,5 +178,10 @@ AscirRegister &AscirRegister::Comment(const string &comment) {
   ir_def_.SetComment(comment);
   return *this;
 }
+
+AscirRegister &AscirRegister::ComputeType(ge::ComputeType compute_type) {
+  ir_def_.SetComputeType(compute_type);
+  return *this;
+}
 }  // namespace ascir
 }  // namespace ge

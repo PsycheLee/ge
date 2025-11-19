@@ -35,6 +35,7 @@ class AscirRegister {
   AscirRegister &DynamicOutput(const std::string &output_name);
   AscirRegister &DynamicOutput(const char_t *output_name, const char_t *datatype_symbol);
   AscirRegister &Comment(const std::string &comment);
+  AscirRegister &ComputeType(ge::ComputeType compute_type);
 
   template<class T>
   AscirRegister &Attr(ge::AscendString &&name);
