@@ -14,6 +14,7 @@
 #include <unordered_map>
 
 #include "common/util/mem_utils.h"
+#include "common/checker.h"
 #include "debug/ge_log.h"
 #include "debug/ge_op_types.h"
 #include "graph/utils/graph_utils.h"
@@ -148,7 +149,11 @@ graphStatus RefRelations::Impl::BuildRefRelationsForWhile(
   // for while, input num must be same as output num
   const auto input_num = root_node->GetAllInDataAnchorsSize();
   NodePtr netoutput = nullptr;
-
+  // Boundary check: prevent out-of-bounds access when indexing classed nodes with input_num.
+  GE_ASSERT(classed_data_nodes.size() >= input_num, "classed_data_nodes size %zu must be >= input_num %zu",
+            classed_data_nodes.size(), input_num);
+  GE_ASSERT(classed_netoutput_nodes.size() >= input_num, "classed_netoutput_nodes size %zu must be >= input_num %zu",
+            classed_netoutput_nodes.size(), input_num);
   size_t ref_i = 0UL;
   while (ref_i < input_num) {
     auto &ref_i_data_nodes = classed_data_nodes[ref_i];
