@@ -862,9 +862,12 @@ Status SuperKernelV2TaskInfo::SetHcomAttr(const size_t node_idx) {
                          nullptr : ValueToPtr(sub_node_input_addrs_list_[node_idx][0]);
   void *output_data_addr = sub_node_output_addrs_list_[node_idx].empty() ?
                           nullptr : ValueToPtr(sub_node_output_addrs_list_[node_idx][0]);
+  void *ws_addr = sub_node_workspace_addrs_list_[node_idx].empty() ?
+                          nullptr : ValueToPtr(sub_node_workspace_addrs_list_[node_idx][0]);
   auto &hcom_opdesc = sub_node_op_desc_list_[node_idx];
   GE_ASSERT_TRUE(AttrUtils::SetInt(hcom_opdesc, "_skn_hcom_input_addr", PtrToValue(input_data_addr)));
   GE_ASSERT_TRUE(AttrUtils::SetInt(hcom_opdesc, "_skn_hcom_output_addr", PtrToValue(output_data_addr)));
+  GE_ASSERT_TRUE(AttrUtils::SetInt(hcom_opdesc, "_skn_hcom_ws_addr", PtrToValue(ws_addr)));
 
   bool is_refresh_addr_op = false;
   auto &input_mem_types = sub_node_input_mem_types_list_[node_idx];
@@ -882,9 +885,9 @@ Status SuperKernelV2TaskInfo::SetHcomAttr(const size_t node_idx) {
   is_refresh_addr_op = !davinci_model_->IsStaticAddrFixed() && davinci_model_->IsFeatureBaseRefreshable()
                        && is_refresh_addr_op;
   GE_ASSERT_TRUE(AttrUtils::SetBool(hcom_opdesc, "_skn_hcom_need_refresh", is_refresh_addr_op));
-  GELOGI("set hcom %s input addr %p, output addr %p, is_refresh_addr_op %d, "
+  GELOGI("set hcom %s input addr %p, output addr %p, ws addr %p, is_refresh_addr_op %d, "
          "IsStaticAddrFixed %d, IsFeatureBaseRefreshable %d", hcom_opdesc->GetNamePtr(), input_data_addr,
-          output_data_addr, is_refresh_addr_op, davinci_model_->IsStaticAddrFixed(),
+          output_data_addr, ws_addr, is_refresh_addr_op, davinci_model_->IsStaticAddrFixed(),
           davinci_model_->IsFeatureBaseRefreshable());
   return SUCCESS;
 }
