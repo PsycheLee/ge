@@ -38,31 +38,6 @@ get_arch_name() {
     grep '^arch=' $scene_file | cut -d"=" -f2
 }
 
-remove_stub_softlink() {
-    local ref_dir="$1"
-    if [ ! -d "$ref_dir" ]; then
-        return
-    fi
-    local stub_dir="$2"
-    if [ ! -d "$stub_dir" ]; then
-        return
-    fi
-    local pwdbak="$(pwd)"
-    cd $stub_dir && chmod u+w . && ls -1 "$ref_dir" | xargs --no-run-if-empty rm -rf
-    cd $pwdbak
-}
-
-recreate_common_stub_softlink() {
-    local arch_name="$1"
-    local stub_dir="$2"
-    if [ ! -d "$stub_dir" ]; then
-        return
-    fi
-    local pwdbak="$(pwd)"
-    cd $stub_dir && [ -L "$arch_name/libgraph.so" ] && chmod u+w . && ln -s "$arch_name/libgraph.so" libgraph.so
-    cd $pwdbak
-}
-
 remove_softlink() {
     rm -rf $WHL_SOFTLINK_INSTALL_DIR_PATH/$1 > /dev/null 2>&1
 }

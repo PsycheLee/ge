@@ -81,31 +81,6 @@ get_arch_name() {
     grep '^arch=' $scene_file | cut -d"=" -f2
 }
 
-remove_stub_softlink() {
-    local ref_dir="$1"
-    if [ ! -d "$ref_dir" ]; then
-        return
-    fi
-    local stub_dir="$2"
-    if [ ! -d "$stub_dir" ]; then
-        return
-    fi
-    local pwdbak="$(pwd)"
-    cd $stub_dir && chmod u+w . && ls -1 "$ref_dir" | xargs --no-run-if-empty rm -rf
-    cd $pwdbak
-}
-
-recreate_common_stub_softlink() {
-    local arch_name="$1"
-    local stub_dir="$2"
-    if [ ! -d "$stub_dir" ]; then
-        return
-    fi
-    local pwdbak="$(pwd)"
-    cd $stub_dir && [ -f "$arch_name/libgraph.so" ] && chmod u+w . && ln -s "$arch_name/libgraph.so" libgraph.so
-    cd $pwdbak
-}
-
 whl_uninstall_package() {
     local _module="$1"
     local _module_apth="$2"
@@ -187,11 +162,9 @@ custom_uninstall() {
     if [ "$hetero_arch" != "y" ]; then
         local arch_name="$(get_arch_name $common_parse_dir/ge-executor)"
         local ref_dir="$common_parse_dir/ge-executor/lib64/stub/linux/$arch_name"
-        remove_stub_softlink "$ref_dir" "$common_parse_dir/ge-executor/lib64/stub"
     else
         local arch_name="$(get_arch_name $common_parse_dir/ge-executor)"
         local ref_dir="$common_parse_dir/ge-executor/lib64/stub/linux/$arch_name"
-        remove_stub_softlink "$ref_dir" "$common_parse_dir/ge-executor/lib64/stub"
     fi
 
     if [ "$hetero_arch" != "y" ]; then

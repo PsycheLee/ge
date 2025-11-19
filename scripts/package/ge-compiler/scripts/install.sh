@@ -730,9 +730,9 @@ upgrade_run() {
     if [ -f "$install_info" ]; then
         local ge_compiler_input_install_path=$(get_install_param "GE-COMPILER_Install_Path_Param" "${install_info}")
         local ge_compiler_install_type=$(get_install_param "GE-COMPILER_Install_Type" "${install_info}")
-    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge_compiler_install_path_param "$install_info_old") -ne 0 ]; then
-        local ge_compiler_input_install_path="$(grep -iw ge_compiler_install_path_param "$install_info_old" | cut -d"=" -f2-)"
-        local ge_compiler_install_type="$(grep -iw ge_compiler_install_type "$install_info_old" | cut -d"=" -f2-)"
+    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge-compiler_install_path_param "$install_info_old") -ne 0 ]; then
+        local ge_compiler_input_install_path="$(grep -iw ge-compiler_install_path_param "$install_info_old" | cut -d"=" -f2-)"
+        local ge_compiler_install_type="$(grep -iw ge-compiler_install_type "$install_info_old" | cut -d"=" -f2-)"
     else
         log "ERROR" "ERR_NO:0x0080;ERR_DES:Installation information no longer exists, please complete ${install_info} or ${install_info_old}"
         exit_install_log 1
@@ -775,9 +775,9 @@ uninstall_run() {
     if [ -f "$upgrade_install_info" ]; then
         local ge_compiler_input_install_path=$(get_install_param "GE-COMPILER_Install_Path_Param" "${upgrade_install_info}")
         local ge_compiler_install_type=$(get_install_param "GE-COMPILER_Install_Type" "${upgrade_install_info}")
-    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge_compiler_install_path_param "$install_info_old") -ne 0 ]; then
-        local ge_compiler_input_install_path="$(grep -iw ge_compiler_install_path_param "$install_info_old" | cut -d"=" -f2-)"
-        local ge_compiler_install_type="$(grep -iw ge_compiler_install_type "$install_info_old" | cut -d"=" -f2-)"
+    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge-compiler_install_path_param "$install_info_old") -ne 0 ]; then
+        local ge_compiler_input_install_path="$(grep -iw ge-compiler_install_path_param "$install_info_old" | cut -d"=" -f2-)"
+        local ge_compiler_install_type="$(grep -iw ge-compiler_install_type "$install_info_old" | cut -d"=" -f2-)"
     else
         log "ERROR" "ERR_NO:0x0080;ERR_DES:Installation information no longer exists, please complete ${upgrade_install_info} or ${install_info_old}"
         exit_uninstall_log 1
@@ -805,9 +805,9 @@ uninstall_run() {
             fi
             remove_dir_recursive "$install_top_path" "$upgrade_default_dir"
             if [ $(id -u) -eq 0 ]; then
-                if [ "$uninstall" = "y" ] && [ -f "$install_info_old" ] && [ $(grep -c -i ge_compiler_install_path_param "$install_info_old") -ne 0 ]; then
-                    sed -i '/ge_compiler_install_path_param=/Id' "$install_info_old" 2> /dev/null
-                    sed -i '/ge_compiler_install_type=/Id' "$install_info_old" 2> /dev/null
+                if [ "$uninstall" = "y" ] && [ -f "$install_info_old" ] && [ $(grep -c -i ge-compiler_install_path_param "$install_info_old") -ne 0 ]; then
+                    sed -i '/ge-compiler_install_path_param=/Id' "$install_info_old" 2> /dev/null
+                    sed -i '/ge-compiler_install_type=/Id' "$install_info_old" 2> /dev/null
                 fi
             fi
             new_echo "INFO" "ge-compiler package uninstalled successfully! Uninstallation takes effect immediately."

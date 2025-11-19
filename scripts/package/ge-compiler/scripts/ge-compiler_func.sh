@@ -141,9 +141,9 @@ update_install_info_hetero() {
     local pkg_version_dir=$2
     if [ -f "$install_info" ]; then
         chmod u+w "$(dirname $install_info)" "$install_info"
-        local new_install_path="$(grep -iw GE_COMPILER_Install_Path_Param $install_info)"
+        local new_install_path="$(grep -iw GE-COMPILER_Install_Path_Param $install_info)"
         local new_install_path="$(echo $new_install_path | awk -v version=$pkg_version_dir 'BEGIN{FS=OFS="/"} {$(NF-2)=version; print}')"
-        sed -i -e "s:GE_COMPILER_Install_Path_Param=.*:$new_install_path:" "$install_info"
+        sed -i -e "s:GE-COMPILER_Install_Path_Param=.*:$new_install_path:" "$install_info"
     fi
 }
 

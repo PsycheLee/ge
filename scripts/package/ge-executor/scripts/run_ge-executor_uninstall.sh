@@ -13,10 +13,12 @@ username="$(id -un)"
 usergroup="$(id -gn)"
 is_quiet=n
 curpath=$(dirname $(readlink -f "$0"))
+ge_executor_func_path="${curpath}/ge-executor_func.sh"
 common_func_path="${curpath}/common_func.inc"
 pkg_version_path="${curpath}/../version.info"
 
 . "${common_func_path}"
+. "${ge_executor_func_path}"
 
 if [ "$1" ]; then
     input_install_dir="${2}"
@@ -141,13 +143,15 @@ new_uninstall() {
 
     # 执行卸载
     custom_options="--custom-options=--common-parse-dir=$common_parse_dir,--logfile=$logfile,--stage=uninstall,--quiet=$is_quiet,--hetero-arch=$hetero_arch"
-    sh "$SOURCE_INSTALL_COMMON_PARSER_FILE" --package="ge_executor" --uninstall --username="$username" --usergroup="$usergroup" ${recreate_softlink_option} \
+    sh "$SOURCE_INSTALL_COMMON_PARSER_FILE" --package="ge-executor" --uninstall --username="$username" --usergroup="$usergroup" ${recreate_softlink_option} \
         --version=$pkg_version --version-dir=$pkg_version_dir \
         --docker-root="$docker_root" $custom_options "$common_parse_type" "$input_install_dir" "$SOURCE_FILELIST_FILE"
     if [ $? -ne 0 ]; then
         log "ERROR" "ERR_NO:0x0090;ERR_DES:failed to uninstall package."
         return 1
     fi
+
+    create_acl_empty_headers "$common_parse_dir" "$pkg_version_dir"
 
     if [ -n "$latest_path" ] && [ -d "$latest_path" ] && [ "x$(ls -A $latest_path 2>&1)" = "x" ]; then
         rm -rf "$latest_path"

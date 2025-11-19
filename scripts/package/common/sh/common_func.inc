@@ -1055,7 +1055,7 @@ is_multi_version_pkg() {
 _filelist_column() {
     local _filepath="$1"
     local _idx="$2"
-    tail -n +2 "$_filepath" | cut -d, -f${_idx} | sort | uniq
+    tail -n +2 "$_filepath" | grep -v '^#' | cut -d, -f${_idx} | sort | uniq
 }
 
 # 移除comm特性
