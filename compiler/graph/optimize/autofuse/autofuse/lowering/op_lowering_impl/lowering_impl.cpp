@@ -1703,6 +1703,17 @@ REGISTER_LOWERING(Reshape) {
                  "Skip lowering node %s, as: Failed to get input shape", node->GetNamePtr());
   std::vector<Expression> output_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  size_t short_idx = 0U;
+  std::vector<size_t> mul_idx;
+  bool need_realize = false;
+  // Shape为a,b <-> a*b 需要realize前面节点及该节点，当前功能后端不支持，直接返回。
+  need_realize = (dims.size() > output_dims.size())
+                     ? AutofuseUtils::CheckAndMulDetect(dims, output_dims, short_idx, mul_idx)
+                     : AutofuseUtils::CheckAndMulDetect(output_dims, dims, short_idx, mul_idx);
+  if (need_realize) {
+    return GRAPH_SUCCESS;
+  }
+
   auto x = loop::Load(node->GetInDataAnchor(0));
   auto reshape = loop::Reshape(x, dims, output_dims);
   GE_WARN_ASSERT(reshape.IsValid(), "skip lowering node %s, as: no specific reshape pattern matched", node->GetNamePtr());
