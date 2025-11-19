@@ -15,7 +15,7 @@
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "graph/ascendc_ir/ascir_register.h"
 #include "graph/utils/graph_utils.h"
-#include "toolchain/dlog_pub.h"
+#include "dlog_pub.h"
 #include "expression/const_values.h"
 #include "code_extractor.h"
 #include "ascendc_ir/utils/asc_graph_utils.h"
