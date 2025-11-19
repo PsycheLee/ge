@@ -16,6 +16,7 @@ protobuf_generate(data_flow_base_proto PROTO_SRCS PROTO_HDRS ${proto_src_files} 
 
 set(DATA_FLOW_BASE_SRC_LIST
     ${PROTO_SRCS}
+    utils/data_flow_utils.cc
 )
 
 ############ libdata_flow_base.so ############
@@ -54,6 +55,10 @@ target_link_libraries(data_flow_base PRIVATE
     intf_pub
     -Wl,--no-as-needed
     ascend_protobuf
+    static_mmpa
+    metadef_headers
+    unified_dlog
+    c_sec
     -Wl,--as-needed
     -lrt
     -ldl

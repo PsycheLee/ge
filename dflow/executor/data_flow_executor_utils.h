@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef DFLOW_BASE_UTILS_DFLOW_UTILS_H_
-#define DFLOW_BASE_UTILS_DFLOW_UTILS_H_
+#ifndef DFLOW_EXECUTOR_DATA_FLOW_EXECUTOR_UTILS_H_
+#define DFLOW_EXECUTOR_DATA_FLOW_EXECUTOR_UTILS_H_
 
 #include "ge/ge_api_types.h"
 #include "graph/ge_tensor.h"
@@ -23,4 +23,4 @@ class DataFlowExecutorUtils {
 };
 }
 
-#endif  // DFLOW_BASE_UTILS_DFLOW_UTILS_H_
+#endif  // DFLOW_EXECUTOR_DATA_FLOW_EXECUTOR_UTILS_H_
