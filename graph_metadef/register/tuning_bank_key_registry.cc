@@ -76,8 +76,8 @@ std::unordered_map<ge::AscendString, OpBankKeyFuncInfo> &OpBankKeyFuncRegistry::
 
 // v2
 std::unordered_map<ge::AscendString, OpBankKeyFuncInfoV2> &OpBankKeyFuncRegistryV2::RegisteredOpFuncInfoV2() {
-  static std::unordered_map<ge::AscendString, OpBankKeyFuncInfoV2> op_func_mapV2;
-  return op_func_mapV2;
+  static auto* op_func_mapV2 = new (std::nothrow) std::unordered_map<ge::AscendString, OpBankKeyFuncInfoV2>();
+  return *op_func_mapV2;
 }
 
 extern "C" void _ZN12tuningtiling21OpBankKeyFuncRegistryC1ERKN2ge12AscendStringERKSt8functionIFbRKSt10shared_ptrIvEmRN15ascend_nlohmann10basic_jsonISt3mapSt6vectorSsblmdSaNSA_14adl_serializerESD_IhSaIhEEEEEERKS5_IFbRS7_RmRKSH_EE() {}
