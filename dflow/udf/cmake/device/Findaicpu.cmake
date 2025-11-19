@@ -7,35 +7,33 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-if (TARGET aicpu_headers)
-    message(STATUS "Package aicpu_headers has been found.")
+if (TARGET datagw_headers)
+    message(STATUS "Package datagw_headers has been found.")
     return()
 endif()
 
-find_path(aicpu_INCLUDE_DIR
-    NAMES aicpu/aicpu_schedule/aicpusd_info.h
-    PATH_SUFFIXES
+find_path(datagw_INCLUDE_DIR
+        NAMES aicpu/aicpu_schedule/aicpusd_info.h
+        PATH_SUFFIXES
         pkg_inc/
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
 
-message(STATUS "udf aicpu_INCLUDE_DIR=${aicpu_INCLUDE_DIR}.")
-
-if(aicpu_INCLUDE_DIR)
+if(datagw_INCLUDE_DIR)
     include(CMakePrintHelpers)
-    message(STATUS "Variables in aicpu module:")
-    cmake_print_variables(aicpu_INCLUDE_DIR)
+    message(STATUS "Variables in datagw module:")
+    cmake_print_variables(datagw_INCLUDE_DIR)
 
-    add_library(aicpu_headers INTERFACE IMPORTED)
-    set_target_properties(aicpu_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR};${aicpu_INCLUDE_DIR}/aicpu;"
+    add_library(datagw_headers INTERFACE IMPORTED)
+    set_target_properties(datagw_headers PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${datagw_INCLUDE_DIR};${datagw_INCLUDE_DIR}/aicpu;"
     )
 
     include(CMakePrintHelpers)
-    cmake_print_properties(TARGETS aicpu_headers
-        PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
+    cmake_print_properties(TARGETS datagw_headers
+            PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )
 endif()
 
 # Cleanup temporary variables.
-set(aicpu_INCLUDE_DIR)
+set(datagw_INCLUDE_DIR)

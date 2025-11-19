@@ -1,3 +1,8 @@
+if (TARGET flow_func)
+    message(STATUS "Target flow_func already exists, not use flow_func in ge.")
+    return()
+endif ()
+
 ###for flow_func so
 set(flow_func_so_files
     flow_func_context.cpp
@@ -68,20 +73,4 @@ install(TARGETS flow_func OPTIONAL
     EXPORT flow_func-targets
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}
     RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}
-)
-
-add_library(flow_funcs_headers INTERFACE)
-target_include_directories(flow_funcs_headers INTERFACE
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../inc/external/flow_func>
-    $<INSTALL_INTERFACE:include>
-    $<INSTALL_INTERFACE:include/flow_func>
-)
-
-include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/function.cmake)
-
-install_package(
-    PACKAGE flow_func
-    TARGETS flow_funcs_headers
-    DIRECTORY   ${CMAKE_CURRENT_SOURCE_DIR}/../inc/external/flow_func
-    DESTINATION ${INSTALL_INCLUDE_DIR}/
 )
