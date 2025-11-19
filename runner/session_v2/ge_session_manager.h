@@ -18,12 +18,10 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "session_v2/inner_ge_session.h"
-#include "jit_execution/user_graphs_manager.h"
 #include "runtime/base.h"
 
 namespace ge {
 using InnerGeSessionPtr = std::shared_ptr<InnerGeSession>;
-using UserGraphsManagerPtr = std::shared_ptr<UserGraphsManager>;
 
 class GeSessionManager {
  public:
@@ -60,19 +58,12 @@ class GeSessionManager {
   /// @return InnerGeSessionPtr session
   InnerGeSessionPtr GetSession(SessionId session_id);
 
-  /// @ingroup ge_session
-  /// @brief get userGraphManager with specific session id
-  /// @param [in] session_id session id
-  /// @return UserGraphsManagerPtr userGraphManager
-  UserGraphsManagerPtr GetUserGraphsManager(SessionId session_id);
-
  private:
   Status GetNextSessionId(SessionId &next_session_id) const;
 
   Status SetRtContext(SessionId session_id, rtContext_t rt_context) const;
 
   std::map<SessionId, InnerGeSessionPtr> session_manager_map_;
-  std::map<SessionId, UserGraphsManagerPtr> user_graphs_manager_map_;
   std::mutex mutex_;
   bool init_flag_ = false;
 };
