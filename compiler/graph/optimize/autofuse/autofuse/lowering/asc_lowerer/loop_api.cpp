@@ -6,6 +6,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+#include "loop_api.h"
+
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -17,11 +19,11 @@
 #include "graph/node.h"
 #include "graph/symbolizer/symbolic.h"
 #include "utils/auto_fuse_config.h"
+#include "utils/autofuse_utils.h"
 #include "asc_overrides.h"
 #include "kernel_box.h"
 #include "loop_common.h"
 #include "loop_ops.h"
-#include "loop_api.h"
 
 #include "backend/backend_spec.h"
 
@@ -488,42 +490,6 @@ bool CheckAndGetDims(const std::vector<Expression> &long_dims, const std::vector
   return !dims.empty();
 }
 
-// 检测是否存在[a,b,c]->[a*b,c]的情况, 从第一个未找到shape开始，到shape大小相同为止，划定下标范围。
-bool CheckAndMulDetect(const std::vector<Expression> &long_dims, const std::vector<Expression> &short_dims, size_t &sort_idx, std::vector<size_t> &mul_idx) {
-  size_t dims_idx = 0U;
-  mul_idx.clear();
-  Expression total = Symbol(1);
-  for (size_t i = 0U; i < short_dims.size(); ++i) {
-    while (dims_idx < long_dims.size()) {
-      if (((i < short_dims.size()) && (SymbolicUtils::StaticCheckEq(short_dims[i], long_dims[dims_idx]) == kTrue)) &&
-          (SymbolicUtils::StaticCheckEq(total, Symbol(1)) == kTrue ||
-           SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue)) {
-        ++dims_idx;
-        break;
-      }
-      if (mul_idx.empty()) {
-        sort_idx = i;
-        ++i;
-      } else if (((dims_idx > 0U) && (mul_idx[mul_idx.size() - 1] != dims_idx - 1)) ||
-                 SymbolicUtils::StaticCheckEq(long_dims[dims_idx], Symbol(1)) == kTrue) {
-        return false;
-      }
-      mul_idx.push_back(dims_idx);
-      total = total * long_dims[dims_idx];
-      auto chk = SymbolicUtils::StaticCheckGt(total, short_dims[sort_idx]);
-      if (chk == kTrue || chk == kUnknown) {
-        return false;
-      }
-
-      ++dims_idx;
-    }
-  }
-  if (dims_idx < long_dims.size()) {
-    return false;
-  }
-
-  return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue;
-}
 // Reshape只做attr为默认参数，且不进行轴转换，能进行unsqueeze/squeeze的情况。[3,4]->[1,3,4]/[2,1,3]->[2,3]
 // 新增支持 [A*B, C]->[A,B,C]/[A,B,C]->[A*B,C]
 LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, const std::vector<Expression> &dst_dims) {
@@ -541,7 +507,7 @@ LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, cons
       }
       return reshape;
     }
-    if (CheckAndMulDetect(src_dims, dst_dims, short_idx, mul_idx)) {
+    if (AutofuseUtils::CheckAndMulDetect(src_dims, dst_dims, short_idx, mul_idx)) {
       reshape = LoopVar(std::make_shared<ReshapeOp>(op.Op(), src_dims, dst_dims, short_idx, mul_idx));
       return reshape;
     }
@@ -552,7 +518,7 @@ LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, cons
       }
       return reshape;
     }
-    if (CheckAndMulDetect(dst_dims, src_dims, short_idx, mul_idx)) {
+    if (AutofuseUtils::CheckAndMulDetect(dst_dims, src_dims, short_idx, mul_idx)) {
       reshape = LoopVar(std::make_shared<ReshapeOp>(op.Op(), src_dims, dst_dims, short_idx, mul_idx));
       return reshape;
     }

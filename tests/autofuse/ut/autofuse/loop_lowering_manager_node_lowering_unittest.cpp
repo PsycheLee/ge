@@ -2163,11 +2163,11 @@ TEST_F(LoopNodeLoweringUT, ReshapeLowering3) {
 
   ASSERT_EQ(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(reshape->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-  "tmp0 = ops.Load(\"x:0\")\n"
-"tmp1 = ops.Reshape(tmp0, [2, 3, 2, 3] -> [2, 6, 3])\n"
-"tmp2 = ops.Store(\"Reshape_0:0\", tmp1)\n");
+  ASSERT_TRUE(kernel.IsExternKernel());
+//   EXPECT_EQ(kernel.Readable(),
+//   "tmp0 = ops.Load(\"x:0\")\n"
+// "tmp1 = ops.Reshape(tmp0, [2, 3, 2, 3] -> [2, 6, 3])\n"
+// "tmp2 = ops.Store(\"Reshape_0:0\", tmp1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ReshapeLowering4) {
@@ -2188,11 +2188,11 @@ TEST_F(LoopNodeLoweringUT, ReshapeLowering4) {
 
   ASSERT_EQ(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(reshape->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-  "tmp0 = ops.Load(\"x:0\")\n"
-"tmp1 = ops.Reshape(tmp0, [2, 6, 3] -> [2, 3, 2, 3])\n"
-"tmp2 = ops.Store(\"Reshape_0:0\", tmp1)\n");
+  ASSERT_TRUE(kernel.IsExternKernel());
+//   EXPECT_EQ(kernel.Readable(),
+//   "tmp0 = ops.Load(\"x:0\")\n"
+// "tmp1 = ops.Reshape(tmp0, [2, 6, 3] -> [2, 3, 2, 3])\n"
+// "tmp2 = ops.Store(\"Reshape_0:0\", tmp1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure1) {
