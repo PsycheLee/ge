@@ -141,6 +141,8 @@ void GenConstructorDef(const AscIrDef &def, const std::string &attr_class, std::
   ss << " {" << std::endl;
   GenIrInputAndOutputDef(def, ss);
   GenOutTensorInitDef(def, ss);
+  ss << "    this->attr.api.compute_type =  static_cast<ge::ComputeType>(" << static_cast<int32_t>(def.GetComputeType())
+     << ");" << std::endl;
   if (need_graph) {
     ss << "    graph.AddNode(*this) ;" << std::endl << "  }" << std::endl;
   } else {
