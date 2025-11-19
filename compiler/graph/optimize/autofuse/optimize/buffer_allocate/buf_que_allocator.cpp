@@ -326,7 +326,7 @@ Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
 }
 
 bool BufQueAllocator::IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output) {
-  if (IsOps<Load>(node) || IsOps<Gather>(node)) {
+  if (IsOps<Load>(node) || IsOps<Gather>(node) || IsOps<Nddma>(node)) {
     return true;
   }
   for (const auto &input : output->anchor.GetPeerInDataAnchorsPtr()) {
