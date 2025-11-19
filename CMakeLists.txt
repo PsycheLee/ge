@@ -484,14 +484,14 @@ if (NOT BUILD_OPEN_PROJECT)
         ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
         RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub OPTIONAL COMPONENT opensdk
     )
-    install(FILES   ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/aicore_util_attr_define.h
-            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/aicore_util_types.h
-            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/fe_error_code.h
-            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/fe_log.h
-            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/lxfusion_json_util.h
-            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/base_config_parser.h
-            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/configuration.h
-    DESTINATION ${INSTALL_INCLUDE_DIR}/air/nneng/common COMPONENT opensdk EXCLUDE_FROM_ALL
+    install(FILES   ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/aicore_util_attr_define.h
+            ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/aicore_util_types.h
+            ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/fe_error_code.h
+            ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/fe_log.h
+            ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/lxfusion_json_util.h
+            ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/base_config_parser.h
+            ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/configuration.h
+    DESTINATION ${INSTALL_INCLUDE_DIR}/air/nn_engine/common COMPONENT opensdk EXCLUDE_FROM_ALL
     )
 
     install(DIRECTORY ${AIR_CODE_DIR}/inc/ DESTINATION ${INSTALL_INCLUDE_DIR}/air

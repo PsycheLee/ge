@@ -148,15 +148,15 @@ run_llt()
   if [ "X$ENABLE_FFTS_UT" = "Xon" ];then
     cd "${BASEPATH}/../"
     if [ "X$LLT_FILTER" = "X" ];then
-      ./$AIRDIR/build/tests/engines/fftseng/ut/ffts_ut
+      ./$AIRDIR/build/tests/engines/ffts_engine/ut/ffts_ut
     else
-      ./$AIRDIR/build/tests/engines/fftseng/ut/ffts_ut --gtest_filter="$LLT_FILTER"
+      ./$AIRDIR/build/tests/engines/ffts_engine/ut/ffts_ut --gtest_filter="$LLT_FILTER"
     fi
     if [ "X$ENABLE_LLT_COV" = "Xon" ]
     then
       cd "${BASEPATH}"
       mk_dir "${BASEPATH}/cov_ffts_ut/"
-      lcov -c -d build/tests/engines/fftseng/ut -o cov_ffts_ut/tmp.info
+      lcov -c -d build/tests/engines/ffts_engine/ut -o cov_ffts_ut/tmp.info
       lcov -r cov_ffts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_ut/coverage.info
       cd "${BASEPATH}/cov_ffts_ut/"
       genhtml coverage.info
@@ -165,15 +165,15 @@ run_llt()
   elif [ "X$ENABLE_FFTS_ST" = "Xon" ];then
     cd "${BASEPATH}/../"
     if [ "X$LLT_FILTER" = "X" ];then
-      ./$AIRDIR/build/tests/engines/fftseng/st/ffts_st
+      ./$AIRDIR/build/tests/engines/ffts_engine/st/ffts_st
     else
-      ./$AIRDIR/build/tests/engines/fftseng/st/ffts_st --gtest_filter="$LLT_FILTER"
+      ./$AIRDIR/build/tests/engines/ffts_engine/st/ffts_st --gtest_filter="$LLT_FILTER"
     fi
     if [ "X$ENABLE_LLT_COV" = "Xon" ]
     then
       cd "${BASEPATH}"
       mk_dir "${BASEPATH}/cov_ffts_st/"
-      lcov -c -d build/tests/engines/fftseng/st -o cov_ffts_st/tmp.info
+      lcov -c -d build/tests/engines/ffts_engine/st -o cov_ffts_st/tmp.info
       lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_st/coverage.info
       cd "${BASEPATH}/cov_ffts_st/"
       genhtml coverage.info
