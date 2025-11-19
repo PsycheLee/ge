@@ -42,7 +42,7 @@ std::string AxisGroup::ToString() const {
 }
 
 bool AxisGroup::IsEmpty() const {
-  return x_group.empty() && y_group.empty() && r_group.empty();
+  return x_group.empty() && y_group.empty() && r_group.empty() && n_group.empty();
 }
 
 extern "C" {
@@ -269,7 +269,7 @@ static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
 bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call, const bool is_ge_call) {
   // 先单独处理Ngroup 再做其他group的合并, 否则当前多套轴下无法做merge
   MergeNGroup(target, src);
-  if (target.IsEmpty()) {
+  if (target.x_group.empty() && target.y_group.empty() && target.r_group.empty()) {
     target = src;
     return true;
   }

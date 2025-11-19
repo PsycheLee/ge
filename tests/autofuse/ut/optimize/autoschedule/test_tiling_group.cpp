@@ -303,7 +303,7 @@ TEST_F(TilingGroupUT, axis_group_is_empty) {
 
   AxisGroup axis_group4;
   axis_group4.n_group = {0};
-  EXPECT_TRUE(axis_group4.IsEmpty());
+  EXPECT_FALSE(axis_group4.IsEmpty());
 
   AxisGroup axis_group5;
   EXPECT_TRUE(axis_group5.IsEmpty());
