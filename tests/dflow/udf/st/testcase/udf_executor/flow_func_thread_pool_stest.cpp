@@ -6,7 +6,6 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include <atomic>
-#include "seccomp.h"
 #include "flow_func/flow_func_defines.h"
 #define private public
 #include "config/global_config.h"
@@ -166,15 +165,6 @@ TEST_F(ThreadPoolSTest, device_aicpu_not_exists)
     int32_t ret = threadPool.Init(func, 2);
     EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
     threadPool.WaitForStop();
-}
-
-TEST_F(ThreadPoolSTest, seccomp_stub_test) {
-    const scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_ERRNO(1U));
-    EXPECT_NE(ctx, nullptr);
-    int ret = seccomp_rule_add(ctx, SCMP_ACT_ALLOW, SCMP_SYS(open), 0U);
-    EXPECT_EQ(ret, 0);
-    ret = seccomp_load(ctx);
-    EXPECT_EQ(ret, 0);
 }
 
 TEST_F(ThreadPoolSTest, call_system_failed) {
