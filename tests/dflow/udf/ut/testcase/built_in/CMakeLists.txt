@@ -1,140 +1,88 @@
-set(BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-set(SRC_PATH ${TOP_DIR}/ace/hiva/fwk/udf)
-
-set(proto_src_files
-    ${SRC_PATH}/proto/ff_udf_attr.proto
-    ${SRC_PATH}/proto/ff_udf_def.proto
-    ${SRC_PATH}/proto/ff_deployer.proto
-    ${SRC_PATH}/proto/ff_dynamic_sched.proto
-    ${SRC_PATH}/proto/ff_dump_data.proto
-)
-
-protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
-
-set(LOCAL_UDF_EXECUTOR_SRC_FILES
-    ${SRC_PATH}/flow_func/flow_func_manager.cpp
-    ${SRC_PATH}/flow_func/flow_func_config_manager.cpp
-    ${SRC_PATH}/flow_func/flow_func_context.cpp
-    ${SRC_PATH}/flow_func/flow_func_run_context.cpp
-    ${SRC_PATH}/flow_func/flow_func_processor.cpp
-    ${SRC_PATH}/flow_func/async_executor.cpp
-    ${SRC_PATH}/flow_func/flow_func_dumper.cpp
-    ${SRC_PATH}/flow_func/flow_func_params.cpp
-    ${SRC_PATH}/flow_func/single_func_wrapper.cpp
-    ${SRC_PATH}/flow_func/multi_func_wrapper.cpp
-    ${SRC_PATH}/flow_func/mbuf_flow_msg.cpp
-    ${SRC_PATH}/flow_func/mbuf_flow_msg_queue.cpp
-    ${SRC_PATH}/flow_func/flow_func_helper.cpp
-    ${SRC_PATH}/flow_func/out_options.cpp
-    ${SRC_PATH}/flow_func/flow_func_statistic.cpp
-    ${SRC_PATH}/model/attr_value_impl.cpp
-    ${SRC_PATH}/model/flow_func_model.cpp
-    ${SRC_PATH}/common/data_utils.cpp
-    ${SRC_PATH}/config/global_config.cpp
-    ${SRC_PATH}/execute/flow_func_thread_pool.cpp
-    ${SRC_PATH}/execute/flow_func_executor.cpp
-    ${SRC_PATH}/execute/flow_func_drv_manager.cpp
-    ${SRC_PATH}/execute/flow_model_impl.cpp
-    ${SRC_PATH}/execute/memory_statistic_manager.cpp
-    ${SRC_PATH}/execute/npu_sched_processor.cpp
-    ${SRC_PATH}/execute/main.cpp
-    ${SRC_PATH}/reader_writer/mbuf_reader.cpp
-    ${SRC_PATH}/reader_writer/mbuf_writer.cpp
-    ${SRC_PATH}/reader_writer/queue_wrapper.cpp
-    ${SRC_PATH}/reader_writer/proxy_queue_wrapper.cpp
-    ${SRC_PATH}/reader_writer/data_aligner.cpp
-    ${SRC_PATH}/flow_func/flow_func_timer.cpp
-    ${SRC_PATH}/flow_func/ascend_string.cpp
-    ${SRC_PATH}/flow_func/logger/flow_func_logger_impl.cpp
-    ${SRC_PATH}/flow_func/logger/flow_func_logger_manager.cpp
-    ${SRC_PATH}/flow_func/logger/flow_func_logger_flow_control.cpp
-    ${SRC_PATH}/stubs/seccomp/seccomp_stub.c
-    ${SRC_PATH}/toolchain/dump/udf_dump_manager.cpp
-    ${SRC_PATH}/toolchain/dump/udf_dump_task_host.cpp
-    ${SRC_PATH}/toolchain/dump/udf_dump_task_device.cpp
-    ${SRC_PATH}/toolchain/dump/udf_dump.cpp
-    ${PROTO_SRCS}
-)
-
-set(LOCAL_STUB_FILES
-    ../../../stub/slog_stub.cpp
-    ../../../stub/mmpa_stub.cc
-        ../../stub/drv_common_stub.cpp
-    ../../stub/drv_buf_stub.cpp
-    ../../stub/drv_queue_stub.cpp
-)
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
 
 set(BUILT_IN_LOCAL_STUB_FILES
-    ../../../builtin_stub/hccl_test_stub.cpp
-    ../../../builtin_stub/hal_stub.cpp
+        ../../../builtin_stub/hccl_test_stub.cpp
+        ../../../builtin_stub/hal_stub.cpp
 )
 
 # built in flow func ut
 set(LOCAL_BUILT_IN_FLOW_FUNC_SRC_FILES
-    ${LOCAL_UDF_EXECUTOR_SRC_FILES}
+        ${LOCAL_UDF_EXECUTOR_SRC_FILES}
 )
 file(GLOB_RECURSE LLM_FLOW_FUNC_SRC_FILES
-    ${SRC_PATH}/built_in/*.cpp
+        ${UDF_SRC_PATH}/built_in/*.cpp
 )
 
 set(LOCAL_BUILT_IN_FLOW_FUNC_TEST_CASE_FILES
-    ../../main.cpp
-    time_batch_flow_func_utest.cpp
-    count_batch_flow_func_utest.cpp
-    llm_service_flow_func_utest.cpp
+        ../../main.cpp
+        time_batch_flow_func_utest.cpp
+        count_batch_flow_func_utest.cpp
+        llm_service_flow_func_utest.cpp
 )
 
-add_executable(built_in_flow_func_ut
-    ${LOCAL_STUB_FILES}
-    ${BUILT_IN_LOCAL_STUB_FILES}
-    ${LOCAL_BUILT_IN_FLOW_FUNC_SRC_FILES}
-    ${LLM_FLOW_FUNC_SRC_FILES}
-    ${LOCAL_BUILT_IN_FLOW_FUNC_TEST_CASE_FILES}
+set(proto_src_files
+        ${UDF_SRC_PATH}/proto/ff_udf_attr.proto
+        ${UDF_SRC_PATH}/proto/ff_udf_def.proto
+        ${UDF_SRC_PATH}/proto/ff_deployer.proto
+        ${UDF_SRC_PATH}/proto/ff_dynamic_sched.proto
+        ${UDF_SRC_PATH}/proto/ff_dump_data.proto
 )
 
-target_include_directories(built_in_flow_func_ut PRIVATE
-    ${TOP_DIR}/inc
-    ${TOP_DIR}/inc/driver
-    ${TOP_DIR}/ace/comop/inc
-    ${TOP_DIR}/ace/comop/inc/external
-    ${TOP_DIR}/air/inc
-    ${TOP_DIR}/air/dflow/inc
-    ${TOP_DIR}/metadef/inc
-    ${TOP_DIR}/metadef/inc/external
-    ${SRC_PATH}/inc/external
-    ${SRC_PATH}/inc/external/flow_func
-    ${SRC_PATH}/
-    ${CMAKE_BINARY_DIR}/proto/udf_exe/proto
-    ../../../stub
-    ../../../
-    ${SRC_PATH}/built_in
+protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
+
+add_executable(ut_built_in_flow_func
+        ${PROTO_SRCS}
+        ${LOCAL_STUB_FILES}
+        ${BUILT_IN_LOCAL_STUB_FILES}
+        ${LOCAL_BUILT_IN_FLOW_FUNC_SRC_FILES}
+        ${LLM_FLOW_FUNC_SRC_FILES}
+        ${LOCAL_BUILT_IN_FLOW_FUNC_TEST_CASE_FILES}
 )
 
-target_link_libraries(built_in_flow_func_ut PRIVATE
-    c_sec
-    ascend_protobuf
-    -rdynamic
-    $<BUILD_INTERFACE:intf_llt_pub>
-    $<BUILD_INTERFACE:slog_headers>
-    $<BUILD_INTERFACE:mmpa_headers>
-    -lrt
-    -ldl
-)
-target_compile_options(built_in_flow_func_ut PRIVATE
-    -rdynamic
-    -fpermissive
-    -fsanitize=undefined
-    -static-libubsan
-    -fno-sanitize=alignment
-    -Werror
+target_include_directories(ut_built_in_flow_func PRIVATE
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/inc/graph_metadef
+        ${AIR_CODE_DIR}/dflow/inc
+        ${ASCEND_INSTALL_PATH}/include
+        ${UDF_SRC_PATH}/inc/external
+        ${UDF_SRC_PATH}/inc/external/flow_func
+        ${UDF_SRC_PATH}/
+        ${UDF_SRC_PATH}/built_in
+        ${CMAKE_BINARY_DIR}/proto/udf_exe/proto
+        ../../../stub
+        ../../../
+        ${SRC_PATH}/built_in
 )
 
-target_compile_definitions(built_in_flow_func_ut PRIVATE
-    STATISTIC
-    google=ascend_private
-    UDF_TEST
+target_link_libraries(ut_built_in_flow_func PRIVATE ${AIR_COMMON_LINK_OPTION}
+        c_sec
+        ascend_protobuf
+        -rdynamic
+        $<BUILD_INTERFACE:intf_llt_pub>
+        $<BUILD_INTERFACE:slog_headers>
+        $<BUILD_INTERFACE:mmpa_headers>
+        $<BUILD_INTERFACE:ascend_hal_headers>
+        $<BUILD_INTERFACE:datagw_headers>
+        GTest::gtest GTest::gmock GTest::gmock_main
 )
 
-run_llt_test(
-    TARGET built_in_flow_func_ut
+target_compile_options(ut_built_in_flow_func PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+        -rdynamic
+        -fpermissive
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+)
+
+target_compile_definitions(ut_built_in_flow_func PRIVATE
+        STATISTIC
+        google=ascend_private
+        UDF_TEST
 )
