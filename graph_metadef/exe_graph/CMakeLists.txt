@@ -46,7 +46,7 @@ target_link_libraries(lowering PRIVATE
     mmpa_headers
     metadef_headers
     c_sec
-    slog
+    unified_dlog
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
 )

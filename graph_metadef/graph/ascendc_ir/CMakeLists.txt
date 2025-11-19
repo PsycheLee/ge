@@ -38,7 +38,7 @@ target_link_libraries(aihac_ir
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         platform
         -Wl,--as-needed

@@ -25,7 +25,6 @@ set(COMPILE_OPTIONS
 set(COMPILE_DEFINITIONS
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
         google=ascend_private
-        LOG_CPP
         FUNC_VISIBILITY
         )
 
@@ -61,7 +60,7 @@ target_link_libraries(cmd_flag_info_static PRIVATE
 		intf_pub
 		c_sec
 		error_manager
-		slog
+		unified_dlog
 		mmpa_headers
 		static_mmpa
 		-lrt
@@ -124,7 +123,7 @@ target_link_libraries(atc_static PRIVATE
         parser_common
         json
         runtime
-        slog
+		unified_dlog
 	mmpa
         -lrt
         -ldl
