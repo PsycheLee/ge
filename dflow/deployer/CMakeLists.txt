@@ -309,11 +309,25 @@ target_link_libraries(deployer_daemon PRIVATE
         dl
         runtime
         dgw_client
-        $<$<STREQUAL:${BUILD_COMPONENT},dflow-executor>: -L${ASCEND_INSTALL_PATH}/lib64 -lge_common_base -lge_executor -lmodel_deployer>
-        $<$<NOT:$<STREQUAL:${BUILD_COMPONENT},dflow-executor>>: ge_common_base ge_executor_shared model_deployer>
         -Wl,--as-needed
         json
         )
+
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(deployer_daemon PRIVATE
+                -Wl,--no-as-needed
+                -L${ASCEND_INSTALL_PATH}/lib64
+                -lge_common_base
+                -lge_executor
+                -lmodel_deployer)
+else ()
+        target_link_libraries(deployer_daemon PRIVATE
+                -Wl,--no-as-needed
+                ge_common_base
+                ge_executor_shared
+                model_deployer)
+endif ()
+
 
 ########################################## npu_executor ###############################
 set(EXECUTOR_COMMON_SRC_LIST
@@ -404,8 +418,6 @@ target_link_libraries(npu_executor_main PRIVATE
         msprofiler_fwk_share
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
-        $<$<STREQUAL:${BUILD_COMPONENT},dflow-executor>: -L${ASCEND_INSTALL_PATH}/lib64 -lge_common -lge_common_base -lgraph -lgraph_base -lge_executor -ldavinci_executor -lhybrid_executor -lgert -lnpu_sched_model_loader>
-        $<$<NOT:$<STREQUAL:${BUILD_COMPONENT},dflow-executor>>: ge_common ge_common_base graph graph_base ge_executor_shared davinci_executor hybrid_executor gert npu_sched_model_loader>
         metadef
         static_mmpa
         json
@@ -413,6 +425,33 @@ target_link_libraries(npu_executor_main PRIVATE
         rt
         -Wl,--as-needed
         )
+
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(npu_executor_main PRIVATE
+                -Wl,--no-as-needed
+                -L${ASCEND_INSTALL_PATH}/lib64
+                -lge_common
+                -lge_common_base
+                -lgraph
+                -lgraph_base
+                -lge_executor
+                -ldavinci_executor
+                -lhybrid_executor
+                -lgert
+                -lnpu_sched_model_loader)
+else ()
+        target_link_libraries(npu_executor_main PRIVATE
+                -Wl,--no-as-needed
+                ge_common
+                ge_common_base
+                graph
+                graph_base
+                ge_executor_shared
+                davinci_executor
+                hybrid_executor
+                gert
+                npu_sched_model_loader)
+endif ()
 
 
 ########################################## host_cpu_executor ###############################
@@ -493,8 +532,6 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         profapi_share
         adump_server
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
-        $<$<STREQUAL:${BUILD_COMPONENT},dflow-executor>: -L${ASCEND_INSTALL_PATH}/lib64 -lge_common -lge_common_base -lgraph -lgraph_base -lge_executor -ldavinci_executor -lhybrid_executor -lgert -lnpu_sched_model_loader>
-        $<$<NOT:$<STREQUAL:${BUILD_COMPONENT},dflow-executor>>: ge_common ge_common_base graph graph_base ge_executor_shared davinci_executor hybrid_executor gert npu_sched_model_loader>
         metadef
         static_mmpa
         json
@@ -502,6 +539,33 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         rt
         -Wl,--as-needed
         )
+
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(host_cpu_executor_main PRIVATE
+                -Wl,--no-as-needed
+                -L${ASCEND_INSTALL_PATH}/lib64
+                -lge_common
+                -lge_common_base
+                -lgraph
+                -lgraph_base
+                -lge_executor
+                -ldavinci_executor
+                -lhybrid_executor
+                -lgert
+                -lnpu_sched_model_loader)
+else ()
+        target_link_libraries(host_cpu_executor_main PRIVATE
+                -Wl,--no-as-needed
+                ge_common
+                ge_common_base
+                graph
+                graph_base
+                ge_executor_shared
+                davinci_executor
+                hybrid_executor
+                gert
+                npu_sched_model_loader)
+endif ()
 
 install(TARGETS npu_sched_model_loader model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
