@@ -2876,7 +2876,9 @@ namespace es {
  */
 inline std::vector<EsTensorHolder> phony_Case(const EsTensorHolder &branch_index, const std::vector<EsTensorHolder> &input, int64_t output_num, std::vector<std::unique_ptr<ge::Graph>> branches) {
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = Esphony_Case(branch_index.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), static_cast<int64_t>(branches.size()));
+  auto esb_branches= static_cast<int64_t>(branches.size());
+
+  auto out = Esphony_Case(branch_index.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3540,7 +3542,9 @@ namespace es {
  */
 inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorHolder &opt_input, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> cond, std::vector<std::unique_ptr<ge::Graph>> branches) {
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = Esphony_mix_subgraphs(opt_input.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), static_cast<int64_t>(branches.size()));
+  auto esb_branches= static_cast<int64_t>(branches.size());
+
+  auto out = Esphony_mix_subgraphs(opt_input.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
