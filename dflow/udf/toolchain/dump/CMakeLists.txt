@@ -62,7 +62,7 @@ target_link_libraries(udf_dump PRIVATE
     $<BUILD_INTERFACE:mmpa_headers>
     $<BUILD_INTERFACE:ascend_hal_headers>
     $<BUILD_INTERFACE:c_sec_headers>
-    $<BUILD_INTERFACE:aicpu_headers>
+    $<BUILD_INTERFACE:datagw_headers>
     PUBLIC c_sec
     ascend_protobuf_static
     flow_func
