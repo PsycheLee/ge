@@ -33,6 +33,8 @@ ExternalProject_Add(protobuf_static_build
                         -DCMAKE_CXX_STANDARD=14
                         -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
                         -DCMAKE_CXX_LDFLAGS=${protobuf_LDFLAGS}
+                        -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
                         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/protobuf_static
                         -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
                         -Dprotobuf_ABSL_PROVIDER=module

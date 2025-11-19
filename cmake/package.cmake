@@ -296,7 +296,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/register.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_registry.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_attr_utils.h

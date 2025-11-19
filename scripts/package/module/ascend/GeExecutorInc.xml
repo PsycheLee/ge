@@ -61,7 +61,6 @@
         <file value="op_def.h" pkg_inner_softlink="ge-executor:/include/register/op_def.h"/>
         <file value="op_def_registry.h" pkg_inner_softlink="ge-executor:/include/register/op_def_registry.h"/>
         <file value="op_def_factory.h" pkg_inner_softlink="ge-executor:/include/register/op_def_factory.h"/>
-        <file value="register.h" pkg_inner_softlink="ge-executor:/include/register/register.h"/>
         <file value="tilingdata_base.h" pkg_inner_softlink="ge-executor:/include/register/tilingdata_base.h"/>
         <file value="op_tiling_registry.h" pkg_inner_softlink="ge-executor:/include/register/op_tiling_registry.h"/>
         <file value="op_tiling_attr_utils.h" pkg_inner_softlink="ge-executor:/include/register/op_tiling_attr_utils.h"/>

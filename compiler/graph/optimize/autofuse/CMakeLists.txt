@@ -113,7 +113,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 if (ENABLE_OPEN_SRC)
 #    find_package(nlohmann_json REQUIRED)
     find_package(json REQUIRED)
-    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+    if(NOT BUILD_PKG_COMPONENT)
         find_package(GTest CONFIG REQUIRED)
     endif()
     find_package(Boost CONFIG REQUIRED) #
