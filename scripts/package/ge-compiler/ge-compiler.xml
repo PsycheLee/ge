@@ -38,6 +38,7 @@
         <path value="ge-compiler/bin" install_mod="555"/>
         <path value="ge-compiler/lib64" install_mod="555"/>
         <path value="ge-compiler/lib64/stub" install_mod="555"/>
+        <path value="ge-compiler/lib64/plugin" install_mod="555"/>
         <path value="ge-compiler/lib64/plugin/nnengine" install_mod="555"/>
         <path value="ge-compiler/lib64/plugin/opskernel" install_mod="555"/>
         <path value="ge-compiler/lib64/plugin/pnecompiler" install_mod="555"/>
@@ -48,9 +49,12 @@
         <path value="ge-compiler/include/ge/cmake" install_mod="555"/>
         <path value="ge-compiler/include/graph" install_mod="555"/>
         <path value="ge-compiler/include/llm_datadist" install_mod="555"/>
+        <path value="ge-compiler/include/external" install_mod="555"/>
         <path value="ge-compiler/include/external/ge_common" install_mod="555"/>
         <path value="ge-compiler/include/register" install_mod="555"/>
         <path value="ge-compiler/include/register/scope" install_mod="555"/>
+        <path value="ge-compiler/include/acl" install_mod="555"/>
         <path value="ge-compiler/include/acl/error_codes" install_mod="555"/>
+        <path value="$(TARGET_ENV)/devlib" install_softlink="devlib"/>
     </dir_info>
 </config>

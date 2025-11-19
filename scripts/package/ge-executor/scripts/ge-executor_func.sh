@@ -141,9 +141,9 @@ update_install_info_hetero() {
     local pkg_version_dir=$2
     if [ -f "$install_info" ]; then
         chmod u+w "$(dirname $install_info)" "$install_info"
-        local new_install_path="$(grep -iw GE_EXECUTOR_Install_Path_Param $install_info)"
+        local new_install_path="$(grep -iw GE-EXECUTOR_Install_Path_Param $install_info)"
         local new_install_path="$(echo $new_install_path | awk -v version=$pkg_version_dir 'BEGIN{FS=OFS="/"} {$(NF-2)=version; print}')"
-        sed -i -e "s:GE_EXECUTOR_Install_Path_Param=.*:$new_install_path:" "$install_info"
+        sed -i -e "s:GE-EXECUTOR_Install_Path_Param=.*:$new_install_path:" "$install_info"
     fi
 }
 
@@ -210,3 +210,43 @@ remove_dir_recursive() {
     chmod "$oldmod" "$up_dir"
     remove_dir_recursive "$dir_start" "$up_dir"
 }
+
+gen_acl_header() {
+    local header="$1"
+    local bname="$(basename $header)"
+    if [ "$bname" = "acl_base_mdl.h" ] || [ "$bname" = "acl_mdl.h" ]; then
+        cat - << 'EOF' > "$header" 2> /dev/null
+/*!
+ * This is an empty file, included for compatibility with old version.
+ * If you want to use aclmdl api, please install the corresponding package to overrite this file.
+ * */
+EOF
+    elif [ "$bname" = "acl_op.h" ]; then
+        cat - << 'EOF' > "$header" 2> /dev/null
+/*!
+ * This is an empty file, included for compatibility with old version.
+ * If you want to use aclop api, please install the corresponding package to overrite this file.
+ * */
+EOF
+    fi
+}
+
+create_acl_empty_headers() {
+    local install_dir="$1"
+    local pkg_version_dir="$2"
+    local arch_name="$pkg_arch_name"
+    if [ -f "$install_dir/runtime/version.info" ] && \
+       [ -f "$install_dir/runtime/ascend_install.info" ]; then # if runtime package installed
+        local acl_headers_dir="$install_dir/$arch_name-linux/include/acl"
+        local acl_headers_dir_latest="$install_dir/../latest/$arch_name-linux/include/acl"
+        [ -d "$acl_headers_dir" ] && chmod u+w "$acl_headers_dir" "$acl_headers_dir_latest" && \
+        for header in acl_base_mdl.h acl_mdl.h acl_op.h; do
+            gen_acl_header "$acl_headers_dir/$header"
+            cd "$acl_headers_dir_latest" && \
+            ln -s "../../../../$pkg_version_dir/$arch_name-linux/include/acl/$header" "$header"
+        done
+        chmod u-w "$acl_headers_dir" "$acl_headers_dir_latest"
+    fi
+}
+
+pkg_arch_name="$(get_pkg_arch_name)"

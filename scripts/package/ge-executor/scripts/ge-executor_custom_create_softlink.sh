@@ -43,19 +43,6 @@ get_arch_name() {
     grep '^arch=' $scene_file | cut -d"=" -f2
 }
 
-create_stub_softlink() {
-    local stub_dir="$1"
-    if [ ! -d "$stub_dir" ]; then
-        return
-    fi
-    local arch_name="$2"
-    local pwdbak="$(pwd)"
-    cd $stub_dir && [ -d "$arch_name" ] && for so_file in $(find "$arch_name" -type f -o -type l); do
-        ln -sf "$so_file" "$(basename $so_file)"
-    done
-    cd $pwdbak
-}
-
 create_auto_tune_soft_link() {
     local _src_dir="$1"
     local _dst_dir="$2"

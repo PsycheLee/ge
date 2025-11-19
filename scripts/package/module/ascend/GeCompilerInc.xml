@@ -8,6 +8,8 @@
         <path value="$(TARGET_ENV)/include/acl" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/parser" install_mod="555"/>
+        <path value="python" install_mod="555"/>
+        <path value="python/site-packages" install_mod="555"/>
         <path value="python/site-packages/autofuse" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/llm_datadist" install_path="$(TARGET_ENV)/include/llm_datadist" install_type="devel" install_mod="440">

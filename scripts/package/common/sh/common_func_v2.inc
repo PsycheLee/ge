@@ -1249,7 +1249,7 @@ filter_feature_param() {
 # 读取fileist的第2行到最后行
 tail_filelist() {
     local filelist_path="$1"
-    tail -n +2 "$filelist_path"
+    tail -n +2 "$filelist_path" | grep -v '^#'
 }
 
 # 解析filelist.csv脚本
