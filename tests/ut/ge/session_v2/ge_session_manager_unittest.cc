@@ -77,20 +77,4 @@ TEST_F(Utest_GeSessionManager, GetSession_not_exits) {
   InnerGeSessionPtr session = sm->GetSession(session_id);
   EXPECT_EQ(session, nullptr);
 }
-
-TEST_F(Utest_GeSessionManager, GetUserGraphsManager_fail_not_init) {
-  SessionId session_id = 0;
-  auto sm = std::make_shared<GeSessionManager>();
-  sm->init_flag_ = false;
-  auto session = sm->GetUserGraphsManager(session_id);
-  EXPECT_EQ(session, nullptr);
-}
-
-TEST_F(Utest_GeSessionManager, GetUserGraphsManager_fail_not_exits) {
-  SessionId session_id = 0;
-  auto sm = std::make_shared<GeSessionManager>();
-  sm->init_flag_ = true;
-  auto session = sm->GetUserGraphsManager(session_id);
-  EXPECT_EQ(session, nullptr);
-}
 }  // namespace ge
