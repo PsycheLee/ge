@@ -16,6 +16,45 @@ from typing import Dict, Optional
 
 from ._lib_loader import load_lib_from_path
 
+# 常用C类型别名
+c_void_p = ctypes.c_void_p
+c_char_p = ctypes.c_char_p
+c_int = ctypes.c_int
+c_int32 = ctypes.c_int32
+c_int64 = ctypes.c_int64
+c_float = ctypes.c_float
+c_bool = ctypes.c_bool
+c_uint32 = ctypes.c_uint32
+c_uint64 = ctypes.c_uint64
+c_double = ctypes.c_double
+
+
+# C结构体定义
+class EsCTensorHolder(ctypes.Structure):
+    """C层 struct EsCTensorHolder"""
+    pass
+
+
+class EsCGraphBuilder(ctypes.Structure):
+    """C层 struct EsCGraphBuilder"""
+    pass
+
+
+class EsCGraph(ctypes.Structure):
+    """C层 struct EsCGraph"""
+    pass
+
+
+class EsCTensor(ctypes.Structure):
+    """C层 struct EsCTensor"""
+    pass
+
+
+# 指针类型定义
+EsCTensorHolderPtr = ctypes.POINTER(EsCTensorHolder)
+EsCGraphBuilderPtr = ctypes.POINTER(EsCGraphBuilder)
+EsCTensorPtr = ctypes.POINTER(EsCTensor)
+
 # 基础库
 BASE_LIB_NAME = "libeager_style_graph_builder_base.so"
 # 默认生成的es api的全量库
@@ -68,7 +107,7 @@ def is_generated_lib_available():
 
 def get_loaded_lib_names():
     """Get list of currently loaded library names.
-    
+
     Returns:
         List of library names that have been loaded and cached.
     """
@@ -77,7 +116,7 @@ def get_loaded_lib_names():
 
 def clear_lib_cache():
     """Clear the library cache.
-    
+
     Warning: This only clears Python references. The actual shared libraries
     remain loaded in the process memory and cannot be unloaded.
     """
@@ -86,13 +125,13 @@ def clear_lib_cache():
 
 def get_generated_lib(lib_name: str = None):
     """Get specified generated operator library.
-    
+
     Args:
         lib_name: Library name. If None, returns default library.
-        
+
     Returns:
         Loaded ctypes.CDLL object.
-        
+
     Raises:
         RuntimeError: If library is not available.
     """
@@ -120,46 +159,6 @@ def get_generated_lib(lib_name: str = None):
         _default_lib, _default_lib_available = lib, True
 
     return lib
-
-
-# 常用C类型别名
-c_void_p = ctypes.c_void_p
-c_char_p = ctypes.c_char_p
-c_int = ctypes.c_int
-c_int32 = ctypes.c_int32
-c_int64 = ctypes.c_int64
-c_float = ctypes.c_float
-c_bool = ctypes.c_bool
-c_uint32 = ctypes.c_uint32
-c_uint64 = ctypes.c_uint64
-c_double = ctypes.c_double
-
-
-# C结构体定义
-class EsCTensorHolder(ctypes.Structure):
-    """C层 struct EsCTensorHolder"""
-    pass
-
-
-class EsCGraphBuilder(ctypes.Structure):
-    """C层 struct EsCGraphBuilder"""
-    pass
-
-
-class EsCGraph(ctypes.Structure):
-    """C层 struct EsCGraph"""
-    pass
-
-
-class EsCTensor(ctypes.Structure):
-    """C层 struct EsCTensor"""
-    pass
-
-
-# 指针类型定义
-EsCTensorHolderPtr = ctypes.POINTER(EsCTensorHolder)
-EsCGraphBuilderPtr = ctypes.POINTER(EsCGraphBuilder)
-EsCTensorPtr = ctypes.POINTER(EsCTensor)
 
 # ============ GraphBuilder C API ============
 # 创建/销毁

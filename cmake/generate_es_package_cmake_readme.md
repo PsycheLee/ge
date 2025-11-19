@@ -154,6 +154,25 @@ add_es_library_and_whl(
 add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE es_math)
 ```
+> **提示**：如果工程中还有在编译阶段就需要 ES 头文件的 OBJECT/STATIC 中间目标，可额外添加
+> `add_dependencies(<中间目标> build_es_math)`（`build_es_***` 名称会随包名变化），以确保在编译该
+> 目标前已完成代码生成。最终的可执行或共享库只需 `target_link_libraries(... es_math)` 即可自动触发
+> 相关依赖。
+
+补充示例：包含对象库
+
+```cmake
+add_library(my_obj OBJECT foo.cc bar.cc)
+# 保证编译对象前先生成 es_math 头文件(推荐显示添加)
+add_dependencies(my_obj build_es_math)
+# 传递头文件搜索路径的作用
+target_link_libraries(my_obj PRIVATE es_math)
+
+add_executable(my_app $<TARGET_OBJECTS:my_obj>)
+target_link_libraries(my_app PRIVATE
+        es_math
+)
+```
 
 ### 示例 2: 只生成 C/C++ 库
 
