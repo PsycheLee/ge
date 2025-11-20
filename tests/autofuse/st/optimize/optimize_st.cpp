@@ -96,7 +96,7 @@ class GraphBuilder {
 };
 
 /**
-*          NetOutput
+ *          NetOutput
  *            |
  *          AscBc4
  *            |
@@ -3953,7 +3953,8 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   EXPECT_NE(impl_graph2->FindNode("add0"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("abs0"), nullptr);
   const auto &impl_graph2_brc1 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1"));
-  const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad_0"));
+  const auto &impl_graph2_rpd =
+      std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad_0"));
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
   const auto &impl_graph2_mul0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("mul0"));
@@ -5298,6 +5299,52 @@ TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {
   expect.push_back("1");
   expect.push_back("2");
   EXPECT_EQ(results[12], expect);
+}
+
+TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_ConvertSmallGroup) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  std::vector<int> concat_dim_sizes{64, 6, 28, 42};
+  auto s0 = graph.CreateSizeVar(32 * 64);
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  ::optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<::optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  size_t index = 0;
+  size_t last_end = 0;
+  for (const auto &group : groups) {
+    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end
+              << ", type: " << group.group_type << std::endl;
+    std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                          concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size
+              << std::endl;
+    EXPECT_EQ(group.start, last_end);
+    last_end = group.end;
+    ++index;
+  }
+  EXPECT_EQ(groups.size(), 2);
 }
 
 TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {
@@ -7654,7 +7701,7 @@ TEST_F(OptimizerSt, JustBatchMutmulBaisOffset) {
   data0.y.dtype = ge::DT_FLOAT16;
   *data0.y.axis = {z0.id, z1.id};
   data0.attr.api.compute_type = ComputeType::kComputeInvalid;
-  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.strides = {s1, ge::ops::One};
   *data0.y.repeats = {s0, s1};
   data0.ir_attr.SetIndex(0);
 
@@ -7663,7 +7710,7 @@ TEST_F(OptimizerSt, JustBatchMutmulBaisOffset) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT16;
-  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.strides = {s1, ge::ops::One};
   *load0.y.repeats = {s0, s1};
 
   Data data1("data1", graph);
@@ -7738,7 +7785,7 @@ TEST_F(OptimizerSt, JustBatchMutmulBaisOffset) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
 
@@ -7751,7 +7798,8 @@ TEST_F(OptimizerSt, JustBatchMutmulBaisOffset) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 8) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "BatchMatMulOffsetBias");
     }

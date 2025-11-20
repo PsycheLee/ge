@@ -52,6 +52,9 @@ class ConcatGroupPartitioner {
   ge::Status CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index, bool &need_split) const;
   ge::Status RecomputeInNodes(const ge::InDataAnchorPtr &in_anchor, size_t index,
                               std::map<std::string, ge::AscNodePtr> &name_to_new_nodes) const;
+  Status ParseConcatNode();
+  Status TryOptimizeGroupSize();
+  uint32_t MaxInputNumPerGroup() const;
 
   static constexpr uint32_t kGroupTypeDefault = 0x1;
   static constexpr uint32_t kGroupTypeAligned = 0x10;
@@ -73,13 +76,19 @@ class ConcatGroupPartitioner {
   int64_t index_start_ = -1;
   int64_t cur_size_ = 0;
   int64_t dtype_size_ = 0;
-  int64_t stride_ = 1;
+  int64_t stride_ = -1;
   bool can_use_small_tail_ = false;
   bool concat_by_transpose_ = false;
   bool is_concat_scalar_ = false;
+  bool use_default_group_ = false;
   std::set<std::string> consumed_;
   std::map<uint32_t, int64_t> group_type_to_limit_;
   std::map<std::string, std::string> name_to_origin_name_;
+  std::vector<int64_t> concat_dim_sizes_;
+  int64_t output_cols_ = -1;
+  int64_t known_rows_ = 1L;
+  int64_t total_rows_ = 0L;
+  int64_t default_cols_per_group_ = 0L;
 };
 }  // namespace optimize
 

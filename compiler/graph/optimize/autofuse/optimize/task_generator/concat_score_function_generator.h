@@ -20,6 +20,7 @@ class ConcatScoreFunctionGenerator {
   ~ConcatScoreFunctionGenerator() = default;
   Status Generate(std::string &score_func);
   Status GenerateForCheckSmallTail(std::string &score_func);
+  static void GenerateScoreOne(std::string &score_func);
 
  private:
   Status ParseStride();

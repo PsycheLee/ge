@@ -103,12 +103,12 @@ Status ConcatFusionCaseGenerator::AddTemplateForSplitConcat(const ascir::HintGra
   GE_ASSERT_TRUE(optimized_graph.CopyFrom(graph));
   auto concat_node = FindConcatNodes(optimized_graph).front();
   GE_CHK_STATUS_RET(Prepare(concat_node, concat_dim_), "Prepare failed");
-  bool split = false;
-  GE_CHK_STATUS_RET(SplitConcats(optimized_graph, concat_node, split), "SplitConcats failed");
+  split_concat_ = false;
+  GE_CHK_STATUS_RET(SplitConcats(optimized_graph, concat_node, split_concat_), "SplitConcats failed");
   GELOGI("Concat on non-first dim, split concat into groups templates generated, split = %d",
-         static_cast<int32_t>(split));
-  if (split) {
-    if (concat_node->outputs[0].attr.repeats[concat_dim_].IsConstExpr()) {
+         static_cast<int32_t>(split_concat_));
+  if (split_concat_) {
+    if (concat_node->outputs[0].attr.repeats[concat_dim_].IsConstExpr() && (!KeepOriginGraph(concat_node))) {
       // 经过split的性能更好, 防止ATT选错, 删除非Split的
       graphs.clear();
     }
@@ -142,7 +142,8 @@ Status ConcatFusionCaseGenerator::AddTemplateForSmallTail(const ascir::HintGraph
 Status ConcatFusionCaseGenerator::GenerateScoreFunctions(const std::vector<ascir::ImplGraph> &graphs,
                                                          size_t concat_dim,
                                                          std::vector<std::string> &score_functions) const {
-  if (support_small_tail_ && (graphs.size() > 1U)) {
+  GE_CHK_BOOL_RET_STATUS_NOLOG((graphs.size() > 1U), ge::SUCCESS);
+  if (support_small_tail_) {
     score_functions.resize(graphs.size());
     auto concat_node = FindConcatNodes(graphs.front()).front();
     GE_CHK_STATUS_RET(ConcatScoreFunctionGenerator(graphs.back(), concat_node, concat_dim)
@@ -152,6 +153,15 @@ Status ConcatFusionCaseGenerator::GenerateScoreFunctions(const std::vector<ascir
       GE_CHK_STATUS_RET(ConcatScoreFunctionGenerator(graphs.back(), concat_node, concat_dim)
                             .GenerateForCheckSmallTail(score_functions.back()),
                         "Failed to generate score func for small_tail_concat");
+    }
+  } else {
+    // 没有分组时, 优先UB全载的模板
+    if (!split_concat_) {
+      const auto concat_node = FindConcatNodes(graphs.front()).front();
+      if (KeepOriginGraph(concat_node)) {
+        score_functions.resize(graphs.size());
+        ConcatScoreFunctionGenerator::GenerateScoreOne(score_functions.front());
+      }
     }
   }
   return ge::SUCCESS;
@@ -595,5 +605,33 @@ Status ConcatFusionCaseGenerator::MarkNoMergeFirstAxis(std::vector<ascir::ImplGr
     }
   }
   return ge::SUCCESS;
+}
+
+bool ConcatFusionCaseGenerator::KeepOriginGraph(const ge::AscNodePtr &concat_node) const {
+  constexpr uint32_t kMaxNumInputs = 16;
+  return (!support_small_tail_) && (concat_node->inputs.Size() <= kMaxNumInputs) &&
+         IsSmallBlock(concat_node, concat_dim_);
+}
+
+bool ConcatFusionCaseGenerator::IsSmallBlock(const ge::AscNodePtr &concat_node, size_t concat_dim) {
+  constexpr int64_t kMaxOutputBlockSize = 16 * 1024;
+  const auto dtype_size = GetSizeByDataType(concat_node->outputs[0].attr.dtype);
+  GE_WARN_ASSERT(dtype_size > 0);
+  const auto &output_repeats = concat_node->outputs[0].attr.repeats;
+  int64_t output_size = dtype_size;
+  for (size_t i = concat_dim; i < output_repeats.size(); ++i) {
+    auto &dim_expr = output_repeats[i];
+    if (!dim_expr.IsConstExpr()) {
+      output_size = -1;
+      break;
+    }
+    int64_t dim_size = -1;
+    GE_WARN_ASSERT(dim_expr.GetConstValue(dim_size));
+    output_size *= dim_size;
+  }
+  const bool is_small_block = ((output_size >= 0) && (output_size < kMaxOutputBlockSize));
+  GELOGI("output shape = %s, concat_dim = %zu, is_small_block = %d", ge::ToString(output_repeats).c_str(), concat_dim,
+         static_cast<int32_t>(is_small_block));
+  return is_small_block;
 }
 } // namespace optimize

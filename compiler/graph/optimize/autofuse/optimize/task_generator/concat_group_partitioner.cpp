@@ -21,10 +21,18 @@
 
 namespace optimize {
 namespace {
-constexpr uint32_t kMaxInputNum = 48U;
 constexpr int32_t kAlignment = 32;
 constexpr int32_t kConcatAlgTranspose = 0;
 constexpr int64_t kVectorBlockSize = 256;
+constexpr int64_t kMinGroupNum = 2L;
+constexpr int64_t kMinGroupSizeByte = 1024U;
+
+template <typename T1, typename T2>
+int64_t CeilDiv(const T1 n1, const T2 n2) {
+  GE_ASSERT_TRUE(n1 != 0);
+  GE_ASSERT_TRUE(n2 != 0);
+  return ((static_cast<int64_t>(n1) - 1) / static_cast<int64_t>(n2)) + 1;
+}
 }  // namespace
 
 ConcatGroupPartitioner::ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_t concat_dim)
@@ -32,81 +40,42 @@ ConcatGroupPartitioner::ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_
 }
 
 Status ConcatGroupPartitioner::Initialize() {
-  // 防止group过小
-  ascir::ImplGraph graph("");
-  GE_ASSERT_SUCCESS(ge::AscGraphUtils::FromComputeGraph(concat_node_->GetOwnerComputeGraph(), graph));
-  const auto &output_attr = concat_node_->outputs[0].attr;
-  dtype_size_ = ge::GetSizeByDataType(output_attr.dtype);
-  GE_ASSERT_TRUE(dtype_size_ > 0,
-                 "unsupported dtype: %d, size = %ld",
-                 static_cast<int32_t>(output_attr.dtype),
-                 dtype_size_);
-  auto backend_spec = BackendSpec::GetInstance();
+  const auto backend_spec = BackendSpec::GetInstance();
   GE_ASSERT_NOTNULL(backend_spec);
   concat_by_transpose_ = (backend_spec->concat_alg == kConcatAlgTranspose);
+  default_cols_per_group_ = kMaxBlockSize / dtype_size_;
+  max_input_num_per_group_ = MaxInputNumPerGroup();
+  // row足够大时仅row就足够分核, 不需要group parallel，否则尝试分组
+  if (known_rows_ <= kGroupParallelRowThreshold) {
+    const auto new_size = static_cast<uint32_t>(CeilDiv(concat_dim_sizes_.size(), kMinGroupNum));
+    max_input_num_per_group_ = std::min(max_input_num_per_group_, new_size);
+  }
+  const auto &output_attr = concat_node_->outputs[0].attr;
   if (concat_by_transpose_) {
     const auto is_tail_concat = (concat_dim_ == output_attr.repeats.size() - 1UL);
     can_use_small_tail_ = is_tail_concat && (dtype_size_ == sizeof(uint16_t) || dtype_size_ == sizeof(uint32_t));
-  }
-  group_type_to_limit_[kGroupTypeDefault] = kMaxBlockSize / dtype_size_;
-  group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
-  group_type_to_limit_[kGroupTypeScalar] = kMaxBlockSize / dtype_size_;
-  group_type_to_limit_[kGroupTypeSmallTailAndAligned] = kMaxBlockSize / dtype_size_;
-  group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
-  int64_t known_rows = 1L;
-  bool all_known = true;
-  for (size_t i = 0; i < concat_dim_; ++i) {
-    const auto &expr = output_attr.repeats[i];
-    if (expr.IsConstExpr()) {
-      int64_t value = -1;
-      GE_ASSERT_TRUE(expr.GetConstValue(value) && (value >= 0));
-      known_rows *= value;
+    group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
+  } else {
+    if (output_cols_ > 0) {
+      GE_ASSERT_SUCCESS(TryOptimizeGroupSize());
     }
-    all_known = all_known && expr.IsConstExpr();
+    is_concat_scalar_ = (total_rows_ == 1);
   }
-  if (known_rows < kGroupParallelRowThreshold) {
-    constexpr uint32_t kLargeInputNum = 512;
-    constexpr uint32_t kMinGroupNum = 2U;
-    const uint32_t num_inputs = concat_node_->inputs.Size();
-    max_input_num_per_group_ = num_inputs / kMinGroupNum;
-    if (num_inputs % kMinGroupNum != 0) {
-      max_input_num_per_group_ += 1;
-    }
-    const uint32_t max_input_num =
-        num_inputs >= kLargeInputNum ? kMaxInputNum : (backend_spec->concat_alg == kConcatAlgTranspose) ? 32U : 16U;
-    max_input_num_per_group_ = std::min(max_input_num_per_group_, max_input_num);
-  }
-  is_concat_scalar_ = all_known && (known_rows == 1);
   GELOGI("output_repeat = %s, concat_dim = %zu, input_num = %u, max_input_num_per_group = %u",
          ge::ToString(output_attr.repeats).c_str(), concat_dim_, concat_node_->inputs.Size(), max_input_num_per_group_);
   return ge::SUCCESS;
 }
 
 Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups) {
+  GE_ASSERT_SUCCESS(ParseConcatNode());
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((stride_ == -1), ge::SUCCESS, "contains non-static dim after concat dim");
   GE_ASSERT_SUCCESS(Initialize());
-  const auto &output_attr = concat_node_->outputs[0].attr;
-  for (size_t i = concat_dim_ + 1; i < output_attr.repeats.size(); ++i) {
-    const auto &expr = output_attr.repeats[i];
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(!expr.IsConstExpr(), ge::SUCCESS, "contains non-static dim after concat dim");
-    int64_t value = -1;
-    GE_ASSERT_TRUE(expr.GetConstValue(value));
-    GE_ASSERT_TRUE(value >= 0);
-    stride_ *= value;
-  }
-  GELOGD("stride = %ld", stride_);
   const auto &all_in_data_anchors = concat_node_->GetAllInDataAnchorsPtr();
   for (size_t i = 0UL; i < all_in_data_anchors.size(); ++i) {
-    const auto &repeats = concat_node_->inputs[i].attr.repeats;
-    const auto &expr = repeats[concat_dim_];
-    int64_t size = -1;
-    if (expr.IsConstExpr()) {
-      GE_ASSERT_TRUE(expr.GetConstValue(size));
-      GE_ASSERT_TRUE(size >= 0);
-      size *= stride_;
-    }
+    const int64_t size = concat_dim_sizes_[i];
     const auto new_group_type = GetGroupType(size);
     // 需要单独一组的case: 动态, 或存在输出多引用, 或大小超过阈值
-    if (!expr.IsConstExpr() || ((size * dtype_size_) > kGroupEltSizeThreshold) || (new_group_type == kGroupTypeNone)) {
+    if ((size < 0) || ((size * dtype_size_) > kGroupEltSizeThreshold) || (new_group_type == kGroupTypeNone)) {
       if (index_start_ != -1) {
         GroupEnd(i);
       }
@@ -243,12 +212,16 @@ std::vector<const ge::Node *> ConcatGroupPartitioner::FindRootNodes(const ge::No
 }
 
 int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(uint32_t group_type) const {
-  return group_type_to_limit_.at(group_type);
+  const auto it = group_type_to_limit_.find(group_type);
+  return (it != group_type_to_limit_.end()) ? it->second : default_cols_per_group_;
 }
 
 uint32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
   if (is_concat_scalar_) {
     return (size <= (kVectorBlockSize / dtype_size_)) ? kGroupTypeScalar : kGroupTypeNone;
+  }
+  if (use_default_group_ > 0) {
+    return kGroupTypeDefault;
   }
   bool aligned = ((size * dtype_size_) % kAlignment) == 0;
   bool is_small_tail = (can_use_small_tail_ && (size <= kSmallTailLimit));
@@ -458,5 +431,87 @@ ge::Status ConcatGroupPartitioner::RecomputeInNodes(const ge::InDataAnchorPtr &i
   in_anchor->UnlinkAll();
   GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(dst_new_node->GetOutDataAnchor(0), in_anchor));
   return ge::SUCCESS;
+}
+
+Status ConcatGroupPartitioner::ParseConcatNode() {
+  const auto &output_attr = concat_node_->outputs[0].attr;
+  dtype_size_ = ge::GetSizeByDataType(output_attr.dtype);
+  GE_ASSERT_TRUE(dtype_size_ > 0, "unsupported dtype: %d", static_cast<int32_t>(output_attr.dtype));
+  int64_t stride = 1;
+  for (size_t i = concat_dim_ + 1; i < output_attr.repeats.size(); ++i) {
+    const auto &expr = output_attr.repeats[i];
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(!expr.IsConstExpr(), ge::SUCCESS, "contains non-static dim after concat dim");
+    int64_t value = -1;
+    GE_ASSERT_TRUE(expr.GetConstValue(value));
+    GE_ASSERT_TRUE(value >= 0);
+    stride *= value;
+  }
+  stride_ = stride;
+
+  int64_t concat_dim_size = -1;
+  if (output_attr.repeats[concat_dim_].IsConstExpr()) {
+    GE_ASSERT_TRUE(output_attr.repeats[concat_dim_].GetConstValue(concat_dim_size));
+    output_cols_ = concat_dim_size * stride_;
+  }
+  GELOGD("concat_dim_stride = %ld, concat_dim = %ld", stride_, concat_dim_size);
+
+  bool all_known = true;
+  for (size_t i = 0UL; i < concat_dim_; ++i) {
+    const auto &expr = output_attr.repeats[i];
+    if (expr.IsConstExpr()) {
+      int64_t value = -1;
+      GE_ASSERT_TRUE(expr.GetConstValue(value) && (value >= 0));
+      known_rows_ *= value;
+    }
+    all_known = all_known && expr.IsConstExpr();
+  }
+  total_rows_ = all_known ? known_rows_ : -1;
+  GELOGD("known rows = %ld, total_rows = %ld", known_rows_, total_rows_);
+
+  const auto &all_in_data_anchors = concat_node_->GetAllInDataAnchorsPtr();
+  for (size_t i = 0UL; i < all_in_data_anchors.size(); ++i) {
+    const auto &repeats = concat_node_->inputs[i].attr.repeats;
+    const auto &expr = repeats[concat_dim_];
+    if (expr.IsConstExpr()) {
+      int64_t size = -1;
+      GE_ASSERT_TRUE(expr.GetConstValue(size));
+      GE_ASSERT_TRUE(size >= 0);
+      size *= stride_;
+      concat_dim_sizes_.emplace_back(size);
+    } else {
+      concat_dim_sizes_.emplace_back(-1);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status ConcatGroupPartitioner::TryOptimizeGroupSize() {
+  GELOGD("all input concat dim is known shape, try optimize group size");
+  // prod(dims[concat_dim:])较小, 分组输出会使用跳写导致性能劣化，该场景尽量做不切分
+  const auto kMinColsPerGroup = kMinGroupSizeByte / dtype_size_;
+  use_default_group_ = true;
+  const auto num_inputs = concat_dim_sizes_.size();
+  auto num_groups = CeilDiv(concat_dim_sizes_.size(), max_input_num_per_group_);
+  GE_ASSERT_TRUE(num_groups > 0);  // impossible, just assert
+  int64_t avg_cols_per_group = output_cols_ / num_groups;
+  GELOGD("num_inputs = %zu, max_input_num_per_group = %u, estimated num_groups = %ld, cols_per_group = %ld", num_inputs,
+         max_input_num_per_group_, num_groups, avg_cols_per_group);
+  // 防止分group导致size过小，跳写导致性能劣化
+  if (avg_cols_per_group <= kMinColsPerGroup) {
+    avg_cols_per_group = kMinColsPerGroup;
+    max_input_num_per_group_ = std::max(max_input_num_per_group_, MaxInputNumPerGroup());
+    GELOGD("group is too small, adjust cols_per_group = %ld, max_input_num_per_group = %u", kMinColsPerGroup,
+           max_input_num_per_group_);
+  }
+  default_cols_per_group_ = avg_cols_per_group;
+  return ge::SUCCESS;
+}
+
+uint32_t ConcatGroupPartitioner::MaxInputNumPerGroup() const {
+  constexpr uint32_t kLargeInputNum = 512;
+  constexpr uint32_t kMaxInputNum = 48U;
+  const auto min_group_size = concat_by_transpose_ ? 32U : 16U;
+  const uint32_t max_input_num = (concat_dim_sizes_.size() >= kLargeInputNum) ? kMaxInputNum : min_group_size;
+  return max_input_num;
 }
 }  // namespace optimize

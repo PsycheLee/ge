@@ -46,6 +46,7 @@ constexpr int fp16_help_min_exponent = -24;
 constexpr int fp16_help_rec_one_exponent = 12;
 constexpr int help_min_precision = 50;
 constexpr double pow_base_two = 2.0;
+constexpr size_t kMaxConcatDynInputNum = 32UL;
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -74,6 +75,30 @@ const std::set<Permutation> SUPPORTED_FOUR_PERMS = {
     {3,1,2,0},
     {3,2,0,1}
 };
+
+graphStatus CollectConcatInputs(const NodePtr &node, int64_t concat_dim_tensor_index, int64_t concat_dim,
+                                std::vector<InDataAnchorPtr> &inputs, size_t &dyn_input_num) {
+  int64_t input_index = 0;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    if ((concat_dim_tensor_index != -1L) && (input_index++ == concat_dim_tensor_index)) {
+      continue;
+    }
+    std::vector<Expression> input_dims;
+    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(in_anchor, input_dims));
+    for (int64_t i = concat_dim; i < static_cast<int64_t>(input_dims.size()); ++i) {
+      if (!input_dims[i].IsConstExpr()) {
+        GELOGD("%s inputs[%d] is dynamic: %s", node->GetNamePtr(), in_anchor->GetIdx(),
+               ge::ToString(input_dims).c_str());
+        ++dyn_input_num;
+        break;
+      }
+    }
+    inputs.emplace_back(in_anchor);
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus LowerConcat(const NodePtr &node) {
   constexpr size_t kMaxFreeSymbols = 16;
   int64_t concat_dim = 0;
@@ -115,14 +140,12 @@ graphStatus LowerConcat(const NodePtr &node) {
                  node->GetNamePtr(), output_dims[concat_dim].FreeSymbols().size(), kMaxFreeSymbols);
 
   std::vector<InDataAnchorPtr> inputs;
-  int64_t input_index = 0;
-  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
-    GE_ASSERT_NOTNULL(in_anchor);
-    if ((concat_dim_tensor_index != -1L) && (input_index++ == concat_dim_tensor_index)) {
-      continue;
-    }
-    inputs.emplace_back(in_anchor);
-  }
+  size_t dyn_input_num = 0;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(CollectConcatInputs(node, concat_dim_tensor_index, concat_dim, inputs, dyn_input_num));
+  // 每个动态shape的输入会单独分组，太多会导致编译时间过长，函数栈过大等问题，性能大概率也不好
+  GE_WARN_ASSERT(dyn_input_num <= kMaxConcatDynInputNum,
+                 "Skip lowering node %s, as too many dynamic inputs: %zu, exceeds max value: %zu", node->GetNamePtr(),
+                 dyn_input_num, kMaxConcatDynInputNum);
   loop::StoreConcat(node->GetOutDataAnchor(0), inputs, static_cast<size_t>(concat_dim));
   return GRAPH_SUCCESS;
 }
@@ -239,6 +262,11 @@ graphStatus LowerTile(const NodePtr &node) {
             "Skip lowering node %s, as: multiples index (%zu) out of range (size=%zu)", node->GetNamePtr(),
             dim + new_axis_count, multiples.size());
   auto multiple = multiples[dim + new_axis_count];
+  auto has_dyn_dim = std::any_of(in_dims.cbegin() + dim, in_dims.cend(),
+                                 [](const ge::Expression &dim) -> bool { return (!dim.IsConstExpr()); });
+  GE_WARN_ASSERT(((!has_dyn_dim) || (static_cast<size_t>(multiple) <= kMaxConcatDynInputNum)),
+           "Skip lowering node %s, as too many dynamic inputs: %ld, exceeds max value: %zu", node->GetNamePtr(),
+           multiple, kMaxConcatDynInputNum);
   vector<InDataAnchorPtr> inputs(multiple, in_anchor);
   loop::StoreConcat(output_anchor, inputs, dim);
   return GRAPH_SUCCESS;

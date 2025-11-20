@@ -120,12 +120,12 @@ class ConcatScheduleCaseGeneratorTest : public ::testing::Test {
 
 TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_continuous_small_tail) {
   ge::AscGraph graph("concat_last_dim_graph");
-  std::vector<int> concat_dim_sizes{412,
-                                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-                                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-                                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-                                    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
-                                    16, 16, 16,};
+  std::vector<int> concat_dim_sizes{
+      412, 4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
+      4,   4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
+      4,   4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  16, 16, 16,
+      16,  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
+  };
   auto s0 = graph.CreateSizeVar("s0");
   auto concat_size = ge::Expression(ge::Symbol(0));
   std::vector<std::shared_ptr<Data>> data_ops;
@@ -157,10 +157,12 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_continuous_sma
   size_t index = 0;
   size_t last_end = 0;
   for (const auto &group : groups) {
-    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end
+              << ", type: " << group.group_type << std::endl;
     std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
                           concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
-    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size << std::endl;
+    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size
+              << std::endl;
     EXPECT_EQ(group.start, last_end);
     last_end = group.end;
     ++index;
@@ -168,11 +170,82 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_continuous_sma
   EXPECT_EQ(groups.size(), 5);
 }
 
-
 TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_1648_inputs) {
   ge::AscGraph graph("concat_last_dim_graph");
 
-  std::vector<int> concat_dim_sizes{5,9,5,5,5,5,5,9,5,5,5,9,5,527,25,5,5,5,5,5,5,5,5,5,5,5,5,129,129,5,5,5,13,21,5,25,5,5,5,5,5,5,5,5,5,5,5,5,5,9,1,5,5,5,5,5,5,9,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,1,45,1,129,45,1,1,45,1,145,25,1,17,5,21,25,9,1,9,9,537,529,473,457,9,69,1,69,1,69,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,17,1,1,1,1,21,1,1,1,17,1,1,17,1,17,1,17,1,1,1,1,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,17,5,5,1,5,1,1,1,17,1,1,1,17,1,1,17,1,17,1,17,1,1,1,5,5,5,441,5,1,1,5,17,9,321,1,17,1,17,1,9,1,9,17,9,1,17,305,537,529,473,457,17,449,17,377,5,17,1,1,1,1,17,1,1,1,17,1,1,17,1,17,1,17,1,1,1,5,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,9,9,9,9,9,9,33,33,33,321,385,17,333,381,385,385,385,377,305,1,9,21,305,377,305,441,369,369,369,377,305,23,1,1,1,29,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,21,25,1,33,1,5,5,39,17,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,17,33,17,33,33,17,5,5,5,5,5,13,5,13,29,5,29,13,13,13,13,5,13,13,29,29,13,13,13,13,17,17,17,17,17,17,95,17,17,21,21,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,77,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,21,5,13,13,13,5,13,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,13,13,5,5,13,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,21,21,21,21,21,21,21,21,21,21,1,5,21,21,45,1,17,25,1,17,145,25,1,1,1,17,1,17,1,17,1,1,1,1,1,17,1,1,9,1,25,1,9,1,25,1,17,1,1,45,1,45,1,45,17,9,5,5,5,21,21,5,13,13,29,29,29,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,13,13,13,13,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,21,21,21,21,21,21,21,21,21,21,5,21,17,33,33,33,1,1,9,493,493,493,629,1,25,25,17,17,17,17,17,9,9,17,17,17,17,9,9,17,17,25,73,5,29,5,29,13,29,5,45,29,25,25,89,25,25,73,25,33,25,29,33,33,73,65,65,65,65,65,65,73,5,5,29,13,13,13,5,13,13,29,5,29,33,33,33,5,13,5,29,73,65,25,33,9,441,9,441,9,441,9,441,9,441,9,441,29,5,37,37,5,5,37,5,37,5,37,5,5,37,5,5,37,37,5,5,37,5,37,5,37,5,5,37,5,5,1,37,1,1,37,1,1,5,1,1,5,1,1,37,1,1,5,37,5,1,1,37,1,1,5,5,37,1,1,5,5,1,37,1,1,37,1,1,5,1,1,5,1,1,37,1,1,5,37,5,1,1,37,1,1,5,5,37,1,1,5,5,1,1,5,5,1,17,17,1,1,1,1,1,5,1,5,5,1,1,1,1,5,17,1,1,1,1,1,1,25,129,1,69,29,29,29,29,1,25,1,1,1,1,41,41,9,1,177,41,1,1,77,1,137,161,1,1,65,1,29,9,17,9,9,5,65,33,1,1,1,69,1,33,17,1,1,1,37,1,5,17,5,9,33,9,1,5,1,1,73,1,1,1,1,1,1,1,1,1,269,1,1,1,1,33,17,1,1,1,1,73,13,25,1,1,49,9,1,177,17,1,1,17,1,1,1,17,17,1,1,1,1,1,1,17,1,5,5,5,5,5,5,5,15,25,1,1,1,9,451,1,17,17,1,1,1,25,475,1,1,1,1,21,17,17,17,1,1,17,17,1,1,17,1,17,1,1,465,1,9,1,1,17,17,17,1,1,1,1,1,1,177,1,1,1,33,17,17,33,33,17,17,17,1,9,33,33,49,33,33,33,1,17,17,1,1,73,17,1,189,17,21,1,33,1,33,1,25,33,1,1,1,9,45,155,25,17,9,9,9,5,5,21,45,9,17,17,25,1,17,1,1,1,17,25,1,9,9,9,5,1,1,1,45,1,1,45,1,1,45,1,9,17,5,21,9,9,1,9,1,5,21,21,45,1,9,5,17,1,1,5,25,165,53,33,9,25,201,33,1,33,29,17,29,33,49,33,145,33,9,41,9,41,9,41,25,9,9,1,41,41,1,41,25,5,1,5,5,17,1,17,49,17,1,21,1,33,25,1,21,1,5,5,5,9,9,1,1,1,1,13,1,1,1,1,1,1,1,63,17,1,1,1,1,1,1,1,9,13,9,9,9,9,9,5,17,5,5,13,17,17,465,29,197,1,27,33,1,33,33,33,21,1,1,1,1,33,33,1,17,21,41,21,393,9,447,429,447,5,5,33,45,33,33,13,9,21,1,21,1,13,13,13,1,13,13,13,31,1,1,1,1,1,1,1,1,1,393,17,5,1,13,9,1,1,1,25,1,1,233,1,17,17,1,17,17,17,1,1,21,17,647,1,1,1,1,1,17,1,17,21,9,13,13,9,13,9,9,5,1,21,33,21,17,1,133,9,1,1,1,33,1,59,9,1,17,9,1,1,1,1,1,1,1,1,9,1,9,9,1,9,1,1,1,1,17,17,17,17,17,17,17,1,5,17,1,1,1,17,1,17,17,1,17,17,17,1,1,1,17,1,17,1,1,1,17,17,1,17,1,17,1,1,1,1,9,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,17,1,1,1,25,13,9,13,45,45,45,45,45,45,45,45,45,45,9,1,17,17,5,5,5,5,5,33,5,17,17,17,5,5,5,5,5,5,5,5,5,17,17,17,17,17,17,17,17,17,17,9,9,9,9,9,9,9,9,9,9,5,5,5,5,5,5,17,17,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,9,9,17,1,1,1,5,5,1,17,17,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,17,1,1,1,1,17,1,1,1,17,1,1,17,1,17,1,17,1,1,1,17,1,1,1,1,17,1,1,1,17,1,1,17,1,17,1,17,1,1,1,69,9,9,537,529,473,457,9,69,537,529,473,457,9,69,17,17,9,9,17,17,17,17,5,5,5,5,17,17,9,9,17,17,17,17};
+  std::vector<int> concat_dim_sizes{
+      5,   9,   5,   5,   5,   5,   5,   9,   5,   5,   5,   9,   5,   527, 25,  5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   129, 129, 5,   5,   5,   13,  21,  5,   25,  5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   9,   1,   5,   5,   5,   5,   5,   5,   9,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   5,   1,   1,   1,   45,  1,   129, 45,  1,   1,   45,  1,   145, 25,  1,   17,  5,   21,
+      25,  9,   1,   9,   9,   537, 529, 473, 457, 9,   69,  1,   69,  1,   69,  1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   17,  1,   1,   1,   1,   21,  1,   1,   1,   17,  1,   1,   17,
+      1,   17,  1,   17,  1,   1,   1,   1,   1,   1,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   5,   5,   5,   17,  5,   5,   1,   5,   1,   1,   1,   17,  1,   1,   1,   17,  1,   1,
+      17,  1,   17,  1,   17,  1,   1,   1,   5,   5,   5,   441, 5,   1,   1,   5,   17,  9,   321, 1,   17,  1,   17,
+      1,   9,   1,   9,   17,  9,   1,   17,  305, 537, 529, 473, 457, 17,  449, 17,  377, 5,   17,  1,   1,   1,   1,
+      17,  1,   1,   1,   17,  1,   1,   17,  1,   17,  1,   17,  1,   1,   1,   5,   1,   5,   5,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   9,   9,   9,
+      9,   9,   9,   9,   33,  33,  33,  321, 385, 17,  333, 381, 385, 385, 385, 377, 305, 1,   9,   21,  305, 377, 305,
+      441, 369, 369, 369, 377, 305, 23,  1,   1,   1,   29,  1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   21,  25,  1,   33,  1,   5,   5,   39,  17,  5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   1,   17,  33,  17,  33,  33,  17,  5,   5,   5,   5,   5,
+      13,  5,   13,  29,  5,   29,  13,  13,  13,  13,  5,   13,  13,  29,  29,  13,  13,  13,  13,  17,  17,  17,  17,
+      17,  17,  95,  17,  17,  21,  21,  1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   77,  1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   21,  5,   13,  13,  13,  5,
+      13,  5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   13,  13,  5,   5,   13,  5,
+      5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   21,  21,  21,  21,  21,  21,  21,  21,  21,
+      21,  1,   5,   21,  21,  45,  1,   17,  25,  1,   17,  145, 25,  1,   1,   1,   17,  1,   17,  1,   17,  1,   1,
+      1,   1,   1,   17,  1,   1,   9,   1,   25,  1,   9,   1,   25,  1,   17,  1,   1,   45,  1,   45,  1,   45,  17,
+      9,   5,   5,   5,   21,  21,  5,   13,  13,  29,  29,  29,  5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   13,  13,  13,  13,  5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   21,  21,  21,  21,  21,  21,  21,  21,  21,  21,  5,   21,  17,  33,  33,  33,  1,   1,   9,   493, 493,
+      493, 629, 1,   25,  25,  17,  17,  17,  17,  17,  9,   9,   17,  17,  17,  17,  9,   9,   17,  17,  25,  73,  5,
+      29,  5,   29,  13,  29,  5,   45,  29,  25,  25,  89,  25,  25,  73,  25,  33,  25,  29,  33,  33,  73,  65,  65,
+      65,  65,  65,  65,  73,  5,   5,   29,  13,  13,  13,  5,   13,  13,  29,  5,   29,  33,  33,  33,  5,   13,  5,
+      29,  73,  65,  25,  33,  9,   441, 9,   441, 9,   441, 9,   441, 9,   441, 9,   441, 29,  5,   37,  37,  5,   5,
+      37,  5,   37,  5,   37,  5,   5,   37,  5,   5,   37,  37,  5,   5,   37,  5,   37,  5,   37,  5,   5,   37,  5,
+      5,   1,   37,  1,   1,   37,  1,   1,   5,   1,   1,   5,   1,   1,   37,  1,   1,   5,   37,  5,   1,   1,   37,
+      1,   1,   5,   5,   37,  1,   1,   5,   5,   1,   37,  1,   1,   37,  1,   1,   5,   1,   1,   5,   1,   1,   37,
+      1,   1,   5,   37,  5,   1,   1,   37,  1,   1,   5,   5,   37,  1,   1,   5,   5,   1,   1,   5,   5,   1,   17,
+      17,  1,   1,   1,   1,   1,   5,   1,   5,   5,   1,   1,   1,   1,   5,   17,  1,   1,   1,   1,   1,   1,   25,
+      129, 1,   69,  29,  29,  29,  29,  1,   25,  1,   1,   1,   1,   41,  41,  9,   1,   177, 41,  1,   1,   77,  1,
+      137, 161, 1,   1,   65,  1,   29,  9,   17,  9,   9,   5,   65,  33,  1,   1,   1,   69,  1,   33,  17,  1,   1,
+      1,   37,  1,   5,   17,  5,   9,   33,  9,   1,   5,   1,   1,   73,  1,   1,   1,   1,   1,   1,   1,   1,   1,
+      269, 1,   1,   1,   1,   33,  17,  1,   1,   1,   1,   73,  13,  25,  1,   1,   49,  9,   1,   177, 17,  1,   1,
+      17,  1,   1,   1,   17,  17,  1,   1,   1,   1,   1,   1,   17,  1,   5,   5,   5,   5,   5,   5,   5,   15,  25,
+      1,   1,   1,   9,   451, 1,   17,  17,  1,   1,   1,   25,  475, 1,   1,   1,   1,   21,  17,  17,  17,  1,   1,
+      17,  17,  1,   1,   17,  1,   17,  1,   1,   465, 1,   9,   1,   1,   17,  17,  17,  1,   1,   1,   1,   1,   1,
+      177, 1,   1,   1,   33,  17,  17,  33,  33,  17,  17,  17,  1,   9,   33,  33,  49,  33,  33,  33,  1,   17,  17,
+      1,   1,   73,  17,  1,   189, 17,  21,  1,   33,  1,   33,  1,   25,  33,  1,   1,   1,   9,   45,  155, 25,  17,
+      9,   9,   9,   5,   5,   21,  45,  9,   17,  17,  25,  1,   17,  1,   1,   1,   17,  25,  1,   9,   9,   9,   5,
+      1,   1,   1,   45,  1,   1,   45,  1,   1,   45,  1,   9,   17,  5,   21,  9,   9,   1,   9,   1,   5,   21,  21,
+      45,  1,   9,   5,   17,  1,   1,   5,   25,  165, 53,  33,  9,   25,  201, 33,  1,   33,  29,  17,  29,  33,  49,
+      33,  145, 33,  9,   41,  9,   41,  9,   41,  25,  9,   9,   1,   41,  41,  1,   41,  25,  5,   1,   5,   5,   17,
+      1,   17,  49,  17,  1,   21,  1,   33,  25,  1,   21,  1,   5,   5,   5,   9,   9,   1,   1,   1,   1,   13,  1,
+      1,   1,   1,   1,   1,   1,   63,  17,  1,   1,   1,   1,   1,   1,   1,   9,   13,  9,   9,   9,   9,   9,   5,
+      17,  5,   5,   13,  17,  17,  465, 29,  197, 1,   27,  33,  1,   33,  33,  33,  21,  1,   1,   1,   1,   33,  33,
+      1,   17,  21,  41,  21,  393, 9,   447, 429, 447, 5,   5,   33,  45,  33,  33,  13,  9,   21,  1,   21,  1,   13,
+      13,  13,  1,   13,  13,  13,  31,  1,   1,   1,   1,   1,   1,   1,   1,   1,   393, 17,  5,   1,   13,  9,   1,
+      1,   1,   25,  1,   1,   233, 1,   17,  17,  1,   17,  17,  17,  1,   1,   21,  17,  647, 1,   1,   1,   1,   1,
+      17,  1,   17,  21,  9,   13,  13,  9,   13,  9,   9,   5,   1,   21,  33,  21,  17,  1,   133, 9,   1,   1,   1,
+      33,  1,   59,  9,   1,   17,  9,   1,   1,   1,   1,   1,   1,   1,   1,   9,   1,   9,   9,   1,   9,   1,   1,
+      1,   1,   17,  17,  17,  17,  17,  17,  17,  1,   5,   17,  1,   1,   1,   17,  1,   17,  17,  1,   17,  17,  17,
+      1,   1,   1,   17,  1,   17,  1,   1,   1,   17,  17,  1,   17,  1,   17,  1,   1,   1,   1,   9,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   17,  1,   1,   1,   25,  13,  9,
+      13,  45,  45,  45,  45,  45,  45,  45,  45,  45,  45,  9,   1,   17,  17,  5,   5,   5,   5,   5,   33,  5,   17,
+      17,  17,  5,   5,   5,   5,   5,   5,   5,   5,   5,   17,  17,  17,  17,  17,  17,  17,  17,  17,  17,  9,   9,
+      9,   9,   9,   9,   9,   9,   9,   9,   5,   5,   5,   5,   5,   5,   17,  17,  1,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   9,   9,   17,  1,   1,   1,   5,   5,   1,   17,
+      17,  1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   17,  1,   1,   1,   1,   17,  1,   1,   1,   17,  1,   1,   17,  1,
+      17,  1,   17,  1,   1,   1,   17,  1,   1,   1,   1,   17,  1,   1,   1,   17,  1,   1,   17,  1,   17,  1,   17,
+      1,   1,   1,   69,  9,   9,   537, 529, 473, 457, 9,   69,  537, 529, 473, 457, 9,   69,  17,  17,  9,   9,   17,
+      17,  17,  17,  5,   5,   5,   5,   17,  17,  9,   9,   17,  17,  17,  17};
   auto s0 = graph.CreateSizeVar("s0");
   auto concat_size = ge::Expression(ge::Symbol(0));
   std::vector<std::shared_ptr<Data>> data_ops;
@@ -204,15 +277,17 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_1648_inputs) {
   size_t index = 0;
   size_t last_end = 0;
   for (const auto &group : groups) {
-    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end
+              << ", type: " << group.group_type << std::endl;
     std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
                           concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
-    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size << std::endl;
+    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size
+              << std::endl;
     EXPECT_EQ(group.start, last_end);
     last_end = group.end;
     ++index;
   }
-//  EXPECT_EQ(groups.size(), 36);
+  //  EXPECT_EQ(groups.size(), 36);
 }
 
 TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcatStatiThenDynamic) {
@@ -425,6 +500,99 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_AlignAndSmallT
   EXPECT_EQ(results.size(), 2);
 }
 
+TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_ConvertSmallGroup) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  std::vector<int> concat_dim_sizes{64, 6, 28, 42};
+  auto s0 = graph.CreateSizeVar(32 * 64);
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  dlog_setlevel(0, 0, 1);
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  size_t index = 0;
+  size_t last_end = 0;
+  for (const auto &group : groups) {
+    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end
+              << ", type: " << group.group_type << std::endl;
+    std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                          concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size
+              << std::endl;
+    EXPECT_EQ(group.start, last_end);
+    last_end = group.end;
+    ++index;
+  }
+  EXPECT_EQ(groups.size(), 2);
+}
+
+TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_ConvertSmallGroup2) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  std::vector<int> concat_dim_sizes{4, 8, 8, 8, 8, 16, 16};
+  auto s0 = graph.CreateSizeVar(32 * 64);
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  dlog_setlevel(0, 0, 1);
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  size_t index = 0;
+  size_t last_end = 0;
+  for (const auto &group : groups) {
+    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end
+              << ", type: " << group.group_type << std::endl;
+    std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                          concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size
+              << std::endl;
+    EXPECT_EQ(group.start, last_end);
+    last_end = group.end;
+    ++index;
+  }
+}
+
 TEST_F(ConcatScheduleCaseGeneratorTest, concat_tail_dim1_scene) {
   ge::AscGraph graph("concat_last_dim_graph");
   auto s0 = ge::Symbol("s0");
@@ -577,7 +745,6 @@ TEST_F(ConcatScheduleCaseGeneratorTest, concat_data_to_different_axis) {
   out.attr.api.type = ge::ApiType::kAPITypeBuffer;
   out.x = store.y;
   out.ir_attr.SetIndex(0);
-
 
   optimize::ConcatFusionCaseGenerator generator;
   std::vector<AscGraph> generated_graphs;

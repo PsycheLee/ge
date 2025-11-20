@@ -73,6 +73,8 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   static Status AddTemplateIfCanFitInOneKernel(const ge::AscNodePtr &concat_node, ascir::HintGraph &graph,
                                                std::vector<ascir::ImplGraph> &graphs);
   static Status MarkNoMergeFirstAxis(std::vector<ascir::ImplGraph> &graphs);
+  bool KeepOriginGraph(const ge::AscNodePtr &concat_node) const;
+  static bool IsSmallBlock(const ge::AscNodePtr &concat_node, size_t concat_dim);
 
   std::vector<ge::AscNodePtr> post_concat_nodes_;
   std::map<std::string, std::vector<int32_t>> out_node_name_to_indices_;
@@ -81,6 +83,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   size_t concat_dim_ = std::numeric_limits<size_t>::max();
   bool support_small_tail_ = false;
   bool convert_to_store_ = false;
+  bool split_concat_ = false;
 };
 }  // namespace optimize
 

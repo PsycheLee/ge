@@ -603,8 +603,8 @@ ununsed nodes: []
 )");
 }
 
-TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
-  int concatN = 64;
+TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLowering) {
+  int concatN = 33;
   [this, concatN]() {
     vector<es::Tensor> datas;
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
@@ -628,6 +628,42 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
     abs2.SetSymbolShape({"64", "s1", "s2"});
     auto abs3 = es::Abs(abs2);
     abs3.SetSymbolShape({"64", "s1", "s2"});
+    es_graph_->SetOutput(abs3, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  auto readable = ReadableComputeGraph(cg, false);
+  EXPECT_TRUE(readable.find("ge.ConcatD") != std::string::npos);
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
+  int concatN = 64;
+  [this, concatN]() {
+    vector<es::Tensor> datas;
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"1", "16", "32"});
+    int i = 1;
+    for (; i < concatN; i++) {
+      string str = "data" + to_string(i);
+      auto datatmp = es_graph_->CreateInput(i, str.c_str(), nullptr);
+      datatmp.SetSymbolShape({"1", "16", "32"});
+      datas.push_back(datatmp);
+    }
+
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"1", "16", "32"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"1", "16", "32"});
+    datas.push_back(abs1);
+    auto concat = es::ConcatD(datas, 0, concatN);
+    concat.SetSymbolShape({"64", "16", "32"});
+    auto abs2 = es::Abs(concat);
+    abs2.SetSymbolShape({"64", "16", "32"});
+    auto abs3 = es::Abs(abs2);
+    abs3.SetSymbolShape({"64", "16", "32"});
     es_graph_->SetOutput(abs3, 0);
   }();
 
@@ -662,13 +698,13 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting1) {
     for (; i < concatN; i++) {
       string str = "data" + to_string(i);
       auto datatmp = es_graph_->CreateInput(i, str.c_str(), nullptr);
-      datatmp.SetSymbolShape({"1", "s1", "s2"});
+      datatmp.SetSymbolShape({"1", "16", "32"});
       datas.push_back(datatmp);
       datas.push_back(datatmp);
     }
 
     auto concat = es::ConcatD(datas, 0, 2 * concatN);
-    concat.SetSymbolShape({"64", "s1", "s2"});
+    concat.SetSymbolShape({"64", "16", "32"});
     es_graph_->SetOutput(concat, 0);
   }();
 

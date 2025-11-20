@@ -189,4 +189,12 @@ Status ConcatScoreFunctionGenerator::GenerateForCheckSmallTail(std::string &scor
   score_func = ss_.str();
   return ASCCOMMON_SUC;
 }
+
+void ConcatScoreFunctionGenerator::GenerateScoreOne(std::string &score_func) {
+  std::stringstream ss;
+  ss << "int32_t CalcScore(const AutofuseTilingData &tiling_data) {" << std::endl;
+  ss << "  return 1;" << std::endl;
+  ss << "}" << std::endl;
+  score_func = ss.str();
+}
 }  // optimize
