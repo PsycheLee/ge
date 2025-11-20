@@ -73,7 +73,7 @@ set(engine_common_includes
     ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+    ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
@@ -111,7 +111,7 @@ set(tf_engine_src_test_files
 
 set(tf_engine_includes
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine/tf_engine/
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+    ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${CMAKE_BINARY_DIR}/proto/aicpu/
 )
@@ -137,7 +137,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+        ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
@@ -150,7 +150,7 @@ else ()
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+        ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto

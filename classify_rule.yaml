@@ -142,17 +142,17 @@ fe:
   team: "fusion_engine"
   src:
     release:
-      - compiler/graphcompiler/engines/nneng
+      - compiler/engines/nn_engine
       - compiler/graphcompiler/CMakeLists.txt
       - compiler/graphcompiler/engines/CMakeLists.txt
     unrelease:
-      - tests/engines/nneng
+      - tests/engines/nn_engine
       - tests/engines/CMakeLists.txt
       - cmake
       - scripts/build.sh
       - scripts/build_fe.sh
-      - compiler/graphcompiler/engines/nneng/utils/common/cann_kb_adapter.cc
-      - compiler/graphcompiler/engines/nneng/op_compile_adapter
+      - compiler/engines/nn_engine/utils/common/cann_kb_adapter.cc
+      - compiler/engines/nn_engine/op_compile_adapter
   llt:
     ut_check:true
     st_check:true
@@ -162,12 +162,12 @@ ffts:
   team: "fusion_engine"
   src:
     release:
-      - compiler/graphcompiler/engines/fftseng
+      - compiler/engines/ffts_engine
     unrelease:
-      - tests/engines/fftseng
+      - tests/engines/ffts_engine
       - scripts/build_ffts.sh
-      - compiler/graphcompiler/engines/fftseng/common/ffts_constants.cc
-      - compiler/graphcompiler/engines/fftseng/inc/ffts_log.h
+      - compiler/engines/ffts_engine/common/ffts_constants.cc
+      - compiler/engines/ffts_engine/inc/ffts_log.h
   llt:
     ut_check:true
     st_check:true

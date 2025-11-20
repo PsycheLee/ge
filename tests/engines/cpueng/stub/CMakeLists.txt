@@ -25,7 +25,7 @@ set(engine_common_includes
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+    ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
 )

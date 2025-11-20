@@ -42,7 +42,7 @@ union Fp32Bits {
  * @brief 将 FP16 (uint16_t) 转换为 float
  * @param fp16_val FP16 的位模式 (uint16_t)
  * @return 转换后的 float 值
- * @note 参考 compiler/graphcompiler/engines/nneng/utils/common/math_util.cc 的实现
+ * @note 参考 compiler/engines/nn_engine/utils/common/math_util.cc 的实现
  * 当前不能反向依赖，所以自己实现了一份
  */
 inline float Fp16ToFloat(uint16_t fp16_val) {
