@@ -268,6 +268,9 @@ bool LoadGatherOp::InferDataType(const std::vector<DataType> &input_dtypes,
 }
 
 graphStatus StoreOp::RealizeImpl() {
+  for (size_t i = 0U; i < dims_.size(); ++i) {
+    dims_[i] = dims_[i].Simplify();
+  }
   LoopCtx loop_ctx(dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
   const auto &loop_axis = loop_ctx.loop_axis;

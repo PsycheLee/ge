@@ -241,11 +241,10 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
     auto nodes = kernel_box.GetAscendIrNodes();
     vector<const ge::Node *> compute_ops = GetComputeOps(nodes);
     if (kernel_box.IsRealized()) {
-      if (!compute_ops.empty()) {
-        realized_kernel_boxes.emplace_back(kernel_box);
-      } else {
-        GELOGI("Fall back lowering for node scope: %s. As no Compute node", kernel_box.DebugString().c_str());
+      if (compute_ops.empty()) {
+        GELOGI("Special lowering for node scope: %s. As no Compute node", kernel_box.DebugString().c_str());
       }
+      realized_kernel_boxes.emplace_back(kernel_box);
     }
   }
   if (realized_kernel_boxes.empty()) {
@@ -259,11 +258,9 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
     }
     return realized_kernel_boxes;
   }
-
+  // view op also lowering to ascbc
   for (auto &kernel_box : realized_kernel_boxes) {
-    if (kernel_box.GetAscendIrNodes().size() >= config.min_ascend_ir_nodes) {
-      return realized_kernel_boxes;
-    }
+    return realized_kernel_boxes;
   }
 
   GELOGI("All kernel box of node %s is too small:", node->GetName().c_str());
