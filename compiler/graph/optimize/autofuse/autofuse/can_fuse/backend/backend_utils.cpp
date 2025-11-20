@@ -43,6 +43,22 @@ size_t FindIndex(const Container &container, const ValueType &value) {
   return std::distance(container.begin(), it);
 }
 
+bool IsLoadConnectedToSplit(const NodePtr &load_node) {
+  const auto load_out_anchor = load_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(load_out_anchor);
+  const auto load_peer_in_anchors = load_out_anchor->GetPeerInDataAnchors();
+  for (auto &load_peer_in_anchor: load_peer_in_anchors) {
+    GE_ASSERT_NOTNULL(load_peer_in_anchor);
+    const auto load_peer_in_node = load_peer_in_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(load_peer_in_node);
+    if (load_peer_in_node->GetType() == kSplitType) {
+      GELOGD("load node %s is followed by split node %s.", load_node->GetName().c_str(), load_peer_in_node->GetName().c_str());
+      return true;
+    }
+  }
+  return false;
+}
+
 Status SwapSchedAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info, std::vector<int64_t> &sched_axis) {
   if (sched_axis.empty()) {
     return SUCCESS;
@@ -1101,6 +1117,11 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
     // 用备份的tensor_attr和node_attr恢复/还原load_node对应的attr
     GE_ASSERT_SUCCESS(RecoverNodeAscTensorAttrAndAscNodeAttr(load_node, backup_node_attr_and_tensor_attr));
     std::vector<ViewOpAttrInfo> attr_infos;
+    if (IsLoadConnectedToSplit(pre_load_node)) {
+      GELOGD("data node: %s(%s), pre graph is split type, do not transfer data output tensor to pre data node.",
+             data_node->GetNamePtr(), data_node->GetType().c_str());
+      continue;
+    }
     if (IsSimplestLoad(node1, pre_load_node, pre_data_node, attr_infos)) {
       // 如果前序的load是不包含view操作，直接更新data output tensor
       GELOGD(

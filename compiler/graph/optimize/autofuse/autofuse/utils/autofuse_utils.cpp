@@ -595,4 +595,55 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
 
   return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue;
 }
+
+graphStatus AutofuseUtils::GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec,
+                                               const std::string &input) {
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor val_tensor;
+  if (op.GetInputConstData(input.c_str(), val_tensor) != ge::SUCCESS) {
+    GELOGI("Force skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+    return GRAPH_FAILED;
+  }
+  const auto dims = val_tensor.GetTensorDesc().GetShape().GetDims();
+  GE_ASSERT_TRUE(dims.size() <= 1U, "Input tensor must be a scalar or vector");
+  const auto num_dim = dims.empty() ? 1L : dims[0];
+  GE_ASSERT_TRUE(num_dim >= 0L, "Input tensor must be positive");
+  GE_ASSERT_NOTNULL(val_tensor.GetData());
+  const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
+  for (int64_t idx = 0L; idx < num_dim; ++idx) {
+    if (dtype == ge::DT_INT32) {
+      int32_t tensor_val = *reinterpret_cast<const int32_t *>(val_tensor.GetData() + idx * sizeof(int32_t));
+      value_vec.emplace_back(tensor_val);
+    } else if (dtype == ge::DT_INT64) {
+      int64_t tensor_val = *reinterpret_cast<const int64_t *>(val_tensor.GetData() + idx * sizeof(int64_t));
+      value_vec.emplace_back(tensor_val);
+    } else {
+      GELOGW("Input tensor must be int32 or int64");
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AutofuseUtils::GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
+                                              const std::string &attr_name) {
+  int64_t attr_val = 0;
+  if (AttrUtils::GetInt(node->GetOpDesc(), attr_name, attr_val)) {
+    value_vec.emplace_back(attr_val);
+    return GRAPH_SUCCESS;
+  }
+  if (AttrUtils::GetListInt(node->GetOpDesc(), attr_name, value_vec)) {
+    return GRAPH_SUCCESS;
+  }
+  return GRAPH_FAILED;
+}
+
+graphStatus AutofuseUtils::GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
+                                                   const std::string &input, const std::string &attr) {
+  if (GetListIntFromAttr(node, value_vec, attr) == GRAPH_SUCCESS) {
+    return GRAPH_SUCCESS;
+  }
+  GE_ASSERT_GRAPH_SUCCESS(GetListIntFromInput(node, value_vec, input));
+  return GRAPH_SUCCESS;
+}
+
 }  // namespace ge

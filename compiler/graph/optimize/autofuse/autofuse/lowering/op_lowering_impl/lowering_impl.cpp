@@ -272,55 +272,6 @@ graphStatus LowerTile(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
-graphStatus GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &input = "") {
-  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
-  ge::Tensor val_tensor;
-  if (op.GetInputConstData(input.c_str(), val_tensor) != ge::SUCCESS) {
-    GELOGI("Force skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
-    return GRAPH_FAILED;
-  }
-  const auto dims = val_tensor.GetTensorDesc().GetShape().GetDims();
-  GE_WARN_ASSERT(dims.size() <= 1, "Input tensor must be a scalar or vector");
-  const auto num_dim = dims.empty() ? 1 : dims[0];
-  GE_WARN_ASSERT(num_dim >= 0, "Input tensor must be positive");
-  GE_WARN_ASSERT(val_tensor.GetData() != nullptr);
-  const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
-  for (int64_t idx = 0; idx < num_dim; ++idx) {
-    if (dtype == ge::DT_INT32) {
-      int32_t tensor_val = *reinterpret_cast<const int32_t *>(val_tensor.GetData() + idx * sizeof(int32_t));
-      value_vec.emplace_back(tensor_val);
-    } else if (dtype == ge::DT_INT64) {
-      int64_t tensor_val = *reinterpret_cast<const int64_t *>(val_tensor.GetData() + idx * sizeof(int64_t));
-      value_vec.emplace_back(tensor_val);
-    } else {
-      GE_WARN_ASSERT(false, "Input tensor must be int32 or int64");
-    }
-  }
-  return GRAPH_SUCCESS;
-}
-
-graphStatus GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
-                               const std::string &attr_name = "") {
-  int64_t attr_val = 0;
-  if (AttrUtils::GetInt(node->GetOpDesc(), attr_name, attr_val)) {
-    value_vec.emplace_back(attr_val);
-    return GRAPH_SUCCESS;
-  }
-  if (AttrUtils::GetListInt(node->GetOpDesc(), attr_name, value_vec)) {
-    return GRAPH_SUCCESS;
-  }
-  return GRAPH_FAILED;
-}
-
-graphStatus GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &input = "",
-                                    const std::string &attr = "") {
-  if (GetListIntFromAttr(node, value_vec, attr) == GRAPH_SUCCESS) {
-    return GRAPH_SUCCESS;
-  }
-  GE_WARN_ASSERT(GetListIntFromInput(node, value_vec, input) == GRAPH_SUCCESS);
-  return GRAPH_SUCCESS;
-}
-
 graphStatus BroadCastByInDataAnchors(const vector<InDataAnchorPtr> &indata_anchors, std::vector<loop::Index> &indices, loop::Index &broadcasted) {
   for (auto &in_anchor : indata_anchors) {
     GE_ASSERT_NOTNULL(in_anchor);
@@ -559,7 +510,7 @@ graphStatus LowerSlice(const NodePtr &node) {
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
   GE_ASSERT(!x_dims.empty());
   vector<int64_t> offsets = {};
-  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, offsets, "offsets", "offsets") == GRAPH_SUCCESS,
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, offsets, "offsets", "offsets") == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get offsets.", node->GetNamePtr());
   GE_ASSERT(!offsets.empty());
   vector<Expression> start;
@@ -588,10 +539,10 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_ASSERT(!x_dims.empty());
   vector<int64_t> begin_list = {};
   vector<int64_t> stride_list = {};
-  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS,
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get begin.", node->GetNamePtr());
   GE_ASSERT(!begin_list.empty());
-  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS,
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get strides.", node->GetNamePtr());
   GE_ASSERT(!stride_list.empty());
   vector<Expression> start;
@@ -646,13 +597,13 @@ bool CheckEndDimHasOne(const NodePtr &node) {
 
 graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Expression> &size_splits) {
   vector<int64_t> num_split_list = {};
-  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS,
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get num_split.", node->GetNamePtr());
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
   if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
-    GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
+    GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
                    "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
     GE_ASSERT(!size_splits_list.empty());
     for (size_t i = 0; i < size_splits_list.size(); ++i) {
@@ -666,6 +617,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
 
 graphStatus LowerSplit(const NodePtr &node) {
   GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
+  string not_lowering_reason;
   auto lowering_node_type = node->GetType();
   auto desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(desc);
@@ -677,7 +629,7 @@ graphStatus LowerSplit(const NodePtr &node) {
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
   GE_ASSERT(!x_dims.empty());
   vector<int64_t> split_dim_list = {};
-  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, split_dim_list, "split_dim", "split_dim") == GRAPH_SUCCESS,
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, split_dim_list, "split_dim", "split_dim") == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get split_dim.", node->GetNamePtr());
   GE_ASSERT(!split_dim_list.empty());
   auto split_dim = split_dim_list[0];
@@ -685,11 +637,11 @@ graphStatus LowerSplit(const NodePtr &node) {
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
   const auto backend_spec = optimize::BackendSpec::GetInstance();
-  if (!backend_spec->lowering_split) {
+  if (!backend_spec->slice_split_spec.split_lowered_to_split) {
     vector<Expression> start;
     vector<Expression> stride;
     vector<Expression> size_splits;
-    GELOGI("A2/A3 environment is detected, lowering Split as StridedSlices");
+    GELOGI("lowering split node %s as StridedSlices", node->GetName().c_str());
     for (size_t i = 0; i < x_dims.size(); ++i) {
       stride.push_back(Symbol(1));
       start.push_back(Symbol(0));
@@ -706,7 +658,6 @@ graphStatus LowerSplit(const NodePtr &node) {
     int32_t index = 0;
     for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
       start[split_dim] = offset;
-      string not_lowering_reason;
       auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
       if (!not_lowering_reason.empty()) {
         GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
@@ -718,11 +669,16 @@ graphStatus LowerSplit(const NodePtr &node) {
     }
   } else {
     vector<OutDataAnchorPtr> outputs;
-    GELOGI("A5 environment is detected, do normal Split lowering ");
+    GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
+    if (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput) {
+      GELOGI("Skip lowering node %s, as: split node %s(%s) has output size %zu > %zu",
+             node->GetName().c_str(), node->GetType().c_str(), node->GetAllOutDataAnchorsSize(),
+             loop::StoreSplitOp::kSplitCanFuseMaxOutput);
+      return GRAPH_FAILED;
+    }
     for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
       outputs.emplace_back(out_anchor);
     }
-    string not_lowering_reason;
     auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
     if (!not_lowering_reason.empty()) {
       GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
@@ -762,7 +718,7 @@ graphStatus LowerGather(const NodePtr &node) {
                    "Skip lowering node %s, as: Axis is not a CONSTANT input", node->GetNamePtr());
 
     vector<int64_t> axis = {};
-    GE_WARN_ASSERT(GetListIntByInputOrAttr(node, axis, "axis", "axis") == GRAPH_SUCCESS,
+    GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, axis, "axis", "axis") == GRAPH_SUCCESS,
                    "Skip lowering node %s, as: Get axis failed", node->GetNamePtr());
     GE_ASSERT(!axis.empty());
 

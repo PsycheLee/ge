@@ -381,6 +381,125 @@ REG_OP(ConcatD)
    }
  }
 
+ TEST_F(PatternFusionBeforeAutoFuseUT, SplitVDCombineProcess) {
+   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test1");
+   OpDescPtr op_desc_switch1 = std::make_shared<OpDesc>("switch1", "switch");
+   OpDescPtr op_desc_cast1 = std::make_shared<OpDesc>("cast1", "Relu");
+
+   // OpDescPtr op_desc_split1_0 = std::make_shared<OpDesc>("split1_0", "SplitD");
+   // OpDescPtr op_desc_split2_0 = std::make_shared<OpDesc>("split2_0", "SplitD");
+   // OpDescPtr op_desc_split2_1 = std::make_shared<OpDesc>("split2_1", "SplitD");
+
+   vector<int64_t> dim_a = {128, 32};
+   GeShape shape_a(dim_a);
+   GeTensorDesc tensor_desc_a(shape_a);
+   tensor_desc_a.SetFormat(FORMAT_ND);
+   tensor_desc_a.SetOriginFormat(FORMAT_ND);
+   tensor_desc_a.SetDataType(DT_FLOAT16);
+   tensor_desc_a.SetOriginDataType(DT_FLOAT16);
+
+   vector<int64_t> dim_b = {128, 16};
+   GeShape shape_b(dim_b);
+   GeTensorDesc tensor_desc_b(shape_b);
+   tensor_desc_b.SetFormat(FORMAT_ND);
+   tensor_desc_b.SetOriginFormat(FORMAT_ND);
+   tensor_desc_b.SetDataType(DT_FLOAT16);
+   tensor_desc_b.SetOriginDataType(DT_FLOAT16);
+
+   vector<int64_t> dim_c = {128, 2};
+   GeShape shape_c(dim_c);
+   GeTensorDesc tensor_desc_c(shape_c);
+   tensor_desc_c.SetFormat(FORMAT_ND);
+   tensor_desc_c.SetOriginFormat(FORMAT_ND);
+   tensor_desc_c.SetDataType(DT_FLOAT16);
+   tensor_desc_c.SetOriginDataType(DT_FLOAT16);
+
+
+   vector<int64_t> dim_d = {128, 32};
+   GeShape shape_d(dim_d);
+   GeTensorDesc tensor_desc_d(shape_d);
+   tensor_desc_d.SetFormat(FORMAT_ND);
+   tensor_desc_d.SetOriginFormat(FORMAT_ND);
+   tensor_desc_d.SetDataType(DT_FLOAT16);
+   tensor_desc_d.SetOriginDataType(DT_FLOAT16);
+
+   op_desc_switch1->AddOutputDesc(tensor_desc_a);
+
+   op_desc_cast1->AddOutputDesc(tensor_desc_a);
+
+   op_desc_cast1->AddInputDesc(tensor_desc_a);
+
+   NodePtr node_switch1 = graph->AddNode(op_desc_switch1);
+
+   NodePtr node_cast1 = graph->AddNode(op_desc_cast1);
+
+   std::string splitNodeName = "SplitNode1_1";
+   op::SplitVD op(splitNodeName.c_str());
+   op.BreakConnect();
+   op.create_dynamic_output_y(2);
+   op.set_attr_split_dim(1);
+   op.set_attr_num_split(2);
+   auto op_desc_split = ge::OpDescUtils::GetOpDescFromOperator(op);
+   NodePtr SplitNode1_1 = graph->AddNode(op_desc_split);
+
+   std::string splitNodeName1 = "SplitNode2_1";
+   op::SplitVD op1(splitNodeName1.c_str());
+   op1.BreakConnect();
+   op1.create_dynamic_output_y(4);
+   op1.set_attr_split_dim(1);
+   op1.set_attr_num_split(4);
+   auto op_desc_split1 = ge::OpDescUtils::GetOpDescFromOperator(op1);
+   NodePtr SplitNode2_1 = graph->AddNode(op_desc_split1);
+
+   std::string splitNodeName2 = "SplitNode2_2";
+   op::SplitVD op2(splitNodeName2.c_str());
+   op2.BreakConnect();
+   op2.create_dynamic_output_y(4);
+   op2.set_attr_split_dim(1);
+   op2.set_attr_num_split(4);
+   auto op_desc_split2 = ge::OpDescUtils::GetOpDescFromOperator(op2);
+   NodePtr SplitNode2_2 = graph->AddNode(op_desc_split2);
+
+   GraphUtils::AddEdge(node_switch1->GetOutDataAnchor(0), node_cast1->GetInDataAnchor(0));
+
+   GraphUtils::AddEdge(node_cast1->GetOutDataAnchor(0), SplitNode1_1->GetInDataAnchor(0));
+
+   GraphUtils::AddEdge(SplitNode1_1->GetOutDataAnchor(0), SplitNode2_1->GetInDataAnchor(0));
+   GraphUtils::AddEdge(SplitNode1_1->GetOutDataAnchor(1), SplitNode2_2->GetInDataAnchor(0));
+
+   SplitNode1_1->GetOpDesc()->UpdateInputDesc(0, node_switch1->GetOpDesc()->GetOutputDesc(0));
+   SplitNode1_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_b);
+   SplitNode1_1->GetOpDesc()->UpdateOutputDesc(1, tensor_desc_b);
+   SplitNode1_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
+  SplitNode1_1->GetOpDesc()->MutableOutputDesc(1)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
+
+   SplitNode2_1->GetOpDesc()->UpdateInputDesc(0, SplitNode1_1->GetOpDesc()->GetOutputDesc(0));
+   SplitNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+   SplitNode2_1->GetOpDesc()->UpdateOutputDesc(1, tensor_desc_c);
+   SplitNode2_1->GetOpDesc()->UpdateOutputDesc(2, tensor_desc_c);
+   SplitNode2_1->GetOpDesc()->UpdateOutputDesc(3, tensor_desc_c);
+
+   SplitNode2_2->GetOpDesc()->UpdateInputDesc(0, SplitNode1_1->GetOpDesc()->GetOutputDesc(1));
+   SplitNode2_2->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+   SplitNode2_2->GetOpDesc()->UpdateOutputDesc(1, tensor_desc_c);
+   SplitNode2_2->GetOpDesc()->UpdateOutputDesc(2, tensor_desc_c);
+   SplitNode2_2->GetOpDesc()->UpdateOutputDesc(3, tensor_desc_c);
+
+   graph->TopologicalSorting();
+   FlattenSplitPass multiSplitFusionPro;
+   auto result = multiSplitFusionPro.Run(graph);
+
+   for (auto &node : graph->GetDirectNode()) {
+     // if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD)) {
+       printf("Graph_multiSplit_CountFusionOutAnchor:split_out_name is %s start;\n",
+         node->GetName().c_str());
+
+     // }
+   }
+ }
+
   TEST_F(PatternFusionBeforeAutoFuseUT, SplitCombineProcessNoSplitD) {
    dlog_setlevel(0, 0, 1);
    setenv("DUMP_GE_GRAPH", "1", 1);

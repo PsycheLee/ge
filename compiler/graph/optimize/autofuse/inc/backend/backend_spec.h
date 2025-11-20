@@ -24,14 +24,15 @@ struct PgoSpec {
   bool need_ffts;
 };
 
+struct SliceSplitSpec {
+  bool split_lowered_to_split; // false: A2/A3环境下将Split Lowering成多个StridedSlice; true: A5环境将Split Lowering成多个Split
+  bool slice_fuse_with_end_dim_1; // false: A2/A3环境Slice尾轴为1不融合; true: A5环境Slice尾轴为1可以融
+  bool enable_split_flatten; // false: A2/A3环境暂不使能flatten; true: A5环境使能flatten
+};
+
 enum class TransposeMode : uint32_t {
   TRANSPOSE_MODE_NORMAL = 0,
   TRANSPOSE_MODE_UNNORMAL = 1,
-};
-
-enum class SocVersion {
-  V1,
-  V2
 };
 
 struct BackendSpec {
@@ -39,8 +40,7 @@ struct BackendSpec {
   uint32_t concat_max_input_num;
   int32_t concat_alg; // 0: by transpose
   GatherSpec gather_spec;
-  bool lowering_split;
-  SocVersion current_soc_version;
+  SliceSplitSpec slice_split_spec;
   uint32_t max_load_num;
   uint32_t transpose_mode; // 0: normal模式（A2/3不走NDDMA模板）; 1: 非normal模式 A5
   uint32_t set_local_memory_size = 8 * 1024;

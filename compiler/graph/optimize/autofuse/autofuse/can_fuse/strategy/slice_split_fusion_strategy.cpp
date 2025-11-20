@@ -43,7 +43,7 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
     return CanNotMergeSlice(node1, node2);
   }
   const auto backend_spec = optimize::BackendSpec::GetInstance();
-  if (BackendUtils::IsVertical(node1, node2) && backend_spec->current_soc_version == optimize::SocVersion::V1 &&
+  if (BackendUtils::IsVertical(node1, node2) && !backend_spec->slice_split_spec.slice_fuse_with_end_dim_1 &&
       attr1->GetFuseType() == loop::FuseType::kSliceSplit && !attr2->HasFuseType(loop::FuseType::kSliceSplit)) {
     GELOGI("node1 name is %s, type is %s.", node1->GetName().c_str(), node1->GetType().c_str());
     auto buffer = node1->GetOutDataAnchor(0).get();

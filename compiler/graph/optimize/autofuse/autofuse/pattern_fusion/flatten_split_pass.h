@@ -20,8 +20,8 @@
 namespace ge {
 class FlattenSplitPass {
  public:
-  graphStatus Run(const ComputeGraphPtr &graph);
-  static graphStatus CanFlatten(const NodePtr &node, size_t split_dim, size_t num_inputs);
+  static graphStatus Run(const ComputeGraphPtr &graph);
+  static graphStatus CanFlatten(const NodePtr &node, size_t split_dim, size_t num_outputs);
 };
 }  // namespace ge
 

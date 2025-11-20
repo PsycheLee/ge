@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "utils/auto_fuse_config.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
@@ -63,6 +64,30 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     }
   }
   return true;
+}
+
+uint64_t SplitFusionStrategy::GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2) {
+  const auto &config = autofuse::AutoFuseConfig::Config().GetFusionStrategySolver();
+  uint64_t max_fusion_size = config.max_fusion_size;
+  // split和输出融合时不限制个数
+  if (BackendUtils::IsVertical(node1, node2)) {
+    const auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
+    GE_ASSERT_NOTNULL(attr);
+    if (attr->HasFuseType(loop::FuseType::kSplit)) {
+      max_fusion_size = std::numeric_limits<uint64_t>::max();
+    }
+  } else if (BackendUtils::IsHorizontal(node1, node2)) {
+    const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+    GE_ASSERT_NOTNULL(attr1);
+    const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+    GE_ASSERT_NOTNULL(attr2);
+    if (attr1->HasFuseType(loop::FuseType::kSplit) && attr2->HasFuseType(loop::FuseType::kSplit)) {
+      max_fusion_size = std::numeric_limits<uint64_t>::max();
+    }
+  }
+  GELOGI("node1 %s(*) and node2 %s(*) max_fusion_nodes_size: %lu.", node1->GetNamePtr(), node2->GetNamePtr(),
+         max_fusion_size);
+  return max_fusion_size;
 }
 
 uint32_t SplitFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {

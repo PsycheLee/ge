@@ -57,7 +57,7 @@ Status SplitFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<a
   if (split_node->outputs().size() <= kMaxOutputNum) {
     graphs.emplace_back(graph);
   }
-  
+
   // case3. 在ub不全载的case的图中, 对split进行分组
   split_node = FindSplitNodes(optimized_graph).front();
   bool split = false;
@@ -116,12 +116,6 @@ Status SplitFusionCaseGenerator::ConvertSplitToLoads(ascir::HintGraph &owner_gra
                                                      size_t split_dim) {
   GE_CHK_STATUS_RET(Prepare(split_node, split_dim), "Prepare failed");
   const auto &all_out_data_anchors = split_node->GetAllOutDataAnchors();
-
-  /* 先删除data与load的边 */
-  GE_CHK_STATUS_RET(
-      ge::GraphUtils::RemoveEdge(ori_in_data_node_->GetOutDataAnchor(0), ori_load_node_->GetInDataAnchor(0)),
-      "Failed to RemoveEdge");
-
   // 逆序遍历，防止RemoveEdge改变下标
   for (size_t i = 0UL; i < all_out_data_anchors.size(); ++i) {
     const auto out_index = all_out_data_anchors.size() - i - 1UL;
@@ -199,6 +193,11 @@ Status SplitFusionCaseGenerator::ReplaceWithLoad(::ascir::ImplGraph &owner_graph
   *load_op.y.repeats = split_node->outputs[out_index].attr.repeats;
   auto load_node = owner_graph.AddNode(load_op);
   GE_CHECK_NOTNULL(load_node, "Failed to create load node");
+
+  // 如果输出的repeat为1需要将stride置为1
+  if (ge::SymbolicUtils::StaticCheckEq(load_node->outputs[0].attr.repeats[split_dim_], ge::ops::One) == ge::TriBool::kTrue) {
+    load_node->outputs[0].attr.strides[split_dim_] = ge::ops::Zero;
+  }
   // no member, safe to cast
   auto ir_attr = load_node->attr.ir_attr->DownCastTo<ge::ascir_op::Load::AscLoadIrAttrDef>();
   GE_ASSERT_NOTNULL(ir_attr);
@@ -296,10 +295,21 @@ Status SplitFusionCaseGenerator::RemoveUnusedNodes(const ge::AscNodePtr &split_n
                     "Failed to RemoveEdge");
   GE_ASSERT_NOTNULL(owner_compute_graph);
   GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(split_node), "Failed to remote node: %s", split_node->GetNamePtr());
-  GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_load_node_), "Failed to remote node: %s",
-                    ori_load_node_->GetNamePtr());
-  GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_in_data_node_), "Failed to remote node: %s",
-                    ori_in_data_node_->GetNamePtr());
+  auto load_out_data_anchor = ori_load_node_->GetOutDataAnchor(0);
+  if (load_out_data_anchor->GetPeerInDataAnchors().empty()) {
+    /* 先删除data与load的边 */
+    GE_CHK_STATUS_RET(
+        ge::GraphUtils::RemoveEdge(ori_in_data_node_->GetOutDataAnchor(0), ori_load_node_->GetInDataAnchor(0)),
+        "Failed to RemoveEdge");
+    GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_load_node_), "Failed to remote node: %s",
+                      ori_load_node_->GetNamePtr());
+    auto data_node_data_anchor = ori_in_data_node_->GetOutDataAnchor(0);
+    if (data_node_data_anchor->GetPeerInDataAnchors().empty()) {
+      GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_in_data_node_), "Failed to remote node: %s",
+                        ori_in_data_node_->GetNamePtr());
+    }
+  }
+
   return ge::SUCCESS;
 }
 

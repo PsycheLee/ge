@@ -203,6 +203,8 @@ class AscBackendFusionDecider : public FusionDecider {
 
   static Status SetSplitNodeGlobalId(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2);
 
+  static Status SetSplitNodeConcreteEdges(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2);
+
  private:
   /**
    * 判断两个节点是否可以融合

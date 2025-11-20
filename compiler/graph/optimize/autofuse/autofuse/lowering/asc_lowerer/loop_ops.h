@@ -852,6 +852,7 @@ private:
 
 class StoreSplitOp : public LoopOp {
 public:
+  constexpr static size_t kSplitCanFuseMaxOutput = 512U;
   struct StoreSplitDesc {
     // 成员变量
     OutDataAnchorPtr output_;

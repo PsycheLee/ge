@@ -494,6 +494,7 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
   GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeInputMappingRelation(new_node, node1, node2, node_fuse_info));
   GE_ASSERT_SUCCESS(SetReduceFusedElementwiseNodeNum(new_node, node1, node2));
   GE_ASSERT_SUCCESS(SetSplitNodeGlobalId(new_node, node1, node2));
+  GE_ASSERT_SUCCESS(SetSplitNodeConcreteEdges(new_node, node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node2, node1));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node1, new_node));
@@ -1196,6 +1197,31 @@ Status AscBackendFusionDecider::SetSplitNodeGlobalId(const NodePtr &new_node, co
                    node2->GetType().c_str(), node2->GetName().c_str());
     attr->SetSplitGlobalId(gid);
   }
+  return SUCCESS;
+}
+
+Status AscBackendFusionDecider::SetSplitNodeConcreteEdges(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2) {
+  const auto attr = BackendUtils::GetNodeAutoFuseAttr(new_node);
+  GE_ASSERT_NOTNULL(attr);
+  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr2);
+  if ((attr1->GetFuseType() == loop::FuseType::kSplit) && (attr2->GetFuseType() == loop::FuseType::kSplit)) {
+    const auto concrete_edges1 = attr1->GetConcreteEdges();
+    for (const auto &edges : concrete_edges1) {
+      for (const auto &in_data_anchor : edges.second) {
+        attr->AddConcreteEdges(edges.first, in_data_anchor);
+      }
+    }
+    const auto concrete_edges2 = attr2->GetConcreteEdges();
+    for (const auto &edges : concrete_edges2) {
+      for (const auto &in_data_anchor : edges.second) {
+        attr->AddConcreteEdges(edges.first, in_data_anchor);
+      }
+    }
+  }
+
   return SUCCESS;
 }
 

@@ -127,6 +127,15 @@ class AutofuseUtils {
 
   static bool CheckAndMulDetect(const std::vector<Expression> &long_dims, const std::vector<Expression> &short_dims,
                                 size_t &sort_idx, std::vector<size_t> &mul_idx);
+  static graphStatus GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec,
+                                         const std::string &input = "");
+
+  static graphStatus GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
+                                        const std::string &attr_name = "");
+
+  static graphStatus GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
+                                             const std::string &input = "", const std::string &attr = "");
+
  private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 

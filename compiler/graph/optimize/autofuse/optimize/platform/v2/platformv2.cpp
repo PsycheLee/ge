@@ -50,8 +50,9 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgGather;
   ret->gather_spec = {true, true, true};
-  ret->lowering_split = true;
-  ret->current_soc_version = SocVersion::V2;
+  ret->slice_split_spec.split_lowered_to_split = true;
+  ret->slice_split_spec.slice_fuse_with_end_dim_1 = true;
+  ret->slice_split_spec.enable_split_flatten = true;
   ret->max_load_num = kMaxLoadNum;
   ret->max_group_num_per_compile_unit = 10;
   GELOGD(

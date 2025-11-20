@@ -623,11 +623,8 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
     not_lowering_reason = ss.str();
     return LoopVar(nullptr);
   }
-  char soc_version[128] = {};
-  auto res = rtGetSocVersion(soc_version, 128U);
-  GELOGI("soc_version: %s", soc_version);
   const auto backend_spec = optimize::BackendSpec::GetInstance();
-  if (!output_dims.empty() && backend_spec->current_soc_version == optimize::SocVersion::V1) {
+  if (!output_dims.empty() && !backend_spec->slice_split_spec.slice_fuse_with_end_dim_1) {
     auto index = output_dims.size() - 1;
     if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
       not_lowering_reason = "output end dim is 1, not lowering";
@@ -641,14 +638,9 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
 
 std::vector<LoopVar> StoreSplit(const std::vector<OutDataAnchorPtr> &outputs, const InDataAnchorPtr &src, size_t split_dim, string &not_lowering_reason) {
   if (src->GetPeerOutAnchor() != nullptr) {
-    const auto &split_peer_node = src->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
-    int64_t index = split_peer_node->GetType().find("Slice");
-    GELOGI("peer node type find 'Slice' index: %d", index);
-    if (index < 0) {
-      auto kernelBox = loop::GetKernelBox(src->GetPeerOutAnchor());
-      GELOGI("kernelBox name: %s", kernelBox.Name().c_str());
-      kernelBox.Realize();
-    }
+    auto kernel_box = loop::GetKernelBox(src->GetPeerOutAnchor());
+    GELOGI("kernel box name: %s", kernel_box.Name().c_str());
+    kernel_box.Realize();
   }
   vector<ge::Expression> input_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(src, input_dims));

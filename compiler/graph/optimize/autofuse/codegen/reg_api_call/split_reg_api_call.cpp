@@ -100,6 +100,9 @@ bool SplitRegApiCall::IsAllAligned(SplitRegApiCall::SplitTiling &tiling) {
     tiling.src_offsets[index] = offset;
     offset = offset + tiling.dst_col_actual_size_exprs[index];
   }
+  if (!tiling.src_col_actual_size_expr.IsConstExpr()) {
+    tiling.all_static = false;
+  }
   return true;
 }
 
