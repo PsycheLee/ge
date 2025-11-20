@@ -272,6 +272,8 @@ class DModelListener : public ModelListener {
   DModelListener() {};
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
                          uint32_t resultCode, std::vector<ge::Tensor> &outputs) { return 0; }
+  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
+                         uint32_t resultCode, std::vector<gert::Tensor> &outputs) { return 0; }
 };
 
 class StubExecutor : public Executor {
@@ -286,6 +288,10 @@ class StubExecutor : public Executor {
   }
 
   Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
+    return SUCCESS;
+  }
+
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
     return SUCCESS;
   }
 
@@ -469,22 +475,6 @@ TEST_F(UtestModelManagerModelManager, load_unknown_shape_model_data_success) {
   }
 
   delete [] (uint8_t *)data.model_data;
-}
-
-// test DataInputTensor
-TEST_F(UtestModelManagerModelManager, test_data_input_tensor) {
-  shared_ptr<ModelListener> g_label_call_back(nullptr);
-  auto model = std::make_shared<DavinciModel>(0, g_label_call_back);
-  ModelManager mm;
-  uint32_t model_id = 1;
-  mm.model_map_[1] = model;
-  mm.hybrid_model_map_[1] = std::make_shared<hybrid::HybridDavinciModel>();
-
-  ge::Tensor input_tensor;
-  vector<ge::Tensor> inputs;
-  inputs.emplace_back(input_tensor);
-  auto ret = mm.DataInputTensor(model_id, inputs);
-  EXPECT_EQ(PARAM_INVALID, ret);    // HybridDavinciModel::impl_ is null.
 }
 
 TEST_F(UtestModelManagerModelManager, test_launch_kernel_cust_aicpu_resource_id_not_found) {

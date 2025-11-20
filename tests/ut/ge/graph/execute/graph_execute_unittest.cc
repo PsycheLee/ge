@@ -7,6 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "common/memory/tensor_trans_utils.h"
+
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -302,6 +304,26 @@ TEST_F(UtestGraphExecuteTest, SyncExecuteModel_Invalid) {
   EXPECT_NE(ret, SUCCESS);
 }
 
+TEST_F(UtestGraphExecuteTest, SyncExecuteModelGertTensor_Invalid) {
+  GraphExecutor executor;
+  GeTensorDesc td(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  GeTensor ge_tensor(td);
+  std::vector<GeTensor> input_tensor;
+  input_tensor.emplace_back(ge_tensor);
+  std::vector<gert::Tensor> output_tensor;
+  uint32_t model_id = 2001U;
+  error_message::ErrorManagerContext error_context;
+  auto hybrid_model = hybrid::HybridDavinciModel::Create(std::make_shared<GeRootModel>());
+  auto shared_model = std::shared_ptr<hybrid::HybridDavinciModel>(hybrid_model.release());
+  shared_model->SetModelId(0U);
+  ModelManager::GetInstance().InsertModel(model_id, shared_model);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::GeTensors2GertTensors(input_tensor, gert_inputs);
+  auto ret = executor.SyncExecuteModel(model_id, gert_inputs, output_tensor, error_context);
+  ModelManager::GetInstance().DeleteModel(model_id);
+  EXPECT_NE(ret, SUCCESS);
+}
+
 TEST_F(UtestGraphExecuteTest, ExecuteGraph_Invalid) {
   GraphExecutor executor;
   GeTensorDesc td(GeShape(), FORMAT_NCHW, DT_FLOAT);
@@ -316,23 +338,6 @@ TEST_F(UtestGraphExecuteTest, ExecuteGraph_Invalid) {
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
 
   auto ret = executor.ExecuteGraph(graph_id, ge_root_model, input_tensor, output_tensor);
-  EXPECT_EQ(ret, GE_GRAPH_SYNC_MODEL_FAILED);
-}
-
-TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_Invalid) {
-  GraphExecutor executor;
-  TensorDesc td(Shape(), FORMAT_NCHW, DT_FLOAT);
-  Tensor tensor(td);
-  std::vector<Tensor> input_tensor;
-  input_tensor.emplace_back(tensor);
-  RunAsyncCallback callback;
-
-  GraphId graph_id = 0;
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("test");
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-
-  auto ret = executor.ExecuteGraphAsync(graph_id, ge_root_model, input_tensor, callback);
   EXPECT_EQ(ret, GE_GRAPH_SYNC_MODEL_FAILED);
 }
 
@@ -388,6 +393,50 @@ TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_Invalid3) {
   arg->input_tensor = input_tensor;
   arg->graph_node = graph_node;
   arg->callback = [&](Status status, std::vector<Tensor> &outputs) {};
+
+  {
+    auto ret = executor.ExecuteGraphAsync(ge_root_model, arg);
+    EXPECT_EQ(ret, GE_GRAPH_SYNC_MODEL_FAILED);
+  }
+
+  {
+    ge_root_model->SetModelId(666);
+    auto ret = executor.ExecuteGraphAsync(ge_root_model, arg);
+    EXPECT_EQ(ret, GE_GRAPH_SYNC_MODEL_FAILED);
+  }
+
+  {
+    compute_graph->SetGraphUnknownFlag(true);
+    auto ret = executor.ExecuteGraphAsync(ge_root_model, arg);
+    EXPECT_EQ(ret, GE_GRAPH_SYNC_MODEL_FAILED);
+  }
+}
+TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_GertTensor_Invalid3) {
+  GraphExecutor executor;
+
+  GraphId graph_id = 0;
+  uint64_t session_id = 0;
+  error_message::ErrorManagerContext error_context;
+  GEThreadLocalContext context;
+  // create graph
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetGraph(graph_ptr);
+
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
+  ASSERT_TRUE(arg != nullptr);
+  arg->graph_id = graph_id;
+  arg->session_id = session_id;
+  arg->error_context = error_context;
+  arg->context = context;
+  arg->input_tensor.resize(1);
+  arg->graph_node = graph_node;
+  arg->callback = [&](Status status, std::vector<gert::Tensor> &outputs) {};
 
   {
     auto ret = executor.ExecuteGraphAsync(ge_root_model, arg);

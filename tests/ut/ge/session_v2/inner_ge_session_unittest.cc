@@ -81,6 +81,10 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
+    return SUCCESS;
+  }
+
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;
@@ -703,7 +707,10 @@ TEST_F(UtestInnerGeSession, ForkAndLoadGraph_SUCCESS) {
   inputs.emplace_back(tensor2);
 
   std::map<std::string, std::string> options;
-  EXPECT_EQ(GEInitializeV2({}), SUCCESS);
+  std::map<AscendString, AscendString> init_options {
+    {OPTION_GRAPH_RUN_MODE, "0"}
+  };
+  EXPECT_EQ(GEInitializeV2(init_options), SUCCESS);
   InnerGeSession inner_session(0, options);
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
 

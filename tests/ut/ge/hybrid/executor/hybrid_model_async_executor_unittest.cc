@@ -54,6 +54,11 @@ class Listener : public ModelListener {
     done_();
     return SUCCESS;
   }
+  Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
+                       std::vector<gert::Tensor> &outputs) override {
+    done_();
+    return SUCCESS;
+  }
   std::function<void()> done_;
 };
 

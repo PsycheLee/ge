@@ -248,4 +248,53 @@ TEST_F(UtestTensorTransUtils, TransGertTensorToHost_WithShareFrom) {
   EXPECT_EQ(TensorCheckUtils::CheckGeTensorEqGertTensorWithData(ge_tensor, host_gert_tensor_share), SUCCESS);
 }
 
+TEST_F(UtestTensorTransUtils, GetDimsFromGertShape_Success) {
+  gert::Tensor gert_tensor;
+  std::initializer_list<int64_t> shape = {99, 2, 3};
+  const auto exp_dims = std::vector<int64_t>(shape);
+  TensorCheckUtils::ConstructGertTensor(gert_tensor, shape);
+
+  const auto dims = TensorTransUtils::GetDimsFromGertShape(gert_tensor.GetStorageShape());
+  ASSERT_EQ(exp_dims.size(), dims.size());
+  for (size_t i = 0U; i < dims.size(); i++) {
+    EXPECT_EQ(exp_dims.at(i), dims.at(i));
+  }
+}
+TEST_F(UtestTensorTransUtils, ShareFromGertTensors) {
+  std::initializer_list<int64_t> shape = {99, 2, 3};
+  const auto exp_dims = std::vector<int64_t>(shape);
+  std::vector<gert::Tensor> tensors;
+  {
+    gert::Tensor gert_tensor;
+    TensorCheckUtils::ConstructGertTensor(gert_tensor, shape);
+    tensors.emplace_back(std::move(gert_tensor));
+  }
+  {
+    gert::Tensor gert_tensor;
+    TensorCheckUtils::ConstructGertTensor(gert_tensor, shape);
+    tensors.emplace_back(std::move(gert_tensor));
+  }
+  std::vector<gert::Tensor> share_tensors = std::move(TensorTransUtils::ShareFromGertTenosrs(tensors));
+  tensors.clear();
+
+  for (const auto &gert_tensor : tensors) {
+    auto addr = PtrToPtr<void, uint8_t>(gert_tensor.GetAddr());
+    auto data = reinterpret_cast<const uint32_t *>(addr);
+    for (size_t i = 0; i < gert_tensor.GetSize() / sizeof(uint32_t); ++i) {
+      EXPECT_EQ(data[i], i);
+    }
+  }
+}
+
+TEST_F(UtestTensorTransUtils, ContructRtShapeFromGeShape) {
+  GeShape ge_shape;
+  ge_shape.AppendDim(1);
+  auto rt_shape =TensorTransUtils::ContructRtShapeFromGeShape(ge_shape);
+  EXPECT_EQ(rt_shape.GetDimNum(), 1);
+}
+
+TEST_F(UtestTensorTransUtils, ContructRtShapeFromVector) {
+  auto rt_shape =TensorTransUtils::ContructRtShapeFromVector({1});
+  EXPECT_EQ(rt_shape.GetDimNum(), 1);
+}
 }

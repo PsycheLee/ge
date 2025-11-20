@@ -57,6 +57,9 @@ class DModelListener : public ModelListener {
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<Tensor> &outputs) {
     return 0;
   }
+  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<gert::Tensor> &outputs) {
+    return 0;
+  }
 };
 
 shared_ptr<ModelListener> g_local_call_back(new DModelListener());

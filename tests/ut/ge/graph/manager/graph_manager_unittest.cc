@@ -417,6 +417,10 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
+    return SUCCESS;
+  }
+
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;
@@ -465,6 +469,10 @@ class StubExecutorFail : public Executor {
   }
 
   Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
+    return FAILED;
+  }
+
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
     return FAILED;
   }
 
@@ -2397,6 +2405,26 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1) {
   std::shared_ptr<RunArgs> arg;
   arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetBuildFlag(true);
+  Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1_gerttensor) {
+  // no need to build
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  auto ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_NE(ge_root_model, nullptr);
+  ge_root_model->Initialize(compute_graph);
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
+  ASSERT_TRUE(arg != nullptr);
+  arg->input_tensor.resize(1);
+  arg->input_tensor[0].MutableStorageShape().AppendDim(1);
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
   Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);

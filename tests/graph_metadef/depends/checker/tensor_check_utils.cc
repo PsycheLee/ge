@@ -85,6 +85,13 @@ void TensorCheckUtils::ConstructGertTensor(gert::Tensor &gert_tensor, const std:
   auto mem_block = g_stub_allocator.Malloc(buffer_size);
   gert::TensorData tensor_data(mem_block, StubMemBlockManager, buffer_size, placement);
   gert_tensor.SetData(std::move(tensor_data));
+
+  auto addr = PtrToPtr<void, uint8_t>(gert_tensor.GetAddr());
+
+  auto data = reinterpret_cast<uint32_t *>(addr);
+  for (size_t i = 0; i < buffer_size / sizeof(uint32_t); ++i) {
+    data[i] = i;
+  }
 }
 
 void TensorCheckUtils::ConstructGeTensor(ge::GeTensor &ge_tensor, const std::initializer_list<int64_t> &dims,

@@ -914,26 +914,6 @@ void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::ve
   return;
 }
 
-void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
-                                          InputData &input_data, OutputData &output_data) {
-  input_data.model_id = model_id;
-  input_data.timeout = 0U;
-  input_data.timestamp = 0U;
-  input_data.index = 0U;
-  input_data.blobs.reserve(inputs.size());
-  for (size_t i = 0U; i < inputs.size(); ++i) {
-    input_data.shapes.emplace_back(TensorTransUtils::GetDimsFromGertShape(inputs[i].GetStorageShape()));
-    DataBuffer data_blob;
-    data_blob.data = ValueToPtr(PtrToValue(inputs[i].GetAddr()));
-    data_blob.length = inputs[i].GetSize();
-    data_blob.placement = static_cast<uint32_t>(gert::TensorPlacementUtils::IsOnDevice(inputs[i].GetPlacement()) ?
-      Placement::kPlacementDevice : Placement::kPlacementHost);
-    input_data.blobs.push_back(data_blob);
-  }
-  output_data.model_id = model_id;
-  output_data.index = 0U;
-}
-
 ///
 /// @ingroup domi_ome
 /// @brief load Input and output TensorInfo for Model
@@ -2440,11 +2420,7 @@ Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::
 Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
                                       std::vector<gert::Tensor> &outputs) {
   const auto &model = GetHybridModel(model_id);
-  if (model == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "partition_table num in model_data is 1, check invalid");
-    GELOGE(FAILED, "[Check][Param] Hybrid model not found. model id = %u.", model_id);
-    return FAILED;
-  }
+  GE_ASSERT_NOTNULL(model);
   const auto device_id = model->GetDeviceId();
   GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {

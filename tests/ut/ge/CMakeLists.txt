@@ -1434,6 +1434,7 @@ set(HYBRID_TEST_FILES
     "hybrid/executor/hybrid_model_rt1_executor_unittest.cc"
     "hybrid/executor/hybrid_model_pipeline_executor_unittest.cc"
     "hybrid/executor/hybrid_model_rt2_executor_unittest.cc"
+    "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
     "hybrid/executor/rt_v2_pipeline_executor_unittest.cc"
     "hybrid/executor/runtime_v2/rt_v2_utils_unittests.cc"
     "hybrid/node_executor/aicore/aicore_op_task_unittest.cc"

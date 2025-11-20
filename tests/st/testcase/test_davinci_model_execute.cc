@@ -661,8 +661,8 @@ TEST_F(DavinciModelTest, sdma_dump) {
 
     // Unload model of graph
     EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
-
-    model_executor.ReturnError(nullptr, FAILED, "test return error");
+    RunAsyncCallback callback2 = nullptr;
+    model_executor.ReturnError(callback2, FAILED, "test return error");
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
