@@ -221,7 +221,15 @@ Status ConcatFusionStrategy::CanFuseBackward(const NodePtr &node1, const NodePtr
 
   const auto attr = BackendUtils::GetAscGraphOutputAttr(node1, node2);
   GE_ASSERT_NOTNULL(attr);
-  // 后融合只支持来源于Concat输出
+  // 后融合只支持来源于Concat输出	
+  if (attr->GetFuseType() != loop::FuseType::kConcat) {
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, and node1 "
+        "is Concat type, but concat node not linked to node2]",
+        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+        ge::NotFuseReasonCode(ge::NotFuseReason::kFusedAscBackendCanNotBackwardFuseFromNonConcat));
+    return NOT_CHANGED;
+  }
   // 后融合只支持融合Pointwise
   if (attr2->GetAllFuseType() != (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise))) {
     GELOGI(
