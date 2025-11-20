@@ -1435,6 +1435,10 @@ class Listener : public ModelListener {
     done_(model_id, data_index, result_code, outputs);
     return SUCCESS;
   }
+  Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
+                       std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
+  }
   Done done_;
 };
 class StestHybridRt2Executor : public testing::Test {

@@ -91,6 +91,10 @@ class HybridDavinciModel::Impl {
     return executor_.EnqueueData(data);
   }
 
+  Status EnqueueData(const std::shared_ptr<RunArgsV2> &args) {
+    return executor_.EnqueueData(args);
+  }
+
   void SetListener(const shared_ptr<ModelListener> &listener) {
     listener_ = listener;
   }
@@ -161,6 +165,12 @@ class HybridDavinciModel::Impl {
   bool GetRunningFlag() const { return executor_.GetRunningFlag(); }
 
   Status SetRunAsyncListenerCallback(const RunAsyncCallback &callback) const {
+    const auto listener = dynamic_cast<RunAsyncListener *>(listener_.get());
+    GE_CHECK_NOTNULL(listener);
+    listener->SetCallback(callback);
+    return SUCCESS;
+  }
+  Status SetRunAsyncListenerCallback(const RunAsyncCallbackV2 &callback) const {
     const auto listener = dynamic_cast<RunAsyncListener *>(listener_.get());
     GE_CHECK_NOTNULL(listener);
     listener->SetCallback(callback);
@@ -257,6 +267,11 @@ Status HybridDavinciModel::ModelRunStop() {
 Status HybridDavinciModel::EnqueueData(const shared_ptr<InputDataWrapper> &data) {
   GE_CHECK_NOTNULL(impl_);
   return impl_->EnqueueData(data);
+}
+
+Status HybridDavinciModel::EnqueueData(const shared_ptr<RunArgsV2> &args) {
+  GE_CHECK_NOTNULL(impl_);
+  return impl_->EnqueueData(args);
 }
 
 void HybridDavinciModel::SetListener(const shared_ptr<ModelListener> &listener) {
@@ -359,6 +374,12 @@ bool HybridDavinciModel::GetRunningFlag() const {
 }
 
 Status HybridDavinciModel::SetRunAsyncListenerCallback(const RunAsyncCallback &callback) {
+  GE_CHECK_NOTNULL(impl_);
+  return impl_->SetRunAsyncListenerCallback(callback);
+}
+
+Status HybridDavinciModel::SetRunAsyncListenerCallback(
+  const RunAsyncCallbackV2 &callback) {
   GE_CHECK_NOTNULL(impl_);
   return impl_->SetRunAsyncListenerCallback(callback);
 }

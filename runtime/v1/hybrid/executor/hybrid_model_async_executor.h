@@ -62,6 +62,7 @@ class HybridModelAsyncExecutor {
   Status Stop();
 
   Status EnqueueData(const std::shared_ptr<InputDataWrapper> &data);
+  Status EnqueueData(const std::shared_ptr<RunArgsV2> &args);
 
   uint32_t GetDataInputerSize() const { return data_inputer_->Size(); }
 
@@ -75,6 +76,7 @@ class HybridModelAsyncExecutor {
 
  private:
   Status RunInternal();
+  Status RunInternalV2();
 
   Status BuildExecutor();
 
@@ -90,6 +92,7 @@ class HybridModelAsyncExecutor {
   // check whether model is running with data
   bool running_flag_ = false;
   std::unique_ptr<DataInputer> data_inputer_;
+  std::unique_ptr<DataInputerV2> data_inputer_v2_;
   std::unique_ptr<HybridModelExecutor> executor_;
   std::future<Status> future_;
 

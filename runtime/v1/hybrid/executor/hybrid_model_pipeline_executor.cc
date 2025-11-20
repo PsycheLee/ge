@@ -347,6 +347,22 @@ Status HybridModelPipelineExecutor::ExecuteOnlineModel(const InputData &input_da
   return ret;
 }
 
+Status HybridModelPipelineExecutor::ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+    std::shared_ptr<ModelListener> listener) {
+  PROFILING_SCOPE_CONST(-1, profiling::kModelExecute);
+  RECORD_MODEL_EXECUTION_EVENT(&context_, "[RunInternal] [iteration = %d] Start", iterator_count_);
+  InputData input_data;
+  OutputData output_data;
+  GenDataInputOutputData(model_id_, inputs, input_data, output_data);
+  HybridModelExecutor::ExecuteArgs args;
+  auto ret = ProcessOnlineModel(input_data, args);
+  RECORD_MODEL_EXECUTION_EVENT(&context_, "[RunInternal] [iteration = %d] End", iterator_count_);
+  iterator_count_++;
+  GELOGI("run iterator count is %lu, model_id:%u", iterator_count_, model_->GetModelId());
+  ret = HandleResult(ret, input_data.index, args, &output_data, listener);
+  return ret;
+}
+
 Status HybridModelPipelineExecutor::ProcessOnlineModel(const InputData &input_data,
                                                        HybridModelExecutor::ExecuteArgs &args) {
   const auto ret = PreRun(input_data, args);

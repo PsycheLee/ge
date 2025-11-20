@@ -207,6 +207,17 @@ Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint3
   return result_code;
 }
 
+Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint32_t result_code,
+                                          std::vector<gert::Tensor> &outputs,
+                                          const std::shared_ptr<ModelListener> listener) const {
+  GELOGD("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
+  if (listener != nullptr) {
+    GE_CHK_STATUS(listener->OnComputeDone(model_id_, data_index, result_code, outputs),
+                  "[Invoke][OnComputeDone] failed, model_id = %u.", model_id_);
+  }
+  return result_code;
+}
+
 /*
  *  args是输入，output_data和outputs是输出
  *  1. 根据shape重新计算大小，申请host内存，并把数据从args中拷贝过去。这块内存生命周期由outputs管理，output_data只是引用。
@@ -367,6 +378,26 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
   return SUCCESS;
 }
 
+void HybridModelExecutor::GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+    InputData &input_data, OutputData &output_data) const {
+  input_data.model_id = model_id;
+  input_data.timeout = 0U;
+  input_data.timestamp = 0U;
+  input_data.index = 0U;
+  input_data.blobs.reserve(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); ++i) {
+    input_data.shapes.emplace_back(TensorTransUtils::GetDimsFromGertShape(inputs[i].GetStorageShape()));
+    DataBuffer data_blob;
+    data_blob.data = ValueToPtr(PtrToValue(inputs[i].GetAddr()));
+    data_blob.length = inputs[i].GetSize();
+    data_blob.placement = static_cast<uint32_t>(gert::TensorPlacementUtils::IsOnDevice(inputs[i].GetPlacement()) ?
+      Placement::kPlacementDevice : Placement::kPlacementHost);
+    input_data.blobs.push_back(data_blob);
+  }
+  output_data.model_id = model_id;
+  output_data.index = 0U;
+}
+
 // 当前几个执行器的处理逻辑一致，放到了基类实现，后面实现不同可以在子类中重新实现
 Status HybridModelExecutor::HandleResult(const Status exec_ret,
                                          const uint32_t data_id,
@@ -396,6 +427,34 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
 
   GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
+}
+
+// 当前几个执行器的处理逻辑一致，放到了基类实现，后面实现不同可以在子类中重新实现
+Status HybridModelExecutor::HandleResult(const Status exec_ret, const uint32_t data_id,
+  HybridModelExecutor::CtrlArgs &ctrl_args, std::vector<gert::Tensor> &outputs,
+  std::shared_ptr<ModelListener> listener) const {
+  GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  std::vector<gert::Tensor> host_outputs;
+  if (ctrl_args.is_eos) {
+    GELOGI("End of sequence, model id = %u.", model_id_);
+    GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, host_outputs, listener));
+    return SUCCESS;
+  }
+
+  if (exec_ret != SUCCESS) {
+    GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
+    REPORT_INNER_ERR_MSG("E19999", "failed to execute graph. model_id = %u", model_id_);
+    return OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
+  }
+
+  const auto ret = CopyOutputs(outputs, host_outputs);
+  if (ret != SUCCESS) {
+    (void)OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
+    return INTERNAL_ERROR;
+  }
+
+  GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  return OnComputeDone(data_id, SUCCESS, host_outputs, listener);
 }
 
 void HybridModelExecutor::ParserContextOption(const string &option_name, string &option_value) {

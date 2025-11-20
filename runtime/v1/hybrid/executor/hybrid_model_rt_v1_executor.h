@@ -47,6 +47,8 @@ class HybridModelRtV1Executor : public HybridModelExecutor {
 
   Status ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
                             std::shared_ptr<ModelListener> listener) override;
+  Status ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+    std::shared_ptr<ModelListener> listener) override;
  private:
   Status ProcessOnlineModel(const InputData &input_data, HybridModelExecutor::ExecuteArgs &args);
   Status ExecuteGraphInternal(SubgraphExecutor &executor, ExecuteArgs &args);

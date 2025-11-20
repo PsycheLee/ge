@@ -869,6 +869,23 @@ Status HybridModelRtV2Executor::ExecuteOnlineModel(const InputData &input_data, 
   return execute_status;
 }
 
+Status HybridModelRtV2Executor::ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+                                                   std::shared_ptr<ModelListener> listener) {
+  GELOGI("HybridModel will execute in rt2.0 mode");
+  HybridModelExecutor::CtrlArgs ctr_args;
+  GE_TIMESTAMP_START(Execute);
+  std::vector<gert::Tensor> outputs;
+  auto execute_status = Execute(inputs, outputs, ctr_args);
+  GE_TIMESTAMP_END(Execute, "HybridModelRtV2Executor::Execute");
+  iterator_count_++;
+  GELOGI("run iterator count is %lu, model_id: %u", iterator_count_, model_->GetModelId());
+  ge::ScopeGuard guarder([this]() { StepDone(); });
+  GE_TIMESTAMP_START(HandleResult);
+  execute_status = HandleResult(execute_status, 0U, ctr_args, outputs, listener);
+  GE_TIMESTAMP_END(HandleResult, "HybridModelRtV2Executor::HandleResult");
+  return execute_status;
+}
+
 Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
                                              const uint32_t data_id,
                                              HybridModelExecutor::ExecuteArgs &args,
@@ -905,9 +922,52 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
   return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
 }
 
+Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
+                                             const uint32_t data_id,
+                                             HybridModelExecutor::CtrlArgs &ctrl_args,
+                                             std::vector<gert::Tensor> &outputs,
+                                             std::shared_ptr<ModelListener> listener) const {
+  GELOGI("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  std::vector<gert::Tensor> host_outputs;
+  if (ctrl_args.is_eos) {
+    RecycleOutputs(outputs, stream_);
+    GELOGI("End of sequence, model id = %u.", model_id_);
+    GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, host_outputs, listener));
+    return SUCCESS;
+  }
+
+  if (exec_ret != SUCCESS) {
+    RecycleOutputs(outputs, stream_);
+    GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
+    REPORT_INNER_ERR_MSG("E19999", "failed to execute graph. model_id = %u", model_id_);
+    return OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
+  }
+
+  const auto ret = CopyOutputs(outputs, host_outputs);
+  if (ret != SUCCESS) {
+    RecycleOutputs(outputs, stream_);
+    (void)OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
+    return INTERNAL_ERROR;
+  }
+  if (host_outputs.empty() ||
+      (host_outputs.front().GetPlacement() != gert::TensorPlacement::kOnDeviceHbm)) {
+    RecycleOutputs(outputs, stream_);
+  }
+  GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  return OnComputeDone(data_id, SUCCESS, host_outputs, listener);
+}
+
 Status HybridModelRtV2Executor::RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const {
   GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
   args.outputs.clear();
+  StepDone();
+  GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+  return SUCCESS;
+}
+
+Status HybridModelRtV2Executor::RecycleOutputs(std::vector<gert::Tensor> &outputs, const rtStream_t stream) const {
+  GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
+  outputs.clear();
   StepDone();
   GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
   return SUCCESS;

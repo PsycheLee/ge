@@ -103,6 +103,16 @@ Status HybridModelAsyncExecutor::EnqueueData(const shared_ptr<InputDataWrapper> 
   return SUCCESS;
 }
 
+Status HybridModelAsyncExecutor::EnqueueData(const shared_ptr<RunArgsV2> &args) {
+  if (data_inputer_v2_->Push(args) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Data queue is full, please call again later, model_id %u.", model_id_);
+    GELOGE(domi::DATA_QUEUE_ISFULL,
+        "[Push][Data] Data queue is full, please call again later, model_id %u ", model_id_);
+    return domi::DATA_QUEUE_ISFULL;
+  }
+  return SUCCESS;
+}
+
 Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &listener) {
   GELOGD("HybridModelExecutor::Start IN, has listener = %d", static_cast<int32_t>(listener != nullptr));
   const std::lock_guard<std::mutex> lk(GetDefaultStreamGuarder().mu);
@@ -135,6 +145,7 @@ Status HybridModelAsyncExecutor::Stop() {
   const std::lock_guard<std::mutex> lk(default_stream_guarder.mu);
   run_flag_ = false;
   data_inputer_->Stop();
+  data_inputer_v2_->Stop();
 
   Status ret = SUCCESS;
   if (future_.valid()) {
@@ -182,6 +193,8 @@ Status HybridModelAsyncExecutor::BuildExecutor() {
 Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
   data_inputer_ = MakeUnique<DataInputer>();
   GE_CHECK_NOTNULL(data_inputer_);
+  data_inputer_v2_ = MakeUnique<DataInputerV2>();
+  GE_CHECK_NOTNULL(data_inputer_v2_);
   // 如果用户传入了stream，将stream设置为用户传入的, 更新own_stream_为true。
   // 如果用户没有传入stream，则内部创建一条stream，如果有阻塞型算子时，两个网络在同一个stream上就卡死了。
   // （外置stream时属于用户构造的错误场景，不会存在问题）
@@ -249,6 +262,38 @@ Status HybridModelAsyncExecutor::RunInternal() {
     GELOGI("Model thread Run begin, model id:[%u], data index:[%u].", model_id_, current_data.index);
 
     ret = executor_->ExecuteOnlineModel(current_data, data_wrapper->GetOutput(), listener_);
+    if (ret != SUCCESS) {
+      GELOGI("Executor execute model:[%u] is not success.", model_id_);
+      continue;
+    }
+  }
+  GELOGI("Model run end, model id:[%u]", model_id_);
+  return SUCCESS;
+}
+
+Status HybridModelAsyncExecutor::RunInternalV2() {
+  const auto device_id = static_cast<int32_t>(device_id_);
+  GELOGD("Hybrid model start. model_id = %u, device_id = %u", model_id_, device_id_);
+  GE_CHK_RT_RET(rtSetDevice(device_id));
+  // DeviceReset before thread run finished!
+  GE_MAKE_GUARD(not_used_var, [&device_id] { GE_CHK_RT(rtDeviceReset(device_id)); });
+
+  while (run_flag_) {
+    // Model has not indeedly started running before received data
+    SetRunningFlag(false);
+    std::shared_ptr<RunArgsV2> args = nullptr;
+    Status ret = data_inputer_v2_->Pop(args);
+    // Model indeedly start running
+    GE_IF_BOOL_EXEC((args == nullptr) || (ret != SUCCESS),
+      GELOGI("data_wrapper is null!, ret = %u", ret); continue);
+
+    GELOGI("Getting the input data, model_id:[%u]", model_id_);
+    GE_IF_BOOL_EXEC(!run_flag_, break);
+    SetRunningFlag(true);
+    ScopeGuard running_flag_guarder([this]() { running_flag_ = false; });
+    GELOGI("Model thread Run begin, model id:[%u].", model_id_);
+
+    ret = executor_->ExecuteOnlineModel(args->input_tensor, listener_);
     if (ret != SUCCESS) {
       GELOGI("Executor execute model:[%u] is not success.", model_id_);
       continue;

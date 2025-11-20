@@ -58,6 +58,9 @@ class HybridModelExecutor {
   // interface is called by sess.RunGraphAsync
   virtual Status ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
                                     std::shared_ptr<ModelListener> listener) = 0;
+  // interface is called by sess.RunGraphAsync
+  virtual Status ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+    std::shared_ptr<ModelListener> listener) = 0;
   virtual void Stop() = 0;
   virtual GraphExecutionContext* GetContext() {return nullptr;};
   virtual bool NeedBuildDeviceTensorAsOutput() const {return false;};
@@ -68,6 +71,8 @@ class HybridModelExecutor {
   Status CopyOutputs(const std::vector<gert::Tensor> &executor_outputs, std::vector<gert::Tensor> &uer_outputs) const;
   static void ParserContextOption(const std::string &option_name, std::string &option_value);
   Allocator *GetHostAllocator() const { return host_allocator_.get(); }
+  void GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+      InputData &input_data, OutputData &output_data) const;
  protected:
   Status InitInputDesc();
   Status SyncVarData() const;
@@ -79,7 +84,11 @@ class HybridModelExecutor {
   virtual Status HandleResult(const Status exec_ret,
                               const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
                               OutputData *const output_data, std::shared_ptr<ModelListener> listener) const;
+  virtual Status HandleResult(const Status exec_ret, const uint32_t data_id, HybridModelExecutor::CtrlArgs &ctrl_args,
+      std::vector<gert::Tensor> &outputs, std::shared_ptr<ModelListener> listener) const;
   Status OnComputeDone(const uint32_t data_index, const uint32_t result_code, std::vector<ge::Tensor> &outputs,
+                       const std::shared_ptr<ModelListener> listener) const;
+  Status OnComputeDone(const uint32_t data_index, const uint32_t result_code, std::vector<gert::Tensor> &outputs,
                        const std::shared_ptr<ModelListener> listener) const;
   uint64_t iterator_count_ = 0U;
   uint32_t model_id_ = 0U;
