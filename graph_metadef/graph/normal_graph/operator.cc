@@ -2475,6 +2475,10 @@ Operator &Operator::SetAttr(const char_t *name, const ge::AttrValue &attr_value)
                    REPORT_INNER_ERR_MSG("E18888", "operator_impl_ is nullptr, check invalid.");
                    return *this, "[Check][Param] Operator impl is nullptr.");
   const std::string op_name = name;
+  if (attr_value.impl->geAttrValue_.IsEmpty()) {
+    GELOGI("Param value is empty with key of the attr:%s, skip set it.", name);
+    return *this;
+  }
   (void)operator_impl_->SetAttr(op_name, attr_value.impl->geAttrValue_);
   return *this;
 }

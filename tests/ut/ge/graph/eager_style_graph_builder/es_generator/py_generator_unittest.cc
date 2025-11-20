@@ -1184,7 +1184,7 @@ esb_generated_lib.Esphony_opt_attrs.argtypes = [EsCTensorHolderPtr, ctypes.c_int
 esb_generated_lib.Esphony_opt_attrs.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
-def phony_opt_attrs(x: TensorHolder, *, opt_data_type: DataType = DataType.DT_INT64, opt_list_data_type: List[DataType] = [DataType.DT_FLOAT, DataType.DT_DOUBLE], opt_list_list_int: List[List[int]] = [[1, 2, 3], [3, 2, 1]], opt_tensor: Tensor = Tensor(), opt_list_string: List[str] = ["test"]) -> TensorHolder:
+def phony_opt_attrs(x: TensorHolder, *, opt_data_type: DataType = DataType.DT_INT64, opt_list_data_type: List[DataType] = [DataType.DT_FLOAT, DataType.DT_DOUBLE], opt_list_list_int: List[List[int]] = [[1, 2, 3], [3, 2, 1]], opt_tensor: Tensor = Tensor(), opt_list_string: List[str] = ["test", "test"]) -> TensorHolder:
     """
     Python wrapper for Esphony_opt_attrs function
     Args:

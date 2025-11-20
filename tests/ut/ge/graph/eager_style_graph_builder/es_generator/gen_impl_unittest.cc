@@ -333,8 +333,9 @@ TEST_F(GenImplLLT, Add_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsCTensorHolder *EsAdd(EsCTensorHolder *x1, EsCTensorHolder *x2) {
@@ -508,8 +509,9 @@ TEST_F(GenImplLLT, phony_1i_1o_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i_1o(EsCTensorHolder *x, int64_t index) {
@@ -517,6 +519,10 @@ EsCTensorHolder *Esphony_1i_1o(EsCTensorHolder *x, int64_t index) {
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
+  ge::AttrValue av_index;
+  if (static_cast<int64_t>(index) != 0) {
+    av_index = ge::CreateFrom(static_cast<int64_t>(index));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o")
       .Name( builder.GenerateNodeName("phony_1i_1o").GetString())
       .IrDefInputs({
@@ -530,7 +536,7 @@ EsCTensorHolder *Esphony_1i_1o(EsCTensorHolder *x, int64_t index) {
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(index))
+              av_index
           },
       })
       .Build();
@@ -677,8 +683,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_1o_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, const int64_t *index, int64_t index_num) {
@@ -687,6 +694,10 @@ EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
+  ge::AttrValue av_index;
+  if (std::vector<int64_t>(index, index + index_num) != std::vector<int64_t>{10, 10, 10}) {
+    av_index = ge::CreateFrom(std::vector<int64_t>(index, index + index_num));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_1o").GetString())
       .IrDefInputs({
@@ -701,7 +712,7 @@ EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
-              ge::CreateFrom(std::vector<int64_t>(index, index + index_num))
+              av_index
           },
       })
       .InstanceDynamicInputNum("dx", static_cast<int32_t>(dx_num))
@@ -862,15 +873,20 @@ TEST_F(GenImplLLT, phony_1i1opi_1o_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i1opi_1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool flag, C_DataType dt) {
-  ES_ASSERT_NOTNULL(x);
+   ES_ASSERT_NOTNULL(x);
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
+  ge::AttrValue av_dt;
+  if (static_cast<ge::DataType>(dt) != ge::DT_FLOAT) {
+    av_dt = ge::CreateFrom(static_cast<ge::DataType>(dt));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1opi_1o")
       .Name( builder.GenerateNodeName("phony_1i1opi_1o").GetString())
       .IrDefInputs({
@@ -885,7 +901,7 @@ EsCTensorHolder *Esphony_1i1opi_1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool
               "dt",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Type",
-              ge::CreateFrom(static_cast<ge::DataType>(dt))
+              av_dt
           },
           {
               "flag",
@@ -1056,8 +1072,9 @@ TEST_F(GenImplLLT, phony_1i_2o_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 Esphony_1i_2oOutput Esphony_1i_2o(EsCTensorHolder *x) {
@@ -1359,8 +1376,9 @@ TEST_F(GenImplLLT, phony_1i_1o1dyo_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 Esphony_1i_1o1dyoOutput Esphony_1i_1o1dyo(EsCTensorHolder *x, int64_t dy_num) {
@@ -1554,8 +1572,9 @@ TEST_F(GenImplLLT, phony_1i_2o1dyo_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 Esphony_1i_2o1dyoOutput Esphony_1i_2o1dyo(EsCTensorHolder *x, int64_t dy_num) {
@@ -1914,8 +1933,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_2o2dyo1o_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const int64_t *index, int64_t index_num, EsCTensor *value) {
@@ -1926,6 +1946,14 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
 
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   ES_ASSERT_NOTNULL(value_stored);
+  ge::AttrValue av_index;
+  if (std::vector<int64_t>(index, index + index_num) != std::vector<int64_t>{10, 10, 10}) {
+    av_index = ge::CreateFrom(std::vector<int64_t>(index, index + index_num));
+  }
+  ge::AttrValue av_value;
+  if (value != nullptr) {
+    av_value = ge::CreateFrom(*value_stored);
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_2o2dyo1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_2o2dyo1o").GetString())
       .IrDefInputs({
@@ -1945,13 +1973,13 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
-              ge::CreateFrom(std::vector<int64_t>(index, index + index_num))
+              av_index
           },
           {
               "value",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
-              ge::CreateFrom(*value_stored)
+              av_value
           },
       })
       .InstanceDynamicInputNum("dx", static_cast<int32_t>(dx_num))
@@ -2164,6 +2192,7 @@ TEST_F(GenImplLLT, phony_multi_attr_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
+#include <cmath>
 
 #ifdef __cplusplus
 extern "C" {
@@ -2173,6 +2202,36 @@ EsCTensorHolder *Esphony_multi_attr(EsCGraphBuilder *owner_graph_builder, const 
   auto &builder = *owner_graph_builder;
   auto ge_graph = builder.GetGraph();
 
+  ge::AttrValue av_li;
+  if (std::vector<int64_t>(li, li + li_num) != std::vector<int64_t>{10, 10, 10}) {
+    av_li = ge::CreateFrom(std::vector<int64_t>(li, li + li_num));
+  }
+  ge::AttrValue av_f;
+  if (std::fabs(static_cast<float>(f) - 0.000000f) >= 1e-6f) {
+    av_f = ge::CreateFrom(static_cast<float>(f));
+  }
+  ge::AttrValue av_s;
+  if (strcmp(s, "s") != 0) {
+    av_s = ge::CreateFrom(ge::AscendString(s));
+  }
+  ge::AttrValue av_b;
+  if (static_cast<bool>(b) != true) {
+    av_b = ge::CreateFrom(static_cast<bool>(b));
+  }
+  ge::AttrValue av_lf;
+  if (([](const std::vector<float> &a, const std::vector<float> &b) {
+        if (a.size() != b.size()) return true;
+        for (size_t i = 0; i < a.size(); ++i) {
+          if (std::fabs(a[i] - b[i]) >= 1e-6f) return true;
+        }
+        return false;
+      })(std::vector<float>(lf, lf + lf_num), std::vector<float>{0.100000, 0.200000})) {
+    av_lf = ge::CreateFrom(std::vector<float>(lf, lf + lf_num));
+  }
+  ge::AttrValue av_lb;
+  if (std::vector<bool>(lb, lb + lb_num) != std::vector<bool>{false, true}) {
+    av_lb = ge::CreateFrom(std::vector<bool>(lb, lb + lb_num));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_multi_attr")
       .Name( builder.GenerateNodeName("phony_multi_attr").GetString())
       .IrDefInputs({
@@ -2184,37 +2243,37 @@ EsCTensorHolder *Esphony_multi_attr(EsCGraphBuilder *owner_graph_builder, const 
               "li",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
-              ge::CreateFrom(std::vector<int64_t>(li, li + li_num))
+              av_li
           },
           {
               "f",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Float",
-              ge::CreateFrom(static_cast<float>(f))
+              av_f
           },
           {
               "s",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "String",
-              ge::CreateFrom(ge::AscendString(s))
+              av_s
           },
           {
               "b",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Bool",
-              ge::CreateFrom(static_cast<bool>(b))
+              av_b
           },
           {
               "lf",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListFloat",
-              ge::CreateFrom(std::vector<float>(lf, lf + lf_num))
+              av_lf
           },
           {
               "lb",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListBool",
-              ge::CreateFrom(std::vector<bool>(lb, lb + lb_num))
+              av_lb
           },
       })
       .Build();
@@ -2368,8 +2427,9 @@ TEST_F(GenImplLLT, phony_req_attrs_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type, const C_DataType *req_list_data_type, int64_t req_list_data_type_num, const int64_t **req_list_list_int, int64_t req_list_list_int_num, const int64_t *req_list_list_int_inner_num, EsCTensor *req_tensor, const char **req_list_string, int64_t req_list_string_num) {
@@ -2575,8 +2635,9 @@ TEST_F(GenImplLLT, phony_opt_attrs_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type, const C_DataType *opt_list_data_type, int64_t opt_list_data_type_num, const int64_t **opt_list_list_int, int64_t opt_list_list_int_num, const int64_t *opt_list_list_int_inner_num, EsCTensor *opt_tensor, const char **opt_list_string, int64_t opt_list_string_num) {
@@ -2586,6 +2647,26 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
 
   auto opt_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(opt_tensor))));
   ES_ASSERT_NOTNULL(opt_tensor_stored);
+  ge::AttrValue av_opt_data_type;
+  if (static_cast<ge::DataType>(opt_data_type) != ge::DT_INT64) {
+    av_opt_data_type = ge::CreateFrom(static_cast<ge::DataType>(opt_data_type));
+  }
+  ge::AttrValue av_opt_list_data_type;
+  if (std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(opt_list_data_type, opt_list_data_type_num)) != std::vector<ge::DataType>{ge::DT_FLOAT, ge::DT_DOUBLE}) {
+    av_opt_list_data_type = ge::CreateFrom(std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(opt_list_data_type, opt_list_data_type_num)));
+  }
+  ge::AttrValue av_opt_list_list_int;
+  if (std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (opt_list_list_int, opt_list_list_int_num, opt_list_list_int_inner_num)) != std::vector<std::vector<int64_t>>{{1, 2, 3}, {3, 2, 1}}) {
+    av_opt_list_list_int = ge::CreateFrom(std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (opt_list_list_int, opt_list_list_int_num, opt_list_list_int_inner_num)));
+  }
+  ge::AttrValue av_opt_tensor;
+  if (opt_tensor != nullptr) {
+    av_opt_tensor = ge::CreateFrom(*opt_tensor_stored);
+  }
+  ge::AttrValue av_opt_list_string;
+  if (std::vector<ge::AscendString>(opt_list_string, opt_list_string + opt_list_string_num) != std::vector<ge::AscendString>{"test", "test"}) {
+    av_opt_list_string = ge::CreateFrom(std::vector<ge::AscendString>(opt_list_string, opt_list_string + opt_list_string_num));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_opt_attrs")
       .Name( builder.GenerateNodeName("phony_opt_attrs").GetString())
       .IrDefInputs({
@@ -2599,31 +2680,31 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
               "opt_data_type",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Type",
-              ge::CreateFrom(static_cast<ge::DataType>(opt_data_type))
+              av_opt_data_type
           },
           {
               "opt_list_data_type",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListType",
-              ge::CreateFrom(std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(opt_list_data_type, opt_list_data_type_num)))
+              av_opt_list_data_type
           },
           {
               "opt_list_list_int",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListListInt",
-              ge::CreateFrom(std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (opt_list_list_int, opt_list_list_int_num, opt_list_list_int_inner_num)))
+              av_opt_list_list_int
           },
           {
               "opt_tensor",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
-              ge::CreateFrom(*opt_tensor_stored)
+              av_opt_tensor
           },
           {
               "opt_list_string",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "ListString",
-              ge::CreateFrom(std::vector<ge::AscendString>(opt_list_string, opt_list_string + opt_list_string_num))
+              av_opt_list_string
           },
       })
       .Build();
@@ -2677,7 +2758,7 @@ namespace es {
  * @note lifecycles of following tensor attribute inputs will be transferred to the EsCGraphBuilder:
  *   opt_tensor
  */
-inline EsTensorHolder phony_opt_attrs(const EsTensorHolder &x, ge::DataType opt_data_type=ge::DT_INT64, const std::vector<ge::DataType> &opt_list_data_type={ge::DT_FLOAT, ge::DT_DOUBLE}, const std::vector<std::vector<int64_t>> &opt_list_list_int={{1, 2, 3}, {3, 2, 1}}, std::unique_ptr<ge::Tensor> opt_tensor=std::make_unique<ge::Tensor>(ge::Tensor()), const std::vector<const char *> &opt_list_string={"test"}) {
+inline EsTensorHolder phony_opt_attrs(const EsTensorHolder &x, ge::DataType opt_data_type=ge::DT_INT64, const std::vector<ge::DataType> &opt_list_data_type={ge::DT_FLOAT, ge::DT_DOUBLE}, const std::vector<std::vector<int64_t>> &opt_list_list_int={{1, 2, 3}, {3, 2, 1}}, std::unique_ptr<ge::Tensor> opt_tensor=std::make_unique<ge::Tensor>(ge::Tensor()), const std::vector<const char *> &opt_list_string={"test", "test"}) {
   auto out = Esphony_opt_attrs(x.GetCTensorHolder(), static_cast<C_DataType>(opt_data_type), DataTypesToEsCDataTypes(opt_list_data_type).data(), static_cast<int64_t>(opt_list_data_type.size()), ListListTypeToPtrAndCounts<int64_t>(opt_list_list_int).first.data(), static_cast<int64_t>(opt_list_list_int.size()), ListListTypeToPtrAndCounts<int64_t>(opt_list_list_int).second.data(), static_cast<EsCTensor *>(static_cast<void *>(opt_tensor.release())), const_cast<const char **>(opt_list_string.data()), static_cast<int64_t>(opt_list_string.size()));
   return out;
 }
@@ -3170,8 +3251,9 @@ TEST_F(GenImplLLT, While_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph *body, int64_t parallel_iterations) {
@@ -3239,6 +3321,10 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
   ES_ASSERT_TRUE(net_output_num_of_body == 1);
   auto body_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
 
+  ge::AttrValue av_parallel_iterations;
+  if (static_cast<int64_t>(parallel_iterations) != 10) {
+    av_parallel_iterations = ge::CreateFrom(static_cast<int64_t>(parallel_iterations));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("While")
       .Name( builder.GenerateNodeName("While").GetString())
       .IrDefInputs({
@@ -3252,7 +3338,7 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
               "parallel_iterations",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(parallel_iterations))
+              av_parallel_iterations
           },
       })
       .InstanceDynamicInputNum("input", static_cast<int32_t>(input_num))
@@ -3442,8 +3528,9 @@ TEST_F(GenImplLLT, phony_mix_subgraphs_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph **branches, int64_t branches_num) {
@@ -3720,8 +3807,9 @@ TEST_F(GenImplLLT, phony_dup_name_OpCppGeneration) {
 #include <algorithm>
 #include <vector>
 #include <functional>
-
+#include <cmath>
 #ifdef __cplusplus
+
 extern "C" {
 #endif
 Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, int64_t ref_x_num, int64_t ref_dx_num, int64_t index, EsCTensor *value, int64_t attr_x, int64_t attr_dx) {
@@ -3732,6 +3820,22 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
 
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   ES_ASSERT_NOTNULL(value_stored);
+  ge::AttrValue av_index;
+  if (static_cast<int64_t>(index) != 0) {
+    av_index = ge::CreateFrom(static_cast<int64_t>(index));
+  }
+  ge::AttrValue av_value;
+  if (value != nullptr) {
+    av_value = ge::CreateFrom(*value_stored);
+  }
+  ge::AttrValue av_attr_x;
+  if (static_cast<int64_t>(attr_x) != 1) {
+    av_attr_x = ge::CreateFrom(static_cast<int64_t>(attr_x));
+  }
+  ge::AttrValue av_attr_dx;
+  if (static_cast<int64_t>(attr_dx) != 2) {
+    av_attr_dx = ge::CreateFrom(static_cast<int64_t>(attr_dx));
+  }
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_dup_name")
       .Name( builder.GenerateNodeName("phony_dup_name").GetString())
       .IrDefInputs({
@@ -3747,25 +3851,25 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
               "index",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(index))
+              av_index
           },
           {
               "value",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
-              ge::CreateFrom(*value_stored)
+              av_value
           },
           {
               "x",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(attr_x))
+              av_attr_x
           },
           {
               "dx",
               ge::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(attr_dx))
+              av_attr_dx
           },
       })
       .InstanceDynamicInputNum("dx", static_cast<int32_t>(dx_num))

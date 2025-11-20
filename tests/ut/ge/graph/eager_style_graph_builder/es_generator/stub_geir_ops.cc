@@ -154,7 +154,7 @@ REG_OP(phony_opt_attrs)
     .ATTR(opt_list_data_type, ListType, {DT_FLOAT, DT_DOUBLE})
     .ATTR(opt_list_list_int, ListListInt, {{1,2,3}, {3,2,1}})
     .ATTR(opt_tensor, Tensor, Tensor())
-    .ATTR(opt_list_string, ListString, {"test"})
+    .ATTR(opt_list_string, ListString, {"test", "test"})
     .OP_END_FACTORY_REG(phony_opt_attrs)
 
 // Op with Subgraphs
