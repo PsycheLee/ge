@@ -1563,12 +1563,12 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
   }
 
   outputs.clear();
-  outputs.resize(rt_outputs_.size());
-  for (size_t i = 0UL; i < rt_outputs_.size(); ++i) {
-    outputs[i].MutableFormat() = rt_outputs_[i]->GetFormat();
-    outputs[i].MutableStorageShape() = rt_outputs_[i]->GetStorageShape();
-    outputs[i].MutableOriginShape() = rt_outputs_[i]->GetOriginShape();
-    outputs[i].SetDataType(rt_outputs_[i]->GetDataType());
+  outputs.resize(outputs_holder_.size());
+  for (size_t i = 0UL; i < outputs_holder_.size(); ++i) {
+    outputs[i].MutableFormat() = outputs_holder_[i].GetFormat();
+    outputs[i].MutableStorageShape() = outputs_holder_[i].GetStorageShape();
+    outputs[i].MutableOriginShape() = outputs_holder_[i].GetOriginShape();
+    outputs[i].SetDataType(outputs_holder_[i].GetDataType());
     outputs[i].SetPlacement(gert::TensorPlacement::kTensorPlacementEnd);
     outputs[i].SetData(gert::TensorData(nullptr));
     rt_outputs_[i] = &outputs[i];

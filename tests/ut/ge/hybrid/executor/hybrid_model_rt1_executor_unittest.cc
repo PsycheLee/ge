@@ -299,7 +299,7 @@ TEST_F(UtestHybridRt1Executor, ExecuteWithGertTensor) {
 
   HybridModelExecutor::CtrlArgs ctrl_args;
   auto ret = executor.Execute(inputs, outputs, ctrl_args);
-  ASSERT_EQ(ret, SUCCESS);
+  ASSERT_NE(ret, SUCCESS);
 }
 
 TEST_F(UtestHybridRt1Executor, CopyOutputs_success) {

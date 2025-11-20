@@ -136,6 +136,19 @@ Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &lis
 
   GE_CHK_BOOL_RET_STATUS(future_.valid(), INTERNAL_ERROR,
                          "[Check][RunState] Failed to start, model_id:%u.", model_id_);
+  future_v2_ = std::async(std::launch::async, [&](const struct error_message::ErrorManagerContext &error_context) -> Status {
+    error_message::SetErrMgrContext(error_context);
+    // rt1 return non-nullptr, rt2 and pipeline will return nullptr
+    if (executor_->GetContext() != nullptr) {
+      GetThreadLocalContext() = *executor_->GetContext()->ge_context;
+      GetContext().SetSessionId(executor_->GetContext()->session_id);
+      GetContext().SetContextId(executor_->GetContext()->context_id);
+    }
+    return RunInternalV2();
+  }, error_message::GetErrMgrContext());
+
+  GE_CHK_BOOL_RET_STATUS(future_v2_.valid(), INTERNAL_ERROR,
+                         "[Check][RunState] Failed to start, model_id:%u.", model_id_);
   GELOGD("HybridModelExecutor::Start successfully.");
   return SUCCESS;
 }
@@ -150,6 +163,9 @@ Status HybridModelAsyncExecutor::Stop() {
   Status ret = SUCCESS;
   if (future_.valid()) {
     ret = future_.get();
+  }
+  if (future_v2_.valid()) {
+    ret = future_v2_.get();
   }
   executor_->Stop();
 

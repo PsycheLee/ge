@@ -14,7 +14,6 @@
 #include "hybrid/executor/hybrid_execution_context.h"
 #include "hybrid/executor/callback_manager.h"
 #include "hybrid/executor/subgraph_executor.h"
-#include "runtime/gert_api.h"
 
 namespace ge {
 namespace hybrid {
@@ -37,8 +36,7 @@ class HybridModelExecutor {
   explicit HybridModelExecutor(HybridModel *const model, uint32_t device_id, rtStream_t stream)
     : model_(model),
       device_id_(device_id),
-      stream_(stream),
-      host_allocator_(gert::AllocatorFactory::Create("", gert::kOnHost)) {};
+      stream_(stream) {};
   virtual ~HybridModelExecutor() {};
   virtual Status Init(CallbackManager *const callback_manager = nullptr) = 0;
   // interface is called by sess.RunGraphWithStream with dynamic model, will return output tensor to usr
@@ -70,7 +68,6 @@ class HybridModelExecutor {
                      std::vector<ge::Tensor> &outputs) const;
   Status CopyOutputs(const std::vector<gert::Tensor> &executor_outputs, std::vector<gert::Tensor> &uer_outputs) const;
   static void ParserContextOption(const std::string &option_name, std::string &option_value);
-  Allocator *GetHostAllocator() const { return host_allocator_.get(); }
   void GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
       InputData &input_data, OutputData &output_data) const;
  protected:
@@ -99,7 +96,6 @@ class HybridModelExecutor {
   std::map<uint32_t, int64_t> index_to_tensor_size_;
   std::map<uint32_t, GeTensorDescPtr> index_to_tensor_desc_;
   std::vector<bool> is_input_dynamic_;
-  std::unique_ptr<Allocator> host_allocator_;
 };
 }  // namespace hybrid
 }  // namespace ge

@@ -64,7 +64,7 @@ class HybridModelAsyncExecutor {
   Status EnqueueData(const std::shared_ptr<InputDataWrapper> &data);
   Status EnqueueData(const std::shared_ptr<RunArgsV2> &args);
 
-  uint32_t GetDataInputerSize() const { return data_inputer_->Size(); }
+  uint32_t GetDataInputerSize() const { return data_inputer_->Size() + data_inputer_v2_->Size(); }
 
   bool GetRunningFlag() const { return running_flag_; }
 
@@ -95,6 +95,7 @@ class HybridModelAsyncExecutor {
   std::unique_ptr<DataInputerV2> data_inputer_v2_;
   std::unique_ptr<HybridModelExecutor> executor_;
   std::future<Status> future_;
+  std::future<Status> future_v2_;
 
   rtStream_t stream_ = nullptr;
   bool owner_stream_ = false;

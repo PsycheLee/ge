@@ -40,6 +40,21 @@ InputData GetInputDataFromGertTensors(const std::vector<gert::Tensor> &inputs) {
   }
   return input_data;
 }
+
+Status TensorValue2GeTensor(ge::hybrid::TensorValue &&tensor_value, const ConstGeTensorDescPtr &ge_tensor_desc,
+                            ge::GeTensor &ge_tensor) {
+  ge_tensor.MutableTensorDesc() = *ge_tensor_desc;
+  ge_tensor.MutableTensorDesc().SetPlacement(kPlacementDevice);
+  // 将tensor_value移动到deleter中保存，避免外部tensor_value析构时释放内存
+  auto deleter = [tensor = std::move(tensor_value)](uint8_t *const device_data) mutable {
+    (void)device_data;
+    tensor.Destroy();
+  };
+  GE_CHK_STATUS_RET(
+      ge_tensor.SetData(PtrToPtr<void, uint8_t>(const_cast<void *>(tensor_value.GetData())),
+        tensor_value.GetSize(), deleter));
+  return SUCCESS;
+}
 }
 namespace hybrid {
 HybridModelRtV1Executor::HybridModelRtV1Executor(HybridModel *const model, const uint32_t device_id,
@@ -193,13 +208,9 @@ Status HybridModelRtV1Executor::Execute(const std::vector<gert::Tensor> &inputs,
   size_t out_index = 0U;
   for (auto &gert_tensor : outputs) {
     const auto &tensor_desc = args.output_desc[out_index];
-    auto &tensor_value = args.outputs[out_index];
-    const GeShape ge_shape(tensor_desc->GetShape().GetDims());
-    GeTensorDesc ge_tensor_desc(ge_shape, tensor_desc->GetFormat(), tensor_desc->GetDataType());
-    vector<ge::Tensor> ge_tensors;
-    GE_ASSERT_SUCCESS(BuildDeviceTensor(tensor_value, ge_tensor_desc, tensor_value.GetSize(), ge_tensors));
-    GE_ASSERT_TRUE(outputs.size() == 1U);
-    GE_ASSERT_SUCCESS(TensorTransUtils::Tensor2GertTensor(ge_tensors[0U], outputs[out_index]));
+    GeTensor ge_tensor;
+    GE_ASSERT_SUCCESS(TensorValue2GeTensor(std::move(args.outputs[out_index]), tensor_desc, ge_tensor));
+    GE_ASSERT_SUCCESS(TensorTransUtils::GeTensor2GertTensor(ge_tensor, outputs[out_index]));
     GELOGD("Set output[%d], tensor size = %zu, shape = [%s]", out_index,
            gert_tensor.GetSize(), formats::GertShapeToString(gert_tensor.GetStorageShape()).c_str());
     ++out_index;

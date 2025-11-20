@@ -1655,7 +1655,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute) {
   rtStream_t stream = (void *)0x01;
   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
   auto ret = executor_rt_v2.Init();
-  EXPECT_EQ(ret, SUCCESS);
+  ASSERT_EQ(ret, SUCCESS);
   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
@@ -1710,7 +1710,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute_GertTensor
   rtStream_t stream = (void *)0x01;
   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
   auto ret = executor_rt_v2.Init();
-  EXPECT_EQ(ret, SUCCESS);
+  ASSERT_EQ(ret, SUCCESS);
   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
   std::vector<gert::Tensor> inputs(2);
   TensorCheckUtils::ConstructGertTensor(inputs[0]);

@@ -868,7 +868,6 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
   std::vector<gert::Tensor> gert_tensors;
   GE_ASSERT_SUCCESS(ge::TensorTransUtils::Tensors2GertTensors(inputs, gert_tensors));
   Status ret = graph_manager_.RunGraphAsync(graph_id, gert_tensors, session_id_, callback_wrapper);
-  // Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",

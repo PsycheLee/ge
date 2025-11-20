@@ -157,7 +157,7 @@ TEST_F(HybridDavinciModelTest, HybridDavinciModel_Execute_GertTensor) {
   EXPECT_EQ(mod->Init(), SUCCESS);
   std::vector<gert::Tensor> inputs;
   std::vector<gert::Tensor> outputs;
-  EXPECT_NE(mod->Execute(inputs, outputs), SUCCESS);
+  EXPECT_EQ(mod->Execute(inputs, outputs), SUCCESS);
   unsetenv("ENABLE_RUNTIME_V2");
 }
 

@@ -14,6 +14,7 @@
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
 #include "base/err_msg.h"
+#include "common/memory/tensor_trans_utils.h"
 
 namespace ge {
 namespace {
@@ -235,7 +236,12 @@ Status GraphModelListener::ResetResult() {
 }
 
 void RunAsyncListener::SetCallback(const RunAsyncCallback &callback) {
-  (void)sem_.Push(callback);
+  auto callback_wrapper = [callback](uint32_t result_code, std::vector<gert::Tensor> &outputs) {
+    std::vector<ge::Tensor> ge_outputs;
+    (void)TensorTransUtils::GertTensors2Tensors(outputs, ge_outputs);
+    callback(result_code, ge_outputs);
+  };
+  SetCallback(callback_wrapper);
 }
 
 void RunAsyncListener::SetCallback(const RunAsyncCallbackV2 &callback) {

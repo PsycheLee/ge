@@ -18,7 +18,7 @@
 #include "external/ge_common/ge_api_error_codes.h"
 #include "graph/types.h"
 #include "external/ge_common/ge_api_types.h"
-#include "runtime/tensor.h"
+#include "exe_graph/runtime/tensor.h"
 
 namespace ge {
 enum RuntimeType { HOST = 0, DEVICE = 1 };
@@ -339,7 +339,6 @@ struct ModelInfo {
   std::vector<ShapeDescription> output_desc;
   uint8_t reserved[3] = {0U};  // 3-byte reserved field
 };
-
 // Asynchronous callback interface, implemented by the caller
 class GE_FUNC_VISIBILITY ModelListener {
  public:

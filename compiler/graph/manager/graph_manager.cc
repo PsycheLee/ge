@@ -1798,7 +1798,7 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
   }
   return InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
-// 接口内部会先编译模型，再执行模型
+// 接口内部会先编译模型，再执行模型。待删除，请勿新增功能
 Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                               std::vector<GeTensor> &outputs, uint64_t session_id) {
   std::lock_guard<std::mutex> lock(run_mutex_);
@@ -2623,7 +2623,7 @@ Status GraphManager::GetVariable(const std::string &name, Tensor &val) const {
   GE_CHECK_NOTNULL(GetGraphContext());
   return GetGraphContext()->GetVariableTensor(name, *(ge_tensor_ptr.get()));
 }
-
+// 待删除，勿新增功能
 Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<GeTensor> &outputs) {
   std::vector<GeTensor> without_summary_outputs;
   std::set<int32_t> summary_output_index;
@@ -2700,6 +2700,7 @@ Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<gert::Te
   return SUCCESS;
 }
 
+// 待删除，勿新增功能
 Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
                                       const std::vector<GeTensor> &outputs) {
   GELOGI("[GraphManager] CheckpointHandle, outputsSize=%zu.", outputs.size());
@@ -2841,6 +2842,7 @@ Status GraphManager::RegisterCallBackFunc(
   return SUCCESS;
 }
 
+// 待删除，勿新增功能
 Status GraphManager::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
@@ -2859,6 +2861,7 @@ Status GraphManager::RegisterCallBackFunc(
   return SUCCESS;
 }
 
+// 待删除，勿新增功能
 Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
                                         const std::map<std::string, ge::Tensor> &summary_data) {
   std::lock_guard<std::mutex> lock(member_mutex_);
@@ -2903,6 +2906,7 @@ Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
   return itr->second(graph_id, summary_data);
 }
 
+// 待删除，勿新增功能
 Status GraphManager::PushSaveData2ME(const GraphId &graph_id, const std::map<std::string, ge::Tensor> &save_data) {
   std::lock_guard<std::mutex> lock(member_mutex_);
   GELOGI("[GraphManager] PushSaveData2ME, dataSize=%zu.", save_data.size());
@@ -3622,7 +3626,7 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 
   return SUCCESS;
 }
-
+// 待删除，勿新增功能
 // run graph async on session
 Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge::Tensor> &inputs,
                                    uint64_t session_id, RunAsyncCallback callback) {
@@ -3674,6 +3678,7 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge
   return SUCCESS;
 }
 
+// 待删除，勿新增功能
 Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args,
                                               GraphNodePtr &graph_node) {
   GE_CHECK_NOTNULL(graph_node);
@@ -3731,13 +3736,13 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &
     ReturnError(args->callback, ret, "[Call][PreRun] Failed.");
     return ret;
   }
-  graph_node->SetCompiledFlag(true);
   graph_node->SetBuildFlag(true);
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
   return SUCCESS;
 }
 
+// 待删除，勿新增功能
 void GraphManager::PreRunThread() {
   if (prctl(PR_SET_NAME, ("ge_comp_prerun")) != 0) {
     GELOGW("Set thread name failed.");
@@ -3912,7 +3917,7 @@ void GraphManager::PreRunThreadV2() {
     GELOGI("[PreRunThread] Loop end.");
   }
 }
-
+// 待删除，勿新增功能
 void GraphManager::PushRunArgs(const std::shared_ptr<RunArgs> &args) const {
   if (executor_ == nullptr) {
     GELOGW("Just compile model, not support execute.");
@@ -3961,7 +3966,7 @@ void GraphManager::StopQueue() {
   prerun_args_q_.Stop();
   prerun_args_v2_q_.Stop();
 }
-
+// 待删除，勿新增功能
 void GraphManager::ReturnError(RunAsyncCallback callback, Status ret, const std::string &log) {
   GELOGE(ret, "%s.", log.c_str());
   std::vector<ge::Tensor> outputs;
