@@ -730,9 +730,9 @@ upgrade_run() {
     if [ -f "$install_info" ]; then
         local ge_executor_input_install_path=$(get_install_param "GE-EXECUTOR_Install_Path_Param" "${install_info}")
         local ge_executor_install_type=$(get_install_param "GE-EXECUTOR_Install_Type" "${install_info}")
-    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge_executor_install_path_param "$install_info_old") -ne 0 ]; then
-        local ge_executor_input_install_path="$(grep -iw ge_executor_install_path_param "$install_info_old" | cut -d"=" -f2-)"
-        local ge_executor_install_type="$(grep -iw ge_executor_install_type "$install_info_old" | cut -d"=" -f2-)"
+    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge-executor_install_path_param "$install_info_old") -ne 0 ]; then
+        local ge_executor_input_install_path="$(grep -iw ge-executor_install_path_param "$install_info_old" | cut -d"=" -f2-)"
+        local ge_executor_install_type="$(grep -iw ge-executor_install_type "$install_info_old" | cut -d"=" -f2-)"
     else
         log "ERROR" "ERR_NO:0x0080;ERR_DES:Installation information no longer exists, please complete ${install_info} or ${install_info_old}"
         exit_install_log 1
@@ -775,9 +775,9 @@ uninstall_run() {
     if [ -f "$upgrade_install_info" ]; then
         local ge_executor_input_install_path=$(get_install_param "GE-EXECUTOR_Install_Path_Param" "${upgrade_install_info}")
         local ge_executor_install_type=$(get_install_param "GE-EXECUTOR_Install_Type" "${upgrade_install_info}")
-    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge_executor_install_path_param "$install_info_old") -ne 0 ]; then
-        local ge_executor_input_install_path="$(grep -iw ge_executor_install_path_param "$install_info_old" | cut -d"=" -f2-)"
-        local ge_executor_install_type="$(grep -iw ge_executor_install_type "$install_info_old" | cut -d"=" -f2-)"
+    elif [ -f "$install_info_old" ] && [ $(grep -c -i ge-executor_install_path_param "$install_info_old") -ne 0 ]; then
+        local ge_executor_input_install_path="$(grep -iw ge-executor_install_path_param "$install_info_old" | cut -d"=" -f2-)"
+        local ge_executor_install_type="$(grep -iw ge-executor_install_type "$install_info_old" | cut -d"=" -f2-)"
     else
         log "ERROR" "ERR_NO:0x0080;ERR_DES:Installation information no longer exists, please complete ${upgrade_install_info} or ${install_info_old}"
         exit_uninstall_log 1
@@ -805,9 +805,9 @@ uninstall_run() {
             fi
             remove_dir_recursive "$install_top_path" "$upgrade_default_dir"
             if [ $(id -u) -eq 0 ]; then
-                if [ "$uninstall" = "y" ] && [ -f "$install_info_old" ] && [ $(grep -c -i ge_executor_install_path_param "$install_info_old") -ne 0 ]; then
-                    sed -i '/ge_executor_install_path_param=/Id' "$install_info_old" 2> /dev/null
-                    sed -i '/ge_executor_install_type=/Id' "$install_info_old" 2> /dev/null
+                if [ "$uninstall" = "y" ] && [ -f "$install_info_old" ] && [ $(grep -c -i ge-executor_install_path_param "$install_info_old") -ne 0 ]; then
+                    sed -i '/ge-executor_install_path_param=/Id' "$install_info_old" 2> /dev/null
+                    sed -i '/ge-executor_install_type=/Id' "$install_info_old" 2> /dev/null
                 fi
             fi
             new_echo "INFO" "ge-executor package uninstalled successfully! Uninstallation takes effect immediately."
@@ -1270,7 +1270,7 @@ fi
 if [ "$check" = "y" ]; then
     ver_check
     if [ -z "$pkg_version_dir" ]; then
-        preinstall_check --install-path="$install_path_param" --script-dir="$curpath" --package="ge_executor" --logfile="$logfile" --docker-root="$docker_root"
+        preinstall_check --install-path="$install_path_param" --script-dir="$curpath" --package="ge-executor" --logfile="$logfile" --docker-root="$docker_root"
         if [ $? -ne 0 ]; then
             exit_install_log 1
         else
@@ -1283,7 +1283,7 @@ if [ "$check" = "y" ]; then
 elif [ "$full_install" = "y" ] || [ "$run_install" = "y" ] || [ "$devel_install" = "y" ] || [ "$upgrade" = "y" ]; then
     ver_check
     if [ -z "$pkg_version_dir" ]; then
-        preinstall_process --install-path="$install_path_param" --script-dir="$curpath" --package="ge_executor" --logfile="$logfile" --docker-root="$docker_root"
+        preinstall_process --install-path="$install_path_param" --script-dir="$curpath" --package="ge-executor" --logfile="$logfile" --docker-root="$docker_root"
         if [ $? -ne 0 ]; then
             exit_install_log 1
         else

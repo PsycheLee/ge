@@ -36,9 +36,13 @@
         <path value="ge-executor/script" install_mod="555"/>
         <path value="ge-executor/bin" install_mod="555"/>
         <path value="ge-executor/lib64" install_mod="555"/>
+        <path value="ge-executor/lib64/stub" install_mod="555"/>
+        <path value="ge-executor/lib64/stub/linux" install_mod="555"/>
         <path value="ge-executor/lib64/stub/linux/aarch64" install_mod="555"/>
         <path value="ge-executor/lib64/stub/linux/x86_64" install_mod="555"/>
+        <path value="ge-executor/lib64/stub/minios" install_mod="555"/>
         <path value="ge-executor/lib64/stub/minios/aarch64" install_mod="555"/>
+        <path value="ge-executor/lib64/stub/aoskernel" install_mod="555"/>
         <path value="ge-executor/lib64/stub/aoskernel/aarch64" install_mod="555"/>
         <path value="ge-executor/include" install_mod="555"/>
         <path value="ge-executor/include/acl" install_mod="555"/>
@@ -48,5 +52,6 @@
         <path value="ge-executor/include/graph" install_mod="555"/>
         <path value="ge-executor/include/register" install_mod="555"/>
         <path value="ge-executor/include/register/scope" install_mod="555"/>
+        <path value="$(TARGET_ENV)/devlib" install_softlink="devlib"/>
     </dir_info>
 </config>

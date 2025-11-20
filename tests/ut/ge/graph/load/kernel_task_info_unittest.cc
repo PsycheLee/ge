@@ -3069,8 +3069,12 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
 }
 
+bool has_hcom_attr = false;
+
 TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success) {
   auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    has_hcom_attr = AttrUtils::HasAttr(op_desc, "_skn_hcom_input_addr") &&
+        AttrUtils::HasAttr(op_desc, "_skn_hcom_output_addr") && AttrUtils::HasAttr(op_desc, "_skn_hcom_ws_addr");
     addrs.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
@@ -3469,6 +3473,7 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
 
   EXPECT_EQ(super_kernel_task_info.Distribute(), SUCCESS);
   EXPECT_EQ(super_kernel_task_info.Release(), SUCCESS);
+  EXPECT_TRUE(has_hcom_attr);
   super_kernel_task_info.PostProcess(skt_task);
 
   free((void*)args[0].dev_addr);

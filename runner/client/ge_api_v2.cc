@@ -472,8 +472,6 @@ Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map
 
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
-  const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
 
   AscendString graph_name;
   GE_ASSERT_SUCCESS(graph.GetName(graph_name), "Add graph failed, get graph name failed.");
@@ -497,18 +495,11 @@ Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map
     GELOGW("[Check][Param] Check supported options failed.");
   }
   GELOGD("Adding graph to session");
-  Status ret = FAILED;
-  auto isEnableSliceSchedule = EnableSliceSchedule();
-  if (isEnableSliceSchedule) {
-    ret = user_graphs_manager->AddGraph(graph_id, graph, str_options);
-  } else {
-    ret = inner_session->AddGraph(graph_id, graph, str_options);
-  }
-
+  Status ret = inner_session->AddGraph(graph_id, graph, str_options);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          session_id_, graph_id);
 
-  GELOGD("AddGraph finished in GeSession, graph_id: %u, isEnableSliceSchedule:%u", graph_id, isEnableSliceSchedule);
+  GELOGD("AddGraph finished in GeSession, graph_id: %u", graph_id);
   return SUCCESS;
 }
 
@@ -561,25 +552,16 @@ Status GeSession::RemoveGraph(uint32_t graph_id) {
 
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Remove graph failed, session_id:%lu.", session_id_);
-  const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Remove graph failed, session_id:%lu.", session_id_);
 
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRemoveGraph);
   GELOGT(TRACE_INIT, "GeSession RemoveGraph start, graph_id: %u", graph_id);
 
   // call RemoveGraph
-  Status ret = FAILED;
-  auto isEnableSliceSchedule = EnableSliceSchedule();
-  if (isEnableSliceSchedule) {
-    ret = user_graphs_manager->RemoveGraph(graph_id);
-  } else {
-    ret = inner_session->RemoveGraph(graph_id);
-  }
+  Status ret = inner_session->RemoveGraph(graph_id);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Remove graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, session_id_, graph_id);
 
-  GELOGT(TRACE_STOP, "GeSession RemoveGraph finished, graph_id: %u, isEnableSliceSchedule:%u", graph_id,
-         isEnableSliceSchedule);
+  GELOGT(TRACE_STOP, "GeSession RemoveGraph finished, graph_id: %u", graph_id);
   return ret;
 }
 
@@ -686,20 +668,11 @@ Status GeSession::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
                          session_id_);
 
-  Status ret = FAILED;
-  auto is_enable_slice_schedule = EnableSliceSchedule();
-  if (is_enable_slice_schedule) {
-    const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-    GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED,
-                           "Execute graph with stream async failed, session_id:%lu.", session_id_);
-    ret = user_graphs_manager->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-  } else {
-    ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-  }
+  Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Run graph with stream async failed, error code:%u,"
-                         " session_id:%lu, graph_id:%u, stream:%p, isEnableSliceSchedule:%d.",
-                         ret, session_id_, graph_id, stream, is_enable_slice_schedule);
+                         " session_id:%lu, graph_id:%u, stream:%p.",
+                         ret, session_id_, graph_id, stream);
   return SUCCESS;
 }
 
@@ -745,18 +718,10 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", session_id_);
 
-  Status ret = FAILED;
-  auto is_enable_slice_schedule = EnableSliceSchedule();
-  if (is_enable_slice_schedule) {
-    const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-    GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Load graph failed, session_id:%lu.", session_id_);
-    ret = user_graphs_manager->LoadGraph(graph_id, options, stream);
-  } else {
-    ret = inner_session->LoadGraph(graph_id, options, stream);
-  }
+  Status ret = inner_session->LoadGraph(graph_id, options, stream);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
-                         "Load graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%d.",
-                         ret, session_id_, graph_id, is_enable_slice_schedule);
+                         "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         ret, session_id_, graph_id);
 
   return ret;
 }
@@ -772,9 +737,6 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
 
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph async failed, session_id:%lu.", session_id_);
-  const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Run graph async failed, session_id:%lu.",
-                         session_id_);
 
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRunGraphAsync);
   GELOGI("start to run graph async, session_id: %lu, graph_id: %u, input size %zu", session_id_, graph_id,
@@ -792,17 +754,10 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
 
   std::vector<ge::Tensor> ge_tensors;
   GE_ASSERT_SUCCESS(ge::TensorTransUtils::GertTensors2Tensors(inputs, ge_tensors));
-  Status ret = FAILED;
-  auto isEnableSliceSchedule = EnableSliceSchedule();
-  if (isEnableSliceSchedule) {
-    ret = user_graphs_manager->RunGraphAsync(graph_id, ge_tensors, callback_wrapper);
-  } else {
-    ret = inner_session->RunGraphAsync(graph_id, ge_tensors, callback_wrapper);
-  }
+  Status ret = inner_session->RunGraphAsync(graph_id, ge_tensors, callback_wrapper);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, session_id_, graph_id);
-  GELOGD("RunGraphAsync finished in GeSession, graph_id: %u, isEnableSliceSchedule:%u", graph_id,
-         isEnableSliceSchedule);
+  GELOGD("RunGraphAsync finished in GeSession, graph_id: %u", graph_id);
   return SUCCESS;
 }
 
@@ -813,18 +768,12 @@ bool GeSession::IsGraphNeedRebuild(uint32_t graph_id) {
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
     return false;
   }
-  if (EnableSliceSchedule()) {
-    const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-    GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
-    return user_graphs_manager->IsGraphNeedRebuild(graph_id);
-  } else {
-    const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
-    if (inner_session == nullptr) {
-      GELOGE(FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
-      return true;
-    }
-    return inner_session->IsGraphNeedRebuild(graph_id);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  if (inner_session == nullptr) {
+    GELOGE(FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
+    return true;
   }
+  return inner_session->IsGraphNeedRebuild(graph_id);
 }
 
 uint64_t GeSession::GetSessionId() const {
@@ -843,19 +792,9 @@ Status GeSession::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> 
   GELOGT(TRACE_INIT, "Start to compile graph, session_id:%lu, graph_id:%u, inputs size:%zu",
          session_id_, graph_id, inputs.size());
 
-  Status ret = FAILED;
-  auto is_enable_slice_schedule = EnableSliceSchedule();
-  if (is_enable_slice_schedule) {
-    const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-    GE_ASSERT_NOTNULL(user_graphs_manager, "[Get][User Graph]Failed, session_id:%lu.", session_id_);
-    ret = user_graphs_manager->CompileGraph(graph_id);
-  } else {
-    ret = inner_session->CompileGraph(graph_id, inputs);
-  }
-  GE_ASSERT_SUCCESS(
-      ret,
-      "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
-      ret, session_id_, graph_id, is_enable_slice_schedule);
+  Status ret = inner_session->CompileGraph(graph_id, inputs);
+  GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u.",
+      ret, session_id_, graph_id);
   GELOGT(TRACE_STOP, "Compile graph success, session_id:%lu, graph_id:%u, inputs size:%zu",
          session_id_, graph_id, inputs.size());
   return SUCCESS;
@@ -867,17 +806,9 @@ CompiledGraphSummaryPtr GeSession::GetCompiledGraphSummary(uint32_t graph_id) {
   GE_ASSERT_NOTNULL(inner_session, "[Get][GeSession]Failed, session_id:%lu.", session_id_);
 
   CompiledGraphSummaryPtr summary = nullptr;
-  Status ret = FAILED;
-  auto is_enable_slice_schedule = EnableSliceSchedule();
-  if (is_enable_slice_schedule) {
-    const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
-    GE_ASSERT_NOTNULL(user_graphs_manager, "[Get][User Graph]Failed, session_id:%lu.", session_id_);
-    ret = user_graphs_manager->GetCompiledGraphSummary(graph_id, summary);
-  } else {
-    ret = inner_session->GetCompiledGraphSummary(graph_id, summary);
-  }
-  GE_ASSERT_SUCCESS(ret, "[Get][Summary]Failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
-                    ret, session_id_, graph_id, is_enable_slice_schedule);
+  Status ret = inner_session->GetCompiledGraphSummary(graph_id, summary);
+  GE_ASSERT_SUCCESS(ret, "[Get][Summary]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                    ret, session_id_, graph_id);
   return summary;
 }
 

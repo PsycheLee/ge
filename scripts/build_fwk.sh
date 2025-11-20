@@ -413,16 +413,26 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     fi
 
     if [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
-      echo "---------------- Dflow UT Run Start ----------------"
-      cp -r ${BASEPATH}/tests/dflow ./tests
-
+      echo "---------------- Dflow Python UT Run Start ----------------"
       export PYDFLOW_SRC_PATH=${BASEPATH}/dflow/pydflow
       export PYDFLOW_TEST_PATH=${BUILD_PATH}/tests/dflow/pydflow
       export PYDFLOW_BUILD_PATH=${BUILD_PATH}
+      cp -r ${BASEPATH}/tests/dflow/pydflow ${PYDFLOW_TEST_PATH}
       bash tests/dflow/pydflow/run_test.sh -u --ascend_install_path=${ASCEND_INSTALL_PATH}
       unset PYDFLOW_SRC_PATH
       unset PYDFLOW_TEST_PATH
       unset PYDFLOW_BUILD_PATH
+
+      echo "---------------- Dflow Udf UT Run Start ----------------"
+      cp -rf ${BUILD_PATH}/tests/dflow/udf/ut/testcase/built_in/ut_built_in_flow_func ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/dflow/udf/ut/testcase/udf_executor/ut_flow_func_executor ${OUTPUT_PATH}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_built_in_flow_func --gtest_output=xml:${report_dir}/ut/ut_built_in_flow_func.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_func_executor --gtest_output=xml:${report_dir}/ut/ut_flow_func_executor.xml" && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1
+      fi
     fi
 
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
@@ -560,16 +570,26 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     fi
 
     if [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
-      echo "---------------- Dflow ST Run Start ----------------"
-      cp -r ${BASEPATH}/tests/dflow ./tests
-
+      echo "---------------- Dflow Python ST Run Start ----------------"
       export PYDFLOW_SRC_PATH=${BASEPATH}/dflow/pydflow
       export PYDFLOW_TEST_PATH=${BUILD_PATH}/tests/dflow/pydflow
       export PYDFLOW_BUILD_PATH=${BUILD_PATH}
+      cp -r ${BASEPATH}/tests/dflow/pydflow ${PYDFLOW_TEST_PATH}
       bash tests/dflow/pydflow/run_test.sh -s --ascend_install_path=${ASCEND_INSTALL_PATH}
       unset PYDFLOW_SRC_PATH
       unset PYDFLOW_TEST_PATH
       unset PYDFLOW_BUILD_PATH
+
+      echo "---------------- Dflow Udf ST Run Start ----------------"
+      cp -rf ${BUILD_PATH}/tests/dflow/udf/st/testcase/built_in/st_built_in_flow_func ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/dflow/udf/st/testcase/udf_executor/st_flow_func_executor ${OUTPUT_PATH}
+      RUN_TEST_CASE="${OUTPUT_PATH}/st_built_in_flow_func --gtest_output=xml:${report_dir}/st/st_built_in_flow_func.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/st_flow_func_executor --gtest_output=xml:${report_dir}/st/st_flow_func_executor.xml" && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1
+      fi
     fi
 
     # remove plugin

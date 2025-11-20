@@ -242,9 +242,9 @@ uninstall_run() {
     if [ -f "$ASCEND_INSTALL_INFO_FILE" ]; then
         local ge_compiler_install_type=$(get_install_param "GE-COMPILER_Install_Type" "${ASCEND_INSTALL_INFO_FILE}")
     elif [ -f "${ASCEND_INSTALL_INFO_OLD_FILE}" ]; then
-        num=$(grep -c -i ge_compiler_install_path_param "${ASCEND_INSTALL_INFO_OLD_FILE}")
+        num=$(grep -c -i ge-compiler_install_path_param "${ASCEND_INSTALL_INFO_OLD_FILE}")
         if [ "${num}" != "0" ]; then
-            local ge_compiler_install_type="$(grep -iw ge_compiler_install_type "$ASCEND_INSTALL_INFO_OLD_FILE" | cut -d"=" -f2-)"
+            local ge_compiler_install_type="$(grep -iw ge-compiler_install_type "$ASCEND_INSTALL_INFO_OLD_FILE" | cut -d"=" -f2-)"
         fi
     else
         err_no0x0080 "please complete ${ASCEND_INSTALL_INFO_FILE} or ${ASCEND_INSTALL_INFO_OLD_FILE}"
@@ -256,8 +256,8 @@ uninstall_run() {
             rm -f "${ASCEND_INSTALL_INFO_FILE}"
             rm -f "${version_info_file}"
             if [ $? -eq 0 ] && [ -f "${ASCEND_INSTALL_INFO_OLD_FILE}" ] && [ -w "${ASCEND_INSTALL_INFO_OLD_FILE}" ] && [ "${num}" != "0" ]; then
-                sed -i '/ge_compiler_install_path_param=/Id' "${ASCEND_INSTALL_INFO_OLD_FILE}"
-                sed -i '/ge_compiler_install_type=/Id' "${ASCEND_INSTALL_INFO_OLD_FILE}"
+                sed -i '/ge-compiler_install_path_param=/Id' "${ASCEND_INSTALL_INFO_OLD_FILE}"
+                sed -i '/ge-compiler_install_type=/Id' "${ASCEND_INSTALL_INFO_OLD_FILE}"
             fi
             remove_dir_recursive "$install_top_path" "$install_path_param"
             new_echo "INFO" "ge-compiler package uninstalled successfully! Uninstallation takes effect immediately."

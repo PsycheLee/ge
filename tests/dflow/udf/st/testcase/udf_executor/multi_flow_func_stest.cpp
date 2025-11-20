@@ -457,11 +457,6 @@ TEST_F(MultiFlowFuncSTest, register_stream_input_func)
     for (auto i = 0; i < inNum; i++) {
         DataEnqueue(inputQids[i], shape, TensorDataType::DT_UINT32, headMsg, inputValue);
     }
-    processor->DiscardAllInputData();
-
-    for (auto i = 0; i < inNum; i++) {
-        DataEnqueue(inputQids[i], shape, TensorDataType::DT_UINT32, headMsg, inputValue);
-    }
     for (size_t i = 0; i < outputQids.size(); i++) {
         void *outMbufPtr = nullptr;
         constexpr uint32_t maxWaitSecond = 120;

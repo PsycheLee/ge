@@ -6,9 +6,13 @@ if(NOT DEFINED TOP_DIR)
     message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}.")
 endif()
 
-if(EXISTS "${TOP_DIR}/ace/hiva/fwk/udf")
-    message(STATUS "dir ${TOP_DIR}/ace/hiva/fwk/udf exists, no need use this udf.")
+if (TARGET udf_executor)
+    message(STATUS "Target udf_executor already exists, not use udf_executor in ge.")
     return()
+endif ()
+
+if (PRODUCT_SIDE STREQUAL "device")
+    include(cmake/device/seccomp.cmake)
 endif()
 
 add_subdirectory(reader_writer)

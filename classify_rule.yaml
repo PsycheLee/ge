@@ -53,6 +53,7 @@ graphengine:
       - runtime/stub
       - runtime/v1
       - runtime/v2
+      - runtime/ops/update_model_param
       - third_party/inc/qos/
       - python/llm_datadist/llm_datadist
       - parser/parser/

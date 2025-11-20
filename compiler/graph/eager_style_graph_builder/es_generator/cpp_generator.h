@@ -228,14 +228,25 @@ namespace es {
   }
   static std::string GenSubgraphPassIn(const OpDescPtr &op) {
     std::stringstream ss;
-    for (const auto& ir_subgraph: op->GetOrderedSubgraphIrNames()) {
+    for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
       ss << ", ";
       if (ir_subgraph.second == kStatic) {
         ss << "static_cast<EsCGraph *>(static_cast<void *>(" << SubgraphName(ir_subgraph.first) << ".release()))";
       } else {
         ss << "GeGraphsToEsCGraphs(std::move(" << SubgraphName(ir_subgraph.first) << ")).data()";
         ss << ", ";
-        ss << "static_cast<int64_t>(" << SubgraphName(ir_subgraph.first) << ".size())";
+        ss << "esb_" << SubgraphName(ir_subgraph.first);
+      }
+    }
+    return ss.str();
+  }
+
+  static std::string GetSubgraphArgDefIfNeed(const OpDescPtr &op) {
+    std::stringstream ss;
+    for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
+      if (ir_subgraph.second == kDynamic) {
+        ss << "  auto esb_" << SubgraphName(ir_subgraph.first) << "= static_cast<int64_t>("
+           << SubgraphName(ir_subgraph.first) << ".size());" << std::endl;
       }
     }
     return ss.str();
@@ -315,14 +326,8 @@ namespace es {
   }
   static void GenPassInputs(const OpDescPtr &op, std::stringstream &hss) {
     bool first = true;
-    std::string fisrt_input_name;
     for (const auto &in : op->GetIrInputs()) {
       if (first) {
-        if (in.second == kIrInputDynamic) {
-          fisrt_input_name = InName(in.first) + ".at(0)";
-        } else {
-          fisrt_input_name = InName(in.first);
-        }
         first = false;
       } else {
         hss << ", ";
@@ -408,7 +413,7 @@ namespace es {
             << std::endl;
       }
     }
-
+    hss << GetSubgraphArgDefIfNeed(op);
     hss << "  auto out = " << CGenerator::FuncName(op->GetType()) << "(";
     GenPassInputs(op, hss);
     hss << ");" << std::endl;
