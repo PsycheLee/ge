@@ -19,7 +19,7 @@ target_link_libraries(aihac_ir_register PRIVATE
         PUBLIC
         aihac_ir
         ascend_protobuf_shared_headers
-        unified_dlog
+        slog
         c_sec
         metadef_headers)
 

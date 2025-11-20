@@ -42,7 +42,7 @@ target_link_libraries(fast_graph_benchmark  PRIVATE benchmark::benchmark
         graph_base
         c_sec
         error_manager
-        unified_dlog
+        slog
         ascend_protobuf
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl

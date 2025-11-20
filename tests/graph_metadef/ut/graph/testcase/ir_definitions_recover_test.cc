@@ -16,7 +16,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_reg.h"
-#include "dlog_pub.h"
+#include "toolchain/dlog_pub.h"
 
 using namespace ge;
 

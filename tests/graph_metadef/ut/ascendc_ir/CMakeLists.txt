@@ -54,13 +54,13 @@ target_link_libraries(ut_ascendc_ir PRIVATE
     -Wl,--no-as-needed
     platform
     runtime_stub
-    unified_dlog
+    slog
     slog_headers
     metadef_headers
     ascir_builtin_ops_stub
     #ascir_generate #正常不应该依赖这个，当前因为ut要校验generate能力
     aihac_ir aihac_symbolizer aihac_ir_register graph graph_base error_manager mmpa
-    GTest::gtest GTest::gtest_main ascend_protobuf slog_stub unified_dlog c_sec json mmpa_stub -lrt -ldl
+    GTest::gtest GTest::gtest_main ascend_protobuf slog_stub slog c_sec json mmpa_stub -lrt -ldl
 )
 
 target_include_directories(ut_ascendc_ir PRIVATE

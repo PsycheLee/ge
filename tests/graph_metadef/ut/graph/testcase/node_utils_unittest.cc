@@ -23,7 +23,7 @@
 #include "auto_mapping_util.h"
 #include "graph/operator_reg.h"
 
-#include <dlog_pub.h>
+#include <toolchain/dlog_pub.h>
 
 namespace ge {
 class UtestNodeUtils : public testing::Test {

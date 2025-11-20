@@ -44,13 +44,14 @@ target_link_libraries(aihac_symbolizer
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        unified_dlog
+        slog
         json
         platform
         symengine
         error_manager
         graph_base
         graph
+        slog
         Boost::boost
         -Wl,--as-needed
         ascend_protobuf_shared_headers
