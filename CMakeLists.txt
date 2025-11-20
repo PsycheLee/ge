@@ -40,13 +40,20 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
     set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
 endif()
 
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif(CCACHE_PROGRAM)
+
 set(OPEN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../open_source")
-if(NOT EXISTS ${OPEN_SOURCE_DIR} AND NOT DEFINED BUILD_COMPONENT)
-    message(STATUS "Build with dependency communtiy cann pkgs installed")
-    option(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY "Build with dependency communtiy cann pkgs installed" TRUE)
+
+if(DEFINED BUILD_COMPONENT)
+    message(STATUS "Build pkgs in divided mode")
+    option(BUILD_PKG_COMPONENT "Build pkgs in divided mode" TRUE)
 else()
-    message(STATUS "Build with dependency communtiy cann pkgs not installed")
-    option(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY "Build with dependency communtiy cann pkgs not installed" FALSE)
+    message(STATUS "Build pkg in normal mode")
+    option(BUILD_PKG_COMPONENT "Build pkg in normal mode" FALSE)
 endif()
 
 if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
@@ -58,7 +65,7 @@ if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
 endif ()
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
-    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+    if(NOT BUILD_PKG_COMPONENT)
         set(CMAKE_MODULE_PATH
             ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -147,7 +154,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     find_package(GTest CONFIG REQUIRED)
 endif ()
 
-if(DEFINED BUILD_COMPONENT)
+if(BUILD_PKG_COMPONENT)
     find_package(acl_rt MODULE REQUIRED)
     find_package(aclrtimpl MODULE REQUIRED)
     find_package(awatchdog MODULE REQUIRED)
@@ -172,7 +179,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
 
     # 兼容处理
-    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+    if(NOT BUILD_PKG_COMPONENT)
         if (EXISTS ${METADEF_DIR}/proto)
             set(GE_METADEF_DIR ${METADEF_DIR})
             set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
@@ -640,7 +647,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         COMPONENT . EXCLUDE_FROM_ALL
     )
 
-    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+    if(NOT BUILD_PKG_COMPONENT)
         set(CPACK_COMPONENTS_ALL ".;packages")
         set(CPACK_PACKAGE_NAME ${CMAKE_PROJECT_NAME})
         set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
@@ -715,6 +722,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                     -DCMAKE_C_AR=${CMAKE_C_AR}
                     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER_}
                     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER_}
+                    -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                    -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
                     -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
                     -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
                     -DHI_PYTHON=${HI_PYTHON}

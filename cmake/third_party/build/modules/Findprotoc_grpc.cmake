@@ -45,6 +45,8 @@ ExternalProject_Add(protoc_grpc_build
                         # grpc option
                         -DCMAKE_CXX_STANDARD=14
                         -DCMAKE_CXX_FLAGS=${GRPC_CXX_FLAGS}
+                        -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
                         -DCMAKE_BUILD_TYPE=Release
                         -DgRPC_BUILD_TESTS=OFF
                         -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}

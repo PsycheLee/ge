@@ -32,6 +32,8 @@ ExternalProject_Add(protoc_build
                         -DCMAKE_CXX_STANDARD=14
                         -DCMAKE_CXX_FLAGS=${protoc_CXXFLAGS}
                         -DCMAKE_CXX_LDFLAGS=${protoc_LDFLAGS}
+                        -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
                         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/protoc
                         -Dprotobuf_ABSL_PROVIDER=module
                         -DABSL_ROOT_DIR=${abseil_SOURCE_DIR}

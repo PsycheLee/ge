@@ -102,7 +102,7 @@ if (ENABLE_OPEN_SRC)
     find_package(ascend_protobuf_static MODULE REQUIRED)
     find_package(protoc MODULE REQUIRED)
     find_package(json MODULE REQUIRED)
-    if(BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG_COMMUNITY)
+    if(NOT BUILD_PKG_COMPONENT)
         find_package(GTest CONFIG REQUIRED)
     endif()
 

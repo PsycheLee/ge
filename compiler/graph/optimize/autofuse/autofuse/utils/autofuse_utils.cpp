@@ -556,4 +556,42 @@ Status AutofuseUtils::RemoveUnusefulCastPattern(const ComputeGraphPtr &graph) {
   return SUCCESS;
 }
 
+// 检测是否存在[a,b,c]->[a*b,c]的情况, 从第一个未找到shape开始，到shape大小相同为止，划定下标范围。
+bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
+                                      const std::vector<Expression> &short_dims, size_t &sort_idx,
+                                      std::vector<size_t> &mul_idx) {
+  size_t dims_idx = 0U;
+  mul_idx.clear();
+  Expression total = Symbol(1);
+  for (size_t i = 0U; i < short_dims.size(); ++i) {
+    while (dims_idx < long_dims.size()) {
+      if (((i < short_dims.size()) && (SymbolicUtils::StaticCheckEq(short_dims[i], long_dims[dims_idx]) == kTrue)) &&
+          (SymbolicUtils::StaticCheckEq(total, Symbol(1)) == kTrue ||
+           SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue)) {
+        ++dims_idx;
+        break;
+      }
+      if (mul_idx.empty()) {
+        sort_idx = i;
+        ++i;
+      } else if (((dims_idx > 0U) && (mul_idx[mul_idx.size() - 1] != dims_idx - 1)) ||
+                 SymbolicUtils::StaticCheckEq(long_dims[dims_idx], Symbol(1)) == kTrue) {
+        return false;
+      }
+      mul_idx.push_back(dims_idx);
+      total = total * long_dims[dims_idx];
+      auto chk = SymbolicUtils::StaticCheckGt(total, short_dims[sort_idx]);
+      if (chk == kTrue || chk == kUnknown) {
+        return false;
+      }
+
+      ++dims_idx;
+    }
+  }
+  if (dims_idx < long_dims.size()) {
+    return false;
+  }
+
+  return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue;
+}
 }  // namespace ge
