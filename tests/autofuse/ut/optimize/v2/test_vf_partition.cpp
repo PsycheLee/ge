@@ -576,6 +576,46 @@ TEST_F(VfPartition, skip_fuse_for_io_num) {
   *load3.y.strides = {s1, One};
   *load3.y.vectorized_axis = {z0.id, z1.id};
 
+  ge::ascir_op::Load load4("load4");
+  load4.x = data0.y;
+  load4.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load4.attr.sched.axis = {z0.id, z1.id};
+  load4.y.dtype = ge::DT_FLOAT;
+  *load4.y.axis = {z0.id, z1.id};
+  *load4.y.repeats = {s0, s1};
+  *load4.y.strides = {s1, One};
+  *load4.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Load load5("load5");
+  load5.x = data0.y;
+  load5.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load5.attr.sched.axis = {z0.id, z1.id};
+  load5.y.dtype = ge::DT_FLOAT;
+  *load5.y.axis = {z0.id, z1.id};
+  *load5.y.repeats = {s0, s1};
+  *load5.y.strides = {s1, One};
+  *load5.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Load load6("load6");
+  load6.x = data0.y;
+  load6.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load6.attr.sched.axis = {z0.id, z1.id};
+  load6.y.dtype = ge::DT_FLOAT;
+  *load6.y.axis = {z0.id, z1.id};
+  *load6.y.repeats = {s0, s1};
+  *load6.y.strides = {s1, One};
+  *load6.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Load load7("load7");
+  load7.x = data0.y;
+  load7.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load7.attr.sched.axis = {z0.id, z1.id};
+  load7.y.dtype = ge::DT_FLOAT;
+  *load7.y.axis = {z0.id, z1.id};
+  *load7.y.repeats = {s0, s1};
+  *load7.y.strides = {s1, One};
+  *load7.y.vectorized_axis = {z0.id, z1.id};
+
   ge::ascir_op::Abs abs("abs");
   abs.x = load.y;
   abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
@@ -616,6 +656,46 @@ TEST_F(VfPartition, skip_fuse_for_io_num) {
   *abs3.y.strides = {s1, One};
   *abs3.y.vectorized_axis = {z0.id, z1.id};
 
+  ge::ascir_op::Abs abs4("abs4");
+  abs4.x = load4.y;
+  abs4.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs4.attr.sched.axis = {z0.id, z1.id};
+  abs4.y.dtype = ge::DT_FLOAT;
+  *abs4.y.axis = {z0.id, z1.id};
+  *abs4.y.repeats = {s0, s1};
+  *abs4.y.strides = {s1, One};
+  *abs4.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs5("abs5");
+  abs5.x = load5.y;
+  abs5.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs5.attr.sched.axis = {z0.id, z1.id};
+  abs5.y.dtype = ge::DT_FLOAT;
+  *abs5.y.axis = {z0.id, z1.id};
+  *abs5.y.repeats = {s0, s1};
+  *abs5.y.strides = {s1, One};
+  *abs5.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs6("abs6");
+  abs6.x = load6.y;
+  abs6.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs6.attr.sched.axis = {z0.id, z1.id};
+  abs6.y.dtype = ge::DT_FLOAT;
+  *abs6.y.axis = {z0.id, z1.id};
+  *abs6.y.repeats = {s0, s1};
+  *abs6.y.strides = {s1, One};
+  *abs6.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs7("abs7");
+  abs7.x = load7.y;
+  abs7.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs7.attr.sched.axis = {z0.id, z1.id};
+  abs7.y.dtype = ge::DT_FLOAT;
+  *abs7.y.axis = {z0.id, z1.id};
+  *abs7.y.repeats = {s0, s1};
+  *abs7.y.strides = {s1, One};
+  *abs7.y.vectorized_axis = {z0.id, z1.id};
+
   ge::ascir_op::Add add("add");
   add.x1 = abs.y;
   add.x2 = abs1.y;
@@ -639,8 +719,8 @@ TEST_F(VfPartition, skip_fuse_for_io_num) {
   *add1.y.vectorized_axis = {z0.id, z1.id};
 
   ge::ascir_op::Add add2("add2");
-  add2.x1 = add1.y;
-  add2.x2 = add.y;
+  add2.x1 = abs4.y;
+  add2.x2 = abs5.y;
   add2.attr.api.compute_type = ge::ComputeType::kComputeElewise;
   add2.attr.sched.axis = {z0.id, z1.id};
   add2.y.dtype = ge::DT_FLOAT;
@@ -649,8 +729,52 @@ TEST_F(VfPartition, skip_fuse_for_io_num) {
   *add2.y.strides = {s1, One};
   *add2.y.vectorized_axis = {z0.id, z1.id};
 
+  ge::ascir_op::Add add3("add3");
+  add3.x1 = abs6.y;
+  add3.x2 = abs7.y;
+  add3.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add3.attr.sched.axis = {z0.id, z1.id};
+  add3.y.dtype = ge::DT_FLOAT;
+  *add3.y.axis = {z0.id, z1.id};
+  *add3.y.repeats = {s0, s1};
+  *add3.y.strides = {s1, One};
+  *add3.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Add add11("add11");
+  add11.x1 = add.y;
+  add11.x2 = add1.y;
+  add11.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add11.attr.sched.axis = {z0.id, z1.id};
+  add11.y.dtype = ge::DT_FLOAT;
+  *add11.y.axis = {z0.id, z1.id};
+  *add11.y.repeats = {s0, s1};
+  *add11.y.strides = {s1, One};
+  *add11.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Add add12("add12");
+  add12.x1 = add2.y;
+  add12.x2 = add3.y;
+  add12.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add12.attr.sched.axis = {z0.id, z1.id};
+  add12.y.dtype = ge::DT_FLOAT;
+  *add12.y.axis = {z0.id, z1.id};
+  *add12.y.repeats = {s0, s1};
+  *add12.y.strides = {s1, One};
+  *add12.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Add add21("add21");
+  add21.x1 = add11.y;
+  add21.x2 = add12.y;
+  add21.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add21.attr.sched.axis = {z0.id, z1.id};
+  add21.y.dtype = ge::DT_FLOAT;
+  *add21.y.axis = {z0.id, z1.id};
+  *add21.y.repeats = {s0, s1};
+  *add21.y.strides = {s1, One};
+  *add21.y.vectorized_axis = {z0.id, z1.id};
+
   ge::ascir_op::Store store("store");
-  store.x = add2.y;
+  store.x = add21.y;
   store.attr.api.compute_type = ge::ComputeType::kComputeStore;
   store.attr.sched.axis = {z0.id, z1.id};
   store.y.dtype = ge::DT_FLOAT;
