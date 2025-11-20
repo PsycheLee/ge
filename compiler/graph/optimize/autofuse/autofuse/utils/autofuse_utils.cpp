@@ -581,7 +581,8 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
       mul_idx.push_back(dims_idx);
       total = total * long_dims[dims_idx];
       auto chk = SymbolicUtils::StaticCheckGt(total, short_dims[sort_idx]);
-      if (chk == kTrue || chk == kUnknown) {
+      auto chk_is_one = SymbolicUtils::StaticCheckEq(Symbol(1), long_dims[dims_idx]);
+      if (chk == kTrue || chk == kUnknown || chk_is_one == kTrue) {
         return false;
       }
 

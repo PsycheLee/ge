@@ -2195,6 +2195,31 @@ TEST_F(LoopNodeLoweringUT, ReshapeLowering4) {
 // "tmp2 = ops.Store(\"Reshape_0:0\", tmp1)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, ReshapeLowering5) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.GetEsbTensor()->SetSymbolShape({Symbol(128), Symbol(16)});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.GetEsbTensor()->SetSymbolShape({Symbol(128), Symbol(1), Symbol(16)});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(reshape->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+    EXPECT_EQ(kernel.Readable(),
+"tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Unsqueeze(tmp0, 1)\n"
+"tmp2 = ops.Store(\"Reshape_0:0\", tmp1)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure1) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
