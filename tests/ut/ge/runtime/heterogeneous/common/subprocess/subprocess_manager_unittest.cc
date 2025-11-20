@@ -212,7 +212,7 @@ TEST_F(SubprocessManagerTest, UtGetFlowGwBinDir) {
       return EN_OK;
     }
     INT32 StatGet(const CHAR *path, mmStat_t *buffer) override {
-      if (path == std::string("/var/host_queue_schedule")) {
+      if (path == std::string("/var/queue_schedule")) {
         return EN_ERROR;
       }
       buffer->st_mode = S_IFREG;
@@ -222,6 +222,6 @@ TEST_F(SubprocessManagerTest, UtGetFlowGwBinDir) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaInner>());
   ret = SubprocessManager::GetFlowGwBinDir("/mock_path", flowgw_bin_dir);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(flowgw_bin_dir, "/mock_path/host_queue_schedule");
+  EXPECT_EQ(flowgw_bin_dir, "/mock_path/queue_schedule");
 }
 }  // namespace ge
