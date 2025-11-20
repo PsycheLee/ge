@@ -1,19 +1,19 @@
 [fe]
-compiler/graphcompiler/engines/nneng
+compiler/engines/nn_engine
 compiler/graphcompiler/CMakeLists.txt
 compiler/graphcompiler/engines/CMakeLists.txt
 
 [ffts]
-compiler/graphcompiler/engines/fftseng
+compiler/engines/ffts_engine
 
 [aicpu]
 compiler/engines/cpu_engine
 
 [fe_llt]
-tests/engines/nneng
+tests/engines/nn_engine
 
 [ffts_llt]
-tests/engines/fftseng
+tests/engines/ffts_engine
 
 [aicpu_llt]
 tests/engines/cpueng

@@ -5967,7 +5967,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_09) {
   dl_flag = 0;
   std::map<string, string> options;
   TBEPluginLoader::Instance().LoadPluginSo(options);
-  EXPECT_EQ(TBEPluginLoader::Instance().handles_vec_.size(), 1);
+  EXPECT_EQ(TBEPluginLoader::Instance().handles_vec_.size(), 0);
   system(("rm -rf " + opp_path).c_str());
 }*/
 
