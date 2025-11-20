@@ -310,18 +310,16 @@ Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
   std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers =
       impl->CalcTmpBufSize(*node);  // 新注册方式获取路径，在impl里注册
   GE_LOGI_IF(buffers.empty(), "Node(%s/%s) temporary buffers are empty.", node->GetTypePtr(), node->GetNamePtr());
-  for (const auto &b : buffers) {
-    GELOGD("Node(%s/%s) temp buffer size=%s, axis=%ld", node->GetTypePtr(), node->GetNamePtr(), b->size.Str().get(),
-           b->life_time_axis_id);
-  }
+  node->attr.tmp_buffers.clear();
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
+      GELOGD("Node(%s/%s) temp buffer size=%s, axis=%ld", node->GetTypePtr(), node->GetNamePtr(),
+             buf_desc->size.Str().get(), buf_desc->life_time_axis_id);
       ge::TmpBuffer temp_buffer;
       temp_buffer.buf_desc = std::move(*buf_desc);
-      node->attr.tmp_buffers.emplace_back(temp_buffer);
+      node->attr.tmp_buffers.emplace_back(std::move(temp_buffer));
     }
   }
-  buffers.clear();
   return ge::SUCCESS;
 }
 

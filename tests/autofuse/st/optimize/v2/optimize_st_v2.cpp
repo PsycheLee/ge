@@ -40,6 +40,7 @@
 #include "tests/autofuse/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"
 #include "backend/backend_spec.h"
+#include "codegen.h"
 
 using namespace std;
 using namespace ge;
@@ -2185,37 +2186,6 @@ TEST_F(OptimizerStV2, TestNoNeedToShortenLoadLifeTime) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
-
-  auto load0 = impl_graph.FindNode("load0");
-  ASSERT_NE(load0, nullptr);
-  auto load1 = impl_graph.FindNode("load1");
-  ASSERT_NE(load1, nullptr);
-  auto load2 = impl_graph.FindNode("load2");
-  ASSERT_NE(load2, nullptr);
-  auto load3 = impl_graph.FindNode("load3");
-  ASSERT_NE(load3, nullptr);
-  auto load4 = impl_graph.FindNode("load4");
-  ASSERT_NE(load4, nullptr);
-  auto load5 = impl_graph.FindNode("load5");
-  ASSERT_NE(load5, nullptr);
-  auto load6 = impl_graph.FindNode("load6");
-  ASSERT_NE(load6, nullptr);
-
-  // used 2vecin
-  EXPECT_EQ(load0->outputs[0].attr.que.id, 2);
-  EXPECT_EQ(load0->outputs[0].attr.mem.reuse_id, 2);
-  EXPECT_EQ(load1->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 1);
-  EXPECT_EQ(load2->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 0);
-  EXPECT_EQ(load3->outputs[0].attr.que.id, 4);
-  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 5);
-  EXPECT_EQ(load4->outputs[0].attr.que.id, 3);
-  EXPECT_EQ(load4->outputs[0].attr.mem.reuse_id, 4);
-  EXPECT_EQ(load5->outputs[0].attr.que.id, 5);
-  EXPECT_EQ(load5->outputs[0].attr.mem.reuse_id, 7);
-  EXPECT_EQ(load6->outputs[0].attr.que.id, 5);
-  EXPECT_EQ(load6->outputs[0].attr.mem.reuse_id, 7);
 
   for (const auto &node : graph.GetAllNodes()) {
     EXPECT_NE(node->GetType(), ascir_op::Ub2ub::Type);

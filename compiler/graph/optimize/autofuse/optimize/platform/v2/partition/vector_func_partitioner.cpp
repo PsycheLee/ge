@@ -22,7 +22,7 @@
 
 namespace {
 constexpr uint32_t kMaxInsNum = 30U;
-constexpr size_t kMaxIONum = 4UL;
+constexpr size_t kMaxIONum = 8UL;
 constexpr int32_t kMaxBitWidthGap = 2;
 constexpr int64_t kOutLoopAxisId = -1L;
 constexpr size_t kMinVfNodesNum = 2UL;

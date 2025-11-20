@@ -213,7 +213,7 @@ TEST_F(VectorFuncSt, skip_fuse_for_cycle) {
   EXPECT_EQ(res, ge::SUCCESS);
 }
 
-TEST_F(VectorFuncSt, skip_fuse_for_io_num) {
+TEST_F(VectorFuncSt, ResetIOLimit) {
   ge::AscGraph graph("brc_abs");
   auto s0 = ge::Symbol(999);
   auto s1 = ge::Symbol(10);
@@ -366,7 +366,7 @@ TEST_F(VectorFuncSt, skip_fuse_for_io_num) {
   std::vector<ge::AscGraph> asc_graphs;
   fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
       asc_graphs);
-  EXPECT_EQ(asc_graphs.size(), 2UL);
+  EXPECT_EQ(asc_graphs.size(), 1UL);
 }
 
 TEST_F(VectorFuncSt, cast_bit_with) {
@@ -615,7 +615,7 @@ TEST_F(VectorFuncSt, cycle_bugfix) {
   std::vector<ge::AscGraph> asc_graphs;
   fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
       asc_graphs);
-  EXPECT_EQ(asc_graphs.size(), 2UL);
+  EXPECT_EQ(asc_graphs.size(), 1UL);
 }
 
 TEST_F(VectorFuncSt, vectorized_not_empty) {
