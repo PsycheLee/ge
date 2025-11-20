@@ -21,6 +21,7 @@ class TensorTransUtils {
   static gert::Shape ContructRtShapeFromShape(const Shape &ge_shape);
   static gert::Shape ContructRtShapeFromGeShape(const GeShape &ge_shape);
   static gert::Shape ContructRtShapeFromVector(const std::vector<int64_t> &dims);
+  static std::vector<int64_t> GetDimsFromGertShape(const gert::Shape &gert_shape);
 
   static Status TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
                                                   gert::Tensor &rt_tensor, MemBlock *&mem_block_to_keep);
@@ -59,6 +60,7 @@ class TensorTransUtils {
 
   static Status TransGertTensorToHost(Allocator *host_allocator, const gert::Tensor &device_tensor,
     gert::Tensor &host_tensor);
+  static std::vector<gert::Tensor> ShareFromGertTenosrs(const std::vector<gert::Tensor> &gert_tensors);
 };
 } // ge
 #endif  // CANN_GRAPH_ENGINE_TENSOR_TRANS_UTILS_H

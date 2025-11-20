@@ -95,6 +95,9 @@ Status ModelExecutor::Finalize() {
   if (run_thread_.joinable()) {
     run_thread_.join();
   }
+  if (run_thread_v2_.joinable()) {
+    run_thread_v2_.join();
+  }
 
   GELOGI("VarManager free var memory.");
   const auto var_manager = VarManager::Instance(session_id_);
@@ -1055,6 +1058,7 @@ Status ModelExecutor::CheckAndReleaseEvent(const GeRootModelPtr &ge_root_model, 
 
 void ModelExecutor::StartRunThread() {
   run_thread_ = std::thread(&ModelExecutor::RunThread, this);
+  run_thread_v2_ = std::thread(&ModelExecutor::RunThreadV2, this);
 }
 
 Status ModelExecutor::PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,

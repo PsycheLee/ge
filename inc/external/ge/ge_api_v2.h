@@ -68,7 +68,6 @@
 #include "exe_graph/runtime/tensor.h"
 namespace ge {
 using RunCallback = std::function<Status(uint32_t graph_id, const std::map<AscendString, gert::Tensor>& params_list)>;
-using RunAsyncCallbackV3 = std::function<void(Status status, std::vector<gert::Tensor> &outputs)>;
 
 // Initialize GE
 GE_FUNC_VISIBILITY Status GEInitializeV2(const std::map<AscendString, AscendString> &options);
@@ -199,7 +198,7 @@ class GE_FUNC_VISIBILITY GeSession {
   ///                        Please ensure that the implementation of the function is trusted.
   /// @return Status result of function
   ///
-  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallbackV3 callback);
+  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, RunAsyncCallbackV2 callback);
 
   ///
   /// @ingroup ge_graph

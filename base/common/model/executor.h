@@ -28,6 +28,16 @@ struct RunArgs {
   RunAsyncCallback callback;
 };
 
+struct RunArgsV2 {
+  GraphNodePtr graph_node;
+  GraphId graph_id;
+  uint64_t session_id;
+  error_message::ErrorManagerContext error_context;
+  std::vector<gert::Tensor> input_tensor;
+  GEThreadLocalContext context;
+  RunAsyncCallbackV2 callback;
+};
+
 class Executor {
  public:
   Executor() = default;
@@ -61,6 +71,14 @@ class Executor {
    * @return Status result of function
    */
   virtual Status PushRunArgs(const std::shared_ptr<RunArgs> &args) = 0;
+
+  /**
+   * @ingroup ge
+   * @brief Push model execution params to queue.
+   * @param [in] RunArgs of for model execution.
+   * @return Status result of function
+   */
+  virtual Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) = 0;
 
   /**
    * @ingroup ge

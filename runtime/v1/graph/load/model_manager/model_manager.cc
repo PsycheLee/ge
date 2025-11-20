@@ -976,7 +976,10 @@ Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_
 Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgsV2> &args) {
   const auto &hybrid_model = GetHybridModel(model_id);
   if (hybrid_model != nullptr) {
-    return DataInputTensorHybrid(model_id, hybrid_model, args);
+    GE_CHECK_NOTNULL(args);
+    GE_CHK_STATUS_RET(hybrid_model->EnqueueData(args),
+                    "[Enqueue][Data] Data queue is full, please call again later, model_id:%u", model_id);
+    return SUCCESS;
   }
   const auto &model = GetModel(model_id);
   GE_CHECK_NOTNULL(model);
@@ -992,19 +995,6 @@ Status ModelManager::DataInputTensorHybrid(const uint32_t model_id,
   InputData input_data;
   OutputData output_data;
   const std::vector<Tensor> &inputs = args->input_tensor;
-  GenDataInputOutputData(model_id, inputs, input_data, output_data);
-  const auto data_wrap = MakeShared<InputDataWrapper>(input_data, output_data);
-  GE_CHECK_NOTNULL(data_wrap);
-  GE_CHK_STATUS_RET(hybrid_model->EnqueueData(data_wrap),
-                    "[Enqueue][Data] Data queue is full, please call again later, model_id:%u", model_id);
-  return SUCCESS;
-}
-
-Status ModelManager::DataInputTensorHybrid(const uint32_t model_id,
-      std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model, const std::shared_ptr<RunArgsV2> &args) {
-  InputData input_data;
-  OutputData output_data;
-  const std::vector<gert::Tensor> &inputs = args->input_tensor;
   GenDataInputOutputData(model_id, inputs, input_data, output_data);
   const auto data_wrap = MakeShared<InputDataWrapper>(input_data, output_data);
   GE_CHECK_NOTNULL(data_wrap);

@@ -162,6 +162,7 @@ class ModelExecutor : public Executor {
   std::map<GraphId, GraphNodePtr> graph_nodes_;
 
   std::thread run_thread_;
+  std::thread run_thread_v2_;
   std::atomic_bool thread_run_flag_{false};
   BlockingQueue<std::shared_ptr<RunArgs>> run_args_q_;
   BlockingQueue<std::shared_ptr<RunArgsV2>> run_args_v2_q_;

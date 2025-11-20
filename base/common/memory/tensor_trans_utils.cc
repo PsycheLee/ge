@@ -53,6 +53,7 @@ public:
 
   [[nodiscard]] const std::shared_ptr<T> &GetTensor() const { return tensor_; }
 
+  // executor not support multi thread, so same addr can not exist in different threads
   static graphStatus Manager(gert::TensorAddress addr, gert::TensorOperateType operate_type, void **out) {
     GE_ASSERT_NOTNULL(addr);
     if (operate_type == gert::TensorOperateType::kFreeTensor) {
@@ -200,6 +201,15 @@ gert::Shape TensorTransUtils::ContructRtShapeFromVector(const std::vector<int64_
     rt_shape.SetDim(i, dims[i]);
   }
   return rt_shape;
+}
+
+std::vector<int64_t> TensorTransUtils::GetDimsFromGertShape(const gert::Shape &gert_shape) {
+  std::vector<int64_t> dims;
+  dims.reserve(gert_shape.GetDimNum());
+  for (size_t i = 0U; i < gert_shape.GetDimNum(); ++i) {
+    dims.emplace_back(gert_shape.GetDim(i));
+  }
+  return dims;
 }
 
 Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
@@ -469,5 +479,16 @@ Status TensorTransUtils::TransGertTensorToHost(Allocator *host_allocator, const 
   GE_CHK_RT_RET(rtMemcpy(mem_block->GetAddr(), mem_block->GetSize(), device_tensor.GetAddr(),
                          device_tensor.GetSize(), RT_MEMCPY_DEVICE_TO_HOST));
   return SUCCESS;
+}
+
+std::vector<gert::Tensor> TensorTransUtils::ShareFromGertTenosrs(const std::vector<gert::Tensor> &gert_tensors) {
+  std::vector<gert::Tensor> ret;
+  ret.reserve(gert_tensors.size());
+  for (const auto &tensor : gert_tensors) {
+    gert::Tensor ret_tensor(tensor.GetShape(), tensor.GetFormat(), tensor.GetDataType());
+    ret_tensor.MutableTensorData().ShareFrom(tensor.GetTensorData());
+    ret.emplace_back(std::move(ret_tensor));
+  }
+  return ret;
 }
 } // ge
