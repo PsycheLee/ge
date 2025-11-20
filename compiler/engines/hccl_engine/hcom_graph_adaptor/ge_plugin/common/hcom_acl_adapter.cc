@@ -261,7 +261,6 @@ HcclResult hrtMalloc(void **devPtr, u64 size, bool level2Address)
 #endif
 }
 
-// 后续替换aclrtMemcpyAsyncWithOffset
 HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset, const void **src, uint64_t count,
     uint64_t srcOffset, rtStream_t stream)
 {

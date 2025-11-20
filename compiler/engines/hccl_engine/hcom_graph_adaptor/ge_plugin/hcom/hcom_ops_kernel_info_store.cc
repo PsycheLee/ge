@@ -113,7 +113,9 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
 
     if (IsOpTypeCCLTag(opType)) {
         // Broadcast / AllReduce / AllGather / ReduceScatter 算子的 tag: op type + group name hash + op index in group.
-        CHK_RET(GenerateCclOpTag(opType, comm, group, sTag));
+        char cTag[CCL_OP_TAG_MAX_LEN];
+        CHK_RET(HcomGenerateCclOpTag(opType.c_str(), comm, group.c_str(), cTag));
+        sTag = cTag;
     } else if (opType == HCCL_KERNEL_OP_TYPE_SEND) {
         // Send/Receive 算子的 tag 为 group + sr_tag + src_rank + dest_rank
         uint32_t srTag = privateDefBuf->srTag;
@@ -1286,8 +1288,6 @@ HcclResult HcomOpsKernelInfoStore::RefreshAllgatherOutputAddr(DevType deviceType
             CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, userOutMemOffset,
                 static_cast<const void**>(static_cast<void*>(&indirectOutCCLbufPtr)),
                 curSize, indirectOutCCLBufOffset, stream));
-            // CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, userOutMemOffset, indirectOutCCLbufPtr,
-            //     curSize, indirectOutCCLBufOffset, stream));
 
             HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p curSize=%llu "\
                 "userOutMemOffset=%llu indirectOutCCLBufOffset=%llu.", outputAddr, indirectOutCCLbufPtr, &commOutputPtr,
@@ -1607,8 +1607,6 @@ HcclResult HcomOpsKernelInfoStore::RefreshReduceScatterInputAddr(DevType deviceT
             CHK_RET(hrtMemcpyAddrAsync(&indirectInCCLbufPtr, commInputSize, indirectInCCLBufOffset,
                 static_cast<const void**>(static_cast<void*>(&inputAddr)),
                 curSize, userInMemOffset, stream));
-            // CHK_RET(hrtMemcpyAddrAsync(indirectInCCLbufPtr, commInputSize, indirectInCCLBufOffset, inputAddr,
-            //      curSize, userInMemOffset, stream));
 
             HCCL_DEBUG("indirectInCCLbufPtr=%p, inputAddr=%p, &commInputPtr=%p commInputPtr=%p curSize=%llu "\
                 "userInMemOffset=%llu indirectInCCLBufOffset=%llu.", indirectInCCLbufPtr, inputAddr, &commInputPtr,
@@ -2641,8 +2639,6 @@ HcclResult HcomOpsKernelInfoStore::RefreshInputAddr(DevType deviceType, u32 shap
         CHK_RET(hrtMemcpyAddrAsync(&indirectInCCLbufPtr, commInputSize, 0,
             static_cast<const void**>(static_cast<void*>(&inputAddr)),
             curSize, inputOffset, stream));
-        // CHK_RET(hrtMemcpyAddrAsync(indirectInCCLbufPtr, commInputSize, 0, inputAddr,
-        //      curSize, inputOffset, stream));
 
         HCCL_DEBUG("indirectInCCLbufPtr=%p, inputAddr=%p, &commInputPtr=%p commInputPtr=%p curSize=%llu "\
             "inputOffset=%llu", indirectInCCLbufPtr, inputAddr, &commInputPtr, commInputPtr, curSize, inputOffset);
@@ -2702,8 +2698,6 @@ HcclResult HcomOpsKernelInfoStore::RefreshOutputAddr(DevType deviceType, u32 sha
     } else {
         CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, outputOffset,
             static_cast<const void**>(static_cast<void*>(&indirectOutCCLbufPtr)), curSize, 0, stream));
-        // CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, outputOffset, indirectOutCCLbufPtr,
-        //     curSize, 0, stream));
 
         HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p curSize=%llu "\
             "outputOffset=%llu", outputAddr, indirectOutCCLbufPtr, &commOutputPtr, commOutputPtr, curSize,
@@ -2749,8 +2743,6 @@ HcclResult HcomOpsKernelInfoStore::RefreshOutputAddr(DevType deviceType, u32 sha
     } else {
         CHK_RET(hrtMemcpyAddrAsync(&outputAddr, outputMaxSize, outputOffset,
             static_cast<const void**>(static_cast<void*>(&indirectInCCLbufPtr)), curSize, 0, stream));
-        // CHK_RET(hrtMemcpyAddrAsync(outputAddr, outputMaxSize, outputOffset, indirectInCCLbufPtr,
-        //     curSize, 0, stream));
 
         HCCL_DEBUG("outputAddr=%p, indirectOutCCLbufPtr=%p, &commOutputPtr=%p commOutputPtr=%p curSize=%llu "\
             "outputOffset=%llu", outputAddr, indirectInCCLbufPtr, &commInputPtr, commInputPtr, curSize, outputOffset);

@@ -45,8 +45,6 @@ HcclResult hrtMalloc(void **devPtr, u64 size, bool level2Address = false);
 
 HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset, const void **src, uint64_t count,
     uint64_t srcOffset, rtStream_t stream);
-// HcclResult hrtMemcpyAddrAsync(void *dst, uint64_t destMax, uint64_t destOffset, const void *src, uint64_t count,
-//     uint64_t srcOffset, rtStream_t stream);
 
 HcclResult hrtMallocHost(void **hostPtr, u64 size);
 

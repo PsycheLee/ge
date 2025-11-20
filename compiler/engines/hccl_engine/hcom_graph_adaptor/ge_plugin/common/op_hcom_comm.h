@@ -27,7 +27,6 @@
 
 #include "hccl/hcom.h"
 #include "hccl/base.h"
-#include "hccl/hccl.h"
 
 
 namespace hccl {

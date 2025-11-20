@@ -29,6 +29,7 @@
 #include "register/ops_kernel_builder_registry.h"
 #include "hcom_op_utils.h"
 #include "offline_build_config_parse.h"
+#include "acl/acl_rt.h"
 
 using namespace std;
 
@@ -577,7 +578,6 @@ HcclResult HcomOpsKernelBuilder::SetOpMemAttr(ge::Node& node, const std::string 
     // 板卡推理不需要设置申请内存为p2p
     u32 memType = 0;
     u32 p2pMemType = static_cast<int>(ACL_MEM_TYPE_LOW_BAND_WIDTH) | static_cast<int>(ACL_MEM_MALLOC_NORMAL_ONLY_P2P);
-    // u32 p2pMemType = RT_MEMORY_P2P_DDR;
     CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, nullptr, withoutImplCompile));
     if (memType == p2pMemType) {
         vector<int64_t> memTypeInput(node.GetOpDesc()->GetInputsSize(), p2pMemType);

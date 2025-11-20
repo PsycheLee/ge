@@ -16,6 +16,7 @@
 #include "common/optimizer/graph_optimizer_types.h"
 #include "graph/compute_graph.h"
 #include "hccl/base.h"
+#include "acl/acl_rt.h"
 
 namespace hccl {
 

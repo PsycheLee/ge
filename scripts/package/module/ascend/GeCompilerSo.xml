@@ -26,8 +26,8 @@
         <file value="libge_compiler.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_compiler.so"/>
         <file value="libfmk_onnx_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_onnx_parser.so"/>
         <file value="libhcom_graph_adaptor.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libhcom_graph_adaptor.so"/>
-        <file value="libhcom_opskernel_builder.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libhcom_opskernel_builder.so"/>
-        <file value="libhcom_gradtune_opskernel_builder.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libhcom_gradtune_opskernel_builder.so"/>
+        <file value="libhcom_opskernel_builder.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libhcom_opskernel_builder.so"/>
+        <file value="libhcom_gradtune_opskernel_builder.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libhcom_gradtune_opskernel_builder.so"/>
         <file value="libhcom_gradient_split_tune.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libhcom_gradient_split_tune.so"/>
         <file value="libopskernel.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libopskernel.so"/>
         <file value="libge_runner.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libge_runner.so"/>
