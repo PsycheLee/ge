@@ -4897,8 +4897,8 @@ TEST_F(FmMemoryRefreshTest, host_scheduling_summary_check) {
   EXPECT_TRUE(refreshable == false);
   // check event/stream num
   size_t num = 0;
-  EXPECT_EQ(summary->GetStreamNum(num), FAILED);
-  EXPECT_TRUE(num == 0);
+  EXPECT_EQ(summary->GetStreamNum(num), SUCCESS);
+  EXPECT_TRUE(num == 1);
   EXPECT_EQ(summary->GetEventNum(num), FAILED);
   EXPECT_TRUE(num == 0);
   //check outputshapes

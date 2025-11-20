@@ -26,12 +26,14 @@
 #include "util/mem_utils.h"
 #include "framework/common/types.h"
 #include "graph/utils/type_utils.h"
+#include "stream/stream_info.h"
+#include "graph/utils/node_adapter.h"
 
 namespace ge {
 namespace {
 constexpr uint32_t kDataIndex = 0U;
 constexpr uint32_t kGetDynamicDimsCount = 1U;
-}
+}  // namespace
 
 CompiledGraphSummary::~CompiledGraphSummary() = default;
 ExternalWeightDesc::~ExternalWeightDesc() = default;
@@ -92,11 +94,6 @@ Status CompiledGraphSummary::GetFeatureMemoryBaseRefreshable (bool &v) const {
 }
 
 Status CompiledGraphSummary::GetStreamNum(size_t &num) const {
-  if (!data_->IsStatic()) {
-    GELOGW("Compiled graph is not static, can not get stream number!");
-    num = 0ULL;
-    return FAILED;
-  }
   num = data_->GetStreamNum();
   return SUCCESS;
 }
@@ -149,7 +146,11 @@ CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &g
   GE_ASSERT_NOTNULL(summary);
 
   summary->data_ = MakeShared<CompiledGraphSummary::SummaryData>();
+  summary->data_->stream_allocation_summary_ = MakeShared<StreamAllocationSummary>();
   GE_ASSERT_NOTNULL(summary->data_);
+  GE_ASSERT_NOTNULL(summary->data_->stream_allocation_summary_);
+  GE_ASSERT_NOTNULL(summary->data_->stream_allocation_summary_->impl_);
+  GE_ASSERT_SUCCESS(summary->data_->stream_allocation_summary_->impl_->CollectStreamInfos(ge_root_model));
   const auto &root_graph = ge_root_model->GetRootGraph();
   GE_ASSERT_NOTNULL(root_graph);
   bool is_dsp_partitioned_graph = false;
@@ -157,6 +158,7 @@ CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &g
   summary->data_->is_static_ = !(root_graph->GetGraphUnknownFlag() || is_dsp_partitioned_graph);
   // 支持动态图中静态子图获取对应的fix地址大小数据
   GE_ASSERT_SUCCESS(summary->data_->SetFixedFeatureMemorySize(ge_model, ge_root_model));
+  GE_ASSERT_SUCCESS(summary->data_->SetStreamNum(ge_model));
   if (!summary->data_->is_static_) {
     GELOGI("Dynamic graph summary build success, graph_name:%s, model_name:%s",
            root_graph->GetName().c_str(), ge_model->GetName().c_str());
@@ -166,7 +168,6 @@ CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &g
   GE_ASSERT_SUCCESS(summary->data_->SetFeatureMemorySize(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetRefreshablFeatureMemorySize(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetFeatureMemoryBaseRefreshable(ge_model));
-  GE_ASSERT_SUCCESS(summary->data_->SetStreamNum(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetEventNum(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetOutputTensorInfo(ge_model));
   GE_ASSERT_SUCCESS(summary->data_->SetIOIndexesWithSameAddr(ge_model));
@@ -418,4 +419,516 @@ Status CompiledGraphSummary::SummaryData::SetExternalWeightPaths(const GeModelPt
   } 
   return SUCCESS;
 }
+
+extern "C" ge::Status GEStreamAllocationSummaryGetStringInfos(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<AscendString>> &graph_to_string_infos) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<AscendString> string_infos;
+    for (const auto &stream_info : iter.second) {
+      string_infos.emplace_back(stream_info.ToStringInfo());
+    }
+    graph_to_string_infos[iter.first] = string_infos;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetLogicalStreamIds(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<int64_t>> &graph_to_logical_stream_ids) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<int64_t> logical_stream_ids;
+    for (const auto &stream_info : iter.second) {
+      logical_stream_ids.emplace_back(stream_info.GetLogicalStreamId());
+    }
+    graph_to_logical_stream_ids[iter.first] = logical_stream_ids;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetUsrStreamLabels(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<AscendString>> &graph_to_user_stream_labels) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<AscendString> user_stream_labels;
+    for (const auto &stream_info : iter.second) {
+      user_stream_labels.emplace_back(stream_info.GetUsrStreamLabel());
+    }
+    graph_to_user_stream_labels[iter.first] = user_stream_labels;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryIsAssignedByStreamPass(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<bool>> &graph_to_is_assigned_by_stream_pass) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<bool> assigned_by_stream_passes;
+    for (const auto &stream_info : iter.second) {
+      assigned_by_stream_passes.emplace_back(stream_info.IsAssignedByStreamPass());
+    }
+    graph_to_is_assigned_by_stream_pass[iter.first] = assigned_by_stream_passes;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetAttachedStreamIds(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<std::vector<int64_t>>> &graph_to_attached_stream_ids) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<std::vector<int64_t>> attached_stream_ids;
+    for (const auto &stream_info : iter.second) {
+      attached_stream_ids.emplace_back(stream_info.GetAttachedStreamIds());
+    }
+    graph_to_attached_stream_ids[iter.first] = attached_stream_ids;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetPhysicalStreamNums(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<int64_t>> &graph_to_physical_stream_nums) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<int64_t> physical_stream_nums;
+    for (const auto &stream_info : iter.second) {
+      physical_stream_nums.emplace_back(stream_info.GetPhysicalStreamNum());
+    }
+    graph_to_physical_stream_nums[iter.first] = physical_stream_nums;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetHcclFollowedStreamNums(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<int64_t>> &graph_to_hccl_followed_stream_nums) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<int64_t> hccl_followed_stream_nums;
+    for (const auto &stream_info : iter.second) {
+      hccl_followed_stream_nums.emplace_back(stream_info.GetHcclFollowedStreamNum());
+    }
+    graph_to_hccl_followed_stream_nums[iter.first] = hccl_followed_stream_nums;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetAllNodes(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, std::vector<std::vector<GNode>>> &graph_to_all_nodes) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  for (const auto &iter : stream_allocation->GetAllLogicalStreamInfos()) {
+    std::vector<std::vector<GNode>> all_nodes;
+    for (const auto &stream_info : iter.second) {
+      all_nodes.emplace_back(stream_info.GetAllNodes());
+    }
+    graph_to_all_nodes[iter.first] = all_nodes;
+  }
+  return SUCCESS;
+}
+
+extern "C" ge::Status GEStreamAllocationSummaryGetStreamGraphs(
+    const ge::CompiledGraphSummary &compiled_graph_summary,
+    std::map<AscendString, AscendString> &graph_to_stream_graphs) {
+  std::shared_ptr<StreamAllocationSummary> stream_allocation;
+  GE_ASSERT_SUCCESS(compiled_graph_summary.GetStreamAllocationSummary(stream_allocation));
+  GE_ASSERT_NOTNULL(stream_allocation);
+  graph_to_stream_graphs = stream_allocation->ToStreamGraph();
+  return SUCCESS;
+}
+
+const std::map<AscendString, AscendString> &StreamAllocationSummary::StreamAllocationSummaryImpl::ToStreamGraph()
+    const {
+  return graph_to_stream_graph_;
+}
+
+const std::map<AscendString, std::vector<LogicalStreamAllocationInfo>>
+    &StreamAllocationSummary::StreamAllocationSummaryImpl::GetAllLogicalStreamInfos() const {
+  return graph_to_logical_stream_infos_;
+}
+
+Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosFromKnownGraph(
+    const ComputeGraphPtr graph, std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) {
+  std::map<int64_t, LogicalStreamAllocationInfo> logical_stream_id_to_stream_info;
+  std::map<int64_t, std::set<int64_t>> logical_stream_id_to_real_stream_ids;
+  std::map<int64_t, std::set<int64_t>> logical_main_stream_id_to_attached_logical_stream_ids;
+  std::map<int64_t, int64_t> hccl_real_stream_id_to_hccl_followed_stream_num;
+  auto real_stream_id_to_logical_stream_id =
+      graph->TryGetExtAttr("_split_logic_stream_2_origin_logic_stream", std::map<int64_t, int64_t>());
+  for (const auto &node : graph->GetDirectNode()) {
+    const auto op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    int64_t logical_main_stream_id = -1;
+    if (!AttrUtils::GetInt(op_desc, "_logic_stream_id", logical_main_stream_id) || (logical_main_stream_id < 0)) {
+      continue;
+    }
+    int64_t real_main_stream_id = op_desc->GetStreamId();
+    auto logical_stream_iter = logical_stream_id_to_stream_info.find(logical_main_stream_id);
+    if (logical_stream_iter == logical_stream_id_to_stream_info.end()) {
+      // 创建逻辑主流的stream info
+      LogicalStreamAllocationInfo stream_info;
+      GE_ASSERT_NOTNULL(stream_info.impl_);
+      stream_info.impl_->SetLogicalStreamId(logical_main_stream_id);
+      logical_stream_id_to_stream_info[logical_main_stream_id] = stream_info;
+    }
+
+    // 将节点存到主流stream info里
+    auto &current_logical_main_stream_info = logical_stream_id_to_stream_info[logical_main_stream_id];
+    current_logical_main_stream_info.impl_->AppendNode(node);
+
+    // 收集逻辑主流对应的物理流id
+    logical_stream_id_to_real_stream_ids[logical_main_stream_id].insert(real_main_stream_id);
+
+    // 收集逻辑主流对应的usr_stream_label
+    std::string usr_stream_label = "";
+    if (AttrUtils::GetStr(op_desc, public_attr::USER_STREAM_LABEL, usr_stream_label)) {
+      current_logical_main_stream_info.impl_->SetUsrStreamLabel(usr_stream_label);
+    }
+
+    // 收集逻辑主流对应的hccl从流数量
+    int64_t hccl_followed_stream_num = 0;
+    if (AttrUtils::GetInt(op_desc, "used_stream_num", hccl_followed_stream_num) && (hccl_followed_stream_num > 0)) {
+      auto hccl_real_iter = hccl_real_stream_id_to_hccl_followed_stream_num.find(real_main_stream_id);
+      if (hccl_real_iter == hccl_real_stream_id_to_hccl_followed_stream_num.end()) {
+        hccl_real_stream_id_to_hccl_followed_stream_num[real_main_stream_id] = hccl_followed_stream_num;
+      } else {
+        if (hccl_followed_stream_num < hccl_real_iter->second) {
+          hccl_real_stream_id_to_hccl_followed_stream_num[real_main_stream_id] = hccl_followed_stream_num;
+        }
+      }
+    }
+
+    auto real_attached_stream_ids = op_desc->GetAttachedStreamIds();
+    for (const auto real_attach_stream_id : real_attached_stream_ids) {
+      auto real_attached_iter = real_stream_id_to_logical_stream_id.find(real_attach_stream_id);
+      GE_ASSERT_TRUE(real_attached_iter != real_stream_id_to_logical_stream_id.end());
+      auto logical_attached_stream_id = real_attached_iter->second;
+      // 收集逻辑主流对应的逻辑从流id
+      logical_main_stream_id_to_attached_logical_stream_ids[logical_main_stream_id].insert(logical_attached_stream_id);
+      // 收集逻辑从流对应的物理流id
+      logical_stream_id_to_real_stream_ids[logical_attached_stream_id].insert(real_attach_stream_id);
+
+      // 创建逻辑从流的stream info
+      auto logical_attached_iter = logical_stream_id_to_stream_info.find(logical_attached_stream_id);
+      if (logical_attached_iter == logical_stream_id_to_stream_info.end()) {
+        LogicalStreamAllocationInfo stream_info;
+        GE_ASSERT_NOTNULL(stream_info.impl_);
+        stream_info.impl_->SetLogicalStreamId(logical_attached_stream_id);
+        logical_stream_id_to_stream_info[logical_attached_stream_id] = stream_info;
+      }
+
+      // 将节点存到从流stream info里
+      auto &current_logical_attached_stream_info = logical_stream_id_to_stream_info[logical_attached_stream_id];
+      current_logical_attached_stream_info.impl_->AppendNode(node);
+    }
+  }
+
+  // 统计实际的物理流数量
+  for (const auto &iter : logical_stream_id_to_real_stream_ids) {
+    auto logical_stream_id = iter.first;
+    auto stream_info_iter = logical_stream_id_to_stream_info.find(logical_stream_id);
+    GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
+    stream_info_iter->second.impl_->SetPhysicalStreamNum(iter.second.size());
+  }
+
+  // 统计通信从流数量
+  for (const auto &iter : hccl_real_stream_id_to_hccl_followed_stream_num) {
+    auto hccl_real_stream_id = iter.first;
+    auto hccl_followed_stream_num = iter.second;
+    auto hccl_iter = real_stream_id_to_logical_stream_id.find(hccl_real_stream_id);
+    GE_ASSERT_TRUE(hccl_iter != real_stream_id_to_logical_stream_id.end());
+    auto hccl_logical_stream_id = hccl_iter->second;
+    auto stream_info_iter = logical_stream_id_to_stream_info.find(hccl_logical_stream_id);
+    GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
+    auto &stream_info = stream_info_iter->second;
+    stream_info.impl_->SetHcclFollowedStreamNum(stream_info.GetHcclFollowedStreamNum() + hccl_followed_stream_num);
+  }
+
+  // 统计计算从流信息
+  for (const auto &iter : logical_main_stream_id_to_attached_logical_stream_ids) {
+    auto logical_stream_id = iter.first;
+    auto stream_info_iter = logical_stream_id_to_stream_info.find(logical_stream_id);
+    GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
+    std::vector<int64_t> attached_logical_stream_ids;
+    for (auto attached_stream_id : iter.second) {
+      attached_logical_stream_ids.emplace_back(attached_stream_id);
+    }
+    stream_info_iter->second.impl_->SetAttachedStreamIds(attached_logical_stream_ids);
+  }
+
+  // 统计用户自定义pass分流的信息
+  auto custom_logical_stream_ids = graph->TryGetExtAttr("_custom_logical_stream_ids", std::vector<int64_t>());
+  for (const auto custom_logical_stream_id : custom_logical_stream_ids) {
+    auto stream_info_iter = logical_stream_id_to_stream_info.find(custom_logical_stream_id);
+    GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
+    stream_info_iter->second.impl_->SetIsAssignedByUsrStreamPass(true);
+  }
+  for (const auto &iter : logical_stream_id_to_stream_info) {
+    logical_stream_infos.emplace_back(iter.second);
+  }
+
+  return SUCCESS;
+}
+
+Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosFromUnKnownGraph(
+    const ComputeGraphPtr graph, std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) {
+  std::map<int64_t, LogicalStreamAllocationInfo> logical_stream_id_to_stream_info;
+  std::map<int64_t, std::set<int64_t>> logical_main_stream_id_to_attached_logical_stream_ids;
+  for (const auto &node : graph->GetDirectNode()) {
+    const auto op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    auto logical_main_stream_id = op_desc->GetStreamId();
+    if (logical_main_stream_id < 0) {
+      continue;
+    }
+    auto logical_stream_iter = logical_stream_id_to_stream_info.find(logical_main_stream_id);
+    if (logical_stream_iter == logical_stream_id_to_stream_info.end()) {
+      // 创建逻辑主流的stream info
+      LogicalStreamAllocationInfo stream_info;
+      GE_ASSERT_NOTNULL(stream_info.impl_);
+      stream_info.impl_->SetLogicalStreamId(logical_main_stream_id);
+      stream_info.impl_->SetPhysicalStreamNum(1U);
+      logical_stream_id_to_stream_info[logical_main_stream_id] = stream_info;
+    }
+    logical_stream_id_to_stream_info[logical_main_stream_id].impl_->AppendNode(node);
+    // 收集逻辑主流对应的usr_stream_label
+    std::string usr_stream_label = "";
+    if (AttrUtils::GetStr(op_desc, public_attr::USER_STREAM_LABEL, usr_stream_label)) {
+      logical_stream_id_to_stream_info[logical_main_stream_id].impl_->SetUsrStreamLabel(usr_stream_label);
+    }
+    // 收集逻辑从流的信息
+    auto logical_attached_stream_ids = op_desc->GetAttachedStreamIds();
+    for (const auto logical_attached_stream_id : logical_attached_stream_ids) {
+      // 收集逻辑主流对应的逻辑从流id
+      logical_main_stream_id_to_attached_logical_stream_ids[logical_main_stream_id].insert(logical_attached_stream_id);
+      // 创建逻辑从流的stream info
+      auto logical_attached_iter = logical_stream_id_to_stream_info.find(logical_attached_stream_id);
+      if (logical_attached_iter == logical_stream_id_to_stream_info.end()) {
+        LogicalStreamAllocationInfo stream_info;
+        GE_ASSERT_NOTNULL(stream_info.impl_);
+        stream_info.impl_->SetLogicalStreamId(logical_attached_stream_id);
+        stream_info.impl_->SetPhysicalStreamNum(1U);
+        logical_stream_id_to_stream_info[logical_attached_stream_id] = stream_info;
+      }
+      logical_stream_id_to_stream_info[logical_attached_stream_id].impl_->AppendNode(node);
+    }
+  }
+  // 统计计算从流信息
+  for (const auto &iter : logical_main_stream_id_to_attached_logical_stream_ids) {
+    auto logical_stream_id = iter.first;
+    auto stream_info_iter = logical_stream_id_to_stream_info.find(logical_stream_id);
+    GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
+    std::vector<int64_t> attached_logical_stream_ids;
+    for (auto attached_stream_id : iter.second) {
+      attached_logical_stream_ids.emplace_back(attached_stream_id);
+    }
+    stream_info_iter->second.impl_->SetAttachedStreamIds(attached_logical_stream_ids);
+  }
+
+  // 统计用户自定义pass分流的信息
+  auto custom_logical_stream_ids = graph->TryGetExtAttr("_custom_logical_stream_ids", std::vector<int64_t>());
+  for (const auto custom_logical_stream_id : custom_logical_stream_ids) {
+    auto stream_info_iter = logical_stream_id_to_stream_info.find(custom_logical_stream_id);
+    GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
+    stream_info_iter->second.impl_->SetIsAssignedByUsrStreamPass(true);
+  }
+
+  for (const auto &iter : logical_stream_id_to_stream_info) {
+    logical_stream_infos.emplace_back(iter.second);
+  }
+  return SUCCESS;
+}
+
+Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfos(const GeRootModelPtr &ge_root_model){
+  for (const auto &iter : ge_root_model->GetSubgraphInstanceNameToModel()) {
+    auto ge_model_ptr = iter.second;
+    std::string model_stream_infos;
+    auto model_graph = ge_model_ptr->GetGraph();
+    GE_ASSERT_NOTNULL(model_graph);
+    std::string graph_name = model_graph->GetName();
+    std::vector<LogicalStreamAllocationInfo> stream_infos;
+    if (model_graph->GetGraphUnknownFlag()) {
+      GE_ASSERT_SUCCESS(CollectStreamInfosFromUnKnownGraph(model_graph, stream_infos));
+    } else {
+      GE_ASSERT_SUCCESS(CollectStreamInfosFromKnownGraph(model_graph, stream_infos));
+    }
+    graph_to_logical_stream_infos_[AscendString(graph_name.c_str())] = stream_infos;
+    size_t stream_num = 0U;
+    GE_ASSERT(AttrUtils::GetInt(ge_model_ptr, ATTR_MODEL_STREAM_NUM, stream_num));
+    StreamGraphPtr graph = std::make_shared<StreamGraph>(model_graph);
+    graph_to_stream_graph_[AscendString(graph_name.c_str())] = AscendString(graph->ToDotString().c_str());
+  }
+  return SUCCESS;
+}
+
+StreamAllocationSummary::StreamAllocationSummary() : impl_(std::make_unique<StreamAllocationSummaryImpl>()) {}
+
+StreamAllocationSummary::~StreamAllocationSummary() = default;
+
+const std::map<AscendString, AscendString> &StreamAllocationSummary::ToStreamGraph() const {
+  return impl_->ToStreamGraph();
+}
+
+const std::map<AscendString, std::vector<LogicalStreamAllocationInfo>>
+    &StreamAllocationSummary::GetAllLogicalStreamInfos() const {
+  return impl_->GetAllLogicalStreamInfos();
+}
+
+Status CompiledGraphSummary::GetStreamAllocationSummary(std::shared_ptr<StreamAllocationSummary> &stream_allocation) const {
+  stream_allocation = data_->GetStreamAllocationSummary();
+  return SUCCESS;
+}
+
+LogicalStreamAllocationInfo::LogicalStreamAllocationInfo()
+    : impl_(std::make_unique<LogicalStreamAllocationInfoImpl>()) {}
+
+LogicalStreamAllocationInfo::~LogicalStreamAllocationInfo() = default;
+
+LogicalStreamAllocationInfo::LogicalStreamAllocationInfo(const LogicalStreamAllocationInfo &stream_info)
+    : impl_(std::make_unique<LogicalStreamAllocationInfoImpl>(*stream_info.impl_)) {}
+
+LogicalStreamAllocationInfo &LogicalStreamAllocationInfo::operator=(const LogicalStreamAllocationInfo &stream_info) {
+  if (this != &stream_info) {
+    impl_ = std::make_unique<LogicalStreamAllocationInfoImpl>(*stream_info.impl_);
+  }
+  return *this;
+}
+
+AscendString LogicalStreamAllocationInfo::ToStringInfo() const {
+  return impl_->ToStringInfo();
+}
+
+int64_t LogicalStreamAllocationInfo::GetLogicalStreamId() const {
+  return impl_->GetLogicalStreamId();
+}
+
+AscendString LogicalStreamAllocationInfo::GetUsrStreamLabel() const {
+  return impl_->GetUsrStreamLabel();
+}
+
+bool LogicalStreamAllocationInfo::IsAssignedByStreamPass() const {
+  return impl_->IsAssignedByStreamPass();
+}
+
+std::vector<int64_t> LogicalStreamAllocationInfo::GetAttachedStreamIds() const {
+  return impl_->GetAttachedStreamIds();
+}
+
+size_t LogicalStreamAllocationInfo::GetPhysicalStreamNum() const {
+  return impl_->GetPhysicalStreamNum();
+}
+
+size_t LogicalStreamAllocationInfo::GetHcclFollowedStreamNum() const {
+  return impl_->GetHcclFollowedStreamNum();
+}
+
+const std::vector<GNode> &LogicalStreamAllocationInfo::GetAllNodes() const {
+  return impl_->GetAllNodes();
+}
+
+LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::LogicalStreamAllocationInfoImpl()
+    : logical_stream_id_(-1),
+      usr_stream_label_(""),
+      is_assigned_by_usr_stream_pass_(false),
+      attached_stream_ids_({}),
+      physical_stream_num_(0),
+      hccl_followed_stream_num_(0) {}
+
+AscendString LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::ToStringInfo() const {
+  std::string is_assigned_by_usr_stream_pass_str = is_assigned_by_usr_stream_pass_ ? "true" : "false";
+  std::string attached_stream_ids_str;
+  for (const auto attached_stream_id : attached_stream_ids_) {
+    attached_stream_ids_str += std::to_string(attached_stream_id) + " ";
+  }
+  std::stringstream stream_infos;
+  stream_infos << "logic_stream_id: " << std::to_string(logical_stream_id_)
+               << ", user_stream_label: " << usr_stream_label_
+               << ", is_assigned_by_user_stream_pass: " << is_assigned_by_usr_stream_pass_str
+               << ", attached_stream_ids: " << attached_stream_ids_str
+               << ", physical_model_stream_num: " << std::to_string(physical_stream_num_)
+               << ", hccl_followed_stream_num: " << std::to_string(hccl_followed_stream_num_) << ".\n";
+  return AscendString(stream_infos.str().c_str());
+}
+
+int64_t LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::GetLogicalStreamId() const {
+  return logical_stream_id_;
+}
+
+AscendString LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::GetUsrStreamLabel() const {
+  return AscendString(usr_stream_label_.c_str());
+}
+
+bool LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::IsAssignedByStreamPass() const {
+  return is_assigned_by_usr_stream_pass_;
+}
+
+std::vector<int64_t> LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::GetAttachedStreamIds() const {
+  return attached_stream_ids_;
+}
+
+size_t LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::GetPhysicalStreamNum() const {
+  return physical_stream_num_;
+}
+
+size_t LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::GetHcclFollowedStreamNum() const {
+  return hccl_followed_stream_num_;
+}
+
+const std::vector<GNode> &LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::GetAllNodes() const {
+  return nodes_;
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::AppendNode(const NodePtr &node) {
+  nodes_.emplace_back(NodeAdapter::Node2GNode(node));
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::SetLogicalStreamId(int64_t logical_stream_id) {
+  logical_stream_id_ = logical_stream_id;
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::SetUsrStreamLabel(
+    const std::string &usr_stream_label) {
+  usr_stream_label_ = usr_stream_label;
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::SetIsAssignedByUsrStreamPass(
+    bool is_assigned_by_usr_stream_pass) {
+  is_assigned_by_usr_stream_pass_ = is_assigned_by_usr_stream_pass;
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::SetAttachedStreamIds(
+    const std::vector<int64_t> &attached_stream_ids) {
+  attached_stream_ids_ = attached_stream_ids;
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::SetPhysicalStreamNum(size_t physical_stream_num) {
+  physical_stream_num_ = physical_stream_num;
+}
+
+void LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl::SetHcclFollowedStreamNum(
+    size_t hccl_followed_stream_num) {
+  hccl_followed_stream_num_ = hccl_followed_stream_num;
+}
+
 }  // namespace ge
