@@ -45,7 +45,7 @@ std::unique_ptr<BaseTemplateGenerator> PlatformV2::GetTemplateGenerator() {
 std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   constexpr uint32_t kConcatMaxInputNum = 512;
   constexpr int32_t kConcatAlgGather = 1;
-  constexpr uint32_t kMaxLoadNum = 7;
+  constexpr uint32_t kMaxLoadNum = 15;
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgGather;
