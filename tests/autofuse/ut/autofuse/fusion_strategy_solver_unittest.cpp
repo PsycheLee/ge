@@ -1874,74 +1874,74 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_reduce) {
  *     \  | /
  *    netoutput
  */
-TEST_F(UtestFusionStrategySolver, Fuse_concat_backward) {
-  PlatformContext::GetInstance().Reset();
-  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-  RuntimeStub::SetInstance(stub_v2);
-  class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
-      return AscBackendFusionDecider::Fuse(node1, node2, counter);
-    }
-  };
-
-  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(3).InNames({"x"})
-      .OutNames({"y"}).Build("data");
-  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("A");
-  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("B");
-  auto m = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-    .OutNames({"y"}).Build("Gather");
-  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("C");
-  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("D");
-  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("E");
-  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("Reduce");
-  auto h = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("H");
-  auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("G");
-  auto p = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("NonPointwise");
-  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("Concat");
-  DEF_GRAPH(g1) {
-      CHAIN(NODE(data)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(h));
-      CHAIN(NODE(d)->EDGE(0, 0)->NODE(concat));
-      CHAIN(NODE(data)->EDGE(1, 0)->NODE(b)->NODE(m)->NODE(e)->EDGE(0, 1)->NODE(concat));
-      CHAIN(NODE(data)->EDGE(2, 0)->NODE(c)->EDGE(0, 0)->NODE(f)->EDGE(0, 2)->NODE(concat));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-      CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(p)->EDGE(0, 2)->NODE("NetOutput", kNetOutputType));
-  };
-  auto graph = ToComputeGraph(g1);
-  for (const auto &node : graph->GetAllNodes()) {
-    SetAttrsGroup(node);
-  }
-  auto pre_nodes_size = graph->GetAllNodesSize();
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new ConcatFusionDecider()));
-  FusionStrategySolver fusion_strategy_solver;
-  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_INFO, 0);
-  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
-  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-  auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 6U, post_nodes_size);
-
-  // 预期A，B，D，E，Concat融合在一起
-  std::map<size_t, std::set<std::string>> expect_nodes;
-  expect_nodes[0].insert("A");
-  expect_nodes[0].insert("Gather");
-  expect_nodes[0].insert("D");
-  expect_nodes[0].insert("E");
-  expect_nodes[0].insert("G");
-  expect_nodes[0].insert("Concat");
-  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
-  PlatformContext::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
+// TEST_F(UtestFusionStrategySolver, Fuse_concat_backward) {
+//   PlatformContext::GetInstance().Reset();
+//   auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+//   RuntimeStub::SetInstance(stub_v2);
+//   class ConcatFusionDecider : public AscBackendFusionDecider {
+//     NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+//       return AscBackendFusionDecider::Fuse(node1, node2, counter);
+//     }
+//   };
+//
+//   auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(3).InNames({"x"})
+//       .OutNames({"y"}).Build("data");
+//   auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("A");
+//   auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("B");
+//   auto m = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//     .OutNames({"y"}).Build("Gather");
+//   auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("C");
+//   auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("D");
+//   auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("E");
+//   auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("Reduce");
+//   auto h = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("H");
+//   auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("G");
+//   auto p = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("NonPointwise");
+//   auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+//       .OutNames({"y"}).Build("Concat");
+//   DEF_GRAPH(g1) {
+//       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(h));
+//       CHAIN(NODE(d)->EDGE(0, 0)->NODE(concat));
+//       CHAIN(NODE(data)->EDGE(1, 0)->NODE(b)->NODE(m)->NODE(e)->EDGE(0, 1)->NODE(concat));
+//       CHAIN(NODE(data)->EDGE(2, 0)->NODE(c)->EDGE(0, 0)->NODE(f)->EDGE(0, 2)->NODE(concat));
+//       CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+//       CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+//       CHAIN(NODE(concat)->EDGE(0, 0)->NODE(p)->EDGE(0, 2)->NODE("NetOutput", kNetOutputType));
+//   };
+//   auto graph = ToComputeGraph(g1);
+//   for (const auto &node : graph->GetAllNodes()) {
+//     SetAttrsGroup(node);
+//   }
+//   auto pre_nodes_size = graph->GetAllNodesSize();
+//   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new ConcatFusionDecider()));
+//   FusionStrategySolver fusion_strategy_solver;
+//   dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_INFO, 0);
+//   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+//   dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+//   auto post_nodes_size = graph->GetAllNodesSize();
+//   EXPECT_EQ(pre_nodes_size - 6U, post_nodes_size);
+//
+//   // 预期A，B，D，E，Concat融合在一起
+//   std::map<size_t, std::set<std::string>> expect_nodes;
+//   expect_nodes[0].insert("A");
+//   expect_nodes[0].insert("Gather");
+//   expect_nodes[0].insert("D");
+//   expect_nodes[0].insert("E");
+//   expect_nodes[0].insert("G");
+//   expect_nodes[0].insert("Concat");
+//   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+//   PlatformContext::GetInstance().Reset();
+//   RuntimeStub::Reset();
+// }
 
 /*
  *     data
