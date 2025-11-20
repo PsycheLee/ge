@@ -31,6 +31,7 @@
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "graph/manager/mem_manager.h"
 
 namespace ge {
@@ -913,38 +914,24 @@ void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::ve
   return;
 }
 
-///
-/// @ingroup domi_ome
-/// @brief load Input and output TensorInfo for Model
-/// @return Status run result
-///
-Status ModelManager::DataInputTensor(const uint32_t model_id, const std::vector<Tensor> &inputs) {
-  const auto &model = GetModel(model_id);
-  const auto &hybrid_model = GetHybridModel(model_id);
-  if (hybrid_model == nullptr) {
-    GE_CHECK_NOTNULL(model);
+void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                                          InputData &input_data, OutputData &output_data) {
+  input_data.model_id = model_id;
+  input_data.timeout = 0U;
+  input_data.timestamp = 0U;
+  input_data.index = 0U;
+  input_data.blobs.reserve(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); ++i) {
+    input_data.shapes.emplace_back(TensorTransUtils::GetDimsFromGertShape(inputs[i].GetStorageShape()));
+    DataBuffer data_blob;
+    data_blob.data = ValueToPtr(PtrToValue(inputs[i].GetAddr()));
+    data_blob.length = inputs[i].GetSize();
+    data_blob.placement = static_cast<uint32_t>(gert::TensorPlacementUtils::IsOnDevice(inputs[i].GetPlacement()) ?
+      Placement::kPlacementDevice : Placement::kPlacementHost);
+    input_data.blobs.push_back(data_blob);
   }
-
-  InputData input_data;
-  OutputData output_data;
-  GenDataInputOutputData(model_id, inputs, input_data, output_data);
-  const auto data_wrap = MakeShared<InputDataWrapper>(input_data, output_data);
-  GE_CHECK_NOTNULL(data_wrap);
-
-  if (hybrid_model != nullptr) {
-    GE_CHK_STATUS_RET(hybrid_model->EnqueueData(data_wrap),
-                      "[Enqueue][Data] Data queue is full, please call again later, model_id:%u", model_id);
-    return SUCCESS;
-  }
-
-  GE_CHK_BOOL_RET_STATUS(model != nullptr, PARAM_INVALID,
-                         "[Check][Param] Invalid model id %u in InputData!", model_id);
-
-  GE_CHK_STATUS_EXEC(model->Push(data_wrap), return domi::DATA_QUEUE_ISFULL,
-                     "[Call][Push] Data queue is full, please call again later, model_id %u ", model_id);
-
-  GELOGD("Data input success, model id:%u", model_id);
-  return SUCCESS;
+  output_data.model_id = model_id;
+  output_data.index = 0U;
 }
 
 ///
@@ -980,11 +967,44 @@ Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_
   return SUCCESS;
 }
 
-Status ModelManager::DataInputTensorHybrid(const uint32_t model_id, std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model,
-                                           const std::shared_ptr<RunArgs> &args) {
+///
+/// @ingroup domi_ome
+/// @brief load Input and output TensorInfo for Model
+/// @return Status run result
+/// @author
+///
+Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgsV2> &args) {
+  const auto &hybrid_model = GetHybridModel(model_id);
+  if (hybrid_model != nullptr) {
+    return DataInputTensorHybrid(model_id, hybrid_model, args);
+  }
+  const auto &model = GetModel(model_id);
+  GE_CHECK_NOTNULL(model);
+  GE_CHK_STATUS_EXEC(model->Push(args), return domi::DATA_QUEUE_ISFULL,
+                     "[Call][Push] Data queue is full, please call again later, model_id:%u", model_id);
+
+  GELOGD("Data input success, model_id:%u", model_id);
+  return SUCCESS;
+}
+
+Status ModelManager::DataInputTensorHybrid(const uint32_t model_id,
+  std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model, const std::shared_ptr<RunArgs> &args) {
   InputData input_data;
   OutputData output_data;
   const std::vector<Tensor> &inputs = args->input_tensor;
+  GenDataInputOutputData(model_id, inputs, input_data, output_data);
+  const auto data_wrap = MakeShared<InputDataWrapper>(input_data, output_data);
+  GE_CHECK_NOTNULL(data_wrap);
+  GE_CHK_STATUS_RET(hybrid_model->EnqueueData(data_wrap),
+                    "[Enqueue][Data] Data queue is full, please call again later, model_id:%u", model_id);
+  return SUCCESS;
+}
+
+Status ModelManager::DataInputTensorHybrid(const uint32_t model_id,
+      std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model, const std::shared_ptr<RunArgsV2> &args) {
+  InputData input_data;
+  OutputData output_data;
+  const std::vector<gert::Tensor> &inputs = args->input_tensor;
   GenDataInputOutputData(model_id, inputs, input_data, output_data);
   const auto data_wrap = MakeShared<InputDataWrapper>(input_data, output_data);
   GE_CHECK_NOTNULL(data_wrap);
@@ -2670,6 +2690,16 @@ Status ModelManager::SetCallback(const uint32_t model_id, const GeRootModelPtr &
 
 Status ModelManager::SetCallbackHybridLoad(const uint32_t model_id, const GeRootModelPtr &ge_root_model,
                                            const RunAsyncCallback &callback) {
+  if (IsNeedHybridLoad(*ge_root_model)) {
+    const auto model = GetHybridModel(model_id);
+    GE_CHECK_NOTNULL(model);
+    return model->SetRunAsyncListenerCallback(callback);
+  }
+  return SUCCESS;
+}
+
+Status ModelManager::SetCallbackHybridLoad(const uint32_t model_id, const GeRootModelPtr &ge_root_model,
+                                           const RunAsyncCallbackV2 &callback) {
   if (IsNeedHybridLoad(*ge_root_model)) {
     const auto model = GetHybridModel(model_id);
     GE_CHECK_NOTNULL(model);

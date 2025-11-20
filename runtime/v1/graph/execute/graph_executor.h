@@ -44,11 +44,8 @@ class GraphExecutor {
   Status ExecuteGraph(const GraphId graph_id, const GeRootModelPtr &ge_root_model,
                       const std::vector<gert::Tensor> &input_tensor, std::vector<gert::Tensor> &output_tensor);
 
-  Status ExecuteGraphAsync(const GraphId graph_id, const GeRootModelPtr &ge_root_model,
-                           const std::vector<Tensor> &input_tensor, const RunAsyncCallback &callback);
-
   Status ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args);
-
+  Status ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgsV2> &args);
   Status ExecuteGraphWithStream(rtStream_t const stream, const GraphNodePtr &graph_node,
                                 const GeRootModelPtr &ge_root_model,
                                 const std::vector<GeTensor> &input_tensor,
@@ -127,14 +124,11 @@ class GraphExecutor {
   Status SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &input_tensor,
                           std::vector<gert::Tensor> &output_tensor,
                           const error_message::ErrorManagerContext &error_context) const;
-
-  Status AsyncExecuteModel(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
-                           const std::vector<Tensor> &inputs,
-                           const error_message::ErrorManagerContext &error_context,
-                           const RunAsyncCallback &callback) const;
-
   Status AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                                   const std::shared_ptr<RunArgs> &args,
+                                  const error_message::ErrorManagerContext &error_context) const;
+  Status AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
+                                  const std::shared_ptr<RunArgsV2> &args,
                                   const error_message::ErrorManagerContext &error_context) const;
 };
 

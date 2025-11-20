@@ -187,7 +187,7 @@ Status GraphExecutor::ExecuteGraph(const GraphId graph_id, const GeRootModelPtr 
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args) {
+Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgsV2> &args) {
   GraphId graph_id = args->graph_id;
   GELOGI("[GraphExecutor] Start to async execute graph, graph_id=%u", graph_id);
   GE_CHECK_NOTNULL(ge_root_model);
@@ -204,15 +204,14 @@ Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, con
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphAsync(const GraphId graph_id, const GeRootModelPtr &ge_root_model,
-                                        const std::vector<Tensor> &input_tensor,
-                                        const RunAsyncCallback& callback) {
+Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args) {
+  GraphId graph_id = args->graph_id;
   GELOGI("[GraphExecutor] Start to async execute graph, graph_id=%u", graph_id);
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
   Status ret = SUCCESS;
-  ret = AsyncExecuteModel(ge_root_model, GetExecuteModelId(ge_root_model), input_tensor,
-                          error_message::GetErrMgrContext(), callback);
+  ret = AsyncExecuteModelArgsPtr(ge_root_model, GetExecuteModelId(ge_root_model), args,
+                                 error_message::GetErrMgrContext());
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[AsyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -276,7 +275,7 @@ uint32_t GraphExecutor::GetExecuteModelId(const GeRootModelPtr &ge_root_model) {
 }
 
 Status GraphExecutor::AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
-                                               const std::shared_ptr<RunArgs> &args,
+                                               const std::shared_ptr<RunArgsV2> &args,
                                                const error_message::ErrorManagerContext &error_context) const {
   error_message::SetErrMgrContext(error_context);
   if (model_id == kInvalidModelId) {
@@ -310,10 +309,9 @@ Status GraphExecutor::AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_mod
   return SUCCESS;
 }
 
-Status GraphExecutor::AsyncExecuteModel(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
-                                        const std::vector<Tensor> &inputs,
-                                        const error_message::ErrorManagerContext &error_context,
-                                        const RunAsyncCallback &callback) const {
+Status GraphExecutor::AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
+                                               const std::shared_ptr<RunArgs> &args,
+                                               const error_message::ErrorManagerContext &error_context) const {
   error_message::SetErrMgrContext(error_context);
   if (model_id == kInvalidModelId) {
     GELOGE(INTERNAL_ERROR, "No valid model id.");
@@ -321,12 +319,12 @@ Status GraphExecutor::AsyncExecuteModel(const GeRootModelPtr &ge_root_model, con
   }
   try {
     GELOGI("RunAsync begin.model_id %u", model_id);
-    if (ModelManager::GetInstance().SetCallback(model_id, ge_root_model, callback) != SUCCESS) {
+    if (ModelManager::GetInstance().SetCallbackHybridLoad(model_id, ge_root_model, args->callback) != SUCCESS) {
       GELOGE(FAILED, "[Set][CallBack] for model fail, model_id %u", model_id);
       return FAILED;
     }
 
-    const auto ret = ModelManager::GetInstance().DataInputTensor(model_id, inputs);
+    const auto ret = ModelManager::GetInstance().DataInputTensor(model_id, args);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Call][DataInputTensor] RunAsync: DataInput fail, model_id %u", model_id);
       return ret;

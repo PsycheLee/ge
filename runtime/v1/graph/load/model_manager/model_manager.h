@@ -133,10 +133,8 @@ class ModelManager {
   Status SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
                           std::vector<gert::Tensor> &outputs);
 
-  Status DataInputTensor(const uint32_t model_id, const std::vector<Tensor> &inputs);
-
   Status DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgs> &args);
-
+  Status DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgsV2> &args);
   /// @ingroup domi_ome
   /// @brief model start to run
   Status Start(const uint32_t model_id);
@@ -323,7 +321,8 @@ class ModelManager {
 
   Status SetCallbackHybridLoad(const uint32_t model_id, const GeRootModelPtr &ge_root_model,
                                const RunAsyncCallback &callback);
-
+  Status SetCallbackHybridLoad(const uint32_t model_id, const GeRootModelPtr &ge_root_model,
+                                 const RunAsyncCallbackV2 &callback);
   Status ModelSubscribe(const uint32_t graph_id);
 
   Status UpdateFeatureMemoryBase(const uint32_t model_id, const uintptr_t mem_base, const size_t size);
@@ -389,8 +388,12 @@ class ModelManager {
 
   void GenDataInputOutputData(const uint32_t model_id, const std::vector<Tensor> &inputs, InputData &input_data,
                               OutputData &output_data);
+  void GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs, InputData &input_data,
+                              OutputData &output_data);
   Status DataInputTensorHybrid(const uint32_t model_id, std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model,
                                const std::shared_ptr<RunArgs> &args);
+  Status DataInputTensorHybrid(const uint32_t model_id, std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model,
+                               const std::shared_ptr<RunArgsV2> &args);
   Status ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id, const GraphNodePtr &graph_node,
                                  const rtStream_t stream);
   const std::map<std::string, AICPUKernelHolder> CollectWorkingBuiltinAicpuSo(const std::string &kernel_name,
