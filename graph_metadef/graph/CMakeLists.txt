@@ -169,7 +169,7 @@ target_link_libraries(graph_base
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        unified_dlog
+        slog
         json
         metadef
         -Wl,--as-needed
@@ -239,7 +239,7 @@ target_link_libraries(graph
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        unified_dlog
+        slog
         json
         platform
         metadef
@@ -298,7 +298,7 @@ else()
             static_mmpa
             -Wl,--no-as-needed
             c_sec
-            unified_dlog
+            slog
             json
             platform
             metadef
@@ -451,7 +451,7 @@ target_link_libraries(fwk_stub_graph
         intf_pub
         static_mmpa
         -Wl,--no-as-needed
-        unified_dlog
+        slog
         json
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

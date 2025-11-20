@@ -20,7 +20,7 @@
 #include "graph/operator_factory_impl.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/recover_ir_utils.h"
-#include "dlog_pub.h"
+#include "toolchain/dlog_pub.h"
 
 namespace ge {
 class UTInferDataType : public testing::Test {

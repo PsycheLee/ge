@@ -18,7 +18,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
 
-#include <dlog_pub.h>
+#include <toolchain/dlog_pub.h>
 #include <ge_common/debug/ge_log.h>
 #include <graph/operator_reg.h>
 

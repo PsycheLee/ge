@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include "dlog_pub.h"
+#include "toolchain/slog.h"
 #include "mmpa_api.h"
 
 #ifdef __cplusplus
