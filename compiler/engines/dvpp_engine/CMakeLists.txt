@@ -26,8 +26,6 @@ set(dvpp_engine_src_files
     ${CMAKE_CURRENT_SOURCE_DIR}/adapter/dvpp_graph_optimizer.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/adapter/dvpp_ops_kernel_builder.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/adapter/dvpp_ops_kernel_info_store.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/ascend310p/dvpp_builder_310p.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/ascend310p/dvpp_info_store_310p.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/ascend910b/dvpp_builder_910b.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/ascend910b/dvpp_info_store_910b.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/ascend910b/dvpp_optimizer_910b.cc
@@ -50,7 +48,6 @@ add_library(dvpp_engine SHARED
 set(local_lib_inc_path
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/adapter
-    ${CMAKE_CURRENT_SOURCE_DIR}/ascend310p
     ${CMAKE_CURRENT_SOURCE_DIR}/ascend910b
     ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/util

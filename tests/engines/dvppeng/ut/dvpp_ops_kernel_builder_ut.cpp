@@ -21,43 +21,6 @@
 #include "util/dvpp_constexpr.h"
 #include "graph/compute_graph.h"
 
-TEST(DvppOpsKernelBuilder, AllTest_310P)
-{
-  dvpp::DvppOpsKernelBuilder dvppOpsKernelBuilder;
-
-  // Initialize
-  std::map<std::string, std::string> options;
-  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend310P1;
-  ge::Status status = dvppOpsKernelBuilder.Initialize(options);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // CalcOpRunningParam
-  ge::OpDescPtr op_desc_ptr = std::make_shared<ge::OpDesc>("Resize", "ResizeBilinearV2");
-  ge::GeTensorDesc tensorX(ge::GeShape(std::vector<int64_t>{1, 1280, 720, 3}), ge::FORMAT_NHWC, ge::DT_UINT8);
-  op_desc_ptr->AddInputDesc("x", tensorX);
-  ge::GeTensorDesc tensorSize(ge::GeShape(std::vector<int64_t>{1, 1280, 720, 3}), ge::FORMAT_NHWC, ge::DT_INT32);
-  op_desc_ptr->AddInputDesc("size", tensorSize);
-  ge::GeTensorDesc tensorY(ge::GeShape(std::vector<int64_t>{1, 1280, 720, 3}), ge::FORMAT_NHWC, ge::DT_UINT8);
-  op_desc_ptr->AddOutputDesc("y", tensorY);
-  ge::AttrUtils::SetBool(op_desc_ptr, "align_corners", false);
-  ge::AttrUtils::SetBool(op_desc_ptr, "half_pixel_centers", false);
-  ge::AttrUtils::SetStr(op_desc_ptr, "dtype", "DT_UINT8");
-  std::shared_ptr<ge::ComputeGraph> graphPtr = std::make_shared<ge::ComputeGraph>("test_graph");
-  status = dvppOpsKernelBuilder.CalcOpRunningParam(*(graphPtr->AddNode(op_desc_ptr)));
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // GenerateTask
-  ge::RunContext context = CreateContext();
-  std::vector<domi::TaskDef> tasks;
-  status = dvppOpsKernelBuilder.GenerateTask(*(graphPtr->AddNode(op_desc_ptr)), context, tasks);
-  ASSERT_EQ(status, ge::SUCCESS);
-  DestroyContext(context);
-
-  // Finalize
-  status = dvppOpsKernelBuilder.Finalize();
-  ASSERT_EQ(status, ge::SUCCESS);
-}
-
 TEST(DvppOpsKernelBuilder, AllTest_910B)
 {
   dvpp::DvppOpsKernelBuilder dvppOpsKernelBuilder;

@@ -25,7 +25,6 @@
 namespace dvpp {
 bool IsSocVersionSupported(const std::string& version);
 bool IsSocVersionMLR1(const std::string& version);
-bool IsSocVersionDC(const std::string& version);
 
 /**
  * convert string to num, NumToString use std::to_string

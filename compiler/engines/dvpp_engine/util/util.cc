@@ -211,20 +211,13 @@ const std::map<ge::Format, std::string> kDataFormatToStringMap = {
 };
 
 bool IsSocVersionSupported(const std::string& version) {
-  return (IsSocVersionDC(version) || IsSocVersionMLR1(version));
+  return IsSocVersionMLR1(version);
 }
 
 bool IsSocVersionMLR1(const std::string& version) {
   auto iter = std::find(
       kSocVersionMLR1.begin(), kSocVersionMLR1.end(), version);
   DVPP_CHECK_IF_THEN_DO(iter == kSocVersionMLR1.end(), return false);
-  return true;
-}
-
-bool IsSocVersionDC(const std::string& version) {
-  auto iter = std::find(
-      kSocVersionDC.begin(), kSocVersionDC.end(), version);
-  DVPP_CHECK_IF_THEN_DO(iter == kSocVersionDC.end(), return false);
   return true;
 }
 

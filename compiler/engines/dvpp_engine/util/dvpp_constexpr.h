@@ -22,16 +22,6 @@ const std::string ATTR_DVPP_CHECK_RESULT = "_dvpp_check_result";
 const std::string ATTR_DVPP_CHECK_UNSUPPORT_REASON =
     "_dvpp_check_unsupport_reason";
 
-const std::string kSocVersionAscend310P1 = "Ascend310P1";
-const std::string kSocVersionAscend310P2 = "Ascend310P2";
-const std::string kSocVersionAscend310P3 = "Ascend310P3";
-const std::string kSocVersionAscend310P4 = "Ascend310P4";
-const std::vector<std::string> kSocVersionDC = {
-  kSocVersionAscend310P1,
-  kSocVersionAscend310P2,
-  kSocVersionAscend310P3,
-  kSocVersionAscend310P4
-};
 const std::string kSocVersionAscend910B1 = "Ascend910B1";
 const std::string kSocVersionAscend910B2 = "Ascend910B2";
 const std::string kSocVersionAscend910B2C = "Ascend910B2C";
@@ -60,7 +50,6 @@ const std::vector<std::string> kSocVersionMLR1 = {
   kSocVersionAscend9109362
 };
 
-const std::string kJsonFileAscend310P = "dvpp_ops_info_ascend310p.json";
 const std::string kJsonFileAscend910B = "dvpp_ops_info_ascend910b.json";
 
 const std::string kDvppEngineName = "DNN_VM_DVPP";

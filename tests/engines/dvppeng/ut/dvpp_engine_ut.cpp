@@ -22,7 +22,7 @@
 TEST(DvppEngine, Initialize)
 {
   std::map<std::string, std::string> options;
-  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend310P1;
+  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend910B1;
   ge::Status status = Initialize(options);
   ASSERT_EQ(status, ge::SUCCESS);
 }
@@ -35,7 +35,7 @@ TEST(DvppEngine, GetOpsKernelInfoStores)
 
   // Initialize
   std::map<std::string, std::string> options;
-  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend310P1;
+  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend910B1;
   ge::Status status = ops_kernel_info_stores[dvpp::kDvppOpsKernel]->Initialize(options);
   ASSERT_EQ(status, ge::SUCCESS);
 }
@@ -48,7 +48,7 @@ TEST(DvppEngine, GetGraphOptimizerObjs)
 
   // Initialize
   std::map<std::string, std::string> options;
-  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend310P1;
+  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend910B1;
   ge::Status status = graph_optimizers[dvpp::kDvppGraphOptimizer]->Initialize(options, nullptr);
   ASSERT_EQ(status, ge::SUCCESS);
 }
@@ -61,7 +61,7 @@ TEST(DvppEngine, GetOpsKernelBuilderObjs)
 
   // Initialize
   std::map<std::string, std::string> options;
-  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend310P1;
+  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend910B1;
   ge::Status status = ops_kernel_builders[dvpp::kDvppOpsKernel]->Initialize(options);
   ASSERT_EQ(status, ge::SUCCESS);
 }

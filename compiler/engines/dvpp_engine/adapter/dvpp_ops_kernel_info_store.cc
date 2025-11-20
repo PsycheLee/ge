@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "dvpp_ops_kernel_info_store.h"
-#include "ascend310p/dvpp_info_store_310p.h"
 #include "ascend910b/dvpp_info_store_910b.h"
 #include "util/dvpp_constexpr.h"
 #include "util/dvpp_define.h"
@@ -32,10 +31,7 @@ ge::Status DvppOpsKernelInfoStore::Initialize(
 
   std::string json_file;
   try {
-    if (IsSocVersionDC(iter->second)) {
-      dvpp_info_store_ = std::make_shared<DvppInfoStore310P>();
-      json_file = kJsonFileAscend310P;
-    } else if (IsSocVersionMLR1(iter->second)) {
+    if (IsSocVersionMLR1(iter->second)) {
       dvpp_info_store_ = std::make_shared<DvppInfoStore910B>();
       json_file = kJsonFileAscend910B;
     } else {

@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "dvpp_graph_optimizer.h"
-#include "ascend310p/dvpp_optimizer_310p.h"
 #include "ascend910b/dvpp_optimizer_910b.h"
 #include "util/dvpp_constexpr.h"
 #include "util/dvpp_define.h"
@@ -33,9 +32,7 @@ ge::Status DvppGraphOptimizer::Initialize(
       return ge::FAILED);
 
   try {
-    if (IsSocVersionDC(iter->second)) {
-      dvpp_optimizer_ = std::make_shared<DvppOptimizer310P>();
-    } else if (IsSocVersionMLR1(iter->second)) {
+    if (IsSocVersionMLR1(iter->second)) {
       dvpp_optimizer_ = std::make_shared<DvppOptimizer910B>();
     } else {
       DVPP_REPORT_INNER_ERR_MSG("dvpp graph optimizer not support version[%s]",

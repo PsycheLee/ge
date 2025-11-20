@@ -26,60 +26,6 @@
 
 #include "util/dvpp_constexpr.h"
 
-TEST(DvppGraphOptimizer, AllTest_310P)
-{
-  dvpp::DvppGraphOptimizer dvppGraphOptimizer;
-
-  // Initialize
-  std::map<std::string, std::string> options;
-  options[ge::SOC_VERSION] = dvpp::kSocVersionAscend310P1;
-  ge::Status status = dvppGraphOptimizer.Initialize(options, nullptr);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // OptimizeOriginalGraph
-  // set op
-  ge::OpDescPtr op_desc_ptr = std::make_shared<ge::OpDesc>("Resize", "ResizeBilinearV2");
-  ge::GeTensorDesc tensorX(ge::GeShape(std::vector<int64_t>{1, 1280, 720, 3}), ge::FORMAT_NHWC, ge::DT_UINT8);
-  op_desc_ptr->AddInputDesc("x", tensorX);
-  ge::GeTensorDesc tensorSize(ge::GeShape(std::vector<int64_t>{1, 1280, 720, 3}), ge::FORMAT_NHWC, ge::DT_INT32);
-  op_desc_ptr->AddInputDesc("size", tensorSize);
-  ge::GeTensorDesc tensorY(ge::GeShape(std::vector<int64_t>{1, 1280, 720, 3}), ge::FORMAT_NHWC, ge::DT_UINT8);
-  op_desc_ptr->AddOutputDesc("y", tensorY);
-  ge::AttrUtils::SetBool(op_desc_ptr, "align_corners", false);
-  ge::AttrUtils::SetBool(op_desc_ptr, "half_pixel_centers", false);
-  ge::AttrUtils::SetStr(op_desc_ptr, "dtype", "DT_UINT8");
-
-  // set ATTR_NAME_PERFORMANCE_PRIOR
-  ge::AttrUtils::SetBool(op_desc_ptr, dvpp::ATTR_NAME_PERFORMANCE_PRIOR, true);
-
-  // set graph
-  std::shared_ptr<ge::ComputeGraph> graphPtr = std::make_shared<ge::ComputeGraph>("test_graph");
-  graphPtr->AddNode(op_desc_ptr);
-  status = dvppGraphOptimizer.OptimizeOriginalGraph(*graphPtr);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // OptimizeOriginalGraphJudgeInsert
-  status = dvppGraphOptimizer.OptimizeOriginalGraphJudgeInsert(*graphPtr);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // OptimizeFusedGraph
-  status = dvppGraphOptimizer.OptimizeFusedGraph(*graphPtr);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // OptimizeWholeGraph
-  status = dvppGraphOptimizer.OptimizeWholeGraph(*graphPtr);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // GetAttributes
-  ge::GraphOptimizerAttribute attrs;
-  status = dvppGraphOptimizer.GetAttributes(attrs);
-  ASSERT_EQ(status, ge::SUCCESS);
-
-  // Finalize
-  status = dvppGraphOptimizer.Finalize();
-  ASSERT_EQ(status, ge::SUCCESS);
-}
-
 TEST(DvppGraphOptimizer, AllTest_910B)
 {
   dvpp::DvppGraphOptimizer dvppGraphOptimizer;

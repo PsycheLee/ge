@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "dvpp_ops_kernel_builder.h"
-#include "ascend310p/dvpp_builder_310p.h"
 #include "ascend910b/dvpp_builder_910b.h"
 #include "util/dvpp_constexpr.h"
 #include "util/dvpp_define.h"
@@ -32,9 +31,7 @@ ge::Status DvppOpsKernelBuilder::Initialize(
       return ge::FAILED);
 
   try {
-    if (IsSocVersionDC(iter->second)) {
-      dvpp_builder_ = std::make_shared<DvppBuilder310P>();
-    } else if (IsSocVersionMLR1(iter->second)) {
+    if (IsSocVersionMLR1(iter->second)) {
       dvpp_builder_ = std::make_shared<DvppBuilder910B>();
     } else {
       // 因为GE对于builder采用宏注册 绕过了engine的拦截 需要这里拦截

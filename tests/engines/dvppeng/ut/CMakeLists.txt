@@ -26,8 +26,6 @@ set(dvpp_engine_src_file
     ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_graph_optimizer.cc
     ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_ops_kernel_builder.cc
     ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_ops_kernel_info_store.cc
-    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend310p/dvpp_builder_310p.cc
-    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend310p/dvpp_info_store_310p.cc
     ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend910b/dvpp_builder_910b.cc
     ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend910b/dvpp_info_store_910b.cc
     ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend910b/dvpp_optimizer_910b.cc
@@ -46,7 +44,6 @@ set(dvpp_engine_src_file
 set(local_lib_inc_path
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/adapter
-    ${CMAKE_CURRENT_SOURCE_DIR}/ascend310p
     ${CMAKE_CURRENT_SOURCE_DIR}/ascend910b
     ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/util
@@ -103,13 +100,13 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     intf_pub
     runtime_headers
     msprof_headers
+    cce_headers
     -Wl,--as-needed
     GTest::gtest
     error_manager
     graph
     metadef
     graph_base
-    metadef
     ascend_protobuf
     register
     opp_registry
