@@ -294,6 +294,7 @@ target_link_libraries(tf_engine_utest PRIVATE
     -lrt
     -lpthread
     -lgcov
+    cce_headers
 )
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
@@ -324,6 +325,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         -lrt
         -lpthread
         -lgcov
+        cce_headers
     )
 else ()
     # 黄区编译
@@ -352,6 +354,7 @@ else ()
         -lrt
         -lpthread
         -lgcov
+        cce_headers
     )
 endif ()
 
@@ -381,4 +384,5 @@ target_link_libraries(host_engine_utest PRIVATE
     -lrt
     -lpthread
     -lgcov
+    cce_headers
 )

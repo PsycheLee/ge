@@ -20,6 +20,7 @@
         <file value="libjit_exe.a" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libjit_exe.a"/>
         <file value="libparser_common.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libparser_common.so"/>
         <file value="libaicore_utils.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaicore_utils.so"/>
+        <file value="libfusion_pass.so" file_type="shared" pkg_inner_softlink="compiler:/lib64/libfusion_pass.so"/>
         <file value="libop_compile_adapter.so" file_type="shared" pkg_inner_softlink="compiler:/lib64/libop_compile_adapter.so"/>
         <file value="libaicpu_engine_common.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libaicpu_engine_common.so"/>
         <file value="libfmk_parser.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libfmk_parser.so"/>

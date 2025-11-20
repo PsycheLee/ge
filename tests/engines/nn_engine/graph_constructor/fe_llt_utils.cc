@@ -204,7 +204,7 @@ void CreateAndCopyJsonFile() {
   std::string cur_air_path = cur_path + "/air";
   std::string real_path = RealPath(cur_air_path);
   if (real_path.empty()) {
-    cur_air_path = cur_path + "/cann-graph-engine-dev";
+    cur_air_path = cur_path + "/ge-dev";
   }
   std::string new_config_path = cur_air_path + "/build/tests/engines/nn_engine/st/plugin/opskernel/fusion_pass/config/";
   std::cout << "new_config_path is " << new_config_path.c_str() << std::endl;
@@ -227,7 +227,7 @@ void DelJsonFile() {
   std::string cur_air_path = cur_path + "/air";
   std::string real_path = RealPath(cur_air_path);
   if (real_path.empty()) {
-    cur_air_path = cur_path + "/cann-graph-engine-dev";
+    cur_air_path = cur_path + "/ge-dev";
   }
   std::string fusion_pass_path = cur_air_path + "/build/tests/engines/nn_engine/st/plugin/opskernel/fusion_pass/";
   std::string fusion_rules_path = cur_air_path + "/build/tests/engines/nn_engine/st/plugin/opskernel/fusion_rules/";

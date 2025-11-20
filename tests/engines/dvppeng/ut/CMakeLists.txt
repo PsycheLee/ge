@@ -115,6 +115,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     json
     -Wl,--no-as-needed
     unified_dlog
+    cce_headers
     -ldl
     -lrt
     -lpthread

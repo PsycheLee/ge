@@ -58,6 +58,7 @@ target_link_libraries(op_compile_adapter
         error_manager
         # cann_kb
         atrace_share
+        aicore_utils
     PUBLIC
         op_compile_adapter_headers
 )

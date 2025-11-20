@@ -161,4 +161,5 @@ target_link_libraries(ffts_ut PRIVATE
         json
         GTest::gtest
         GTest::gtest_main
-        c_sec_static)
+        c_sec_static
+        cce_headers)
