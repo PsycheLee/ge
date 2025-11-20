@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/ir/ir_meta.h"
+#include <algorithm>
 #include "common/util/trace_manager/trace_manager.h"
 #include "graph/utils/ge_ir_utils.h"
 
@@ -18,11 +19,18 @@ void IRMetaData::AppendIrAttrName(std::string name) {
 const std::vector<std::string> &IRMetaData::GetIrAttrNames() const {
   return ir_attr_names_;
 }
+void IRMetaData::RemoveIrAttrName(const std::string &name) {
+  ir_attr_names_.erase(std::remove(ir_attr_names_.begin(), ir_attr_names_.end(), name),
+                       ir_attr_names_.end());
+}
 void IRMetaData::AppendIrInput(std::string name, IrInputType input_type) {
   ir_inputs_.AppendIrInput(std::move(name), input_type);
 }
 const std::vector<std::pair<std::string, IrInputType>> &IRMetaData::GetIrInputs() const {
   return ir_inputs_.ir_inputs;
+}
+void IRMetaData::RemoveIrInput(const std::string &name) {
+  ir_inputs_.RemoveIrInput(name);
 }
 graphStatus IRMetaData::AddRegisterInputName(const std::string &name) {
   if (register_unique_name_.insert(name).second) {

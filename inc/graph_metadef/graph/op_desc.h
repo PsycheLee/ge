@@ -58,6 +58,8 @@ class OpDesc : public std::enable_shared_from_this<OpDesc>, public AttrHolder {
 
   friend class OperatorImpl;
 
+  friend class RecoverIrUtils;
+
   OpDesc(const std::string &name, const std::string &type);
 
   OpDesc(const OpDesc &op_desc);

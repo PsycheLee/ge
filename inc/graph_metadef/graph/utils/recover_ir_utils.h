@@ -9,6 +9,13 @@
 #ifndef METADEF_CXX_INC_GRAPH_UTILS_RECOVER_IR_UTILS_H_
 #define METADEF_CXX_INC_GRAPH_UTILS_RECOVER_IR_UTILS_H_
 namespace ge {
+enum class CompatibilityStrategy {
+  kForward,   // 前向兼容：直构图IR版本 > 兼容图IR版本
+  kBackward,  // 后向兼容：直构图IR版本 < 兼容图IR版本
+  kNone,      // 无差异：直构图IR版本 = 兼容图IR版本
+  kFailed     // 推导失败：属性与输入方向不一致
+};
+
 class RecoverIrUtils {
  public:
   using InputIrDefs = std::vector<std::pair<std::string, ge::IrInputType>>;
@@ -21,6 +28,7 @@ class RecoverIrUtils {
     bool inited{false};
     bool has_ir_definition{false};
     std::vector<std::string> attr_names;
+    std::vector<std::uint8_t> is_required_attr;
     std::map<std::string, ge::AnyValue> attr_value;
     InputIrDefs inputs;
     OutputIrDefs outputs;
@@ -30,8 +38,14 @@ class RecoverIrUtils {
                                                    const std::string &op_type,
                                                    IrDefinition &ir_def);
   static void InitIrDefinitionsIfNeed(const std::string &op_type, IrDefinition &ir_def);
-  static graphStatus RecoverIrAttrNames(const ge::OpDescPtr &desc, IrDefinition &ir_def);
-  static graphStatus RecoverIrInputAndOutput(const ge::OpDescPtr &desc, IrDefinition &ir_def);
+  static graphStatus ReconverIrAttrDefaultValue(const ge::OpDescPtr &desc, const string &op_type, IrDefinition &ir_def);
+  static graphStatus RecoverIrAttrNames(const ge::OpDescPtr &desc, CompatibilityStrategy strategy,
+                                        IrDefinition &ir_def);
+  static graphStatus RecoverIrInputAndOutput(const ge::OpDescPtr &desc, CompatibilityStrategy strategy,
+                                             IrDefinition &ir_def);
+  static CompatibilityStrategy DeriveCompatibilityStrategy(const ge::OpDescPtr &desc, const IrDefinition &ir_def);
+  static graphStatus ProcessForwardCompatInputs(const ge::OpDescPtr &desc, const InputIrDefs &ir_inputs_in_node,
+                                                const IrDefinition &ir_def);
   static graphStatus RecoverIrDefinitions(const ge::ComputeGraphPtr &graph, const vector<std::string> &attr_names = {});
   static graphStatus RecoverOpDescIrDefinition(const ge::OpDescPtr &desc, const std::string &op_type = "");
 };
