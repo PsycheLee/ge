@@ -13,34 +13,61 @@ endif ()
 
 include(ExternalProject)
 
-if (CMAKE_OPENSOURCE_ENV)
-    set(REQ_URL "https://gitee.com/src-openeuler/protobuf/raw/master/protobuf-all-25.1.tar.gz")
-else ()
+find_program(PROTOC_PROGRAM
+    NAMES protoc
+    PATHS ${CMAKE_PREFIX_PATH}
+    PATH_SUFFIXES bin
+    NO_DEFAULT_PATH
+    )
+if(PROTOC_PROGRAM)
+    set(protoc_FOUND TRUE)
+    message(STATUS "[protoc] PROTOC_PROGRAM found: ${PROTOC_PROGRAM}")
+else()
+    set(protoc_FOUND FALSE)
+endif()
+
+if(protoc_FOUND)
+    message(STATUS "[protoc] protoc found, skip compiling..")
+else()
+    message(STATUS "[protoc] protoc not found, finding binary file..")
+
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
-endif ()
+    # 初始化可选参数列表
+    set(PROTOBUF_EXTRA_ARGS "")
+    if(EXISTS ${REQ_URL})
+        message(STATUS "[protoc] ${REQ_URL} found, start compile.")
+    else()
+        message(STATUS "[protoc] ${REQ_URL} not found, need download.")
+        set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
+        list(APPEND PROTOBUF_EXTRA_ARGS
+            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf
+        )
+    endif()
+    
+    set(protoc_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2")
+    set(protoc_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 
-set(protoc_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2")
-set(protoc_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
+    ExternalProject_Add(protoc_build
+                        URL ${REQ_URL}
+                        ${PROTOBUF_EXTRA_ARGS}
+                        PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
+                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                            -Dprotobuf_WITH_ZLIB=OFF
+                            -Dprotobuf_BUILD_TESTS=OFF
+                            -DBUILD_SHARED_LIBS=OFF
+                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_FLAGS=${protoc_CXXFLAGS}
+                            -DCMAKE_CXX_LDFLAGS=${protoc_LDFLAGS}
+                            -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
+                            -Dprotobuf_ABSL_PROVIDER=module
+                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                            <SOURCE_DIR>
+                        BUILD_COMMAND $(MAKE)
+                        INSTALL_COMMAND $(MAKE) install
+                        EXCLUDE_FROM_ALL TRUE
+    )
 
-ExternalProject_Add(protoc_build
-                    URL ${REQ_URL}
-                    PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
-                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                        -Dprotobuf_WITH_ZLIB=OFF
-                        -Dprotobuf_BUILD_TESTS=OFF
-                        -DBUILD_SHARED_LIBS=OFF
-                        -DCMAKE_CXX_STANDARD=14
-                        -DCMAKE_CXX_FLAGS=${protoc_CXXFLAGS}
-                        -DCMAKE_CXX_LDFLAGS=${protoc_LDFLAGS}
-                        -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                        -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/protoc
-                        -Dprotobuf_ABSL_PROVIDER=module
-                        -DABSL_ROOT_DIR=${abseil_SOURCE_DIR}
-                        <SOURCE_DIR>
-                    BUILD_COMMAND $(MAKE)
-                    INSTALL_COMMAND $(MAKE) install
-                    EXCLUDE_FROM_ALL TRUE
-)
-
-add_dependencies(protoc_build abseil_build)
+    add_dependencies(protoc_build abseil_build)
+endif()

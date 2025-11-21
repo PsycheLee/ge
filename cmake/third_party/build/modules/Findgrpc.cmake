@@ -13,57 +13,86 @@ endif()
 
 include(ExternalProject)
 
-if (CMAKE_OPENSOURCE_ENV)
-    set(REQ_URL "https://gitee.com/src-openeuler/grpc/raw/master/grpc-1.60.0.tar.gz")
-else ()
+find_path(PROTOBUF_GRPC_INCLUDE
+    NAMES google/protobuf/api.pb.h
+    NO_CMAKE_SYSTEM_PATH
+    NO_CMAKE_FIND_ROOT_PATH)
+find_library(PROTOBUF_GRPC_LIBRARY
+        NAMES libprotobuf.a
+        PATH_SUFFIXES lib lib64
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
+
+if(PROTOBUF_GRPC_INCLUDE AND PROTOBUF_GRPC_LIBRARY)
+    set(protobuf_grpc_FOUND TRUE)
+else()
+    set(protobuf_grpc_FOUND FALSE)
+endif()
+
+if(protobuf_grpc_FOUND)
+    message(STATUS "[grpc] protobuf_grpc static found, skip compiling..")
+else()
+    message(STATUS "[grpc] protobuf_grpc static not found, finding binary file..")
+
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/grpc-1.60.0.tar.gz")
-endif ()
+    # 初始化可选参数列表
+    set(GRPC_EXTRA_ARGS "")
+    if(EXISTS ${REQ_URL})
+        message(STATUS "[grpc] ${REQ_URL} found, start compile.")
+    else()
+        message(STATUS "[grpc] ${REQ_URL} not found, need download.")
+        set(REQ_URL "https://github.com/grpc/grpc/archive/refs/tags/v1.60.0.tar.gz")
+        list(APPEND GRPC_EXTRA_ARGS
+            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/grpc
+        )
+    endif()
+    
+    set(GRPC_CXX_FLAGS "-Wl,-z,relro,-z,now,-z,noexecstack -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-all -s -D_GLIBCXX_USE_CXX11_ABI=0")
+    ExternalProject_Add(grpc_build
+                        URL ${REQ_URL}
+                        ${GRPC_EXTRA_ARGS}
+                        PATCH_COMMAND ${CMAKE_COMMAND} -E make_directory <SOURCE_DIR>/third_party/opencensus-proto/src
+                            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/zlib_build-prefix/src/zlib_build <SOURCE_DIR>/third_party/zlib
+                            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build/re2 <SOURCE_DIR>/re2
+                            COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/grpc-fix-compile-bug-in-device.patch
+                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                            # zlib
+                            -DgRPC_ZLIB_PROVIDER=module
+                            # cares
+                            -DgRPC_CARES_PROVIDER=module
+                            -DCARES_ROOT_DIR=${CMAKE_BINARY_DIR}/cares_build-prefix/src/cares_build
+                            -DCARES_BUILD_TOOLS=OFF
+                            # re2
+                            -DgRPC_RE2_PROVIDER=module
+                            -DRE2_ROOT_DIR=${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build
+                            # absl
+                            -DgRPC_ABSL_PROVIDER=module
+                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                            # protobuf
+                            -DgRPC_PROTOBUF_PROVIDER=module
+                            -DPROTOBUF_ROOT_DIR=${CMAKE_BINARY_DIR}/protobuf_static_build-prefix/src/protobuf_static_build
+                            -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
+                            # ssl
+                            -DgRPC_SSL_PROVIDER=package
+                            -DOPENSSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
+                            -DOPENSSL_USE_STATIC_LIBS=TRUE
+                            # grpc option
+                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_FLAGS=${GRPC_CXX_FLAGS}
+                            -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_BUILD_TYPE=Release
+                            -DgRPC_BUILD_TESTS=OFF
+                            -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
+                            -DgRPC_BUILD_CSHARP_EXT=OFF
+                            -DgRPC_BUILD_CODEGEN=OFF
+                            -DgRPC_BUILD_GRPC_CPP_PLUGIN=OFF
+                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/grpc
+                            <SOURCE_DIR>
+                        BUILD_COMMAND $(MAKE)
+                        INSTALL_COMMAND $(MAKE) install && ${CMAKE_COMMAND} -E touch ${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/lib/cmake/grpc/gRPCPluginTargets.cmake
+                        EXCLUDE_FROM_ALL TRUE
+    )
 
-set(GRPC_CXX_FLAGS "-Wl,-z,relro,-z,now,-z,noexecstack -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-all -s -D_GLIBCXX_USE_CXX11_ABI=0")
-
-ExternalProject_Add(grpc_build
-                    URL ${REQ_URL}
-                    PATCH_COMMAND ${CMAKE_COMMAND} -E make_directory <SOURCE_DIR>/third_party/opencensus-proto/src
-                          COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/zlib_build-prefix/src/zlib_build <SOURCE_DIR>/third_party/zlib
-                          COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build/re2 <SOURCE_DIR>/re2
-                          COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/grpc-fix-compile-bug-in-device.patch
-                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                        # zlib
-                        -DgRPC_ZLIB_PROVIDER=module
-                        # cares
-                        -DgRPC_CARES_PROVIDER=module
-                        -DCARES_ROOT_DIR=${CMAKE_BINARY_DIR}/cares_build-prefix/src/cares_build
-                        -DCARES_BUILD_TOOLS=OFF
-                        # re2
-                        -DgRPC_RE2_PROVIDER=module
-                        -DRE2_ROOT_DIR=${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build
-                        # absl
-                        -DgRPC_ABSL_PROVIDER=module
-                        -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
-                        # protobuf
-                        -DgRPC_PROTOBUF_PROVIDER=module
-                        -DPROTOBUF_ROOT_DIR=${CMAKE_BINARY_DIR}/protobuf_static_build-prefix/src/protobuf_static_build
-                        -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
-                        # ssl
-                        -DgRPC_SSL_PROVIDER=package
-                        -DOPENSSL_ROOT_DIR=${CMAKE_INSTALL_PREFIX}/openssl
-                        -DOPENSSL_USE_STATIC_LIBS=TRUE
-                        # grpc option
-                        -DCMAKE_CXX_STANDARD=14
-                        -DCMAKE_CXX_FLAGS=${GRPC_CXX_FLAGS}
-                        -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                        -DCMAKE_BUILD_TYPE=Release
-                        -DgRPC_BUILD_TESTS=OFF
-                        -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
-                        -DgRPC_BUILD_CSHARP_EXT=OFF
-                        -DgRPC_BUILD_CODEGEN=OFF
-                        -DgRPC_BUILD_GRPC_CPP_PLUGIN=OFF
-                        -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/grpc
-                        <SOURCE_DIR>
-                    BUILD_COMMAND $(MAKE)
-                    INSTALL_COMMAND $(MAKE) install && ${CMAKE_COMMAND} -E touch ${CMAKE_INSTALL_PREFIX}/grpc/lib/cmake/grpc/gRPCPluginTargets.cmake
-                    EXCLUDE_FROM_ALL TRUE
-)
-
-add_dependencies(grpc_build openssl_build re2_build zlib_build cares_build abseil_build protobuf_static_build)
+    add_dependencies(grpc_build openssl_build re2_build zlib_build cares_build abseil_build protobuf_static_build)
+endif()

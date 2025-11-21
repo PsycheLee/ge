@@ -13,14 +13,22 @@ endif()
 
 include(ExternalProject)
 
-if (CMAKE_OPENSOURCE_ENV)
-    set(REQ_URL "https://gitee.com/mirrors/re2/repository/archive/2024-02-01.tar.gz")
-else ()
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/2024-02-01.tar.gz")
-endif ()
+set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/2024-02-01.tar.gz")
+# 初始化可选参数列表
+set(RE2_EXTRA_ARGS "")
+if(EXISTS ${REQ_URL})
+  message(STATUS "[re2] ${REQ_URL} found.")
+else()
+  message(STATUS "[re2] ${REQ_URL} not found, need download.")
+  set(REQ_URL "https://gitcode.com/cann-src-third-party/re2/releases/download/2024-02-01/re2-2024-02-01.tar.gz")
+  list(APPEND RE2_EXTRA_ARGS
+      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/re2
+  )
+endif()
 
 ExternalProject_Add(re2_build
                     URL ${REQ_URL}
+                    ${RE2_EXTRA_ARGS}
                     PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/re2-add_compatible_functions.patch
                     CONFIGURE_COMMAND ""
                     BUILD_COMMAND ""

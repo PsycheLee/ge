@@ -13,19 +13,31 @@ endif ()
 
 include(ExternalProject)
 
-if (CMAKE_OPENSOURCE_ENV)
-    set(REQ_URL "https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.11.3.zip")
-else ()
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/json")
-endif ()
+find_path(JSON_INCLUDE
+    NAMES nlohmann/json.hpp
+    NO_CMAKE_SYSTEM_PATH
+    NO_CMAKE_FIND_ROOT_PATH)
 
-ExternalProject_Add(json_build
-                    SOURCE_DIR ${REQ_URL}
-                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                        -DJSON_MultipleHeaders=ON
-                        -DJSON_BuildTests=OFF
-                        -DBUILD_SHARED_LIBS=OFF
-                        -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/json
-                        <SOURCE_DIR>
-                    EXCLUDE_FROM_ALL TRUE
-)
+if(JSON_INCLUDE)
+    set(json_FOUND TRUE)
+else()
+    set(json_FOUND FALSE)
+endif()
+
+if(json_FOUND)
+    message(STATUS "[json] json found.")
+else()
+    message(STATUS "[json] json not found, downloading..")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/json/releases/download/v3.11.3/json-3.11.3.tar.gz")
+    ExternalProject_Add(json_build
+                        URL ${REQ_URL}
+                        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/json
+                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                            -DJSON_MultipleHeaders=ON
+                            -DJSON_BuildTests=OFF
+                            -DBUILD_SHARED_LIBS=OFF
+                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/json
+                            <SOURCE_DIR>
+                        EXCLUDE_FROM_ALL TRUE
+                        )
+endif()
