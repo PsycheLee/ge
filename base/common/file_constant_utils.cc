@@ -136,8 +136,8 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
   std::ifstream ifs(real_path, std::ifstream::binary);
   if (!ifs.is_open()) {
     GELOGE(FAILED, "[Open][File] %s failed.", file_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                       std::vector<const char *>({file_path.c_str(), "open file failed"}));
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                       std::vector<const char *>({file_path.c_str(), "Open file failed"}));
     return FAILED;
   }
   ifs.clear();

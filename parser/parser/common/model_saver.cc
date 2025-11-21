@@ -66,9 +66,10 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
   if (fd == EN_ERROR || fd == EN_INVALID_PARAM) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({file_path, err_msg}));
-    GELOGE(FAILED, "[Open][File] [%s] failed. %s", file_path, err_msg);
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({file_path, reason.c_str()}));
+    GELOGE(FAILED, "[Open][File] [%s] failed. %s", file_path, reason.c_str());
     return FAILED;
   }
   uint32_t len = static_cast<uint32_t>(model_str.length());
@@ -77,10 +78,11 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
   if (mmpa_ret != GRAPH_SUCCESS) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_PREDEFINED_ERR_MSG("E19004", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({file_path, err_msg}));
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13004", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({file_path, reason.c_str()}));
     // Need to both print the error info of mmWrite and mmClose, so return ret after mmClose
-    GELOGE(FAILED, "[WriteTo][File] %s failed. errno = %ld, %s", file_path, mmpa_ret, err_msg);
+    GELOGE(FAILED, "[WriteTo][File] %s failed. errno = %ld, %s", file_path, mmpa_ret, reason.c_str());
     ret = FAILED;
   }
   // Close file
@@ -129,7 +131,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY int ModelSaver::CreateDirectory
   GE_CHK_BOOL_EXEC(!directory_path.empty(), return -1, "directory path is empty.");
   auto dir_path_len = directory_path.length();
   if (dir_path_len >= PATH_MAX) {
-    REPORT_PREDEFINED_ERR_MSG("E19002", std::vector<const char *>({"filepath", "size"}),
+    REPORT_PREDEFINED_ERR_MSG("E13002", std::vector<const char *>({"filepath", "size"}),
                               std::vector<const char *>({directory_path.c_str(), std::to_string(PATH_MAX).c_str()}));
     GELOGW("Path[%s] len is too long, it must be less than %d", directory_path.c_str(), PATH_MAX);
     return -1;

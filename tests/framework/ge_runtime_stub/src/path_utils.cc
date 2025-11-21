@@ -64,7 +64,7 @@ int32_t CreateDir(const std::string &directory_path, uint32_t mode) {
   const auto dir_path_len = directory_path.length();
   if (dir_path_len >= static_cast<size_t>(MMPA_MAX_PATH)) {
     REPORT_PREDEFINED_ERR_MSG(
-        "E19002", std::vector<const char *>({"filepath", "size"}),
+        "E13002", std::vector<const char *>({"filepath", "size"}),
         std::vector<const char *>({directory_path.c_str(), std::to_string(MMPA_MAX_PATH).c_str()}));
     GELOGW("[Util][mkdir] Path %s len is too long, it must be less than %d", directory_path.c_str(), MMPA_MAX_PATH);
     return -1;

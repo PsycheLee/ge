@@ -1799,25 +1799,14 @@ graphStatus OpDesc::CommonVerify() const {
       continue;
     }
     for (const int64_t dim : ishape) {
-      if (dim < -2) {  // -2 is all shape
-        REPORT_PREDEFINED_ERR_MSG("E19014", std::vector<const char *>({"opname", "value", "reason"}),
-                                  std::vector<const char *>({GetName().c_str(), ("input " + iname + " shape").c_str(),
-                                                             "contains negative or zero dimension"}));
-        GELOGE(FAILED, "Op[%s]'s input %s shape contains negative or zero dimension", GetName().c_str(), iname.c_str());
-        return GRAPH_FAILED;
-      }
+      GE_ASSERT_TRUE(dim >= UNKNOWN_DIM_NUM, "Op[%s]'s input %s shape contains negative or zero dimension",
+                     GetName().c_str(), iname.c_str());
     }
   }
   // Check all attributes defined
   const auto &all_attributes = GetAllAttrs();
   for (const auto &name : GetAllAttrNames()) {
-    if (all_attributes.find(name) == all_attributes.end()) {
-      REPORT_PREDEFINED_ERR_MSG(
-          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
-          std::vector<const char *>({GetName().c_str(), ("attribute " + name).c_str(), "is empty"}));
-      GELOGE(FAILED, "operator attribute %s is empty.", name.c_str());
-      return GRAPH_FAILED;
-    }
+    GE_ASSERT_TRUE(all_attributes.find(name) != all_attributes.end(), "operator attribute %s is empty.", name.c_str());
   }
   return GRAPH_SUCCESS;
 }

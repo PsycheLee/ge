@@ -678,10 +678,9 @@ Status GraphManager::ModifyDataIndex(const Graph &graph, const std::map<std::str
       auto iter = graph_option.find(OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE);
       if (iter != graph_option.end() && !iter->second.empty()) {
         // If data inputs shape range is set, user must set valid data index.
-        std::string situation = "Data op index";
         std::string reason = "Data index must be set continuous from 0 when data shape range enabled!";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"situation", "reason"}),
-                           std::vector<const char *>({situation.c_str(), reason.c_str()}));
+        REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}),
+                           std::vector<const char *>({reason.c_str()}));
         GELOGE(GRAPH_PARAM_INVALID, "[COMP][AddGraph]Input data index is invalid when data shape range enabled.");
         return GRAPH_PARAM_INVALID;
       }

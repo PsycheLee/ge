@@ -9,6 +9,7 @@
 
 #include "framework/common/util.h"
 #include "base/err_msg.h"
+#include "common/checker.h"
 #ifdef __GNUC__
 #include <regex.h>
 #else
@@ -31,7 +32,6 @@ namespace {
 constexpr int32_t kFileSizeOutLimitedOrOpenFailed = -1;
 
 /// The maximum length of the file.
-constexpr uint64_t kMaxFileSizeLimit = UINT64_MAX;
 constexpr int32_t kMaxBuffSize = 256;
 constexpr size_t kMaxErrorStrLength = 128U;
 const char_t *const kPathValidReason =
@@ -61,16 +61,9 @@ int64_t GetFileLength(const std::string &input_file) {
   }
   ULONGLONG file_length = 0U;
   if (mmGetFileSize(input_file.c_str(), &file_length) != EN_OK) {
-    char_t err_buf[kMaxErrorStrLength + 1U] = {};
-    const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({input_file.c_str(), err_msg}));
-    GELOGE(static_cast<uint32_t>(kFileSizeOutLimitedOrOpenFailed),
-           "Open file[%s] failed. errmsg:%s", input_file.c_str(), err_msg);
+    GELOGE(static_cast<uint32_t>(kFileSizeOutLimitedOrOpenFailed), "Open file[%s] failed.", input_file.c_str());
   }
   if (file_length == 0U) {
-    REPORT_PREDEFINED_ERR_MSG("E19015", std::vector<const char *>({"file", "size", "maxsize"}),
-      std::vector<const char *>({input_file.c_str(), std::to_string(file_length).c_str(), std::to_string(kMaxFileSizeLimit).c_str()}));
     GELOGE(FAILED, "File[%s] size is 0, not valid.", input_file.c_str());
     return -1;
   }
@@ -190,9 +183,11 @@ bool CheckInputPathValid(const std::string &file_path, const std::string &atc_pa
       RemoveDoubleHyphen(para);
       REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({para.c_str()}));
     } else {
-      const std::string &err_msg = "File path is invalid.";
-      REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"patch", "errmsg"}),
-                         std::vector<const char *>({file_path.c_str(), err_msg.c_str()}));
+      char_t err_buf[kMaxErrorStrLength + 1U] = {};
+      const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
+      std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+      REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"patch", "errmsg"}),
+                                std::vector<const char *>({file_path.c_str(), reason.c_str()}));
     }
     GELOGW("Input parameter %s is empty.", file_path.c_str());
     return false;

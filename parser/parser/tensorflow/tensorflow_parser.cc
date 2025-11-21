@@ -395,7 +395,7 @@ Status TensorFlowModelParser::DefunToPartitionedCall(const domi::tensorflow::Nod
   domi::tensorflow::AttrValue attr_call_inference;
   if (!ge::TensorFlowUtil::FindAttrValue(node_def, "_disable_call_shape_inference", attr_call_inference)) {
     REPORT_PREDEFINED_ERR_MSG(
-        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        "E13014", std::vector<const char *>({"opname", "value", "reason"}),
         std::vector<const char *>({node_def->name().c_str(), "attr [_disable_call_shape_inference]",
          "may has no ir definition, if it is not a common decorate function operator"}));
     GELOGE(FAILED,
@@ -689,7 +689,7 @@ Status TensorFlowModelParser::CheckoutInputNum(ge::OpDescPtr &op_desc, const dom
   size_t factory_input_size = op_desc->GetInputsSize();
   if (input_tensor_num != factory_input_size) {
     REPORT_PREDEFINED_ERR_MSG(
-        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        "E13014", std::vector<const char *>({"opname", "value", "reason"}),
         std::vector<const char *>(
             {op_desc->GetName().c_str(),
              ("input number of tensorflow[" + std::to_string(input_tensor_num) + "]").c_str(),

@@ -33,8 +33,8 @@ graphStatus WeightCompressFunc(const ComputeGraphPtr &graph, const std::string &
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
     GELOGE(GRAPH_FAILED, "[Open][File] %s failed", cfg_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char_t *>({"file", "errmsg"}),
-                       std::vector<const char_t *>({cfg_path.c_str(), "ifstream is_open failed"}));
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char_t *>({"file", "errmsg"}),
+                       std::vector<const char_t *>({cfg_path.c_str(), "Open file failed"}));
     return GRAPH_FAILED;
   }
 

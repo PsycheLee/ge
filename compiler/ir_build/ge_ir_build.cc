@@ -524,7 +524,7 @@ graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::strin
       std::string situation = "Data op index";
       std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
                            "when set input shape range by index.";
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"situation", "reason"}),
+      REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"situation", "reason"}),
                                 std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
       GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Data op index is not set, total data op num[%ld], "
              "when set input shape range by index.", data_num);
@@ -541,7 +541,7 @@ graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::strin
         std::string situation = "Data op index[" + std::to_string(i) + "]";
         std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
                              "when set input shape range by index";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"situation", "reason"}),
+        REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"situation", "reason"}),
                                   std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
         GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Attr index [%ld] is not set, total data op num[%ld], "
                "when set input shape range by index", i, data_num);

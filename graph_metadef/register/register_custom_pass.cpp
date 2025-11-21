@@ -45,7 +45,7 @@ Status RunAllocateStreamPass(const PassRegistrationData &reg_data, const GraphPt
     std::stringstream reason;
     reason << "It is required CustomAllocateStreamPassFunc in stage " << CustomPassStageToString(reg_data.GetStage()) <<
         ", but got nullptr";
-    REPORT_PREDEFINED_ERR_MSG("E19030", std::vector<const char_t *>({"passname", "reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13030", std::vector<const char_t *>({"passname", "reason"}),
                               std::vector<const char_t *>({reg_data.GetPassName().c_str(), reason.str().c_str()}));
     return FAILED;
   }
@@ -65,7 +65,7 @@ Status RunAllocateStreamPass(const PassRegistrationData &reg_data, const GraphPt
     GE_LOGE("Execution of custom pass [%s] failed! Reason: %s.", reg_data.GetPassName().c_str(),
             custom_pass_context.GetErrorMessage().GetString());
     REPORT_PREDEFINED_ERR_MSG(
-        "E19028", std::vector<const char_t *>({"passname", "retcode", "reason"}),
+        "E13028", std::vector<const char_t *>({"passname", "retcode", "reason"}),
         std::vector<const char_t *>({reg_data.GetPassName().c_str(), std::to_string(ret).c_str(),
                                      std::string(custom_pass_context.GetErrorMessage().GetString()).c_str()}));
     return FAILED;
@@ -85,7 +85,7 @@ Status RunCustomPass(const PassRegistrationData &reg_data, GraphPtr &graph, Cust
     GE_LOGE("Execution of custom pass [%s] failed! Reason: %s.", reg_data.GetPassName().c_str(),
             custom_pass_context.GetErrorMessage().GetString());
     REPORT_PREDEFINED_ERR_MSG(
-        "E19028", std::vector<const char_t *>({"passname", "retcode", "reason"}),
+        "E13028", std::vector<const char_t *>({"passname", "retcode", "reason"}),
         std::vector<const char_t *>({reg_data.GetPassName().c_str(), std::to_string(ret).c_str(),
                                      std::string(custom_pass_context.GetErrorMessage().GetString()).c_str()}));
     return FAILED;
@@ -254,7 +254,7 @@ Status CustomPassHelper::Load() {
     if (handle == nullptr) {
       const char* error = dlerror();
       REPORT_PREDEFINED_ERR_MSG(
-          "E19029", std::vector<const char_t *>({"passlibname", "reason"}),
+          "E13029", std::vector<const char_t *>({"passlibname", "reason"}),
           std::vector<const char_t *>({so_file.c_str(), error}));
       GELOGE(ge::FAILED, "Failed to load %s: %s", so_file.c_str(), error);
       return ge::FAILED;

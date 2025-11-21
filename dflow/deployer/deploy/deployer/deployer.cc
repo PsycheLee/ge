@@ -351,7 +351,7 @@ Status RemoteDeployer::Connect() {
   auto status = SendInitRequest(request, response);
   if (status != SUCCESS) {
     GELOGE(FAILED, "Failed to send init request");
-    REPORT_PREDEFINED_ERR_MSG("E19027", std::vector<const char_t *>({"address"}),
+    REPORT_PREDEFINED_ERR_MSG("E13027", std::vector<const char_t *>({"address"}),
         std::vector<const char_t *>({(node_config_.ipaddr + ":" + std::to_string(node_config_.port)).c_str()}));
     return status;
   }

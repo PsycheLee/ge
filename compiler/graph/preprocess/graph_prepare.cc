@@ -1573,7 +1573,7 @@ Status GraphPrepare::CheckInternalFormat(const NodePtr &input_node, const GeTens
     if (TypeUtilsInner::IsInternalFormat(origin_format)) {
       std::string reason = "Origin_format[" + TypeUtils::FormatToSerialString(origin_format) + "] of op:" +
                            input_node->GetName() + " is not support";
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+      REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] Origin_format %s is not supported.",
              TypeUtils::FormatToSerialString(origin_format).c_str());
       return FAILED;
@@ -1589,7 +1589,7 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
   if (!type_ret) {
     std::string reason = "Input datatype[" + TypeUtils::DataTypeToSerialString(data_type) + "] of index:" +
                          std::to_string(index) + " input tensor is not support";
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+    REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param] Input datatype %s is not supported.",
            TypeUtils::DataTypeToSerialString(data_type).c_str());
     return FAILED;
@@ -1723,7 +1723,7 @@ Status GraphPrepare::UpdateInput(const std::vector<GeTensor> &user_input,
       if ((index < 0) || (static_cast<size_t>(index) >= user_input.size())) {
         std::string reason = "exist data op:" + input_node->GetName() + " index " + std::to_string(index) +
                              " bigger than input tensor size[" + std::to_string(user_input.size()) + "], check invalid";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+        REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Check][Param] user_input size = %zu, graph data op index = %ld.",
                user_input.size(), index);
         return FAILED;
@@ -2340,13 +2340,13 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
       if ((index < 0) || (static_cast<size_t>(index) >= user_input.size())) {
         std::string reason = "The number of input tensors is: " + std::to_string(user_input.size()) +
                              +", but the graph requires at least " + std::to_string(index + 1) + " inputs.";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+        REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
         GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] %s", reason.c_str());
         return GE_GRAPH_INIT_FAILED;
       }
       if ((op->GetType() == REFDATA) && (alloc_mode == "ByGE")) {
         std::string reason = "When IO allocation mode is ByGE, RefData is not supported in the graph.";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+        REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
         GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] %s", reason.c_str());
         return GE_GRAPH_INIT_FAILED;
       }
@@ -2361,7 +2361,7 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
           std::string reason = "data dim[" + std::to_string(i) + "][" + std::to_string(dim) + "] of index:" +
                                std::to_string(index) + " input tensor it need >= -2";
           REPORT_PREDEFINED_ERR_MSG(
-              "E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+              "E13025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
           GELOGE(GE_GRAPH_INIT_FAILED, "[Check][InputDim]data dim %zu is not supported, need >= -2, real:%ld.", i, dim);
           return GE_GRAPH_INIT_FAILED;
         }
