@@ -58,24 +58,29 @@ ge::Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
 
 ge::Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors) {
   for (const auto &tensor : allocated_tensors) {
-    // 这里校验tensor的axis repeat stride的size是不是大小一致
     auto axis_size = tensor->dim_info.size();
     auto axis_repeats = tensor->repeat.size();
     auto axis_strides = tensor->stride.size();
     GE_ASSERT_TRUE(axis_size == axis_repeats, "Tensor[%s]'s axis size is not equal to repeats.", tensor->name.c_str());
     GE_ASSERT_TRUE(axis_size == axis_strides, "Tensor[%s]'s axis size is not equal to strides.", tensor->name.c_str());
-    Expr tensor_occu_expr = CreateExpr(1U);
+    auto tensor_occupy_expr = CreateExpr(1U);
+    // case1(非连续场景):         repeats = [a, b, c], strides = [b * c2, c2, 1], tensor_size = a * b * c2
+    // case2:(非连续场景,一个B轴): repeats = [1, b, c], strides = [0, c2, 1], tensor_size = b * c2
+    // case3:(非连续场景,均是B轴): repeats = [1, 1, 1], strides = [0, 0, 0], tensor_size = 1
+    bool all_stride_zero = true;
     for (size_t i = 0u; i < axis_size; ++i) {
-      Expr stride_expr = tensor->stride[i];
-      Expr cur_size = ge::sym::Sub(ge::sym::Mul(tensor->repeat[i], stride_expr), stride_expr);
-      tensor_occu_expr = ge::sym::Add(tensor_occu_expr, cur_size);
+      if (tensor->stride[i] == 0) {
+        continue;
+      }
+      tensor_occupy_expr = tensor->stride[i] * tensor->repeat[i];
+      all_stride_zero = false;
+      break;
     }
-    tensor_occu_expr = tensor_occu_expr.Simplify();
-    Expr type_size_expr = CreateExpr(tensor->data_type_size);
-    tensor_occu_expr = ge::sym::Mul(tensor_occu_expr, type_size_expr);
-    Expr tensor_expr = SetTensorInfo(tensor->name, tensor_occu_expr);
+    tensor_occupy_expr = all_stride_zero ? CreateExpr(1) : tensor_occupy_expr.Simplify();
+    tensor_occupy_expr = CreateExpr(tensor->data_type_size) * tensor_occupy_expr;
+    Expr tensor_expr = SetTensorInfo(tensor->name, tensor_occupy_expr);
     GE_ASSERT_SUCCESS(SetArgExpr(tensor->name, tensor_expr), "Add tensor[%s] expr failed.", tensor->name.c_str());
-    GELOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());
+    GELOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occupy_expr.Str().get());
   }
   return ge::SUCCESS;
 }
