@@ -220,17 +220,17 @@ REG_ASC_IR(LogicalNot)
 REG_ASC_IR(Max)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64}}}});
 
 REG_ASC_IR(Sum)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SumAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::SumAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT, DT_INT32}}}});
+                            {{"T", TensorType{DT_FLOAT, DT_INT32, DT_INT64}}}});
 
 REG_ASC_IR(Min)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ReciprocalAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MinAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64}}}});
 
 REG_ASC_IR(Mean)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MeanAscIrAttImplV2>(),
