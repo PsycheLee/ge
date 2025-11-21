@@ -49,7 +49,14 @@
 
 #define OP_ADD(opType, ...)                                                                                            \
   static int g_##opType##_added =                                                                                      \
-      ops::OpDefFactory::OpDefRegister(#opType, [](const char *name) { return opType(#opType); })
+      []() {                                                                                                           \
+        if(ops::OpDefFactory::OpDefRegisterV2 != nullptr) {                                                            \
+          return ops::OpDefFactory::OpDefRegisterV2(#opType,                                                           \
+           [](const char *name) -> ops::OpDef { return opType(name); });                                               \
+        } else {                                                                                                       \
+          return ops::OpDefFactory::OpDefRegister(#opType, [](const char *name) { return opType(name); });             \
+        }                                                                                                              \
+      }()
 
 #endif
 #endif

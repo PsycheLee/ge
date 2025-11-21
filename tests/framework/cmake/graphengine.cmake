@@ -235,6 +235,7 @@ target_compile_options(metadef_graph PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_include_directories(metadef_graph PRIVATE
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${AIR_CODE_DIR}/inc/framework
     ${METADEF_DIR}/inc/external/exe_graph
     )

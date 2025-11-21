@@ -97,6 +97,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_infershape_and_folding.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_optimize_stage1.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/ffts_plus/scattered_collection_systemtest.cc"
+    "${AIR_CODE_DIR}/tests/graph_metadef/ut/register/testcase/op_def_factory_unittest.cc"
 )
 
 add_dependencies(graph_engine_test mdat)

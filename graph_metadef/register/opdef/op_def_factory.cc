@@ -17,6 +17,7 @@
 
 namespace ops {
 static std::map<ge::AscendString, OpDefCreator> g_opsdef_creator;
+static std::map<ge::AscendString, OpDefFuncPtr> g_opsdef_creator_v2;
 static std::vector<ge::AscendString> g_ops_list;
 static std::set<ge::AscendString> g_ops_sink_list;
 
@@ -25,7 +26,18 @@ int OpDefFactory::OpDefRegister(const char *name, OpDefCreator creator) {
   g_ops_list.emplace_back(name);
   return 0;
 }
+
+int __attribute__((weak)) OpDefFactory::OpDefRegisterV2(const char *name, OpDefFuncPtr ptr) {
+  g_opsdef_creator_v2.emplace(name, ptr);
+  g_ops_list.emplace_back(name);
+  return 0;
+}
+
 OpDef OpDefFactory::OpDefCreate(const char *name) {
+  auto it_v2 = g_opsdef_creator_v2.find(name);
+  if (it_v2 != g_opsdef_creator_v2.cend()) {
+    return it_v2->second(name);
+  }
   auto it = g_opsdef_creator.find(name);
   if (it != g_opsdef_creator.cend()) {
     return it->second(name);

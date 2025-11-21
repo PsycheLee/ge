@@ -17,9 +17,11 @@ class DeviceOpImplRegister;
 }
 namespace ops {
 using OpDefCreator = std::function<OpDef(const char *)>;
+using OpDefFuncPtr = OpDef(*)(const char *);
 class OpDefFactory {
 public:
   static int OpDefRegister(const char *name, OpDefCreator creator);
+  static int __attribute__((weak)) OpDefRegisterV2(const char *name, OpDefFuncPtr ptr);
 
 private:
   friend class AclnnFallBackGenerator;
