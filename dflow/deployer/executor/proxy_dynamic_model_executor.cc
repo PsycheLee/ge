@@ -13,7 +13,7 @@
 #include "common/utils/heterogeneous_profiler.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/scope_guard.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "cpu_tasks.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 

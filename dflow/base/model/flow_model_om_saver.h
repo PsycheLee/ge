@@ -12,7 +12,7 @@
 
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "google/protobuf/message.h"
-#include "common/model/model_relation.h"
+#include "model_relation.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "graph/buffer.h"
 

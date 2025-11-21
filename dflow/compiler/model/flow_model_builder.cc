@@ -9,7 +9,7 @@
 
 #include "dflow/compiler/model/flow_model_builder.h"
 #include "common/debug/log.h"
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
@@ -26,7 +26,7 @@
 #include "dflow/compiler/model/flow_model_cache.h"
 #include "ir_build/option_utils.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
 
 // need ge add interface

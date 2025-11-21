@@ -22,6 +22,7 @@
 #include "ge/ge_api.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "runtime_stub.h"
+#include "dflow/base/deploy/exchange_service.h"
 
 namespace ge {
 class MockProxyDynamicModelExecutor : public ProxyDynamicModelExecutor {

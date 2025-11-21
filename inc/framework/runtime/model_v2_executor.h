@@ -111,11 +111,14 @@ static_assert(std::is_standard_layout<ModelLoadArg>::value, "The class ModelLoad
 class VISIBILITY_EXPORT ModelV2Executor {
  public:
   static std::unique_ptr<ModelV2Executor> Create(const ge::ExecuteGraphPtr &exe_graph, const ge::ModelData &model_data,
-                                                 const std::shared_ptr<ge::GeRootModel> &root_model);
+                                                 const std::shared_ptr<ge::GeRootModel> &root_model,
+                                                 RtSession *session = nullptr);
   static std::unique_ptr<ModelV2Executor> Create(const ge::ExecuteGraphPtr &exe_graph,
-                                                 const std::shared_ptr<ge::GeRootModel> &root_model);
+                                                 const std::shared_ptr<ge::GeRootModel> &root_model,
+                                                 RtSession *session = nullptr);
   static std::unique_ptr<ModelV2Executor> Create(const ge::ExecuteGraphPtr &exe_graph, const ExecutorOption &option,
-                                                 const std::shared_ptr<ge::GeRootModel> &root_model);
+                                                 const std::shared_ptr<ge::GeRootModel> &root_model,
+                                                 RtSession *session = nullptr);
 
   ge::graphStatus Load();
   /**
@@ -181,7 +184,7 @@ class VISIBILITY_EXPORT ModelV2Executor {
   ExecutorSubscribersScheduler &GetSubscribers();
   uint32_t GetIterationNum() const;
   const ExecutorSubscribersScheduler &GetSubscribers() const;
-  ge::graphStatus ArrangeModelLoadArg(const ModelLoadArg &arg, std::vector<void *> &const_inputs) const;
+  ge::graphStatus ArrangeModelLoadArg(const ModelLoadArg &arg, std::vector<void *> &const_inputs);
 
   ModelV2Executor(const ModelV2Executor &) = delete;
   ModelV2Executor(ModelV2Executor &&) = delete;
@@ -224,7 +227,7 @@ class VISIBILITY_EXPORT ModelV2Executor {
   ge::graphStatus OccupyStreamResource(const ModelExecuteArg &arg, TypedContinuousVector<rtStream_t> *&streams,
                                        TypedContinuousVector<rtEvent_t> *&events,
                                        TypedContinuousVector<rtNotify_t> *&notifies);
-  ge::Status InitRtVarManager(const ModelLoadArg &load_arg) const;
+  ge::Status InitRtVarManager(const ModelLoadArg &load_arg);
 
  private:
   // to keep host resource live longer than resource_guard_
@@ -255,6 +258,7 @@ class VISIBILITY_EXPORT ModelV2Executor {
   StreamAllocator builtin_stream_allocator_; // insure stream destroy before event
   NotifyAllocator builtin_notify_allocator_;
   uint64_t load_session_id_{std::numeric_limits<uint64_t>::max()};
+  RtSession default_rt_session_{load_session_id_};
 };
 }  // namespace gert
 

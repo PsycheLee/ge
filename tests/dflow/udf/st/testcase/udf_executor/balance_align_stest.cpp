@@ -105,6 +105,7 @@ class BalanceAlignSTest : public testing::Test {
 protected:
     virtual void SetUp()
     {
+        ClearStubEschedEvents();
         for (int32_t i = 0; i < 9; ++i) {
             allQueueIds.emplace_back(CreateQueue());
         }

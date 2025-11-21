@@ -18,7 +18,8 @@ namespace gert {
 class RtV2ExecutorFactory {
  public:
   static std::unique_ptr<RtV2ExecutorInterface> Create(const ge::GeRootModelPtr &model,
-                                                       ge::DevResourceAllocator &allocator);
+                                                       ge::DevResourceAllocator &allocator,
+                                                       RtSession *session = nullptr);
 
  private:
   RtV2ExecutorFactory() = default;

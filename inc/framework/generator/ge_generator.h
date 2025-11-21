@@ -108,7 +108,8 @@ class GE_FUNC_VISIBILITY GeGenerator {
   Status SetCurrentSessionId(const uint64_t session_id) const;
   // temp solution, ge_ir should share one rebuild_ctrl between some generators, delete after ge_ir use session manager
   Status SetExternalGraphRebuildStateCtrl(void *rebuild_ctrl) const;
-
+  using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
+  static Status SetModelNameForDump(const GeRootModelPtr &ge_root_model);
  private:
   Status GenerateModel(const Graph &graph, const std::string &file_name_prefix,
                        const std::vector<GeTensor> &inputs,
@@ -125,8 +126,6 @@ class GE_FUNC_VISIBILITY GeGenerator {
   static Status InferFormatForSingleOp(const OpDescPtr &op_desc, const Graph &graph);
   static Status ResetAiCpuToDynamicShape(const ComputeGraphPtr &graph);
 
-  using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
-  static Status SetModelNameForDump(const GeRootModelPtr &ge_root_model);
   static Status CreateGeneralizedBuildAttrs(const GeRootModelPtr &ge_root_model,
                                             const std::vector<GeTensor> &inputs,
                                             const std::vector<GeTensor> &outputs,

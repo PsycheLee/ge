@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/model/endpoint.h"
+#include "endpoint.h"
 #include <iomanip>
 #include <google/protobuf/text_format.h>
 #include "common/types.h"

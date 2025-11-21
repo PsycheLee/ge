@@ -18,10 +18,10 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace gert {
-std::unique_ptr<StageState> StageState::Create(const ge::GeRootModelPtr &model) {
+std::unique_ptr<StageState> StageState::Create(const ge::GeRootModelPtr &model, RtSession *session) {
   GE_ASSERT_NOTNULL(model);
   GE_ASSERT_NOTNULL(model->GetRootGraph());
-  auto executor = gert::RtV2SimpleExecutor::Create(model);
+  auto executor = gert::RtV2SimpleExecutor::Create(model, session);
   GE_ASSERT_NOTNULL(executor, "Failed create executor for model %s", model->GetRootGraph()->GetName().c_str());
   return std::unique_ptr<StageState>(new (std::nothrow)
                                          StageState(model->GetRootGraph()->GetName(), std::move(executor)));

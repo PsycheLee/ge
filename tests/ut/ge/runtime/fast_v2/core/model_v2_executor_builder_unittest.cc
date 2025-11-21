@@ -180,6 +180,99 @@ TEST_F(ModelV2ExecutorBuilderUT, BuildFromFrameworkOpSingleNodeGraph) {
       ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 }
+
+TEST_F(ModelV2ExecutorBuilderUT, BuildVarialbeGraph) {
+  auto compute_graph = ShareGraph::VariableOPGraph("Add");
+  compute_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto exe_graph = GraphConverter()
+      .SetModelDescHolder(&model_desc_holder)
+      .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "ExecutorBuilder_ExeGraph");
+
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(model_executor, nullptr);
+  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  auto outputs = FakeTensors({2}, 1);
+  auto input0 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input1 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input2 = FakeValue<uint64_t>(0);
+
+  ASSERT_EQ(
+      model_executor->Execute({input2.value}, std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(),
+                              2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+      ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(ModelV2ExecutorBuilderUT, BuildVarialbeGraph_Failed_SessionIdNotEqual) {
+  auto compute_graph = ShareGraph::VariableOPGraph("Add");
+  compute_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto exe_graph = GraphConverter()
+      .SetModelDescHolder(&model_desc_holder)
+      .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "ExecutorBuilder_ExeGraph");
+
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(model_executor, nullptr);
+  RtSession session(10010);
+  ModelExecuteArg executor_args;
+  ModelLoadArg load_args(&session, {});
+  ASSERT_NE(model_executor->Load(executor_args, load_args), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(ModelV2ExecutorBuilderUT, BuildVarialbeGraph_ModelV2ExecutorCreateWithRtSession) {
+  auto compute_graph = ShareGraph::VariableOPGraph("Add");
+  compute_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto exe_graph = GraphConverter()
+      .SetModelDescHolder(&model_desc_holder)
+      .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "ExecutorBuilder_ExeGraph");
+
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  RtSession session;
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model, &session);
+  ASSERT_NE(model_executor, nullptr);
+  ModelExecuteArg executor_args;
+  ModelLoadArg load_args(&session, {});
+  ASSERT_EQ(model_executor->Load(executor_args, load_args), ge::GRAPH_SUCCESS);
+  auto outputs = FakeTensors({2}, 1);
+  auto input0 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input1 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input2 = FakeValue<uint64_t>(0);
+
+  ASSERT_EQ(
+      model_executor->Execute({input2.value}, std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(),
+                              2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+      ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+}
 TEST_F(ModelV2ExecutorBuilderUT, MultiThreadExecutor_NewThreadNum_lessthan_LeastThreadNum_build_failed) {
   auto compute_graph =
       ShareGraph::BuildSingleNodeGraph("Add", {{-1, 2, 3, 4}, {1, -1, 3, 4}, {-1, -1, 3, 4}, {-1, -1, 3, 4}},

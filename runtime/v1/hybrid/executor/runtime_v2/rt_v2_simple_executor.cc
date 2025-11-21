@@ -14,19 +14,21 @@
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 
 namespace gert {
-std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootModelPtr &model) {
-  return Create(model, nullptr, nullptr, nullptr);
+std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootModelPtr &model, RtSession *session) {
+  return Create(model, nullptr, nullptr, nullptr, session);
 }
 
 std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootModelPtr &model,
-                                                               ge::DevResourceAllocator &allocator) {
-  return Create(model, &allocator.stream_allocator, &allocator.event_allocator, &allocator.notify_allocator);
+                                                               ge::DevResourceAllocator &allocator,
+                                                               RtSession *session) {
+  return Create(model, &allocator.stream_allocator, &allocator.event_allocator, &allocator.notify_allocator, session);
 }
 
 std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootModelPtr &model,
                                                                StreamAllocator *const stream_allocator,
                                                                EventAllocator *const event_allocator,
-                                                               NotifyAllocator *const notify_allocator) {
+                                                               NotifyAllocator *const notify_allocator,
+                                                               RtSession *session) {
   ModelConverter::Args args{{}, stream_allocator, event_allocator, notify_allocator, nullptr};
   auto graph =
       ModelConverter().ConvertGeModelToExecuteGraph(model, args);
@@ -43,10 +45,10 @@ std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootM
   std::unique_ptr<ModelV2Executor> executor = nullptr;
   GELOGD("max runtime core number is %d", max_core_num);
   if (max_core_num < static_cast<int32_t>(kLeastThreadNumber)) {
-    executor = gert::ModelV2Executor::Create(graph, model);
+    executor = gert::ModelV2Executor::Create(graph, model, session);
   } else {
     MultiThreadExecutorOption option(ExecutorType::kTopologicalMultiThread, max_core_num);
-    executor = gert::ModelV2Executor::Create(graph, option, model);
+    executor = gert::ModelV2Executor::Create(graph, option, model, session);
   }
   GE_ASSERT_NOTNULL(executor, "Failed create rt2 executor for exec graph %s", graph->GetName().c_str());
   return std::unique_ptr<RtV2SimpleExecutor>(new (std::nothrow)

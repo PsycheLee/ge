@@ -22,7 +22,7 @@
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "aicpu/queue_schedule/dgw_client.h"
 #include "executor/cpu_sched_event_dispatcher.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "executor/cpu_sched_model_builder.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/manager/util/hcom_ome_util.h"

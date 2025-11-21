@@ -16,7 +16,7 @@
 #include "common/subprocess/subprocess_manager.h"
 #include "common/message_handle/message_client.h"
 #include "framework/common/ge_types.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 
 namespace ge {
 enum class DeployProcessMode {

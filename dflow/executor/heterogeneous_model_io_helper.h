@@ -14,9 +14,9 @@
 #include <functional>
 #include "common/thread_pool.h"
 #include "ge/ge_data_flow_api.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "graph/ge_tensor.h"
-#include "exec_runtime/deploy/model_deployer.h"
+#include "dflow/base/deploy/model_deployer.h"
 #include "flow_msg.h"
 #include "framework/common/runtime_tensor_desc.h"
 

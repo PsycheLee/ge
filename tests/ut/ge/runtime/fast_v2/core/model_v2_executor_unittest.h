@@ -57,7 +57,8 @@ inline ExecutorWithExeGraph BuildExecutorFromSingleNode() {
   if (exe_graph == nullptr) {
     return {};
   }
-  return {ModelV2Executor::Create(exe_graph, exe_graph_2_root_model.root_model), exe_graph};
+  static RtSession session;
+  return {ModelV2Executor::Create(exe_graph, exe_graph_2_root_model.root_model, &session), exe_graph};
 }
 
 inline ge::ExecuteGraphPtr BuildExeGraphFromSingleNodeWithShapeAndRange(
@@ -100,7 +101,8 @@ inline std::unique_ptr<ModelV2Executor> BuildExecutorFromSingleNodeForDump(bool 
   stub.GetKernelStub().AllKernelRegisteredAndSuccess();
   ge::ModelData model_data{};
   model_data.om_name = "test";
-  return ModelV2Executor::Create(exe_graph, model_data, root_model);
+  static RtSession session;
+  return ModelV2Executor::Create(exe_graph, model_data, root_model, &session);
 }
 
 inline std::unique_ptr<ModelV2Executor> BuildExecutorTraningTrace() {
@@ -116,7 +118,8 @@ inline std::unique_ptr<ModelV2Executor> BuildExecutorTraningTrace() {
   stub.GetKernelStub().AllKernelRegisteredAndSuccess();
   ge::ModelData model_data{};
   model_data.om_name = "test";
-  return ModelV2Executor::Create(exe_graph, model_data, root_model);
+  static RtSession session;
+  return ModelV2Executor::Create(exe_graph, model_data, root_model, &session);
 }
 } // namespace gert
 #endif  // AIR_CXX_TESTS_UT_GE_RUNTIME_V2_CORE_MODEL_V2_EXECUTOR_UNITTEST_H_

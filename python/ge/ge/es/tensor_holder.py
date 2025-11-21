@@ -13,7 +13,7 @@
 """TensorHolder module for tensor operations in eager-style graph construction."""
 
 import ctypes
-from typing import List, Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING, Union
 from ge._capi.pyes_graph_builder_wrapper import (
     esb_lib,
     EsCTensorHolderPtr,
@@ -23,10 +23,12 @@ from ge._capi.pyes_graph_builder_wrapper import (
     MATH_LIB_NAME
 )
 
+from ge.es.tensor_like import convert_to_tensor_holder
 from ge.graph.types import DataType, Format
 
 if TYPE_CHECKING:
     from ge.es.graph_builder import GraphBuilder
+    from ge.es.tensor_like import TensorLike
     from ge.graph.node import Node
 
 
@@ -212,22 +214,58 @@ class TensorHolder:
                     f"nor {DEFAULT_GENERATED_LIB_NAME} could be loaded. Please ensure at least one is accessible."
                 ) from exc
 
-    # ttodo:后续支持传入数值，比如tensor1 + 1.0
-    def add(self, other: 'TensorHolder') -> 'TensorHolder':
+    # Operator overloading support
+    def __add__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support + operator."""
+        return self.add(other)
+
+    def __sub__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support - operator."""
+        return self.sub(other)
+
+    def __mul__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support * operator."""
+        return self.mul(other)
+
+    def __truediv__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support / operator."""
+        return self.div(other)
+
+    def __radd__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support right addition operator."""
+        return self.add(other)
+
+    def __rsub__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support right subtraction operator."""
+        if not isinstance(other, TensorHolder):
+            other = convert_to_tensor_holder(other, self._builder)
+        return other.sub(self)
+
+    def __rmul__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support right multiplication operator."""
+        return self.mul(other)
+
+    def __rtruediv__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
+        """Support right division operator."""
+        if not isinstance(other, TensorHolder):
+            other = convert_to_tensor_holder(other, self._builder)
+        return other.div(self)
+
+    def add(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Add two tensors.
-        
+
         Args:
             other: Another TensorHolder object.
-            
+
         Returns:
             New TensorHolder representing the result.
-            
+
         Raises:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
         if not isinstance(other, TensorHolder):
-            raise TypeError("Operand must be a TensorHolder")
+            other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "add")
         generated_lib = self._get_math_operator_lib()
@@ -238,22 +276,22 @@ class TensorHolder:
 
         return TensorHolder._create_from(result_handle, self._builder)
 
-    def sub(self, other: 'TensorHolder') -> 'TensorHolder':
+    def sub(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Subtract two tensors.
-        
+
         Args:
             other: Another TensorHolder object.
-            
+
         Returns:
             New TensorHolder representing the result.
-            
+
         Raises:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
 
         if not isinstance(other, TensorHolder):
-            raise TypeError("Operand must be a TensorHolder")
+            other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "sub")
         generated_lib = self._get_math_operator_lib()
@@ -264,22 +302,22 @@ class TensorHolder:
 
         return TensorHolder._create_from(result_handle, self._builder)
 
-    def mul(self, other: 'TensorHolder') -> 'TensorHolder':
+    def mul(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Multiply two tensors.
-        
+
         Args:
             other: Another TensorHolder object.
-            
+
         Returns:
             New TensorHolder representing the result.
-            
+
         Raises:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
 
         if not isinstance(other, TensorHolder):
-            raise TypeError("Operand must be a TensorHolder")
+            other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "mul")
         generated_lib = self._get_math_operator_lib()
@@ -290,21 +328,21 @@ class TensorHolder:
 
         return TensorHolder._create_from(result_handle, self._builder)
 
-    def div(self, other: 'TensorHolder') -> 'TensorHolder':
+    def div(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Divide two tensors.
-        
+
         Args:
             other: Another TensorHolder object.
-            
+
         Returns:
             New TensorHolder representing the result.
-            
+
         Raises:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
         if not isinstance(other, TensorHolder):
-            raise TypeError("Operand must be a TensorHolder")
+            other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "div")
         generated_lib = self._get_math_operator_lib()
@@ -314,39 +352,6 @@ class TensorHolder:
             raise RuntimeError("Failed to create div operation")
 
         return TensorHolder._create_from(result_handle, self._builder)
-
-    # Operator overloading support
-    def __add__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support + operator."""
-        return self.add(other)
-
-    def __sub__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support - operator."""
-        return self.sub(other)
-
-    def __mul__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support * operator."""
-        return self.mul(other)
-
-    def __truediv__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support / operator."""
-        return self.div(other)
-
-    def __radd__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support right addition operator."""
-        return self.add(other)
-
-    def __rsub__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support right subtraction operator."""
-        return other.sub(self)
-
-    def __rmul__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support right multiplication operator."""
-        return self.mul(other)
-
-    def __rtruediv__(self, other: 'TensorHolder') -> 'TensorHolder':
-        """Support right division operator."""
-        return other.div(self)
 
     def _get_node_snapshot(self) -> 'Node':
         """Get a snapshot of the producer node of this tensor. (internal use by internal api)

@@ -8,10 +8,10 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "common/model/endpoint.h"
+#include "dflow/base/model/endpoint.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph/passes/graph_builder_utils.h"

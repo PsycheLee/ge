@@ -19,7 +19,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph/debug/ge_attr_define.h"

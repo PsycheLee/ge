@@ -19,7 +19,7 @@
 #include "common/utils/deploy_location.h"
 #include "mmpa/mmpa_api.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "deploy/flowrm/flowgw_client.h"
 #include "prof_common.h"
 

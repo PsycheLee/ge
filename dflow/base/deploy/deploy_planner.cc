@@ -7,11 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "deploy_planner.h"
 #include <algorithm>
 #include <exception>
 #include "nlohmann/json.hpp"
-#include "common/model/endpoint.h"
+#include "dflow/base/model/endpoint.h"
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"

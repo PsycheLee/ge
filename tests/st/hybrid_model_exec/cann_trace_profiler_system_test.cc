@@ -47,7 +47,8 @@ class CannProfilerST : public bg::BgTest {
     root_model->SetRootGraph(graph);
     ge::ModelData model_data{};
     model_data.om_name = "test";
-    model_executor = ModelV2Executor::Create(exe_graph, model_data, root_model);
+    RtSession session;
+    model_executor = ModelV2Executor::Create(exe_graph, model_data, root_model, &session);
     ASSERT_NE(model_executor, nullptr);
   }
 
@@ -69,7 +70,8 @@ class CannProfilerST : public bg::BgTest {
     root_model->SetRootGraph(graph);
     ge::ModelData model_data{};
     model_data.om_name = "test";
-    model_executor = ModelV2Executor::Create(exe_graph, model_data, root_model);
+    RtSession session;
+    model_executor = ModelV2Executor::Create(exe_graph, model_data, root_model, &session);
     ASSERT_NE(model_executor, nullptr);
   }
 

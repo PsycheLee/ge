@@ -838,6 +838,47 @@ ComputeGraphPtr ShareGraph::FrameworkOPGraph(const string &real_node_type) {
 }
 
 /*
+ *     add1
+ *    /  \
+ * data1 var
+ */
+ComputeGraphPtr ShareGraph::VariableOPGraph(const string &real_node_type) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("add1", "FrameworkOp")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data"));
+    CHAIN(NODE("var", "Variable")->EDGE(0, 1)->NODE("add1", "FrameworkOP"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+
+  auto data2 = graph->FindNode("data2");
+  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+
+  auto var = graph->FindNode("var");
+  SetNoStorage(var->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {1, 2, 3, 4});
+  var->GetOpDesc()->SetOutputOffset({137438953472U});
+  ge::TensorUtils::SetSize(*var->GetOpDesc()->MutableOutputDesc(0), 512);
+  auto add1 = graph->FindNode("add1");
+  if (!ge::AttrUtils::SetStr(add1->GetOpDesc(), ge::ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, real_node_type)) {
+    GELOGE(ge::FAILED, "Set attr[%s] for Op[%s] failed.", ge::ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE.c_str(),
+           add1->GetName().c_str());
+    return nullptr;
+  }
+  AddCompileResult(add1, false);
+  SetNoStorage(add1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  add1->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reshape1"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/*
  *            NetOutput
  *                |
  *            reshape1

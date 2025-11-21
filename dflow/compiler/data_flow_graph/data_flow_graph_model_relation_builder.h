@@ -10,7 +10,7 @@
 #ifndef AIR_COMPILER_PNE_DATA_FLOW_GRAPH_DATA_FLOW_GRAPH_MODEL_RELATION_BUILDER_H
 #define AIR_COMPILER_PNE_DATA_FLOW_GRAPH_DATA_FLOW_GRAPH_MODEL_RELATION_BUILDER_H
 
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
 
 namespace ge {

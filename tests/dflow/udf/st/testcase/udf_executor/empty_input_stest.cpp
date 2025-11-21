@@ -52,6 +52,7 @@ class EmptyInputSTest : public testing::Test {
 protected:
     virtual void SetUp()
     {
+        ClearStubEschedEvents();
         CreateModelDir();
         reqQueueId = CreateQueue();
         rspQueueId = CreateQueue();

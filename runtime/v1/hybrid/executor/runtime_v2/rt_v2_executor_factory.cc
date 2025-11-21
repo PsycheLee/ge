@@ -33,14 +33,15 @@ ge::Status IsGraphStagePartitioned(const ge::ComputeGraphPtr &graph, bool &stage
 
 namespace gert {
 std::unique_ptr<RtV2ExecutorInterface> RtV2ExecutorFactory::Create(const ge::GeRootModelPtr &model,
-                                                                   ge::DevResourceAllocator &allocator) {
+                                                                   ge::DevResourceAllocator &allocator,
+                                                                   RtSession *session) {
   GE_ASSERT_NOTNULL(model);
   GE_ASSERT_NOTNULL(model->GetRootGraph());
   bool stage_partitioned = false;
   GE_ASSERT_SUCCESS(IsGraphStagePartitioned(model->GetRootGraph(), stage_partitioned));
   if (!stage_partitioned) {
-    return RtV2SimpleExecutor::Create(model, allocator);
+    return RtV2SimpleExecutor::Create(model, allocator, session);
   }
-  return RtV2PipelineExecutor::Create(model, allocator);
+  return RtV2PipelineExecutor::Create(model, allocator, session);
 }
 }  // namespace gert

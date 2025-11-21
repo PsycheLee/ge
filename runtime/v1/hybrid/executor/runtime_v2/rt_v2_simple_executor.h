@@ -17,9 +17,10 @@
 namespace gert {
 class RtV2SimpleExecutor : public RtV2ExecutorInterface {
  public:
-  static std::unique_ptr<RtV2SimpleExecutor> Create(const ge::GeRootModelPtr &model);
+  static std::unique_ptr<RtV2SimpleExecutor> Create(const ge::GeRootModelPtr &model, RtSession *session);
   static std::unique_ptr<RtV2SimpleExecutor> Create(const ge::GeRootModelPtr &model,
-                                                    ge::DevResourceAllocator &allocator);
+                                                    ge::DevResourceAllocator &allocator,
+                                                    RtSession *session);
 
   ge::Status Load(const ModelExecuteArg &arg, const ModelLoadArg &load_arg) override {
     if (!loaded_.exchange(true)) {
@@ -77,7 +78,8 @@ class RtV2SimpleExecutor : public RtV2ExecutorInterface {
   static std::unique_ptr<RtV2SimpleExecutor> Create(const ge::GeRootModelPtr &model,
                                                     StreamAllocator *const stream_allocator,
                                                     EventAllocator *const event_allocator,
-                                                    NotifyAllocator *const notify_allocator);
+                                                    NotifyAllocator *const notify_allocator,
+                                                    RtSession *session);
   std::string name_;
   std::atomic_bool loaded_{false};
   std::unique_ptr<ModelV2Executor> executor_;

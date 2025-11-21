@@ -12,7 +12,7 @@
 
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "deploy/deployer/deployer_proxy.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "common/config/configurations.h"
 #include "common/model/model_deploy_resource.h"
 

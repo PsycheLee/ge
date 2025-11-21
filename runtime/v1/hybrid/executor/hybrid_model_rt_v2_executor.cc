@@ -784,7 +784,7 @@ Status HybridModelRtV2Executor::Init(CallbackManager *const callback_manager) {
   }
 
   executor_ =
-      gert::RtV2ExecutorFactory::Create(ge_root_model, run_ctx_.dev_resource_allocator_);
+      gert::RtV2ExecutorFactory::Create(ge_root_model, run_ctx_.dev_resource_allocator_, &run_ctx_.session_);
   GE_ASSERT_NOTNULL(executor_, "Failed create rt2 executor for model %s", name_.c_str());
   profiler_collector_ =
       std::unique_ptr<ProfilerCollector>(new (std::nothrow) ProfilerCollector(model_id_, run_ctx_.graph_id_));

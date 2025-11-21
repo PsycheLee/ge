@@ -12,7 +12,7 @@
 #include <thread>
 #include <map>
 #include "ge/ge_api_types.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "proto/task.pb.h"
 
 namespace ge {

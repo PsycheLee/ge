@@ -39,6 +39,8 @@
 #include "common/platform_info_util.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/ge_model.h"
+#include "generator/ge_generator.h"
+
 #include <init/gelib.h>
 
 namespace ge {
@@ -150,6 +152,34 @@ Status SetRunGraphMode(GraphManager &graph_manager, uint32_t graph_id, const Run
   GE_ASSERT_SUCCESS(graph_manager.GetGraphNode(graph_id, graph_node));
   GE_ASSERT_NOTNULL(graph_node);
   graph_node->SetRunGraphMode(mode);
+  return SUCCESS;
+}
+
+Status SaveRootModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff) {
+  GeGenerator::SetModelNameForDump(ge_root_model);
+  bool is_unknown_shape = false;
+  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
+                    "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
+  GELOGD("begin save root model, cur model is %s", (is_unknown_shape ? "unknown shape model" : "known shape model"));
+  GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
+                   REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
+                   return FAILED, "[Get][SubModel] ge root model has no sub model");
+  GeModelPtr model_root = nullptr;
+  if (is_unknown_shape) {
+    auto name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
+    model_root = name_to_ge_model[ge_root_model->GetRootGraph()->GetName()];
+  } else {
+    model_root = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  }
+  GE_CHECK_NOTNULL(model_root);
+
+  const auto model_save_helper =
+    ModelSaveHelperFactory::Instance().Create(OfflineModelFormat::OM_FORMAT_DEFAULT);
+  GE_CHECK_NOTNULL(model_save_helper);
+  model_save_helper->SetSaveMode(false);
+  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, ge_root_model->GetModelName(),
+    model_buff, is_unknown_shape),
+                    "SaveToOmRootModel failed, model id:%u", ge_root_model->GetModelId());
   return SUCCESS;
 }
 }
@@ -729,13 +759,7 @@ Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &mode
   }
   const auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
-  GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
-  const std::map<std::string, GeModelPtr> &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
-  GE_ASSERT_TRUE(!name_to_ge_model.empty());
-  const GeModelPtr &ge_model = name_to_ge_model.begin()->second;
-  ModelHelper model_helper;
-  model_helper.SetSaveMode(false);
-  return model_helper.SaveToOmModel(ge_model, "temp", model_buffer);
+  return SaveRootModel(ge_root_model, model_buffer);
 }
 
 Status InnerGeSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {

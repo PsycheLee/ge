@@ -12,8 +12,8 @@
 
 #include "ge/ge_ir_build.h"
 #include "common/config/device_debug_config.h"
-#include "exec_runtime/deploy/model_deployer.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/model_deployer.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/config/device_debug_config.h"
 #include "common/data_flow/route/rank_table_builder.h"

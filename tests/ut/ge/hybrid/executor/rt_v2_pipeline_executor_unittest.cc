@@ -155,8 +155,8 @@ TEST_F(UtestRtV2PipelineExecutor, test_create_pipeline_executor) {
        {ShareGraph::Build2StageGraph(), ShareGraph::Build1to2StageGraph(), ShareGraph::Build2to1StageGraph()}) {
     GeModelBuilder builder(graph);
     auto ge_root_model = builder.BuildGeRootModel();
-
-    auto executor = RtV2PipelineExecutor::Create(ge_root_model);
+    RtSession session;
+    auto executor = RtV2PipelineExecutor::Create(ge_root_model, &session);
     ASSERT_NE(executor, nullptr);
 
     size_t num_inputs = 0U;
@@ -207,8 +207,8 @@ TEST_F(UtestRtV2PipelineExecutor, test_load_unload_pipeline_executor) {
        {ShareGraph::Build2StageGraph(), ShareGraph::Build1to2StageGraph(), ShareGraph::Build2to1StageGraph()}) {
     GeModelBuilder builder(graph);
     auto ge_root_model = builder.BuildGeRootModel();
-
-    auto executor = RtV2PipelineExecutor::Create(ge_root_model);
+    RtSession session;
+    auto executor = RtV2PipelineExecutor::Create(ge_root_model, &session);
     ASSERT_NE(executor, nullptr);
 
     ModelExecuteArg execute_args;
@@ -227,8 +227,8 @@ TEST_F(UtestRtV2PipelineExecutor, test_pipeline_executor_exit_safely_without_unl
   auto graph = ShareGraph::Build2StageGraph();
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
-
-  auto executor = RtV2PipelineExecutor::Create(ge_root_model);
+  RtSession session;
+  auto executor = RtV2PipelineExecutor::Create(ge_root_model, &session);
   ASSERT_NE(executor, nullptr);
 
   ModelExecuteArg execute_args;
@@ -242,7 +242,8 @@ TEST_F(UtestRtV2PipelineExecutor, test_pipeline_executor_execute_exit_safely_whe
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
 
-  auto executor = RtV2PipelineExecutor::Create(ge_root_model);
+  RtSession session;
+  auto executor = RtV2PipelineExecutor::Create(ge_root_model, &session);
   ASSERT_NE(executor, nullptr);
 
   ModelExecuteArg execute_args;
@@ -293,7 +294,8 @@ TEST_F(UtestRtV2PipelineExecutor, test_pipeline_executor_execute_success) {
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
 
-  auto executor = RtV2PipelineExecutor::Create(ge_root_model);
+  RtSession session;
+  auto executor = RtV2PipelineExecutor::Create(ge_root_model, &session);
   ASSERT_NE(executor, nullptr);
 
   ModelExecuteArg execute_args;
@@ -330,7 +332,8 @@ TEST_F(UtestRtV2PipelineExecutor, test_pipeline_executor_create_with_allocator_s
   auto ge_root_model = builder.BuildGeRootModel();
 
   ge::DevResourceAllocator allocator;
-  auto executor = RtV2PipelineExecutor::Create(ge_root_model, allocator);
+  RtSession session;
+  auto executor = RtV2PipelineExecutor::Create(ge_root_model, allocator, &session);
   ASSERT_NE(executor, nullptr);
 
 }

@@ -12,8 +12,8 @@
 
 #include "common/thread_pool.h"
 #include "common/config/device_debug_config.h"
-#include "exec_runtime/deploy/model_deployer.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/model_deployer.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "graph/ge_local_context.h"
 #include "common/config/config_parser.h"
 

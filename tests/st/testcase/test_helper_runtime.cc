@@ -73,7 +73,7 @@
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/ge_local_context.h"
 #include "proto/deployer.pb.h"
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "common/utils/heterogeneous_profiler.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "framework/common/runtime_tensor_desc.h"

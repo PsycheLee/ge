@@ -296,12 +296,11 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithVariable_And_SubMemInfo_Execut
   ge::DumpGraph(exe_graph.get(), "E2EKnownSubgraphGraph");
 
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
-
-  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  auto rt_session = gert::RtSession(session_id);
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model, &rt_session);
   ASSERT_NE(model_executor, nullptr);
   auto ess = StartExecutorStatistician(model_executor);
 
-  auto rt_session = gert::RtSession(session_id);
   gert::OuterWeightMem weight = {nullptr, 0U};
   rt_session.SetVarManager(static_cast<RtVarManager *>(&manager));
   ModelLoadArg load_arg(&rt_session, weight);

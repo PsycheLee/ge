@@ -102,7 +102,7 @@ void ShutDownProfiling() {
 
 // dfx for RunGraphAsync, log error on error return
 void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<ge::Tensor> &outputs,
-                           ge::RunAsyncCallbackV2 callback) {
+                           ge::RunAsyncCallbackV3 callback) {
   if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
     GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret,
@@ -728,7 +728,7 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
 
 // Run Graph Asynchronously
 Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
-                                RunAsyncCallbackV2 callback) {
+                                RunAsyncCallbackV3 callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][GeSession]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");

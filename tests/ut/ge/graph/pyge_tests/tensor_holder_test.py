@@ -276,6 +276,25 @@ class TestTensorHolder:
         result_div_op = tensor1 / tensor2
         assert isinstance(result_div_op, TensorHolder)
 
+        # 测试操作符重载支持数值
+        result_add = 3.0 + tensor1 + 3.0
+        assert isinstance(result_add, TensorHolder)
+
+        result_sub = 3.0 - tensor1 - 3.0
+        assert isinstance(result_sub, TensorHolder)
+
+        result_mul = 3.0 * tensor1 * 3.0
+        assert isinstance(result_mul, TensorHolder)
+
+        result_div = 3.0 / tensor1 / 3.0
+        assert isinstance(result_div, TensorHolder)
+
+        result_div = [[3.0, 2], [1, 1.0]] / tensor1
+        assert isinstance(result_div, TensorHolder)
+
+        with pytest.raises(ValueError, match="Irregular nested list: all sub-lists must have the same shape"):
+            [[3.0, 2], [1]] / tensor1
+
     def test_set_data_type_and_format_and_shape(self, builder):
         """测试设置数据类型、格式和形状"""
         tensor = builder.create_const_float(1.0).set_data_type(DataType.DT_FLOAT).set_format(

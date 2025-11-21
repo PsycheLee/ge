@@ -12,7 +12,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "aicpu/queue_schedule/qs_client.h"
 #include "aicpu/queue_schedule/dgw_client.h"
 #include "ge/ge_api_error_codes.h"

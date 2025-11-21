@@ -40,6 +40,7 @@
 #include "framework/executor/ge_executor.h"
 #include "utils/model_data_builder.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "runtime/gert_api.h"
 
 namespace ge {
 namespace {
@@ -347,6 +348,44 @@ ge::Graph BuildAddGraph() {
   vector<std::string> engine_list = {"AIcoreEngine"};
   std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
   std::vector<int64_t> shape{1, 2, 3, 4};
+  auto data_1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_1");
+  auto data_2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_2");
+  auto add_1 = OP_CFG(ADD)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(2)
+      .OutCnt(1)
+      .Build("add_1");
+
+  auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
+    CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(add_1));
+    ADD_OUTPUT(netoutput, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  return graph;
+}
+
+/**
+ *      data  data
+ *        \   /
+ *         add
+ *          |
+ *       netoutput
+ */
+ge::Graph BuildDynamicAddGraph() {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
+  std::vector<int64_t> shape{-1, -1, 3, 4};
   auto data_1 = OP_CFG(DATA)
       .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
       .InCnt(1)
@@ -1466,6 +1505,195 @@ TEST_F(GeApiV2Test, GetCompileGraphModel_Success_LoadAndExec) {
   EXPECT_EQ(ret, SUCCESS);
 
   RunModelData run_input_data;
+  std::vector<uint8_t> out_0(512, 0);
+  RunModelData run_output_data;
+  run_output_data.blobs.emplace_back(DataBuffer{out_0.data(), out_0.size(), false, 0});
+
+  EXPECT_EQ(ge_executor.ExecModel(id, nullptr, run_input_data, run_output_data, true), SUCCESS);
+  ge_executor.UnloadModel(id);
+  ge_executor.Finalize();
+  ReInitGe();
+}
+
+/* 用例描述: 动态图带变量，测试在线图编译获得离线模型，然后做离线模型加载执行。
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. CompileGraph进行图编译，GetCompiledModel获取序列化的离线模型
+* 2. 创建ModelV2Executor对象，调用LoadExecutorFromModelData和Execute, 传入RtSession
+*
+* 预期结果：
+* 1. 图编译成功，获取离线模型成功。
+* 2. 离线模型加载成功，执行成功
+*/
+TEST_F(GeApiV2Test, GetCompileGraphModel_Success_Dynamic) {
+  ModelBufferData model_buff;
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个global_step的变量
+    GeSession session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+  }
+  std::unique_ptr<gert::ModelV2Executor> executor;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  ge::graphStatus ret;
+  gert::RtSession session;
+  LoadExecutorArgs load_executor_args{&session};
+  // 如果不设置RtSession，ModelV2ExecutorBuilder::RestoreDeviceVarMem就不会工作，执行的时候图中有variable就会获取var manager失败
+  executor = gert::LoadExecutorFromModelData(modelData, load_executor_args, ret);
+  ASSERT_NE(executor, nullptr);
+  EXPECT_EQ(ret, SUCCESS);
+
+  gert::ModelExecuteArg exe_arg;
+  gert::ModelLoadArg load_arg(&session, {});
+  // 图中有global_step变量，在variable.cc中获取rt_session->GetVarManager()，因此一定要传入RtSession，
+  // ModelV2Executor::InitRtVarManager会设置var manager
+  ret = executor->Load(exe_arg, load_arg);
+  ASSERT_EQ(ret, SUCCESS);
+
+  ModelExecuteArg execute_arg;
+  rtStream_t stream = nullptr;
+  rtStreamCreate(&stream, 0);
+  ASSERT_NE(stream, nullptr);
+  execute_arg.stream = stream;
+
+  std::vector<gert::Tensor *> inputs(2);
+  std::vector<gert::Tensor> inputs_holders(2);
+  TensorCheckUtils::ConstructGertTensor(inputs_holders[0]);
+  TensorCheckUtils::ConstructGertTensor(inputs_holders[1]);
+  inputs[0] = &inputs_holders[0];
+  inputs[1] = &inputs_holders[1];
+
+  std::vector<gert::Tensor> outputs_holders(1);
+  std::vector<gert::Tensor *> outputs(1);
+  TensorCheckUtils::ConstructGertTensor(outputs_holders[0]);
+  outputs[0] = &outputs_holders[0];
+
+  ret = executor->Execute(execute_arg, &inputs[0], inputs.size(), &outputs[0], 1);
+  EXPECT_EQ(ret, SUCCESS);
+  rtStreamDestroy(stream);
+  ReInitGe();
+}
+
+/* 用例描述: 动态图带变量，测试在线图编译获得离线模型，然后做离线模型加载执行。加载不传入RTSesssion
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. CompileGraph进行图编译，GetCompiledModel获取序列化的离线模型
+* 2. 创建ModelV2Executor对象，调用LoadExecutorFromModelData和Execute, 不传入RtSession
+*
+* 预期结果：
+* 1. 图编译成功，获取离线模型成功。
+* 2. 离线模型加载成功，执行成功
+*/
+TEST_F(GeApiV2Test, GetCompileGraphModel_Success_Dynamic_LoadWithoutRtSession) {
+  ModelBufferData model_buff;
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个global_step的变量
+    GeSession session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+  }
+  std::unique_ptr<gert::ModelV2Executor> executor;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  ge::graphStatus ret;
+  LoadExecutorArgs load_executor_args{}; // 这里是与上面用例的区别
+  // ModelV2ExecutorBuilder::RestoreDeviceVarMem发现有变量，且没有设置rt_session，就创建一个有效的session_id
+  executor = gert::LoadExecutorFromModelData(modelData, load_executor_args, ret);
+  ASSERT_NE(executor, nullptr);
+  EXPECT_EQ(ret, SUCCESS);
+
+  gert::ModelExecuteArg exe_arg;
+  gert::ModelLoadArg load_arg(nullptr, {}); // 这里是与上面用例的区别
+  // ModelV2Executor::InitRtVarManager使用内部有效的session id
+  ret = executor->Load(exe_arg, load_arg);
+  ASSERT_EQ(ret, SUCCESS);
+
+  ModelExecuteArg execute_arg;
+  rtStream_t stream = nullptr;
+  rtStreamCreate(&stream, 0);
+  ASSERT_NE(stream, nullptr);
+  execute_arg.stream = stream;
+
+  std::vector<gert::Tensor *> inputs(2);
+  std::vector<gert::Tensor> inputs_holders(2);
+  TensorCheckUtils::ConstructGertTensor(inputs_holders[0]);
+  TensorCheckUtils::ConstructGertTensor(inputs_holders[1]);
+  inputs[0] = &inputs_holders[0];
+  inputs[1] = &inputs_holders[1];
+
+  std::vector<gert::Tensor> outputs_holders(1);
+  std::vector<gert::Tensor *> outputs(1);
+  TensorCheckUtils::ConstructGertTensor(outputs_holders[0]);
+  outputs[0] = &outputs_holders[0];
+
+  ret = executor->Execute(execute_arg, &inputs[0], inputs.size(), &outputs[0], 1);
+  EXPECT_EQ(ret, SUCCESS);
+  rtStreamDestroy(stream);
+  ReInitGe();
+}
+
+/* 用例描述: 静态图带变量，测试在线图编译获得离线模型，然后做离线模型加载执行。
+* 预置条件：
+* 1. 构造静态shape图
+*
+* 测试步骤：
+* 1. CompileGraph进行图编译，GetCompiledModel获取序列化的离线模型
+* 2. 创建GeExecutor对象，调用LoadModelFromDataWithArgs和ExecModel
+*
+* 预期结果：
+* 1. 图编译成功，获取离线模型成功。
+* 2. 离线模型加载成功，执行成功
+*/
+TEST_F(GeApiV2Test, GetCompileGraphModel_Success_StaticHasVariable) {
+  ModelBufferData model_buff;
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个global_step的变量
+    GeSession session(options);
+    auto graph = BuildAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(session.GetCompiledModel(graph_id, model_buff), SUCCESS);
+  }
+  ge::GeExecutor ge_executor;
+  uint32_t id = 0U;
+  ge::ModelData modelData;
+  modelData.model_data = reinterpret_cast<void *>(model_buff.data.get());
+  modelData.model_len = static_cast<uint64_t>(model_buff.length);
+  modelData.priority = 1;
+  modelData.om_path = "";
+  ge::ModelLoadArg loadArgs{};
+  auto ret = ge_executor.LoadModelFromDataWithArgs(id, modelData, loadArgs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  std::vector<uint8_t> in_0(512, 0);
+  RunModelData run_input_data;
+  run_input_data.blobs.emplace_back(DataBuffer{in_0.data(), in_0.size(), false, 0});
+  run_input_data.blobs.emplace_back(DataBuffer{in_0.data(), in_0.size(), false, 0});
+
   std::vector<uint8_t> out_0(512, 0);
   RunModelData run_output_data;
   run_output_data.blobs.emplace_back(DataBuffer{out_0.data(), out_0.size(), false, 0});

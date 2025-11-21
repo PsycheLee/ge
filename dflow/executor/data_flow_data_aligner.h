@@ -18,7 +18,7 @@
 #include "graph/ge_tensor.h"
 #include "ge/ge_data_flow_api.h"
 #include "common/ge_common/ge_types.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 
 namespace ge {
 struct TensorWithHeader {

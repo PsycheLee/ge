@@ -33,11 +33,6 @@ target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph/utils>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/register>
-    $<INSTALL_INTERFACE:include/base>
-    $<INSTALL_INTERFACE:include/graph>
-    $<INSTALL_INTERFACE:include/base/exe_graph>
-    $<INSTALL_INTERFACE:pkg_inc>
-    $<INSTALL_INTERFACE:pkg_inc/base>
 
     # --------------------start------------------------
     $<BUILD_INTERFACE:${GE_METADEF_DIR}>
@@ -49,11 +44,6 @@ target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${GE_METADEF_DIR}/register>
     $<BUILD_INTERFACE:${GE_METADEF_DIR}/register/op_tiling>
     # ---------------------end-----------------------
-)
-
-target_include_directories(metadef_headers BEFORE INTERFACE
-    $<INSTALL_INTERFACE:include>
-    $<INSTALL_INTERFACE:include/graph>
 )
 
 message(STATUS "inc gaph_metadef")

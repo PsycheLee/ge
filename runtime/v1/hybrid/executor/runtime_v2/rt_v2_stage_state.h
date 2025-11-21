@@ -63,7 +63,7 @@ struct StageNotification {
 };
 class StageState {
  public:
-  static std::unique_ptr<StageState> Create(const ge::GeRootModelPtr &model);
+  static std::unique_ptr<StageState> Create(const ge::GeRootModelPtr &model, RtSession *session);
 
   ge::Status Load(const gert::ModelExecuteArg &arg, const gert::ModelLoadArg &load_arg, bool daemon = false);
 

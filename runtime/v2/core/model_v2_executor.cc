@@ -70,11 +70,9 @@ inline ge::graphStatus CheckModelInputsNum(const void *void_ed, size_t tensor_nu
 }
 }  // namespace
 using ge::Status;
-ge::graphStatus ModelV2Executor::ArrangeModelLoadArg(const ModelLoadArg &arg, std::vector<void *> &const_inputs) const {
+ge::graphStatus ModelV2Executor::ArrangeModelLoadArg(const ModelLoadArg &arg, std::vector<void *> &const_inputs) {
   if (arg.rt_session == nullptr) {
-    // 默认sessionid为uint64_max的session
-    static RtSession default_session(std::numeric_limits<uint64_t>::max());
-    const_inputs.emplace_back(&default_session);
+    const_inputs.emplace_back(&default_rt_session_);
   } else {
     const_inputs.emplace_back(arg.rt_session);
   }
@@ -145,18 +143,19 @@ ge::graphStatus ModelV2Executor::SpecifyArgsInputs(const ModelExecuteArg &arg, s
   return ge::GRAPH_SUCCESS;
 }
 
-ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) const {
+ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) {
   RtSession *rt_session = load_arg.rt_session;
-  if (rt_session != nullptr) {
-    if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
-      GE_ASSERT(rt_session->GetSessionId() == load_session_id_,
-                "Session id [%lu] from load arg mismatch with created value [%lu], this scene is not supported.",
-                rt_session->GetSessionId(), load_session_id_);
-      if (rt_session->GetVarManager() == nullptr) {
-        auto rt_var_manager = ModelRtVarManager::Instance(rt_session->GetSessionId());
-        GE_ASSERT_NOTNULL(rt_var_manager);
-        rt_session->SetVarManager(rt_var_manager.get());
-      }
+  if (rt_session == nullptr) {
+    rt_session = &default_rt_session_;
+  }
+  if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
+    GE_ASSERT(rt_session->GetSessionId() == load_session_id_,
+              "Session id [%lu] from load arg mismatch with created value [%lu], this scene is not supported.",
+              rt_session->GetSessionId(), load_session_id_);
+    if (rt_session->GetVarManager() == nullptr) {
+      auto rt_var_manager = ModelRtVarManager::Instance(load_session_id_);
+      GE_ASSERT_NOTNULL(rt_var_manager);
+      rt_session->SetVarManager(rt_var_manager.get());
     }
   }
   return ge::SUCCESS;
@@ -277,27 +276,30 @@ void ModelV2Executor::SetModelDesc(ModelDesc *model_desc) {
 }
 
 std::unique_ptr<ModelV2Executor> ModelV2Executor::Create(const ge::ExecuteGraphPtr &exe_graph,
-                                                         const ge::GeRootModelPtr &root_model) {
+                                                         const ge::GeRootModelPtr &root_model,
+                                                         RtSession *session) {
   if (exe_graph == nullptr) {
     return nullptr;
   }
-  return ModelV2ExecutorBuilder(exe_graph).GeRootModel(root_model).Build();
+  return ModelV2ExecutorBuilder(session).ExecuteGraph(exe_graph).GeRootModel(root_model).Build();
 }
 std::unique_ptr<ModelV2Executor> ModelV2Executor::Create(const ge::ExecuteGraphPtr &exe_graph,
                                                          const ExecutorOption &option,
-                                                         const ge::GeRootModelPtr &root_model) {
+                                                         const ge::GeRootModelPtr &root_model,
+                                                         RtSession *session) {
   if (exe_graph == nullptr) {
     return nullptr;
   }
-  return ModelV2ExecutorBuilder(exe_graph).GeRootModel(root_model).Build(option);
+  return ModelV2ExecutorBuilder(session).ExecuteGraph(exe_graph).GeRootModel(root_model).Build(option);
 }
 std::unique_ptr<ModelV2Executor> ModelV2Executor::Create(const ge::ExecuteGraphPtr &exe_graph,
                                                          const ge::ModelData &model_data,
-                                                         const ge::GeRootModelPtr &root_model) {
+                                                         const ge::GeRootModelPtr &root_model,
+                                                         RtSession *session) {
   if (exe_graph == nullptr) {
     return nullptr;
   }
-  return ModelV2ExecutorBuilder(exe_graph).ModelData(model_data).GeRootModel(root_model).Build();
+  return ModelV2ExecutorBuilder(session).ExecuteGraph(exe_graph).ModelData(model_data).GeRootModel(root_model).Build();
 }
 const ExecutorSubscribersScheduler &ModelV2Executor::GetSubscribers() const {
   return subscribers_;

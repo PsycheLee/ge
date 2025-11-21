@@ -12,7 +12,7 @@
 #include "common/utils/rts_api_utils.h"
 #include "framework/common/util.h"
 #include "securec.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "common/utils/deploy_location.h"
 
 namespace ge {

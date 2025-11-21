@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "compute_graph.h"
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "framework/common/types.h"
 #include "utils/graph_utils.h"
@@ -18,7 +18,7 @@
 #include "common/debug/ge_log.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "common/model/endpoint.h"
+#include "dflow/base/model/endpoint.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

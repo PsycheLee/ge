@@ -1581,9 +1581,12 @@ TEST_F(StestHybridRt2Executor, run_graph_with_ref_variable_success) {
   constant_desc->SetShape(GeShape(std::vector<int64_t>{}));
   constant_desc->SetOriginShape(GeShape(std::vector<int64_t>{}));
   constant_desc->SetDataType(ge::DT_FLOAT);
-  variable_desc->SetShape(GeShape(std::vector<int64_t>{}));
-  variable_desc->SetOriginShape(GeShape(std::vector<int64_t>{}));
+  ge::TensorUtils::SetSize(*constant_desc, 4);
+
+  variable_desc->SetShape(GeShape(std::vector<int64_t>{1}));
+  variable_desc->SetOriginShape(GeShape(std::vector<int64_t>{1}));
   variable_desc->SetDataType(ge::DT_FLOAT);
+  ge::TensorUtils::SetSize(*variable_desc, 4);
 
   ge::AttrUtils::SetTensor(constant->GetOpDesc(), ATTR_NAME_WEIGHTS, weight);
 
@@ -2166,6 +2169,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_ref_fileconstant_success) {
 
   auto file_constant_desc = file_constant->GetOpDesc()->MutableOutputDesc(0);
   auto variable_desc = variable->GetOpDesc()->MutableOutputDesc(0);
+  variable->GetOpDesc()->SetOutputOffset({137438953472U});
 
   file_constant_desc->SetShape(GeShape(std::vector<int64_t>{}));
   file_constant_desc->SetOriginShape(GeShape(std::vector<int64_t>{}));

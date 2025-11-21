@@ -29,7 +29,6 @@
 #include "framework/common/helper/model_helper.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "graph/model.h"
-#include "exec_runtime/deploy/model_deployer.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "hybrid/hybrid_davinci_model.h"

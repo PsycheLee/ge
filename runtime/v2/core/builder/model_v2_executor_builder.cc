@@ -251,8 +251,8 @@ ge::graphStatus ModelV2ExecutorBuilder::ReadInModelDesc(ModelV2Executor &executo
 }
 
 ge::graphStatus ModelV2ExecutorBuilder::RestoreDeviceVarMem(ModelV2Executor &executor) const {
-  if (session_ == nullptr) {
-    //   离线场景需要通过session管理资源时必须使用LoadExecutorFromModelDataWithRtSession创建executor
+  if ((session_ != nullptr) && session_->GetVarManager() != nullptr) {
+    GELOGI("var manager exist, no need to restore, session_id: %lu", session_->GetSessionId());
     return ge::GRAPH_SUCCESS;
   }
   const auto &models = root_model_->GetSubgraphInstanceNameToModel();
@@ -290,7 +290,14 @@ ge::graphStatus ModelV2ExecutorBuilder::RestoreDeviceVarMem(ModelV2Executor &exe
     return ge::GRAPH_SUCCESS;
   }
 
-  executor.load_session_id_ = session_->GetSessionId();
+  // 图中包含变量或者常量，需要变量管理器，需要有效的session_id，如果外部没有传递rt_session，这里创建一个有效session_id.
+  if (session_ == nullptr) {
+    executor.load_session_id_ = ge::SessionIdManager::GetNextSessionId();
+    executor.default_rt_session_.SetSessionId(executor.load_session_id_);
+  } else {
+    executor.load_session_id_ = session_->GetSessionId();
+  }
+  GELOGI("load_session_id_: %lu, session_: %p", executor.load_session_id_, session_);
   int32_t device_id{0};
   GE_ASSERT_RT_OK(rtGetDevice(&device_id));
   auto rt_var_manager = ModelRtVarManager::Instance(executor.load_session_id_);

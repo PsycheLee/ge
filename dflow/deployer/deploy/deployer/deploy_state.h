@@ -12,7 +12,7 @@
 
 #include <memory>
 #include "dflow/inc/data_flow/model/flow_model.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "proto/deployer.pb.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"
 #include "deploy/execfwk/executor_manager.h"

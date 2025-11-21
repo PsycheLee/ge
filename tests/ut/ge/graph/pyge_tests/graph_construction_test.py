@@ -360,3 +360,39 @@ class TestGraphConstruction:
         # 验证包含特殊值（无穷大或 NaN 可能显示为特殊格式）
         # 注意：特殊值的显示格式可能因实现而异，这里只做基本检查
         # 无穷大可能显示为 "inf" 或特殊值，NaN 可能显示为 "nan" 或特殊值
+
+    @staticmethod
+    def test_numeric_const_graph_construction(builder, monkeypatch):
+        """测试数值常量构图功能"""
+        from ge._capi.pyes_graph_builder_wrapper import get_generated_lib
+
+        # Mock _get_math_operator_lib
+        def mock_get_math_lib(self):
+            return get_generated_lib("libes_ut_test.so")
+
+        monkeypatch.setattr(TensorHolder, '_get_math_operator_lib', mock_get_math_lib)
+
+        input_tensor = builder.create_input(
+            index=0,
+            name="input",
+            data_type=DataType.DT_FLOAT,
+            format=Format.FORMAT_NCHW,
+            shape=[1]
+        )
+
+        add_res = input_tensor + [1, 2, 3, 4, 5]
+        assert isinstance(add_res, TensorHolder)
+
+        builder.set_graph_output(add_res, 0)
+        graph = builder.build()
+
+        # 验证图包含节点
+        nodes = graph.get_all_nodes()
+        assert len(nodes) > 0
+
+        # 验证包含预期的节点类型
+        node_types = [node.type for node in nodes]
+        assert "Data" in node_types
+        assert "Const" in node_types
+        assert "Add" in node_types
+        assert "NetOutput" in node_types

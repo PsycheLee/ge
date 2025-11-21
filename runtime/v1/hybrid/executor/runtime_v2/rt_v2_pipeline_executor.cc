@@ -14,6 +14,7 @@
 #include "rt_v2_stage_state.h"
 #include "framework/common/types.h"
 #include "framework/runtime/model_desc.h"
+#include "ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/ge_local_context.h"
@@ -247,12 +248,14 @@ ge::Status GetStageMeaning(const ge::NodePtr &node, const ge::ComputeGraphPtr &g
 }
 }  // namespace
 std::unique_ptr<RtV2PipelineExecutor> RtV2PipelineExecutor::Create(const ge::GeRootModelPtr &model,
-                                                                   const ge::DevResourceAllocator &allocator) {
+                                                                   const ge::DevResourceAllocator &allocator,
+                                                                   RtSession *session) {
   (void)allocator;
-  return Create(model);
+  return Create(model, session);
 }
 
-std::unique_ptr<RtV2PipelineExecutor> RtV2PipelineExecutor::Create(const ge::GeRootModelPtr &model) {
+std::unique_ptr<RtV2PipelineExecutor> RtV2PipelineExecutor::Create(const ge::GeRootModelPtr &model,
+    RtSession *session) {
   auto root_graph = model->GetRootGraph();  // Never topo sorting here as compile results not been read
   GE_ASSERT_NOTNULL(root_graph);
   auto executor = std::unique_ptr<RtV2PipelineExecutor>(new (std::nothrow) RtV2PipelineExecutor());
@@ -278,7 +281,7 @@ std::unique_ptr<RtV2PipelineExecutor> RtV2PipelineExecutor::Create(const ge::GeR
     auto model_recover_guarder = CropStageModel(node, model, stage_model);  // Recover model once executor created
     GE_ASSERT_NOTNULL(model_recover_guarder);
     GE_ASSERT_NOTNULL(stage_model, "Failed crop model for stage %s", node->GetName().c_str());
-    executor->stage_executors_.emplace_back(StageState::Create(stage_model));
+    executor->stage_executors_.emplace_back(StageState::Create(stage_model, session));
     GE_ASSERT_NOTNULL(executor->stage_executors_.back(), "Failed create stage state for stage node %s",
                       node->GetName().c_str());
     stage_2_states[node] = executor->stage_executors_.back().get();

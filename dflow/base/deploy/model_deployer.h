@@ -15,10 +15,10 @@
 #include <vector>
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "ge/ge_api_error_codes.h"
-#include "exec_runtime/deploy/deploy_planner.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/deploy_planner.h"
+#include "dflow/base/deploy/exchange_service.h"
 
 namespace ge {
 constexpr uint32_t kCallbackStartRedeploy = 1U;

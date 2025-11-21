@@ -24,7 +24,7 @@
 #include "mmpa/mmpa_api.h"
 #include "hccl/hccl_types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "common/config/json_parser.h"
 #include "common/checker.h"
 #include "common/thread_pool.h"

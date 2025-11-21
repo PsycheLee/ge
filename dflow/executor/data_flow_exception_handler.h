@@ -15,7 +15,7 @@
 #include <mutex>
 #include <thread>
 #include "ge/ge_data_flow_api.h"
-#include "exec_runtime/deploy/model_deployer.h"
+#include "dflow/base/deploy/model_deployer.h"
 #include "common/blocking_queue.h"
 #include "proto/task.pb.h"
 #include "inner_process_msg_forwarding.h"

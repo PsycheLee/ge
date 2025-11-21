@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "common/model/endpoint.h"
+#include "dflow/base/model/endpoint.h"
 
 #include <gmock/gmock.h>
 #include "macro_utils/dt_public_scope.h"

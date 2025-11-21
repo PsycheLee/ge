@@ -165,6 +165,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildIdentityNGraph();
   static ge::ComputeGraphPtr ThirdAicpuOpGraph();
   static ge::ComputeGraphPtr FrameworkOPGraph(const string &real_node_type);
+  static ge::ComputeGraphPtr VariableOPGraph(const string &real_node_type);
   static ge::ComputeGraphPtr BuildDataDependencySingleOpNodeGraph();
   static ge::ComputeGraphPtr Aicpu4thGraph();
   static ge::ComputeGraphPtr BuildHostCpuDataFlowGraph();

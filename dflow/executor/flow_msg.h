@@ -12,7 +12,7 @@
 #include <memory>
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_data_flow_api.h"
-#include "exec_runtime/deploy/exchange_service.h"
+#include "dflow/base/deploy/exchange_service.h"
 #include "framework/common/runtime_tensor_desc.h"
 
 namespace ge {

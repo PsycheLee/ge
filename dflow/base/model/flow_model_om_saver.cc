@@ -15,7 +15,7 @@
 #include "graph/detail/model_serialize_imp.h"
 #include "graph/utils/file_utils.h"
 #include "common/model/model_deploy_resource.h"
-#include "common/model/endpoint.h"
+#include "endpoint.h"
 #include "common/util.h"
 #include "common/checker.h"
 #include "proto/flow_model.pb.h"

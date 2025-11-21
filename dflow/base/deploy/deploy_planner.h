@@ -13,7 +13,7 @@
 #include <map>
 #include <set>
 #include <vector>
-#include "common/model/model_relation.h"
+#include "dflow/base/model/model_relation.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/model/model_deploy_resource.h"

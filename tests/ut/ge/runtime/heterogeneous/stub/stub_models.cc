@@ -10,7 +10,7 @@
 #include "common/model/ge_root_model.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "init/gelib.h"
 #include "macro_utils/dt_public_unscope.h"

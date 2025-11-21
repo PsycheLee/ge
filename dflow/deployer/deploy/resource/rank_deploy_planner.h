@@ -10,7 +10,7 @@
 #ifndef RUNTIME_DEPLOY_RANK_DEPLOY_PLANNER_H_
 #define RUNTIME_DEPLOY_RANK_DEPLOY_PLANNER_H_
 
-#include "exec_runtime/deploy/deploy_planner.h"
+#include "dflow/base/deploy/deploy_planner.h"
 #include "deploy/deployer/deploy_state.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
 

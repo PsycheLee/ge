@@ -16,15 +16,18 @@
 
 #include "dlog_pub.h"
 
+#include <ctime>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/time.h>
+#include <unistd.h>
 
 static int g_runlog_level = DLOG_INFO;
 static int g_debuglog_level = DLOG_WARN;
 static int g_enableEvent = 1;
 
-#define __DO_PRINT(log_level)                                 \
+#define __DO_PRINT(log_level)                        \
   do {                                               \
     const int FMT_BUFF_SIZE = 1024;                  \
     char fmt_buff[FMT_BUFF_SIZE] = {0};              \
@@ -32,7 +35,14 @@ static int g_enableEvent = 1;
     va_start(valist, fmt);                           \
     vsnprintf(fmt_buff, FMT_BUFF_SIZE, fmt, valist); \
     va_end(valist);                                  \
-    printf("[%s]%s \n", #log_level, fmt_buff);                       \
+    struct timeval ts;                               \
+    gettimeofday(&ts, 0);                            \
+    time_t t = time(NULL);                           \
+    struct tm *lt = localtime(&t);                   \
+    printf("[%s]%04d-%02d-%02d-%02d:%02d:%02d.%03d.%03d %s \n", #log_level,  \
+            (lt->tm_year + 1900), (lt->tm_mon + 1), lt->tm_mday, lt->tm_hour, \
+            lt->tm_min, lt->tm_sec, static_cast<int>(ts.tv_usec / 1000),      \
+            static_cast<int>(ts.tv_usec % 1000), fmt_buff); \
   } while (0)
 
 void DlogRecord(int moduleId, int level, const char *fmt, ...)
