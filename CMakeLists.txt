@@ -406,6 +406,7 @@ else ()
                                         aicpu_tf_engine
                                         aicpu_const_folding
                                         dvpp_engine
+                                        rts_engine
                                         host_cpu_engine
                                         host_cpu_opskernel_builder
                                         op_compile_adapter)
@@ -545,6 +546,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         aicpu_tf_engine
                         aicpu_const_folding
                         dvpp_engine
+                        rts_engine
                         fe
                         ffts
                         host_cpu_engine
