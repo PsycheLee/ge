@@ -132,4 +132,18 @@ bool HcomTopoInfo::TopoInfoHasBeenSet(const char_t *group) {
   return rank_info_.find(group) != rank_info_.end();
 }
 
+Status HcomTopoInfo::GetGroupLocalWindowSize(const char_t *group, uint64_t &local_window_size) {
+  {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    const auto &iter_info = rank_info_.find(group);
+    if (iter_info == rank_info_.end()) {
+      REPORT_INNER_ERR_MSG("E18888", "Group key [%s] has not been added, get failed.", group);
+      GELOGE(GRAPH_FAILED, "[Check][Param] group key [%s] has not been added, get failed.", group);
+      return GRAPH_FAILED;
+    }
+    local_window_size = iter_info->second.local_window_size;
+  }
+  return GRAPH_SUCCESS;
+}
+
 }

@@ -2994,7 +2994,11 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
   HcomTopoInfo::TopoInfo topo_info;
   topo_info.rank_size = 8;
   topo_info.notify_handle = reinterpret_cast<void *>(0x800);
+  topo_info.local_window_size = 209715200;
   EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group", topo_info), GRAPH_SUCCESS);
+  uint64_t local_window_size = 0;
+  EXPECT_EQ(HcomTopoInfo::Instance().GetGroupLocalWindowSize("hccl_world_group", local_window_size), GRAPH_SUCCESS);
+  EXPECT_EQ(local_window_size, static_cast<uint64_t>(209715200));
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);

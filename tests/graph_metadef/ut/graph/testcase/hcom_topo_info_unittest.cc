@@ -122,4 +122,17 @@ TEST_F(UtestHcomTopoInfo, SetAndGetAndUnsetGroupOrderedStreamWithDeviceId) {
   EXPECT_EQ(HcomTopoInfo::Instance().GetGroupOrderedStream(device0, group1.c_str(), stream), GRAPH_FAILED);
 }
 
+TEST_F(UtestHcomTopoInfo, GetGroupLocalWindowSize) {
+  HcomTopoInfo::TopoInfo topo_info;
+  topo_info.rank_size = 8;
+  topo_info.local_window_size = 209715200;
+  const std::string group = "group0";
+
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo(group.c_str(), topo_info), GRAPH_SUCCESS);
+  uint64_t local_window_size = 0;
+  EXPECT_EQ(HcomTopoInfo::Instance().GetGroupLocalWindowSize("test", local_window_size), GRAPH_FAILED);
+  EXPECT_EQ(HcomTopoInfo::Instance().GetGroupLocalWindowSize(group.c_str(), local_window_size), GRAPH_SUCCESS);
+  EXPECT_EQ(local_window_size, static_cast<uint64_t>(209715200));
+}
+
 }

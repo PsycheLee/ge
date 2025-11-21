@@ -35,6 +35,7 @@ class HcomTopoInfo {
     int64_t rank_size;
     void *notify_handle;
     TopoDescs topo_level_descs;
+    uint64_t local_window_size = 0;
   };
   static HcomTopoInfo &Instance();
   bool TopoInfoHasBeenSet(const char_t *group);
@@ -51,6 +52,7 @@ class HcomTopoInfo {
   Status SetGroupOrderedStream(const int32_t device_id, const char_t *group, void *stream);
   Status GetGroupOrderedStream(const int32_t device_id, const char_t *group, void *&stream);
   void UnsetGroupOrderedStream(const int32_t device_id, const char_t *group);
+  Status GetGroupLocalWindowSize(const char_t *group, uint64_t &local_window_size);
  private:
   HcomTopoInfo() = default;
   ~HcomTopoInfo() = default;
