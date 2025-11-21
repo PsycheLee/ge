@@ -246,6 +246,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/stream/attach_resource_assign_helper.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/logical_stream_allocator.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/stream_allocator.cc"
+    "${AIR_CODE_DIR}/compiler/graph/build/stream/stream_info.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/dynamic_stream_allocator.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/stream_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/memory/binary_block_mem_assigner.cc"

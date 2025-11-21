@@ -1197,7 +1197,28 @@ TEST_F(UtestGeApi, run_graph_with_stream_async) {
   GraphId graph_id = 1;
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session.CompileGraph(graph_id), SUCCESS);
-  ASSERT_NE(session.GetCompiledGraphSummary(graph_id), nullptr);
+  auto compiled_summary = session.GetCompiledGraphSummary(graph_id);
+  ASSERT_NE(compiled_summary, nullptr);
+  std::string expect_stream_info_0 =
+      "logic_stream_id: 0, user_stream_label: , is_assigned_by_user_stream_pass: false, attached_stream_ids: "
+      ", physical_model_stream_num: 1, hccl_followed_stream_num: 0.\n";
+  std::shared_ptr<StreamAllocationSummary> stream_summary;
+  EXPECT_EQ(compiled_summary->GetStreamAllocationSummary(stream_summary), SUCCESS);
+  auto graph_to_stream_infos = stream_summary->GetAllLogicalStreamInfos();
+  ASSERT_EQ(graph_to_stream_infos.size(), 1U);
+  AscendString graph_name;
+  ASSERT_EQ(graph.GetName(graph_name), SUCCESS);
+  auto iter = graph_to_stream_infos.find(graph_name);
+  ASSERT_TRUE(iter != graph_to_stream_infos.end());
+  ASSERT_EQ(iter->second.size(), 1U);
+  const auto &logical_stream_0_info = iter->second[0];
+  EXPECT_EQ(logical_stream_0_info.ToStringInfo().GetString(), expect_stream_info_0);
+  EXPECT_EQ(logical_stream_0_info.GetLogicalStreamId(), 0);
+  EXPECT_EQ(logical_stream_0_info.GetAttachedStreamIds().size(), 0U);
+  EXPECT_EQ(logical_stream_0_info.GetPhysicalStreamNum(), 1U);
+  EXPECT_EQ(logical_stream_0_info.GetHcclFollowedStreamNum(), 0U);
+  EXPECT_EQ(logical_stream_0_info.IsAssignedByStreamPass(), false);
+  EXPECT_EQ(logical_stream_0_info.GetLogicalStreamId(), 0U);
 
   EXPECT_EQ(session.SetGraphFixedFeatureMemoryBase(graph_id, (void *)0x3558, 4000000), SUCCESS);
 

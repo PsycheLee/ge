@@ -1382,6 +1382,7 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
   GE_ASSERT_NOTNULL(op_desc);
   const int64_t stream_id = stream_split_node_info.stream_id;
   GE_ASSERT_TRUE(stream_id >= 0);
+  split_stream_id_to_logic_stream_id_[stream_id] = stream_id;
   // Split the stream if it exceeds the maximum number of tasks in the stream.
   if (NeedSpiltNewStream(helper.stream_task_num_vec[stream_id], helper.max_task_count, op_desc,
                          stream_split_node_info.is_stream_first_node)) {
@@ -1430,7 +1431,6 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
     auto pre_stream_id = helper.latest_stream_id_vec[stream_id];
     helper.latest_stream_id_vec[stream_id] = helper.last_stream_id;
     split_streams[stream_id].emplace(helper.last_stream_id);
-    split_stream_id_to_logic_stream_id_[stream_id] = stream_id;
     split_stream_id_to_logic_stream_id_[helper.last_stream_id] = stream_id;
     node_split_stream_map_[cur_node] = helper.last_stream_id;
 
