@@ -56,5 +56,10 @@
         <path value="ge-compiler/include/acl" install_mod="555"/>
         <path value="ge-compiler/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/devlib" install_softlink="devlib"/>
+        <path value="ge-compiler/lib64/plugin/nnengine/ge_config" install_mod="555"/>
+        <path value="ge-compiler/lib64/plugin/opskernel" install_mod="555"/>
+        <path value="ge-compiler/lib64/plugin/opskernel/config" install_mod="555"/>
+        <path value="ge-compiler/lib64/plugin/opskernel/fe_config" install_mod="555"/>
+        <path value="ge-compiler/lib64/plugin/opskernel/ffts_config" install_mod="555"/>
     </dir_info>
 </config>

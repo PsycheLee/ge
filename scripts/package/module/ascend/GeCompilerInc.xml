@@ -11,6 +11,13 @@
         <path value="python" install_mod="555"/>
         <path value="python/site-packages" install_mod="555"/>
         <path value="python/site-packages/autofuse" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/nnengine/ge_config" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/opskernel" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/opskernel/fe_config" install_mod="555"/>
+        <path value="$(TARGET_ENV)/lib64/plugin/opskernel/ffts_config" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/llm_datadist" install_path="$(TARGET_ENV)/include/llm_datadist" install_type="devel" install_mod="440">
         <file value="llm_datadist.h" pkg_inner_softlink="ge-compiler:/include/llm_datadist/llm_datadist.h"/>
@@ -68,5 +75,20 @@
         <file value="ascir_api.py"/>
         <file value="compile_adapter.py"/>
         <file value="__init__.py"/>
+    </file_info>
+    <file_info value="lib64" copy_type="source" src_path="lib/host" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
+        <!-- ge -->
+        <file value="engine_conf.json" dst_path="lib64/plugin/nnengine/ge_config" install_path="$(TARGET_ENV)/lib64/plugin/nnengine/ge_config"/>
+        <file value="optimizer_priority.pbtxt" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel"/>
+        <!-- aicpu -->
+        <file value="init.conf" dst_path="lib64/plugin/opskernel/config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="640" pkg_inner_softlink="ge-compiler:lib64/plugin/opskernel/config/init.conf"/>
+        <file value="ir2tf_op_mapping_lib.json" dst_path="lib64/plugin/opskernel/config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="440" pkg_inner_softlink="ge-compiler:lib64/plugin/opskernel/config/ir2tf_op_mapping_lib.json"/>
+        <file value="aicpu_ops_parallel_rule.json" dst_path="lib64/plugin/opskernel/config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="440" pkg_inner_softlink="ge-compiler:lib64/plugin/opskernel/config/aicpu_ops_parallel_rule.json"/>
+    </file_info>
+    <file_info value="lib64" copy_type="source" src_path="compiler/graphcompiler/engines/nneng/optimizer/fe_config/" dst_path="/lib64/plugin/opskernel/fe_config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/fe_config" install_type="all" install_mod="440">
+        <file value="fe.ini"/>
+    </file_info>
+    <file_info value="lib64" copy_type="source" src_path="compiler/graphcompiler/engines/fftseng/common/ffts_config/" dst_path="/lib64/plugin/opskernel/ffts_config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/ffts_config" install_type="all" install_mod="440">
+        <file value="ffts.ini"/>
     </file_info>
 </block>

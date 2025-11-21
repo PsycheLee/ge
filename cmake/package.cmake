@@ -208,6 +208,26 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(TARGETS fwk_atc.bin OPTIONAL
         RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/offline/atc
+        DESTINATION ${BUILD_COMPONENT}/bin
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/manager/engine_manager/engine_conf.json
+        DESTINATION ${BUILD_COMPONENT}/lib64/plugin/nnengine/ge_config
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/manager/opskernel_manager/optimizer_priority.pbtxt
+        DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/cpu_engine/common/config/init.conf
+                  ${CMAKE_SOURCE_DIR}/compiler/engines/cpu_engine/tf_engine/config/ir2tf/ir2tf_op_mapping_lib.json
+                  ${CMAKE_SOURCE_DIR}/compiler/engines/cpu_engine/common/config/aicpu_ops_parallel_rule.json
+            DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/config/
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini
+            DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/fe_config
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/fftseng/common/ffts_config/ffts.ini
+            DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/ffts_config
+    )
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl OPTIONAL
         DESTINATION ${BUILD_COMPONENT}/lib64
     )
