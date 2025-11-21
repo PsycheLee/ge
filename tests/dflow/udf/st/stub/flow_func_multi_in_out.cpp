@@ -8,41 +8,39 @@
 
 namespace FlowFunc {
 class FlowFuncExchangeQueues : public MetaFlowFunc {
-public:
-    FlowFuncExchangeQueues() = default;
+ public:
+  FlowFuncExchangeQueues() = default;
 
-    ~FlowFuncExchangeQueues() override = default;
+  ~FlowFuncExchangeQueues() override = default;
 
-    int32_t Init() override
-    {
-        auto getRet = context_->GetAttr("in_to_out_idx_list", inputToOutputIdxList);
-        if (getRet != FLOW_FUNC_SUCCESS) {
-            return getRet;
-        }
-        return FLOW_FUNC_SUCCESS;
+  int32_t Init() override {
+    auto get_ret = context_->GetAttr("in_to_out_idx_list", input_to_output_idx_list_);
+    if (get_ret != FLOW_FUNC_SUCCESS) {
+      return get_ret;
     }
+    return FLOW_FUNC_SUCCESS;
+  }
 
-    int32_t Proc(const std::vector<std::shared_ptr<FlowMsg>> &inputTensors) override
-    {
-        size_t queueNum = inputTensors.size();
-        if (inputToOutputIdxList.size() != queueNum) {
-            FLOW_FUNC_LOG_ERROR("inputToOutputIdxList size=%zu is not same as input tensor size=%zu.",
-                inputToOutputIdxList.size(), queueNum);
-            return FLOW_FUNC_ERR_PARAM_INVALID;
-        }
-        for (size_t i = 0; i < queueNum; ++i) {
-            auto ret = context_->SetOutput(inputToOutputIdxList[i], inputTensors[i]);
-            if (ret != FLOW_FUNC_SUCCESS) {
-                FLOW_FUNC_LOG_ERROR("set output failed, input idx=%zu, output idx=%ld.", i, inputToOutputIdxList[i]);
-                return ret;
-            }
-        }
-        return FLOW_FUNC_SUCCESS;
+  int32_t Proc(const std::vector<std::shared_ptr<FlowMsg>> &input_tensors) override {
+    size_t queue_num = input_tensors.size();
+    if (input_to_output_idx_list_.size() != queue_num) {
+      FLOW_FUNC_LOG_ERROR("input_to_output_idx_list_ size=%zu is not same as input tensor size=%zu.",
+                          input_to_output_idx_list_.size(), queue_num);
+      return FLOW_FUNC_ERR_PARAM_INVALID;
     }
+    for (size_t i = 0; i < queue_num; ++i) {
+      auto ret = context_->SetOutput(input_to_output_idx_list_[i], input_tensors[i]);
+      if (ret != FLOW_FUNC_SUCCESS) {
+        FLOW_FUNC_LOG_ERROR("set output failed, input idx=%zu, output idx=%ld.", i, input_to_output_idx_list_[i]);
+        return ret;
+      }
+    }
+    return FLOW_FUNC_SUCCESS;
+  }
 
-private:
-    std::vector<int64_t> inputToOutputIdxList;
+ private:
+  std::vector<int64_t> input_to_output_idx_list_;
 };
 
 REGISTER_FLOW_FUNC("UdfExchangeQueues", FlowFuncExchangeQueues);
-}
+}  // namespace FlowFunc

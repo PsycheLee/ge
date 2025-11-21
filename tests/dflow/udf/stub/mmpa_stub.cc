@@ -21,341 +21,309 @@
 extern "C" {
 #endif
 
-INT32 mmRealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen)
-{
-    if (path == nullptr || realPath == nullptr || realPathLen < MMPA_MAX_PATH) {
-        return EN_INVALID_PARAM;
+INT32 mmRealPath(const CHAR *path, CHAR *real_path, INT32 real_path_len) {
+  if (path == nullptr || real_path == nullptr || real_path_len < MMPA_MAX_PATH) {
+    return EN_INVALID_PARAM;
+  }
+
+  strncpy_s(real_path, real_path_len, path, real_path_len);
+  return EN_OK;
+}
+
+INT32 mmOpen(const CHAR *path_name, INT32 flags) {
+  return open(path_name, flags);
+}
+
+INT32 mmOpen2(const CHAR *path_name, INT32 flags, MODE mode) {
+  return open(path_name, flags, mode);
+}
+
+INT32 mmClose(INT32 fd) {
+  return close(fd);
+}
+
+mmSsize_t mmWrite(INT32 fd, VOID *mm_buf, UINT32 mm_count) {
+  return write(fd, mm_buf, mm_count);
+}
+
+mmSsize_t mmRead(INT32 fd, VOID *mm_buf, UINT32 mm_count) {
+  return read(fd, mm_buf, mm_count);
+}
+
+INT32 mmMkdir(const CHAR *lp_path_name, mmMode_t mode) {
+  return mkdir(lp_path_name, mode);
+}
+
+INT32 mmRmdir(const CHAR *path_name) {
+  INT32 ret;
+  DIR *child_dir = NULL;
+
+  if (path_name == NULL) {
+    return EN_INVALID_PARAM;
+  }
+  DIR *dir = opendir(path_name);
+  if (dir == NULL) {
+    return EN_INVALID_PARAM;
+  }
+
+  const struct dirent *entry = NULL;
+  size_t buf_size = strlen(path_name) + (size_t)(PATH_SIZE + 2);  // make sure the length is large enough
+  while ((entry = readdir(dir)) != NULL) {
+    if ((strcmp(".", entry->d_name) == MMPA_ZERO) || (strcmp("..", entry->d_name) == MMPA_ZERO)) {
+      continue;
     }
-
-    strncpy_s(realPath, realPathLen, path, realPathLen);
-    return EN_OK;
-}
-
-INT32 mmOpen(const CHAR *path_name, INT32 flags)
-{
-    return open(path_name, flags);
-}
-
-INT32 mmOpen2(const CHAR *path_name, INT32 flags, MODE mode)
-{
-    return open(path_name, flags, mode);
-}
-
-INT32 mmClose(INT32 fd)
-{
-    return close(fd);
-}
-
-mmSsize_t mmWrite(INT32 fd, VOID *mm_buf, UINT32 mm_count)
-{
-    return write(fd, mm_buf, mm_count);
-}
-
-mmSsize_t mmRead(INT32 fd, VOID *mm_buf, UINT32 mm_count)
-{
-    return read(fd, mm_buf, mm_count);
-}
-
-INT32 mmMkdir(const CHAR *lp_path_name, mmMode_t mode)
-{
-    return mkdir(lp_path_name, mode);
-}
-
-INT32 mmRmdir(const CHAR *pathName)
-{    INT32 ret;
-    DIR *childDir = NULL;
-
-    if (pathName == NULL) {
-        return EN_INVALID_PARAM;
+    CHAR *buf = (CHAR *)malloc(buf_size);
+    if (buf == NULL) {
+      break;
     }
-    DIR *dir = opendir(pathName);
-    if (dir == NULL) {
-        return EN_INVALID_PARAM;
-    }
-
-    const struct dirent *entry = NULL;
-    size_t bufSize = strlen(pathName) + (size_t)(PATH_SIZE + 2); // make sure the length is large enough
-    while ((entry = readdir(dir)) != NULL) {
-        if ((strcmp(".", entry->d_name) == MMPA_ZERO) || (strcmp("..", entry->d_name) == MMPA_ZERO)) {
-            continue;
-        }
-        CHAR *buf = (CHAR *)malloc(bufSize);
-        if (buf == NULL) {
-            break;
-        }
-        ret = memset_s(buf, bufSize, 0, bufSize);
-        if (ret == EN_ERROR) {
-            free(buf);
-            buf = NULL;
-            break;
-        }
-        ret = snprintf_s(buf, bufSize, bufSize - 1U, "%s/%s", pathName, entry->d_name);
-        if (ret == EN_ERROR) {
-            free(buf);
-            buf = NULL;
-            break;
-        }
-
-        childDir = opendir(buf);
-        if (childDir != NULL) {
-            (VOID)closedir(childDir);
-            (VOID)mmRmdir(buf);
-            free(buf);
-            buf = NULL;
-            continue;
-        } else {
-            ret = unlink(buf);
-            if (ret == EN_OK) {
-                free(buf);
-                continue;
-            }
-        }
-        free(buf);
-        buf = NULL;
-    }
-    (VOID)closedir(dir);
-
-    ret = rmdir(pathName);
+    ret = memset_s(buf, buf_size, 0, buf_size);
     if (ret == EN_ERROR) {
-        return EN_ERROR;
+      free(buf);
+      buf = NULL;
+      break;
     }
-    return EN_OK;
-}
-
-mmTimespec mmGetTickCount()
-{
-    return {};
-}
-
-INT32 mmGetTid()
-{
-    INT32 ret = (INT32)syscall(SYS_gettid);
-
-    if (ret < MMPA_ZERO) {
-        return EN_ERROR;
+    ret = snprintf_s(buf, buf_size, buf_size - 1U, "%s/%s", path_name, entry->d_name);
+    if (ret == EN_ERROR) {
+      free(buf);
+      buf = NULL;
+      break;
     }
 
-    return ret;
+    child_dir = opendir(buf);
+    if (child_dir != NULL) {
+      (VOID) closedir(child_dir);
+      (VOID) mmRmdir(buf);
+      free(buf);
+      buf = NULL;
+      continue;
+    } else {
+      ret = unlink(buf);
+      if (ret == EN_OK) {
+        free(buf);
+        continue;
+      }
+    }
+    free(buf);
+    buf = NULL;
+  }
+  (VOID) closedir(dir);
+
+  ret = rmdir(path_name);
+  if (ret == EN_ERROR) {
+    return EN_ERROR;
+  }
+  return EN_OK;
 }
 
-INT32 mmGetSystemTime(mmSystemTime_t *sysTime)
-{
-    // Beijing olympics
-    sysTime->wYear = 2008;
-    sysTime->wMonth = 8;
-    sysTime->wDay = 8;
-    sysTime->wHour = 20;
-    sysTime->wMinute = 8;
-    sysTime->wSecond = 0;
-    return 0;
+mmTimespec mmGetTickCount() {
+  return {};
 }
 
-INT32 mmAccess(const CHAR *path_name)
-{
-    if (path_name == NULL) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmGetTid() {
+  INT32 ret = (INT32)syscall(SYS_gettid);
 
-    INT32 ret = access(path_name, F_OK);
-    if (ret != EN_OK) {
-        return EN_ERROR;
-    }
-    return EN_OK;
+  if (ret < MMPA_ZERO) {
+    return EN_ERROR;
+  }
+
+  return ret;
 }
 
-INT32 mmStatGet(const CHAR *path, mmStat_t *buffer)
-{
-    if ((path == NULL) || (buffer == NULL)) {
-        return EN_INVALID_PARAM;
-    }
-
-    INT32 ret = stat(path, buffer);
-    if (ret != EN_OK) {
-        return EN_ERROR;
-    }
-    return EN_OK;
+INT32 mmGetSystemTime(mmSystemTime_t *sys_time) {
+  // Beijing olympics
+  sys_time->wYear = 2008;
+  sys_time->wMonth = 8;
+  sys_time->wDay = 8;
+  sys_time->wHour = 20;
+  sys_time->wMinute = 8;
+  sys_time->wSecond = 0;
+  return 0;
 }
 
-INT32 mmGetFileSize(const CHAR *file_name, ULONGLONG *length)
-{
-    if ((file_name == NULL) || (length == NULL)) {
-        return EN_INVALID_PARAM;
-    }
-    struct stat file_stat;
-    (void)memset_s(&file_stat, sizeof(file_stat), 0, sizeof(file_stat));  // unsafe_function_ignore: memset
-    INT32 ret = lstat(file_name, &file_stat);
-    if (ret < MMPA_ZERO) {
-        return EN_ERROR;
-    }
-    *length = (ULONGLONG)file_stat.st_size;
-    return EN_OK;
+INT32 mmAccess(const CHAR *path_name) {
+  if (path_name == NULL) {
+    return EN_INVALID_PARAM;
+  }
+
+  INT32 ret = access(path_name, F_OK);
+  if (ret != EN_OK) {
+    return EN_ERROR;
+  }
+  return EN_OK;
 }
 
-INT32 mmAccess2(const CHAR *pathName, INT32 mode)
-{
-    if (pathName == NULL) {
-        return EN_INVALID_PARAM;
-    }
-    INT32 ret = access(pathName, mode);
-    if (ret != EN_OK) {
-        return EN_ERROR;
-    }
-    return EN_OK;
+INT32 mmStatGet(const CHAR *path, mmStat_t *buffer) {
+  if ((path == NULL) || (buffer == NULL)) {
+    return EN_INVALID_PARAM;
+  }
+
+  INT32 ret = stat(path, buffer);
+  if (ret != EN_OK) {
+    return EN_ERROR;
+  }
+  return EN_OK;
 }
 
-INT32 mmGetTimeOfDay(mmTimeval *timeVal, mmTimezone *timeZone)
-{
-    return 0;
+INT32 mmGetFileSize(const CHAR *file_name, ULONGLONG *length) {
+  if ((file_name == NULL) || (length == NULL)) {
+    return EN_INVALID_PARAM;
+  }
+  struct stat file_stat;
+  (void)memset_s(&file_stat, sizeof(file_stat), 0, sizeof(file_stat));  // unsafe_function_ignore: memset
+  INT32 ret = lstat(file_name, &file_stat);
+  if (ret < MMPA_ZERO) {
+    return EN_ERROR;
+  }
+  *length = (ULONGLONG)file_stat.st_size;
+  return EN_OK;
 }
 
-INT32 mmGetErrorCode()
-{
-    return errno;
+INT32 mmAccess2(const CHAR *path_name, INT32 mode) {
+  if (path_name == NULL) {
+    return EN_INVALID_PARAM;
+  }
+  INT32 ret = access(path_name, mode);
+  if (ret != EN_OK) {
+    return EN_ERROR;
+  }
+  return EN_OK;
 }
 
-CHAR *mmDlerror()
-{
-    return dlerror();
+INT32 mmGetTimeOfDay(mmTimeval *time_val, mmTimezone *time_zone) {
+  return 0;
 }
 
-VOID *mmDlopen(const CHAR *fileName, INT32 mode)
-{
-    static int64_t tmp = 0;
-    return &tmp;
+INT32 mmGetErrorCode() {
+  return errno;
 }
 
-INT32 mmDlclose(VOID *handle)
-{
-    return 0;
+CHAR *mmDlerror() {
+  return dlerror();
 }
 
-VOID *mmDlsym(VOID *handle, const CHAR *func_name)
-{
-    return nullptr;
+VOID *mmDlopen(const CHAR *file_name, INT32 mode) {
+  static int64_t tmp = 0;
+  return &tmp;
 }
 
-INT32 mmGetPid()
-{
-    return (INT32)getpid();
+INT32 mmDlclose(VOID *handle) {
+  return 0;
 }
 
-INT32 mmSetCurrentThreadName(const CHAR *name)
-{
-    return EN_OK;
+VOID *mmDlsym(VOID *handle, const CHAR *func_name) {
+  return nullptr;
 }
 
-CHAR *mmDirName(CHAR *path)
-{
-    if (path == NULL) {
-        return NULL;
-    }
-    return dirname(path);
+INT32 mmGetPid() {
+  return (INT32)getpid();
 }
 
-CHAR *mmBaseName(CHAR *path)
-{
-    if (path == NULL) {
-        return NULL;
-    }
-    return basename(path);
+INT32 mmSetCurrentThreadName(const CHAR *name) {
+  return EN_OK;
 }
 
-INT32 mmRWLockRDLock(mmRWLock_t *rwLock)
-{
-    if (rwLock == NULL) {
-        return EN_INVALID_PARAM;
-    }
-
-    INT32 ret = pthread_rwlock_rdlock(rwLock);
-    if (ret != MMPA_ZERO) {
-        return EN_ERROR;
-    }
-
-    return EN_OK;
+CHAR *mmDirName(CHAR *path) {
+  if (path == NULL) {
+    return NULL;
+  }
+  return dirname(path);
 }
 
-INT32 mmRWLockWRLock(mmRWLock_t *rwLock)
-{
-    if (rwLock == NULL) {
-        return EN_INVALID_PARAM;
-    }
-
-    INT32 ret = pthread_rwlock_wrlock(rwLock);
-    if (ret != MMPA_ZERO) {
-        return EN_ERROR;
-    }
-
-    return EN_OK;
+CHAR *mmBaseName(CHAR *path) {
+  if (path == NULL) {
+    return NULL;
+  }
+  return basename(path);
 }
 
-INT32 mmRDLockUnLock(mmRWLock_t *rwLock)
-{
-    if (rwLock == NULL) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmRWLockRDLock(mmRWLock_t *rw_lock) {
+  if (rw_lock == NULL) {
+    return EN_INVALID_PARAM;
+  }
 
-    INT32 ret = pthread_rwlock_unlock(rwLock);
-    if (ret != MMPA_ZERO) {
-        return EN_ERROR;
-    }
+  INT32 ret = pthread_rwlock_rdlock(rw_lock);
+  if (ret != MMPA_ZERO) {
+    return EN_ERROR;
+  }
 
-    return EN_OK;
+  return EN_OK;
 }
 
-INT32 mmWRLockUnLock(mmRWLock_t *rwLock)
-{
-    if (rwLock == NULL) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmRWLockWRLock(mmRWLock_t *rw_lock) {
+  if (rw_lock == NULL) {
+    return EN_INVALID_PARAM;
+  }
 
-    INT32 ret = pthread_rwlock_unlock(rwLock);
-    if (ret != MMPA_ZERO) {
-        return EN_ERROR;
-    }
+  INT32 ret = pthread_rwlock_wrlock(rw_lock);
+  if (ret != MMPA_ZERO) {
+    return EN_ERROR;
+  }
 
-    return EN_OK;
+  return EN_OK;
 }
 
-INT32 mmRWLockInit(mmRWLock_t *rwLock)
-{
-    if (rwLock == NULL) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmRDLockUnLock(mmRWLock_t *rw_lock) {
+  if (rw_lock == NULL) {
+    return EN_INVALID_PARAM;
+  }
 
-    INT32 ret = pthread_rwlock_init(rwLock, NULL);
-    if (ret != MMPA_ZERO) {
-        return EN_ERROR;
-    }
+  INT32 ret = pthread_rwlock_unlock(rw_lock);
+  if (ret != MMPA_ZERO) {
+    return EN_ERROR;
+  }
 
-    return EN_OK;
+  return EN_OK;
 }
 
-INT32 mmRWLockDestroy(mmRWLock_t *rwLock)
-{
-    if (rwLock == NULL) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmWRLockUnLock(mmRWLock_t *rw_lock) {
+  if (rw_lock == NULL) {
+    return EN_INVALID_PARAM;
+  }
 
-    INT32 ret = pthread_rwlock_destroy(rwLock);
-    if (ret != MMPA_ZERO) {
-        return EN_ERROR;
-    }
+  INT32 ret = pthread_rwlock_unlock(rw_lock);
+  if (ret != MMPA_ZERO) {
+    return EN_ERROR;
+  }
 
-    return EN_OK;
+  return EN_OK;
 }
 
-INT32 mmChmod(const CHAR *filename, int32_t mode)
-{
-    if (filename == NULL) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmRWLockInit(mmRWLock_t *rw_lock) {
+  if (rw_lock == NULL) {
+    return EN_INVALID_PARAM;
+  }
 
-    return chmod(filename, (UINT32)mode);
+  INT32 ret = pthread_rwlock_init(rw_lock, NULL);
+  if (ret != MMPA_ZERO) {
+    return EN_ERROR;
+  }
+
+  return EN_OK;
 }
 
-INT32 mmFStatGet(INT32 fd, mmStat_t *buf)
-{
-    return fstat(fd, buf);
+INT32 mmRWLockDestroy(mmRWLock_t *rw_lock) {
+  if (rw_lock == NULL) {
+    return EN_INVALID_PARAM;
+  }
+
+  INT32 ret = pthread_rwlock_destroy(rw_lock);
+  if (ret != MMPA_ZERO) {
+    return EN_ERROR;
+  }
+
+  return EN_OK;
+}
+
+INT32 mmChmod(const CHAR *filename, int32_t mode) {
+  if (filename == NULL) {
+    return EN_INVALID_PARAM;
+  }
+
+  return chmod(filename, (UINT32)mode);
+}
+
+INT32 mmFStatGet(INT32 fd, mmStat_t *buf) {
+  return fstat(fd, buf);
 }
 
 INT32 mmGetEnv(const CHAR *name, CHAR *value, UINT32 len) {
@@ -368,13 +336,12 @@ INT32 mmGetEnv(const CHAR *name, CHAR *value, UINT32 len) {
   return EN_OK;
 }
 
-INT32 mmSetEnv(const CHAR *name, const CHAR *value, INT32 overwrite)
-{
-    if ((name == NULL) || (value == NULL)) {
-        return EN_INVALID_PARAM;
-    }
+INT32 mmSetEnv(const CHAR *name, const CHAR *value, INT32 overwrite) {
+  if ((name == NULL) || (value == NULL)) {
+    return EN_INVALID_PARAM;
+  }
 
-    return setenv(name, value, overwrite);
+  return setenv(name, value, overwrite);
 }
 
 #ifdef __cplusplus

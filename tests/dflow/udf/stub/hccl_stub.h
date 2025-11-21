@@ -18,17 +18,17 @@ HcclResult HcclRawGetCountStub(const HcclStatus *status, HcclDataType data_type,
 
 HcclResult HcclRawImrecvStub(void *buf, int32_t count, HcclDataType data_type, HcclMessage *msg, HcclRequest *request);
 
-HcclResult HcclRawImrecvScatterStub(void* buf[], int counts[], int bufCount, HcclDataType dataType, HcclMessage *msg,
-                                HcclRequest *request);
+HcclResult HcclRawImrecvScatterStub(void *buf[], int counts[], int buf_count, HcclDataType data_type, HcclMessage *msg,
+                                    HcclRequest *request);
 
 HcclResult HcclRawTestSomeStub(int32_t count, HcclRequest request_array[], int32_t *comp_count, int32_t comp_indices[],
                                HcclStatus comp_status[]);
 
-HcclResult HcclRawConnectStub(HcclConn conn, HcclAddr *connectAddr);
+HcclResult HcclRawConnectStub(HcclConn conn, HcclAddr *connect_addr);
 
-HcclResult HcclRawBindStub(HcclConn conn, HcclAddr *bindAddr);
+HcclResult HcclRawBindStub(HcclConn conn, HcclAddr *bind_addr);
 
-HcclResult HcclRawListenStub(HcclConn conn, int backLog);
+HcclResult HcclRawListenStub(HcclConn conn, int back_log);
 
 HcclResult HcclRawOpenStub(HcclConn *conn);
 

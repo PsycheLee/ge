@@ -20,354 +20,332 @@ extern int32_t FlowFuncTestMain(int32_t argc, char *argv[]);
 namespace FlowFunc {
 namespace {
 struct MbufImpl {
-    uint32_t mbufSize;
-    uint8_t reserveHead[256 - sizeof(MbufHeadMsg)];
-    MbufHeadMsg headMsg;
-    RuntimeTensorDesc tensorDesc;
-    uint8_t data[1024];
+  uint32_t mbuf_size;
+  uint8_t reserve_head[256 - sizeof(MbufHeadMsg)];
+  MbufHeadMsg head_msg;
+  RuntimeTensorDesc tensor_desc;
+  uint8_t data[1024];
 };
 
-int halMbufAllocExStub(uint64_t size, unsigned int align, unsigned long flag, int grp_id, Mbuf **mbuf)
-{
-    MbufImpl *mbufImpl = new(std::nothrow)MbufImpl();
-    memset_s(mbufImpl, sizeof(MbufImpl), 0, sizeof(MbufImpl));
-    mbufImpl->mbufSize = size;
-    *mbuf = reinterpret_cast<Mbuf *>(mbufImpl);
-    return DRV_ERROR_NONE;
+int halMbufAllocExStub(uint64_t size, unsigned int align, unsigned long flag, int grp_id, Mbuf **mbuf) {
+  MbufImpl *mbuf_impl = new (std::nothrow) MbufImpl();
+  memset_s(mbuf_impl, sizeof(MbufImpl), 0, sizeof(MbufImpl));
+  mbuf_impl->mbuf_size = size;
+  *mbuf = reinterpret_cast<Mbuf *>(mbuf_impl);
+  return DRV_ERROR_NONE;
 }
 
-int halMbufFreeStub(Mbuf *mbuf)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    delete mbufImpl;
-    return DRV_ERROR_NONE;
+int halMbufFreeStub(Mbuf *mbuf) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  delete mbuf_impl;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetBuffAddrStub(Mbuf *mbuf, void **buf)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    *buf = &(mbufImpl->tensorDesc);
-    return DRV_ERROR_NONE;
+int halMbufGetBuffAddrStub(Mbuf *mbuf, void **buf) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  *buf = &(mbuf_impl->tensor_desc);
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetBuffSizeStub(Mbuf *mbuf, uint64_t *totalSize)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    *totalSize = mbufImpl->mbufSize;
-    return DRV_ERROR_NONE;
+int halMbufGetBuffSizeStub(Mbuf *mbuf, uint64_t *total_size) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  *total_size = mbuf_impl->mbuf_size;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufSetDataLenStub(Mbuf *mbuf, uint64_t len)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    mbufImpl->mbufSize = len;
-    return DRV_ERROR_NONE;
+int halMbufSetDataLenStub(Mbuf *mbuf, uint64_t len) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  mbuf_impl->mbuf_size = len;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetPrivInfoStub(Mbuf *mbuf, void **priv, unsigned int *size)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    // start from first byte.
-    *priv = &mbufImpl->reserveHead;
-    *size = 256;
-    return DRV_ERROR_NONE;
+int halMbufGetPrivInfoStub(Mbuf *mbuf, void **priv, unsigned int *size) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  // start from first byte.
+  *priv = &mbuf_impl->reserve_head;
+  *size = 256;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetDataLenStub(Mbuf *mbuf, uint64_t *len)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    *len = mbufImpl->mbufSize;
-    return DRV_ERROR_NONE;
+int halMbufGetDataLenStub(Mbuf *mbuf, uint64_t *len) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  *len = mbuf_impl->mbuf_size;
+  return DRV_ERROR_NONE;
 }
-}
+}  // namespace
 class DumpHostSTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        MOCKER(halMbufAllocEx).defaults().will(invoke(halMbufAllocExStub));
-        MOCKER(halMbufFree).defaults().will(invoke(halMbufFreeStub));
-        MOCKER(halMbufGetBuffAddr).defaults().will(invoke(halMbufGetBuffAddrStub));
-        MOCKER(halMbufGetBuffSize).defaults().will(invoke(halMbufGetBuffSizeStub));
-        MOCKER(halMbufSetDataLen).defaults().will(invoke(halMbufSetDataLenStub));
-        MOCKER(halMbufGetPrivInfo).defaults().will(invoke(halMbufGetPrivInfoStub));
-        MOCKER(halMbufGetDataLen).defaults().will(invoke(halMbufGetDataLenStub));
-    }
+ protected:
+  virtual void SetUp() {
+    MOCKER(halMbufAllocEx).defaults().will(invoke(halMbufAllocExStub));
+    MOCKER(halMbufFree).defaults().will(invoke(halMbufFreeStub));
+    MOCKER(halMbufGetBuffAddr).defaults().will(invoke(halMbufGetBuffAddrStub));
+    MOCKER(halMbufGetBuffSize).defaults().will(invoke(halMbufGetBuffSizeStub));
+    MOCKER(halMbufSetDataLen).defaults().will(invoke(halMbufSetDataLenStub));
+    MOCKER(halMbufGetPrivInfo).defaults().will(invoke(halMbufGetPrivInfoStub));
+    MOCKER(halMbufGetDataLen).defaults().will(invoke(halMbufGetDataLenStub));
+  }
 
-    virtual void TearDown()
-    {
-        GlobalMockObject::verify();
-    }
+  virtual void TearDown() {
+    GlobalMockObject::verify();
+  }
 };
 
-TEST_F(DumpHostSTest, test_from_main)
-{
-    char processName[] = "flow_func_executor";
-    char paramDeviceIdOk[] = "--device_id=1";
-    char paramLoadPathOk[] = "--load_path=./model/batch_model_test.proto";
-    char paramGrpNameOk[] = "--group_name=Grp1";
-    char dumpEnable[] = "ge.exec.enableDump=1";
-    char dumpPath[] = "ge.exec.dumpPath=/usr/local";
-    char dumpStep[] = "ge.exec.dumpStep=0-5";
-    char dumpMode[] = "ge.exec.dumpMode=all";
-    ::setenv("ASCEND_HOSTPID", "123", 1);
+TEST_F(DumpHostSTest, test_from_main) {
+  char process_name[] = "flow_func_executor";
+  char param_device_id_ok[] = "--device_id=1";
+  char param_load_path_ok[] = "--load_path=./model/batch_model_test.proto";
+  char param_grp_name_ok[] = "--group_name=Grp1";
+  char dump_enable[] = "ge.exec.enableDump=1";
+  char dump_path[] = "ge.exec.dumpPath=/usr/local";
+  char dump_step[] = "ge.exec.dumpStep=0-5";
+  char dump_mode[] = "ge.exec.dumpMode=all";
+  ::setenv("ASCEND_HOSTPID", "123", 1);
 
-    char *argv[] = {processName, paramDeviceIdOk, paramLoadPathOk, paramGrpNameOk, dumpEnable, dumpPath, dumpStep, dumpMode};
-    int32_t argc = 8;
-    int32_t ret = FlowFuncTestMain(argc, argv);
-    EXPECT_NE(ret, 0);
-    bool enableDump = UdfDumpManager::Instance().IsEnableDump();
-    EXPECT_EQ(enableDump, true);
-    const auto path = UdfDumpManager::Instance().GetDumpPath();
-    EXPECT_EQ(path, "/usr/local");
-    const auto mode = UdfDumpManager::Instance().GetDumpMode();
-    EXPECT_EQ(mode, "all");
-    const auto step = UdfDumpManager::Instance().GetDumpStep();
-    EXPECT_EQ(step, "0-5");
-    ::unsetenv("ASCEND_HOSTPID");
+  char *argv[] = {process_name, param_device_id_ok, param_load_path_ok, param_grp_name_ok,
+                  dump_enable,  dump_path,          dump_step,          dump_mode};
+  int32_t argc = 8;
+  int32_t ret = FlowFuncTestMain(argc, argv);
+  EXPECT_NE(ret, 0);
+  bool enable_dump = UdfDumpManager::Instance().IsEnableDump();
+  EXPECT_EQ(enable_dump, true);
+  const auto path = UdfDumpManager::Instance().GetDumpPath();
+  EXPECT_EQ(path, "/usr/local");
+  const auto mode = UdfDumpManager::Instance().GetDumpMode();
+  EXPECT_EQ(mode, "all");
+  const auto step = UdfDumpManager::Instance().GetDumpStep();
+  EXPECT_EQ(step, "0-5");
+  ::unsetenv("ASCEND_HOSTPID");
 }
 
-TEST_F(DumpHostSTest, dump_input_with_dump_unenable)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::string flowFuncInfo ="test_func1";
-    int32_t ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_with_dump_unenable) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::string flow_func_info = "test_func1";
+  int32_t ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_output_with_dump_input)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("input");
-    UdfDumpManager::Instance().Init();
-    MbufTensor * inputFlowTensor;
-    std::string flowFuncInfo ="test_func1";
-    int32_t ret = FlowFuncDumpManager::DumpOutput(flowFuncInfo, 0, inputFlowTensor, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_output_with_dump_input) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("input");
+  UdfDumpManager::Instance().Init();
+  MbufTensor *input_flow_tensor;
+  std::string flow_func_info = "test_func1";
+  int32_t ret = FlowFuncDumpManager::DumpOutput(flow_func_info, 0, input_flow_tensor, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-
-TEST_F(DumpHostSTest, dump_input_with_unset_step)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetDumpStep("1_5-10");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::string flowFuncInfo ="test_func1";
-    bool inStep = FlowFuncDumpManager::IsInDumpStep(5);
-    EXPECT_EQ(inStep, true);
-    int32_t ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_with_unset_step) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetDumpStep("1_5-10");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::string flow_func_info = "test_func1";
+  bool in_step = FlowFuncDumpManager::IsInDumpStep(5);
+  EXPECT_EQ(in_step, true);
+  int32_t ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_with_tensors_null)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::string flowFuncInfo ="test_func1";
-    int32_t ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_with_tensors_null) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::string flow_func_info = "test_func1";
+  int32_t ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_success)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetHostPid(1);
-    UdfDumpManager::Instance().SetDeviceId(1);
-    UdfDumpManager::Instance().SetDumpPath("/var/");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    inputFlowTensors.emplace_back(dynamic_cast<MbufTensor *>(mbufTensor));
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    MOCKER(mmOpen2).stubs().will(returnValue(0));
-    MOCKER(mmWrite).stubs().will(returnValue(0));
-    MOCKER(mmClose).stubs().will(returnValue(0));
-    auto ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_success) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetHostPid(1);
+  UdfDumpManager::Instance().SetDeviceId(1);
+  UdfDumpManager::Instance().SetDumpPath("/var/");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  MOCKER(mmOpen2).stubs().will(returnValue(0));
+  MOCKER(mmWrite).stubs().will(returnValue(0));
+  MOCKER(mmClose).stubs().will(returnValue(0));
+  auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_create_file_failed)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetHostPid(1);
-    UdfDumpManager::Instance().SetDeviceId(1);
-    UdfDumpManager::Instance().SetDumpPath("/var/");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    inputFlowTensors.emplace_back(dynamic_cast<MbufTensor *>(mbufTensor));
-    const std::string flowFuncInfo ="test_func1";
-    auto ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_create_file_failed) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetHostPid(1);
+  UdfDumpManager::Instance().SetDeviceId(1);
+  UdfDumpManager::Instance().SetDumpPath("/var/");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
+  const std::string flow_func_info = "test_func1";
+  auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_open_file_failed)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetHostPid(1);
-    UdfDumpManager::Instance().SetDeviceId(1);
-    UdfDumpManager::Instance().SetDumpPath("/var/");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    inputFlowTensors.emplace_back(dynamic_cast<MbufTensor *>(mbufTensor));
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    auto ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_open_file_failed) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetHostPid(1);
+  UdfDumpManager::Instance().SetDeviceId(1);
+  UdfDumpManager::Instance().SetDumpPath("/var/");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_write_file_failed)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetHostPid(1);
-    UdfDumpManager::Instance().SetDeviceId(1);
-    UdfDumpManager::Instance().SetDumpPath("/var/");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    inputFlowTensors.emplace_back(dynamic_cast<MbufTensor *>(mbufTensor));
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    MOCKER(mmOpen2).stubs().will(returnValue(0));
-    auto ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_write_file_failed) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetHostPid(1);
+  UdfDumpManager::Instance().SetDeviceId(1);
+  UdfDumpManager::Instance().SetDumpPath("/var/");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  MOCKER(mmOpen2).stubs().will(returnValue(0));
+  auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_close_file_failed)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetHostPid(1);
-    UdfDumpManager::Instance().SetDeviceId(1);
-    UdfDumpManager::Instance().SetDumpPath("/var/");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    inputFlowTensors.emplace_back(dynamic_cast<MbufTensor *>(mbufTensor));
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    MOCKER(mmOpen2).stubs().will(returnValue(0));
-    MOCKER(mmWrite).stubs().will(returnValue(0));
-    auto ret = FlowFuncDumpManager::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_close_file_failed) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetHostPid(1);
+  UdfDumpManager::Instance().SetDeviceId(1);
+  UdfDumpManager::Instance().SetDumpPath("/var/");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  MOCKER(mmOpen2).stubs().will(returnValue(0));
+  MOCKER(mmWrite).stubs().will(returnValue(0));
+  auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_input_with_null_tensor_success)
-{
-    std::vector<MbufTensor *> inputFlowTensors(2);
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    inputFlowTensors[0] = nullptr;
-    inputFlowTensors[1] = dynamic_cast<MbufTensor *>(mbufTensor);
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    MOCKER(mmOpen2).stubs().will(returnValue(0));
-    MOCKER(mmWrite).stubs().will(returnValue(0));
-    MOCKER(mmClose).stubs().will(returnValue(0));
-    auto ret = UdfDump::DumpInput(flowFuncInfo, inputFlowTensors, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_input_with_null_tensor_success) {
+  std::vector<MbufTensor *> input_flow_tensors(2);
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  input_flow_tensors[0] = nullptr;
+  input_flow_tensors[1] = dynamic_cast<MbufTensor *>(mbuf_tensor);
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  MOCKER(mmOpen2).stubs().will(returnValue(0));
+  MOCKER(mmWrite).stubs().will(returnValue(0));
+  MOCKER(mmClose).stubs().will(returnValue(0));
+  auto ret = UdfDump::DumpInput(flow_func_info, input_flow_tensors, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_output_success)
-{
-    UdfDumpManager::Instance().ClearDumpInfo();
-    UdfDumpManager::Instance().EnableDump();
-    UdfDumpManager::Instance().SetDumpMode("all");
-    UdfDumpManager::Instance().SetHostPid(1);
-    UdfDumpManager::Instance().SetDeviceId(1);
-    UdfDumpManager::Instance().SetDumpPath("/var/");
-    UdfDumpManager::Instance().Init();
-    std::vector<MbufTensor *> inputFlowTensors;
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    EXPECT_NE(mbufFlowMsg, nullptr);
-    auto mbufTensor = mbufFlowMsg->GetTensor();
-    EXPECT_NE(mbufTensor, nullptr);
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    MOCKER(mmOpen2).stubs().will(returnValue(0));
-    MOCKER(mmWrite).stubs().will(returnValue(0));
-    MOCKER(mmClose).stubs().will(returnValue(0));
-    auto ret = FlowFuncDumpManager::DumpOutput(flowFuncInfo, 0, mbufTensor, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_output_success) {
+  UdfDumpManager::Instance().ClearDumpInfo();
+  UdfDumpManager::Instance().EnableDump();
+  UdfDumpManager::Instance().SetDumpMode("all");
+  UdfDumpManager::Instance().SetHostPid(1);
+  UdfDumpManager::Instance().SetDeviceId(1);
+  UdfDumpManager::Instance().SetDumpPath("/var/");
+  UdfDumpManager::Instance().Init();
+  std::vector<MbufTensor *> input_flow_tensors;
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  EXPECT_NE(mbuf_flow_msg, nullptr);
+  auto mbuf_tensor = mbuf_flow_msg->GetTensor();
+  EXPECT_NE(mbuf_tensor, nullptr);
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  MOCKER(mmOpen2).stubs().will(returnValue(0));
+  MOCKER(mmWrite).stubs().will(returnValue(0));
+  MOCKER(mmClose).stubs().will(returnValue(0));
+  auto ret = FlowFuncDumpManager::DumpOutput(flow_func_info, 0, mbuf_tensor, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(DumpHostSTest, dump_output_with_index_1_success)
-{
-    std::vector<int64_t> shape = {1, 2, 3};
-    TensorDataType dataType = TensorDataType::DT_INT32;
-    std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
-    uint64_t expectDataSize = CalcDataSize(shape, dataType);
-    uint64_t expectElementCnt = CalcElementCnt(shape);
-    auto mbufTensor = dynamic_cast<MbufTensor *>(mbufFlowMsg->GetTensor());
-    const std::string flowFuncInfo ="test_func1";
-    MOCKER(mmMkdir).stubs().will(returnValue(0));
-    MOCKER(mmOpen2).stubs().will(returnValue(0));
-    MOCKER(mmWrite).stubs().will(returnValue(0));
-    MOCKER(mmClose).stubs().will(returnValue(0));
-    auto ret = UdfDump::DumpOutput(flowFuncInfo, 1, mbufTensor, 0);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(DumpHostSTest, dump_output_with_index_1_success) {
+  std::vector<int64_t> shape = {1, 2, 3};
+  TensorDataType data_type = TensorDataType::DT_INT32;
+  std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
+  uint64_t expect_data_size = CalcDataSize(shape, data_type);
+  uint64_t expect_element_cnt = CalcElementCnt(shape);
+  auto mbuf_tensor = dynamic_cast<MbufTensor *>(mbuf_flow_msg->GetTensor());
+  const std::string flow_func_info = "test_func1";
+  MOCKER(mmMkdir).stubs().will(returnValue(0));
+  MOCKER(mmOpen2).stubs().will(returnValue(0));
+  MOCKER(mmWrite).stubs().will(returnValue(0));
+  MOCKER(mmClose).stubs().will(returnValue(0));
+  auto ret = UdfDump::DumpOutput(flow_func_info, 1, mbuf_tensor, 0);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
-}
+}  // namespace FlowFunc

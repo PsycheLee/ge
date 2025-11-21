@@ -20,134 +20,124 @@
 namespace FlowFunc {
 namespace {
 struct MbufImpl {
-    uint32_t mbufSize;
-    uint8_t reserveHead[256 - sizeof(MbufHeadMsg)];
-    MbufHeadMsg headMsg;
-    RuntimeTensorDesc tensorDesc;
-    uint8_t data[1024];
+  uint32_t mbuf_size;
+  uint8_t reserve_head[256 - sizeof(MbufHeadMsg)];
+  MbufHeadMsg head_msg;
+  RuntimeTensorDesc tensor_desc;
+  uint8_t data[1024];
 };
 
-int halMbufAllocExStub(uint64_t size, unsigned int align, unsigned long flag, int grp_id, Mbuf **mbuf)
-{
-    MbufImpl *mbufImpl = new(std::nothrow)MbufImpl();
-    memset_s(mbufImpl, sizeof(MbufImpl), 0, sizeof(MbufImpl));
-    mbufImpl->mbufSize = size;
-    *mbuf = reinterpret_cast<Mbuf *>(mbufImpl);
-    return DRV_ERROR_NONE;
+int halMbufAllocExStub(uint64_t size, unsigned int align, unsigned long flag, int grp_id, Mbuf **mbuf) {
+  MbufImpl *mbuf_impl = new (std::nothrow) MbufImpl();
+  memset_s(mbuf_impl, sizeof(MbufImpl), 0, sizeof(MbufImpl));
+  mbuf_impl->mbuf_size = size;
+  *mbuf = reinterpret_cast<Mbuf *>(mbuf_impl);
+  return DRV_ERROR_NONE;
 }
 
-int halMbufFreeStub(Mbuf *mbuf)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    delete mbufImpl;
-    return DRV_ERROR_NONE;
+int halMbufFreeStub(Mbuf *mbuf) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  delete mbuf_impl;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetBuffAddrStub(Mbuf *mbuf, void **buf)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    *buf = &(mbufImpl->tensorDesc);
-    return DRV_ERROR_NONE;
+int halMbufGetBuffAddrStub(Mbuf *mbuf, void **buf) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  *buf = &(mbuf_impl->tensor_desc);
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetBuffSizeStub(Mbuf *mbuf, uint64_t *totalSize)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    *totalSize = mbufImpl->mbufSize;
-    return DRV_ERROR_NONE;
+int halMbufGetBuffSizeStub(Mbuf *mbuf, uint64_t *total_size) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  *total_size = mbuf_impl->mbuf_size;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufSetDataLenStub(Mbuf *mbuf, uint64_t len)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    mbufImpl->mbufSize = len;
-    return DRV_ERROR_NONE;
+int halMbufSetDataLenStub(Mbuf *mbuf, uint64_t len) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  mbuf_impl->mbuf_size = len;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetPrivInfoStub(Mbuf *mbuf, void **priv, unsigned int *size)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    // start from first byte.
-    *priv = &mbufImpl->reserveHead;
-    *size = 256;
-    return DRV_ERROR_NONE;
+int halMbufGetPrivInfoStub(Mbuf *mbuf, void **priv, unsigned int *size) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  // start from first byte.
+  *priv = &mbuf_impl->reserve_head;
+  *size = 256;
+  return DRV_ERROR_NONE;
 }
 
-int halMbufGetDataLenStub(Mbuf *mbuf, uint64_t *len)
-{
-    MbufImpl *mbufImpl = reinterpret_cast<MbufImpl *>(mbuf);
-    *len = mbufImpl->mbufSize;
-    return DRV_ERROR_NONE;
+int halMbufGetDataLenStub(Mbuf *mbuf, uint64_t *len) {
+  MbufImpl *mbuf_impl = reinterpret_cast<MbufImpl *>(mbuf);
+  *len = mbuf_impl->mbuf_size;
+  return DRV_ERROR_NONE;
 }
-}
+}  // namespace
 class FlowFuncStatisticUTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        MOCKER(halMbufAllocEx).defaults().will(invoke(halMbufAllocExStub));
-        MOCKER(halMbufFree).defaults().will(invoke(halMbufFreeStub));
-        MOCKER(halMbufGetBuffAddr).defaults().will(invoke(halMbufGetBuffAddrStub));
-        MOCKER(halMbufGetBuffSize).defaults().will(invoke(halMbufGetBuffSizeStub));
-        MOCKER(halMbufSetDataLen).defaults().will(invoke(halMbufSetDataLenStub));
-        MOCKER(halMbufGetPrivInfo).defaults().will(invoke(halMbufGetPrivInfoStub));
-        MOCKER(halMbufGetDataLen).defaults().will(invoke(halMbufGetDataLenStub));
-    }
+ protected:
+  virtual void SetUp() {
+    MOCKER(halMbufAllocEx).defaults().will(invoke(halMbufAllocExStub));
+    MOCKER(halMbufFree).defaults().will(invoke(halMbufFreeStub));
+    MOCKER(halMbufGetBuffAddr).defaults().will(invoke(halMbufGetBuffAddrStub));
+    MOCKER(halMbufGetBuffSize).defaults().will(invoke(halMbufGetBuffSizeStub));
+    MOCKER(halMbufSetDataLen).defaults().will(invoke(halMbufSetDataLenStub));
+    MOCKER(halMbufGetPrivInfo).defaults().will(invoke(halMbufGetPrivInfoStub));
+    MOCKER(halMbufGetDataLen).defaults().will(invoke(halMbufGetDataLenStub));
+  }
 
-    virtual void TearDown()
-    {
-        GlobalMockObject::verify();
-    }
+  virtual void TearDown() {
+    GlobalMockObject::verify();
+  }
 };
 
-TEST_F(FlowFuncStatisticUTest, test_statistic)
-{
-    constexpr size_t inputNum = 15;
-    constexpr size_t outputNum = 1;
-    FlowFuncStatistic funcStat;
-    funcStat.Init("TestFlowFunc", inputNum, outputNum);
-    ASSERT_EQ(funcStat.statistic_info_.inputs.size(), inputNum);
-    ASSERT_EQ(funcStat.statistic_info_.outputs.size(), outputNum);
-    funcStat.ExecuteStart();
-    funcStat.ExecuteFinish();
+TEST_F(FlowFuncStatisticUTest, test_statistic) {
+  constexpr size_t input_num = 15;
+  constexpr size_t output_num = 1;
+  FlowFuncStatistic func_stat;
+  func_stat.Init("TestFlowFunc", input_num, output_num);
+  ASSERT_EQ(func_stat.statistic_info_.inputs.size(), input_num);
+  ASSERT_EQ(func_stat.statistic_info_.outputs.size(), output_num);
+  func_stat.ExecuteStart();
+  func_stat.ExecuteFinish();
 
-    for (size_t inputIdx = 0; inputIdx < inputNum; ++inputIdx) {
-        std::vector<int64_t> shape = {15, static_cast<int64_t>(inputIdx) + 1};
-        TensorDataType dataType = TensorDataType::DT_INT8;
-        std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    std::vector<int64_t> shape = {15, static_cast<int64_t>(input_idx) + 1};
+    TensorDataType data_type = TensorDataType::DT_INT8;
+    std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
 
-        std::vector<int64_t> min_shape = {8, static_cast<int64_t>(inputIdx) + 1};
-        TensorDataType minDataType = TensorDataType::DT_INT8;
-        std::shared_ptr<MbufFlowMsg> minMbufFlowMsg = MbufFlowMsg::AllocTensorMsg(min_shape, minDataType, 0, {});
+    std::vector<int64_t> min_shape = {8, static_cast<int64_t>(input_idx) + 1};
+    TensorDataType min_data_type = TensorDataType::DT_INT8;
+    std::shared_ptr<MbufFlowMsg> min_mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(min_shape, min_data_type, 0, {});
 
-        std::vector<int64_t> max_shape = {5, static_cast<int64_t>(inputIdx) + 1};
-        TensorDataType maxDataType = TensorDataType::DT_INT32;
-        std::shared_ptr<MbufFlowMsg> maxMbufFlowMsg = MbufFlowMsg::AllocTensorMsg(max_shape, maxDataType, 0, {});
+    std::vector<int64_t> max_shape = {5, static_cast<int64_t>(input_idx) + 1};
+    TensorDataType max_data_type = TensorDataType::DT_INT32;
+    std::shared_ptr<MbufFlowMsg> max_mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(max_shape, max_data_type, 0, {});
 
-        funcStat.RecordInput(inputIdx, mbufFlowMsg);
-        funcStat.RecordInput(inputIdx, minMbufFlowMsg);
-        funcStat.RecordInput(inputIdx, maxMbufFlowMsg);
+    func_stat.RecordInput(input_idx, mbuf_flow_msg);
+    func_stat.RecordInput(input_idx, min_mbuf_flow_msg);
+    func_stat.RecordInput(input_idx, max_mbuf_flow_msg);
 
-        const IOStatisticInfo &inputStatistic = funcStat.statistic_info_.inputs[inputIdx];
-        EXPECT_EQ(inputStatistic.min_size, CalcDataSize(min_shape, minDataType));
-        EXPECT_EQ(inputStatistic.min_shape, min_shape);
-        EXPECT_EQ(inputStatistic.max_size, CalcDataSize(max_shape, maxDataType));
-        // max_shape means the shape of max size
-        EXPECT_EQ(inputStatistic.max_shape, max_shape);
-    }
+    const IOStatisticInfo &input_statistic = func_stat.statistic_info_.inputs[input_idx];
+    EXPECT_EQ(input_statistic.min_size, CalcDataSize(min_shape, min_data_type));
+    EXPECT_EQ(input_statistic.min_shape, min_shape);
+    EXPECT_EQ(input_statistic.max_size, CalcDataSize(max_shape, max_data_type));
+    // max_shape means the shape of max size
+    EXPECT_EQ(input_statistic.max_shape, max_shape);
+  }
 
-    for (size_t outputIdx = 0; outputIdx < outputNum; ++outputIdx) {
-        std::vector<int64_t> shape = {8, static_cast<int64_t>(outputIdx) + 1};
-        TensorDataType dataType = TensorDataType::DT_INT8;
-        std::shared_ptr<MbufFlowMsg> mbufFlowMsg = MbufFlowMsg::AllocTensorMsg(shape, dataType, 0, {});
+  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+    std::vector<int64_t> shape = {8, static_cast<int64_t>(output_idx) + 1};
+    TensorDataType data_type = TensorDataType::DT_INT8;
+    std::shared_ptr<MbufFlowMsg> mbuf_flow_msg = MbufFlowMsg::AllocTensorMsg(shape, data_type, 0, {});
 
-        funcStat.RecordOutput(outputIdx, mbufFlowMsg);
+    func_stat.RecordOutput(output_idx, mbuf_flow_msg);
 
-        const IOStatisticInfo &outputStatistic = funcStat.statistic_info_.outputs[outputIdx];
-        EXPECT_EQ(outputStatistic.min_size, CalcDataSize(shape, dataType));
-        EXPECT_EQ(outputStatistic.min_shape, shape);
-        EXPECT_EQ(outputStatistic.max_size, CalcDataSize(shape, dataType));
-        EXPECT_EQ(outputStatistic.max_shape, shape);
-    }
-    funcStat.DumpMetrics();
+    const IOStatisticInfo &output_statistic = func_stat.statistic_info_.outputs[output_idx];
+    EXPECT_EQ(output_statistic.min_size, CalcDataSize(shape, data_type));
+    EXPECT_EQ(output_statistic.min_shape, shape);
+    EXPECT_EQ(output_statistic.max_size, CalcDataSize(shape, data_type));
+    EXPECT_EQ(output_statistic.max_shape, shape);
+  }
+  func_stat.DumpMetrics();
 }
-}
+}  // namespace FlowFunc

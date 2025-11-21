@@ -9,56 +9,45 @@
 #include "execute/npu_sched_processor.h"
 namespace FlowFunc {
 namespace {
-uint32_t MockFuncInitializeNpuSched(int32_t device_id)
-{
-    return 0;
+uint32_t MockFuncInitializeNpuSched(int32_t device_id) {
+  return 0;
 }
 
-NpuSchedModelHandler MockFuncCreateNpuSchedModelHandler()
-{
-    return new int64_t;
+NpuSchedModelHandler MockFuncCreateNpuSchedModelHandler() {
+  return new int64_t;
 }
 
-uint32_t MockFuncLoadNpuSchedModel(NpuSchedModelHandler handler, NpuSchedLoadParam *loadParam)
-{
-    if (!loadParam->model_queue_param.input_queues.empty()) {
-
-        loadParam->req_msg_queue_id = 100 + loadParam->model_queue_param.input_queues[0];
-    }
-    if (!loadParam->model_queue_param.output_queues.empty()) {
-
-        loadParam->resp_msg_queue_id = 100 + loadParam->model_queue_param.output_queues[0];
-    }
-    return 0;
+uint32_t MockFuncLoadNpuSchedModel(NpuSchedModelHandler handler, NpuSchedLoadParam *load_param) {
+  if (!load_param->model_queue_param.input_queues.empty()) {
+    load_param->req_msg_queue_id = 100 + load_param->model_queue_param.input_queues[0];
+  }
+  if (!load_param->model_queue_param.output_queues.empty()) {
+    load_param->resp_msg_queue_id = 100 + load_param->model_queue_param.output_queues[0];
+  }
+  return 0;
 }
 
-uint32_t MockFuncUnloadNpuSchedModel(NpuSchedModelHandler handler)
-{
-    return 0;
+uint32_t MockFuncUnloadNpuSchedModel(NpuSchedModelHandler handler) {
+  return 0;
 }
 
-uint32_t MockFuncDestroyNpuSchedModelHandler(NpuSchedModelHandler handler)
-{
-    delete (int64_t *)handler;
-    return 0;
+uint32_t MockFuncDestroyNpuSchedModelHandler(NpuSchedModelHandler handler) {
+  delete (int64_t *)handler;
+  return 0;
 }
 
-uint32_t MockFuncFinalizeNpuSched(int32_t device_id)
-{
-    return 0;
+uint32_t MockFuncFinalizeNpuSched(int32_t device_id) {
+  return 0;
 }
 
-VOID *MockmmDlopen(const CHAR *fileName, INT32 mode)
-{
-    return new int32_t;
+VOID *MockmmDlopen(const CHAR *file_name, INT32 mode) {
+  return new int32_t;
 }
 
-INT32 MockmmDlclose(VOID *handle)
-{
-    delete (int32_t *)handle;
-    return 0;
+INT32 MockmmDlclose(VOID *handle) {
+  delete (int32_t *)handle;
+  return 0;
 }
-
 
 constexpr const char *FUNC_NAME_INITIALIZE_NPU_SCHED = "InitializeNpuSched";
 constexpr const char *FUNC_NAME_CREATE_NPU_SCHED_MODEL_HANDLER = "CreateNpuSchedModelHandler";
@@ -67,82 +56,76 @@ constexpr const char *FUNC_NAME_UNLOAD_NPU_SCHED_MODEL = "UnloadNpuSchedModel";
 constexpr const char *FUNC_NAME_DESTROY_NPU_SCHED_MODEL_HANDLER = "DestroyNpuSchedModelHandler";
 constexpr const char *FUNC_NAME_FINALIZE_NPU_SCHED = "FinalizeNpuSched";
 
-VOID *MockmmDlsym(VOID *handle, const CHAR *func_name)
-{
-    if (std::string(FUNC_NAME_INITIALIZE_NPU_SCHED) == func_name) {
-        return MockFuncInitializeNpuSched;
-    } else if (std::string(FUNC_NAME_CREATE_NPU_SCHED_MODEL_HANDLER) == func_name) {
-        return MockFuncCreateNpuSchedModelHandler;
-    } else if (std::string(FUNC_NAME_LOAD_NPU_SCHED_MODEL) == func_name) {
-        return MockFuncLoadNpuSchedModel;
-    } else if (std::string(FUNC_NAME_DESTROY_NPU_SCHED_MODEL_HANDLER) == func_name) {
-        return MockFuncDestroyNpuSchedModelHandler;
-    } else if (std::string(FUNC_NAME_FINALIZE_NPU_SCHED) == func_name) {
-        return MockFuncFinalizeNpuSched;
-    } else if (std::string(FUNC_NAME_UNLOAD_NPU_SCHED_MODEL) == func_name) {
-        return MockFuncUnloadNpuSchedModel;
-    }
-    return nullptr;
+VOID *MockmmDlsym(VOID *handle, const CHAR *func_name) {
+  if (std::string(FUNC_NAME_INITIALIZE_NPU_SCHED) == func_name) {
+    return MockFuncInitializeNpuSched;
+  } else if (std::string(FUNC_NAME_CREATE_NPU_SCHED_MODEL_HANDLER) == func_name) {
+    return MockFuncCreateNpuSchedModelHandler;
+  } else if (std::string(FUNC_NAME_LOAD_NPU_SCHED_MODEL) == func_name) {
+    return MockFuncLoadNpuSchedModel;
+  } else if (std::string(FUNC_NAME_DESTROY_NPU_SCHED_MODEL_HANDLER) == func_name) {
+    return MockFuncDestroyNpuSchedModelHandler;
+  } else if (std::string(FUNC_NAME_FINALIZE_NPU_SCHED) == func_name) {
+    return MockFuncFinalizeNpuSched;
+  } else if (std::string(FUNC_NAME_UNLOAD_NPU_SCHED_MODEL) == func_name) {
+    return MockFuncUnloadNpuSchedModel;
+  }
+  return nullptr;
 }
-}
+}  // namespace
 class NpuSchedProcessorUTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        MOCKER(mmDlopen).defaults().will(invoke(MockmmDlopen));
-        MOCKER(mmDlclose).defaults().will(invoke(MockmmDlclose));
-        MOCKER(mmDlsym).defaults().will(invoke(MockmmDlsym));
-    }
+ protected:
+  virtual void SetUp() {
+    MOCKER(mmDlopen).defaults().will(invoke(MockmmDlopen));
+    MOCKER(mmDlclose).defaults().will(invoke(MockmmDlclose));
+    MOCKER(mmDlsym).defaults().will(invoke(MockmmDlsym));
+  }
 
-    virtual void TearDown()
-    {
-        GlobalMockObject::verify();
-    }
+  virtual void TearDown() {
+    GlobalMockObject::verify();
+  }
 };
 
+TEST_F(NpuSchedProcessorUTest, InitializeAndFinalize) {
+  void *handle = nullptr;
+  MOCKER(mmDlopen).stubs().will(returnValue(handle)).then(invoke(&MockmmDlopen));
+  NpuSchedProcessor npu_sched_processor;
+  int32_t init_ret = npu_sched_processor.Initialize(1);
+  EXPECT_EQ(init_ret, FLOW_FUNC_FAILED);
+  void *stub_not_found = nullptr;
+  MOCKER(mmDlsym).stubs().will(returnValue(stub_not_found)).then(invoke(MockmmDlsym));
+  init_ret = npu_sched_processor.Initialize(1);
+  EXPECT_EQ(init_ret, FLOW_FUNC_FAILED);
+  npu_sched_processor.Finalize();
 
-TEST_F(NpuSchedProcessorUTest, InitializeAndFinalize)
-{
-    void *handle = nullptr;
-    MOCKER(mmDlopen).stubs().will(returnValue(handle)).then(invoke(&MockmmDlopen));
-    NpuSchedProcessor npuSchedProcessor;
-    int32_t initRet = npuSchedProcessor.Initialize(1);
-    EXPECT_EQ(initRet, FLOW_FUNC_FAILED);
-    void *stubNotFound = nullptr;
-    MOCKER(mmDlsym).stubs().will(returnValue(stubNotFound)).then(invoke(MockmmDlsym));
-    initRet = npuSchedProcessor.Initialize(1);
-    EXPECT_EQ(initRet, FLOW_FUNC_FAILED);
-    npuSchedProcessor.Finalize();
-
-    initRet = npuSchedProcessor.Initialize(1);
-    EXPECT_EQ(initRet, FLOW_FUNC_SUCCESS);
-    npuSchedProcessor.Finalize();
+  init_ret = npu_sched_processor.Initialize(1);
+  EXPECT_EQ(init_ret, FLOW_FUNC_SUCCESS);
+  npu_sched_processor.Finalize();
 }
 
-TEST_F(NpuSchedProcessorUTest, LoadAndUnload)
-{
-    NpuSchedProcessor npuSchedProcessor;
-    int32_t initRet = npuSchedProcessor.Initialize(1);
-    EXPECT_EQ(initRet, FLOW_FUNC_SUCCESS);
-    FlowFuncModelParam flowFuncModelParam{};
-    QueueDevInfo tmpQueue{};
-    tmpQueue.queue_id = 1;
-    tmpQueue.device_type = 0;
-    tmpQueue.device_id = 1;
-    tmpQueue.logic_queue_id = 10;
-    tmpQueue.is_proxy_queue = true;
-    flowFuncModelParam.input_queues.emplace_back(tmpQueue);
-    tmpQueue.queue_id = 2;
-    flowFuncModelParam.output_queues.emplace_back(tmpQueue);
-    FlowFuncModel flowModel(flowFuncModelParam);
-    ModelQueueInfos modelQueueInfos;
+TEST_F(NpuSchedProcessorUTest, LoadAndUnload) {
+  NpuSchedProcessor npu_sched_processor;
+  int32_t init_ret = npu_sched_processor.Initialize(1);
+  EXPECT_EQ(init_ret, FLOW_FUNC_SUCCESS);
+  FlowFuncModelParam flow_func_model_param{};
+  QueueDevInfo tmp_queue{};
+  tmp_queue.queue_id = 1;
+  tmp_queue.device_type = 0;
+  tmp_queue.device_id = 1;
+  tmp_queue.logic_queue_id = 10;
+  tmp_queue.is_proxy_queue = true;
+  flow_func_model_param.input_queues.emplace_back(tmp_queue);
+  tmp_queue.queue_id = 2;
+  flow_func_model_param.output_queues.emplace_back(tmp_queue);
+  FlowFuncModel flow_model(flow_func_model_param);
+  ModelQueueInfos model_queue_infos;
 
-    int32_t loadRet = npuSchedProcessor.LoadNpuSchedModel(flowModel, modelQueueInfos);
-    EXPECT_EQ(loadRet, FLOW_FUNC_SUCCESS);
-    ASSERT_EQ(modelQueueInfos.input_queues.size(), 1);
-    EXPECT_EQ(modelQueueInfos.input_queues[0].queue_id, 100 + 1);
-    ASSERT_EQ(modelQueueInfos.output_queues.size(), 1);
-    EXPECT_EQ(modelQueueInfos.output_queues[0].queue_id, 100 + 2);
-    npuSchedProcessor.Finalize();
+  int32_t load_ret = npu_sched_processor.LoadNpuSchedModel(flow_model, model_queue_infos);
+  EXPECT_EQ(load_ret, FLOW_FUNC_SUCCESS);
+  ASSERT_EQ(model_queue_infos.input_queues.size(), 1);
+  EXPECT_EQ(model_queue_infos.input_queues[0].queue_id, 100 + 1);
+  ASSERT_EQ(model_queue_infos.output_queues.size(), 1);
+  EXPECT_EQ(model_queue_infos.output_queues[0].queue_id, 100 + 2);
+  npu_sched_processor.Finalize();
 }
-}
+}  // namespace FlowFunc
