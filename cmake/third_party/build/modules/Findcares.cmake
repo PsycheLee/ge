@@ -13,14 +13,23 @@ endif()
 
 include(ExternalProject)
 
-if (CMAKE_OPENSOURCE_ENV)
-    set(REQ_URL "https://gitee.com/mirrors/c-ares/repository/archive/cares-1_19_1.tar.gz")
-else ()
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares/c-ares-1.19.1.tar.gz")
-endif ()
+set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares/c-ares-1.19.1.tar.gz")
+
+# 初始化可选参数列表
+set(CARES_EXTRA_ARGS "")
+if(EXISTS ${REQ_URL})
+  message(STATUS "[c-ares] ${REQ_URL} found.")
+else()
+  message(STATUS "[c-ares] ${REQ_URL} not found, need download.")
+  set(REQ_URL "https://gitcode.com/cann-src-third-party/c-ares/releases/download/v1.19.1/c-ares-1.19.1.tar.gz")
+  list(APPEND CARES_EXTRA_ARGS
+      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
+  )
+endif()
 
 ExternalProject_Add(cares_build
                     URL ${REQ_URL}
+                    ${CARES_EXTRA_ARGS}
                     CONFIGURE_COMMAND ""
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""

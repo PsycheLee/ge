@@ -77,7 +77,7 @@ checkopts() {
   BUILD_COMPONENT_COMPILER="ge-compiler"
   BUILD_COMPONENT_EXECUTOR="ge-executor"
   BUILD_COMPONENT_DFLOW="dflow-executor"
-  THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
+  THIRD_PARTY_DL="${BASEPATH}/build_pkg_third_party.sh"
   BUILD_OUT_PATH="${BASEPATH}/build_out"
 
   if [ -n "$ASCEND_HOME_PATH" ]; then
@@ -201,10 +201,6 @@ mk_dir() {
   echo "created ${create_dir}"
 }
 
-build_3rd_lib() {
-  bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH}
-}
-
 make_package() {
   echo "---------------- Build AIR package:  $1 ----------------"
   rm -rf ${BUILD_PATH}_CPack_Packages/makeself_staging/
@@ -227,6 +223,7 @@ make_package() {
   make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
   mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
   cp ${OUTPUT_PATH}/cann-*.run ${BUILD_OUT_PATH}/
+  cp ${OUTPUT_PATH}/cann-*.run ${OUTPUT_PATH}/package
 }
 
 build_pkg() {
@@ -308,9 +305,10 @@ main() {
 
   env
   g++ -v
+
+  # 编译三方库
   if [ "X$NOT_BUILD_CANN_3RD_LIB" != "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
-    build_3rd_lib
-    CANN_3RD_LIB_PATH=${BASEPATH}/output/third_party
+    bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM}
   fi
 
   mk_dir ${OUTPUT_PATH}
@@ -321,6 +319,7 @@ main() {
   else
     echo "---------------- Build AIR package ----------------"
     mk_dir ${BUILD_OUT_PATH}
+    mk_dir ${OUTPUT_PATH}/package
     build_pkg || { echo "AIR build failed."; exit 1; }
   fi
   echo "---------------- AIR build finished ----------------"

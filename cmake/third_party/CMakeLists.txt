@@ -18,10 +18,9 @@ set(CMAKE_MODULE_PATH
 include(CMakePrintHelpers)
 include(CMakePackageConfigHelpers)
 
-message(STATUS "Variables for third_party packages:")
+message(STATUS "[Third part build] Variables for third_party packages:")
 cmake_print_variables(D_PKG_SERVER)
 cmake_print_variables(ENABLE_GITHUB)
-cmake_print_variables(CMAKE_INSTALL_PREFIX)
 cmake_print_variables(CMAKE_MODULE_PATH)
 
 set(INSTALL_BASE_DIR "")
@@ -30,48 +29,78 @@ set(INSTALL_RUNTIME_DIR bin)
 set(INSTALL_INCLUDE_DIR include)
 set(INSTALL_CONFIG_DIR cmake)
 set(CMAKE_INSTALL_LIBDIR lib)
+set(FORCE_REBUILD_CANN_3RD false)
 
-find_package(abseil-cpp MODULE REQUIRED)
-find_package(ascend_protobuf_shared MODULE REQUIRED)
-find_package(ascend_protobuf_static MODULE REQUIRED)
-find_package(cares MODULE REQUIRED)
+if (NOT DEFINED CMAKE_PREFIX_PATH)
+    set(CMAKE_PREFIX_PATH
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/json
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc_grpc
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/grpc
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/ascend_protobuf
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/ascend_protobuf_static
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/symengine/lib/cmake/symengine
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/boost/lib/cmake/Boost-1.87.0
+        ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
+    )
+endif()
+
 find_package(grpc MODULE REQUIRED)
-find_package(json MODULE REQUIRED)
-find_package(openssl MODULE REQUIRED)
-find_package(protobuf_static MODULE REQUIRED)
-find_package(protoc MODULE REQUIRED)
 find_package(protoc_grpc MODULE REQUIRED)
+# protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp，protobuf_static，cares，re2
+if(TARGET protoc_grpc_build OR TARGET grpc_build)
+    set(FORCE_REBUILD_CANN_3RD true)
+endif()
+find_package(abseil-cpp MODULE REQUIRED)
+find_package(protobuf_static MODULE REQUIRED)
+find_package(cares MODULE REQUIRED)
 find_package(re2 MODULE REQUIRED)
+# grpc_build需要编译则强制重新编译zlib，openssl
+if(TARGET grpc_build)
+    set(FORCE_REBUILD_CANN_3RD true)
+else()
+    set(FORCE_REBUILD_CANN_3RD false)
+endif()
 find_package(zlib MODULE REQUIRED)
 find_package(zlib_bin MODULE REQUIRED)
+find_package(openssl MODULE REQUIRED)
+# 以下独立判断是否重新编译
+find_package(ascend_protobuf_shared MODULE REQUIRED)
+find_package(ascend_protobuf_static MODULE REQUIRED)
+find_package(json MODULE REQUIRED)
+find_package(protoc MODULE REQUIRED)
 find_package(boost MODULE REQUIRED)
 find_package(symengine MODULE REQUIRED)
 
-set(ALL_VALID_TARGETS
-        abseil_build
+# abseil_build，cares_build，re2_build只在被依赖时编译，不主动编译
+set(selected_targets
         ascend_protobuf_build
         ascend_protobuf_static_build
-        cares_build
         grpc_build
         json_build
         openssl_build
         protobuf_static_build
         protoc_build
         protoc_grpc_build
-        re2_build
         zlib_build
         zlib_bin_build
         boost_build
         symengine_build
 )
 
-set(selected_targets
-        ${ALL_VALID_TARGETS}
-        )
-message(STATUS "Building default targets")
-
+message(STATUS "[Third part build] Building default targets")
 add_custom_target(select_targets)
-add_dependencies(select_targets ${selected_targets})
+foreach(dep ${selected_targets})
+    if(TARGET ${dep})
+        add_dependencies(select_targets ${dep})
+        message(STATUS "[Third part build] add dependence:${dep} success.")
+    else()
+        message(STATUS "[Third part build] add dependence:${dep} ignored.")
+    endif()
+endforeach()
+
 install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/scripts/modules
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/cmake
+        DESTINATION ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake
 )

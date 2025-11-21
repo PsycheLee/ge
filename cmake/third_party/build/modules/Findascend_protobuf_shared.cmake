@@ -13,38 +13,69 @@ endif ()
 
 include(ExternalProject)
 
-if (CMAKE_OPENSOURCE_ENV)
-    set(REQ_URL "https://gitee.com/src-openeuler/protobuf/raw/master/protobuf-all-25.1.tar.gz")
-else ()
+# 从已经下载好的路径找
+find_path(ASCEND_PROTOBUF_SHARED_INCLUDE
+    NAMES google/protobuf/api.pb.h
+    NO_CMAKE_SYSTEM_PATH
+    NO_CMAKE_FIND_ROOT_PATH)
+find_library(ASCEND_PROTOBUF_SHARED_LIBRARY
+    NAMES libascend_protobuf.so
+    PATH_SUFFIXES lib lib64
+    NO_CMAKE_SYSTEM_PATH
+    NO_CMAKE_FIND_ROOT_PATH)
+
+if(ASCEND_PROTOBUF_SHARED_INCLUDE AND ASCEND_PROTOBUF_SHARED_LIBRARY)
+    set(ascend_protobuf_shared_FOUND TRUE)
+else()
+    set(ascend_protobuf_shared_FOUND FALSE)
+endif()
+
+if(ascend_protobuf_shared_FOUND)
+    message(STATUS "[ascend protobuf shared] ascend_protobuf_shared found, skip compiling..")
+else()
+    message(STATUS "[ascend protobuf shared] ascend protobuf shared not found, finding binary file..")
+
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
-endif ()
+    # 初始化可选参数列表
+    set(PROTOBUF_EXTRA_ARGS "")
+    if(EXISTS ${REQ_URL})
+        message(STATUS "[ascend protobuf shared] ${REQ_URL} found, start compile.")
+    else()
+        message(STATUS "[ascend protobuf shared] ${REQ_URL} not found, need download.")
+        set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
+        list(APPEND PROTOBUF_EXTRA_ARGS
+            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf
+        )
+    endif()
+    
+    set(protobuf_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2 -Dgoogle=ascend_private")
+    set(protobuf_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 
-set(protobuf_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2 -Dgoogle=ascend_private")
-set(protobuf_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
+    ExternalProject_Add(ascend_protobuf_build
+                        URL ${REQ_URL}
+                        ${PROTOBUF_EXTRA_ARGS}
+                        PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
+                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                            -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
+                            -Dprotobuf_WITH_ZLIB=OFF
+                            -DLIB_PREFIX=ascend_
+                            -DCMAKE_SKIP_RPATH=TRUE
+                            -Dprotobuf_BUILD_TESTS=OFF
+                            -DBUILD_SHARED_LIBS=ON
+                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
+                            -DCMAKE_CXX_LDFLAGS=${protobuf_LDFLAGS}
+                            -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/ascend_protobuf
+                            -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
+                            -Dprotobuf_ABSL_PROVIDER=module
+                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                            <SOURCE_DIR>
+                        BUILD_COMMAND $(MAKE)
+                        INSTALL_COMMAND $(MAKE) install
+                        EXCLUDE_FROM_ALL TRUE
+    )
 
-ExternalProject_Add(ascend_protobuf_build
-                    URL ${REQ_URL}
-                    PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
-                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                        -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
-                        -Dprotobuf_WITH_ZLIB=OFF
-                        -DLIB_PREFIX=ascend_
-                        -DCMAKE_SKIP_RPATH=TRUE
-                        -Dprotobuf_BUILD_TESTS=OFF
-                        -DBUILD_SHARED_LIBS=ON
-                        -DCMAKE_CXX_STANDARD=14
-                        -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
-                        -DCMAKE_CXX_LDFLAGS=${protobuf_LDFLAGS}
-                        -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                        -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/ascend_protobuf
-                        -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
-                        -Dprotobuf_ABSL_PROVIDER=module
-                        -DABSL_ROOT_DIR=${abseil_SOURCE_DIR}
-                        <SOURCE_DIR>
-                    BUILD_COMMAND $(MAKE)
-                    INSTALL_COMMAND $(MAKE) install
-                    EXCLUDE_FROM_ALL TRUE
-)
-
-add_dependencies(ascend_protobuf_build abseil_build)
+    add_dependencies(ascend_protobuf_build abseil_build)
+endif()
