@@ -7,94 +7,156 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-add_library(graph_tuner_headers INTERFACE)
-target_include_directories(graph_tuner_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/graph_tuner
-)
+if (ENABLE_PKG)
+    add_library(hccl_headers INTERFACE)
+    target_include_directories(hccl_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include
+            ${ASCEND_INSTALL_PATH}/include/hccl
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
+    )
 
-add_library(hccl_headers INTERFACE)
-target_include_directories(hccl_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/hccl
-    ${ASCEND_INSTALL_PATH}/include/experiment/hccl/external
-    ${ASCEND_INSTALL_PATH}/include/experiment/hccl/external/hccl
-)
+    add_library(datagw_headers INTERFACE)
+    target_include_directories(datagw_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu
+            ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu/queue_schedule
+            ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu/aicpu_schedule
+            ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu/tsd
+            ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu/common
+    )
 
-add_library(mmpa_headers INTERFACE)
-target_include_directories(mmpa_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/mmpa
-    ${ASCEND_INSTALL_PATH}/include/experiment/mmpa/sub_inc
-)
+    add_library(slog_headers INTERFACE)
+    target_include_directories(slog_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    )
 
-add_library(licctrl_headers INTERFACE)
-target_include_directories(licctrl_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/licctrl
-)
+    add_library(runtime_headers INTERFACE)
+    target_include_directories(runtime_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+            ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
+            ${ASCEND_INSTALL_PATH}/include
+            ${ASCEND_INSTALL_PATH}/include/acl
+            ${ASCEND_INSTALL_PATH}/include/acl/error_codes
+    )
 
-add_library(msprof_headers INTERFACE)
-target_include_directories(msprof_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/msprof
-    ${ASCEND_INSTALL_PATH}/include/experiment/msprof/toolchain
-)
+    add_library(adump_headers INTERFACE)
+    target_include_directories(adump_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/dump
+    )
 
-add_library(runtime_headers INTERFACE)
-target_include_directories(runtime_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/runtime
-    ${ASCEND_INSTALL_PATH}/include/experiment/runtime/runtime
-    ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external
-    ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external/runtime
-)
+    add_library(msprof_headers INTERFACE)
+    target_include_directories(msprof_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+            ${ASCEND_INSTALL_PATH}/pkg_inc/toolchain
+    )
 
-add_library(datagw_headers INTERFACE)
-target_include_directories(datagw_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/queue_schedule
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/aicpu_schedule
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/aicpu_schedule/aicpu_sharder
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/tsd
-    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/common
-)
+    add_library(mmpa_headers INTERFACE)
+    target_include_directories(mmpa_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/
+            ${ASCEND_INSTALL_PATH}/include/mmpa
+            ${ASCEND_INSTALL_PATH}/include/mmpa/sub_inc
+    )
 
-add_library(slog_headers INTERFACE)
-target_include_directories(slog_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/base
-)
+    add_library(ascendcl_headers INTERFACE)
+    target_include_directories(ascendcl_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include
+            ${ASCEND_INSTALL_PATH}/include/acl
+    )
+else ()
+    add_library(graph_tuner_headers INTERFACE)
+    target_include_directories(graph_tuner_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/graph_tuner
+    )
 
-add_library(opat_headers INTERFACE)
-target_include_directories(opat_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/opat
-)
+    add_library(hccl_headers INTERFACE)
+    target_include_directories(hccl_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/hccl
+            ${ASCEND_INSTALL_PATH}/include/experiment/hccl/external
+            ${ASCEND_INSTALL_PATH}/include/experiment/hccl/external/hccl
+    )
 
-add_library(opcompiler_headers INTERFACE)
-target_include_directories(opcompiler_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/opcompiler
-    ${ASCEND_INSTALL_PATH}/include/experiment/opcompiler/tensor_engine
-)
+    add_library(mmpa_headers INTERFACE)
+    target_include_directories(mmpa_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/mmpa
+            ${ASCEND_INSTALL_PATH}/include/experiment/mmpa/sub_inc
+    )
 
-add_library(adump_headers INTERFACE)
-target_include_directories(adump_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/adump
-)
+    add_library(licctrl_headers INTERFACE)
+    target_include_directories(licctrl_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/licctrl
+    )
 
-add_library(ascendcl_headers INTERFACE)
-target_include_directories(ascendcl_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include
-    ${ASCEND_INSTALL_PATH}/include/acl
-)
+    add_library(msprof_headers INTERFACE)
+    target_include_directories(msprof_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/msprof
+            ${ASCEND_INSTALL_PATH}/include/experiment/msprof/toolchain
+    )
 
-add_library(unified_dlog_headers INTERFACE)
-target_include_directories(unified_dlog_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/base
-)
+    add_library(runtime_headers INTERFACE)
+    target_include_directories(runtime_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/runtime
+            ${ASCEND_INSTALL_PATH}/include/experiment/runtime/runtime
+            ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external
+            ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external/runtime
+    )
+
+    add_library(datagw_headers INTERFACE)
+    target_include_directories(datagw_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/queue_schedule
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/aicpu_schedule
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/aicpu_schedule/aicpu_sharder
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/tsd
+            ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/common
+    )
+
+    add_library(slog_headers INTERFACE)
+    target_include_directories(slog_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    )
+
+    add_library(opat_headers INTERFACE)
+    target_include_directories(opat_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/opat
+    )
+
+    add_library(opcompiler_headers INTERFACE)
+    target_include_directories(opcompiler_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include/experiment
+            ${ASCEND_INSTALL_PATH}/include/experiment/opcompiler
+            ${ASCEND_INSTALL_PATH}/include/experiment/opcompiler/tensor_engine
+    )
+
+    add_library(adump_headers INTERFACE)
+    target_include_directories(adump_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/adump
+    )
+
+    add_library(ascendcl_headers INTERFACE)
+    target_include_directories(ascendcl_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/include
+            ${ASCEND_INSTALL_PATH}/include/acl
+    )
+
+    add_library(unified_dlog_headers INTERFACE)
+    target_include_directories(unified_dlog_headers INTERFACE
+            ${ASCEND_INSTALL_PATH}/pkg_inc
+            ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    )
+endif ()

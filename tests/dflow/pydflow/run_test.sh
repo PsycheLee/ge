@@ -137,7 +137,7 @@ main() {
       mk_dir "${PYDFLOW_BUILD_PATH}"
       cd "${PYDFLOW_BUILD_PATH}"
 
-      export PYTHONPATH=$PYTHONPATH:${BASEPATH}/dflow/pydflow/python/
+      export PYTHONPATH=${BASEPATH}/dflow/pydflow/python:$PYTHONPATH
       echo "PYTHONPATH=${PYTHONPATH}"
       ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_dflow -m unittest discover -v ${PYDFLOW_TEST_PATH}/ut
       echo "run ut end"
@@ -155,7 +155,7 @@ main() {
       mk_dir "${PYDFLOW_BUILD_PATH}"
       cd "${PYDFLOW_BUILD_PATH}"
 
-      export PYTHONPATH=$PYTHONPATH:${BASEPATH}/dflow/pydflow/python/
+      export PYTHONPATH=${BASEPATH}/dflow/pydflow/python/:$PYTHONPATH
       echo "PYTHONPATH=${PYTHONPATH}"
       ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_dflow -m unittest discover -v ${PYDFLOW_TEST_PATH}/st
       echo "run st end"
