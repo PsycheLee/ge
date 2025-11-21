@@ -119,7 +119,6 @@ set(COMPILER_SRC_LIST
     "graph/build/stream/attach_resource_assign_helper.cc"
     "graph/build/stream/logical_stream_allocator.cc"
     "graph/build/stream/stream_allocator.cc"
-    "graph/build/stream/stream_info.cc"
     "graph/build/stream/dynamic_stream_allocator.cc"
     "graph/build/stream/stream_utils.cc"
     "graph/build/memory/binary_block_mem_assigner.cc"

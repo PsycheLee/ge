@@ -27,7 +27,6 @@
 #include "graph/build/task_generator_utils.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "ge_running_env/op_reg.h"
-#include "graph/build/stream/stream_info.h"
 
 extern std::string g_runtime_stub_mock;
 
@@ -1080,9 +1079,6 @@ TEST_F(UtestStreamAllocator, UpdateActiveStreamsForSwitchNodes_success) {
   auto op_desc = node_active->GetOpDesc();
   int64_t stream_id = op_desc->GetStreamId();
   EXPECT_EQ(stream_id, 5);
-
-  StreamGraph stream_graph = StreamGraph(graph);
-  EXPECT_EQ(stream_graph.ToDotString().empty(), false);
 }
 
 TEST_F(UtestStreamAllocator, NoNeedUpdateActiveStreamsForSwitchNodes_success) {

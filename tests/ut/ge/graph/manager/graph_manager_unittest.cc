@@ -81,52 +81,6 @@ const uint32_t kDoneAdded = 2;
 }
 
 namespace ge {
-namespace {
-Graph BuildHCCLGraph() {
-  DEF_GRAPH(g1) {
-                  CHAIN(NODE("data1", DATA)->NODE("hcom1", HCOMALLREDUCE)->NODE("relu1", RELU)->NODE("output", NETOUTPUT));
-                  CHAIN(NODE("data2", DATA)->NODE("hcom1")->NODE("relu2", RELU)->NODE("output"));
-                };
-  return ToGeGraph(g1);
-}
-void CreateSummaryCompiledModelWithStreamInfo(GraphNodePtr &graph_node, GeModelPtr &ge_model) {
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(BuildHCCLGraph());;
-  auto hcom1 = compute_graph->FindNode("hcom1");
-  hcom1->GetOpDesc()->SetStreamId(1);
-  AttrUtils::SetInt(hcom1->GetOpDesc(), "used_stream_num", 3);
-  AttrUtils::SetStr(hcom1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "aaa");
-  AttrUtils::SetInt(hcom1->GetOpDesc(), "_logic_stream_id", 1);
-  hcom1->GetOpDesc()->SetAttachedStreamIds({3});
-  auto relu1 = compute_graph->FindNode("relu1");
-  relu1->GetOpDesc()->SetStreamId(0);
-  AttrUtils::SetInt(relu1->GetOpDesc(), "_logic_stream_id", 0);
-  auto relu2 = compute_graph->FindNode("relu2");
-  relu2->GetOpDesc()->SetStreamId(2);
-  AttrUtils::SetInt(relu2->GetOpDesc(), "_logic_stream_id", 2);
-  std::map<int64_t, int64_t> split_logic_stream_2_origin_logic_stream = {{0, 0}, {1, 1}, {2, 2}, {3, 3}};
-  compute_graph->SetExtAttr("_split_logic_stream_2_origin_logic_stream", split_logic_stream_2_origin_logic_stream);
-  std::vector<int64_t> custom_logical_stream_ids = {2};
-  compute_graph->SetExtAttr("_custom_logical_stream_ids", custom_logical_stream_ids);
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-
-  ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(compute_graph);
-  ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
-  ge_root_model->SetModelId(1U);
-
-  GraphId graph_id = 1;
-  graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->SetGeRootModel(ge_root_model);
-  graph_node->SetComputeGraph(compute_graph);
-
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, 512);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 1024);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 4);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 2);
-}
-}
 class TestCastKernel : public ge::Kernel {
   public:
     Status Compute(const ge::OpDescPtr op_desc_ptr, const std::vector<ge::ConstGeTensorPtr> &input,
@@ -3941,135 +3895,6 @@ TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_success) {
   }
 }
 
-TEST_F(UtestGraphManagerTest, GetCompiledGraphSummaryWithStreamInfo_KnownGraph_Success) {
-  GraphManager graph_manager;
-  GraphNodePtr graph_node;
-  GeModelPtr ge_model;
-  CreateSummaryCompiledModelWithStreamInfo(graph_node, ge_model);
-
-  GraphId graph_id = 1;
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  graph_node->SetBuildFlag(true);
-  graph_node->SetCompiledFlag(true);
-
-  CompiledGraphSummaryPtr summary = nullptr;
-  EXPECT_EQ(graph_manager.GetCompiledGraphSummary(graph_id, summary), SUCCESS);
-  EXPECT_NE(summary, nullptr);
-  std::shared_ptr<StreamAllocationSummary> stream_summary;
-  ASSERT_EQ(summary->GetStreamAllocationSummary(stream_summary), SUCCESS);
-  auto graph_to_stream_infos = stream_summary->GetAllLogicalStreamInfos();
-  auto iter = graph_to_stream_infos.find("g1");
-  ASSERT_TRUE(iter != graph_to_stream_infos.end());
-  ASSERT_EQ(iter->second.size(), 4U);
-  const auto logical_stream_0_info = iter->second[0];
-  EXPECT_EQ(logical_stream_0_info.GetLogicalStreamId(), 0);
-  EXPECT_NE(logical_stream_0_info.GetAllNodes().size(), 0U);
-  EXPECT_EQ(logical_stream_0_info.GetPhysicalStreamNum(), 1);
-  const auto logical_stream_1_info = iter->second[1];
-  EXPECT_EQ(logical_stream_1_info.GetHcclFollowedStreamNum(), 3U);
-  std::vector<int64_t> expect_attached_stream_ids = {3};
-  EXPECT_EQ(logical_stream_1_info.GetAttachedStreamIds(), expect_attached_stream_ids);
-  std::string expect_user_stream_label = "aaa";
-  EXPECT_EQ(logical_stream_1_info.GetUsrStreamLabel().GetString(), expect_user_stream_label);
-  std::string expect_stream_info_str =
-      "logic_stream_id: 1, user_stream_label: aaa, is_assigned_by_user_stream_pass: false, attached_stream_ids: 3 "
-      ", physical_model_stream_num: 1, hccl_followed_stream_num: 3.\n";
-  EXPECT_EQ(logical_stream_1_info.ToStringInfo().GetString(), expect_stream_info_str);
-  const auto logical_stream_2_info = iter->second[2];
-  EXPECT_EQ(logical_stream_2_info.IsAssignedByStreamPass(), true);
-
-  const auto &stream_graphs = stream_summary->ToStreamGraph();
-  auto stream_graph_iter = stream_graphs.find("g1");
-  ASSERT_TRUE(stream_graph_iter != stream_graphs.end());
-  EXPECT_NE(stream_graph_iter->second.GetLength(), 0);
-
-  std::map<AscendString, std::vector<AscendString>> graph_to_string_infos;
-  ASSERT_EQ(GEStreamAllocationSummaryGetStringInfos(*summary, graph_to_string_infos), SUCCESS);
-  ASSERT_EQ(graph_to_string_infos.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_string_infos.begin()->second[1].GetString(), expect_stream_info_str);
-
-  std::map<AscendString, std::vector<int64_t>> graph_to_logical_stream_ids;
-  ASSERT_EQ(GEStreamAllocationSummaryGetLogicalStreamIds(*summary, graph_to_logical_stream_ids), SUCCESS);
-  EXPECT_EQ(graph_to_logical_stream_ids.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_logical_stream_ids.begin()->second[1], 1U);
-
-  std::map<AscendString, std::vector<AscendString>> graph_to_user_stream_labels;
-  ASSERT_EQ(GEStreamAllocationSummaryGetUsrStreamLabels(*summary, graph_to_user_stream_labels), SUCCESS);
-  EXPECT_EQ(graph_to_user_stream_labels.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_user_stream_labels.begin()->second[1].GetString(), expect_user_stream_label);
-
-  std::map<AscendString, std::vector<bool>> graph_to_is_assigned_by_stream_pass;
-  ASSERT_EQ(GEStreamAllocationSummaryIsAssignedByStreamPass(*summary, graph_to_is_assigned_by_stream_pass), SUCCESS);
-  EXPECT_EQ(graph_to_is_assigned_by_stream_pass.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_is_assigned_by_stream_pass.begin()->second[1], false);
-
-  std::map<AscendString, std::vector<std::vector<int64_t>>> graph_to_attached_stream_ids;
-  ASSERT_EQ(GEStreamAllocationSummaryGetAttachedStreamIds(*summary, graph_to_attached_stream_ids), SUCCESS);
-  EXPECT_EQ(graph_to_attached_stream_ids.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_attached_stream_ids.begin()->second[1], expect_attached_stream_ids);
-
-  std::map<AscendString, std::vector<int64_t>> graph_to_physical_stream_nums;
-  ASSERT_EQ(GEStreamAllocationSummaryGetPhysicalStreamNums(*summary, graph_to_physical_stream_nums), SUCCESS);
-  EXPECT_EQ(graph_to_physical_stream_nums.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_physical_stream_nums.begin()->second[1], 1U);
-
-  std::map<AscendString, std::vector<int64_t>> graph_to_hccl_followed_stream_nums;
-  ASSERT_EQ(GEStreamAllocationSummaryGetHcclFollowedStreamNums(*summary, graph_to_hccl_followed_stream_nums), SUCCESS);
-  EXPECT_EQ(graph_to_hccl_followed_stream_nums.begin()->second.size(), 4U);
-  EXPECT_EQ(graph_to_hccl_followed_stream_nums.begin()->second[1], 3U);
-
-  std::map<AscendString, std::vector<std::vector<GNode>>> graph_to_all_nodes;
-  ASSERT_EQ(GEStreamAllocationSummaryGetAllNodes(*summary, graph_to_all_nodes), SUCCESS);
-  EXPECT_EQ(graph_to_all_nodes.begin()->second.size(), 4U);
-  EXPECT_NE(graph_to_all_nodes.begin()->second[1].size(), 0U);
-
-  std::map<AscendString, AscendString> graph_to_stream_graphs;
-  ASSERT_EQ(GEStreamAllocationSummaryGetStreamGraphs(*summary, graph_to_stream_graphs), SUCCESS);
-  EXPECT_NE(graph_to_stream_graphs.begin()->second.GetLength(), 0U);
-}
-
-TEST_F(UtestGraphManagerTest, GetCompiledGraphSummaryWithStreamInfo_UnknownGraph_Success) {
-  GraphManager graph_manager;
-  GraphNodePtr graph_node;
-  GeModelPtr ge_model;
-  CreateSummaryCompiledModelWithStreamInfo(graph_node, ge_model);
-  ge_model->GetGraph()->SetGraphUnknownFlag(true);
-
-  GraphId graph_id = 1;
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  graph_node->SetBuildFlag(true);
-  graph_node->SetCompiledFlag(true);
-
-  CompiledGraphSummaryPtr summary = nullptr;
-  EXPECT_EQ(graph_manager.GetCompiledGraphSummary(graph_id, summary), SUCCESS);
-  EXPECT_NE(summary, nullptr);
-  std::shared_ptr<StreamAllocationSummary> stream_summary;
-  ASSERT_EQ(summary->GetStreamAllocationSummary(stream_summary), SUCCESS);
-  auto graph_to_stream_infos = stream_summary->GetAllLogicalStreamInfos();
-  auto iter = graph_to_stream_infos.find("g1");
-  ASSERT_TRUE(iter != graph_to_stream_infos.end());
-  ASSERT_EQ(iter->second.size(), 4U);
-  const auto logical_stream_0_info = iter->second[0];
-  EXPECT_EQ(logical_stream_0_info.GetLogicalStreamId(), 0);
-  EXPECT_EQ(logical_stream_0_info.GetPhysicalStreamNum(), 1);
-  const auto logical_stream_1_info = iter->second[1];
-  std::vector<int64_t> expect_attached_stream_ids = {3};
-  EXPECT_EQ(logical_stream_1_info.GetAttachedStreamIds(), expect_attached_stream_ids);
-  std::string expect_user_stream_label = "aaa";
-  EXPECT_EQ(logical_stream_1_info.GetUsrStreamLabel().GetString(), expect_user_stream_label);
-  std::string expect_stream_info_str =
-      "logic_stream_id: 1, user_stream_label: aaa, is_assigned_by_user_stream_pass: false, attached_stream_ids: 3 "
-      ", physical_model_stream_num: 1, hccl_followed_stream_num: 0.\n";
-  EXPECT_EQ(logical_stream_1_info.ToStringInfo().GetString(), expect_stream_info_str);
-  const auto logical_stream_2_info = iter->second[2];
-  EXPECT_EQ(logical_stream_2_info.IsAssignedByStreamPass(), true);
-
-  const auto &stream_graphs = stream_summary->ToStreamGraph();
-  auto stream_graph_iter = stream_graphs.find("g1");
-  ASSERT_TRUE(stream_graph_iter != stream_graphs.end());
-  EXPECT_NE(stream_graph_iter->second.GetLength(), 0);
-}
-
 TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_failed) {
   GraphManager graph_manager;
   GraphNodePtr graph_node;
@@ -4113,8 +3938,8 @@ TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_failed) {
   {
     // check event/stream num
     size_t num = 0;
-    EXPECT_EQ(summary->GetStreamNum(num), domi::SUCCESS);
-    EXPECT_TRUE(num == 1);
+    EXPECT_EQ(summary->GetStreamNum(num), FAILED);
+    EXPECT_TRUE(num == 0);
     EXPECT_EQ(summary->GetEventNum(num), FAILED);
     EXPECT_TRUE(num == 0);
   }

@@ -45,9 +45,6 @@ class CompiledGraphSummary::SummaryData {
   size_t GetRefreshableFeatureMemorySize() const { return refreshable_feature_mem_size_; }
   size_t GetStreamNum() const { return stream_num_; }
   size_t GetEventNum() const { return event_num_; }
-  std::shared_ptr<StreamAllocationSummary> GetStreamAllocationSummary() {
-    return stream_allocation_summary_;
-  }
   std::vector<ge::Shape> GetOutputShapes() { return netoutput_shapes_; }
   std::vector<ge::DataType> GetOutputDtypes() { return netoutput_dtypes_;}
   std::vector<std::pair<uint32_t, uint32_t>> GetIOIndexesWithSameAddr() const { return io_indexes_with_same_addr_; }
@@ -86,56 +83,7 @@ class CompiledGraphSummary::SummaryData {
   std::vector<ge::DataType> netoutput_dtypes_;
   std::vector<std::pair<uint32_t, uint32_t>> io_indexes_with_same_addr_;
   std::vector<ExternalWeightDescPtr> external_weight_paths_;
-  std::shared_ptr<StreamAllocationSummary> stream_allocation_summary_{nullptr};
 };
-
-class StreamAllocationSummary::StreamAllocationSummaryImpl {
- public:
-  const std::map<AscendString, AscendString> &ToStreamGraph() const;
-  const std::map<AscendString, std::vector<LogicalStreamAllocationInfo>> &GetAllLogicalStreamInfos() const;
-  Status CollectStreamInfos(const GeRootModelPtr &ge_root_model);
-
- private:
-  Status CollectStreamInfosFromKnownGraph(const ComputeGraphPtr graph,
-                                          std::vector<LogicalStreamAllocationInfo> &logical_stream_infos);
-  Status CollectStreamInfosFromUnKnownGraph(const ComputeGraphPtr graph,
-                                            std::vector<LogicalStreamAllocationInfo> &logical_stream_infos);
-
- private:
-  std::map<AscendString, AscendString> graph_to_stream_graph_;
-  std::map<AscendString, std::vector<LogicalStreamAllocationInfo>> graph_to_logical_stream_infos_;
-};
-
-class LogicalStreamAllocationInfo::LogicalStreamAllocationInfoImpl {
- public:
-  LogicalStreamAllocationInfoImpl();
-  ~LogicalStreamAllocationInfoImpl() = default;
-  AscendString ToStringInfo() const;
-  int64_t GetLogicalStreamId() const;
-  AscendString GetUsrStreamLabel() const;
-  bool IsAssignedByStreamPass() const;
-  std::vector<int64_t> GetAttachedStreamIds() const;
-  size_t GetPhysicalStreamNum() const;
-  size_t GetHcclFollowedStreamNum() const;
-  const std::vector<GNode> &GetAllNodes() const;
-  void SetLogicalStreamId(int64_t logical_stream_id);
-  void SetUsrStreamLabel(const std::string &usr_stream_label);
-  void SetIsAssignedByUsrStreamPass(bool is_assigned_by_usr_stream_pass);
-  void SetAttachedStreamIds(const std::vector<int64_t> &attached_stream_ids);
-  void SetPhysicalStreamNum(size_t physical_stream_num);
-  void SetHcclFollowedStreamNum(size_t hccl_followed_stream_num);
-  void AppendNode(const NodePtr &node);
-
- private:
-  int64_t logical_stream_id_;
-  std::string usr_stream_label_;
-  bool is_assigned_by_usr_stream_pass_;
-  std::vector<int64_t> attached_stream_ids_;
-  size_t physical_stream_num_;
-  size_t hccl_followed_stream_num_;
-  std::vector<GNode> nodes_;
-};
-
 }  // namespace ge
 
 #endif  // GE_GRAPH_BUILD_GRAPH_COMPILE_SUMMARY_IMPL_H
