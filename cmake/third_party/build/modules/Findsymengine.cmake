@@ -24,7 +24,6 @@ else()
         message(STATUS "[symengine] ${MOD_FILE} found, symengine is ready with patch installed.")
     elseif(EXISTS ${CMAKE_FILE})
         message(STATUS "[symengine] ${CMAKE_FILE} found, symengine is ready without patch installed.")
-        set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/symengine")
         list(APPEND SYMENGINE_EXTRA_ARGS
             PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/symengine_add_mod.patch
         )
@@ -40,7 +39,7 @@ else()
     set(SYMENGINE_CXXFLAGS "-O2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack -s -D_FORTIFY_SOURCE=2 -Wno-maybe-uninitialized -Wno-unused-parameter -D_GLIBCXX_USE_CXX11_ABI=0 -Wl,-Bsymbolic")
 
     ExternalProject_Add(symengine_build
-            SOURCE_DIR ${REQ_URL}
+            SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/symengine
             ${SYMENGINE_EXTRA_ARGS}
             TLS_VERIFY OFF
             CONFIGURE_COMMAND ${CMAKE_COMMAND}
@@ -52,8 +51,8 @@ else()
                 -DWITH_SYMENGINE_THREAD_SAFE:BOOL=ON
                 -DCMAKE_CXX_EXTENSIONS=OFF
                 -DCMAKE_CXX_FLAGS=${SYMENGINE_CXXFLAGS}
-                -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
+                -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                 -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/symengine
                 <SOURCE_DIR>
             BUILD_COMMAND $(MAKE)

@@ -31,6 +31,12 @@ set(INSTALL_CONFIG_DIR cmake)
 set(CMAKE_INSTALL_LIBDIR lib)
 set(FORCE_REBUILD_CANN_3RD false)
 
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif(CCACHE_PROGRAM)
+
 if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
         ${CMAKE_THIRD_PARTY_LIB_DIR}/json
@@ -49,7 +55,7 @@ endif()
 
 find_package(grpc MODULE REQUIRED)
 find_package(protoc_grpc MODULE REQUIRED)
-# protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp，protobuf_static，cares，re2
+# protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
 if(TARGET protoc_grpc_build OR TARGET grpc_build)
     set(FORCE_REBUILD_CANN_3RD true)
 endif()
@@ -57,7 +63,7 @@ find_package(abseil-cpp MODULE REQUIRED)
 find_package(protobuf_static MODULE REQUIRED)
 find_package(cares MODULE REQUIRED)
 find_package(re2 MODULE REQUIRED)
-# grpc_build需要编译则强制重新编译zlib，openssl
+# grpc_build需要编译则强制重新编译zlib,openssl
 if(TARGET grpc_build)
     set(FORCE_REBUILD_CANN_3RD true)
 else()
@@ -74,7 +80,7 @@ find_package(protoc MODULE REQUIRED)
 find_package(boost MODULE REQUIRED)
 find_package(symengine MODULE REQUIRED)
 
-# abseil_build，cares_build，re2_build只在被依赖时编译，不主动编译
+# abseil_build,cares_build,re2_build只在被依赖时编译,不主动编译
 set(selected_targets
         ascend_protobuf_build
         ascend_protobuf_static_build

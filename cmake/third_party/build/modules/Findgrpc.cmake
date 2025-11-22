@@ -41,7 +41,7 @@ else()
         message(STATUS "[grpc] ${REQ_URL} found, start compile.")
     else()
         message(STATUS "[grpc] ${REQ_URL} not found, need download.")
-        set(REQ_URL "https://github.com/grpc/grpc/archive/refs/tags/v1.60.0.tar.gz")
+        set(REQ_URL "https://gitcode.com/cann-src-third-party/grpc/releases/download/v1.60.0/grpc-1.60.0.tar.gz")
         list(APPEND GRPC_EXTRA_ARGS
             DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/grpc
         )
@@ -79,8 +79,8 @@ else()
                             # grpc option
                             -DCMAKE_CXX_STANDARD=14
                             -DCMAKE_CXX_FLAGS=${GRPC_CXX_FLAGS}
-                            -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
-                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+                            -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
+                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                             -DCMAKE_BUILD_TYPE=Release
                             -DgRPC_BUILD_TESTS=OFF
                             -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
