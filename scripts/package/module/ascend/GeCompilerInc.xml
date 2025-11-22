@@ -85,10 +85,10 @@
         <file value="ir2tf_op_mapping_lib.json" dst_path="lib64/plugin/opskernel/config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="440" pkg_inner_softlink="ge-compiler:lib64/plugin/opskernel/config/ir2tf_op_mapping_lib.json"/>
         <file value="aicpu_ops_parallel_rule.json" dst_path="lib64/plugin/opskernel/config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="440" pkg_inner_softlink="ge-compiler:lib64/plugin/opskernel/config/aicpu_ops_parallel_rule.json"/>
     </file_info>
-    <file_info value="lib64" copy_type="source" src_path="compiler/graphcompiler/engines/nneng/optimizer/fe_config/" dst_path="/lib64/plugin/opskernel/fe_config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/fe_config" install_type="all" install_mod="440">
+    <file_info value="lib64" copy_type="source" src_path="compiler/graphcompiler/engines/nneng/optimizer/fe_config/" dst_path="lib64/plugin/opskernel/fe_config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/fe_config" install_type="all" install_mod="440">
         <file value="fe.ini"/>
     </file_info>
-    <file_info value="lib64" copy_type="source" src_path="compiler/graphcompiler/engines/fftseng/common/ffts_config/" dst_path="/lib64/plugin/opskernel/ffts_config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/ffts_config" install_type="all" install_mod="440">
+    <file_info value="lib64" copy_type="source" src_path="compiler/graphcompiler/engines/fftseng/common/ffts_config/" dst_path="lib64/plugin/opskernel/ffts_config" install_path="$(TARGET_ENV)/lib64/plugin/opskernel/ffts_config" install_type="all" install_mod="440">
         <file value="ffts.ini"/>
     </file_info>
 </block>
