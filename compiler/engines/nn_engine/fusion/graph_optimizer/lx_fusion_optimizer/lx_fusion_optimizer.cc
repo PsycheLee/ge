@@ -51,7 +51,8 @@ Status LxFusionOptimizer::Initialize() {
            return FAILED);
   if (lx_fusion_plugin_manager_->OpenPlugin(plugin_path) != SUCCESS) {
     FE_LOGW("Failed to open %s.", plugin_path.c_str());
-    return FAILED;
+    lx_fusion_plugin_manager_.reset();
+    return SUCCESS;
   }
 
   if (InitFunctions() != SUCCESS) {
@@ -195,7 +196,10 @@ Status LxFusionOptimizer::DoLxFusionOptimize(ge::ComputeGraph& graph, LxFusionOp
 
   Status l1_buffer_ret = tune::NO_FUSION_STRATEGY;
   if (l1_fusion_flag) {
-    FE_CHECK_NOTNULL(l1_fusion_optimizer_func_);
+    if (l1_fusion_optimizer_func_ == nullptr) {
+      FE_LOGW("Parameter[l1_fusion_optimizer_func_] must not be null.");
+      return SUCCESS;
+    }
     l1_buffer_ret = l1_fusion_optimizer_func_(graph, optimize_config.aoe_option);
     bool condition = (l1_buffer_ret == tune::SUCCESS || l1_buffer_ret == tune::HIT_FUSION_STRATEGY);
     if (condition) {
@@ -212,7 +216,10 @@ Status LxFusionOptimizer::DoLxFusionOptimize(ge::ComputeGraph& graph, LxFusionOp
 }
 
 Status LxFusionOptimizer::L2FusionOptimize(ge::ComputeGraph& graph, const OptimizeConfig &optimize_config) {
-  FE_CHECK_NOTNULL(l2_fusion_pre_optimizer_func_);
+  if (l2_fusion_pre_optimizer_func_ == nullptr) {
+    FE_LOGW("Parameter[l2_fusion_pre_optimizer_func_] must not be null.");
+    return tune::NO_FUSION_STRATEGY;
+  }
   std::vector<std::string> close_pass_vec;
   fusion_priority_mgr_ptr_->GetFusionPassNameBySwitch(UB_FUSION, false, close_pass_vec);
   FE_LOGD("The closed ub fusion passes are: %s.", StringUtils::StrVecToString(close_pass_vec).c_str());
@@ -221,7 +228,10 @@ Status LxFusionOptimizer::L2FusionOptimize(ge::ComputeGraph& graph, const Optimi
                                                            close_pass_vec, pass_info_vec);
   if (l2_pre_buffer_ret == tune::SUCCESS || l2_pre_buffer_ret == tune::HIT_FUSION_STRATEGY) {
     UpdateFusionTimesAndSliceInfo(graph, pass_info_vec);
-    FE_CHECK_NOTNULL(l2_fusion_optimizer_func_);
+    if (l2_fusion_optimizer_func_ == nullptr) {
+      FE_LOGW("Parameter[l2_fusion_optimizer_func_] must not be null.");
+      return tune::NO_FUSION_STRATEGY;
+    }
     Status l2_buffer_ret = l2_fusion_optimizer_func_(graph, optimize_config.aoe_option);
     if (l2_buffer_ret == tune::SUCCESS || l2_buffer_ret == tune::HIT_FUSION_STRATEGY) {
       FE_LOGI("L2 FUSION SUCCESS or HIT_FUSION_STRATEGY");
@@ -323,12 +333,18 @@ Status LxFusionOptimizer::LxFusionRecovery(ge::ComputeGraph& graph,
   std::string build_mode_value = FEContextUtils::GetBuildMode();
   if (Configuration::Instance(AI_CORE_NAME).EnableL1Fusion()) {
     // ADD L1 block rollback
-    FE_CHECK_NOTNULL(l1_recovery_func_);
+    if (l1_recovery_func_ == nullptr) {
+      FE_LOGW("Parameter[l1_recovery_func_] must not be null.");
+      return SUCCESS;
+    }
     ret_pass = l1_recovery_func_(graph, buff_fus_compile_failed_nodes,
                                  &buff_fus_rollback_nodes, &buff_fus_to_del_nodes);
   } else if (Configuration::Instance(AI_CORE_NAME).EnableL2Fusion()) {
     // ADD L2 block rollback
-    FE_CHECK_NOTNULL(l2_recovery_func_);
+    if (l2_recovery_func_ == nullptr) {
+      FE_LOGW("Parameter[l2_recovery_func_] must not be null.");
+      return SUCCESS;
+    }
     ret_pass = l2_recovery_func_(graph, buff_fus_compile_failed_nodes,
                                  &buff_fus_rollback_nodes, &buff_fus_to_del_nodes);
   } else {
@@ -346,7 +362,10 @@ Status LxFusionOptimizer::LxFusionRecovery(ge::ComputeGraph& graph,
 }
 
 Status LxFusionOptimizer::LxFusionFinalize(ge::ComputeGraph &graph) {
-  FE_CHECK_NOTNULL(lx_fusion_finalize_func_);
+  if (lx_fusion_finalize_func_ == nullptr) {
+    FE_LOGW("Parameter[lx_fusion_finalize_func_] must not be null.");
+    return SUCCESS;
+  }
   tune::Status ret_pass = lx_fusion_finalize_func_(graph);
   if (ret_pass != tune::SUCCESS) {
     FE_LOGW("Failed to recover graph %s, Result is %u.", graph.GetName().c_str(), ret_pass);

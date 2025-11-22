@@ -49,6 +49,7 @@
         <file value="libge_local_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libge_local_engine.so"/>
         <file value="libaicpu_ascend_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libaicpu_ascend_engine.so"/>
         <file value="libfe.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libfe.so"/>
+        <file value="libffts.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libffts.so"/>
         <file value="libudf_compiler.so" file_type="shared" dst_path="lib64/plugin/pnecompiler" install_path="$(TARGET_ENV)/lib64/plugin/pnecompiler" pkg_inner_softlink="ge-compiler:/lib64/plugin/pnecompiler/libudf_compiler.so"/>
         <file value="libcpu_compiler.so" file_type="shared" dst_path="lib64/plugin/pnecompiler" install_path="$(TARGET_ENV)/lib64/plugin/pnecompiler" pkg_inner_softlink="ge-compiler:/lib64/plugin/pnecompiler/libcpu_compiler.so"/>
         <file value="libdvpp_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libdvpp_engine.so"/>

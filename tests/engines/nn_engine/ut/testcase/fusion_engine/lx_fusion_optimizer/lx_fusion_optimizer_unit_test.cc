@@ -134,6 +134,69 @@ TEST_F(LxFusionOptimizerUT, l2_fusion_recovery) {
   EXPECT_EQ(ret, fe::SUCCESS);
 }
 
+TEST_F(LxFusionOptimizerUT, lx_fusion_Func_not_init) {
+  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  auto tmp_path = Configuration::Instance(AI_CORE_NAME).lib_path_;
+  Configuration::Instance(AI_CORE_NAME).lib_path_ = "test_empty_path";
+  EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
+  
+  OptimizeConfig oCfg;
+  lx_fusion_optimizer->L2FusionOptimize(*graph, oCfg);
+  LxFusionOptimizeResult res = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
+  lx_fusion_optimizer->DoLxFusionOptimize(*graph, res);
+
+  EXPECT_EQ(lx_fusion_optimizer->LxFusionFinalize(*graph), fe::SUCCESS);
+  Configuration::Instance(AI_CORE_NAME).lib_path_ = tmp_path;
+}
+
+TEST_F(LxFusionOptimizerUT, l1_fusion_Func_not_init_recovery) {
+  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  auto tmp_path = Configuration::Instance(AI_CORE_NAME).lib_path_;
+  Configuration::Instance(AI_CORE_NAME).lib_path_ = "test_empty_path";
+  EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
+  GeTensorDesc output_desc;
+  op_desc->AddOutputDesc(output_desc);
+  ge::AttrUtils::SetStr(op_desc, kFusionOpBuildOptions, kFixPipeOpt);
+  NodePtr node = graph->AddNode(op_desc);
+  std::vector<ge::NodePtr> buff_fus_compile_failed_nodes = {node};
+  std::vector<ge::NodePtr> buff_fus_rollback_nodes = {node};
+  std::vector<ge::NodePtr> buff_fus_to_del_nodes = {node};
+  Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
+          static_cast<int64_t>(EN_L1_OPTIMIZE);
+  Status ret = lx_fusion_optimizer->LxFusionRecovery(*graph, buff_fus_compile_failed_nodes,
+                                                     buff_fus_rollback_nodes, buff_fus_to_del_nodes);
+
+  LxFusionOptimizeResult res = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
+  lx_fusion_optimizer->DoLxFusionOptimize(*graph, res);
+  Configuration::Instance(AI_CORE_NAME).lib_path_ = tmp_path;
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(LxFusionOptimizerUT, l2_fusion_Func_not_init_recovery) {
+  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  auto tmp_path = Configuration::Instance(AI_CORE_NAME).lib_path_;
+  Configuration::Instance(AI_CORE_NAME).lib_path_ = "test_empty_path";
+  EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
+  GeTensorDesc output_desc;
+  op_desc->AddOutputDesc(output_desc);
+  ge::AttrUtils::SetStr(op_desc, kFusionOpBuildOptions, kFixPipeOpt);
+  NodePtr node = graph->AddNode(op_desc);
+  std::vector<ge::NodePtr> buff_fus_compile_failed_nodes = {node};
+  std::vector<ge::NodePtr> buff_fus_rollback_nodes = {node};
+  std::vector<ge::NodePtr> buff_fus_to_del_nodes = {node};
+  Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
+          static_cast<int64_t>(EN_L2_OPTIMIZE);
+  Status ret = lx_fusion_optimizer->LxFusionRecovery(*graph, buff_fus_compile_failed_nodes,
+                                                     buff_fus_rollback_nodes, buff_fus_to_del_nodes);
+  Configuration::Instance(AI_CORE_NAME).lib_path_ = tmp_path;
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
 TEST_F(LxFusionOptimizerUT, l1_fusion_failed) {
   LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
   EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);

@@ -126,7 +126,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(TARGETS engine
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/nnengine
     )
-    install(TARGETS aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder
+    install(TARGETS aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ffts ge_local_engine ge_local_opskernel_builder
                     host_cpu_opskernel_builder host_cpu_engine hcom_opskernel_builder hcom_gradtune_opskernel_builder
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel
     )

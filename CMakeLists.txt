@@ -678,7 +678,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                     hcom_gradient_split_tune hcom_graph_adaptor hcom_opskernel_builder hcom_gradtune_opskernel_builder)
             add_dependencies(ge-compiler fmk_parser ge_compiler fmk_onnx_parser ge_runner)
             add_dependencies(ge-compiler engine)
-            add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ge_local_engine ge_local_opskernel_builder
+            add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ffts ge_local_engine ge_local_opskernel_builder
                     host_cpu_opskernel_builder host_cpu_engine)
             add_dependencies(ge-compiler cpu_compiler udf_compiler)
             add_dependencies(ge-compiler atc_atc.bin)
