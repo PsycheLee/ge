@@ -106,9 +106,9 @@ bool PythonAdapterManager::InitCannKB()
 
 bool PythonAdapterManager::InitPyModuleAndApiCall()
 {
-    pyModuleFusionMgr_ = PyWrapper::ImportModule("te_fusion.single_op_compile");
+    pyModuleFusionMgr_ = PyWrapper::ImportModule("te_fusion.fusion_manager");
     TE_FUSION_NOTNULL(pyModuleFusionMgr_);
-    pyModuleFusionUtil_ = PyWrapper::ImportModule("te_fusion.fusion_op_compile");
+    pyModuleFusionUtil_ = PyWrapper::ImportModule("te_fusion.fusion_util");
     TE_FUSION_NOTNULL(pyModuleFusionUtil_);
     pyModuleCcePolicy_ = PyWrapper::ImportModule("te.platform.cce_policy");
     TE_FUSION_NOTNULL(pyModuleCcePolicy_);
