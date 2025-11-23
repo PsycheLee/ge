@@ -44,6 +44,7 @@
         <file value="libengine.so" file_type="shared" dst_path="lib64/plugin/nnengine" install_path="$(TARGET_ENV)/lib64/plugin/nnengine" pkg_inner_softlink="ge-compiler:/lib64/plugin/nnengine/libengine.so"/>
         <file value="libhost_cpu_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libhost_cpu_engine.so"/>
         <file value="libaicpu_tf_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libaicpu_tf_engine.so"/>
+        <file value="librts_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/librts_engine.so"/>
         <file value="libge_local_opskernel_builder.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libge_local_opskernel_builder.so"/>
         <file value="libhost_cpu_opskernel_builder.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libhost_cpu_opskernel_builder.so"/>
         <file value="libge_local_engine.so" file_type="shared" dst_path="lib64/plugin/opskernel" install_path="$(TARGET_ENV)/lib64/plugin/opskernel" pkg_inner_softlink="ge-compiler:/lib64/plugin/opskernel/libge_local_engine.so"/>
@@ -57,7 +58,6 @@
         <file value="ge_py-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/ge_py-0.0.1-py3-none-any.whl"/>
         <file value="dataflow-0.0.1-py3-none-any.whl" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/dataflow-0.0.1-py3-none-any.whl"/>
         <file value="libcompress.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libcompress.so"/>
-        <file value="librts_engine.so" file_type="whl" pkg_inner_softlink="ge-compiler:/lib64/librts_engine.so"/>
         <file value="libcompressweight.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libcompress.so"/>
         <file value="libacl_op_compiler.so" file_type="shared" pkg_inner_softlink="ge-compiler:/lib64/libacl_op_compiler.so"/>
     </file_info>
