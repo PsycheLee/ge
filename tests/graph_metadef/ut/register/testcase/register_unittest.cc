@@ -1348,6 +1348,69 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case2) {
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
 }
 
+TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case3) {
+  const nlohmann::json input = R"([
+    {"name": "t0", "dtype": "float16","const_value": [1.1,2.1,3.1,4.1] ,"shape": [4,4,4,4], "ori_shape":[4,4,4,4],"format": "FRACTAL_Z", "sub_format" :32},
+    {"dtype": "int8", "shape": [4,4,4,4], "ori_shape":[4,4,4,4],"format": "ND"}
+  ])"_json;
+  std::string input_str = input.dump();
+  const nlohmann::json output = R"([
+    {"name": "y_0","dtype": "int8","shape": [9,9,9,9],"ori_shape" :[9,9,9,9],"format": "ND","ori_format":"ND"}])"_json;
+  std::string output_str = output.dump();
+  const char *op_type = "MatmulAllreduce";
+  const char *cmp_info = "";
+  std::string runinfo(161, 'a');
+  size_t size = 161;
+  const char *cmp_info_hash = "";
+  uint64_t *elapse = nullptr;
+  const nlohmann::json attrs = R"([
+    { "name": "op_para_size", "dtype": "int", "value": 50}, { "name": "group_ep", "dtype": "str", "value": "g1"}, { "name": "group_tp", "dtype": "str", "value": "g2"}])"_json;
+  ge::HcomTopoInfo::TopoInfo original;
+  original.notify_handle = reinterpret_cast<void*>(0x1234); // 指针不会被序列化
+  original.local_window_size = 100;
+
+  // 初始化topo_level_descs
+  original.topo_level_descs[static_cast<int>(ge::HcomTopoInfo::TopoLevel::L0)] = {8, 16};
+  original.topo_level_descs[static_cast<int>(ge::HcomTopoInfo::TopoLevel::L1)] = {4, 32};
+
+  // 序列化
+  nlohmann::json j = original;
+  nlohmann::json j_wrapped;
+  j_wrapped["group_ep"] = j;
+  j_wrapped["group_tp"] = j;
+  std::string extra_infos = j_wrapped.dump(2);
+  std::cout << "Serialized JSON:\n" << extra_infos << "\n\n";
+
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
+  op_impl_func.tiling = OpTilingStubV6;
+  op_impl_func.tiling_parse = OpTilingParseStubV5;
+  op_impl_func.compile_info_creator = CreateCompileInfo;
+  op_impl_func.compile_info_deleter = DeleteCompileInfo;
+  op_impl_func.max_tiling_data_size = 50;
+  registry_holder->AddTypesToImpl(op_type, op_impl_func);
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  EXPECT_EQ(std::string(DoOpTilingForCompile(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
+                                             attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse,
+                                             extra_infos.c_str())),
+  "{\"ret_code\":0}");
+  uint64_t local_window_size = -1;
+  EXPECT_EQ(ge::HcomTopoInfo::Instance().GetGroupLocalWindowSize("g1", local_window_size), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(original.local_window_size, 100);
+  auto topo_desc = ge::HcomTopoInfo::Instance().GetGroupTopoDesc("g1");
+  EXPECT_NE(topo_desc, nullptr);
+  EXPECT_EQ(((*topo_desc)[0]).comm_sets, 8);
+  EXPECT_EQ(((*topo_desc)[0]).rank_size, 16);
+  EXPECT_EQ(((*topo_desc)[1]).comm_sets, 4);
+  EXPECT_EQ(((*topo_desc)[1]).rank_size, 32);
+  void *notify_handle = nullptr;
+  EXPECT_EQ(ge::HcomTopoInfo::Instance().GetGroupNotifyHandle("g1", notify_handle), ge::GRAPH_SUCCESS);
+  EXPECT_TRUE(notify_handle == nullptr);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+}
+
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid) {
   const nlohmann::json input = R"([
 {"name": "t0", "dtype": "float16","const_value": [1.1,2.1,3.1,4.1] ,"shape": [4,4,4,4], "ori_shape":[4,4,4,4],"format": "FRACTAL_Z", "sub_format" :32},
@@ -1364,7 +1427,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid)
   const char *cmp_info_hash = "";
   uint64_t *elapse = nullptr;
   const nlohmann::json attrs = R"([
-{ "name": "op_para_size", "dtype": "int", "value": 50}, { "name": "group", "dtype": "str", "value": "g1"}])"_json;
+{ "name": "op_para_size", "dtype": "int", "value": 50}, { "name": "group", "dtype": "str", "value": "g3"}])"_json;
   const nlohmann::json invalid_extra_infos = R"([
 {
   "hcom_topo_info": {
@@ -1402,7 +1465,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid)
                                              invalid_extra_infos.dump().c_str())),
             "{\"ret_code\":0}");
   int64_t rank_size_get = -1;
-  EXPECT_NE(ge::HcomTopoInfo::Instance().GetGroupRankSize("g1", rank_size_get), ge::GRAPH_SUCCESS);
+  EXPECT_NE(ge::HcomTopoInfo::Instance().GetGroupRankSize("g3", rank_size_get), ge::GRAPH_SUCCESS);
   EXPECT_EQ(rank_size_get, -1);
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
 }
