@@ -238,8 +238,9 @@ Status CheckPathValid(const char *model_path, const string &custom_proto, string
   if (path_model.empty()) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
-                              std::vector<const char *>({model_path, err_msg}));
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({model_path, reason.c_str()}));
     GELOGE(FAILED, "[Check][Param]ModelPath %s is Invalid path of model", model_path);
     return FAILED;
   }
@@ -457,9 +458,10 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
     (void)mmClose(copy_fd);
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({kDevNull, err_msg}));
-    GELOGE(FAILED, "[Open][File] %s failed. reason:%s", kDevNull, err_msg);
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({kDevNull, reason.c_str()}));
+    GELOGE(FAILED, "[Open][File] %s failed. reason:%s", kDevNull, reason.c_str());
     return FAILED;
   }
 
@@ -501,8 +503,8 @@ Status CaffeModelParser::ReadCaffeModelFromText(const char *model_path, google::
   GELOGI("Start to read model file: %s.", model_path);
   std::ifstream fs(model_path, std::ifstream::in);
   if (!fs.is_open()) {
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({model_path, "ifstream open failed"}));
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({model_path, "Open file failed"}));
     GELOGE(FAILED, "[Open][File] %s failed.", model_path);
     return FAILED;
   }
@@ -512,7 +514,7 @@ Status CaffeModelParser::ReadCaffeModelFromText(const char *model_path, google::
   model_parser.AllowUnknownField(true);
   if (!model_parser.Parse(&input, message)) {
     fs.close();
-    REPORT_PREDEFINED_ERR_MSG("E19005", std::vector<const char *>({"file"}),
+    REPORT_PREDEFINED_ERR_MSG("E13005", std::vector<const char *>({"file"}),
                               std::vector<const char *>({model_path}));
     GELOGE(FAILED, "[Parse][ModelFile] %s failed.", model_path);
     return FAILED;

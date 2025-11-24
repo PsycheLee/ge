@@ -18,41 +18,34 @@
 #include "config/global_config.h"
 #include "execute/npu_sched_processor.h"
 
-
 namespace FlowFunc {
 namespace {
 
-uint32_t MockFuncInitializeNpuSched(int32_t device_id)
-{
-    return 0;
+uint32_t MockFuncInitializeNpuSched(int32_t device_id) {
+  return 0;
 }
 
-NpuSchedModelHandler MockFuncCreateNpuSchedModelHandler()
-{
-    return new int64_t;
+NpuSchedModelHandler MockFuncCreateNpuSchedModelHandler() {
+  return new int64_t;
 }
 
-uint32_t MockFuncLoadNpuSchedModel(NpuSchedModelHandler handler, NpuSchedLoadParam *loadParam)
-{
-    loadParam->req_msg_queue_id = 111;
-    loadParam->resp_msg_queue_id = 222;
-    return 0;
+uint32_t MockFuncLoadNpuSchedModel(NpuSchedModelHandler handler, NpuSchedLoadParam *load_param) {
+  load_param->req_msg_queue_id = 111;
+  load_param->resp_msg_queue_id = 222;
+  return 0;
 }
 
-uint32_t MockFuncUnloadNpuSchedModel(NpuSchedModelHandler handler)
-{
-    return 0;
+uint32_t MockFuncUnloadNpuSchedModel(NpuSchedModelHandler handler) {
+  return 0;
 }
 
-uint32_t MockFuncDestroyNpuSchedModelHandler(NpuSchedModelHandler handler)
-{
-    delete (int64_t *)handler;
-    return 0;
+uint32_t MockFuncDestroyNpuSchedModelHandler(NpuSchedModelHandler handler) {
+  delete (int64_t *)handler;
+  return 0;
 }
 
-uint32_t MockFuncFinalizeNpuSched(int32_t device_id)
-{
-    return 0;
+uint32_t MockFuncFinalizeNpuSched(int32_t device_id) {
+  return 0;
 }
 
 constexpr const char *FUNC_NAME_INITIALIZE_NPU_SCHED = "InitializeNpuSched";
@@ -62,105 +55,100 @@ constexpr const char *FUNC_NAME_UNLOAD_NPU_SCHED_MODEL = "UnloadNpuSchedModel";
 constexpr const char *FUNC_NAME_DESTROY_NPU_SCHED_MODEL_HANDLER = "DestroyNpuSchedModelHandler";
 constexpr const char *FUNC_NAME_FINALIZE_NPU_SCHED = "FinalizeNpuSched";
 
-VOID *MockmmDlsym(VOID *handle, const CHAR *func_name)
-{
-    if (std::string(FUNC_NAME_INITIALIZE_NPU_SCHED) == func_name) {
-        return MockFuncInitializeNpuSched;
-    } else if (std::string(FUNC_NAME_CREATE_NPU_SCHED_MODEL_HANDLER) == func_name) {
-        return MockFuncCreateNpuSchedModelHandler;
-    } else if (std::string(FUNC_NAME_LOAD_NPU_SCHED_MODEL) == func_name) {
-        return MockFuncLoadNpuSchedModel;
-    } else if (std::string(FUNC_NAME_DESTROY_NPU_SCHED_MODEL_HANDLER) == func_name) {
-        return MockFuncDestroyNpuSchedModelHandler;
-    } else if (std::string(FUNC_NAME_FINALIZE_NPU_SCHED) == func_name) {
-        return MockFuncFinalizeNpuSched;
-    } else if (std::string(FUNC_NAME_UNLOAD_NPU_SCHED_MODEL) == func_name) {
-        return MockFuncUnloadNpuSchedModel;
-    }
-    return nullptr;
+VOID *MockmmDlsym(VOID *handle, const CHAR *func_name) {
+  if (std::string(FUNC_NAME_INITIALIZE_NPU_SCHED) == func_name) {
+    return MockFuncInitializeNpuSched;
+  } else if (std::string(FUNC_NAME_CREATE_NPU_SCHED_MODEL_HANDLER) == func_name) {
+    return MockFuncCreateNpuSchedModelHandler;
+  } else if (std::string(FUNC_NAME_LOAD_NPU_SCHED_MODEL) == func_name) {
+    return MockFuncLoadNpuSchedModel;
+  } else if (std::string(FUNC_NAME_DESTROY_NPU_SCHED_MODEL_HANDLER) == func_name) {
+    return MockFuncDestroyNpuSchedModelHandler;
+  } else if (std::string(FUNC_NAME_FINALIZE_NPU_SCHED) == func_name) {
+    return MockFuncFinalizeNpuSched;
+  } else if (std::string(FUNC_NAME_UNLOAD_NPU_SCHED_MODEL) == func_name) {
+    return MockFuncUnloadNpuSchedModel;
+  }
+  return nullptr;
 }
-}
+}  // namespace
 class FlowFuncExecutorWithNpuSchedModelSTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        MOCKER(mmDlsym).defaults().will(invoke(MockmmDlsym));
-        ClearStubEschedEvents();
-        CreateModelDir();
-        reqQueueId = CreateQueue();
-        rspQueueId = CreateQueue();
-        GlobalConfig::Instance().SetMessageQueueIds(reqQueueId, rspQueueId);
-        GlobalConfig::Instance().SetNpuSched(true);
+ protected:
+  virtual void SetUp() {
+    MOCKER(mmDlsym).defaults().will(invoke(MockmmDlsym));
+    ClearStubEschedEvents();
+    CreateModelDir();
+    req_queue_id = CreateQueue();
+    rsp_queue_id = CreateQueue();
+    GlobalConfig::Instance().SetMessageQueueIds(req_queue_id, rsp_queue_id);
+    GlobalConfig::Instance().SetNpuSched(true);
+  }
+
+  virtual void TearDown() {
+    DeleteModelDir();
+    for (auto qid : record_queue_ids) {
+      DestroyQueue(qid);
     }
+    record_queue_ids.clear();
+    DestroyQueue(req_queue_id);
+    DestroyQueue(rsp_queue_id);
+    GlobalMockObject::verify();
+    GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
+    GlobalConfig::Instance().SetNpuSched(false);
+  }
 
-    virtual void TearDown()
-    {
-        DeleteModelDir();
-        for (auto qid:recordQueueIds) {
-            DestroyQueue(qid);
-        }
-        recordQueueIds.clear();
-        DestroyQueue(reqQueueId);
-        DestroyQueue(rspQueueId);
-        GlobalMockObject::verify();
-        GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
-        GlobalConfig::Instance().SetNpuSched(false);
-    }
+  std::string CreateOnlyOneBatchModel(uint32_t &input_qid, uint32_t &output_qid,
+                                      const std::map<std::string, std::string> &attrs = {}) {
+    ff::udf::UdfModelDef model_def;
+    CreateUdfModel(model_def, "FlowFuncSt", __FILE__, {});
+    auto udf_def = model_def.mutable_udf_def(0);
 
-    std::string CreateOnlyOneBatchModel(uint32_t &inputQid, uint32_t &outputQid,
-        const std::map<std::string, std::string> &attrs = {})
-    {
-        ff::udf::UdfModelDef modelDef;
-        CreateUdfModel(modelDef, "FlowFuncSt", __FILE__, {});
-        auto udfDef = modelDef.mutable_udf_def(0);
+    auto proto_attrs = udf_def->mutable_attrs();
+    ff::udf::AttrValue value;
+    value.set_type((uint32_t)TensorDataType::DT_INT64);
+    proto_attrs->insert({"out_type", value});
+    ff::udf::AttrValue re_init_attr;
+    re_init_attr.set_b(true);
+    proto_attrs->insert({"need_re_init_attr", re_init_attr});
+    ff::udf::AttrValue cpu_numvalue;
+    cpu_numvalue.set_i(2);
+    proto_attrs->insert({std::string("__cpu_num"), cpu_numvalue});
+    auto proto_path = WriteProto(model_def, "FlowFuncSt.pb");
+    ff::deployer::ExecutorRequest_BatchLoadModelMessage batch_load_model_req;
+    input_qid = CreateQueue();
+    record_queue_ids.emplace_back(input_qid);
+    output_qid = CreateQueue();
+    record_queue_ids.emplace_back(output_qid);
+    AddModelToBatchModel(batch_load_model_req, proto_path, {input_qid}, {output_qid}, attrs, Common::kDeviceTypeNpu);
+    return WriteProto(batch_load_model_req, "batchModels.pb");
+  }
 
-        auto protoAttrs = udfDef->mutable_attrs();
-        ff::udf::AttrValue value;
-        value.set_type((uint32_t)TensorDataType::DT_INT64);
-        protoAttrs->insert({"out_type", value});
-        ff::udf::AttrValue reInitAttr;
-        reInitAttr.set_b(true);
-        protoAttrs->insert({"need_re_init_attr", reInitAttr});
-        ff::udf::AttrValue cpuNumvalue;
-        cpuNumvalue.set_i(2);
-        protoAttrs->insert({std::string("__cpu_num"), cpuNumvalue});
-        auto protoPath = WriteProto(modelDef, "FlowFuncSt.pb");
-        ff::deployer::ExecutorRequest_BatchLoadModelMessage batchLoadModelReq;
-        inputQid = CreateQueue();
-        recordQueueIds.emplace_back(inputQid);
-        outputQid = CreateQueue();
-        recordQueueIds.emplace_back(outputQid);
-        AddModelToBatchModel(batchLoadModelReq, protoPath, {inputQid}, {outputQid}, attrs, Common::kDeviceTypeNpu);
-        return WriteProto(batchLoadModelReq, "batchModels.pb");
-    }
-
-protected:
-    std::vector<uint32_t> recordQueueIds;
-    uint32_t reqQueueId;
-    uint32_t rspQueueId;
+ protected:
+  std::vector<uint32_t> record_queue_ids;
+  uint32_t req_queue_id;
+  uint32_t rsp_queue_id;
 };
 
-TEST_F(FlowFuncExecutorWithNpuSchedModelSTest, basic_test)
-{
-    MOCKER(drvQueryProcessHostPid).stubs().will(repeat(DRV_ERROR_NO_PROCESS, 10)).then(returnValue(DRV_ERROR_NONE));
-    ff::deployer::ExecutorRequest executorRequest;
-    executorRequest.set_type(ff::deployer::ExecutorRequestType::kNotify);
-    EnqueueControlMsg(reqQueueId, executorRequest);
+TEST_F(FlowFuncExecutorWithNpuSchedModelSTest, basic_test) {
+  MOCKER(drvQueryProcessHostPid).stubs().will(repeat(DRV_ERROR_NO_PROCESS, 10)).then(returnValue(DRV_ERROR_NONE));
+  ff::deployer::ExecutorRequest executor_request;
+  executor_request.set_type(ff::deployer::ExecutorRequestType::kNotify);
+  EnqueueControlMsg(req_queue_id, executor_request);
 
-    uint32_t inputQid = 0;
-    uint32_t outputQid = 0;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputQid, outputQid);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    ScopeGuard executorGuard([&executor]() {
-        executor.Stop();
-        executor.WaitForStop();
-        executor.Destroy();
-    });
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  uint32_t input_qid = 0;
+  uint32_t output_qid = 0;
+  std::string batch_model_path = CreateOnlyOneBatchModel(input_qid, output_qid);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  ScopeGuard executor_guard([&executor]() {
+    executor.Stop();
+    executor.WaitForStop();
+    executor.Destroy();
+  });
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
-}
+}  // namespace FlowFunc

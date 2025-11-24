@@ -97,7 +97,7 @@ Status PreChecker::CheckName(OpId id) {
       cause.message = "The name is repeated in the graph.";
 
       GELOGE(FAILED, "opname %s repeated, same name op in the graph", info.name.c_str());
-      REPORT_PREDEFINED_ERR_MSG("E19009", std::vector<const char *>({"opname"}),
+      REPORT_PREDEFINED_ERR_MSG("E13009", std::vector<const char *>({"opname"}),
                                 std::vector<const char *>({info.name.c_str()}));
       GE_RETURN_WITH_LOG_IF_ERROR(AddCause(id, cause), "[Add][Cause] failed.");
       GE_RETURN_WITH_LOG_IF_ERROR(AddCause(v.first, cause), "[Add][Cause] failed.");
@@ -247,7 +247,7 @@ Status PreChecker::CheckTypeSupported(OpId id, const string &type, const string 
       cause.code = ErrorCode::TYPE_UNSUPPORTED;
       cause.message = "The type is not supported.";
       GELOGE(FAILED, "Check op[%s]'s type[%s] failed, it is not supported.", name.c_str(), type.c_str());
-      REPORT_PREDEFINED_ERR_MSG("E19010", std::vector<const char *>({"opname", "optype"}),
+      REPORT_PREDEFINED_ERR_MSG("E13010", std::vector<const char *>({"opname", "optype"}),
                                 std::vector<const char *>({name.c_str(), type.c_str()}));
       GE_RETURN_WITH_LOG_IF_ERROR(AddCause(id, cause), "[Add][Cause] failed.");
     }
@@ -261,7 +261,7 @@ Status PreChecker::CheckTypeSupported(OpId id, const string &type, const string 
     cause.message = "The type is not supported.";
 
     if (!is_tensorflow) {
-      REPORT_PREDEFINED_ERR_MSG("E19010", std::vector<const char *>({"opname", "optype"}),
+      REPORT_PREDEFINED_ERR_MSG("E13010", std::vector<const char *>({"opname", "optype"}),
                                 std::vector<const char *>({name.c_str(), type.c_str()}));
       GELOGE(FAILED, "Check op[%s]'s type[%s] failed, it is not supported.", name.c_str(), type.c_str());
     } else {

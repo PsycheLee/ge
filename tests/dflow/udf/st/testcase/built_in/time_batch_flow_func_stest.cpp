@@ -15,697 +15,686 @@
 
 namespace FlowFunc {
 class TimeBatchFlowFuncSTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        ClearStubEschedEvents();
-        CreateModelDir();
-        reqQueueId = CreateQueue();
-        rspQueueId = CreateQueue();
-        GlobalConfig::Instance().SetMessageQueueIds(reqQueueId, rspQueueId);
+ protected:
+  virtual void SetUp() {
+    ClearStubEschedEvents();
+    CreateModelDir();
+    req_queue_id = CreateQueue();
+    rsp_queue_id = CreateQueue();
+    GlobalConfig::Instance().SetMessageQueueIds(req_queue_id, rsp_queue_id);
+  }
+
+  virtual void TearDown() {
+    DeleteModelDir();
+    for (auto qid : record_queue_ids) {
+      DestroyQueue(qid);
     }
+    DestroyQueue(req_queue_id);
+    DestroyQueue(rsp_queue_id);
+    record_queue_ids.clear();
+    GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
+    ClearStubEschedEvents();
+  }
 
-    virtual void TearDown()
-    {
-        DeleteModelDir();
-        for (auto qid:recordQueueIds) {
-            DestroyQueue(qid);
-        }
-        DestroyQueue(reqQueueId);
-        DestroyQueue(rspQueueId);
-        recordQueueIds.clear();
-        GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
-        ClearStubEschedEvents();
+  std::string CreateOnlyOneBatchModel(std::vector<uint32_t> &inputs_qid, std::vector<uint32_t> &outputs_qid,
+                                      const std::map<std::string, ff::udf::AttrValue> &attrs) {
+    ff::udf::UdfModelDef model_def;
+    CreateUdfModel(model_def, "_BuiltIn_TimeBatch", __FILE__, {});
+    auto udf_def = model_def.mutable_udf_def(0);
+
+    auto proto_attrs = udf_def->mutable_attrs();
+    for (const auto &attr : attrs) {
+      proto_attrs->insert({attr.first, attr.second});
     }
-
-    std::string CreateOnlyOneBatchModel(std::vector<uint32_t> &inputsQid, std::vector<uint32_t> &outputsQid,
-        const std::map<std::string, ff::udf::AttrValue> &attrs)
-    {
-        ff::udf::UdfModelDef modelDef;
-        CreateUdfModel(modelDef, "_BuiltIn_TimeBatch", __FILE__, {});
-        auto udfDef = modelDef.mutable_udf_def(0);
-
-        auto protoAttrs = udfDef->mutable_attrs();
-        for (const auto &attr : attrs) {
-            protoAttrs->insert({attr.first, attr.second});
-        }
-        auto protoPath = WriteProto(modelDef, "TimeBatchFlowFuncSt.pb");
-        ff::deployer::ExecutorRequest_BatchLoadModelMessage batchLoadModelReq;
-        for (size_t i = 0; i < inputsQid.size(); ++i) {
-            inputsQid[i] = CreateQueue();
-        }
-        recordQueueIds.insert(recordQueueIds.end(), inputsQid.begin(), inputsQid.end());
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            outputsQid[i] = CreateQueue();
-        }
-        recordQueueIds.insert(recordQueueIds.end(), outputsQid.begin(), outputsQid.end());
-        AddModelToBatchModel(batchLoadModelReq, protoPath, inputsQid, outputsQid);
-        return WriteProto(batchLoadModelReq, "batchModels.pb");
+    auto proto_path = WriteProto(model_def, "TimeBatchFlowFuncSt.pb");
+    ff::deployer::ExecutorRequest_BatchLoadModelMessage batch_load_model_req;
+    for (size_t i = 0; i < inputs_qid.size(); ++i) {
+      inputs_qid[i] = CreateQueue();
     }
+    record_queue_ids.insert(record_queue_ids.end(), inputs_qid.begin(), inputs_qid.end());
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      outputs_qid[i] = CreateQueue();
+    }
+    record_queue_ids.insert(record_queue_ids.end(), outputs_qid.begin(), outputs_qid.end());
+    AddModelToBatchModel(batch_load_model_req, proto_path, inputs_qid, outputs_qid);
+    return WriteProto(batch_load_model_req, "batch_models.pb");
+  }
 
-protected:
-    std::vector<uint32_t> recordQueueIds;
-    uint32_t reqQueueId;
-    uint32_t rspQueueId;
+ protected:
+  std::vector<uint32_t> record_queue_ids;
+  uint32_t req_queue_id;
+  uint32_t rsp_queue_id;
 };
 
 // window = -1, batch_dim = -1, drop_remainder = false;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_default_attr_value)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(-1);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(-1);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(false);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_default_attr_value) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(-1);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(-1);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(false);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_EQ(outsMbufPtr[i], nullptr);
+    if (get_out_num == in_out_num) {
+      break;
     }
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_EQ(outs_mbuf_ptr[i], nullptr);
+  }
 
-    headMsg.flags = 1;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    waitSecond = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  head_msg.flags = 1;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  wait_second = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    int32_t expectOut[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3, 4, 7, 5, 5, 1, 0, 9,
-        6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
-    shape.insert(shape.begin(), inOutNum);
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            CheckMbufData(outMbuf, shape, TensorDataType::DT_INT32, expectOut, CalcElementCnt(shape));
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  int32_t expect_out[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3,
+                          4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  shape.insert(shape.begin(), in_out_num);
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      CheckMbufData(out_mbuf, shape, TensorDataType::DT_INT32, expect_out, CalcElementCnt(shape));
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = -1, batch_dim = 0, drop_remainder = false;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_0_drop_remainder_false)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(-1);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(0);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(false);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_0_drop_remainder_false) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(-1);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(0);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(false);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_EQ(outsMbufPtr[i], nullptr);
+    if (get_out_num == in_out_num) {
+      break;
     }
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_EQ(outs_mbuf_ptr[i], nullptr);
+  }
 
-    headMsg.flags = 1;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    waitSecond = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  head_msg.flags = 1;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  wait_second = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    int32_t expectOut[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3, 4, 7, 5, 5, 1, 0, 9,
-        6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
-    shape[batchDim.i()] = shape[batchDim.i()] * 2;
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            CheckMbufData(outMbuf, shape, TensorDataType::DT_INT32, expectOut, CalcElementCnt(shape));
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  int32_t expect_out[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3,
+                          4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  shape[batch_dim.i()] = shape[batch_dim.i()] * 2;
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      CheckMbufData(out_mbuf, shape, TensorDataType::DT_INT32, expect_out, CalcElementCnt(shape));
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = -1, batch_dim = 1, drop_remainder = false;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_1_drop_remainder_false)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(-1);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(1);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(false);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_1_drop_remainder_false) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(-1);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(1);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(false);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_EQ(outsMbufPtr[i], nullptr);
+    if (get_out_num == in_out_num) {
+      break;
     }
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_EQ(outs_mbuf_ptr[i], nullptr);
+  }
 
-    headMsg.flags = 1;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    waitSecond = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  head_msg.flags = 1;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  wait_second = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    int32_t expectOut[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5,
-        8, 5, 6, 7, 3, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
-    shape[batchDim.i()] = shape[batchDim.i()] * 2;
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            CheckMbufData(outMbuf, shape, TensorDataType::DT_INT32, expectOut, CalcElementCnt(shape));
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  int32_t expect_out[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0,
+                          6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  shape[batch_dim.i()] = shape[batch_dim.i()] * 2;
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      CheckMbufData(out_mbuf, shape, TensorDataType::DT_INT32, expect_out, CalcElementCnt(shape));
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = -1, batch_dim = 2, drop_remainder = false;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_2_drop_remainder_false)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(-1);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(2);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(false);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_2_drop_remainder_false) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(-1);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(2);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(false);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_EQ(outsMbufPtr[i], nullptr);
+    if (get_out_num == in_out_num) {
+      break;
     }
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_EQ(outs_mbuf_ptr[i], nullptr);
+  }
 
-    headMsg.flags = 1;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    waitSecond = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  head_msg.flags = 1;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  wait_second = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    int32_t expectOut[] = {4, 7, 5, 5, 4, 7, 5, 5, 1, 0, 9, 6, 1, 0, 9, 6, 7, 8, 6, 0, 7, 8, 6, 0, 6, 4, 6, 3, 6, 4, 6,
-        3, 7, 5, 5, 8, 7, 5, 5, 8, 5, 6, 7, 3, 5, 6, 7, 3};
-    shape[batchDim.i()] = shape[batchDim.i()] * 2;
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            CheckMbufData(outMbuf, shape, TensorDataType::DT_INT32, expectOut, CalcElementCnt(shape));
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  int32_t expect_out[] = {4, 7, 5, 5, 4, 7, 5, 5, 1, 0, 9, 6, 1, 0, 9, 6, 7, 8, 6, 0, 7, 8, 6, 0,
+                          6, 4, 6, 3, 6, 4, 6, 3, 7, 5, 5, 8, 7, 5, 5, 8, 5, 6, 7, 3, 5, 6, 7, 3};
+  shape[batch_dim.i()] = shape[batch_dim.i()] * 2;
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      CheckMbufData(out_mbuf, shape, TensorDataType::DT_INT32, expect_out, CalcElementCnt(shape));
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = -1, batch_dim = 2, drop_remainder = false;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_3_drop_remainder_false)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(-1);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(2);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(false);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_with_flag_and_batch_dim_3_drop_remainder_false) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(-1);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(2);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(false);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    headMsg.ret_code = -1;
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  head_msg.ret_code = -1;
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            MbufStImpl *impl = (MbufStImpl *)outMbuf;
-            EXPECT_EQ(impl->headMsg.ret_code, -1);
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      MbufStImpl *impl = (MbufStImpl *)out_mbuf;
+      EXPECT_EQ(impl->head_msg.ret_code, -1);
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = -1, batch_dim = -1, drop_remainder = true;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_all_empty_eos_msg)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(-1);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(-1);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(true);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_all_empty_eos_msg) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(-1);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(-1);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(true);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    headMsg.flags = static_cast<uint32_t>(FlowFlag::FLOW_FLAG_EOS);
-    headMsg.data_flag = 1U;
-    std::vector<int64_t> shape = {0};
-    int32_t inputData[0];
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  head_msg.flags = static_cast<uint32_t>(FlowFlag::FLOW_FLAG_EOS);
+  head_msg.data_flag = 1U;
+  std::vector<int64_t> shape = {0};
+  int32_t input_data[0];
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            MbufStImpl *impl = (MbufStImpl *)outMbuf;
-            EXPECT_EQ(impl->headMsg.flags, 1U);
-            EXPECT_EQ(impl->headMsg.data_flag, 1U);
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      MbufStImpl *impl = (MbufStImpl *)out_mbuf;
+      EXPECT_EQ(impl->head_msg.flags, 1U);
+      EXPECT_EQ(impl->head_msg.data_flag, 1U);
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = 5, batch_dim = 2, drop_remainder = true;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_publish_empty_eos_msg)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(5);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(2);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(true);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_publish_empty_eos_msg) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(5);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(2);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(true);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    headMsg.flags = 1;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  head_msg.flags = 1;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            MbufStImpl *impl = (MbufStImpl *)outMbuf;
-            EXPECT_EQ(impl->headMsg.flags, 1U);
-            EXPECT_EQ(impl->headMsg.data_flag, 1U);
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      MbufStImpl *impl = (MbufStImpl *)out_mbuf;
+      EXPECT_EQ(impl->head_msg.flags, 1U);
+      EXPECT_EQ(impl->head_msg.data_flag, 1U);
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
 // window = 5, batch_dim = 2, drop_remainder = false;
-TEST_F(TimeBatchFlowFuncSTest, timebatch_publish_cache_msg)
-{
-    int32_t inOutNum = 2;
-    std::vector<uint32_t> inputsQid(inOutNum, 0);
-    std::vector<uint32_t> outputsQid(inOutNum, 0);
-    std::map<std::string, ff::udf::AttrValue> attrs;
-    ff::udf::AttrValue window;
-    window.set_i(5);
-    attrs["window"] = window;
-    ff::udf::AttrValue batchDim;
-    batchDim.set_i(2);
-    attrs["batch_dim"] = batchDim;
-    ff::udf::AttrValue dropRemainder;
-    dropRemainder.set_b(false);
-    attrs["drop_remainder"] = dropRemainder;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputsQid, outputsQid, attrs);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+TEST_F(TimeBatchFlowFuncSTest, timebatch_publish_cache_msg) {
+  int32_t in_out_num = 2;
+  std::vector<uint32_t> inputs_qid(in_out_num, 0);
+  std::vector<uint32_t> outputs_qid(in_out_num, 0);
+  std::map<std::string, ff::udf::AttrValue> attrs;
+  ff::udf::AttrValue window;
+  window.set_i(5);
+  attrs["window"] = window;
+  ff::udf::AttrValue batch_dim;
+  batch_dim.set_i(2);
+  attrs["batch_dim"] = batch_dim;
+  ff::udf::AttrValue drop_remainder;
+  drop_remainder.set_b(false);
+  attrs["drop_remainder"] = drop_remainder;
+  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    MbufHeadMsg headMsg{0};
-    std::vector<int64_t> shape = {2, 3, 4};
-    int32_t inputData[] = { 4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3 };
-    std::vector<void *> outsMbufPtr(inOutNum, nullptr);
-    std::vector<bool> getOut(inOutNum, false);
-    constexpr uint32_t maxWaitSecond = 5;
-    uint32_t waitSecond = 0;
-    int32_t getOutNum = 0;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, shape, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    headMsg.flags = 1;
-    headMsg.data_flag |= 1U;
-    for (const auto qid : inputsQid) {
-        DataEnqueue(qid, {0}, TensorDataType::DT_INT32, headMsg, inputData);
-    }
-    while (waitSecond < maxWaitSecond) {
-        for (size_t i = 0; i < outputsQid.size(); ++i) {
-            if (!getOut[i]) {
-                auto drvRet = halQueueDeQueue(0, outputsQid[i], &(outsMbufPtr[i]));
-                if (drvRet == DRV_ERROR_NONE) {
-                    getOut[i] = true;
-                    getOutNum++;
-                }
-            }
+  MbufHeadMsg head_msg{0};
+  std::vector<int64_t> shape = {2, 3, 4};
+  int32_t input_data[] = {4, 7, 5, 5, 1, 0, 9, 6, 7, 8, 6, 0, 6, 4, 6, 3, 7, 5, 5, 8, 5, 6, 7, 3};
+  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
+  std::vector<bool> get_out(in_out_num, false);
+  constexpr uint32_t max_wait_second = 5;
+  uint32_t wait_second = 0;
+  int32_t get_out_num = 0;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, shape, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  head_msg.flags = 1;
+  head_msg.data_flag |= 1U;
+  for (const auto qid : inputs_qid) {
+    DataEnqueue(qid, {0}, TensorDataType::DT_INT32, head_msg, input_data);
+  }
+  while (wait_second < max_wait_second) {
+    for (size_t i = 0; i < outputs_qid.size(); ++i) {
+      if (!get_out[i]) {
+        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
+        if (drv_ret == DRV_ERROR_NONE) {
+          get_out[i] = true;
+          get_out_num++;
         }
-        if (getOutNum == inOutNum) {
-            break;
-        }
-        sleep(1);
-        waitSecond++;
+      }
     }
-    for (size_t i = 0; i < outsMbufPtr.size(); ++i) {
-        EXPECT_NE(outsMbufPtr[i], nullptr);
-        if (outsMbufPtr[i] != nullptr) {
-            Mbuf *outMbuf = (Mbuf *)outsMbufPtr[i];
-            MbufStImpl *impl = (MbufStImpl *)outMbuf;
-            EXPECT_EQ(impl->headMsg.flags, 1U);
-            EXPECT_EQ(impl->headMsg.data_flag, 0U);
-            halMbufFree(outMbuf);
-        }
+    if (get_out_num == in_out_num) {
+      break;
     }
-    executor.Stop();
-    executor.WaitForStop();
+    sleep(1);
+    wait_second++;
+  }
+  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
+    EXPECT_NE(outs_mbuf_ptr[i], nullptr);
+    if (outs_mbuf_ptr[i] != nullptr) {
+      Mbuf *out_mbuf = (Mbuf *)outs_mbuf_ptr[i];
+      MbufStImpl *impl = (MbufStImpl *)out_mbuf;
+      EXPECT_EQ(impl->head_msg.flags, 1U);
+      EXPECT_EQ(impl->head_msg.data_flag, 0U);
+      halMbufFree(out_mbuf);
+    }
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
-}
+}  // namespace FlowFunc

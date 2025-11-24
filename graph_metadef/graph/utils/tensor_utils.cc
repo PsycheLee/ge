@@ -17,6 +17,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "base/err_msg.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {
@@ -275,16 +276,10 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus TensorUtils::CalcTens
       return GRAPH_FAILED;
     }
     const auto type_size_int64 = static_cast<int64_t>(type_size);
-    if (CheckMultiplyOverflowInt64(element_cnt, type_size_int64)) {
-      REPORT_PREDEFINED_ERR_MSG(
-          "E19013", std::vector<const char *>({"function", "var1", "var2"}),
-          std::vector<const char *>(
-              {"CheckMultiplyOverflowInt64", std::to_string(element_cnt).c_str(), std::to_string(type_size).c_str()}));
-      GELOGE(GRAPH_FAILED,
-             "[Check][Overflow] multiply %" PRId64 " and %u, shape[%s], format=%d(%s), data_type=%d(%s).",
-             element_cnt, type_size, shape.ToString().c_str(), format, format_str.c_str(), data_type, type_str.c_str());
-      return GRAPH_FAILED;
-    }
+    GE_ASSERT_TRUE(!CheckMultiplyOverflowInt64(element_cnt, type_size_int64),
+                   "[Check][Overflow] multiply %" PRId64 " and %u, shape[%s], format=%d(%s), data_type=%d(%s).",
+                   element_cnt, type_size, shape.ToString().c_str(), format, format_str.c_str(), data_type,
+                   type_str.c_str());
     mem_size = element_cnt * type_size_int64;
   } else {
     mem_size = ge::GetSizeInBytes(element_cnt, data_type);

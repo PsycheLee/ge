@@ -20,6 +20,7 @@
 #include "framework/common/util.h"
 #include "google/protobuf/io/coded_stream.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {
@@ -37,8 +38,6 @@ using google::protobuf::io::ZeroCopyInputStream;
  * the proto file can be divided into several small files or the limit value can be increased.
  */
 constexpr int32_t kProtoReadBytesLimit = INT_MAX;  // Max size of 2 GB minus 1 byte.
-
-constexpr size_t kMaxErrorStrLength = 128U;
 }  // namespace
 
 static bool ReadProtoFromCodedInputStream(CodedInputStream &coded_stream, google::protobuf::Message *const proto) {
@@ -69,14 +68,7 @@ bool ReadProtoFromText(const char_t *const file, google::protobuf::Message *cons
   }
 
   const std::string real_path = RealPath(file);
-  if (real_path.empty()) {
-    std::array<char_t, kMaxErrorStrLength + 1U> err_buf = {};
-    const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
-    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
-                              std::vector<const char *>({file, err_msg}));
-    GELOGE(FAILED, "[Do][RealPath]Path[%s]'s realpath is empty, errmsg[%s]", file, err_msg);
-    return false;
-  }
+  GE_ASSERT_TRUE(!real_path.empty(), "[Do][RealPath]Path[%s]'s realpath is empty", file);
 
   if (GetFileLength(real_path) == -1) {
     GELOGE(FAILED, "file size not valid.");
@@ -93,10 +85,7 @@ bool ReadProtoFromText(const char_t *const file, google::protobuf::Message *cons
 
   google::protobuf::io::IstreamInputStream input(&fs);
   const bool ret = google::protobuf::TextFormat::Parse(&input, message);
-  GE_IF_BOOL_EXEC(!ret, REPORT_PREDEFINED_ERR_MSG("E19018", std::vector<const char *>({"protofile"}),
-                                                  std::vector<const char *>({file}));
-                  GELOGE(static_cast<uint32_t>(ret), "[Parse][File]Through"
-                        "[google::protobuf::TextFormat::Parse] failed, file %s", file));
+  GE_ASSERT_TRUE(ret, "[Parse][File]Through [google::protobuf::TextFormat::Parse] failed, file %s", file);
   fs.close();
 
   return ret;

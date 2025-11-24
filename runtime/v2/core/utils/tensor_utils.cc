@@ -17,7 +17,7 @@ namespace {
 ge::Status CheckDimInRange(int64_t cur_dim, int64_t lower_bound, int64_t upper_bound) {
   if (lower_bound < 0) {
     GELOGE(ge::FAILED, "lower bound[%ld] is less than 0", lower_bound);
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const ge::char_t *>({"reason"}),
                               std::vector<const ge::char_t *>({("please check input shape range, lower bound[" +
                                                                 std::to_string(lower_bound) + "] is less than 0")
                                                                    .c_str()}));
@@ -26,7 +26,7 @@ ge::Status CheckDimInRange(int64_t cur_dim, int64_t lower_bound, int64_t upper_b
 
   if (lower_bound > upper_bound) {
     GELOGE(ge::FAILED, "lower bound[%ld] is larger than upper bound[%ld]", lower_bound, upper_bound);
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const ge::char_t *>({"reason"}),
                               std::vector<const ge::char_t *>({("please check input shape range, lower bound[" +
                                                                 std::to_string(lower_bound) + "] is larger than upper bound[" +
                                                                 std::to_string(upper_bound) + "]")
@@ -36,7 +36,7 @@ ge::Status CheckDimInRange(int64_t cur_dim, int64_t lower_bound, int64_t upper_b
 
   if ((cur_dim > upper_bound) || (cur_dim < lower_bound)) {
     GELOGE(ge::FAILED, "cur dim[%ld] is not in shape range[%ld, %ld]", cur_dim, lower_bound, upper_bound);
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const ge::char_t *>({"reason"}),
                               std::vector<const ge::char_t *>({("please check input shape, cur dim[" +
                                                                 std::to_string(cur_dim) + "] is not in shape range[" +
                                                                 std::to_string(lower_bound) + ", " +
@@ -62,7 +62,7 @@ ge::Status TensorUtils::CheckShapeByShapeRange(const Shape &shape, const ShapeRa
            shape_range_min_dum_num, shape_range_max_dim_num);
     const std::string reason = "Shape size " + std::to_string(shape_dim_num) + " is different from min shape size " +
       std::to_string(shape_range_min_dum_num) + " or max shape size " + std::to_string(shape_range_max_dim_num);
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const ge::char_t *>({"reason"}),
                               std::vector<const ge::char_t *>({reason.c_str()}));
     return ge::PARAM_INVALID;
   }

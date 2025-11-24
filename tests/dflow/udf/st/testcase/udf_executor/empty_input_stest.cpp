@@ -17,137 +17,131 @@
 namespace FlowFunc {
 namespace {
 class EmptyInputFlowFuncStub : public MetaMultiFunc {
-public:
-    EmptyInputFlowFuncStub() = default;
+ public:
+  EmptyInputFlowFuncStub() = default;
 
-    ~EmptyInputFlowFuncStub() override = default;
+  ~EmptyInputFlowFuncStub() override = default;
 
-    int32_t EmptyInputProc1(
-        const std::shared_ptr<MetaRunContext> &runContext, const std::vector<std::shared_ptr<FlowMsg>> &inputFlowMsgs)
-    {
-        ++emptyProcCount;
-        usleep(200 * 1000);
-        return FLOW_FUNC_SUCCESS;
+  int32_t EmptyInputProc1(const std::shared_ptr<MetaRunContext> &run_context,
+                          const std::vector<std::shared_ptr<FlowMsg>> &input_flow_msgs) {
+    ++empty_proc_count;
+    usleep(200 * 1000);
+    return FLOW_FUNC_SUCCESS;
+  }
+
+  int32_t EmptyInputProc2(const std::shared_ptr<MetaRunContext> &run_context,
+                          const std::vector<std::shared_ptr<FlowMsg>> &input_flow_msgs) {
+    EXPECT_EQ(input_flow_msgs[0]->GetTensor()->GetDataSize(), sizeof(int32_t));
+    auto data = static_cast<int32_t *>(input_flow_msgs[0]->GetTensor()->GetData());
+    if (data != nullptr) {
+      *data = empty_proc_count.load();
     }
+    return run_context->SetOutput(0, input_flow_msgs[0]);
+  }
 
-    int32_t EmptyInputProc2(
-        const std::shared_ptr<MetaRunContext> &runContext, const std::vector<std::shared_ptr<FlowMsg>> &inputFlowMsgs)
-    {
-        EXPECT_EQ(inputFlowMsgs[0]->GetTensor()->GetDataSize(), sizeof(int32_t));
-        auto data = static_cast<int32_t *>(inputFlowMsgs[0]->GetTensor()->GetData());
-        if (data != nullptr) {
-            *data = emptyProcCount.load();
-        }
-        return runContext->SetOutput(0, inputFlowMsgs[0]);
-    }
-
-private:
-    std::atomic_int32_t emptyProcCount{0};
+ private:
+  std::atomic_int32_t empty_proc_count{0};
 };
 FLOW_FUNC_REGISTRAR(EmptyInputFlowFuncStub)
     .RegProcFunc("empty_input_proc1", &EmptyInputFlowFuncStub::EmptyInputProc1)
     .RegProcFunc("empty_input_proc2", &EmptyInputFlowFuncStub::EmptyInputProc2);
-}
+}  // namespace
 class EmptyInputSTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        ClearStubEschedEvents();
-        CreateModelDir();
-        reqQueueId = CreateQueue();
-        rspQueueId = CreateQueue();
-        GlobalConfig::Instance().SetMessageQueueIds(reqQueueId, rspQueueId);
+ protected:
+  virtual void SetUp() {
+    ClearStubEschedEvents();
+    CreateModelDir();
+    req_queue_id = CreateQueue();
+    rsp_queue_id = CreateQueue();
+    GlobalConfig::Instance().SetMessageQueueIds(req_queue_id, rsp_queue_id);
+  }
+
+  virtual void TearDown() {
+    DeleteModelDir();
+    for (auto qid : record_queue_ids) {
+      DestroyQueue(qid);
     }
+    record_queue_ids.clear();
+    DestroyQueue(req_queue_id);
+    DestroyQueue(rsp_queue_id);
+    GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
+  }
 
-    virtual void TearDown()
-    {
-        DeleteModelDir();
-        for (auto qid:recordQueueIds) {
-            DestroyQueue(qid);
-        }
-        recordQueueIds.clear();
-        DestroyQueue(reqQueueId);
-        DestroyQueue(rspQueueId);
-        GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
-    }
+  std::string CreateEmptyInputModel(std::vector<uint32_t> &input_queues, std::vector<uint32_t> &output_queues,
+                                    uint32_t queue_depth = UDF_ST_QUEUE_MAX_DEPTH) {
+    ff::udf::UdfModelDef model_def;
+    const std::map<std::string, std::vector<uint32_t>> func_input_maps = {{"empty_input_proc1", {}},
+                                                                          {"empty_input_proc2", {0}}};
+    CreateUdfModel(model_def, "EmptyInputSTest", __FILE__, {}, false, func_input_maps);
+    auto proto_path = WriteProto(model_def, "empty_input.pb");
+    ff::deployer::ExecutorRequest_BatchLoadModelMessage batch_load_model_req;
 
-    std::string CreateEmptyInputModel(std::vector<uint32_t> &inputQueues, std::vector<uint32_t> &outputQueues,
-        uint32_t queueDepth = UDF_ST_QUEUE_MAX_DEPTH)
-    {
-        ff::udf::UdfModelDef modelDef;
-        const std::map<std::string, std::vector<uint32_t>> funcInputMaps = {{"empty_input_proc1", {}},
-                                                                            {"empty_input_proc2", {0}}};
-        CreateUdfModel(modelDef, "EmptyInputSTest", __FILE__, {}, false, funcInputMaps);
-        auto protoPath = WriteProto(modelDef, "empty_input.pb");
-        ff::deployer::ExecutorRequest_BatchLoadModelMessage batchLoadModelReq;
+    auto input_qid = CreateQueue(queue_depth);
+    auto output_qid = CreateQueue(queue_depth);
+    record_queue_ids.emplace_back(input_qid);
+    record_queue_ids.emplace_back(output_qid);
+    input_queues.emplace_back(input_qid);
+    output_queues.emplace_back(output_qid);
 
-        auto inputQid = CreateQueue(queueDepth);
-        auto outputQid = CreateQueue(queueDepth);
-        recordQueueIds.emplace_back(inputQid);
-        recordQueueIds.emplace_back(outputQid);
-        inputQueues.emplace_back(inputQid);
-        outputQueues.emplace_back(outputQid);
+    AddModelToBatchModel(batch_load_model_req, proto_path, input_queues, output_queues);
+    return WriteProto(batch_load_model_req, "empty_input_batch_model.pb");
+  }
 
-        AddModelToBatchModel(batchLoadModelReq, protoPath, inputQueues, outputQueues);
-        return WriteProto(batchLoadModelReq, "empty_input_batch_model.pb");
-    }
-
-protected:
-    std::vector<uint32_t> recordQueueIds;
-    uint32_t reqQueueId;
-    uint32_t rspQueueId;
+ protected:
+  std::vector<uint32_t> record_queue_ids;
+  uint32_t req_queue_id;
+  uint32_t rsp_queue_id;
 };
 
-TEST_F(EmptyInputSTest, basic_test)
-{
-    std::vector<uint32_t> inputQueues;
-    std::vector<uint32_t> outputQueues;
-    std::string batchModelPath = CreateEmptyInputModel(inputQueues, outputQueues);
+TEST_F(EmptyInputSTest, basic_test) {
+  std::vector<uint32_t> input_queues;
+  std::vector<uint32_t> output_queues;
+  std::string batch_model_path = CreateEmptyInputModel(input_queues, output_queues);
 
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    std::vector<int64_t> shape = {};
-    int32_t inputValue = 0;
-    for (size_t i = 0; i < inputQueues.size(); ++i) {
-        DataEnqueue(inputQueues[i], shape, TensorDataType::DT_INT32, inputValue);
+  std::vector<int64_t> shape = {};
+  int32_t input_value = 0;
+  for (size_t i = 0; i < input_queues.size(); ++i) {
+    DataEnqueue(input_queues[i], shape, TensorDataType::DT_INT32, input_value);
+  }
+
+  constexpr uint32_t max_wait_second = 10;
+  for (size_t i = 0; i < output_queues.size(); i++) {
+    void *out_mbuf_ptr = nullptr;
+    uint32_t wait_second = 0;
+    while (wait_second < max_wait_second) {
+      auto drv_ret = halQueueDeQueue(0, output_queues[i], &out_mbuf_ptr);
+      if (drv_ret == DRV_ERROR_NONE) {
+        break;
+      } else if (drv_ret == DRV_ERROR_QUEUE_EMPTY) {
+        sleep(1);
+        wait_second++;
+        continue;
+      } else {
+        break;
+      }
     }
-
-    constexpr uint32_t maxWaitSecond = 10;
-    for (size_t i = 0; i < outputQueues.size(); i++) {
-        void *outMbufPtr = nullptr;
-        uint32_t waitSecond = 0;
-        while (waitSecond < maxWaitSecond) {
-            auto drvRet = halQueueDeQueue(0, outputQueues[i], &outMbufPtr);
-            if (drvRet == DRV_ERROR_NONE) {
-                break;
-            } else if (drvRet == DRV_ERROR_QUEUE_EMPTY) {
-                sleep(1);
-                waitSecond++;
-                continue;
-            } else {
-                break;
-            }
-        }
-        ASSERT_NE(outMbufPtr, nullptr);
-        Mbuf *outMbuf = (Mbuf *)outMbufPtr;
-        const int32_t *outData = nullptr;
-        uint32_t dataNum = 0;
-        GetMbufDataAndLen(outMbuf, outData, dataNum);
-        EXPECT_NE(outData, nullptr);
-        EXPECT_EQ(dataNum, 1);
-        if (dataNum == 1) {
-            EXPECT_NE(outData[0], 0);
-        }
-        halMbufFree(outMbuf);
+    ASSERT_NE(out_mbuf_ptr, nullptr);
+    Mbuf *out_mbuf = (Mbuf *)out_mbuf_ptr;
+    const int32_t *out_data = nullptr;
+    uint32_t data_num = 0;
+    GetMbufDataAndLen(out_mbuf, out_data, data_num);
+    EXPECT_NE(out_data, nullptr);
+    EXPECT_EQ(data_num, 1);
+    if (data_num == 1) {
+      EXPECT_NE(out_data[0], 0);
     }
+    halMbufFree(out_mbuf);
+  }
 
-    executor.Stop();
-    executor.WaitForStop();
+  executor.Stop();
+  executor.WaitForStop();
 }
-}
+}  // namespace FlowFunc

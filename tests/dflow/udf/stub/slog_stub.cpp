@@ -45,141 +45,128 @@ static int g_enableEvent = 1;
             static_cast<int>(ts.tv_usec % 1000), fmt_buff); \
   } while (0)
 
-void DlogRecord(int moduleId, int level, const char *fmt, ...)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    if (logLevel > level) {
-        return;
-    }
-    switch (level) {
-        case DLOG_DEBUG:
-            __DO_PRINT(DEBUG);
-            break;
-        case DLOG_INFO:
-            __DO_PRINT(INFO);
-            break;
-        case DLOG_WARN:
-            __DO_PRINT(WARN);
-            break;
-        case DLOG_ERROR:
-            __DO_PRINT(ERROR);
-            break;
-        default:
-            __DO_PRINT(UNKNOWN);
-            break;
-    }
+void DlogRecord(int module_id, int level, const char *fmt, ...) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  if (log_level > level) {
+    return;
+  }
+  switch (level) {
+    case DLOG_DEBUG:
+      __DO_PRINT(DEBUG);
+      break;
+    case DLOG_INFO:
+      __DO_PRINT(INFO);
+      break;
+    case DLOG_WARN:
+      __DO_PRINT(WARN);
+      break;
+    case DLOG_ERROR:
+      __DO_PRINT(ERROR);
+      break;
+    default:
+      __DO_PRINT(UNKNOWN);
+      break;
+  }
 }
 
-void DlogErrorInner(int moduleId, const char *fmt, ...)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    if (logLevel > DLOG_ERROR) {
-        return;
-    }
-    __DO_PRINT(ERROR);
+void DlogErrorInner(int module_id, const char *fmt, ...) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  if (log_level > DLOG_ERROR) {
+    return;
+  }
+  __DO_PRINT(ERROR);
 }
 
-void DlogWarnInner(int moduleId, const char *fmt, ...)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    if (logLevel > DLOG_WARN) {
-        return;
-    }
-    __DO_PRINT(WARN);
+void DlogWarnInner(int module_id, const char *fmt, ...) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  if (log_level > DLOG_WARN) {
+    return;
+  }
+  __DO_PRINT(WARN);
 }
 
-void DlogInfoInner(int moduleId, const char *fmt, ...)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    if (logLevel > DLOG_INFO) {
-        return;
-    }
-    __DO_PRINT(INFO);
+void DlogInfoInner(int module_id, const char *fmt, ...) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  if (log_level > DLOG_INFO) {
+    return;
+  }
+  __DO_PRINT(INFO);
 }
 
-void DlogDebugInner(int moduleId, const char *fmt, ...)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    if (logLevel > DLOG_DEBUG) {
-        return;
-    }
-    __DO_PRINT(DEBUG);
+void DlogDebugInner(int module_id, const char *fmt, ...) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  if (log_level > DLOG_DEBUG) {
+    return;
+  }
+  __DO_PRINT(DEBUG);
 }
 
-void DlogEventInner(int moduleId, const char *fmt, ...)
-{
-    if (g_enableEvent != 0) {
-        __DO_PRINT(EVENT);
-    }
+void DlogEventInner(int module_id, const char *fmt, ...) {
+  if (g_enableEvent != 0) {
+    __DO_PRINT(EVENT);
+  }
 }
 
-void DlogVaList(int moduleId, int level, const char *fmt, va_list valist)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    if (logLevel > level) {
-        return;
-    }
-    const int FMT_BUFF_SIZE = 1024;
-    char fmt_buff[FMT_BUFF_SIZE] = {0};
-    vsnprintf(fmt_buff, FMT_BUFF_SIZE, fmt, valist);
-    switch (level) {
-        case DLOG_DEBUG:
-            printf("[DEBUG]%s\n", fmt_buff);
-            break;
-        case DLOG_INFO:
-            printf("[INFO]%s\n", fmt_buff);
-            break;
-        case DLOG_WARN:
-            printf("[WARN]%s\n", fmt_buff);
-            break;
-        case DLOG_ERROR:
-            printf("[ERROR]%s\n", fmt_buff);
-            break;
-        default:
-            printf("[UNKNOWN]%s\n", fmt_buff);
-            break;
-    }
+void DlogVaList(int module_id, int level, const char *fmt, va_list valist) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  if (log_level > level) {
+    return;
+  }
+  const int FMT_BUFF_SIZE = 1024;
+  char fmt_buff[FMT_BUFF_SIZE] = {0};
+  vsnprintf(fmt_buff, FMT_BUFF_SIZE, fmt, valist);
+  switch (level) {
+    case DLOG_DEBUG:
+      printf("[DEBUG]%s\n", fmt_buff);
+      break;
+    case DLOG_INFO:
+      printf("[INFO]%s\n", fmt_buff);
+      break;
+    case DLOG_WARN:
+      printf("[WARN]%s\n", fmt_buff);
+      break;
+    case DLOG_ERROR:
+      printf("[ERROR]%s\n", fmt_buff);
+      break;
+    default:
+      printf("[UNKNOWN]%s\n", fmt_buff);
+      break;
+  }
 }
 
-int CheckLogLevel(int moduleId, int log_level_check)
-{
-    auto logLevel = dlog_getlevel(moduleId, nullptr);
-    return logLevel <= log_level_check;
+int CheckLogLevel(int module_id, int log_level_check) {
+  auto log_level = dlog_getlevel(module_id, nullptr);
+  return log_level <= log_level_check;
 }
 
-int DlogSetAttr(LogAttr logAttr)
-{
-    return 0;
+int DlogSetAttr(LogAttr logAttr) {
+  return 0;
 }
 
-int dlog_getlevel(int moduleId, int *enableEvent)
-{
-    if (enableEvent != nullptr) {
-        *enableEvent = g_enableEvent;
-    }
-    return (moduleId & RUN_LOG_MASK) != 0 ? g_runlog_level : g_debuglog_level;
+int dlog_getlevel(int module_id, int *enable_event) {
+  if (enable_event != nullptr) {
+    *enable_event = g_enableEvent;
+  }
+  return (module_id & RUN_LOG_MASK) != 0 ? g_runlog_level : g_debuglog_level;
 }
 
-int dlog_setlevel(int moduleId, int level, int enableEvent)
-{
-    if ((moduleId & RUN_LOG_MASK) != 0) {
-        g_runlog_level = level;
-    } else {
-        g_debuglog_level = level;
-    }
-    g_enableEvent = enableEvent;
-    return 0;
+int dlog_setlevel(int module_id, int level, int enable_event) {
+  if ((module_id & RUN_LOG_MASK) != 0) {
+    g_runlog_level = level;
+  } else {
+    g_debuglog_level = level;
+  }
+  g_enableEvent = enable_event;
+  return 0;
 }
 
-void DlogFlush()
-{}
+void DlogFlush() {}
 
 #ifdef __cplusplus
 extern "C" {
-#endif // __cplusplus
-int StackcoreSetSubdirectory(const char *subdir)
-{
-    return 0;
+#endif  // __cplusplus
+int StackcoreSetSubdirectory(const char *subdir) {
+  return 0;
 }
 #ifdef __cplusplus
 }

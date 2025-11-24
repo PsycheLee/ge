@@ -597,7 +597,7 @@ Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc
     if (current_opdesc_inputs_num < ir_opdesc_inputs_num) {
       const std::string reason = "is smaller than the ir needed input size " + std::to_string(ir_opdesc_inputs_num);
       REPORT_PREDEFINED_ERR_MSG(
-          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+          "E13014", std::vector<const char *>({"opname", "value", "reason"}),
           std::vector<const char *>({current_op_desc.GetName().c_str(),
                                      ("input size " + std::to_string(current_opdesc_inputs_num)).c_str(),
                                      reason.c_str()}));
@@ -611,7 +611,7 @@ Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc
     if (current_opdesc_outputs_num < ir_opdesc_outputs_num) {
       const std::string reason = "is smaller than the ir needed output size " + std::to_string(ir_opdesc_outputs_num);
       REPORT_PREDEFINED_ERR_MSG(
-          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+          "E13014", std::vector<const char *>({"opname", "value", "reason"}),
           std::vector<const char *>({current_op_desc.GetName().c_str(),
                                      ("output size " + std::to_string(current_opdesc_outputs_num)).c_str(),
                                      reason.c_str()}));
@@ -633,14 +633,14 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
   if (it != tensor_desc.dims.end()) {
     if (tensor_desc.dims != ge::UNKNOWN_RANK) {
       REPORT_PREDEFINED_ERR_MSG(
-          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+          "E13014", std::vector<const char *>({"opname", "value", "reason"}),
           std::vector<const char *>({op_name.c_str(), "shape", "has unknown rank but dim size is not one"}));
       GELOGE(PARAM_INVALID, "[Set][ShapeRange]Invalid tensor shape:%s.",
           ge_tensor_desc.MutableShape().ToString().c_str());
       return PARAM_INVALID;
     }
     if (!tensor_desc.dim_ranges.empty()) {
-      REPORT_PREDEFINED_ERR_MSG("E19014", std::vector<const char *>({"opname", "value", "reason"}),
+      REPORT_PREDEFINED_ERR_MSG("E13014", std::vector<const char *>({"opname", "value", "reason"}),
                                 std::vector<const char *>({op_name.c_str(), "shape range",
                                                            "is not needed while the rank the shape is unknown"}));
       GELOGE(PARAM_INVALID, "[Set][ShapeRange]Shape range is not needed while the rank the shape is unknown.");
@@ -661,7 +661,7 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
       GELOGD("To get shape range by index = %zu", range_index);
       if (range_index >= num_shape_ranges) {
         std::string reason = "is smaller than the unknown dim size " + std::to_string(++range_index);
-        REPORT_PREDEFINED_ERR_MSG("E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        REPORT_PREDEFINED_ERR_MSG("E13014", std::vector<const char *>({"opname", "value", "reason"}),
             std::vector<const char *>(
                 {op_name.c_str(), ("shape range size " + std::to_string(num_shape_ranges)).c_str(), reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Set][ShapeRange]The number of shape_range mismatches that of unknown dims.");
@@ -672,7 +672,7 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
       if (range.size() != kShapeRangePairSize) {
         std::string reason = "has " + std::to_string(range.size()) + " item(s)";
         REPORT_PREDEFINED_ERR_MSG(
-            "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+            "E13014", std::vector<const char *>({"opname", "value", "reason"}),
             std::vector<const char *>(
                 {op_name.c_str(), ("shape range " + std::to_string(range_index)).c_str(), reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Set][ShapeRange]Invalid shape range entry. index = %zu, size = %zu",
@@ -689,7 +689,7 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
   if (num_shape_ranges != range_index) {
     std::string reason = "is greater than the unknown dim size " + std::to_string(range_index);
     REPORT_PREDEFINED_ERR_MSG(
-        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        "E13014", std::vector<const char *>({"opname", "value", "reason"}),
         std::vector<const char *>(
             {op_name.c_str(), ("shape range size " + std::to_string(num_shape_ranges)).c_str(), reason.c_str()}));
     GELOGE(PARAM_INVALID,

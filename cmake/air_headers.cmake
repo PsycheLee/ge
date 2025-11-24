@@ -16,12 +16,11 @@ target_include_directories(air_headers INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../inc/framework>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../compiler/engines/nn_engine/inc>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../compiler/engines/nn_engine/inc/common>
-    $<INSTALL_INTERFACE:include/graph>
     $<INSTALL_INTERFACE:include/air>
     $<INSTALL_INTERFACE:include/air/external>
     $<INSTALL_INTERFACE:include/air/framework>
     $<INSTALL_INTERFACE:include/air/nn_engine>
     $<INSTALL_INTERFACE:include/air/nn_engine/common>
-    ${ASCEND_INSTALL_PATH}/include
-    ${ASCEND_INSTALL_PATH}/include/graph
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include/graph>
 )

@@ -8,18 +8,13 @@
 
 namespace FlowFunc {
 class ProfilingUTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-    }
+ protected:
+  virtual void SetUp() {}
 
-    virtual void TearDown()
-    {
-    }
+  virtual void TearDown() {}
 };
 
-TEST_F(ProfilingUTest, profiling_not_support)
-{
-    EXPECT_EQ(UdfProfilingManager::GetInstance().Report(), FLOW_FUNC_ERR_NOT_SUPPORT);
+TEST_F(ProfilingUTest, profiling_not_support) {
+  EXPECT_EQ(UdfProfilingManager::GetInstance().Report(), FLOW_FUNC_ERR_NOT_SUPPORT);
 }
-}
+}  // namespace FlowFunc

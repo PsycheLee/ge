@@ -16,107 +16,102 @@
 #include "model/flow_func_model.h"
 #include "config/global_config.h"
 
-
 namespace FlowFunc {
 class FlowFuncExecutorWithProxySTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        ClearStubEschedEvents();
-        CreateModelDir();
-        reqQueueId = CreateQueue();
-        rspQueueId = CreateQueue();
-        GlobalConfig::Instance().SetMessageQueueIds(reqQueueId, rspQueueId);
+ protected:
+  virtual void SetUp() {
+    ClearStubEschedEvents();
+    CreateModelDir();
+    req_queue_id = CreateQueue();
+    rsp_queue_id = CreateQueue();
+    GlobalConfig::Instance().SetMessageQueueIds(req_queue_id, rsp_queue_id);
+  }
+
+  virtual void TearDown() {
+    DeleteModelDir();
+    for (auto qid : record_queue_ids) {
+      DestroyQueue(qid);
     }
+    record_queue_ids.clear();
+    DestroyQueue(req_queue_id);
+    DestroyQueue(rsp_queue_id);
+    GlobalMockObject::verify();
+    GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
+  }
 
-    virtual void TearDown()
-    {
-        DeleteModelDir();
-        for (auto qid:recordQueueIds) {
-            DestroyQueue(qid);
-        }
-        recordQueueIds.clear();
-        DestroyQueue(reqQueueId);
-        DestroyQueue(rspQueueId);
-        GlobalMockObject::verify();
-        GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
-    }
+  std::string CreateOnlyOneBatchModel(uint32_t &input_qid, uint32_t &output_qid,
+                                      const std::map<std::string, std::string> &attrs = {}) {
+    ff::udf::UdfModelDef model_def;
+    CreateUdfModel(model_def, "FlowFuncSt", __FILE__, {});
+    auto udf_def = model_def.mutable_udf_def(0);
 
-    std::string CreateOnlyOneBatchModel(uint32_t &inputQid, uint32_t &outputQid,
-        const std::map<std::string, std::string> &attrs = {})
-    {
-        ff::udf::UdfModelDef modelDef;
-        CreateUdfModel(modelDef, "FlowFuncSt", __FILE__, {});
-        auto udfDef = modelDef.mutable_udf_def(0);
+    auto proto_attrs = udf_def->mutable_attrs();
+    ff::udf::AttrValue value;
+    value.set_type((uint32_t)TensorDataType::DT_INT64);
+    proto_attrs->insert({"out_type", value});
+    ff::udf::AttrValue re_init_attr;
+    re_init_attr.set_b(true);
+    proto_attrs->insert({"need_re_init_attr", re_init_attr});
+    ff::udf::AttrValue cpu_numvalue;
+    cpu_numvalue.set_i(2);
+    proto_attrs->insert({std::string("__cpu_num"), cpu_numvalue});
+    auto proto_path = WriteProto(model_def, "FlowFuncSt.pb");
+    ff::deployer::ExecutorRequest_BatchLoadModelMessage batch_load_model_req;
+    input_qid = CreateQueue();
+    record_queue_ids.emplace_back(input_qid);
+    output_qid = CreateQueue();
+    record_queue_ids.emplace_back(output_qid);
+    AddModelToBatchModel(batch_load_model_req, proto_path, {input_qid}, {output_qid}, attrs, Common::kDeviceTypeNpu);
+    return WriteProto(batch_load_model_req, "batchModels.pb");
+  }
 
-        auto protoAttrs = udfDef->mutable_attrs();
-        ff::udf::AttrValue value;
-        value.set_type((uint32_t)TensorDataType::DT_INT64);
-        protoAttrs->insert({"out_type", value});
-        ff::udf::AttrValue reInitAttr;
-        reInitAttr.set_b(true);
-        protoAttrs->insert({"need_re_init_attr", reInitAttr});
-        ff::udf::AttrValue cpuNumvalue;
-        cpuNumvalue.set_i(2);
-        protoAttrs->insert({std::string("__cpu_num"), cpuNumvalue});
-        auto protoPath = WriteProto(modelDef, "FlowFuncSt.pb");
-        ff::deployer::ExecutorRequest_BatchLoadModelMessage batchLoadModelReq;
-        inputQid = CreateQueue();
-        recordQueueIds.emplace_back(inputQid);
-        outputQid = CreateQueue();
-        recordQueueIds.emplace_back(outputQid);
-        AddModelToBatchModel(batchLoadModelReq, protoPath, {inputQid}, {outputQid}, attrs, Common::kDeviceTypeNpu);
-        return WriteProto(batchLoadModelReq, "batchModels.pb");
-    }
-
-protected:
-    std::vector<uint32_t> recordQueueIds;
-    uint32_t reqQueueId;
-    uint32_t rspQueueId;
+ protected:
+  std::vector<uint32_t> record_queue_ids;
+  uint32_t req_queue_id;
+  uint32_t rsp_queue_id;
 };
 
-TEST_F(FlowFuncExecutorWithProxySTest, basic_test)
-{
-    MOCKER(drvQueryProcessHostPid).stubs().will(repeat(DRV_ERROR_NO_PROCESS, 10)).then(returnValue(DRV_ERROR_NONE));
-    uint32_t inputQid = 0;
-    uint32_t outputQid = 0;
-    std::string batchModelPath = CreateOnlyOneBatchModel(inputQid, outputQid);
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ScopeGuard executorGuard([&executor]() {
-        executor.Stop();
-        executor.WaitForStop();
-        executor.Destroy();
-    });
+TEST_F(FlowFuncExecutorWithProxySTest, basic_test) {
+  MOCKER(drvQueryProcessHostPid).stubs().will(repeat(DRV_ERROR_NO_PROCESS, 10)).then(returnValue(DRV_ERROR_NONE));
+  uint32_t input_qid = 0;
+  uint32_t output_qid = 0;
+  std::string batch_model_path = CreateOnlyOneBatchModel(input_qid, output_qid);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ScopeGuard executor_guard([&executor]() {
+    executor.Stop();
+    executor.WaitForStop();
+    executor.Destroy();
+  });
 
-    std::vector<int64_t> shape = {1, 2, 3, 4};
-    float floatValue = 123.1;
-    DataEnqueue(inputQid, shape, TensorDataType::DT_FLOAT, floatValue);
-    void *outMbufPtr = nullptr;
-    constexpr uint32_t maxWaitSecond = 120;
-    uint32_t waitSecond = 0;
-    while (waitSecond < maxWaitSecond) {
-        auto drvRet = halQueueDeQueue(0, outputQid, &outMbufPtr);
-        if (drvRet == DRV_ERROR_NONE) {
-            break;
-        } else if (drvRet == DRV_ERROR_QUEUE_EMPTY) {
-            sleep(1);
-            waitSecond++;
-            continue;
-        } else {
-            ADD_FAILURE() << "drvRet=" << drvRet;
-            break;
-        }
+  std::vector<int64_t> shape = {1, 2, 3, 4};
+  float float_value = 123.1;
+  DataEnqueue(input_qid, shape, TensorDataType::DT_FLOAT, float_value);
+  void *out_mbuf_ptr = nullptr;
+  constexpr uint32_t max_wait_second = 120;
+  uint32_t wait_second = 0;
+  while (wait_second < max_wait_second) {
+    auto drv_ret = halQueueDeQueue(0, output_qid, &out_mbuf_ptr);
+    if (drv_ret == DRV_ERROR_NONE) {
+      break;
+    } else if (drv_ret == DRV_ERROR_QUEUE_EMPTY) {
+      sleep(1);
+      wait_second++;
+      continue;
+    } else {
+      ADD_FAILURE() << "drv_ret=" << drv_ret;
+      break;
     }
-    ASSERT_NE(outMbufPtr, nullptr) << "waitSecond=" << waitSecond;
-    Mbuf *outMbuf = (Mbuf *)outMbufPtr;
-    std::vector<int64_t> expectOutput(CalcElementCnt(shape) ,(int64_t)floatValue);
-    CheckMbufData(outMbuf, shape, TensorDataType::DT_INT64, expectOutput.data(), expectOutput.size());
-    halMbufFree(outMbuf);
+  }
+  ASSERT_NE(out_mbuf_ptr, nullptr) << "wait_second=" << wait_second;
+  Mbuf *out_mbuf = (Mbuf *)out_mbuf_ptr;
+  std::vector<int64_t> expect_output(CalcElementCnt(shape), (int64_t)float_value);
+  CheckMbufData(out_mbuf, shape, TensorDataType::DT_INT64, expect_output.data(), expect_output.size());
+  halMbufFree(out_mbuf);
 }
-}
+}  // namespace FlowFunc

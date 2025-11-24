@@ -1173,7 +1173,7 @@ Status AippOp::CreateAippData(const NodePtr &aipp_node) {
            data_node->GetName().c_str(), format_str.c_str());
     std::string reason = "format must be NCHW or NHWC in dynamic aipp process";
     REPORT_PREDEFINED_ERR_MSG(
-        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        "E13014", std::vector<const char *>({"opname", "value", "reason"}),
         std::vector<const char *>({data_node->GetName().c_str(), ("format " + format_str).c_str(), reason.c_str()}));
     return PARAM_INVALID;
   }

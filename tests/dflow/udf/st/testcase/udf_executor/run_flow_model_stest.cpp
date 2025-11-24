@@ -18,244 +18,237 @@
 
 namespace FlowFunc {
 class RunFlowModelSTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-        ClearStubEschedEvents();
-        CreateModelDir();
-        backIsOnDevice_ = GlobalConfig::Instance().IsOnDevice();
-        reqQueueId = CreateQueue();
-        rspQueueId = CreateQueue();
-        GlobalConfig::Instance().SetMessageQueueIds(reqQueueId, rspQueueId);
+ protected:
+  virtual void SetUp() {
+    ClearStubEschedEvents();
+    CreateModelDir();
+    back_is_on_device_ = GlobalConfig::Instance().IsOnDevice();
+    req_queue_id = CreateQueue();
+    rsp_queue_id = CreateQueue();
+    GlobalConfig::Instance().SetMessageQueueIds(req_queue_id, rsp_queue_id);
+  }
+
+  virtual void TearDown() {
+    DeleteModelDir();
+    for (auto qid : record_queue_ids) {
+      DestroyQueue(qid);
+    }
+    record_queue_ids.clear();
+    DestroyQueue(req_queue_id);
+    DestroyQueue(rsp_queue_id);
+    GlobalMockObject::verify();
+    GlobalConfig::on_device_ = back_is_on_device_;
+    GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
+  }
+
+  void SetQueueAttr(::ff::deployer::ExecutorRequest_QueueAttrs *queue_attr, uint32_t qid,
+                    int32_t device_type = Common::kDeviceTypeCpu, int32_t device_id = 0) {
+    queue_attr->set_queue_id(qid);
+    queue_attr->set_device_type(device_type);
+    queue_attr->set_device_id(device_id);
+  }
+
+  ff::deployer::ExecutorRequest_ModelQueuesAttrs CreateModelQueues(bool link_model_out_to_in, int32_t device_type) {
+    ff::deployer::ExecutorRequest_ModelQueuesAttrs model_queues_attrs;
+    auto input_qid1 = CreateQueue();
+    auto input_qid2 = CreateQueue();
+    auto output_qid1 = CreateQueue();
+    auto output_qid2 = CreateQueue();
+    record_queue_ids.emplace_back(input_qid1);
+    record_queue_ids.emplace_back(input_qid2);
+    record_queue_ids.emplace_back(output_qid1);
+    record_queue_ids.emplace_back(output_qid2);
+    if (link_model_out_to_in) {
+      LinkQueueInTest(output_qid1, input_qid1);
+      LinkQueueInTest(output_qid2, input_qid2);
     }
 
-    virtual void TearDown()
-    {
-        DeleteModelDir();
-        for (auto qid:recordQueueIds) {
-            DestroyQueue(qid);
-        }
-        recordQueueIds.clear();
-        DestroyQueue(reqQueueId);
-        DestroyQueue(rspQueueId);
-        GlobalMockObject::verify();
-        GlobalConfig::on_device_ = backIsOnDevice_;
-        GlobalConfig::Instance().SetMessageQueueIds(UINT32_MAX, UINT32_MAX);
+    for (auto input_qid : {input_qid1, input_qid2}) {
+      auto input_queue_attr = model_queues_attrs.add_input_queues_attrs();
+      SetQueueAttr(input_queue_attr, input_qid, device_type);
     }
 
-    void SetQueueAttr(::ff::deployer::ExecutorRequest_QueueAttrs *queueAttr, uint32_t qid,
-        int32_t deviceType = Common::kDeviceTypeCpu, int32_t deviceId = 0)
-    {
-        queueAttr->set_queue_id(qid);
-        queueAttr->set_device_type(deviceType);
-        queueAttr->set_device_id(deviceId);
+    for (auto output_qid : {output_qid1, output_qid2}) {
+      auto output_queue_attr = model_queues_attrs.add_output_queues_attrs();
+      SetQueueAttr(output_queue_attr, output_qid, device_type);
+    }
+    return model_queues_attrs;
+  }
+
+  std::string CreateModelForRunFlowModel(std::vector<uint32_t> &input_queues, std::vector<uint32_t> &output_queues,
+                                         bool link_model_out_to_in, int32_t device_type = Common::kDeviceTypeCpu,
+                                         int64_t timeout = 1000) {
+    ff::udf::UdfModelDef model_def;
+    std::map<AscendString, ff::udf::AttrValue> attr_map;
+    ff::udf::AttrValue timeout_attr;
+    timeout_attr.set_i(timeout);
+    attr_map["_TEST_ATTR_TIMEOUT"] = timeout_attr;
+    CreateUdfModel(model_def, "ST_FlowFuncCallNn", __FILE__, attr_map);
+
+    auto proto_path = WriteProto(model_def, "st_call_nn.pb");
+    ff::deployer::ExecutorRequest_BatchLoadModelMessage batch_load_model_req;
+
+    for (size_t idx = 0; idx < 2; ++idx) {
+      auto input_qid = CreateQueue();
+      auto output_qid = CreateQueue();
+      record_queue_ids.emplace_back(input_qid);
+      record_queue_ids.emplace_back(output_qid);
+      input_queues.emplace_back(input_qid);
+      output_queues.emplace_back(output_qid);
     }
 
-    ff::deployer::ExecutorRequest_ModelQueuesAttrs CreateModelQueues(bool linkModelOutToIn, int32_t deviceType)
-    {
-        ff::deployer::ExecutorRequest_ModelQueuesAttrs modelQueuesAttrs;
-        auto inputQid1 = CreateQueue();
-        auto inputQid2 = CreateQueue();
-        auto outputQid1 = CreateQueue();
-        auto outputQid2 = CreateQueue();
-        recordQueueIds.emplace_back(inputQid1);
-        recordQueueIds.emplace_back(inputQid2);
-        recordQueueIds.emplace_back(outputQid1);
-        recordQueueIds.emplace_back(outputQid2);
-        if (linkModelOutToIn) {
-            LinkQueueInTest(outputQid1, inputQid1);
-            LinkQueueInTest(outputQid2, inputQid2);
-        }
+    AddModelToBatchModel(batch_load_model_req, proto_path, input_queues, output_queues, {}, device_type);
+    auto invoked_model_queues_attrs = batch_load_model_req.mutable_models(0)->mutable_invoked_model_queues_attrs();
+    (*invoked_model_queues_attrs)["float_model_key"] = CreateModelQueues(link_model_out_to_in, device_type);
+    (*invoked_model_queues_attrs)["other_model_key"] = CreateModelQueues(link_model_out_to_in, device_type);
+    batch_load_model_req.mutable_models(0)->mutable_input_align_attrs()->set_align_max_cache_num(4);
+    batch_load_model_req.mutable_models(0)->mutable_input_align_attrs()->set_align_timeout(-1);
+    batch_load_model_req.mutable_models(0)->mutable_input_align_attrs()->set_drop_when_not_align(false);
 
-        for (auto inputQid : {inputQid1, inputQid2}) {
-            auto inputQueueAttr = modelQueuesAttrs.add_input_queues_attrs();
-            SetQueueAttr(inputQueueAttr, inputQid, deviceType);
-        }
+    return WriteProto(batch_load_model_req, "exchange_queues_batch_model.pb");
+  }
 
-        for (auto outputQid : {outputQid1, outputQid2}) {
-            auto outputQueueAttr = modelQueuesAttrs.add_output_queues_attrs();
-            SetQueueAttr(outputQueueAttr, outputQid, deviceType);
-        }
-        return modelQueuesAttrs;
-    }
-
-    std::string CreateModelForRunFlowModel(std::vector<uint32_t> &inputQueues, std::vector<uint32_t> &outputQueues,
-        bool linkModelOutToIn, int32_t deviceType = Common::kDeviceTypeCpu, int64_t timeout = 1000)
-    {
-        ff::udf::UdfModelDef modelDef;
-        std::map<AscendString, ff::udf::AttrValue> attrMap;
-        ff::udf::AttrValue timeoutAttr;
-        timeoutAttr.set_i(timeout);
-        attrMap["_TEST_ATTR_TIMEOUT"] = timeoutAttr;
-        CreateUdfModel(modelDef, "ST_FlowFuncCallNn", __FILE__, attrMap);
-
-        auto protoPath = WriteProto(modelDef, "st_call_nn.pb");
-        ff::deployer::ExecutorRequest_BatchLoadModelMessage batchLoadModelReq;
-
-        for (size_t idx = 0; idx < 2; ++idx) {
-            auto inputQid = CreateQueue();
-            auto outputQid = CreateQueue();
-            recordQueueIds.emplace_back(inputQid);
-            recordQueueIds.emplace_back(outputQid);
-            inputQueues.emplace_back(inputQid);
-            outputQueues.emplace_back(outputQid);
-        }
-
-        AddModelToBatchModel(batchLoadModelReq, protoPath, inputQueues, outputQueues, {}, deviceType);
-        auto invoked_model_queues_attrs = batchLoadModelReq.mutable_models(0)->mutable_invoked_model_queues_attrs();
-        (*invoked_model_queues_attrs)["float_model_key"] = CreateModelQueues(linkModelOutToIn, deviceType);
-        (*invoked_model_queues_attrs)["other_model_key"] = CreateModelQueues(linkModelOutToIn, deviceType);
-        batchLoadModelReq.mutable_models(0)->mutable_input_align_attrs()->set_align_max_cache_num(4);
-        batchLoadModelReq.mutable_models(0)->mutable_input_align_attrs()->set_align_timeout(-1);
-        batchLoadModelReq.mutable_models(0)->mutable_input_align_attrs()->set_drop_when_not_align(false);
-
-        return WriteProto(batchLoadModelReq, "exchange_queues_batch_model.pb");
-    }
-
-protected:
-    std::vector<uint32_t> recordQueueIds;
-    bool backIsOnDevice_ = false;
-    uint32_t reqQueueId;
-    uint32_t rspQueueId;
+ protected:
+  std::vector<uint32_t> record_queue_ids;
+  bool back_is_on_device_ = false;
+  uint32_t req_queue_id;
+  uint32_t rsp_queue_id;
 };
 
-TEST_F(RunFlowModelSTest, basic_test)
-{
-    std::vector<uint32_t> inputQueues;
-    std::vector<uint32_t> outputQueues;
-    std::string batchModelPath = CreateModelForRunFlowModel(inputQueues, outputQueues, true);
+TEST_F(RunFlowModelSTest, basic_test) {
+  std::vector<uint32_t> input_queues;
+  std::vector<uint32_t> output_queues;
+  std::string batch_model_path = CreateModelForRunFlowModel(input_queues, output_queues, true);
 
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    std::vector<int64_t> shape = {1, 2, 3, 4};
-    std::vector<float> floatValue = {0, 1.1, 2.2, 3.3, 4.4};
-    for (size_t i = 0; i < inputQueues.size(); ++i) {
-        DataEnqueue(inputQueues[i], shape, TensorDataType::DT_FLOAT, floatValue[i]);
+  std::vector<int64_t> shape = {1, 2, 3, 4};
+  std::vector<float> float_value = {0, 1.1, 2.2, 3.3, 4.4};
+  for (size_t i = 0; i < input_queues.size(); ++i) {
+    DataEnqueue(input_queues[i], shape, TensorDataType::DT_FLOAT, float_value[i]);
+  }
+
+  constexpr uint32_t max_wait_second = 2;
+  for (size_t i = 0; i < output_queues.size(); i++) {
+    void *out_mbuf_ptr = nullptr;
+    uint32_t wait_second = 0;
+    while (wait_second < max_wait_second) {
+      auto drv_ret = halQueueDeQueue(0, output_queues[i], &out_mbuf_ptr);
+      if (drv_ret == DRV_ERROR_NONE) {
+        break;
+      } else if (drv_ret == DRV_ERROR_QUEUE_EMPTY) {
+        sleep(1);
+        wait_second++;
+        continue;
+      } else {
+        break;
+      }
     }
+    ASSERT_NE(out_mbuf_ptr, nullptr);
+    Mbuf *out_mbuf = (Mbuf *)out_mbuf_ptr;
+    std::vector<float> expect_output(CalcElementCnt(shape), float_value[i]);
+    CheckMbufData(out_mbuf, shape, TensorDataType::DT_FLOAT, expect_output.data(), expect_output.size());
+    halMbufFree(out_mbuf);
+  }
 
-    constexpr uint32_t maxWaitSecond = 2;
-    for (size_t i = 0; i < outputQueues.size(); i++) {
-        void *outMbufPtr = nullptr;
-        uint32_t waitSecond = 0;
-        while (waitSecond < maxWaitSecond) {
-            auto drvRet = halQueueDeQueue(0, outputQueues[i], &outMbufPtr);
-            if (drvRet == DRV_ERROR_NONE) {
-                break;
-            } else if (drvRet == DRV_ERROR_QUEUE_EMPTY) {
-                sleep(1);
-                waitSecond++;
-                continue;
-            } else {
-                break;
-            }
-        }
-        ASSERT_NE(outMbufPtr, nullptr);
-        Mbuf *outMbuf = (Mbuf *)outMbufPtr;
-        std::vector<float> expectOutput(CalcElementCnt(shape) ,floatValue[i]);
-        CheckMbufData(outMbuf, shape, TensorDataType::DT_FLOAT, expectOutput.data(), expectOutput.size());
-        halMbufFree(outMbuf);
-    }
-
-    executor.Stop();
-    executor.WaitForStop();
+  executor.Stop();
+  executor.WaitForStop();
 }
 
-TEST_F(RunFlowModelSTest, basic_test_timeout_zero)
-{
-    std::vector<uint32_t> inputQueues;
-    std::vector<uint32_t> outputQueues;
-    int64_t timeout = 0;
-    // timeout=0
-    std::string batchModelPath = CreateModelForRunFlowModel(inputQueues, outputQueues, true,
-        Common::kDeviceTypeCpu, timeout);
+TEST_F(RunFlowModelSTest, basic_test_timeout_zero) {
+  std::vector<uint32_t> input_queues;
+  std::vector<uint32_t> output_queues;
+  int64_t timeout = 0;
+  // timeout=0
+  std::string batch_model_path =
+      CreateModelForRunFlowModel(input_queues, output_queues, true, Common::kDeviceTypeCpu, timeout);
 
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    std::vector<int64_t> shape = {1, 2, 3, 4};
-    std::vector<float> floatValue = {0, 1.1, 2.2, 3.3, 4.4};
-    for (size_t i = 0; i < inputQueues.size(); ++i) {
-        DataEnqueue(inputQueues[i], shape, TensorDataType::DT_FLOAT, floatValue[i]);
+  std::vector<int64_t> shape = {1, 2, 3, 4};
+  std::vector<float> float_value = {0, 1.1, 2.2, 3.3, 4.4};
+  for (size_t i = 0; i < input_queues.size(); ++i) {
+    DataEnqueue(input_queues[i], shape, TensorDataType::DT_FLOAT, float_value[i]);
+  }
+
+  constexpr uint32_t max_wait_second = 2;
+  for (size_t i = 0; i < output_queues.size(); i++) {
+    void *out_mbuf_ptr = nullptr;
+    uint32_t wait_second = 0;
+    while (wait_second < max_wait_second) {
+      auto drv_ret = halQueueDeQueue(0, output_queues[i], &out_mbuf_ptr);
+      if (drv_ret == DRV_ERROR_NONE) {
+        break;
+      } else if (drv_ret == DRV_ERROR_QUEUE_EMPTY) {
+        sleep(1);
+        wait_second++;
+        continue;
+      } else {
+        break;
+      }
     }
-
-    constexpr uint32_t maxWaitSecond = 2;
-    for (size_t i = 0; i < outputQueues.size(); i++) {
-        void *outMbufPtr = nullptr;
-        uint32_t waitSecond = 0;
-        while (waitSecond < maxWaitSecond) {
-            auto drvRet = halQueueDeQueue(0, outputQueues[i], &outMbufPtr);
-            if (drvRet == DRV_ERROR_NONE) {
-                break;
-            } else if (drvRet == DRV_ERROR_QUEUE_EMPTY) {
-                sleep(1);
-                waitSecond++;
-                continue;
-            } else {
-                break;
-            }
-        }
-        ASSERT_NE(outMbufPtr, nullptr);
-        Mbuf *outMbuf = (Mbuf *)outMbufPtr;
-        std::vector<float> expectOutput(CalcElementCnt(shape) ,floatValue[i]);
-        CheckMbufData(outMbuf, shape, TensorDataType::DT_FLOAT, expectOutput.data(), expectOutput.size());
-        halMbufFree(outMbuf);
-    }
-    executor.Stop();
-    executor.WaitForStop();
+    ASSERT_NE(out_mbuf_ptr, nullptr);
+    Mbuf *out_mbuf = (Mbuf *)out_mbuf_ptr;
+    std::vector<float> expect_output(CalcElementCnt(shape), float_value[i]);
+    CheckMbufData(out_mbuf, shape, TensorDataType::DT_FLOAT, expect_output.data(), expect_output.size());
+    halMbufFree(out_mbuf);
+  }
+  executor.Stop();
+  executor.WaitForStop();
 }
 
-TEST_F(RunFlowModelSTest, run_flow_model_timeout)
-{
-    GlobalConfig::on_device_ = true;
-    MOCKER(system).stubs().will(returnValue(0));
-    std::vector<uint32_t> inputQueues;
-    std::vector<uint32_t> outputQueues;
-    std::string batchModelPath = CreateModelForRunFlowModel(inputQueues, outputQueues, false, Common::kDeviceTypeNpu);
+TEST_F(RunFlowModelSTest, run_flow_model_timeout) {
+  GlobalConfig::on_device_ = true;
+  MOCKER(system).stubs().will(returnValue(0));
+  std::vector<uint32_t> input_queues;
+  std::vector<uint32_t> output_queues;
+  std::string batch_model_path = CreateModelForRunFlowModel(input_queues, output_queues, false, Common::kDeviceTypeNpu);
 
-    auto batchModels = FlowFuncModel::ParseModels(batchModelPath);
-    EXPECT_EQ(batchModels.size(), 1);
-    FlowFuncExecutor executor;
-    auto ret = executor.Init(batchModels);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    ret = executor.Start();
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
+  EXPECT_EQ(batch_models.size(), 1);
+  FlowFuncExecutor executor;
+  auto ret = executor.Init(batch_models);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  ret = executor.Start();
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 
-    std::vector<int64_t> shape = {1, 2, 3, 4};
-    std::vector<int32_t> intValue = {0, 1, 2, 3, 4};
-    for (size_t i = 0; i < inputQueues.size(); ++i) {
-        DataEnqueue(inputQueues[i], shape, TensorDataType::DT_INT32, intValue[i]);
+  std::vector<int64_t> shape = {1, 2, 3, 4};
+  std::vector<int32_t> int_value = {0, 1, 2, 3, 4};
+  for (size_t i = 0; i < input_queues.size(); ++i) {
+    DataEnqueue(input_queues[i], shape, TensorDataType::DT_INT32, int_value[i]);
+  }
+
+  constexpr uint32_t max_wait_second = 2;
+  for (size_t i = 0; i < output_queues.size(); i++) {
+    void *out_mbuf_ptr = nullptr;
+    uint32_t wait_second = 0;
+    while (wait_second < max_wait_second) {
+      auto drv_ret = halQueueDeQueue(0, output_queues[i], &out_mbuf_ptr);
+      if (drv_ret == DRV_ERROR_NONE) {
+        break;
+      } else if (drv_ret == DRV_ERROR_QUEUE_EMPTY) {
+        sleep(1);
+        wait_second++;
+        continue;
+      } else {
+        break;
+      }
     }
-
-    constexpr uint32_t maxWaitSecond = 2;
-    for (size_t i = 0; i < outputQueues.size(); i++) {
-        void *outMbufPtr = nullptr;
-        uint32_t waitSecond = 0;
-        while (waitSecond < maxWaitSecond) {
-            auto drvRet = halQueueDeQueue(0, outputQueues[i], &outMbufPtr);
-            if (drvRet == DRV_ERROR_NONE) {
-                break;
-            } else if (drvRet == DRV_ERROR_QUEUE_EMPTY) {
-                sleep(1);
-                waitSecond++;
-                continue;
-            } else {
-                break;
-            }
-        }
-        ASSERT_EQ(outMbufPtr, nullptr);
-    }
-    // call nn timeout proc return failed, will auto stop.
-    executor.WaitForStop();
+    ASSERT_EQ(out_mbuf_ptr, nullptr);
+  }
+  // call nn timeout proc return failed, will auto stop.
+  executor.WaitForStop();
 }
-}
+}  // namespace FlowFunc

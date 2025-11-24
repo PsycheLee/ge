@@ -299,12 +299,11 @@ Status TaskContext::AllocateOutput(const int32_t idx,
              "[Check][Size] %s(%s) index[%d] mem size out of range! Expected size: %ld, but given input size: %ld.",
              node_item_->NodeName().c_str(), node_item_->NodeType().c_str(), idx, expected_size, allocated_size);
 
-      const std::string situation = "Check mem size";
       std::string reason = node_item_->NodeName() + "(" + node_item_->NodeType() + ") index[" + std::to_string(idx);
       (void)reason.append(std::string("] mem size out of range! Expected size: ") + std::to_string(expected_size));
       (void)reason.append(std::string(", but given input size: ") + std::to_string(allocated_size));
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"situation", "reason"}),
-                                std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
+      REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
+                                std::vector<const char_t *>({reason.c_str()}));
       return GRAPH_PARAM_INVALID;
     }
 

@@ -13,17 +13,17 @@ class FlowFuncLoggerSTest : public testing::Test {
 protected:
     virtual void SetUp()
     {
-        backupLogLevel_ = dlog_getlevel(UDF, &backupEnableEvent_);
+        backup_log_level_ = dlog_getlevel(UDF, &backup_enable_event_);
     }
 
     virtual void TearDown()
     {
-        dlog_setlevel(UDF, backupLogLevel_, backupEnableEvent_);
+        dlog_setlevel(UDF, backup_log_level_, backup_enable_event_);
     }
 
 private:
-    int32_t backupEnableEvent_ = 1;
-    int32_t backupLogLevel_ = DLOG_ERROR;
+    int32_t backup_enable_event_ = 1;
+    int32_t backup_log_level_ = DLOG_ERROR;
 };
 
 TEST_F(FlowFuncLoggerSTest, debug_log_test)
@@ -124,12 +124,12 @@ TEST_F(FlowFuncLoggerSTest, error_log_test)
 
 TEST_F(FlowFuncLoggerSTest, get_logger_test)
 {
-    auto &debugLogger1 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::DEBUG_LOG);
-    auto &debugLogger2 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::DEBUG_LOG);
-    auto &runLogger1 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::RUN_LOG);
-    auto &runLogger2 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::RUN_LOG);
-    EXPECT_EQ(&debugLogger1, &debugLogger2);
-    EXPECT_EQ(&runLogger1, &runLogger2);
-    EXPECT_NE(&debugLogger1, &runLogger1);
+    auto &debug_logger1 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::DEBUG_LOG);
+    auto &debug_logger2 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::DEBUG_LOG);
+    auto &run_logger1 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::RUN_LOG);
+    auto &run_logger2 = FlowFuncLoggerManager::Instance().GetLogger(FlowFuncLogType::RUN_LOG);
+    EXPECT_EQ(&debug_logger1, &debug_logger2);
+    EXPECT_EQ(&run_logger1, &run_logger2);
+    EXPECT_NE(&debug_logger1, &run_logger1);
 }
 }

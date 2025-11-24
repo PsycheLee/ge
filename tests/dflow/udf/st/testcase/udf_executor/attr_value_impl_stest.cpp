@@ -8,267 +8,240 @@
 
 namespace FlowFunc {
 class AttrValueImplSTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-    }
+ protected:
+  virtual void SetUp() {}
 
-    virtual void TearDown()
-    {
-    }
+  virtual void TearDown() {}
 };
 
-TEST_F(AttrValueImplSTest, get_float_success)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_f(1.0f);
-    AttrValueImpl impl(protoAttr);
-    float floatVal;
-    auto ret = impl.GetVal(floatVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_FLOAT_EQ(floatVal, 1.0f);
+TEST_F(AttrValueImplSTest, get_float_success) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_f(1.0f);
+  AttrValueImpl impl(proto_attr);
+  float float_val;
+  auto ret = impl.GetVal(float_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_FLOAT_EQ(float_val, 1.0f);
 }
 
-TEST_F(AttrValueImplSTest, get_float_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_i(1);
-    AttrValueImpl impl(protoAttr);
-    float floatVal;
-    auto ret = impl.GetVal(floatVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_float_failed) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_i(1);
+  AttrValueImpl impl(proto_attr);
+  float float_val;
+  auto ret = impl.GetVal(float_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
 
-TEST_F(AttrValueImplSTest, get_int_success)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_i(1024);
-    AttrValueImpl impl(protoAttr);
-    int64_t intVal;
-    auto ret = impl.GetVal(intVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(intVal, 1024);
+TEST_F(AttrValueImplSTest, get_int_success) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_i(1024);
+  AttrValueImpl impl(proto_attr);
+  int64_t int_val;
+  auto ret = impl.GetVal(int_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(int_val, 1024);
 }
 
-TEST_F(AttrValueImplSTest, get_int_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_f(1.0f);
-    AttrValueImpl impl(protoAttr);
-    int64_t intVal;
-    auto ret = impl.GetVal(intVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_int_failed) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_f(1.0f);
+  AttrValueImpl impl(proto_attr);
+  int64_t int_val;
+  auto ret = impl.GetVal(int_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
 
-TEST_F(AttrValueImplSTest, get_bool_success)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_b(true);
-    AttrValueImpl impl(protoAttr);
-    bool boolVal;
-    auto ret = impl.GetVal(boolVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_TRUE(boolVal);
+TEST_F(AttrValueImplSTest, get_bool_success) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_b(true);
+  AttrValueImpl impl(proto_attr);
+  bool bool_val;
+  auto ret = impl.GetVal(bool_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_TRUE(bool_val);
 }
 
-TEST_F(AttrValueImplSTest, get_bool_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_f(1.0f);
-    AttrValueImpl impl(protoAttr);
-    bool boolVal;
-    auto ret = impl.GetVal(boolVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_bool_failed) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_f(1.0f);
+  AttrValueImpl impl(proto_attr);
+  bool bool_val;
+  auto ret = impl.GetVal(bool_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
 
-TEST_F(AttrValueImplSTest, get_string_success)
-{
-    ff::udf::AttrValue protoAttr;
-    AscendString val("ssssssssss");
-    protoAttr.set_s(val.GetString());
-    AttrValueImpl impl(protoAttr);
-    AscendString strVal;
-    auto ret = impl.GetVal(strVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(strVal, val);
+TEST_F(AttrValueImplSTest, get_string_success) {
+  ff::udf::AttrValue proto_attr;
+  AscendString val("ssssssssss");
+  proto_attr.set_s(val.GetString());
+  AttrValueImpl impl(proto_attr);
+  AscendString str_val;
+  auto ret = impl.GetVal(str_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(str_val, val);
 }
 
-TEST_F(AttrValueImplSTest, get_string_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_f(1.0f);
-    AttrValueImpl impl(protoAttr);
-    AscendString strVal;
-    auto ret = impl.GetVal(strVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_string_failed) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_f(1.0f);
+  AttrValueImpl impl(proto_attr);
+  AscendString str_val;
+  auto ret = impl.GetVal(str_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
 
-TEST_F(AttrValueImplSTest, get_type_success)
-{
-    ff::udf::AttrValue protoAttr;
-    TensorDataType type = TensorDataType::DT_DOUBLE;
-    protoAttr.set_type(static_cast<int32_t>(type));
-    AttrValueImpl impl(protoAttr);
-    TensorDataType typeVal;
-    auto ret = impl.GetVal(typeVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(typeVal, type);
+TEST_F(AttrValueImplSTest, get_type_success) {
+  ff::udf::AttrValue proto_attr;
+  TensorDataType type = TensorDataType::DT_DOUBLE;
+  proto_attr.set_type(static_cast<int32_t>(type));
+  AttrValueImpl impl(proto_attr);
+  TensorDataType type_val;
+  auto ret = impl.GetVal(type_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(type_val, type);
 }
 
-TEST_F(AttrValueImplSTest, get_type_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    protoAttr.set_f(1.0f);
-    AttrValueImpl impl(protoAttr);
-    TensorDataType typeVal;
-    auto ret = impl.GetVal(typeVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_type_failed) {
+  ff::udf::AttrValue proto_attr;
+  proto_attr.set_f(1.0f);
+  AttrValueImpl impl(proto_attr);
+  TensorDataType type_val;
+  auto ret = impl.GetVal(type_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
 
-TEST_F(AttrValueImplSTest, get_type_list_success)
-{
-    ff::udf::AttrValue protoAttr;
-    auto array = protoAttr.mutable_array();
-    array->add_type(static_cast<int32_t>(TensorDataType::DT_DOUBLE));
-    array->add_type(static_cast<int32_t>(TensorDataType::DT_INT64));
-    AttrValueImpl impl(protoAttr);
-    std::vector<TensorDataType> listTypeVal;
-    auto ret = impl.GetVal(listTypeVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    std::vector<TensorDataType> expectList = {TensorDataType::DT_DOUBLE, TensorDataType::DT_INT64};
-    EXPECT_EQ(listTypeVal, expectList);
+TEST_F(AttrValueImplSTest, get_type_list_success) {
+  ff::udf::AttrValue proto_attr;
+  auto array = proto_attr.mutable_array();
+  array->add_type(static_cast<int32_t>(TensorDataType::DT_DOUBLE));
+  array->add_type(static_cast<int32_t>(TensorDataType::DT_INT64));
+  AttrValueImpl impl(proto_attr);
+  std::vector<TensorDataType> list_type_val;
+  auto ret = impl.GetVal(list_type_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  std::vector<TensorDataType> expect_list = {TensorDataType::DT_DOUBLE, TensorDataType::DT_INT64};
+  EXPECT_EQ(list_type_val, expect_list);
 }
 
-TEST_F(AttrValueImplSTest, get_type_list_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    AttrValueImpl impl(protoAttr);
-    std::vector<TensorDataType> listTypeVal;
-    auto ret = impl.GetVal(listTypeVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_type_list_failed) {
+  ff::udf::AttrValue proto_attr;
+  AttrValueImpl impl(proto_attr);
+  std::vector<TensorDataType> list_type_val;
+  auto ret = impl.GetVal(list_type_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
 
-TEST_F(AttrValueImplSTest, get_string_list_success)
-{
-    std::vector<AscendString> expectStr = {"111", "222", "333"};
-    ff::udf::AttrValue protoAttr;
-    auto array = protoAttr.mutable_array();
-    for (auto &s:expectStr) {
-        array->add_s(s.GetString());
+TEST_F(AttrValueImplSTest, get_string_list_success) {
+  std::vector<AscendString> expect_str = {"111", "222", "333"};
+  ff::udf::AttrValue proto_attr;
+  auto array = proto_attr.mutable_array();
+  for (auto &s : expect_str) {
+    array->add_s(s.GetString());
+  }
+  AttrValueImpl impl(proto_attr);
+  std::vector<AscendString> list_str_val;
+  auto ret = impl.GetVal(list_str_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(list_str_val, expect_str);
+}
+
+TEST_F(AttrValueImplSTest, get_string_list_failed) {
+  ff::udf::AttrValue proto_attr;
+  AttrValueImpl impl(proto_attr);
+  std::vector<AscendString> list_str_val;
+  auto ret = impl.GetVal(list_str_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+}
+
+TEST_F(AttrValueImplSTest, get_float_list_success) {
+  std::vector<float> expect_float_list = {1.0f, 2.0f, 3.0f};
+  ff::udf::AttrValue proto_attr;
+  auto array = proto_attr.mutable_array();
+  for (auto &f : expect_float_list) {
+    array->add_f(f);
+  }
+  AttrValueImpl impl(proto_attr);
+  std::vector<float> list_float_val;
+  auto ret = impl.GetVal(list_float_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(list_float_val, expect_float_list);
+}
+
+TEST_F(AttrValueImplSTest, get_float_list_failed) {
+  ff::udf::AttrValue proto_attr;
+  AttrValueImpl impl(proto_attr);
+  std::vector<float> list_float_val;
+  auto ret = impl.GetVal(list_float_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+}
+
+TEST_F(AttrValueImplSTest, get_int_list_success) {
+  std::vector<int64_t> expect_int_list = {1, 2, 3};
+  ff::udf::AttrValue proto_attr;
+  auto array = proto_attr.mutable_array();
+  for (auto &i : expect_int_list) {
+    array->add_i(i);
+  }
+  AttrValueImpl impl(proto_attr);
+  std::vector<int64_t> list_int_val;
+  auto ret = impl.GetVal(list_int_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(list_int_val, expect_int_list);
+}
+
+TEST_F(AttrValueImplSTest, get_int_list_failed) {
+  ff::udf::AttrValue proto_attr;
+  AttrValueImpl impl(proto_attr);
+  std::vector<int64_t> list_int_val;
+  auto ret = impl.GetVal(list_int_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+}
+
+TEST_F(AttrValueImplSTest, get_bool_list_success) {
+  std::vector<bool> expect_bool_list = {true, false, true};
+  ff::udf::AttrValue proto_attr;
+  auto array = proto_attr.mutable_array();
+  for (auto b : expect_bool_list) {
+    array->add_b(b);
+  }
+  AttrValueImpl impl(proto_attr);
+  std::vector<bool> list_bool_val;
+  auto ret = impl.GetVal(list_bool_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(list_bool_val, expect_bool_list);
+}
+
+TEST_F(AttrValueImplSTest, get_bool_list_failed) {
+  ff::udf::AttrValue proto_attr;
+  AttrValueImpl impl(proto_attr);
+  std::vector<bool> list_bool_val;
+  auto ret = impl.GetVal(list_bool_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+}
+
+TEST_F(AttrValueImplSTest, get_list_list_int_success) {
+  std::vector<std::vector<int64_t>> expect_list = {{1, 2, 3}, {4, 5, 6}};
+  ff::udf::AttrValue proto_attr;
+  auto list_list = proto_attr.mutable_list_list_i();
+  for (auto &list_i : expect_list) {
+    auto proto_list_i = list_list->add_list_i();
+    for (auto i : list_i) {
+      proto_list_i->add_i(i);
     }
-    AttrValueImpl impl(protoAttr);
-    std::vector<AscendString> listStrVal;
-    auto ret = impl.GetVal(listStrVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(listStrVal, expectStr);
+  }
+  AttrValueImpl impl(proto_attr);
+  std::vector<std::vector<int64_t>> list_list_val;
+  auto ret = impl.GetVal(list_list_val);
+  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
+  EXPECT_EQ(list_list_val, expect_list);
 }
 
-TEST_F(AttrValueImplSTest, get_string_list_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    AttrValueImpl impl(protoAttr);
-    std::vector<AscendString> listStrVal;
-    auto ret = impl.GetVal(listStrVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
+TEST_F(AttrValueImplSTest, get_list_list_int_failed) {
+  ff::udf::AttrValue proto_attr;
+  AttrValueImpl impl(proto_attr);
+  std::vector<std::vector<int64_t>> list_list_val;
+  auto ret = impl.GetVal(list_list_val);
+  EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
 }
-
-TEST_F(AttrValueImplSTest, get_float_list_success)
-{
-    std::vector<float> expectFloatList = {1.0f, 2.0f, 3.0f};
-    ff::udf::AttrValue protoAttr;
-    auto array = protoAttr.mutable_array();
-    for (auto &f:expectFloatList) {
-        array->add_f(f);
-    }
-    AttrValueImpl impl(protoAttr);
-    std::vector<float> listFloatVal;
-    auto ret = impl.GetVal(listFloatVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(listFloatVal, expectFloatList);
-}
-
-TEST_F(AttrValueImplSTest, get_float_list_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    AttrValueImpl impl(protoAttr);
-    std::vector<float> listFloatVal;
-    auto ret = impl.GetVal(listFloatVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
-}
-
-TEST_F(AttrValueImplSTest, get_int_list_success)
-{
-    std::vector<int64_t> expectIntList = {1, 2, 3};
-    ff::udf::AttrValue protoAttr;
-    auto array = protoAttr.mutable_array();
-    for (auto &i:expectIntList) {
-        array->add_i(i);
-    }
-    AttrValueImpl impl(protoAttr);
-    std::vector<int64_t> listIntVal;
-    auto ret = impl.GetVal(listIntVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(listIntVal, expectIntList);
-}
-
-TEST_F(AttrValueImplSTest, get_int_list_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    AttrValueImpl impl(protoAttr);
-    std::vector<int64_t> listIntVal;
-    auto ret = impl.GetVal(listIntVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
-}
-
-TEST_F(AttrValueImplSTest, get_bool_list_success)
-{
-    std::vector<bool> expectBoolList = {true, false, true};
-    ff::udf::AttrValue protoAttr;
-    auto array = protoAttr.mutable_array();
-    for (auto b:expectBoolList) {
-        array->add_b(b);
-    }
-    AttrValueImpl impl(protoAttr);
-    std::vector<bool> listBoolVal;
-    auto ret = impl.GetVal(listBoolVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(listBoolVal, expectBoolList);
-}
-
-TEST_F(AttrValueImplSTest, get_bool_list_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    AttrValueImpl impl(protoAttr);
-    std::vector<bool> listBoolVal;
-    auto ret = impl.GetVal(listBoolVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
-}
-
-TEST_F(AttrValueImplSTest, get_list_list_int_success)
-{
-    std::vector<std::vector<int64_t>> expectList = {{1, 2, 3},
-                                                    {4, 5, 6}};
-    ff::udf::AttrValue protoAttr;
-    auto list_list = protoAttr.mutable_list_list_i();
-    for (auto &list_i:expectList) {
-        auto proto_list_i = list_list->add_list_i();
-        for (auto i:list_i) {
-            proto_list_i->add_i(i);
-        }
-    }
-    AttrValueImpl impl(protoAttr);
-    std::vector<std::vector<int64_t>> listListVal;
-    auto ret = impl.GetVal(listListVal);
-    EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-    EXPECT_EQ(listListVal, expectList);
-}
-
-TEST_F(AttrValueImplSTest, get_list_list_int_failed)
-{
-    ff::udf::AttrValue protoAttr;
-    AttrValueImpl impl(protoAttr);
-    std::vector<std::vector<int64_t>> listListVal;
-    auto ret = impl.GetVal(listListVal);
-    EXPECT_EQ(ret, FLOW_FUNC_ERR_ATTR_TYPE_MISMATCH);
-}
-}
+}  // namespace FlowFunc

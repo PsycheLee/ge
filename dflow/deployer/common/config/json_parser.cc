@@ -34,6 +34,7 @@ const std::string kResourceTypeAscend = "Ascend";
 const std::string kResourceTypeAarch = "Aarch";
 const std::string kProtocolTypeTcp = "TCP";
 const std::string kProtocolTypeRdma = "RDMA";
+constexpr size_t kMaxErrorStringLen = 128U;
 }
 bool JsonParser::CheckFilePath(const std::string &file_path) {
   char_t trusted_path[MMPA_MAX_PATH] = {'\0'};
@@ -41,8 +42,11 @@ bool JsonParser::CheckFilePath(const std::string &file_path) {
   if (ret != EN_OK) {
     GELOGE(FAILED, "[Check][Path]The file path %s is not like a realpath,mmRealPath return %d, errcode is %d",
            file_path.c_str(), ret, mmGetErrorCode());
-    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char_t *>({"path", "errmsg"}),
-                       std::vector<const char_t *>({file_path.c_str(), "NA"}));
+    char_t err_buf[kMaxErrorStringLen + 1U] = {};
+    const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStringLen);
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char_t *>({"path", "errmsg"}),
+                       std::vector<const char_t *>({file_path.c_str(), reason.c_str()}));
     return false;
   }
 
@@ -73,8 +77,8 @@ Status JsonParser::ReadConfigFile(const std::string &file_path, nlohmann::json &
   std::ifstream fin(file_path);
   if (!fin.is_open()) {
     GELOGE(FAILED, "[Read][File]Read file %s failed", file_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char_t *>({"file", "errmsg"}),
-                       std::vector<const char_t *>({file_path.c_str(), "ifstream is_open failed"}));
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char_t *>({"file", "errmsg"}),
+                       std::vector<const char_t *>({file_path.c_str(), "Open file failed"}));
     return FAILED;
   }
 

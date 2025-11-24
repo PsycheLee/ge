@@ -32,9 +32,11 @@ namespace ge {
 Status ModelParserBase::LoadFromFile(const char_t *const model_path, const int32_t priority, ModelData &model_data) {
   const std::string real_path = RealPath(model_path);
   if (real_path.empty()) {
-    const std::string err_msg = "Model file path is invalid.";
-    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"patch", "errmsg"}),
-                       std::vector<const char *>({model_path, err_msg.c_str()}));
+    char_t err_buf[kMaxErrorStringLen + 1U] = {};
+    const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStringLen);
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"patch", "errmsg"}),
+                       std::vector<const char *>({model_path, reason.c_str()}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID, "[Check][Param]Model file path %s is invalid",
            model_path);
     return ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID;
@@ -42,7 +44,7 @@ Status ModelParserBase::LoadFromFile(const char_t *const model_path, const int32
 
   const int64_t length = GetFileLength(model_path);
   if (length == -1) {
-    REPORT_PREDEFINED_ERR_MSG("E19015", std::vector<const char *>({"file", "size", "maxsize"}),
+    REPORT_PREDEFINED_ERR_MSG("E13015", std::vector<const char *>({"file", "size", "maxsize"}),
       std::vector<const char *>({model_path, std::to_string(length).c_str(), std::to_string(kMaxFileSizeLimit).c_str()}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID, "[Check][Param]File [%s] size %lld is out if range (0, %lld].",
            model_path, length, kMaxFileSizeLimit);

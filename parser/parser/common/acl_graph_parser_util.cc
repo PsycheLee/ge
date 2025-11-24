@@ -768,7 +768,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY std::string RealPath(const char
     return "";
   }
   if (strlen(path) >= PATH_MAX) {
-    REPORT_PREDEFINED_ERR_MSG("E19002", std::vector<const char *>({"filepath", "size"}),
+    REPORT_PREDEFINED_ERR_MSG("E13002", std::vector<const char *>({"filepath", "size"}),
                               std::vector<const char *>({path, std::to_string(PATH_MAX).c_str()}));
     GELOGE(ge::FAILED, "[Check][Param] Path[%s] len is too long, it must be less than %d", path, PATH_MAX);
     return "";
@@ -795,22 +795,23 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY long GetFileLength(const std::s
   std::string real_path = RealPath(input_file.c_str());
   char_t err_buf[kMaxErrStrLen + 1U] = {};
   const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
+  std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
   if (real_path.empty()) {
-    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
-                              std::vector<const char *>({real_path.c_str(), err_msg}));
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({real_path.c_str(), reason.c_str()}));
     GELOGE(FAILED, "[Get][Path] input_file path '%s' not valid", input_file.c_str());
     return -1;
   }
   unsigned long long file_length = 0;
   if (mmGetFileSize(input_file.c_str(), &file_length) != EN_OK) {
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({input_file.c_str(), err_msg}));
-    GELOGE(FAILED, "[Open][File] [%s] failed. %s", input_file.c_str(), err_msg);
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({input_file.c_str(), reason.c_str()}));
+    GELOGE(FAILED, "[Open][File] [%s] failed. %s", input_file.c_str(), reason.c_str());
     return -1;
   }
 
   if ((file_length == 0) || (file_length > kMaxFileSizeLimit)) {
-    REPORT_PREDEFINED_ERR_MSG("E19015", std::vector<const char *>({"file", "size", "maxsize"}),
+    REPORT_PREDEFINED_ERR_MSG("E13015", std::vector<const char *>({"file", "size", "maxsize"}),
                               std::vector<const char *>({input_file.c_str(), std::to_string(file_length).c_str(),
                                                          std::to_string(kMaxFileSizeLimit).c_str()}));
     GELOGE(FAILED, "[Check][Param] File[%s] size %lld is out of range(0,%d).",
@@ -850,8 +851,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromBinaryFile(co
 
   std::ifstream fs(real_path, std::ifstream::in | std::ifstream::binary);
   if (!fs.is_open()) {
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({file, "ifstream is_open failed"}));
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({file, "Open file failed"}));
     GELOGE(ge::FAILED, "[Open][RealPath][%s] failed.", file);
     return false;
   }
@@ -859,7 +860,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromBinaryFile(co
   bool ret = proto->ParseFromBoundedZeroCopyStream(&istream, len);
   fs.close();
   if (!ret) {
-    REPORT_PREDEFINED_ERR_MSG("E19005", std::vector<const char *>({"file"}),
+    REPORT_PREDEFINED_ERR_MSG("E13005", std::vector<const char *>({"file"}),
                               std::vector<const char *>({file}));
     GELOGE(ge::FAILED, "[Read][Proto] Parse file[%s] failed.", file);
     return ret;
@@ -887,10 +888,11 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const ch
   std::string real_path = RealPath(file);
   char_t err_buf[kMaxErrStrLen + 1U] = {};
   const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
+  std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
   if (real_path.empty()) {
-    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
-                              std::vector<const char *>({file, err_msg}));
-    GELOGE(FAILED, "[Check][Param]Path[%s]'s realpath is empty, errmsg[%s]", file, err_msg);
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({file, reason.c_str()}));
+    GELOGE(FAILED, "[Check][Param]Path[%s]'s realpath is empty, errmsg[%s]", file, reason.c_str());
     return false;
   }
 
@@ -910,7 +912,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const ch
 
   google::protobuf::io::IstreamInputStream input(&fs);
   bool ret = google::protobuf::TextFormat::Parse(&input, message);
-  GE_IF_BOOL_EXEC(!ret, REPORT_PREDEFINED_ERR_MSG("E19018", std::vector<const char *>({"protofile"}),
+  GE_IF_BOOL_EXEC(!ret, REPORT_PREDEFINED_ERR_MSG("E13018", std::vector<const char *>({"protofile"}),
                                                   std::vector<const char *>({file}));
                   GELOGE(ret, "[Parse][File] [%s] through [google::protobuf::TextFormat::Parse] failed, "
                          "please check whether the file is a valid protobuf format file.", file));

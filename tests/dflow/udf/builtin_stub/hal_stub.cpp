@@ -22,8 +22,7 @@
 extern "C" {
 #endif
 
-drvError_t halSdmaCopy(DVdeviceptr dst, size_t dst_size, DVdeviceptr src, size_t len)
-{
+drvError_t halSdmaCopy(DVdeviceptr dst, size_t dst_size, DVdeviceptr src, size_t len) {
     memcpy(reinterpret_cast<void *>(dst), reinterpret_cast<void *>(src), len);
     return DRV_ERROR_NONE;
 }

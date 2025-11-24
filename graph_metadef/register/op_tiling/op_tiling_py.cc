@@ -48,7 +48,8 @@ __attribute__((unused)) void from_json(const nlohmann::json &j, HcomTopoInfo::To
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoInfo &info) {
   j = nlohmann::json{
       {"rank_size", info.rank_size},
-      {"topo_level_descs", nlohmann::json::array()}
+      {"topo_level_descs", nlohmann::json::array()},
+      {"local_window_size", info.local_window_size}
   };
 
   for (const auto &topo_level_desc : info.topo_level_descs) {
@@ -57,8 +58,12 @@ __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::Topo
 }
 
 __attribute__((unused)) void from_json(const nlohmann::json &j, HcomTopoInfo::TopoInfo &info) {
-  (void) j.at("rank_size").get_to(info.rank_size);
-
+  if (j.contains("rank_size")) {
+    (void)j.at("rank_size").get_to(info.rank_size);
+  }
+  if (j.contains("local_window_size")) {
+    (void)j.at("local_window_size").get_to(info.local_window_size);
+  }
   const auto &arr = j.at("topo_level_descs");
   if (arr.size() != static_cast<size_t>(HcomTopoInfo::TopoLevel::MAX)) {
     std::ostringstream oss;
@@ -533,10 +538,10 @@ ge::graphStatus ParseOutput(const nlohmann::json &output, ge::IrOutputType outpu
   return ge::GRAPH_SUCCESS;
 }
 
-void ParseTopoInfo(const ascend_nlohmann::json &extra_info, ge::OpDescPtr &op_desc) {
+void ParseTopoInfo(const ascend_nlohmann::json &extra_info, ge::OpDescPtr &op_desc, const std::string &group_attr) {
   std::string group;
-  if (!ge::AttrUtils::GetStr(op_desc, kAttrGroup, group) || group.empty()) {
-    GELOGW("hcom_topo_info need bind valid %s, which is needed to set on op %s %s", kAttrGroup.c_str(),
+  if (!ge::AttrUtils::GetStr(op_desc, group_attr, group) || group.empty()) {
+    GELOGW("hcom_topo_info need bind valid %s, which is needed to set on op %s %s", group_attr.c_str(),
            op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return;
   }
@@ -548,20 +553,25 @@ void ParseTopoInfo(const ascend_nlohmann::json &extra_info, ge::OpDescPtr &op_de
   if (extra_info.contains("rank_size")) {
     topo_info_parsed.rank_size = extra_info["rank_size"];
     GELOGD("Extra info contains rank size, rank size is %ld", topo_info_parsed.rank_size);
-    (void) ge::HcomTopoInfo::Instance().SetGroupTopoInfo(group.c_str(), topo_info_parsed);
-  } else if (extra_info.contains("hcom_topo_info")) {
+  } else {
     try {
-      const auto &json_hcom_topo_info = extra_info.at("hcom_topo_info");
-      GELOGD("Extra info contains topo info [%s]", json_hcom_topo_info.dump().c_str());
-      (void) json_hcom_topo_info.get_to(topo_info_parsed);
+      if (extra_info.contains("hcom_topo_info")) {
+        const auto &json_hcom_topo_info = extra_info["hcom_topo_info"];
+        GELOGD("Extra info contains topo info [%s]", json_hcom_topo_info.dump().c_str());
+        (void)json_hcom_topo_info.get_to(topo_info_parsed);
+      } else if (extra_info.contains(group_attr.c_str())) {
+        const auto &json_hcom_topo_info = extra_info[group_attr.c_str()];
+        GELOGD("Extra info [%s] contains topo for group[%s]", json_hcom_topo_info.dump().c_str(), group_attr.c_str());
+        (void)json_hcom_topo_info.get_to(topo_info_parsed);
+      } else {
+        return;
+      }
     } catch (const std::exception &e) {
       GELOGE(ge::GRAPH_FAILED, "Parse error %s", e.what());
       return;
     }
-    (void) ge::HcomTopoInfo::Instance().SetGroupTopoInfo(group.c_str(), topo_info_parsed);
-  } else {
-    return;
   }
+  (void)ge::HcomTopoInfo::Instance().SetGroupTopoInfo(group.c_str(), topo_info_parsed);
   GELOGD("Set topo info for group %s successfully", group.c_str());
 }
 
@@ -584,7 +594,11 @@ void ParseExtraInfo(const nlohmann::json &extra_info, ge::OpDescPtr &op_desc) {
     GELOGI("Set op_vectorcore_num from extra info: %s", op_vectorcore_num.c_str());
     (void)ge::AttrUtils::SetStr(op_desc, ge::public_attr::OP_VECTOR_CORE_NUM, op_vectorcore_num);
   }
-  ParseTopoInfo(extra_info, op_desc);
+  for (const auto &group_attr: op_desc->GetAllAttrNames()) {
+    if (group_attr.compare(0, kAttrGroup.length(), kAttrGroup) == 0) {
+      ParseTopoInfo(extra_info, op_desc, group_attr);
+    }
+  }
 }
 
 ge::graphStatus ParseExtraInfos(const char *const extra_info, ge::OpDescPtr &op_desc) {

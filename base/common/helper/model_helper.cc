@@ -135,7 +135,7 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
         item = item_type_map[type];
       }
       REPORT_PREDEFINED_ERR_MSG(
-          "E19023", std::vector<const char *>({"size", "item", "maxsize"}),
+          "E13023", std::vector<const char *>({"size", "item", "maxsize"}),
           std::vector<const char *>({std::to_string(size).c_str(), item.c_str(), std::to_string(UINT32_MAX).c_str()}));
     }
     REPORT_INNER_ERR_MSG("E19999", "Add model partition failed, partition size %zu "

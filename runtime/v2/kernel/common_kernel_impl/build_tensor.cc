@@ -250,7 +250,7 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
     const std::string reason = "The output tensor and tensor data must be allocated by the called";
     const std::vector<std::string> key{"reason"};
     const std::vector<std::string> val{reason};
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13031", std::vector<const ge::char_t *>({"reason"}),
                                std::vector<const ge::char_t *>({reason.c_str()}));
     return ge::PARAM_INVALID;
   }
@@ -267,7 +267,7 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
                                "] required by tensor";
     const std::vector<std::string> key{"reason"};
     const std::vector<std::string> val{reason};
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
+    REPORT_PREDEFINED_ERR_MSG("E13031", std::vector<const ge::char_t *>({"reason"}),
                                std::vector<const ge::char_t *>({reason.c_str()}));
     return ge::PARAM_INVALID;
   }

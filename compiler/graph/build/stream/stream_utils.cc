@@ -518,6 +518,12 @@ Status StreamUtils::RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64
   const int64_t new_stream_num = context.GetCurrMaxStreamId() - orgin_max_stream_id;
   GE_ASSERT_TRUE(new_stream_num >= 0);
   next_stream_id += new_stream_num;
+
+  std::vector<int64_t> custom_logical_stream_ids;
+  for (int64_t i = (orgin_max_stream_id + 1); i < next_stream_id; i++) {
+    custom_logical_stream_ids.emplace_back(i);
+  }
+  GE_ASSERT_TRUE(root_graph->SetExtAttr("_custom_logical_stream_ids", custom_logical_stream_ids));
   return SUCCESS;
 }
 }  // namespace ge
