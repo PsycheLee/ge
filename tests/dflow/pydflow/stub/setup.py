@@ -31,7 +31,7 @@ ext_modules = [
             "./",
             workspace_base_dir + "/wrapper",
             metadef_include_dir,
-            air_include_dir,
+            air_include_dir + "/external",
             parser_include_dir,
             slog_include_dir,
         ],

@@ -40,13 +40,11 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 # Compute the installation prefix relative to this file.
-set(metadef_COMPILER_PREFIX ${ASCEND_INSTALL_PATH}/compiler)
-set(metadef_RUNTIME_PREFIX ${ASCEND_INSTALL_PATH}/runtime)
+set(metadef_INSTALL_PREFIX ${ASCEND_INSTALL_PATH})
 set(metadef_PREFIX ${CMAKE_CURRENT_LIST_DIR}/../../base/metadef)
 
 include(CMakePrintHelpers)
-cmake_print_variables(metadef_COMPILER_PREFIX)
-cmake_print_variables(metadef_RUNTIME_PREFIX)
+cmake_print_variables(metadef_INSTALL_PREFIX)
 cmake_print_variables(metadef_PREFIX)
 
 add_library(error_manager SHARED IMPORTED)
@@ -88,28 +86,28 @@ endif()
 set_property(TARGET error_manager APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(error_manager PROPERTIES
   IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/liberror_manager.so"
+  IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/liberror_manager.so"
   IMPORTED_SONAME_DEBUG "liberror_manager.so"
 )
 
 set_property(TARGET metadef APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(metadef PROPERTIES
         IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "error_manager;c_sec;alog;"
-        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libmetadef.so"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libmetadef.so"
         IMPORTED_SONAME_DEBUG "libmetadef.so"
         )
 
 set_property(TARGET opp_registry APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(opp_registry PROPERTIES
         IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "metadef;c_sec;alog;platform"
-        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libopp_registry.so"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libopp_registry.so"
         IMPORTED_SONAME_DEBUG "libopp_registry.so"
         )
 
 set_property(TARGET rt2_registry_static APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(rt2_registry_static PROPERTIES
         IMPORTED_LINK_INTERFACE_LANGUAGES_DEBUG "CXX"
-        IMPORTED_LOCATION_DEBUG "${metadef_RUNTIME_PREFIX}/lib64/librt2_registry.a"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/librt2_registry.a"
         )
 # Cleanup temporary variables.
-set(metadef_COMPILER_PREFIX)
+set(metadef_INSTALL_PREFIX)

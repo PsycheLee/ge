@@ -13,6 +13,7 @@
 #include "dump_stub.h"
 #include "adump_pub.h"
 #include "adump_api.h"
+#include "runtime/base.h"
 
 namespace ge {
 DumpStub &DumpStub::GetInstance() {

@@ -16,7 +16,7 @@ BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 usage() {
   echo "Usage:"
   echo "sh run_test.sh [-u | --ut] [-s | --st]"
-  echo "               [-c | --cov] [-j<N>] [-h | --help] [-v | --verbose]"
+  echo "               [-c | --cov] [-j<N>] [--pkg] [-h | --help] [-v | --verbose]"
   echo "               [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
   echo ""
   echo "Options:"
@@ -49,6 +49,7 @@ usage() {
   echo "            =ffts         Build ffts engine st"
   echo "        =executor_c       Build executor_c st"
   echo "        =autofuse         Build autofuse st"
+  echo "    --pkg          Run ut/st with sub packages"
   echo "    -h, --help     Print usage"
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
@@ -108,8 +109,9 @@ checkopts() {
 
   ENABLE_GE_BENCHMARK="off"
 
-  if [ -n "$ASCEND_INSTALL_PATH" ]; then
-    ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
+  if [ -n "$ASCEND_HOME_PATH" ]; then
+    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
+    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
   else
     ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
   fi
@@ -117,7 +119,7 @@ checkopts() {
   ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
   BUILD_METADEF="off"
 
-  parsed_args=$(getopt -a -o u::s::cj:hv -l ut::,st::,process_st::,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
+  parsed_args=$(getopt -a -o u::s::cj:hv -l ut::,st::,process_st::,cov,pkg,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
     usage
     exit 1
   }
@@ -333,6 +335,10 @@ checkopts() {
         COVERAGE="-c"
         shift
         ;;
+      --pkg)
+        ENABLE_PKG="on"
+        shift
+        ;;
       -h | --help)
         usage
         exit 1
@@ -387,6 +393,7 @@ main() {
     ENABLE_FFTS="on"
   fi
 
+  export ENABLE_PKG=${ENABLE_PKG}
   export BUILD_METADEF=${BUILD_METADEF}
   export ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
   export ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}
