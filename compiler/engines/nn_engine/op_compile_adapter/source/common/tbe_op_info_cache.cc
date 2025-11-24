@@ -20,6 +20,33 @@ TbeOpInfoCache& TbeOpInfoCache::Instance()
     return tbeOpInfoCacheInstance;
 }
 
+void TbeOpInfoCache::FinalizeSessionInfo(const std::string &session_graph_id) {
+    {
+        std::lock_guard<std::mutex> lock_guard(tbeOpInfoMutex_);
+        for (auto it = tbeOpInfoMap_.begin(); it != tbeOpInfoMap_.end();) {
+            if (0 == std::strncmp(it->first.c_str(), session_graph_id.c_str(), std::min(session_graph_id.length(), it->first.length()))) {
+                TE_DBGLOG("FinalizeSessionInfo erased tbeopinfo %s", it->first.c_str());
+                it = tbeOpInfoMap_.erase(it);
+            } else {
+                TE_DBGLOG("FinalizeSessionInfo tbeopinfo %s", it->first.c_str());
+                it++;
+            }
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock_guard(secondTbeOpInfoMutex_);
+        for (auto it = secondTbeOpInfoMap_.begin(); it != secondTbeOpInfoMap_.end();) {
+            if (0 == std::strncmp(it->first.c_str(), session_graph_id.c_str(), std::min(session_graph_id.length(), it->first.length()))) {
+                TE_DBGLOG("FinalizeSessionInfo erased sec tbeopinfo %s", it->first.c_str());
+                it = secondTbeOpInfoMap_.erase(it);
+            } else {
+                TE_DBGLOG("FinalizeSessionInfo sec tbeopinfo %s", it->first.c_str());
+                it++;
+            }
+        }
+    }
+}
+
 bool TbeOpInfoCache::SetTbeOpInfo(const std::string &opKeyName, const TbeOpInfoPtr &tbeOpInfoPtr)
 {
     std::lock_guard<std::mutex> lock_guard(tbeOpInfoMutex_);

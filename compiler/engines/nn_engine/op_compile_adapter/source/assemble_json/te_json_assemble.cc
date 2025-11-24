@@ -24,6 +24,7 @@
 #include "graph/anchor.h"
 #include "graph/tuning_utils.h"
 #include "graph/utils/type_utils.h"
+#include "cache/te_cache_manager.h"
 
 namespace te {
 namespace fusion {
@@ -1798,9 +1799,11 @@ void TeJsonAssemble::FillOptionalOutputWithNull(const std::vector<ge::Node *> &t
 void TeJsonAssemble::GetPrebuildOutput(const std::string &nodeName, nlohmann::json &jsonStr)
 {
     std::string opParamStr;
-    if (!PythonApiCall::Instance().GetOpParams(nodeName, opParamStr)) {
+    if (!TeCacheManager::Instance().GetOpArgsCache(nodeName, opParamStr)) {
+        TE_ERRLOG("Failed to get op args info, nodeName:%s", nodeName.c_str());
         return;
     }
+    TE_DBGLOG("GetOpParams of node[%s] is [%s]", nodeName.c_str(), opParamStr.c_str());
 
     try {
         jsonStr = json::parse(opParamStr);

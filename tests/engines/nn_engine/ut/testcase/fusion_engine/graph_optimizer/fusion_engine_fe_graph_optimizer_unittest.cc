@@ -2484,6 +2484,14 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, finalize_success2)
   EXPECT_EQ(fe::SUCCESS, status);
 }
 
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, finalize_session_info_success1)
+{
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  Status status = fe_graph_optimizer_ptr->FinalizeSessionInfo("1_0");
+
+  EXPECT_EQ(fe::SUCCESS, status);
+}
+
 TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_graph_failed)
 {
   auto graph = std::make_shared<ComputeGraph>("test");

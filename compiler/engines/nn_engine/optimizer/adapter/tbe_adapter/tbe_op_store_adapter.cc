@@ -1728,6 +1728,10 @@ Status TbeOpStoreAdapter::InitTbeFunctions(const PluginManagerPtr &plugin_manage
   ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool>(TBE_FINALIZE_FUNC_NAME, TbeFinalize);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Failed to get function[%s].", TBE_FINALIZE_FUNC_NAME.c_str()), return FAILED);
 
+  const string TBE_FINALIZE_SESSION_INFO_FUNC_NAME = "TbeFinalizeSessionInfo";
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const std::string &>(TBE_FINALIZE_SESSION_INFO_FUNC_NAME, TbeFinalizeSessionInfo);
+  FE_CHECK(ret != SUCCESS, FE_LOGE("Failed to get function[%s].", TBE_FINALIZE_SESSION_INFO_FUNC_NAME.c_str()), return FAILED);
+
   const string CHECK_IS_TBE_GENERALIZEFUNC_REGISTERED = "CheckIsTbeGeneralizeFuncRegistered";
   ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, bool &>(
       CHECK_IS_TBE_GENERALIZEFUNC_REGISTERED, CheckIsTbeGeneralizeFuncRegistered);
@@ -2000,6 +2004,21 @@ Status TbeOpStoreAdapter::Finalize() {
 
   init_flag = false;
   FE_LOGI("Finalize tbe op store adapter successfully.");
+  return SUCCESS;
+}
+
+Status TbeOpStoreAdapter::FinalizeSessionInfo(const std::string& session_graph_id) {
+  FE_LOGD("Start to finalize tbe session info.");
+
+  // release TBE session resources
+  if (TbeFinalizeSessionInfo == nullptr) {
+    REPORT_FE_ERROR("[GraphOpt][Finalize] FinalizeSessionInfo failed.");
+    return FAILED;
+  }
+  if (!TbeFinalizeSessionInfo(session_graph_id)) {
+    REPORT_FE_ERROR("[GraphOpt][Finalize] FinalizeSessionInfo session[%s] failed.", session_graph_id.c_str());
+    return FAILED;
+  }
   return SUCCESS;
 }
 

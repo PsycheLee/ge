@@ -144,6 +144,17 @@ bool PythonAdapterManager::GetPidTimestamp(std::string &pidTimestamp)
     return true;
 }
 
+bool PythonAdapterManager::CallGcCollect() {
+    TE_INFOLOG("CallGcCollect");
+    PyLockGIL pyLockGIL;
+    PyObjectPtr pyCheckRes = PyWrapper::CallMethod(pyModuleFusionUtil_, "gc_collect", nullptr);
+    TE_FUSION_CHECK(pyCheckRes == nullptr || HandleManager::Instance().TE_PyObject_IsTrue(pyCheckRes.get()) == 0, {
+        REPORT_TE_INNER_ERROR("Failed to call python function gc_collect.");
+        return false;
+    });
+    return true;
+}
+
 bool PythonAdapterManager::InitParallelCompilation()
 {
     TE_INFOLOG("Starting parallel compilation initialization.");

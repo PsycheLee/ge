@@ -141,7 +141,7 @@ bool PreBuildManager::DoPrebuildOp(const OpBuildTaskPtr &opTask)
     });
     AUTO_PY_DECREF(optionValues);
     // build op common cfg
-    res = PythonApiCall::Instance().SetOpParams(*selectedOpInfo, pyOutputs, pyAttrs);
+    res = PythonApiCall::Instance().SetOpParams(*selectedOpInfo, pyOutputs);
     TE_FUSION_CHECK(!res, {
         TE_ERRLOG("Failed to set op parameters.");
         return false;

@@ -27,6 +27,8 @@ extern "C" bool TbeInitialize(const std::map<std::string, std::string> &options,
  */
 extern "C" bool TbeFinalize();
 
+extern "C" bool TbeFinalizeSessionInfo(const std::string &session_graph_id);
+
 /**
  * @brief: get finished compilation task list
  * @return [out] list             finished compilation task list

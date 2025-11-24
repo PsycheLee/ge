@@ -153,6 +153,27 @@ Status GraphOptimize::OptimizeGraphInit(const ComputeGraphPtr &compute_graph) co
   return SUCCESS;
 }
 
+Status GraphOptimize::FinalizeSessionInfo(const std::string &session_graph_id) const {
+  std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
+  if (instance_ptr == nullptr || !instance_ptr->InitFlag()) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] Gelib not init before.");
+    return FAILED;
+  }
+
+  auto graph_optimizer = instance_ptr->OpsKernelManagerObj().GetAllGraphOptimizerObjsByPriority();
+  GELOGD("FinalizeSessionInfo by graph manager, num of graph_optimizer is %zu.", graph_optimizer.size());
+
+  for (auto &iter : graph_optimizer) {
+    Status ret = (iter.second)->FinalizeSessionInfo(session_graph_id);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Optimize][FinalizeSessionInfo] failed, ret:%u, engine_name:%s, session_graph:%s",
+             ret, iter.first.c_str(), session_graph_id.c_str());
+      return ret;
+    }
+  }
+  return SUCCESS;
+}
+
 Status GraphOptimize::OptimizeOriginalGraph(const ComputeGraphPtr &compute_graph) const {
   GE_CHECK_NOTNULL(compute_graph);
   std::vector<std::pair<std::string, GraphOptimizerPtr>> graph_optimizer;

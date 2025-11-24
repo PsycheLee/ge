@@ -31,7 +31,7 @@ class FusionStatisticWriter {
 
   void ClearHistoryFile();
 
-  void WriteAllFusionInfoToJsonFile();
+  void WriteAllFusionInfoToJsonFile(const std::string &session_graph_id = "");
 
  private:
   explicit FusionStatisticWriter();

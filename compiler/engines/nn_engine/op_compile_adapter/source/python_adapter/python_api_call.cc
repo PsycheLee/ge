@@ -12,6 +12,8 @@
 #include "assemble_json/te_json_utils.h"
 #include "python_adapter/pyobj_assemble_utils.h"
 #include "graph/ge_context.h"
+#include "common/tbe_op_info_cache.h"
+#include "cache/te_cache_manager.h"
 
 namespace te {
 namespace fusion {
@@ -716,26 +718,6 @@ bool PythonApiCall::GetBinFileSha256Value(const char *binData, const size_t binS
     return true;
 }
 
-bool PythonApiCall::GetOpParams(const std::string &nodeName, std::string &opParamStr) const
-{
-    PyLockGIL pyLockGIL;
-    PyObjectPtr pyRes = PyWrapper::CallMethod(pyModuleFusionMgr_, "op_params_to_json", "s", nodeName.c_str());
-    if (pyRes == nullptr) {
-        TE_ERRLOG("Failed to call op_params_to_json, nodeName: %s", nodeName.c_str());
-        return false;
-    };
-
-    char *opParam = nullptr;
-    int32_t ires = HandleManager::Instance()._PyArg_Parse(pyRes.get(), "s", &opParam);
-    if (ires == 0 || opParam == nullptr) {
-        REPORT_TE_INNER_ERROR("op_params_to_json return null, nodeName: %s", nodeName.c_str());
-        return false;
-    }
-    opParamStr = opParam;
-    TE_DBGLOG("Op param of node[%s] is [%s].", nodeName.c_str(), opParamStr.c_str());
-    return true;
-}
-
 /*
  * @brief: normalize module name
  * @param [in] ModuleName: original module name
@@ -873,7 +855,7 @@ void PythonApiCall::ResetL1SpaceSize()
  * @param [in] opinfo: op info, include op name, module name, parameters, and so on
  * @return bool: save compute parameter to python ok or not
  */
-bool PythonApiCall::SetOpParams(const TbeOpInfo &opInfo, PyObject *pyOutputs, PyObject *pyAttrs)
+bool PythonApiCall::SetOpParams(const TbeOpInfo &opInfo, PyObject *pyOutputs)
 {
     std::string opModule;
     (void)opInfo.GetModuleName(opModule);
@@ -884,14 +866,32 @@ bool PythonApiCall::SetOpParams(const TbeOpInfo &opInfo, PyObject *pyOutputs, Py
     TE_DBGLOG("Start to set op params: Name=[%s], Module=[%s], FuncName=[%s].",
               opInfo.GetName().c_str(), opModule.c_str(), opFuncName.c_str());
 
-    PyLockGIL pyLockGIL;
-    // convert op all parameter from class to PyObject
-    PyObjectPtr pyRes = PyWrapper::CallMethod(pyModuleFusionMgr_, "save_op_params", "ss(OO)",
-                                              opInfo.GetName().c_str(), "prebuild", pyOutputs, pyAttrs);
-    TE_FUSION_CHECK((pyRes == nullptr), {
-        TE_ERRLOG("Failed to call save_op_params");
+    auto currentNode = opInfo.GetNode();
+    std::string keyName = "";
+    bool bres = TbeOpInfoCache::Instance().GetOpKeyNameByNode(currentNode.get(), keyName);
+    TE_FUSION_CHECK(!bres, {
+        TE_ERRLOG("Failed to get key[%s]", opInfo.GetName().c_str());
         return false;
     });
+
+    PyLockGIL pyLockGIL;
+    // convert op all parameter from class to PyObject
+    PyObjectPtr pyRes = PyWrapper::CallMethod(pyModuleFusionMgr_, "op_params_to_json", "sO", keyName.c_str(), pyOutputs);
+    TE_FUSION_CHECK((pyRes == nullptr), {
+        TE_ERRLOG("Failed to call op_params_to_json, nodeName: %s", keyName.c_str());
+        return false;
+    });
+
+    char *opParam = nullptr;
+    int32_t ires = HandleManager::Instance()._PyArg_Parse(pyRes.get(), "s", &opParam);
+    if (ires == 0 || opParam == nullptr) {
+        REPORT_TE_INNER_ERROR("op_params_to_json return null, nodeName: %s", keyName.c_str());
+        return false;
+    }
+    std::string opParamStr = opParam;
+    TE_DBGLOG("SetOpParams name[%s], args[%s].", keyName.c_str(), opParamStr.c_str());
+    TeCacheManager::Instance().SetOpArgsCache(keyName, opParamStr);
+
     if (!SetL1SpaceSize(opInfo.GetL1Space())) {
         TE_ERRLOG("Failed to set L1 info.");
         return false;

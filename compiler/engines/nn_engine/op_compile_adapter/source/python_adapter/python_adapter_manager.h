@@ -23,6 +23,7 @@ public:
 
     bool DispatchBinarySingleOpCompileTask(const std::string &taskDescStr) const;
     bool DispatchBinaryFusionOpCompileTask(const std::string &taskDescStr) const;
+    bool CallGcCollect();
 
     template<typename... Args>
     bool BuildOpAsync(const OpBuildTaskPtr &task, const char *asyncFunc, const char *argFormat, Args... args) const

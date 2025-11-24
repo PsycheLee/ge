@@ -297,6 +297,22 @@ Status FEGraphOptimizer::Finalize() {
   return SUCCESS;
 }
 
+Status FEGraphOptimizer::FinalizeSessionInfo(const std::string &session_graph_id) {
+  OpStoreAdapterPtr op_store_adapter = OpStoreAdapterManager::Instance(
+                    graph_optimizer_attr_.engineName).GetOpStoreAdapter(EN_IMPL_HW_TBE);
+  FE_CHECK_NOTNULL(op_store_adapter);
+  Status res = op_store_adapter->FinalizeSessionInfo(session_graph_id);
+  if (res != SUCCESS) {
+    FE_LOGW("FinalizeSessionInfo failed!");
+    return FAILED;
+  }
+  
+  if (Configuration::Instance(AI_CORE_NAME).GetExportCompileStat() != ExportCompileStatType::NONE) {
+    FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile(session_graph_id);
+  }
+  return SUCCESS;
+}
+
 Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   ge::TraceOwnerGuard guard(FE_MODULE_NAME, kStageOrigin, graph.GetName());
   if (!init_flag_) {

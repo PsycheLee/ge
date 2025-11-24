@@ -253,6 +253,10 @@ bool TbeFinalize() {
   return true;
 }
 
+bool TbeFinalizeSessionInfo(const std::string &session_graph_id) {
+  return true;
+}
+
 bool CheckTbeSupported(TbeOpInfo& opinfo, CheckSupportedResult &isSupport, std::string &reason) {
   return TeFusionStub::Instance().CheckTbeSupported(opinfo, isSupport, reason);
 }

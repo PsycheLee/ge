@@ -35,6 +35,8 @@ class GraphOptimize {
 
   Status OptimizeGraphInit(const ComputeGraphPtr &compute_graph) const;
 
+  Status FinalizeSessionInfo(const std::string &session_graph_id) const;
+
   // subgraph optimize
   Status OptimizeSubGraph(ComputeGraphPtr &compute_graph, const std::string &engine_name) const;
 

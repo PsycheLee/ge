@@ -75,8 +75,6 @@ public:
 
     bool GetBinFileSha256Value(const char *binData, const size_t binSize, std::string &sha256Val) const;
 
-    bool GetOpParams(const std::string &nodeName, std::string &opParamStr) const;
-
     int64_t GetL1SpaceSize() const;
     bool SetL1SpaceSize(const int64_t l1SpaceValue);
     void ResetL1SpaceSize();
@@ -85,7 +83,7 @@ public:
      * @param [in] opinfo: op info, include op name, module name, parameters, and so on
      * @return bool: save compute parameter to python ok or not
      */
-    bool SetOpParams(const TbeOpInfo &opInfo, PyObject *pyOutputs, PyObject *pyAttrs);
+    bool SetOpParams(const TbeOpInfo &opInfo, PyObject *pyOutputs);
 
     bool DumpFusionJson(const std::string &jsonStr, const std::string &dumpPath) const;
 

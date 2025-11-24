@@ -9,6 +9,7 @@
 #include <map>
 #include <string>
 #include <mutex>
+#include <algorithm>
 #include "tensor_engine/tbe_op_info.h"
 
 namespace te {
@@ -17,7 +18,7 @@ class TbeOpInfoCache {
 public:
     TbeOpInfoCache(const TbeOpInfoCache &) = delete;
     TbeOpInfoCache &operator=(const TbeOpInfoCache &) = delete;
-
+    void FinalizeSessionInfo(const std::string &session_graph_id);
     static TbeOpInfoCache& Instance();
 
     bool SetTbeOpInfo(const std::string &opKeyName, const TbeOpInfoPtr &tbeOpInfoPtr);

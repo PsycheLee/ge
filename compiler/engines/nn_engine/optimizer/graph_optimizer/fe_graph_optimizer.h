@@ -150,6 +150,8 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
    */
   Status Finalize() override;
 
+  Status FinalizeSessionInfo(const std::string &session_graph_id) override;
+
   /*
    *  @ingroup fe
    *  @brief   optimize original graph

@@ -74,6 +74,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
    */
   Status Finalize() override;
 
+  Status FinalizeSessionInfo(const std::string& session_graph_id) override;
+
   bool CheckSupport(const ge::NodePtr &node, CheckSupportParam &check_param,
                     const bool &is_dynamic_impl, std::string &reason) override;
 
@@ -145,6 +147,7 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   function<te::LX_QUERY_STATUS(const te::TbeOpInfo &, std::string &)> GetOpInfo{nullptr};
   function<bool(const std::map<std::string, std::string> &, bool *)> TbeInitialize{nullptr};
   function<bool()> TbeFinalize{nullptr};
+  function<bool(const std::string &)> TbeFinalizeSessionInfo{nullptr};
   function<bool(uint64_t, vector<te::FinComTask> &)> WaitAllFinished{nullptr};
   function<bool(const te::TbeOpInfo &, bool &)> CheckIsTbeGeneralizeFuncRegistered{nullptr};
   function<bool(const te::TbeOpInfo &, const te::TE_GENERALIZE_TYPE &, const ge::NodePtr &)> TeGeneralize{nullptr};

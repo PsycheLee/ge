@@ -36,6 +36,7 @@
 #include "register/op_check.h"
 #include "register/op_impl_space_registry.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
+#include "common/tbe_op_info_cache.h"
 
 using namespace ge;
 namespace te {
@@ -218,6 +219,14 @@ extern "C" bool TbeFinalize()
     TeFusionManager::GetInstance()->Finalize();
     SuperKernelTaskManager::GetInstance().Finalize();
     TE_INFOLOG("Tbe finalized. Dynamic handle closed.");
+    return true;
+}
+
+extern "C" bool TbeFinalizeSessionInfo(const std::string &session_graph_id)
+{
+    TbeOpInfoCache::Instance().FinalizeSessionInfo(session_graph_id);
+    TeCacheManager::Instance().ClearOpArgsCache(session_graph_id);
+    (void)PythonAdapterManager::Instance().CallGcCollect();
     return true;
 }
 

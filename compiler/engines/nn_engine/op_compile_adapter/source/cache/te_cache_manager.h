@@ -25,6 +25,9 @@ public:
     PreCompileResultPtr MatchPreCompileCache(const std::string &kernelName);
     bool SetPreCompileResult(const std::string &kernelName, const PreCompileResultPtr &preCompileResultPtr);
     void CheckAndMakeCacheDir();
+    void SetOpArgsCache(const std::string &key_name, const std::string &op_args);
+    bool GetOpArgsCache(const std::string &key_name, std::string &op_args);
+    void ClearOpArgsCache(const std::string &session_graph_id);
     void Finalize();
 
 private:
@@ -56,6 +59,8 @@ private:
     std::map<std::string, CompileResultPtr> compile_ret_cache_map_;
     mutable std::mutex precompile_cache_mutex_;
     std::map<std::string, PreCompileResultPtr> precompile_ret_cache_map_;
+    mutable std::mutex op_args_mutex_;
+    std::map<std::string, std::string> op_args_cache_map_;
 };
 }
 }

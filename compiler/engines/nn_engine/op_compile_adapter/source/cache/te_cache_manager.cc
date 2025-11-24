@@ -491,6 +491,39 @@ void TeCacheManager::SetPreCompileResultIntoCacheMap(
     precompile_ret_cache_map_.emplace(kernelName, preCompileResultPtr);
 }
 
+void TeCacheManager::SetOpArgsCache(const std::string &key_name, const std::string &op_args) {
+    std::lock_guard<std::mutex> lock_guard(op_args_mutex_);
+    auto it = op_args_cache_map_.find(key_name);
+    if (it != op_args_cache_map_.end()) {
+        it->second = op_args;
+    } else {
+        op_args_cache_map_.emplace(key_name, op_args);
+    }
+}
+
+bool TeCacheManager::GetOpArgsCache(const std::string &key_name, std::string &op_args) {
+    std::lock_guard<std::mutex> lock_guard(op_args_mutex_);
+    auto it = op_args_cache_map_.find(key_name);
+    if (it != op_args_cache_map_.end()) {
+        op_args = it->second;
+        return true;
+    }
+    return false;
+}
+
+void TeCacheManager::ClearOpArgsCache(const std::string &session_graph_id) {
+    std::lock_guard<std::mutex> lock_guard(op_args_mutex_);
+    for (auto it = op_args_cache_map_.begin(); it != op_args_cache_map_.end();) {
+        if (0 == std::strncmp(it->first.c_str(), session_graph_id.c_str(), std::min(session_graph_id.length(), it->first.length()))) {
+            TE_DBGLOG("ClearOpArgsCache erased op %s", it->first.c_str());
+            it = op_args_cache_map_.erase(it);
+        } else {
+            TE_DBGLOG("ClearOpArgsCache op %s", it->first.c_str());
+            it++;
+        }
+    }
+}
+
 void TeCacheManager::Finalize()
 {
     compile_ret_cache_map_.clear();

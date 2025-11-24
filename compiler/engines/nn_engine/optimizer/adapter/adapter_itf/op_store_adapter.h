@@ -77,6 +77,10 @@ class OpStoreAdapter : public OpStoreAdapterBase {
    */
   virtual Status Finalize() override = 0;
 
+  virtual Status FinalizeSessionInfo(const std::string& session_graph_id) {
+    (void)session_graph_id;
+    return SUCCESS;
+  }
   /*
    *  @ingroup fe
    *  @brief   check op wether supported in ops store

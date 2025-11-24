@@ -114,7 +114,8 @@ void ConnectionMatrixImpl::ExpandAndUpdate(const vector<ge::NodePtr> &fusion_nod
 }
 
 graphStatus ConnectionMatrixImpl::Generate(const ComputeGraphPtr &graph) {
-  if (graph_ == nullptr) {
+  auto shared_graph = graph_.lock();
+  if (shared_graph == nullptr) {
     graph_ = graph;
   }
   for (auto &node : graph->GetDirectNode()) {
@@ -125,12 +126,13 @@ graphStatus ConnectionMatrixImpl::Generate(const ComputeGraphPtr &graph) {
 }
 
 void ConnectionMatrixImpl::Update(const ComputeGraphPtr &graph, const vector<NodePtr> &fusion_nodes) {
-  if (graph_ == nullptr) {
+  auto shared_graph = graph_.lock();
+  if (shared_graph == nullptr) {
     return;
   }
-  if (graph != graph_) {
+  if (graph != shared_graph) {
     GELOGW("Input graph %s is not the same one %s when contribute connection matrix.", graph->GetName().c_str(),
-           graph_->GetName().c_str());
+            shared_graph->GetName().c_str());
     return;
   }
   LargeBitmap new_bit_vector(graph->GetDirectNode().size());

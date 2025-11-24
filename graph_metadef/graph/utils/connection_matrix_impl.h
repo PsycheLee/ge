@@ -66,7 +66,7 @@ private:
 
   std::unordered_map<std::string, uint64_t> name_to_index_;
 
-  ComputeGraphPtr graph_;
+  std::weak_ptr<ComputeGraph> graph_;
 };
 }
 #endif  // GRAPH_CONNECTION_MATRIX_H_

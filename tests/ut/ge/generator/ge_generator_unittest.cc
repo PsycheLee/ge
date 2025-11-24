@@ -637,6 +637,7 @@ TEST_F(UtestGeGenerator, GenerateInfershapeGraph) {
 }
 
 TEST_F(UtestGeGenerator, BuildSingleOpModel) {
+  InitGeLib();
   auto &instance = GeGenerator::GetInstance();
   instance.Initialize({});
   Graph graph("graph");
@@ -647,6 +648,7 @@ TEST_F(UtestGeGenerator, BuildSingleOpModel) {
   ModelBufferData model_buff;
   EXPECT_NE(instance.BuildSingleOpModel(op_desc, inputs, outputs, engine_type, model_buff), SUCCESS);
   EXPECT_EQ(instance.Finalize(), SUCCESS);
+  FinalizeGeLib();
 }
 
 TEST_F(UtestGeGenerator, GenerateModel) {

@@ -32,6 +32,11 @@ class GraphOptimizer {
   // close graphOptimizer
   virtual Status Finalize() = 0;
 
+  virtual Status FinalizeSessionInfo(const std::string &session_graph_id) {
+    (void)session_graph_id;
+    return SUCCESS;
+  }
+
   // init process for optimize graph every time because options may different in different build process
   // 当前引擎获取编译option是在OptimizeGraphPrepare接口中获取，该接口默认会过滤vector engine。
   // 当前出现问题场景是子图优化阶段因为算子融合直接选择了vector engine的场景，出现了vector engine获取不到编译option导致问题。
