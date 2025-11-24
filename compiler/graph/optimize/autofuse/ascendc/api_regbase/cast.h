@@ -304,13 +304,87 @@ inline __aicore__ void CastExtendB64Transfer(__local_mem__ OutT* dstUb, __local_
     }
 }
 
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __aicore__ void CastExtendInT(__local_mem__ OutT* dstUb, __local_mem__ InT* srcUb,
+                                    const int64_t count, uint32_t repeat_times,
+                                    uint32_t innerLoopStride)
+{
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::RegTensor<half> tmpVreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<InT, MicroAPI::MaskPattern::ALL>();
+    for (uint32_t i = 0; i < repeat_times; i++) {
+        stMaskReg = MicroAPI::UpdateMask<InT>(sreg);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Copy<OutT>(dstVreg, (MicroAPI::RegTensor<OutT> &)srcVreg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+}
+
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __aicore__ void CastExtendS64U8(__local_mem__ OutT* dstUb, __local_mem__ InT* srcUb,
+                                    const int64_t count, uint32_t repeat_times,
+                                    uint32_t innerLoopStride)
+{
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::RegTensor<InT> zeroVreg;
+    MicroAPI::RegTensor<InT> maxVreg;
+    MicroAPI::RegTensor<int64_t> tmp64Vreg;
+    MicroAPI::RegTensor<uint32_t> tmp32Vreg;
+    MicroAPI::RegTensor<uint16_t> tmp16Vreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    MicroAPI::MaskReg cmpMask;
+
+    MicroAPI::MaskReg ubMask = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::VL32>();
+    exMaskReg = MicroAPI::CreateMask<InT, MicroAPI::MaskPattern::ALL>();
+    MicroAPI::Duplicate(zeroVreg, 0);
+    MicroAPI::Duplicate(maxVreg, 255);
+    
+    uint32_t countTail = count % innerLoopStride;
+    uint32_t tailCtrl = (countTail + count - 1) / count;
+    for (uint32_t i = 0; i < tailCtrl; i++) {
+        repeat_times -= 1;
+    }
+    for (uint32_t i = 0; i < repeat_times; i++) {
+        stMaskReg = ubMask;
+        MicroAPI::DataCopy(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Copy(tmp64Vreg, srcVreg);
+        MicroAPI::Compare<InT, CMPMODE::LT>(cmpMask, srcVreg, zeroVreg, exMaskReg);
+        MicroAPI::Select(srcVreg, zeroVreg, tmp64Vreg, cmpMask);
+        MicroAPI::Compare<InT, CMPMODE::GT>(cmpMask, srcVreg, maxVreg, exMaskReg);
+        MicroAPI::Select(srcVreg, maxVreg, srcVreg, cmpMask);
+        MicroAPI::Pack<uint32_t, int64_t, MicroAPI::HighLowPart::LOWEST>(tmp32Vreg, srcVreg);
+        MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>(tmp16Vreg, tmp32Vreg);
+        MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>(dstVreg, tmp16Vreg);
+        MicroAPI::DataCopy(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+    for (uint32_t i = 0; i < tailCtrl; i++) {
+        stMaskReg = MicroAPI::UpdateMask<OutT>(countTail);
+        MicroAPI::DataCopy(srcVreg, srcUb + innerLoopStride * repeat_times);
+        MicroAPI::Copy(tmp64Vreg, srcVreg);
+        MicroAPI::Compare<InT, CMPMODE::LT>(cmpMask, srcVreg, zeroVreg, exMaskReg);
+        MicroAPI::Select(srcVreg, zeroVreg, tmp64Vreg, cmpMask);
+        MicroAPI::Compare<InT, CMPMODE::GT>(cmpMask, srcVreg, maxVreg, exMaskReg);
+        MicroAPI::Select(srcVreg, maxVreg, srcVreg, cmpMask);
+        MicroAPI::Pack<uint32_t, int64_t, MicroAPI::HighLowPart::LOWEST>(tmp32Vreg, srcVreg);
+        MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>(tmp16Vreg, tmp32Vreg);
+        MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>(dstVreg, tmp16Vreg);
+        MicroAPI::DataCopy(dstUb + innerLoopStride * repeat_times, dstVreg, stMaskReg);
+    }
+}
+
 template <auto func, typename InT, typename OutT, AscendC::RoundMode roundMode, uint8_t dim>
 inline __aicore__ void CastExtendImpl(__local_mem__ OutT* dstUb, __local_mem__ InT* srcUb,
                                       const int64_t count, uint32_t repeat_times,
                                       uint32_t innerLoopStride, const uint32_t (&output_dims)[dim],
                                       const uint32_t (&output_stride)[dim],
-                                      const uint32_t (&input_stride)[dim]) {
-    static_assert(dim == 1 || dim == 2 || dim == 3, "dim exceeds maximum 3");
+                                      const uint32_t (&input_stride)[dim]) 
+{
+    static_assert(dim == 1 || dim == 2 || dim == 3, "CastExtend dim exceeds maximum 3");
     if constexpr(dim == 1) {
         func(dstUb, srcUb, count, repeat_times, innerLoopStride);
     } else if constexpr(dim == 2) {
@@ -327,27 +401,7 @@ inline __aicore__ void CastExtendImpl(__local_mem__ OutT* dstUb, __local_mem__ I
                      innerLoopStride);
             }
         }
-    } else if constexpr(dim == 3) {
-        uint32_t loop_num0 = static_cast<uint32_t>(output_dims[0]);
-        uint32_t loop_num1 = static_cast<uint32_t>(output_dims[1]);
-        for (uint32_t i = 0; i < loop_num0; i++) {
-            for (uint32_t j = 0; j < loop_num1; j++) {
-                if constexpr (std::is_same_v<InT, int4x2_t>) {
-                    func(dstUb + i * output_stride[0] + j * output_stride[1],
-                    srcUb + i * input_stride[0] / 2 + j * input_stride[1] / 2, count, repeat_times,
-                    innerLoopStride);
-                } else if constexpr (std::is_same_v<OutT, int4x2_t>) {
-                    func(dstUb + i * output_stride[0] / 2 + j * output_stride[1] / 2,
-                    srcUb + i * input_stride[0] + j * input_stride[1], count, repeat_times,
-                    innerLoopStride);
-                } else {
-                    func(dstUb + i * output_stride[0] + j * output_stride[1],
-                    srcUb + i * input_stride[0] + j * input_stride[1], count, repeat_times,
-                    innerLoopStride);
-                }
-            } 
-        }
-    }
+    } 
 }
 
 template <typename InT, typename OutT, uint8_t dim>
@@ -367,37 +421,59 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst,
     uint32_t innerLoopStride = repeatStrideSrc > repeatStrideDst ? repeatStrideDst : repeatStrideSrc;
     uint32_t repeat_times = static_cast<uint32_t>((count + innerLoopStride - 1) / innerLoopStride);
 
-    if constexpr (AscendC::IsSameType<InT, uint8_t>::value && 
-                  (AscendC::SupportType<OutT, int8_t>() || AscendC::SupportType<OutT, int4x2_t>())) {
+    if constexpr (AscendC::IsSameType<InT, uint8_t>::value && (AscendC::SupportType<OutT, int4x2_t>())) {
         innerLoopStride = static_cast<uint32_t>(VECTOR_REG_WIDTH / sizeof(half));
         repeat_times = static_cast<uint32_t>((count + innerLoopStride - 1) / innerLoopStride);
     }
 
     constexpr bool b4Cast = 
         SupportType<Tuple<OutT, InT>, Tuple<half, int4x2_t>, Tuple<int4x2_t, half>>(); 
+
     constexpr bool b8Cast = AscendC::IsSameType<InT, uint8_t>::value &&
-                            AscendC::SupportType<OutT, float, int32_t, int16_t, int8_t, int4x2_t>();
+                            AscendC::SupportType<OutT, float, int32_t, int16_t, int4x2_t>();
+
     constexpr bool b64Cast = 
         SupportType<Tuple<OutT, InT>, Tuple<float, int64_t>, Tuple<int64_t, float>,
                     Tuple<int32_t, int64_t>, Tuple<int64_t, int32_t>>();
+
     constexpr bool b64CastWithTransfer = 
         SupportType<Tuple<OutT, InT>, Tuple<half, int64_t>, Tuple<int64_t, half>>();
+    
+    constexpr bool castWithSameBit = 
+        SupportType<Tuple<OutT, InT>, Tuple<uint8_t, int8_t>, Tuple<int8_t, uint8_t>, Tuple<uint16_t, int16_t>,
+                    Tuple<int16_t, uint16_t>, Tuple<uint32_t, int32_t>, Tuple<int32_t, uint32_t>,
+                    Tuple<uint64_t, int64_t>, Tuple<int64_t, uint64_t>>();
+    
+    constexpr bool s64U8Cast = SupportType<Tuple<OutT, InT>, Tuple<uint8_t, int64_t>>();
 
     if constexpr (b4Cast) {
         constexpr auto func = CastExtendB4<InT, OutT, roundMode>;
-        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride, output_dims, output_stride, input_stride);
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
     } else if constexpr (b8Cast) {
         constexpr auto func = CastExtendB8<InT, OutT, roundMode>;
-        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride, output_dims, output_stride, input_stride);
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
     } else if constexpr (b64CastWithTransfer) {
         constexpr auto func = CastExtendB64Transfer<InT, OutT, roundMode>;
-        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride, output_dims, output_stride, input_stride);
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
     } else if constexpr (b64Cast) {
         constexpr auto func = CastExtendB64<InT, OutT, roundMode>;
-        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride, output_dims, output_stride, input_stride);
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
+    } else if constexpr (castWithSameBit) {
+        constexpr auto func = CastExtendInT<InT, OutT, roundMode>;
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
+    } else if constexpr (s64U8Cast) {
+        constexpr auto func = CastExtendS64U8<InT, OutT, roundMode>;
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
     } else {
         constexpr auto func = CastExtendCommon<InT, OutT, roundMode>;
-        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride, output_dims, output_stride, input_stride);
+        VF_CALL<CastExtendImpl<func, InT, OutT, roundMode, dim>>(dstUb, srcUb, count, repeat_times, innerLoopStride,
+                                                                 output_dims, output_stride, input_stride);
     }
 }
 #endif 
