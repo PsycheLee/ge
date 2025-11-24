@@ -201,7 +201,7 @@ graphStatus RecoverIrUtils::ProcessForwardCompatInputs(const ge::OpDescPtr &desc
   return ge::GRAPH_SUCCESS;
 }
 
-graphStatus RecoverIrUtils::RecoverIrAttrNames(const ge::OpDescPtr &desc, CompatibilityStrategy strategy, IrDefinition &ir_def) {
+graphStatus RecoverIrUtils::RecoverIrAttrNames(const ge::OpDescPtr &desc, IrDefinition &ir_def) {
   const auto &ir_attr_names_in_node = desc->GetIrAttrNames();
   GE_ASSERT_TRUE(ValidateIrOrderCompatibility(ir_attr_names_in_node, ir_def.attr_names),
                  "Compatibility failed: operator[%s][%s] attribute order has changed. "
@@ -210,7 +210,7 @@ graphStatus RecoverIrUtils::RecoverIrAttrNames(const ge::OpDescPtr &desc, Compat
                  IrAttrNamesToString(ir_def.attr_names).c_str());
 
   // 根据策略处理
-  if (strategy == CompatibilityStrategy::kForward) {
+  if (ir_def.strategy == CompatibilityStrategy::kForward) {
     // 前向兼容场景：直构图IR版本 > 兼容图IR版本
     // 检查直构图IR中存在但兼容图IR中不存在的属性（从ir_def.attr_names.size()开始都是新增的）
     for (size_t i = ir_def.attr_names.size(); i < ir_attr_names_in_node.size(); ++i) {
@@ -233,7 +233,7 @@ graphStatus RecoverIrUtils::RecoverIrAttrNames(const ge::OpDescPtr &desc, Compat
     return ge::GRAPH_SUCCESS;
   }
 
-  if (strategy == CompatibilityStrategy::kBackward) {
+  if (ir_def.strategy == CompatibilityStrategy::kBackward) {
     // 向后兼容场景：直构图IR版本 < 兼容图IR版本
     // 当前运行版本中，算子属性在后面增加了，需要拷贝到node中，或者 ir_attr_names_in_node 为空，全部拷贝到node中
     for (size_t i = ir_attr_names_in_node.size(); i < ir_def.attr_names.size(); ++i) {
@@ -273,7 +273,7 @@ void RecoverIrUtils::InitIrDefinitionsIfNeed(const string &op_type, IrDefinition
   }
 }
 
-graphStatus RecoverIrUtils::ReconverIrAttrDefaultValue(const ge::OpDescPtr &desc, const string &op_type,
+graphStatus RecoverIrUtils::RecoverIrAttrDefaultValue(const ge::OpDescPtr &desc, const string &op_type,
                                                        IrDefinition &ir_def) {
   const auto node_all_attrs = ge::AttrUtils::GetAllAttrs(desc);
   for (const auto &name : ir_def.attr_names) {
@@ -338,27 +338,26 @@ graphStatus RecoverIrUtils::RecoverOpDescIrDefinition(const ge::OpDescPtr &desc,
     return ge::GRAPH_SUCCESS;
   }
 
-  const CompatibilityStrategy strategy = DeriveCompatibilityStrategy(desc, ir_def);
-  if (strategy == CompatibilityStrategy::kFailed) {
+  ir_def.strategy = DeriveCompatibilityStrategy(desc, ir_def);
+  if (ir_def.strategy == CompatibilityStrategy::kFailed) {
     return ge::GRAPH_FAILED;
   }
 
   // ir_attr_names
-  GE_ASSERT_GRAPH_SUCCESS(RecoverIrAttrNames(desc, strategy, ir_def), "%s %s recover ir attr names failed.",
+  GE_ASSERT_GRAPH_SUCCESS(RecoverIrAttrNames(desc, ir_def), "%s %s recover ir attr names failed.",
                           desc->GetNamePtr(), desc->GetTypePtr());
   // ir input and output
-  GE_ASSERT_GRAPH_SUCCESS(RecoverIrInputAndOutput(desc, strategy, ir_def), "%s %s recover ir input and output failed.",
+  GE_ASSERT_GRAPH_SUCCESS(RecoverIrInputAndOutput(desc, ir_def), "%s %s recover ir input and output failed.",
                           desc->GetNamePtr(), desc->GetTypePtr());
   // sym store
   desc->ShareDtypeSymbolsFrom(*ir_def.op_desc);
   // attr
-  GE_ASSERT_GRAPH_SUCCESS(ReconverIrAttrDefaultValue(desc, op_type, ir_def),
+  GE_ASSERT_GRAPH_SUCCESS(RecoverIrAttrDefaultValue(desc, op_type, ir_def),
                           "%s %s recover ir attr default value failed.", desc->GetNamePtr(), desc->GetTypePtr());
   return ge::GRAPH_SUCCESS;
 }
 
-graphStatus RecoverIrUtils::RecoverIrInputAndOutput(const OpDescPtr &desc, CompatibilityStrategy strategy,
-                                                    IrDefinition &ir_def) {
+graphStatus RecoverIrUtils::RecoverIrInputAndOutput(const OpDescPtr &desc, IrDefinition &ir_def) {
   const auto &ir_inputs_in_node = desc->GetIrInputs();
   const auto &ir_outputs_in_node = desc->GetIrOutputs();
   GE_ASSERT_GRAPH_SUCCESS(ValidateIrInputOutputOrderCompatibility(desc, ir_inputs_in_node, ir_outputs_in_node, ir_def),
@@ -366,10 +365,10 @@ graphStatus RecoverIrUtils::RecoverIrInputAndOutput(const OpDescPtr &desc, Compa
                           desc->GetTypePtr());
 
   // 处理输入：根据策略处理
-  if (strategy == CompatibilityStrategy::kForward) {
+  if (ir_def.strategy == CompatibilityStrategy::kForward) {
     // 前向兼容场景：直构图IR版本 > 兼容图IR版本
     GE_ASSERT_GRAPH_SUCCESS(RecoverIrUtils::ProcessForwardCompatInputs(desc, ir_inputs_in_node, ir_def));
-  } else if (strategy == CompatibilityStrategy::kBackward) {
+  } else if (ir_def.strategy == CompatibilityStrategy::kBackward) {
     // 向后兼容场景：直构图IR版本 < 兼容图IR版本
     auto input_appender = [](const ge::OpDescPtr &op_desc, const std::string &ir_name,
                              const ge::IrInputType ir_type) -> void { op_desc->AppendIrInput(ir_name, ir_type); };
