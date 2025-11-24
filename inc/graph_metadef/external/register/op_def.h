@@ -424,12 +424,14 @@ public:
   OpAICoreDef &SetOpSupportInfo(optiling::OP_CHECK_FUNC func);
   OpAICoreDef &SetOpSpecInfo(optiling::OP_CHECK_FUNC func);
   OpAICoreDef &SetParamGeneralize(optiling::PARAM_GENERALIZE_FUNC func);
+  OpAICoreDef &LaunchWithZeroEleOutputTensors(bool launchFlag);
   gert::OpImplRegisterV2::TilingKernelFunc &GetTiling(void);
   optiling::OP_CHECK_FUNC &GetCheckSupport(void);
   optiling::OP_CHECK_FUNC &GetOpSelectFormat(void);
   optiling::OP_CHECK_FUNC &GetOpSupportInfo(void);
   optiling::OP_CHECK_FUNC &GetOpSpecInfo(void);
   optiling::PARAM_GENERALIZE_FUNC &GetParamGeneralize(void);
+  bool GetZeroEleOutputLaunchFlag(void);
   OpAICoreDef &AddConfig(const char *soc);
   OpAICoreDef &AddConfig(const char *soc, OpAICoreConfig &aicore_config);
 
