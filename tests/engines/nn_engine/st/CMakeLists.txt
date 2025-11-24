@@ -74,6 +74,7 @@ set(FE_NORMAL_ST_SRC_CC_LIST
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/fusion_engine_graph_replace_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/pass_fusion_manager/fusion_engine_strided_slice_d_to_split_fusion_pass_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/pass_fusion_manager/fusion_engine_concat_c_optimize_fusion_pass_st.cc
+        ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/pass_fusion_manager/fusion_engine_user_semantic_inference_pass_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/graph_matcher_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/graph_fusion_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/graph_fusion/st_check_graph_cycle.cc
