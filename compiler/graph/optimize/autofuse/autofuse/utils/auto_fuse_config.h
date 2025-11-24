@@ -158,6 +158,7 @@ class AutoFuseConfig {
     bool experimental_lowering_slice{false};
     bool experimental_lowering_transpose{false};
     bool experimental_lowering_gather{false};
+    bool experimental_lowering_matmul{false};
     bool experimental_disable_lifting{false};
   };
 
@@ -253,6 +254,7 @@ class AutoFuseConfig {
     bool enable_lowering_split = false;
     bool enable_lowering_transpose = false;
     bool enable_lowering_gather = false;
+    bool enable_lowering_matmul = false;
     size_t recomputation_threshold = 1U;
 
     LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
@@ -261,6 +263,7 @@ class AutoFuseConfig {
     LoweringEnableConfigUpdate(enable_lowering_split, "split", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_transpose, "transpose", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_gather, "gather", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_matmul, "matmul", all_flags);
     LoweringRecomputationThresholdConfigUpdate(recomputation_threshold, all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
@@ -274,6 +277,8 @@ class AutoFuseConfig {
     this->lowering_strategy_config_.experimental_lowering_transpose =
         enable_lowering_transpose || (std::getenv("ENABLE_LOWER_TRANSPOSE") != nullptr);
     this->lowering_strategy_config_.experimental_lowering_gather = enable_lowering_gather;
+    this->lowering_strategy_config_.experimental_lowering_matmul =
+        enable_lowering_matmul || (std::getenv("ENABLE_LOWER_MATMUL") != nullptr);
     this->lowering_strategy_config_.recomputation_threshold = recomputation_threshold;
     UpdateImprovePrecisionBlacklist(all_flags);
     return;

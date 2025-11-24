@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "compliant_op_desc_builder.h"
+#include "utils/auto_fuse_config.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
@@ -23,6 +24,7 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+using namespace autofuse;
 
 class LoopApiUT : public testing::Test {
  public:
@@ -804,6 +806,27 @@ TEST_F(LoopApiUT, StorePackNullInput) {
   EXPECT_TRUE(kernel_box.IsExternKernel());
 }
 
+TEST_F(LoopApiUT, StoreMatmulInputOverflowWithCubeWithOutMatmulEnv) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0)};
+  MatMulAttr matmul_attr;
+  auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
 TEST_F(LoopApiUT, StoreMatmulInputOverflow) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -821,6 +844,7 @@ TEST_F(LoopApiUT, StoreMatmulInputOverflow) {
   ASSERT_NE(mm, nullptr);
   std::vector<ge::InDataAnchorPtr> inputs = {mm->GetInDataAnchor(0)};
   MatMulAttr matmul_attr;
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_matmul = true;
   auto kernel_box = loop::StoreMatMul(mm->GetOutDataAnchor(0), inputs, matmul_attr);
   EXPECT_TRUE(kernel_box.IsExternKernel());
 }

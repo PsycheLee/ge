@@ -1041,6 +1041,7 @@ TEST_F(LoopLoweringToAscBackendUT, VectorizeBmmV2) {
   auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
   GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
   AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_matmul = true;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
   ASSERT_TRUE(asc_kernel.IsReduction());
@@ -2865,6 +2866,41 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul_extern) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s1", "s0"});
+    data1.SetSymbolShape({"s0", "s2"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto mm = cg->FindNode("MatMul_0");
+  ASSERT_NE(mm, nullptr);
+  auto tmp_desc = mm->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_FLOAT);
+  tmp_desc->SetOriginDataType(DT_FLOAT);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT16);
+  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  auto data1 = cg->FindNode("data1");
+  auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_FLOAT16);
+  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_matmul = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_matmul = true;
+}
 
 TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul) {
   [this]() {
