@@ -347,8 +347,8 @@ HcclResult HcomAllReduceKernelV2(HcomOpLaunchArgs& launchArgs, HcomOpInputStruct
     std::shared_ptr<HcclComm> hcclComm;
     void *hcclCommPtr = hcclComm.get();
     CHK_RET(HcomGetCommHandleByGroup(launchArgs.opAttr.group, &hcclCommPtr));
-    CHK_RET(HcomGetInCclBuf(0, launchArgs.opAttr.group, commInputPtr, commInputSize));
-    CHK_RET(HcomGetOutCclBuf(0, launchArgs.opAttr.group, commOutputPtr, commOutputSize));
+    CHK_RET(GetInCCLbuffer(launchArgs.opAttr.group, commInputPtr, commInputSize));
+    CHK_RET(GetOutCCLbuffer(launchArgs.opAttr.group, commOutputPtr, commOutputSize));
     uint64_t maxCommCount = commInputSize / SIZE_TABLE[launchArgs.opAttr.dataType];
 
     CHK_RET(HcomGetBatchAllReduceInfo(launchArgs, maxCommCount, sliceIdxs, inputsCount));
@@ -956,13 +956,6 @@ ge::graphStatus PrepareHcomKernel(gert::KernelContext *context)
         HCCL_ERROR("PrepareHcomKernel: get hcom op launch args failed.");
         return ge::GRAPH_FAILED;
     }
-#ifndef OPEN_BUILD_PROJECT
-    DevType devType = HcomGetDeviceType();
-    HCCL_INFO("PrepareHcomKernel, opType: %d, devType: %d", launchArgs.opAttr.opType, devType);
-    if(devType == DevType::DEV_TYPE_910_95){
-        return PrepareHcomKernelV2(context);
-    }
-#endif
 
     // 获取通信域资源，
     if (HcomCreateCommCCLbuffer(launchArgs.opAttr.group)) {
@@ -1037,40 +1030,6 @@ ge::graphStatus BuildPrepareHcomKernelOutput(const ge::FastNode *node, gert::Ker
 
 REGISTER_KERNEL(PrepareHcomKernel).RunFunc(PrepareHcomKernel).TracePrinter(PrintLaunchArgs).OutputsCreator(BuildPrepareHcomKernelOutput);
 REGISTER_KERNEL(LaunchHcomKernel).RunFunc(LaunchHcomKernel);
-
-#ifndef OPEN_BUILD_PROJECT
-ge::graphStatus PrepareHcomKernelV2(gert::KernelContext *context)
-{
-    // 获取算子输入输出资源
-    HcomOpLaunchArgs launchArgs;
-    if (GetHcomOpLaunchArgs(context, launchArgs) != HCCL_SUCCESS) {
-        HCCL_ERROR("LaunchHcomKernel: get hcom op launch args failed.");
-        return ge::GRAPH_FAILED;
-    }
-    int64_t comm = 0;
-    CHK_RET(HcomCreateCommCclBuf(comm, launchArgs.opAttr.group));
-
-    // 设置单算子mode
-    HcclWorkflowMode lastWorkflowMode = HcomGetWorkflowMode();
-    if (HcomSetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) != HCCL_SUCCESS) {
-        HCCL_ERROR("LaunchHcomKernel: config opbase mode failed");
-        return ge::GRAPH_FAILED;
-    }
-    HcomOpInputStruct* inputStruct = context->GetOutputPointer<struct HcomOpInputStruct>(0U);
-    if (inputStruct == nullptr) {
-        HCCL_ERROR("PrepareHcomKernel: inputStruct is nullptr!");
-        return ge::GRAPH_FAILED;
-    }
-    HcomSetLaunchKernelMode(true);
-    // 调用算子kernel，实现算子下发
-    if (HcomOpKernelFuncs[static_cast<int32_t>(launchArgs.opAttr.opType)](launchArgs, inputStruct) != HCCL_SUCCESS) {
-        HcomSetLaunchKernelMode(false);
-        return ge::GRAPH_FAILED;
-    }
-    inputStruct->lastWorkflowMode = lastWorkflowMode;
-    return ge::GRAPH_SUCCESS;
-}
-#endif
 
 ge::graphStatus LaunchHcomKernelInitComm(gert::KernelContext *context)
 {

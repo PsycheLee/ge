@@ -13,7 +13,6 @@
 #include "graph/ge_local_context.h"
 #include "ge/ge_api_types.h" // ge对内options
 #include <cstdlib>
-// #include "rts_mem.h"
 
 HcclResult MemcpyKindTranslate(HcclRtMemcpyKind kind, aclrtMemcpyKind *rtKind)
 {
