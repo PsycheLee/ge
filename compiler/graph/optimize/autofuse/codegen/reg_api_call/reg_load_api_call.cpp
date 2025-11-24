@@ -29,7 +29,7 @@ Status LoadRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
   const auto &gm = inputs[0].get();
   const auto &ub = outputs[0].get();
   DataCopyParams param;
-  bool status = CalculateDmaParams(ub, ub, param, true, true);
+  bool status = CalculateDmaParams(ub, ub, param, true);
   GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
   std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
   CreateEnhanceDmaCall(tpipe, gm, ub, gm_offset, param, offset_, ss, true);

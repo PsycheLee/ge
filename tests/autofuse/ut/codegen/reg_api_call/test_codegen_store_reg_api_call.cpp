@@ -242,6 +242,7 @@ TEST(CodegenKernel, StoreRegApiCall_NeetMte3SyncMte2) {
   codegen::StoreRegApiCall call_1("Store");
   EXPECT_EQ(call_1.Init(store), 0);
   call_1.inputs.push_back(&x1);
+  x1.reads.push_back(&call_1);
   call_1.Generate(kernel.tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(
       result,

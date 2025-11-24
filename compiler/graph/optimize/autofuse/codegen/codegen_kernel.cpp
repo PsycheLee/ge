@@ -1002,7 +1002,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
   }
   // todo: 解决load多引用场景，被store, vec 同时引用的缺少mte3到mte2的同步的问题,
   // 临时方案，从这里解析下是否该场景
-  if (IsOps<Load>(node)) {
+  if (IsOps<Load>(node) || IsOps<Nddma>(node)) {
     bool link_to_store = false;
     bool link_to_vec = false;
     for (auto &out : node->outputs()) {
@@ -1939,7 +1939,7 @@ bool ApiCall::WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Ten
 
 bool ApiCall::WaitInputMte(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const {
   // 1. load->store 2. load->store store 3. load->vec store store
-  if (this->type == Store::Type && in->write->type == Load::Type && IsUnitFirstRead(*this, *in)) {
+  if (this->type == Store::Type && (in->write->type == Load::Type || in->write->type == Nddma::Type) && IsUnitFirstRead(*this, *in)) {
     ss << tpipe.SyncMte2ToMte3(t) << std::endl;
   }
   if ((t.position == ge::Position::kPositionVecOut) && IsUnitFirstRead(*this, *in)) {
@@ -2204,6 +2204,15 @@ Status ApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &curren
                          const vector<std::reference_wrapper<const Tensor>> &input,
                          const vector<std::reference_wrapper<const Tensor>> &output, string &result) const {
   return ge::SUCCESS;
+}
+
+bool ApiCall::IsUnitLastRead(const ApiTensor &tensor) const {
+  for (int i = tensor.reads.size() - 1; i >= 0; i--) {
+    if (tensor.reads[i]->unit == this->unit) {
+      return (tensor.reads[i] == this);
+    }
+  }
+  return false;
 }
 
 Loop::Loop(const ascir::AxisId axis) : axis_id(axis), parent(nullptr) {}

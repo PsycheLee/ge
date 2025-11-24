@@ -387,6 +387,7 @@ class ApiCall {
   bool WaitInputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool IsReadOutersideWrite(ascir::AxisId &target_id) const;
   Status AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool create_sync = true) const;
+  bool IsUnitLastRead(const ApiTensor &tensor) const;
 
   // Public Member Variables
   std::string api_name_;
