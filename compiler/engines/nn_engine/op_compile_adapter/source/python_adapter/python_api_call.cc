@@ -783,7 +783,7 @@ bool PythonApiCall::UpdateSingleOpModule(const TbeOpInfo &tbeOpInfo, std::string
         return false;
     });
 
-    UpdateOpModuleFromStaicToDynamic(tbeOpInfo, opModule);
+    UpdateOpModuleFromStaicToDynamicAndAddPrefix(tbeOpInfo, opModule);
 
     TE_DBGLOG("Op[%s] new opModule is %s.", tbeOpInfo.GetName().c_str(), opModule.c_str());
     return true;

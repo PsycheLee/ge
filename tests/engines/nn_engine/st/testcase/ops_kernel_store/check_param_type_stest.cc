@@ -125,7 +125,7 @@ class STEST_FE_CHECK_PARAM_TYPE : public testing::Test {
 protected:
     void SetUp()
     {
-        op_content_ = {"FrameworkOp", {{"compute", COST_INFO},
+        op_content_ = {"FrameworkOp", "", {{"compute", COST_INFO},
                                       {"partial",FLAG_INFO},
                                       {"async",FLAG_INFO},
                                       {"input0", IN0_TENSOR_DESC_INFO_MAP},
@@ -377,6 +377,7 @@ TEST_F(STEST_FE_CHECK_PARAM_TYPE, ParseBasicParameterOutputInplace)
 {
     fe::OpContent op_content;
     op_content.op_type_ = "InplaceA";
+    op_content.ops_path_name_prefix_ = "";
     op_content.map_kernel_info_ = {{"outputInplaceAbility", {{"flag", "{{0, 0}, {0, 1}}"}}}};
                                 
     OpKernelInfoPtr op_kernel_info_ptr = std::make_shared<OpKernelInfo>("InplaceA");
@@ -393,7 +394,7 @@ TEST_F(STEST_FE_CHECK_PARAM_TYPE, ParseBasicParameterOutputInplace)
  * Reason: x is required but in this case we have 5 input named after x*/
 TEST_F(STEST_FE_CHECK_PARAM_TYPE, check_param_type_success_more_than_one_input)
 {
-    fe::OpContent op_content_temp = {"FrameworkOp", {{"compute", COST_INFO},
+    fe::OpContent op_content_temp = {"FrameworkOp", "", {{"compute", COST_INFO},
                                   {"partial",FLAG_INFO},
                                   {"async",FLAG_INFO},
                                   {"input0", IN0_TENSOR_DESC_INFO_MAP},
@@ -435,7 +436,7 @@ TEST_F(STEST_FE_CHECK_PARAM_TYPE, check_param_type_success_more_than_one_input)
  * this case have xx1,xx2 which exceeds one. */
 TEST_F(STEST_FE_CHECK_PARAM_TYPE, check_param_type_success_more_than_one_input_2)
 {
-    fe::OpContent op_content_temp = {"FrameworkOp", {{"compute", COST_INFO},
+    fe::OpContent op_content_temp = {"FrameworkOp", "", {{"compute", COST_INFO},
                                                    {"partial",FLAG_INFO},
                                                    {"async",FLAG_INFO},
                                                    {"input0", IN0_TENSOR_DESC_INFO_MAP},
@@ -476,7 +477,7 @@ TEST_F(STEST_FE_CHECK_PARAM_TYPE, check_param_type_success_more_than_one_input_3
 {
     map<string, string> IN_TENSOR_DESC_INFO_MAP_XX_DYNAMIC = IN7_TENSOR_DESC_INFO_MAP;
     IN_TENSOR_DESC_INFO_MAP_XX_DYNAMIC[STR_PARAM_TYPE] = "dynamic";
-    fe::OpContent op_content_temp = {"FrameworkOp", {{"compute", COST_INFO},
+    fe::OpContent op_content_temp = {"FrameworkOp", "", {{"compute", COST_INFO},
                                                    {"partial",FLAG_INFO},
                                                    {"async",FLAG_INFO},
                                                    {"input0", IN0_TENSOR_DESC_INFO_MAP},
@@ -521,7 +522,7 @@ TEST_F(STEST_FE_CHECK_PARAM_TYPE, check_param_type_success_more_than_one_input_4
     map<string, string> IN7_TENSOR_DESC_INFO_MAP_XX_DYNAMIC = IN7_TENSOR_DESC_INFO_MAP;
     IN7_TENSOR_DESC_INFO_MAP_XX_DYNAMIC[STR_PARAM_TYPE] = "dynamic";
 
-    fe::OpContent op_content_temp = {"FrameworkOp", {{"compute", COST_INFO},
+    fe::OpContent op_content_temp = {"FrameworkOp", "", {{"compute", COST_INFO},
                                                    {"partial",FLAG_INFO},
                                                    {"async",FLAG_INFO},
                                                    {"input0", IN0_TENSOR_DESC_INFO_MAP_XX_DYNAMIC},

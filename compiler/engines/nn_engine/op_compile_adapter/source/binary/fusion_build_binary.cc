@@ -247,7 +247,9 @@ bool TeFusionManager::BuildBinarySingleOp(OpBuildTaskPtr &opTask)
         return false;
     }
     (void)opInfo.SetKernelName(kernelName);
-
+    std::string opsPathNamePrefix;
+    (void)ge::AttrUtils::GetStr(opTask->opNodes[0]->GetOpDesc(), OPS_PATH_NAME_PREFIX, opsPathNamePrefix);
+    opInfo.SetOpsPathNamePrefix(opsPathNamePrefix);
     opTask->pTbeOpInfo = pOpInfo;
 
     res = PythonApiCall::Instance().SetL1SpaceSize(opInfo.GetL1Space());

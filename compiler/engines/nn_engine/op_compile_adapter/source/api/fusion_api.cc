@@ -317,7 +317,7 @@ extern "C" bool CheckOpSupported(TbeOpInfo& opinfo, CheckSupportedInfo &checkSup
                    opName.c_str(), opModule.c_str(), opFuncName.c_str());
         const std::lock_guard<std::mutex> fusionMgrLock(TeFusionManager::mtx_);
         TE_DBGLOG("Get TeFusionManager lock.");
-        UpdateOpModuleFromStaicToDynamic(opinfo, opModule);
+        UpdateOpModuleFromStaicToDynamicAndAddPrefix(opinfo, opModule);
         TeFusionManager *teFusionM = TeFusionManager::GetInstance();
         TE_FUSION_CHECK((teFusionM == nullptr), {
             TE_ERRLOG("Failed to get tbe fusion manager instance.");
