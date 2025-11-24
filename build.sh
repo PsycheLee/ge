@@ -228,17 +228,6 @@ make_package() {
 
 build_pkg() {
   echo "Create build directory and build AIR";
-  # 当前编译仍然需要metadef仓，蓝区在子仓中，黄区暂时采用软连接方式编译
-  if [ ! -d "${BASEPATH}/base/metadef" ]; then  # 子仓不存在，创建软连接
-    echo "Sub module ${BASEPATH}/base/metadef not exist, creating..."
-    if [ ! -d "${BASEPATH}/../metadef" ]; then
-      echo "ERROR: ${BASEPATH}/../metadef not exist, exiting..."
-      exit 2
-    else
-      ln -s ${BASEPATH}/../metadef base/
-    fi
-  fi
-
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then

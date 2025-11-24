@@ -67,7 +67,7 @@ bool GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_dim
       const auto *perm_data = reinterpret_cast<const int64_t *>(perm_tensor->GetData().data());
       concat_dim = static_cast<int64_t>(perm_data[0]);
     } else {
-      REPORT_CALL_ERROR("E19999", "Remove node:%s(%s)", concat_node->GetName().c_str(), concat_node->GetType().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s)", concat_node->GetName().c_str(), concat_node->GetType().c_str());
       return false;
     }
   } else {
@@ -178,7 +178,7 @@ Status ConcatNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &concat_no
   NewConcatNodeUpdateDesc(concat_node, new_concat_node, new_concat_in_data_anchors);
   for (auto node : old_nodes_lists) {
     if (graph->RemoveNode(node) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) from graph:%s failed", new_concat_node->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) from graph:%s failed", new_concat_node->GetName().c_str(),
                         node->GetType().c_str(), graph->GetName().c_str());
       return GRAPH_FAILED;
     }

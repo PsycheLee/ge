@@ -10,7 +10,7 @@
 
 set -e
 export BASEPATH=$(cd "$(dirname $0)"; pwd)
-export METADEF_DIR="base/ascgen-dev/base/metadef"
+export METADEF_DIR="base/metadef"
 export THIRD_PARTY_CMAKE_DIR="$METADEF_DIR/cmake/third_party"
 if [ ! -f "$BASEPATH/$METADEF_DIR/build_third_party.sh" ]; then
   echo "ERROR: script '$METADEF_DIR/build_third_party.sh' does not exist."

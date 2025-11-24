@@ -7,132 +7,17 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-cmake_minimum_required(VERSION 3.14)
-project (MetaDef[CXX])
-
-# 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
-# 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.dev_env")
-    set(ENABLE_OPEN_SRC True)
-    set(ENABLE_METADEF_UT True)
-    set(ENABLE_METADEF_ST True)
-    # Read the file into a list of lines
-    file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
-
-    # Process each line
-    foreach(line IN LISTS DEV_ENV_LINES)
-        string(STRIP "${line}" line)
-        if(line MATCHES "^([^=]+)=(.*)$")
-            set(var_name "${CMAKE_MATCH_1}")
-            set(var_value "${CMAKE_MATCH_2}")
-            # Remove any leading/trailing whitespace
-            string(STRIP "${var_name}" var_name)
-            string(STRIP "${var_value}" var_value)
-            # Set the variable
-            set(${var_name} ${var_value})
-        endif()
-    endforeach()
-
-    set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
-endif()
-
-if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
-    # In a developer environment, neither CMAKE_MODULE_PATH nor CMAKE_PREFIX_PATH is set.
-    if (NOT DEFINED ASCEND_INSTALL_PATH OR NOT DEFINED ASCEND_3RD_LIB_PATH)
-        message(FATAL_ERROR "Environment setup incomplete.\n"
-                "To complete the setup, refer to the 'CLion配置' section in README.md.")
-    endif ()
-endif ()
-
-if (NOT DEFINED CMAKE_MODULE_PATH)
-    set(CMAKE_MODULE_PATH
-        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
-        ${ASCEND_3RD_LIB_PATH}/cmake/modules
-    )
-endif()
-
-if (NOT DEFINED CMAKE_PREFIX_PATH)
-    set(CMAKE_PREFIX_PATH
-        ${ASCEND_3RD_LIB_PATH}/json
-        ${ASCEND_3RD_LIB_PATH}/openssl
-        ${ASCEND_3RD_LIB_PATH}/protoc
-        ${ASCEND_3RD_LIB_PATH}/protoc_grpc
-        ${ASCEND_3RD_LIB_PATH}/grpc
-        ${ASCEND_3RD_LIB_PATH}/protobuf_static
-        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf
-        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf_static
-        ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
-        ${ASCEND_3RD_LIB_PATH}/benchmark
-        ${ASCEND_3RD_LIB_PATH}/pybind11
-        ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
-        ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.87.0
-        ${ASCEND_INSTALL_PATH}
-    )
-endif()
-
 include(CMakePrintHelpers)
-message(STATUS "Variables in graph metadef project:")
-cmake_print_variables(ASCEND_INSTALL_PATH)
-cmake_print_variables(ASCEND_3RD_LIB_PATH)
-cmake_print_variables(CMAKE_SYSTEM_PROCESSOR)
-cmake_print_variables(CMAKE_BUILD_TYPE)
-cmake_print_variables(CMAKE_INSTALL_PREFIX)
-cmake_print_variables(CMAKE_PREFIX_PATH)
-cmake_print_variables(CMAKE_MODULE_PATH)
-cmake_print_variables(ENABLE_OPEN_SRC ENABLE_METADEF_UT ENABLE_METADEF_ST ENABLE_METADEF_COV ENABLE_BENCHMARK GE_ONLY)
 
-set(INSTALL_BASE_DIR "")
-set(INSTALL_LIBRARY_DIR lib)
-set(INSTALL_RUNTIME_DIR bin)
-set(INSTALL_INCLUDE_DIR include)
-set(INSTALL_CONFIG_DIR cmake)
-
-include(CMakePackageConfigHelpers)
-
-option(ENABLE_OPEN_SRC "Enable graphengine compile in opensource." FALSE)
-
-if (ENABLE_OPEN_SRC)
-    if (NOT DEFINED HI_PYTHON)
-        set(HI_PYTHON python3)
-    endif()
-    include(cmake/test_funcs.cmake)
-    include(cmake/intf_pub_linux.cmake)
-
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(ascend_protobuf_static MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
-    find_package(json MODULE REQUIRED)
-    if(NOT BUILD_PKG_COMPONENT)
-        find_package(GTest CONFIG REQUIRED)
-    endif()
-
-    # 自研软件包
-    find_package(securec MODULE REQUIRED)
-
-    if (NOT (ENABLE_GE_UT OR ENABLE_GE_ST))
-        find_package(slog MODULE REQUIRED)
-        find_package(mmpa MODULE REQUIRED)
-        find_package(cce MODULE REQUIRED)
-        find_package(msprof MODULE REQUIRED)
-        find_package(runtime MODULE REQUIRED)
-        find_package(platform MODULE REQUIRED)
-        find_package(SymEngine CONFIG REQUIRED)
-        find_package(Boost CONFIG REQUIRED)
-    endif ()
-else ()
+if (NOT ENABLE_OPEN_SRC)
     set(METADEF_DIR ${TOP_DIR}/metadef)
-    # 黄区编译，如果metadef还未迁移直接返回
-    if(NOT IS_SYMLINK ${METADEF_DIR}/proto)
-        message(STATUS "${METADEF_DIR}/proto exist")
-        return()
-    endif ()
-
     set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
     set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
     set(METADEF_PROTO_DIR ${TOP_DIR}/air/graph_metadef/proto)
     set(AIR_CODE_DIR ${TOP_DIR}/air)
 endif()
 
+message(STATUS "Variables in graph metadef project:")
 include(cmake/common_funcs.cmake)
 add_subdirectory(proto)
 add_subdirectory(graph)

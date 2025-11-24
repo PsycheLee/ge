@@ -15,6 +15,7 @@ CXXFLAGS = -fstack-protector-all -Wl,-z,now -g -D_GLIBCXX_USE_CXX11_ABI=0 -std=c
            -I$(CANN_INSTALL_PATH)/tools/tikicpulib/lib/include/ \
            -I$(CANN_INSTALL_PATH)/include/ \
            -I$(CANN_INSTALL_PATH)/pkg_inc/base
+           -I$(CANN_INSTALL_PATH)/include/
 
 TARGET = test_kernel
 

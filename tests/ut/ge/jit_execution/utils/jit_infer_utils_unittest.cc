@@ -20,7 +20,7 @@
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
-#include "tests/depends/faker/space_registry_faker.h"
+#include "tests/framework/ge_runtime_stub/include/faker/space_registry_faker.h"
 #include "graph/ge_local_context.h"
 #include "jit_execution/common_setup.h"
 #include <vector>

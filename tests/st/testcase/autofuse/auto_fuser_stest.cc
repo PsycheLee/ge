@@ -23,7 +23,7 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "tests/framework/ge_runtime_stub/include/common/topo_checker.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
-#include "tests/depends/faker/space_registry_faker.h"
+#include "tests/framework/ge_runtime_stub/include/faker/space_registry_faker.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"

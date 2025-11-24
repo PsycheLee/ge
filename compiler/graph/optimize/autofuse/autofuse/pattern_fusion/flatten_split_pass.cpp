@@ -70,7 +70,7 @@ bool GetSplitNodeSplitDim(const NodePtr &split_node, int64_t &node_split_dim_val
       const auto *perm_data = reinterpret_cast<const int64_t *>(perm_tensor->GetData().data());
       split_dim = static_cast<int64_t>(perm_data[0]);
     } else {
-      REPORT_CALL_ERROR("E19999", "Remove node:%s(%s)", split_node->GetName().c_str(), split_node->GetType().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s)", split_node->GetName().c_str(), split_node->GetType().c_str());
       return false;
     }
   } else {
@@ -381,7 +381,7 @@ graphStatus SplitNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &split
 
   for (auto node : old_nodes_lists) {
     if (graph->RemoveNode(node) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) from graph:%s failed", new_split_node->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) from graph:%s failed", new_split_node->GetName().c_str(),
                         node->GetType().c_str(), graph->GetName().c_str());
       return GRAPH_FAILED;
     }

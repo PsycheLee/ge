@@ -21,30 +21,6 @@ if (GE_DT)
         find_package(metadef MODULE REQUIRED)
         set(GE_METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../graph_metadef)
         set(GE_METADEF_INC_DIR ${CMAKE_CURRENT_LIST_DIR}/../inc/graph_metadef)
-        target_include_directories(metadef_headers INTERFACE
-            ${ASCEND_INSTALL_PATH}/include
-            ${METADEF_DIR}
-            ${METADEF_DIR}/pkg_inc
-            ${METADEF_DIR}/inc
-            ${METADEF_DIR}/inc/external/graph
-            ${METADEF_DIR}/inc/common
-            ${METADEF_DIR}/inc/exe_graph
-            ${METADEF_DIR}/inc/external
-            ${METADEF_DIR}/inc/external/exe_graph/runtime
-            ${METADEF_DIR}/inc/graph
-            ${METADEF_DIR}/inc/graph/utils
-            ${METADEF_DIR}/inc/register
-            ${GE_METADEF_DIR}/third_party/transformer
-            ${GE_METADEF_DIR}/third_party/transformer/inc
-            ${GE_METADEF_DIR}/third_party/transformer/src
-            ${GE_METADEF_DIR}/exe_graph
-            ${GE_METADEF_DIR}/graph
-            ${GE_METADEF_DIR}/register
-            ${GE_METADEF_DIR}/register/op_tiling
-            ${GE_METADEF_INC_DIR}/graph/ascendc_ir
-            ${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core
-            ${GE_METADEF_INC_DIR}/external/graph
-        )
     endif ()
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)
 elseif (ENGINE_DT OR GE_C_DT)
@@ -76,10 +52,8 @@ elseif (ENGINE_DT OR GE_C_DT)
     find_package_if_target_not_exists(aicpu MODULE REQUIRED)
     find_package_if_target_not_exists(ascendcl MODULE REQUIRED)
 
-    if (NOT BUILD_METADEF)
-        # 使用medadef发布包编译
-        find_package(metadef MODULE REQUIRED)
-    endif()
+    # 使用medadef发布包编译
+    find_package(metadef MODULE REQUIRED)
 
     set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)

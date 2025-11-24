@@ -30,7 +30,7 @@
 #include "framework/runtime/mem_allocator.h"
 #include "framework/runtime/model_v2_executor.h"
 #include "framework/runtime/stream_executor.h"
-#include "external/ge/ge_allocator.h"
+#include "ge/ge_allocator.h"
 
 namespace acl {
 class ACL_FUNC_VISIBILITY AclOpResourceManager {
