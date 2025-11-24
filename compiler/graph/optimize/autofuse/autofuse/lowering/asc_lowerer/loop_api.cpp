@@ -527,6 +527,61 @@ LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, cons
   return LoopVar();
 }
 
+bool IsInvalidTranspose(const std::vector<ge::Expression> &dims,
+                        const std::vector<int64_t> &perm,
+                        std::vector<int64_t> &squeeze_axis) {
+  // 1. 根据perm获取调序后的dims
+  std::vector<ge::Expression> dims_new(dims.size());
+  for (size_t i = 0U; i < perm.size() && i < dims.size(); ++i) {
+    GE_ASSERT_TRUE(perm[i] < static_cast<int64_t>(dims.size()), "Invalid perm index");
+    dims_new[i] = dims[perm[i]];
+  }
+  // 2. 删除dims与dims_new中值为1的元素，然后比较对应位置是否一样
+  std::vector<ge::Expression> dims_filtered;
+  std::vector<ge::Expression> dims_new_filtered;
+
+  for (size_t i = 0U; i < dims.size(); ++i) {
+    if (!EXPECT_SYMBOL_EQ(dims[i], Symbol(1))) {
+      dims_filtered.push_back(dims[i]);
+    } else if (perm[i] != static_cast<int>(i)) {
+      squeeze_axis.push_back(i);
+    }
+  }
+
+  for (const auto& dim : dims_new) {
+    if (!EXPECT_SYMBOL_EQ(dim, Symbol(1))) {
+      dims_new_filtered.push_back(dim);
+    }
+  }
+  GE_ASSERT_TRUE(dims_filtered.size() == dims_new_filtered.size(),
+                 "After filtering out dim1 axes, input and output dimensions are not equal.");
+  // 比较每个位置的维度是否相同
+  for (size_t i = 0U; i < dims_filtered.size(); ++i) {
+    if (!EXPECT_SYMBOL_EQ(dims_filtered[i], dims_new_filtered[i])) {
+      return false; // 有效的转置
+    }
+  }
+  return true; // 无效的转置，可以用squeeze优化
+}
+
+LoopVar Transpose(const LoopVar &op, const std::vector<ge::Expression> &dims, const std::vector<int64_t> &perm) {
+  LoopVar x = op;
+  std::vector<int64_t> squeeze_axis;
+  if (IsInvalidTranspose(dims, perm, squeeze_axis)) {
+    GELOGI("Invalid transpose, can optimize with squeeze.");
+    for (auto it = squeeze_axis.rbegin(); it != squeeze_axis.rend(); ++it) {
+      x = loop::Squeeze(x, *it);
+    }
+    return x;
+  }
+  std::vector<size_t> perm_tmp;
+  for (int64_t i : perm) {
+    perm_tmp.emplace_back(static_cast<size_t>(i));
+  }
+  x = loop::Permute(x, perm_tmp);
+  return x;
+}
+
 LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
   GE_WARN_ASSERT(offset.IsValid());
   LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };

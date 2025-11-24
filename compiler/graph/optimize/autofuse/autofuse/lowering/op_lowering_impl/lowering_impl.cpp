@@ -786,6 +786,7 @@ graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
   return GRAPH_SUCCESS;
 }
 
+
 graphStatus LowerTranspose(const NodePtr &node) {
   //暂时添加环境变量控制是否启用
   if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_transpose) {
@@ -802,6 +803,9 @@ graphStatus LowerTranspose(const NodePtr &node) {
   if (src != nullptr) {
     loop::GetKernelBox(src).Realize();
   }
+  std::vector<ge::Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   const ge::DataType input_dtype = desc->GetDataType();
   if (input_dtype != DT_FLOAT16 && input_dtype != DT_FLOAT) {
@@ -824,11 +828,7 @@ graphStatus LowerTranspose(const NodePtr &node) {
     GELOGI("dims or perm is not supported, not lowering.");
     return GRAPH_FAILED;
   }
-  std::vector<size_t> perm_tmp;
-  for (int64_t i : perm) {
-    perm_tmp.emplace_back(static_cast<size_t>(i));
-  }
-  x = loop::Permute(x, perm_tmp);
+  x = loop::Transpose(x, dims, perm);
   loop::Store(node->GetOutDataAnchor(0), x).Realize();
   return GRAPH_SUCCESS;
 }

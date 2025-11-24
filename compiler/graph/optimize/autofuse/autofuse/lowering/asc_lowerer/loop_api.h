@@ -156,6 +156,7 @@ LoopVar Scalar(std::string face, ge::DataType dtype);
 LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status);
 LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst);
 LoopVar Permute(const LoopVar &op, std::vector<size_t> order);
+LoopVar Transpose(const LoopVar &op, const std::vector<ge::Expression> &dims, const std::vector<int64_t> &perm);
 LoopVar Squeeze(const LoopVar &op, int64_t dim);
 LoopVar Unsqueeze(const LoopVar &op, int64_t dim);
 LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, const std::vector<Expression> &dst_dims);

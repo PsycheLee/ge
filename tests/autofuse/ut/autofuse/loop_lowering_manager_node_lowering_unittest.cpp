@@ -2911,6 +2911,51 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
+TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "1"});
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"s0", "s1", "1"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{0, 2, 1});
+    auto transpose = es::Transpose(abs0, perms);
+    transpose.SetSymbolShape({"s0", "1", "s1"});
+    auto abs1 = es::Abs(transpose);
+    abs1.SetSymbolShape({"s0", "1", "s1"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto abs0 = cg->FindNode("Abs_0");
+  auto transpose = cg->FindNode("Transpose_2");
+  auto abs = cg->FindNode("Abs_3");
+  ASSERT_NE(abs0, nullptr);
+  ASSERT_NE(transpose, nullptr);
+  ASSERT_NE(abs, nullptr);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(abs0->GetOutDataAnchor(0));
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n");
+
+  kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Abs_0:0\")\n"
+            "tmp1 = ops.Squeeze(tmp0, 2)\n"
+            "tmp2 = ops.Store(\"Transpose_2:0\", tmp1)\n");
+
+  kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Transpose_2:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_3:0\", tmp1)\n");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
+}
+
 TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
