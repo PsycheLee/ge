@@ -24,8 +24,8 @@
 
 #include "macro_utils/dt_public_unscope.h"
 
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 
 using namespace std;
 using namespace testing;

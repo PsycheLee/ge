@@ -293,7 +293,7 @@ target_include_directories(llm_engine_test PRIVATE
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${ASCGEN_DIR}/inc
-        ${AIR_CODE_DIR}/runner
+        ${AIR_CODE_DIR}/api/session
 )
 
 target_link_libraries(llm_engine_test

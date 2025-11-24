@@ -16,7 +16,7 @@
 #include "common/thread_pool.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/partition/optimizer/dynamic_data_flow_engine_reassign_pass.h"
 #include "graph/partition/optimizer/hostcpu_engine_update_pass.h"
 

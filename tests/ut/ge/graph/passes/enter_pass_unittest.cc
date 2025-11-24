@@ -13,7 +13,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "graph/passes/control_flow_and_stream/enter_pass.h"
 #include "common/ge_inner_error_codes.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "utils/graph_utils.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_graph_dsl/graph_dsl.h"

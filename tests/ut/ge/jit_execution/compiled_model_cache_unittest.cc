@@ -22,7 +22,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "dflow/compiler/model/flow_model_cache.h"
 #include "slice_result_mocker.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #undef private
 #undef protected
 

@@ -14,7 +14,7 @@
 
 #include "framework/common/types.h"
 #include "graph/utils/type_utils.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel_factory.h"
 #include "formats/formats.h"
 #include "formats/format_transfers/format_transfer_transpose.h"
 #include "formats/utils/formats_trans_utils.h"

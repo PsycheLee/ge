@@ -8,9 +8,9 @@
 # ======================================================================================================================
 
 set(LLM_ENGINE_WRAPPER_SRC_FILES
-        "${AIR_CODE_DIR}/python/llm_wrapper/llm_wrapper.cc"
-        "${AIR_CODE_DIR}/python/llm_wrapper/llm_tensor.cc"
-        "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_wrapper.cc"
+        "${AIR_CODE_DIR}/api/python/llm_wrapper/llm_wrapper.cc"
+        "${AIR_CODE_DIR}/api/python/llm_wrapper/llm_tensor.cc"
+        "${AIR_CODE_DIR}/api/python/llm_wrapper/llm_datadist_wrapper.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/llm_ge_api.cc")
 
 add_library(llm_wrapper MODULE
@@ -28,7 +28,7 @@ target_include_directories(llm_wrapper PRIVATE
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_3RD_LIB_PATH}/json/include
-        ${AIR_CODE_DIR}/runner
+        ${AIR_CODE_DIR}/api/session
 )
 
 target_link_libraries(llm_wrapper PRIVATE

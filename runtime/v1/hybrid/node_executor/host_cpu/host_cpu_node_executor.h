@@ -11,7 +11,7 @@
 #define GE_HYBRID_KERNEL_HOST_CPU_NODE_EXECUTOR_H_
 
 #include "hybrid/node_executor/node_executor.h"
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
 
 namespace ge {

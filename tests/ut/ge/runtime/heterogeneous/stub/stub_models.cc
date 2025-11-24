@@ -12,7 +12,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "dflow/base/deploy/deploy_planner.h"
 #include "register/ops_kernel_builder_registry.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "stub_models.h"

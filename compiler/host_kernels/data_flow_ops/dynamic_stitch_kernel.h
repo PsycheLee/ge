@@ -13,7 +13,7 @@
 #include <map>
 #include <vector>
 
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 
 namespace ge {
 class DynamicStitchKernel : public Kernel {

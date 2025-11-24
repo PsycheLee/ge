@@ -21,7 +21,7 @@
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/operator_reg.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/common/trans_op_creator.h"
 
 namespace ge {

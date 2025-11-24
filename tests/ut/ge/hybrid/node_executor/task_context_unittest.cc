@@ -16,7 +16,7 @@
 #include "hybrid/executor/subgraph_context.h"
 #include "hybrid/node_executor/aicore/aicore_op_task.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;

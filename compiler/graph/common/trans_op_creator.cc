@@ -20,7 +20,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/hash_utils.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace ge {
 // For some historical reasons, only these two formats need groups

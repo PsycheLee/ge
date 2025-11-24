@@ -16,7 +16,7 @@
 #include "common/context/local_context.h"
 #include "graph/passes/multi_batch/subgraph_const_migration_pass.h"
 #include "graph/passes/multi_batch/subexpression_migration_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "register/op_registry.h"
 #include "ge_graph_dsl/graph_dsl.h"
 

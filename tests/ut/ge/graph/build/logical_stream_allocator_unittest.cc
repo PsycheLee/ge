@@ -13,7 +13,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph/build/stream/logical_stream_allocator.h"

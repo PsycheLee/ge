@@ -14,7 +14,7 @@
 #include "nlohmann/json.hpp"
 
 #include "macro_utils/dt_public_scope.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "framework/omg/ge_init.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/ge_global_options.h"

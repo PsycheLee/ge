@@ -14,7 +14,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "base/err_msg.h"
 
 namespace {

@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <cstdlib>
 
-#include "compiler/offline/main_impl.h"
+#include "api/atc/main_impl.h"
 #include "ge_running_env/path_utils.h"
 #include "ge_running_env/atc_utils.h"
 #include "ge_running_env/ge_running_env_faker.h"

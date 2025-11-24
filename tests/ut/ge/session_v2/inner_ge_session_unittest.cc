@@ -18,7 +18,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/ge_global_options.h"
-#include "compiler/init/gelib.h"
+#include "compiler/api/gelib/gelib.h"
 #include "common/model/external_allocator_manager.h"
 #include "graph/load/graph_loader.h"
 #include "graph/load/model_manager/model_manager.h"

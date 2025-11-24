@@ -9,7 +9,7 @@
 
 #ifndef GE_RESHAPE_RECOVERY_PASS_H_
 #define GE_RESHAPE_RECOVERY_PASS_H_
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 namespace ge {
 class ReshapeRecoveryPass : public GraphPass {
  public:

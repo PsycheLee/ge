@@ -17,7 +17,7 @@
 #include "graph/operator_factory.h"
 #include "graph/graph.h"
 #include "graph/tuning_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 #include "common/summary_checker.h"
 #include "ge_graph_dsl/graph_dsl.h"

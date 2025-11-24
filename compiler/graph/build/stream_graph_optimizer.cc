@@ -15,7 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 
 namespace {

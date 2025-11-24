@@ -91,7 +91,7 @@ file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE OFFLINE_SRC CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/offline/*.cc"
+    "${AIR_CODE_DIR}/api/atc/*.cc"
 )
 
 file(GLOB_RECURSE EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS CONFIGURE_DEPENDS
@@ -112,13 +112,13 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/engines/manager/engine_manager/*.cc"
     "${AIR_CODE_DIR}/compiler/engines/local_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/opt_info/*.cc"
-    "${AIR_CODE_DIR}/compiler/generator/*.cc"
+    "${AIR_CODE_DIR}/compiler/api/generator/*.cc"
     "${AIR_CODE_DIR}/compiler/graph/*.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/*.cc"
     "${AIR_CODE_DIR}/compiler/inc/*.cc"
-    "${AIR_CODE_DIR}/compiler/init/*.cc"
-    "${AIR_CODE_DIR}/compiler/ir_build/*.cc"
-    "${AIR_CODE_DIR}/compiler/offline/*.cc"
+    "${AIR_CODE_DIR}/compiler/api/gelib/*.cc"
+    "${AIR_CODE_DIR}/compiler/api/aclgrph/*.cc"
+    "${AIR_CODE_DIR}/api/atc/*.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/*.cc"
     "${AIR_CODE_DIR}/compiler/plugin/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/*.cc"
@@ -131,7 +131,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/dflow/executor/*.cc"
     "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${AIR_CODE_DIR}/runtime/v1/*.cc"
-    "${AIR_CODE_DIR}/runner/*.cc"
+    "${AIR_CODE_DIR}/api/session/*.cc"
 )
 
 file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
@@ -141,7 +141,7 @@ file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
 list(REMOVE_ITEM GE_SRCS
     ${NN_ENGINE_SRC}
     ${EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS}
-    ${AIR_CODE_DIR}/compiler/offline/main.cc
+    ${AIR_CODE_DIR}/api/atc/main.cc
 )
 
 list(APPEND GE_SRCS ${GE_SUB_ENGINE_SRCS})
@@ -164,7 +164,7 @@ target_include_directories(graphengine_inc INTERFACE
     "${AIR_CODE_DIR}/compiler"
     "${AIR_CODE_DIR}/runtime/v1"
     "${AIR_CODE_DIR}/runtime/v2"
-    "${AIR_CODE_DIR}/runner"
+    "${AIR_CODE_DIR}/api/session/"
     "${AIR_CODE_DIR}/inc"
     "${AIR_CODE_DIR}"
     "${METADEF_DIR}"

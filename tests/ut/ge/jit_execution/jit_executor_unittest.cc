@@ -23,7 +23,7 @@
 #include "common_setup.h"
 #include "jit_execution/utils/partitioner/binary_partitioner.h"
 #include "utils/taskdef_builder.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 
 using namespace testing;
 using namespace ge;
@@ -573,25 +573,6 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
 //  auto stream = rts_stub.GetAllRtStreams().at(0);
 //  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
 //  EXPECT_NE(allocator, nullptr); // required 1 allocator
-//
-//  // 4 准备执行接口的入参并触发执行
-//  std::vector<int64_t> output_shape_dim = {100};
-//  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
-//  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
-//  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
-//  Tensor tensor(td);
-//  std::vector<Tensor> inputs{tensor, tensor};
-//  std::vector<Tensor> outputs;
-//  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
-//    EXPECT_EQ(status, SUCCESS);
-//    EXPECT_EQ(outputs.size(), 1);
-//    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), output_shape_dim);
-//    return SUCCESS;
-//  };
-//
-//  UserGraphExecution task(inputs, callback);
-//  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-//  EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 //
 //  // 5 清理本用例相关资源
 //  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);

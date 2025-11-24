@@ -13,13 +13,13 @@
 #include "graph/operator_factory_impl.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/optimize/graph_optimize.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ge/ge_api.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/preprocess/graph_prepare.h"
 #include "graph/passes/graph_builder_utils.h"
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 #include "register/op_impl_space_registry.h"
 
 using namespace std;

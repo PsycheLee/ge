@@ -24,7 +24,7 @@
 #include "dflow/compiler/data_flow_graph/compile_config_json.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
 #include "dflow/compiler/data_flow_graph/inner_pp_loader.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 
 namespace {
 constexpr int64_t kHighestPriority = 0;

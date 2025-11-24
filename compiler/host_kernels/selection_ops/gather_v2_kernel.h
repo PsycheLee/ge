@@ -12,7 +12,7 @@
 
 #include <vector>
 
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 
 namespace ge {
 class GatherV2Kernel : public Kernel {

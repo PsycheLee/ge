@@ -9,7 +9,7 @@
 
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "proto/optimizer_priority.pb.h"
 #include "common/proto_util.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "compiler/offline/main_impl.h"
+#include "api/atc/main_impl.h"
 #include "ge_running_env/path_utils.h"
 #include "ge_running_env/atc_utils.h"
 #include "ge_running_env/ge_running_env_faker.h"
@@ -20,7 +20,7 @@
 #include "init_ge.h"
 #include "graph/passes/multi_batch/subgraph_const_migration_pass.h"
 #include "graph/passes/multi_batch/subexpression_migration_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "framework/omg/omg.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/graph_utils_ex.h"

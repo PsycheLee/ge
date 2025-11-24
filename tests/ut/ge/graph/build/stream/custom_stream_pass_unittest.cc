@@ -11,7 +11,7 @@
 #include <ge_running_env/fake_op.h>
 #include <ge_running_env/ge_running_env_faker.h>
 #include "engines/manager/engine_manager/dnnengine_manager.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 #include "graph/build/stream/stream_utils.h"
 #include "common/multi_stream_share_graph.h"

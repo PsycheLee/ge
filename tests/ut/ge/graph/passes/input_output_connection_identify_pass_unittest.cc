@@ -16,7 +16,7 @@
 #include "graph/node.h"
 #include "graph/compute_graph.h"
 #include "graph/passes/feature/input_output_connection_identify_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

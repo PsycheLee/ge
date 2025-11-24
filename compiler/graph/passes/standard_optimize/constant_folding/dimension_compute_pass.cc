@@ -16,7 +16,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/utils/attr_utils.h"
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 
 namespace ge {
 namespace {

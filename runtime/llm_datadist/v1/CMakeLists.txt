@@ -10,7 +10,7 @@
 cmake_minimum_required(VERSION 3.7)
 project(llm_engine)
 set(INC_DIR
-        "${AIR_CODE_DIR}/runner/"
+        "${AIR_CODE_DIR}/api/session/"
         "${AIR_CODE_DIR}/inc/external"
         "${METADEF_DIR}/inc/external"
         "${CMAKE_CURRENT_LIST_DIR}/"

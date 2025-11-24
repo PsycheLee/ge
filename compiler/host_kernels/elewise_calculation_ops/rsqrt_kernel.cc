@@ -19,7 +19,7 @@
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "host_kernels/kernel_utils.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel_factory.h"
 #include "common/math/math_util.h"
 #include "framework/common/types.h"
 

@@ -17,7 +17,7 @@
 #include "graph/tuning_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_running_env/tensor_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace ge {
 class TestAoe : public testing::Test {

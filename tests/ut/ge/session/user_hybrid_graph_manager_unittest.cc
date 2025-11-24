@@ -29,7 +29,7 @@
 #include "ge_running_env/dir_env.h"
 #include "faker/space_registry_faker.h"
 #include "ge/ge_api.h"
-#include "compiler/init/gelib.h"
+#include "compiler/api/gelib/gelib.h"
 #include "session/session_manager.h"
 
 using namespace testing;
