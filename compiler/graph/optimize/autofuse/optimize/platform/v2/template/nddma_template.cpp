@@ -58,28 +58,30 @@ ge::Status NddmaTemplate::ReAlignVectorizedStrides(const ge::AscNodePtr &node) {
 }
 
 /**
- * 生成NDDMA节点，具体逻辑如下：
- * 1. 将load节点的type改为nddma
- * 2. 将nddma的输出连到brc的输出并删除brc节点
- * 3. 将nddma输出attr中的repeats和向量化轴strides设为brc输出attr中对应的值
+ * Brc与load或NDDMA合并成新的NDDMA节点，具体逻辑如下：
+ * 1. 先将brc输出attr中的repeats属性按前序节点的axis顺序进行重排序
+ * 2. 将前序节点的type改为nddma、并将nddma输出attr中的repeats和向量化轴strides设为brc输出attr中对应的值
+ * 3. 将nddma的输出连到brc的输出并删除brc节点
  */
-Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc,
+Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_pre, const ge::AscNodePtr &node_brc,
                                    ge::AscGraph &new_case, const bool is_need_realignment) {
-  GE_CHECK_NOTNULL(node_load);
-  GE_CHECK_NOTNULL(node_load->GetOpDesc());
+  GE_CHECK_NOTNULL(node_pre);
+  GE_CHECK_NOTNULL(node_pre->GetOpDesc());
   GE_CHECK_NOTNULL(node_brc);
-  // 继承自Load节点，把Load节点的offset信息和是否brc缓存信息同步继承过来
-  node_load->GetOpDesc()->SetType("Nddma");
-  node_load->attr.type = "Nddma";
+  // 如果前序节点已经是带transpose属性的nddma，需要先对repeatrs进行排序
+  ReorderRepeats(node_pre, node_brc);
+  // 继承自Load/Nddma节点，把Load/Nddma节点的offset信息和是否brc缓存信息同步继承过来
+  node_pre->GetOpDesc()->SetType("Nddma");
+  node_pre->attr.type = "Nddma";
   const auto brc_output_attr = node_brc->outputs[0].attr;
   GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(new_case, std::dynamic_pointer_cast<ge::AscNode>(node_brc),
-                                              node_load->GetOutDataAnchor(0)));
-  node_load->outputs[0].attr.repeats = brc_output_attr.repeats;
-  node_load->outputs[0].attr.vectorized_strides = brc_output_attr.vectorized_strides;
+                                              node_pre->GetOutDataAnchor(0)));
+  node_pre->outputs[0].attr.repeats = brc_output_attr.repeats;
+  node_pre->outputs[0].attr.vectorized_strides = brc_output_attr.vectorized_strides;
   if (!is_need_realignment) {
     return ge::SUCCESS;
   }
-  ReAlignVectorizedStrides(node_load);
+  ReAlignVectorizedStrides(node_pre);
   return ge::SUCCESS;
 }
 
@@ -206,6 +208,46 @@ bool NddmaTemplate::IsSecondaryTailAxisAligned(const ge::AscNodePtr &node) {
     return true;
   }
   return false;
+}
+
+ge::Status NddmaTemplate::ReorderRepeats(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc){
+  // 获取brc节点的axis和repeats
+  const auto &brc_axis = node_brc->outputs[0].attr.axis;
+  const auto &brc_repeats = node_brc->outputs[0].attr.repeats;
+  
+  // 获取load节点的axis
+  const auto &load_axis = node_load->outputs[0].attr.axis;
+  
+  // 创建axis映射关系：从brc的axis到load的axis的索引映射
+  std::map<size_t, size_t> axis_mapping;
+  for (size_t i = 0; i < brc_axis.size(); ++i) {
+    const auto brc_axis_id = brc_axis[i];
+    // 在load_axis中查找对应的axis
+    auto it = std::find(load_axis.begin(), load_axis.end(), brc_axis_id);
+    if (it != load_axis.end()) {
+      size_t load_index = std::distance(load_axis.begin(), it);
+      axis_mapping[i] = load_index;
+    }
+  }
+  
+  // 根据axis映射关系重新排列repeats
+  std::vector<ge::Expression> new_brc_repeats(brc_repeats.size());
+  for (size_t i = 0; i < brc_repeats.size(); ++i) {
+    auto it = axis_mapping.find(i);
+    if (it != axis_mapping.end()) {
+      size_t load_index = it->second;
+      if (load_index < new_brc_repeats.size()) {
+        new_brc_repeats[load_index] = brc_repeats[i];
+      }
+    } else {
+      new_brc_repeats[i] = brc_repeats[i];
+    }
+  }
+  
+  // 更新brc节点的repeats
+  node_brc->outputs[0].attr.repeats = new_brc_repeats;
+  
+  return ge::SUCCESS;
 }
 
 ge::Status NddmaTemplate::SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load,

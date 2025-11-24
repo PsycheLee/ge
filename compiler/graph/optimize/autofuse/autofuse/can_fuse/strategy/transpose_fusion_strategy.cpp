@@ -26,37 +26,25 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
   auto const backend_spec = optimize::BackendSpec::GetInstance();
   uint32_t transpose_mode = backend_spec->transpose_mode;
   if (transpose_mode == static_cast<uint32_t>(optimize::TransposeMode::TRANSPOSE_MODE_UNNORMAL)) { // 1:非normal模式
-    // A5支持transpose向后融合elementwise
-    if (attr1->HasFuseType(loop::FuseType::kTranspose) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
-      return false;
-    }
-    // transpose融合elementwise
-    if (attr1->HasFuseType(loop::FuseType::kTranspose) && (attr2->GetAllFuseType() == pointwise_type)) {
-      return true;
-    }
-    if ((attr1->GetAllFuseType() == pointwise_type) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
-      return true;
-    }
-    GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In A5 mode, "
-        "Transpose can only undergo vertical fusion with Pointwise."
-        , node1->GetName().c_str(), node1->GetType().c_str(),
-        node2->GetName().c_str(), node2->GetType().c_str(),
-        ge::NotFuseReasonCode(ge::NotFuseReason::kTransposeCanNotFuseWithNotPointWise));
-    return false;
+    // a5的融合控制逻辑
   }
-  // transpose只能和elementwise融合(A3默认行为)
+  // transpose和elementwise融合(A3、A5共同逻辑)
   if (attr1->HasFuseType(loop::FuseType::kTranspose) && (attr2->GetAllFuseType() == pointwise_type)) {
     return true;
+  }
+  // transpose前融合elementwise、elementwise节点不能被多引用
+  if (node1->GetOutAllNodes().size() > 1UL) {
+    GELOGD("Node1 %s with single output and multiple refs, do not support fuse with Transpose.", node1->GetNamePtr());
+    return false;
   }
   if ((attr1->GetAllFuseType() == pointwise_type) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
     return true;
   }
-  GELOGI(
-      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][one node is Transpose and another node is not "
-      "Pointwise, Transpose can only fuse with Pointwise]", node1->GetName().c_str(), node1->GetType().c_str(),
-      node2->GetName().c_str(), node2->GetType().c_str(),
-      ge::NotFuseReasonCode(ge::NotFuseReason::kTransposeCanNotFuseWithNotPointWise));
+  GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In A5 mode, "
+         "Transpose can only undergo vertical fusion with Pointwise. ",
+         node1->GetName().c_str(), node1->GetType().c_str(),
+         node2->GetName().c_str(), node2->GetType().c_str(),
+         ge::NotFuseReasonCode(ge::NotFuseReason::kTransposeCanNotFuseWithNotPointWise));
   return false;
 }
 REGISTER_FUSION_STRATEGY(TransposeFusionStrategy, loop::FuseType::kTranspose);

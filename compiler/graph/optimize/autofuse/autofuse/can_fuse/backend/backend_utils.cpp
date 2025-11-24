@@ -195,8 +195,8 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node,
   ViewOpAttrInfo attr_info;
   GE_ASSERT_SUCCESS(FusedBackSteppingViewOp(data_node, load_node, attr_info, true));
   attr_infos.push_back(attr_info);
-  if ((!attr_info.broadcast_info.empty()) || (attr_info.slice_info.two_slice_node_flag)) {
-    GELOGD("data node %s(%s) and load node %s(%s) have broadcast op.", data_node->GetNamePtr(),
+  if ((!attr_info.broadcast_info.empty()) || (attr_info.slice_info.two_slice_node_flag) || !attr_info.transpose_info.empty()) {
+    GELOGD("data node %s(%s) and load node %s(%s) have broadcast or transpose op.", data_node->GetNamePtr(),
            data_node->GetType().c_str(), load_node->GetNamePtr(), load_node->GetType().c_str());
     return false;
   }
@@ -227,6 +227,21 @@ Status BackendUtils::BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr,
   }
   GELOGD("back stepping view op broadcast axis id:%s.",
          AutofuseUtils::VectorToStr(attr_info.broadcast_info).c_str());
+  return SUCCESS;
+}
+
+Status BackendUtils::FusedBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                                      ViewOpAttrInfo &attr_info) {
+  // 使用graph轴和load轴计算转置信息
+  auto &transpose_info = attr_info.transpose_info;
+  const auto &graph_axis = temp_graph_attr.axis;
+  const auto &load_axis = temp_load_attr.axis;
+
+  // 计算将load轴变为graph轴所需的最小交换次数，并记录每次交换的axis id
+  int64_t swap_count = 0;
+  GE_ASSERT_SUCCESS(MinSwapCount(load_axis, graph_axis, swap_count, transpose_info));
+  GELOGD("Fused back stepping view op transpose axis id: %s.",
+         AutofuseUtils::VectorPairToStr(attr_info.transpose_info).c_str());
   return SUCCESS;
 }
 
@@ -723,6 +738,48 @@ Status BackendUtils::FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, Asc
   return SUCCESS;
 }
 
+Status BackendUtils::ApplySwaps(const NodePtr &node, const std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  // 仅处理Tensor的axis、repeats、strides，不处理sched axis
+  auto op_desc = node->GetOpDesc();
+  auto output_desc = op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_desc);
+  auto output_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(output_attr);
+  auto &axis = output_attr->axis;
+  auto &repeats = output_attr->repeats;
+  auto &strides = output_attr->strides;
+  for (const auto &swap : swaps) {
+    int64_t axis1 = swap.first;
+    int64_t axis2 = swap.second;
+    auto it1 = std::find(axis.begin(), axis.end(), axis1);
+    auto it2 = std::find(axis.begin(), axis.end(), axis2);
+    GE_ASSERT_TRUE(it1 != axis.end() && it2 != axis.end());
+    std::swap(*it1, *it2);
+    size_t index1 = std::distance(axis.begin(), it1);
+    size_t index2 = std::distance(axis.begin(), it2);
+    std::swap(repeats[index1], repeats[index2]);
+    std::swap(strides[index1], strides[index2]);
+  }
+  output_attr->strides = ContiguousStrides(output_attr->repeats);
+  GELOGD("after Apply Transpose, node name:(%s) output_attr axis:%s repeats:%s strides:%s.",
+         node->GetName().c_str(),
+         AutofuseUtils::VectorToStr(axis).c_str(),
+         AutofuseUtils::VectorToStr(repeats).c_str(),
+         AutofuseUtils::VectorToStr(strides).c_str());
+  return SUCCESS;
+}
+
+// Transpose apply处理函数
+Status BackendUtils::FusedApplyViewOpTranspose(const NodePtr &data_node, const NodePtr &load_node,
+                                               ViewOpAttrInfo &attr_info) {
+  auto transpose_info = attr_info.transpose_info;
+  if (!transpose_info.empty()) {
+    GE_ASSERT_SUCCESS(ApplySwaps(data_node, transpose_info));
+    GE_ASSERT_SUCCESS(ApplySwaps(load_node, transpose_info));
+  }
+  return SUCCESS;
+}
+
 Status GetNodeAttr(const NodePtr &data_node, const NodePtr &load_node, TensorAttrInfo &temp_data_attr,
                    TensorAttrInfo &temp_load_attr) {
   const auto data_op_desc = data_node->GetOpDesc();
@@ -856,6 +913,7 @@ Status BackendUtils::BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, Tenso
 
 Status BackendUtils::FusedApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr, const NodePtr &data_node,
                                          const NodePtr &load_node, ViewOpAttrInfo &attr_info, const NodePtr &node2) {
+  GE_ASSERT_SUCCESS(FusedApplyViewOpTranspose(data_node, load_node, attr_info));
   GE_ASSERT_SUCCESS(FusedApplyViewOpBroadcast(node_attr, output_attr, attr_info));
   GE_ASSERT_SUCCESS(FusedApplyViewOpSlice(output_attr, data_node, load_node, attr_info, node2));
   return SUCCESS;
@@ -1003,6 +1061,8 @@ Status BackendUtils::FusedBackSteppingViewOp(const NodePtr &data_node, const Nod
 
   // 调用对应的处理函数
   GELOGD("temp_data_attr.axis: %s.", AutofuseUtils::VectorToStr(temp_data_attr.axis).c_str());
+  GELOGD("temp_graph_attr.axis: %s.", AutofuseUtils::VectorToStr(temp_graph_attr.axis).c_str());
+  GE_ASSERT_SUCCESS(FusedBackSteppingViewOpTranspose(temp_graph_attr, temp_load_attr, attr_info));
   GE_ASSERT_SUCCESS(FusedBackSteppingViewOpBroadcast(temp_graph_attr, temp_load_attr, attr_info));
   GE_ASSERT_SUCCESS(BackSteppingViewOpSlice(temp_data_attr, temp_load_attr, load_node, attr_info, true, is_merge_check));
   return SUCCESS;
@@ -1085,7 +1145,8 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
 Status BackendUtils::FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std::vector<NodePtr> &nodes) {
   GE_ASSERT_NOTNULL(o_anchor);
   auto node = o_anchor->GetOwnerNode();
-  if ((node->GetType() == kLoadType) || (node->GetType() == kGatherType)) {
+  if (((node->GetType() == kLoadType) || (node->GetType() == kGatherType)) &&
+      (std::find(nodes.begin(), nodes.end(), node) == nodes.end())) {
     nodes.push_back(node);
     GELOGD("find ascgraph pre load node %s(%s).", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
@@ -2402,6 +2463,8 @@ Status BackendUtils::UpdateTransposeBeforeMerge(const NodePtr &node2, const Comp
       GELOGD("graph %s get transpose info %s.", graph2->GetName().c_str(),
              AutofuseUtils::VectorPairToStr(transpose_info).c_str());
       if (transpose_info.empty()) {
+        GE_ASSERT_SUCCESS(RemoveTransposeOp(graph1));
+        GE_ASSERT_SUCCESS(RemoveTransposeOp(graph2));
         return SUCCESS;
       }
       // 校验transpose能否在需要变化的graph上找到对应的轴

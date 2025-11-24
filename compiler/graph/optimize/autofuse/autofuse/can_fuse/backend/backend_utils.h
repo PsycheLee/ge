@@ -784,12 +784,16 @@ class BackendUtils {
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
+  static Status FusedBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                          ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                         const NodePtr &load_node, ViewOpAttrInfo &attr_info, bool is_fuse,
                                         const bool is_merge_check);
   static Status FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                           ViewOpAttrInfo &attr_info);
+  static Status ApplySwaps(const NodePtr &node, const std::vector<std::pair<int64_t, int64_t>> &swaps);
+  static Status FusedApplyViewOpTranspose(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info);
   static Status FusedApplyViewOpSlice(AscTensorAttr *output_attr, const NodePtr &data_node, const NodePtr &load_node,
                                       ViewOpAttrInfo &attr_info, const NodePtr &node2);
   static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
