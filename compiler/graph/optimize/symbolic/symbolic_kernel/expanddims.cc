@@ -50,7 +50,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
 
   auto input_symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
   GE_UNSUPPORTED_IF_NULL(input_symbol_tensor);
-  const vector<Expression> *input_symbol_value = input_symbol_tensor->GetSymbolicValue();
+  const std::vector<Expression> *input_symbol_value = input_symbol_tensor->GetSymbolicValue();
   if (input_symbol_value == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
            context->GetNodeName(), context->GetNodeType());

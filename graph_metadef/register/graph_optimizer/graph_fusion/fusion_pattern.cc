@@ -285,7 +285,7 @@ void FusionPattern::Dump() const {
   do {
       recursive_times++;
       const int32_t endIndex = static_cast<int32_t>(std::min(startIndex + MAX_LOG_LENGTH, len));
-      string subStr = oss.str().substr(startIndex, static_cast<size_t>(endIndex - startIndex));
+      std::string subStr = oss.str().substr(startIndex, static_cast<size_t>(endIndex - startIndex));
       GELOGD("%s", subStr.c_str());
       startIndex = static_cast<size_t>(endIndex);
   } while (startIndex < len && static_cast<int32_t>(recursive_times) < kMaxTurnCount);

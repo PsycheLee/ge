@@ -48,7 +48,7 @@ class CompileConfigJson {
     std::vector<FunctionDesc> funcs;
     std::string cmakelist;
     std::map<std::string, std::string> toolchain_map;
-    vector<RunningResourceInfo> running_resources_info;
+    std::vector<RunningResourceInfo> running_resources_info;
     bool heavy_load = false;
     bool built_in_flow_func = false;
     std::vector<BufCfg> user_buf_cfg;

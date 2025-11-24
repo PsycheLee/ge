@@ -165,7 +165,7 @@ Status ProcessUtils::IsValidPath(const std::string &path) {
   return SUCCESS;
 }
 
-std::string ProcessUtils::NormalizePath(const string &path) {
+std::string ProcessUtils::NormalizePath(const std::string &path) {
   std::regex e(kInvalidChars);
   return std::regex_replace(path, e, "_");
 }

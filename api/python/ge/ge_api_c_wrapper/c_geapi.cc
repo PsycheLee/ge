@@ -18,7 +18,7 @@
 #ifdef __cplusplus
 using namespace ge;
 using namespace ge::c_wrapper;
-using Status = domi::Status;
+using Status = uint32_t;
 using AscendString = ge::AscendString;
 extern "C" {
 #endif

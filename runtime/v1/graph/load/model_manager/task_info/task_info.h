@@ -349,7 +349,7 @@ struct IowPaRemapInfo {
   uint64_t allocation_offset;
   uint64_t tensor_size;
   PaRemapPolicy policy;
-  string op_name;
+  std::string op_name;
   friend bool operator<(const IowPaRemapInfo &left, const IowPaRemapInfo &right) noexcept {
     return (left.allocation_offset + left.tensor_size) < (right.allocation_offset + right.tensor_size);
   }
