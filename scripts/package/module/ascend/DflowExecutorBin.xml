@@ -7,6 +7,6 @@
         <file value="deployer_daemon" file_type="executable" pkg_inner_softlink="dflow-executor:/bin/deployer_daemon"/>
         <file value="npu_executor_main" file_type="executable" pkg_inner_softlink="dflow-executor:/bin/npu_executor_main"/>
         <file value="host_cpu_executor_main" file_type="executable" pkg_inner_softlink="dflow-executor:/bin/host_cpu_executor_main"/>
-        <file value="udf_executor" file_type="executable"/>
+        <file value="udf_executor" file_type="executable" pkg_inner_softlink="dflow-executor:/bin/udf_executor"/>
     </file_info>
 </block>

@@ -57,7 +57,7 @@ install(TARGETS flow_func
 install(CODE "
     message(STATUS \"Creating flat tar package in ${CMAKE_INSTALL_PREFIX}...\")
     execute_process(
-        COMMAND tar czf \"${CMAKE_INSTALL_PREFIX}/udf-device.tar.gz\"
+        COMMAND tar czf \"${CMAKE_INSTALL_PREFIX}/cann-udf-compat.tar.gz\"
             -C \"${CMAKE_INSTALL_PREFIX}\" bin lib64
     )
 ")
