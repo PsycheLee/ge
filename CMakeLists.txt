@@ -712,6 +712,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             set(CMAKE_C_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc")
             set(CMAKE_C_AR "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-ar")
             set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
+            cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
             if (NOT DEFINED TOP_DIR)
                 set(TOP_DIR ${CMAKE_SOURCE_DIR})
                 message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
@@ -734,6 +735,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                     -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
                     -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
                     -DHI_PYTHON=${HI_PYTHON}
+                    -DENABLE_SIGN=${ENABLE_SIGN}
+                    -DCUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT}
                     BUILD_ALWAYS TRUE)
             add_dependencies(dflow-executor udf_device)
         else()
