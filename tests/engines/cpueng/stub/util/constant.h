@@ -42,6 +42,12 @@ const std::string kConfigFile = "/config.ini";
 
 const std::string kTfOpsFileBasedOnEnvPathOld = "/tf_kernel.json";
 
+const std::string kAicpuBuiltInCustOpsFilePath = "builtin_cust_aicpu.json";
+
+const std::string kAicpuBuiltInCustConfigFile = "/built-in/op_impl/aicpu/config/";
+
+const std::string kAicpuBuiltInCustKernelFile = "/built-in/op_impl/aicpu/kernel/";
+
 const std::string kTfOpsFileBasedOnEnvPath = "/built-in/op_impl/aicpu/tf_kernel/config/tf_kernel.json";
 
 const std::string kTfOpsFileRelativePathOld = "/tests/engines/cpueng/stub/config/tf_kernel.json";

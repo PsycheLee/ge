@@ -298,3 +298,12 @@ TEST(AicpuCustKernelInfo, OppNewPath_002)
     bool ret = custKernelInfo.GetCustJsonFile(path);
     ASSERT_EQ(ret, true);
 }
+
+TEST(AicpuCustKernelInfo, BuiltInCustGetJsonFile_SUCCESS)
+{
+    AicpuCustKernelInfo custKernelInfo;
+    char *build_path = getenv("BUILD_PATH");
+    std::string path = std::string(build_path) + "tests/engines/cpueng/stub/config/";
+    bool ret = custKernelInfo.GetBuiltInCustJsonFile(path);
+    ASSERT_EQ(ret, true);
+}

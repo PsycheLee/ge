@@ -31,6 +31,8 @@ class AicpuCustKernelInfo : public KernelInfo {
   AicpuCustKernelInfo() = default;
 
   bool GetCustJsonFile(const std::string &path);
+
+  bool GetBuiltInCustJsonFile(const std::string &path);
   
   bool ReadCustOpInfoFromJsonFile(const std::string &path);
 
@@ -64,6 +66,11 @@ class AicpuCustKernelInfo : public KernelInfo {
   // singleton instance
   static KernelInfoPtr instance_;
   bool ReadCustJsonFile(const std::string &user_name, const std::string &cust_ops_file_path);
+  bool ReadBuiltInCustJsonFile(const std::string &user_name, const std::string &cust_ops_file_path);
+  bool RecordBuiltInCustConfigFile(const std::string &builtin_custom_config_dir) const;
+  bool IsAicpuJsonFile(const std::string &filename) const;
+  bool LoadJsonFile(const std::string &file_path, nlohmann::json &out_json) const;
+  bool SaveJsonFile(const std::string &file_path, const nlohmann::json &content) const;
 };
 }  // namespace aicpu
 #endif  // AICPU_AICPU_CUST_KERNEL_INFO_H_
