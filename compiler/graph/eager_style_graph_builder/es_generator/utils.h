@@ -310,7 +310,10 @@ inline std::string AttrName(const std::string &name, const OpDescPtr &op_desc, G
 }
 
 // 依照情况生成comments
-void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream);
+void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream, bool support_tensor_like = false);
+
+// 生成TensorLike input comments
+void GenTensorLikeInputComments(const OpDescPtr &op, std::stringstream &h_stream);
 
 // 通用的保护宏生成函数
 std::string MakeGuardFromString(const std::string &input, const std::string &prefix, const std::string &suffix);
