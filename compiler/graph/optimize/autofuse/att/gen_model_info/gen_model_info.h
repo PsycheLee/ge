@@ -36,7 +36,8 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
                            const std::map<std::string, std::string> &options,
                            std::map<size_t, std::map<size_t, ParsedScheduleResult>> &out_all_model_infos);
 ge::Status GetAllSubImplGraphs(const ascir::FusedScheduledResult &schedule_results,
-                               std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs);
+                               std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs,
+                               std::map<std::string, std::string> &all_graph_score_funcs);
 ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info);
 } // namespace att
 

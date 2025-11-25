@@ -195,8 +195,9 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   // 四个层级的结构，分别是：
   // asc graphs->schedule results->schedule groups->impl graphs
   std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists;
+  std::map<std::string, std::string> all_graph_score_funcs;
   if (options.find(kTilingDataTypeName) == options.cend()) {
-    GE_ASSERT_SUCCESS(GetAllSubImplGraphs(fused_schedule_result, all_graphs_lists),
+    GE_ASSERT_SUCCESS(GetAllSubImplGraphs(fused_schedule_result, all_graphs_lists, all_graph_score_funcs),
                       "Get all sub impl graphs failed of op %s", op_name.c_str());
     options[kTilingDataTypeName] = all_graphs_lists[0][0][0][0].GetName() + kDefaultTilingDataTypeName;
     GELOGD("Set tiling data type name %s", options[kTilingDataTypeName].c_str());
