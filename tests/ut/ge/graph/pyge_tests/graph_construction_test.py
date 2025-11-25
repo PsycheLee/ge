@@ -21,7 +21,7 @@ try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
     from ge.graph import Graph, Tensor, DumpFormat
     from ge.graph.types import DataType, Format
-    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If
+    from ge.es.ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If
 except Exception as e:
     import traceback
 
