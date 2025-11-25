@@ -72,10 +72,6 @@ class PlatformUtils {
 
   bool IsDCSoc() const;
 
-  bool IsLhisiSoc() const;
-
-  bool IsSocSupportDynamicShape() const;
-
   const std::vector<uint32_t> &GetVirTypeList() const;
 
   uint32_t GetAICoreNum() const;

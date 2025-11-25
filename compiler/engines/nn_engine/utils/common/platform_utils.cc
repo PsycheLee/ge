@@ -25,18 +25,7 @@ const size_t kAicVersionSize = 3;
 constexpr const char* kShortSocVersionAscend310P = "Ascend310P";
 constexpr const char* kSocVersionAscend910 = "Ascend910";
 constexpr const char* kSocVersionAscend910A = "Ascend910A";
-constexpr const char* SOC_VERSION_HI3796CV300ES = "Hi3796CV300ES";
-constexpr const char* SOC_VERSION_HI3796CV300CS = "Hi3796CV300CS";
-constexpr const char* SOC_VERSION_SD3403 = "SD3403";
-
 const std::unordered_set<std::string> kValidCoreTypes = {"AiCore", "VectorCore"};
-
-const std::unordered_set<std::string> kLhisiSocVersionSet = {SOC_VERSION_HI3796CV300ES, SOC_VERSION_HI3796CV300CS,
-                                                             SOC_VERSION_SD3403};
-
-const std::unordered_set<std::string> kUnsupportDynamicShapeSocVersionSet = {
-        SOC_VERSION_SD3403, SOC_VERSION_HI3796CV300ES, SOC_VERSION_HI3796CV300CS
-};
 
 // maps aic version to ISA arch VERSION
 const std::map<int32_t, ISAArchVersion> kAicIsaArchVersionMap {
@@ -607,14 +596,6 @@ bool PlatformUtils::IsHardwareSupportCoreSync() const  {
 
 bool PlatformUtils::IsDCSoc() const {
   return short_soc_version_ == kShortSocVersionAscend310P;
-}
-
-bool PlatformUtils::IsLhisiSoc() const {
-  return kLhisiSocVersionSet.count(soc_version_) != 0;
-}
-
-bool PlatformUtils::IsSocSupportDynamicShape() const {
-  return kUnsupportDynamicShapeSocVersionSet.count(soc_version_) == 0U;
 }
 
 const std::vector<uint32_t> &PlatformUtils::GetVirTypeList() const {

@@ -101,7 +101,6 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/depthwise_insert_transdata_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/conv_weight_compress_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_tile_fusion_pass.cc
-        ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/refresh_int64_to_int32_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/swap_merge_cast_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/strided_slice_d_to_split_fusion_pass.cc
         ${FE_ROOT_PATH}/fusion/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_c_optimize_fusion_pass.cc
