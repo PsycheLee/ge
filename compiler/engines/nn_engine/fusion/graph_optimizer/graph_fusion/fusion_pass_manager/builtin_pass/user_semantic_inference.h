@@ -20,6 +20,8 @@ class UserSemanticInferencePass : public PatternFusionBasePass {
     Status Fusion(ge::ComputeGraph &graph,
                   Mapping &mapping,
                   vector<ge::NodePtr> &fusionNodes) override;
+  private:
+    Status FusionForPyPTO(const ge::NodePtr &pypto_node) const;
 };
 }  // namespace fe
  

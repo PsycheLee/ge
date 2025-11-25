@@ -42,6 +42,7 @@ namespace fe {
   static const std::string PATTERN_BITCAST = "Bitcast";
   static const std::string PATTERN_DATA = "Data";
   static const std::string FUSED_OP_TYPE = "GroupedMatmul";
+  static const std::string PATTERN_PYPTO = "pypto";
 
 vector<FusionPattern *> UserSemanticInferencePass::DefinePatterns() {
   vector<FusionPattern *> patterns;
@@ -54,11 +55,65 @@ vector<FusionPattern *> UserSemanticInferencePass::DefinePatterns() {
       .SetOutput(PATTERN_BITCAST);
 
   patterns.push_back(pattern);
+
+  FusionPattern *pattern2 = new (std::nothrow) FusionPattern("UserSemanticInferencePass2");
+  FE_CHECK(pattern2 == nullptr,
+           REPORT_FE_ERROR("[GraphOpt][NdOpti][DefPtn] Failed to create a new object."), return patterns);
+  pattern2->AddOpDesc(PATTERN_PYPTO, {"LightningIndexerPrologPto", "DeekseekIndexerAttentionPto"})
+      .SetOutput(PATTERN_PYPTO);
+
+  patterns.push_back(pattern2);
   FE_LOGD("Define UserSemanticInferencePass pattern end.");
   return patterns;
 }
 
+Status UserSemanticInferencePass::FusionForPyPTO(const ge::NodePtr &pyptoNode) const {
+  ge::OpDescPtr opDesc = pyptoNode->GetOpDesc();
+  FE_CHECK_NOTNULL(opDesc);
+  for (uint32_t i = 0; i < pyptoNode->GetAllInDataAnchorsSize(); ++i) {
+    auto inAnchor = pyptoNode->GetInDataAnchor(i);
+    auto peerOutAnchor = inAnchor->GetPeerOutAnchor();
+    if (peerOutAnchor == nullptr) {
+      FE_LOGD("Node[%s]: input %lu peerOutAnchor is nullptr.", pyptoNode->GetNamePtr(), i);
+      continue;
+    }
+    auto peerNode = peerOutAnchor->GetOwnerNode();
+    if (peerNode == nullptr) {
+      FE_LOGD("Node[%s]: input %lu peerNode is nullptr.", pyptoNode->GetNamePtr(), i);
+      continue;
+    }
+    ge::OpDescPtr peerNodeDesc = peerNode->GetOpDesc();
+    if (peerNodeDesc == nullptr) {
+      FE_LOGD("Node[%s]: input %lu peerNode is nullptr.", pyptoNode->GetNamePtr(), i);
+      continue;
+    }
+    auto peerNodeOutputDesc = peerNodeDesc->GetOutputDescPtr(0);
+    if (peerNodeOutputDesc == nullptr) {
+      FE_LOGD("Node[%s]: input %lu peerNodeOutputDesc is nullptr.", pyptoNode->GetNamePtr(), i);
+      continue;
+    }
+    if (ge::GetPrimaryFormat(peerNodeOutputDesc->GetFormat()) != ge::FORMAT_FRACTAL_NZ) {
+      continue;
+    }
+    FE_LOGD("Node[%s]: input %lu peerNode[%s] format is nz.", pyptoNode->GetNamePtr(), i, peerNode->GetNamePtr());
+    auto inputTensorDesc = opDesc->MutableInputDesc(i);
+    if (inputTensorDesc == nullptr) {
+      FE_LOGD("Node[%s]: input %lu inputTensorDesc is nullptr.", pyptoNode->GetNamePtr(), i);
+      continue;
+    }
+    inputTensorDesc->SetFormat(ge::FORMAT_FRACTAL_NZ);
+    auto peerNodeOutputShape = peerNodeOutputDesc->GetShape();
+    inputTensorDesc->SetShape(peerNodeOutputShape);
+  }
+  FE_LOGD("Node[%s]: end to do UserSemanticInferencePass.", pyptoNode->GetNamePtr());
+  return SUCCESS;
+}
+
 Status UserSemanticInferencePass::Fusion(ge::ComputeGraph& graph, Mapping& mapping, vector<ge::NodePtr> &fusionNodes) {
+  ge::NodePtr pyptoNode = GetNodeFromMapping(PATTERN_PYPTO, mapping);
+  if (pyptoNode != nullptr) {
+    return FusionForPyPTO(pyptoNode);
+  }
   ge::NodePtr dataNode = GetNodeFromMapping(PATTERN_DATA, mapping);
   ge::ConstOpDescPtr dataOpDesc = dataNode->GetOpDesc();
   ge::NodePtr bitcastNode = GetNodeFromMapping(PATTERN_BITCAST, mapping);

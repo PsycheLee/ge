@@ -5132,5 +5132,19 @@
         "precision_reduce": {
             "flag":"false"
         }
+    },
+    "LightningIndexerPrologPto": {
+        "input0": {
+            "name": "x1",
+            "paramType": "required",
+            "dtype": "float16,float16,float16",
+            "format": "NCHW,NHWC,ND"
+        },
+        "output0": {
+            "name": "y",
+            "paramType": "required",
+            "dtype": "float16,float16,float16",
+            "format": "NCHW,NHWC,ND"
+        }
     }
 }
