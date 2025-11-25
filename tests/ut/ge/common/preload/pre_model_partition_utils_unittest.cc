@@ -17,10 +17,6 @@ TEST_F(PreModelPartitionUtilsUnittest, CheckNanoPartitionType) {
   EXPECT_NE(PreModelPartitionUtils::GetInstance().CheckNanoPartitionType(MAX_TASK), SUCCESS);
 }
 
-TEST_F(PreModelPartitionUtilsUnittest, InitTaskBuildMem) {
-  EXPECT_EQ(PreModelPartitionUtils::GetInstance().InitTaskBuildMem(1, 1024), SUCCESS);
-}
-
 TEST_F(PreModelPartitionUtilsUnittest, PreparePartitionData) {
   PreModelPartitionUtils::GetInstance().Reset();
   EXPECT_NE(PreModelPartitionUtils::GetInstance().PreparePartitionData(EngineType::kNanoEngine), SUCCESS);

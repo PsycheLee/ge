@@ -34,6 +34,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "framework/common/taskdown_common.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "common/env_path.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "proto/task.pb.h"
 
@@ -42,6 +43,28 @@ using namespace std;
 namespace ge {
 using namespace hybrid;
 namespace {
+std::vector<char> CreateStubBin() {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  std::string op_bin_path = ascend_install_path + "/fwkacllib/lib64/switch_by_index.o";
+  std::vector<char> buf;
+  std::ifstream file(op_bin_path.c_str(), std::ios::binary | std::ios::in);
+  if (!file.is_open()) {
+    std::cout << "file:" << op_bin_path << "does not exist or is unaccessible." << std::endl;
+    return buf;
+  }
+  GE_MAKE_GUARD(file_guard, [&file]() {
+    (void)file.close();
+  });
+  const std::streampos begin = file.tellg();
+  (void)file.seekg(0, std::ios::end);
+  const std::streampos end = file.tellg();
+  auto buf_len = static_cast<uint32_t>(end - begin);
+  buf.resize(buf_len + 1);
+  (void)file.seekg(0, std::ios::beg);
+  (void)file.read(const_cast<char *>(buf.data()), buf_len);
+  return buf;
+}
+
 static GeRootModelPtr GenGeRootModel() {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   NodePtr add_node = CreateNode(*graph, "add", ADD, 3, 2);
@@ -78,7 +101,7 @@ static GeRootModelPtr GenGeRootModel() {
   ge_model->SetGraph(graph);
 
   TBEKernelStore tbe_kernel_store;
-  const auto kernel = MakeShared<OpKernelBin>("test", std::vector<char>(64, 0));
+  const auto kernel = MakeShared<OpKernelBin>("test", CreateStubBin());
   tbe_kernel_store.AddTBEKernel(kernel);
   tbe_kernel_store.PreBuild();
   ge_model->SetTBEKernelStore(tbe_kernel_store);
@@ -173,7 +196,7 @@ TEST_F(UtestNanoModelSaveHelper, RepackSoToOm)
     const auto &op_desc = node->GetOpDesc();
 
     TBEKernelStore tbe_kernel_store;
-    const auto kernel = MakeShared<OpKernelBin>("test", std::vector<char>(64, 0));
+    const auto kernel = MakeShared<OpKernelBin>("test", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -300,7 +323,7 @@ TEST_F(UtestNanoModelSaveHelper, GenHostFuncExeom)
 
 
     TBEKernelStore tbe_kernel_store;
-    const auto kernel = MakeShared<OpKernelBin>("test", std::vector<char>(64, 0));
+    const auto kernel = MakeShared<OpKernelBin>("test", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -345,6 +368,9 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
    *           |
    *          Add
    */
+
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto label_switch = OP_CFG(LABELSWITCHBYINDEX).Attr(ATTR_NAME_LABEL_SWITCH_LIST, std::vector<uint32_t>{0, 1});
   auto label_set_l0 = OP_CFG(LABELSET).Attr(ATTR_NAME_LABEL_SWITCH_INDEX, 0);
   auto label_set_l1 = OP_CFG(LABELSET).Attr(ATTR_NAME_LABEL_SWITCH_INDEX, 1);
@@ -435,7 +461,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
     const auto &node = graph->FindNode("add");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("add", std::vector<char>(64, 'a'));
+    const auto kernel = MakeShared<OpKernelBin>("add", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -474,7 +500,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
     const auto &node = graph->FindNode("add_n");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("add_n", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("add_n", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -504,6 +530,7 @@ TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
   }
   system("rm -rf outputfile.exeom");
   system("rm -rf outputfile.dbg");
+  unsetenv("LD_LIBRARY_PATH");
 }
 
 TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
@@ -519,6 +546,8 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
    *           |
    *          AddN
    */
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto label_set_l2 = OP_CFG(LABELSET).Attr(ATTR_NAME_LABEL_SWITCH_INDEX, 2);
   auto label_gotoex = OP_CFG(LABELGOTOEX).Attr(ATTR_NAME_LABEL_SWITCH_INDEX, 2);
   auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);
@@ -606,7 +635,7 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
     const auto &node = graph->FindNode("add_n");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("add_n", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("add_n", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -648,7 +677,7 @@ TEST_F(UtestNanoModelSaveHelper, GenLabelGotoExExeom)
     NanoModelSaveHelper nano_model_helper;
     EXPECT_NE(nano_model_helper.SaveToExeOmModel(ge_model, output_file, model), SUCCESS);
   }
-
+  unsetenv("LD_LIBRARY_PATH");
 }
 
 TEST_F(UtestNanoModelSaveHelper, GenExeomSubGraph)
@@ -709,7 +738,7 @@ TEST_F(UtestNanoModelSaveHelper, GenExeomSubGraph)
     const auto &node = main_graph->FindNode("while");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("while", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("while", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -829,7 +858,7 @@ TEST_F(UtestNanoModelSaveHelper, GenWindowCacheExeom)
     const auto &node = graph->FindNode("fillwindowcache");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("fillwindowcache", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("fillwindowcache", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -856,7 +885,7 @@ TEST_F(UtestNanoModelSaveHelper, GenWindowCacheExeom)
     const auto &op_desc = node->GetOpDesc();
     op_desc->SetInputOffset({0});
 
-    const auto kernel = MakeShared<OpKernelBin>("add", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("add", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -975,7 +1004,7 @@ TEST_F(UtestNanoModelSaveHelper, NanoEnablePrefetchTest)
     const auto &node = graph->FindNode("add");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("add", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("add", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -1002,7 +1031,7 @@ TEST_F(UtestNanoModelSaveHelper, NanoEnablePrefetchTest)
     const auto &node = graph->FindNode("relu");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("relu", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("relu", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 

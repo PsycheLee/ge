@@ -1906,12 +1906,6 @@ rtError_t rtCtxGetOverflowAddr(void **overflowAddr) {
   return RT_ERROR_NONE;
 }
 
-rtError_t rtGetStreamBufferLen(const bool isHuge, uint32_t * const bufferLen) {
-  (void)isHuge;
-  *bufferLen = 1U;
-  return 0;
-}
-
 rtError_t rtGetTaskBufferLen(const rtTaskBuffType_t type, uint32_t * const bufferLen) {
   (void)type;
   *bufferLen = 1U;
@@ -1921,26 +1915,6 @@ rtError_t rtGetTaskBufferLen(const rtTaskBuffType_t type, uint32_t * const buffe
 rtError_t rtTaskBuild(const rtTaskInput_t * const taskInput, uint32_t* taskLen) {
   (void)taskInput;
   *taskLen = 1U;
-  return 0;
-}
-
-RTS_API rtError_t rtGetKernelBin(const char_t * const binFileName, char_t **const buffer, uint32_t *length) {
-  (void)binFileName;
-  std::vector<uint8_t> buff(64, 'A');
-  *buffer = (char_t *)buff.data();
-  *length = buff.size();
-  return 0;
-}
-
-RTS_API rtError_t rtFreeKernelBin(char_t * const buffer) {
-  (void)buffer;
-  return 0;
-}
-
-RTS_API rtError_t rtGetElfOffset(void * const elfData, const uint32_t elfLen, uint32_t* offset) {
-  (void)elfData;
-  (void)elfLen;
-  (void)offset;
   return 0;
 }
 

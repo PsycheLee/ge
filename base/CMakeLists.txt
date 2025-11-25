@@ -154,6 +154,7 @@ set(SRC_BASE_LIST
     "common/host_resource_center/tiling_resource_manager.cc"
     "common/host_resource_center/weight_manager.cc"
     "common/option_register.cc"
+    "common/elf_data.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)
