@@ -165,7 +165,6 @@ remove_last_license() {
     fi
 }
 
-WHL_SOFTLINK_INSTALL_DIR_PATH="${common_parse_dir}/ge-compiler/python/site-packages"
 WHL_INSTALL_DIR_PATH="${common_parse_dir}/python/site-packages"
 GE_COMPILER_NAME="ge-compiler"
 
@@ -197,7 +196,6 @@ custom_uninstall() {
         log "INFO" "ge-compiler tool uninstalled successfully!"
     fi
 
-    test -d "$WHL_SOFTLINK_INSTALL_DIR_PATH" && rm -rf "$WHL_SOFTLINK_INSTALL_DIR_PATH" > /dev/null 2>&1
     remove_empty_dir "${common_parse_dir}/ge-compiler/python"
 
     if [ "$hetero_arch" != "y" ]; then

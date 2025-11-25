@@ -140,22 +140,21 @@ remove_last_license() {
     fi
 }
 
-WHL_SOFTLINK_INSTALL_DIR_PATH="${common_parse_dir}/ge-executor/python/site-packages"
 WHL_INSTALL_DIR_PATH="${common_parse_dir}/python/site-packages"
 GE_EXECUTOR_NAME="ge-executor"
 
 custom_uninstall() {
-    if [ -z "$common_parse_dir/ge-executor" ]; then
+    if [ -z "$common_parse_dir/share/info/ge-executor" ]; then
         log "ERROR" "ERR_NO:0x0001;ERR_DES:ge-executor directory is empty"
         exit 1
     fi
 
     if [ "$hetero_arch" != "y" ]; then
-        local arch_name="$(get_arch_name $common_parse_dir/ge-executor)"
-        local ref_dir="$common_parse_dir/ge-executor/lib64/stub/linux/$arch_name"
+        local arch_name="$(get_arch_name $common_parse_dir/share/info/ge-executor)"
+        local ref_dir="$common_parse_dir/share/info/ge-executor/lib64/stub/linux/$arch_name"
     else
-        local arch_name="$(get_arch_name $common_parse_dir/ge-executor)"
-        local ref_dir="$common_parse_dir/ge-executor/lib64/stub/linux/$arch_name"
+        local arch_name="$(get_arch_name $common_parse_dir/share/info/ge-executor)"
+        local ref_dir="$common_parse_dir/share/info/ge-executor/lib64/stub/linux/$arch_name"
     fi
 
     if [ "$hetero_arch" != "y" ]; then
@@ -168,8 +167,7 @@ custom_uninstall() {
         log "INFO" "ge-executor tool uninstalled successfully!"
     fi
 
-    test -d "$WHL_SOFTLINK_INSTALL_DIR_PATH" && rm -rf "$WHL_SOFTLINK_INSTALL_DIR_PATH" > /dev/null 2>&1
-    remove_empty_dir "${common_parse_dir}/ge-executor/python"
+    remove_empty_dir "${common_parse_dir}/share/info/ge-executor/python"
 
     if [ "$hetero_arch" != "y" ]; then
         if [ -d "${WHL_INSTALL_DIR_PATH}" ]; then

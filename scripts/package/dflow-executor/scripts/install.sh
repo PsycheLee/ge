@@ -19,7 +19,7 @@ version_compat_func_path="${curpath}/version_compatiable.inc"
 common_func_v2_path="${curpath}/common_func_v2.inc"
 version_cfg_path="${curpath}/version_cfg.inc"
 dflow_executor_func_path="${curpath}/dflow-executor_func.sh"
-pkg_version_path="${curpath}/../../version.info"
+pkg_version_path="${curpath}/../version.info"
 install_info_old="/etc/ascend_install.info"
 run_dir="$(echo "$2" | cut -d'-' -f 3-)"
  
@@ -96,17 +96,6 @@ chmod_end() {
     fi
  
     # data dir/file permission
-    chmod_recur "$default_dir/python" 750 dir
-    chmod_recur "$current_install_path/python" 750 dir
- 
-    if [ "$pylocal" = "y" ]; then
-        chmod_recur "$current_install_path/python/site-packages/superkernel" 550 dir
-        chmod_recur "$current_install_path/python/site-packages/superkernel" 550 file
-        chmod_recur "$current_install_path/python/site-packages/superkernel-0.1.0.dist-info" 550 dir
-        chmod_recur "$current_install_path/python/site-packages/superkernel-0.1.0.dist-info" 550 file
-        chmod_recur "$current_install_path/python/site-packages/LICENSE" 440 file
-    fi
- 
     chmod_single_dir "$default_dir/ascend_install.info" 640 file 2> /dev/null
     chmod_single_dir "$default_dir/version.info" 440 file 2> /dev/null
     chmod_single_dir "$default_dir/scene.info" 640 file 2> /dev/null
@@ -649,16 +638,9 @@ prompt_set_env() {
     if [ -n "$pkg_version_dir" ] && [ "$hetero_arch" != "y" ]; then
         install_path="$install_path/$pkg_version_dir"
     fi
-    if [ "$hetero_arch" = "y" ]; then
-        echo "Please make sure that
-            - PATH includes ${install_path}/dflow-executor/bin
-            - LD_LIBRARY_PATH includes ${install_path}/dflow-executor/lib64"
-    else
-        echo "Please make sure that
-            - PATH includes ${install_path}/dflow-executor/bin
-            - LD_LIBRARY_PATH includes ${install_path}/dflow-executor/lib64
-            - PYTHONPATH includes ${install_path}/dflow-executor/python/site-packages"
-    fi
+    echo "Please make sure that
+        - PATH includes ${install_path}/bin
+        - LD_LIBRARY_PATH includes ${install_path}/lib64"
 }
  
 check_docker_path() {
@@ -1236,9 +1218,9 @@ else
 fi
  
 if [ "$pkg_is_multi_version" = "true" ] && [ "$hetero_arch" != "y" ]; then
-    default_dir="${pkg_install_path}/$pkg_version_dir/dflow-executor"
+    default_dir="${pkg_install_path}/$pkg_version_dir/share/info/dflow-executor"
 else
-    default_dir="${pkg_install_path}/dflow-executor"
+    default_dir="${pkg_install_path}/share/info/dflow-executor"
 fi
 install_info="${default_dir}/ascend_install.info"
  
@@ -1318,7 +1300,7 @@ if [ "$input_install_for_all" = "n" ]; then
     fi
 fi
  
-uninstall_none_multi_version "$pkg_install_path/dflow-executor"
+uninstall_none_multi_version "$pkg_install_path/share/info/dflow-executor"
 check_install_for_all
 create_default_install_dir_for_common_user
 log_base_version
