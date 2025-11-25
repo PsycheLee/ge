@@ -84,6 +84,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   bool support_small_tail_ = false;
   bool convert_to_store_ = false;
   bool split_concat_ = false;
+  bool has_recompute_ = false;
 };
 }  // namespace optimize
 
