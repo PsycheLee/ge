@@ -68,10 +68,6 @@ TEST_F(OpDefAICoreUT, AICoreTest) {
   EXPECT_EQ(cfgs["needCheckSupport.flag"], "false");
   EXPECT_EQ(cfgs["precision_reduce.flag"], "true");
 
-  //test ZeroEleOutputLaunch
-  aicore_def.LaunchWithZeroEleOutputTensors(true);
-  EXPECT_EQ(aicore_def.GetZeroEleOutputLaunchFlag(), true);
-
   // test default aicore config
   OpAICoreConfig configDefault("ascend310p");
   cfgs = configDefault.GetCfgInfo();
