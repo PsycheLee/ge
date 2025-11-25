@@ -16,7 +16,7 @@
 #include "graph/operator_reg.h"
 #include "framework/common/types.h"
 #include "graph/utils/op_desc_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"

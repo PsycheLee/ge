@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "graph/ge_tensor.h"
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 
 namespace ge {
 class FloorModKernel : public Kernel {

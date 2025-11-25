@@ -20,10 +20,10 @@
 #include "graph/passes/base_pass.h"
 #include "graph/passes/standard_optimize/constant_folding/dimension_compute_pass.h"
 #include "graph_builder_utils.h"
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 #include "graph/utils/constant_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

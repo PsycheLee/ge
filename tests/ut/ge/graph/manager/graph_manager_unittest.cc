@@ -22,7 +22,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/engine/engine_manager.h"
 
 #include "graph/graph.h"
@@ -32,7 +32,7 @@
 #include "graph/partition/dynamic_shape_partition.h"
 #include "graph/passes/variable_optimize/variable_op_pass.h"
 #include "graph/utils/tensor_adapter.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/ops_stub.h"
@@ -55,8 +55,8 @@
 #include "common/model/external_allocator_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "inc/kernel_factory.h"
-#include "inc/kernel.h"
+#include "host_kernels/kernel_factory.h"
+#include "host_kernels/kernel.h"
 #include "common/env_path.h"
 #include "stub/gert_runtime_stub.h"
 #include "ge_running_env/ge_running_env_faker.h"

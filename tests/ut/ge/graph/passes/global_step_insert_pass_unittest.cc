@@ -26,7 +26,7 @@
 #include "graph/tuning_utils.h"
 #include "graph_builder_utils.h"
 #include "graph/ge_context.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/ge_local_context.h"
 

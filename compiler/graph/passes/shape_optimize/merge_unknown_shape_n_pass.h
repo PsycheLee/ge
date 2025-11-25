@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <string>
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class MergeUnknownShapeNPass : public GraphPass {

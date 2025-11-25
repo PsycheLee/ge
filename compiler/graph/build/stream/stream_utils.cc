@@ -15,7 +15,7 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "register/register_custom_pass.h"
 #include "register/custom_pass_context_impl.h"
 

@@ -12,8 +12,8 @@
 #include "graph/utils/op_type_utils.h"
 #include "framework/common/util.h"
 #include "hybrid/model/hybrid_model.h"
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "hybrid/executor/hybrid_execution_context.h"
 

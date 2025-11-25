@@ -19,7 +19,7 @@
 #include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
 #include "dflow/compiler/data_flow_graph/convert_batch_attr_to_udf_pass.h"
 #include "graph/utils/op_type_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 
 namespace ge {
 namespace {

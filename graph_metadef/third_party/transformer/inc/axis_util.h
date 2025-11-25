@@ -69,8 +69,8 @@ class AxisUtil {
   AxisUtil() {};
   ~AxisUtil() {};
   static bool GetAxisValueByOriginFormat(const ge::Format &format, const gert::Shape &shape, AxisValue &axis_value);
-  static int32_t GetAxisIndexByFormat(const ge::Format &format, const string &axis);
-  static int32_t GetAxisIndexByFormat(const ge::Format &format, const string &axis,
+  static int32_t GetAxisIndexByFormat(const ge::Format &format, const std::string &axis);
+  static int32_t GetAxisIndexByFormat(const ge::Format &format, const std::string &axis,
                                       const std::map<std::string, int32_t> &valid_axis_map);
   static std::vector<std::string> GetAxisVecByFormat(const ge::Format &format);
   static std::vector<std::string> GetReshapeTypeAxisVec(const ge::Format &format, const int64_t &reshape_type_mask);

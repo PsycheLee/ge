@@ -14,7 +14,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ge/ge_api.h"
 
 #include "common/env_path.h"

@@ -21,7 +21,7 @@
 #include "graph/types.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

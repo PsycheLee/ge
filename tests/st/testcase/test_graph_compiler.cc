@@ -31,7 +31,7 @@
 #include "framework/memory/memory_assigner.h"
 #include "generator/ge_generator.h"
 #include "graph/attr_value.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/passes/graph_builder_utils.h"

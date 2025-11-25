@@ -354,7 +354,7 @@ Status CompileConfigJson::ReadDeployInfoFromJsonFile(const std::string &file_pat
 }
 
 template <typename T>
-inline void Assign(T &variable, const string &key, const nlohmann::json &json_buff) {
+inline void Assign(T &variable, const std::string &key, const nlohmann::json &json_buff) {
   const auto iter = json_buff.find(key);
   if (iter != json_buff.cend()) {
     try {

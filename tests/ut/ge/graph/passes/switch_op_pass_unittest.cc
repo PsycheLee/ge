@@ -17,7 +17,7 @@
 #include "common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/graph.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

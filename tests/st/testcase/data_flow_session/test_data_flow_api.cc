@@ -29,7 +29,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_running_env/ge_running_env_faker.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ge_running_env/include/ge_running_env/dir_env.h"
 #include "init_ge.h"
 #include "ge/ge_api.h" // 等GE提供真正的依赖接口

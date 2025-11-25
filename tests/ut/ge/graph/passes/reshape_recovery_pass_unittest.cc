@@ -14,7 +14,7 @@
 #include <string>
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph_builder_utils.h"
 
 namespace ge {

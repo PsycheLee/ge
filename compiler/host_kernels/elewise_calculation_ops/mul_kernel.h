@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "graph/ge_tensor.h"
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 #include "common/fp16_t.h"
 
 namespace ge {

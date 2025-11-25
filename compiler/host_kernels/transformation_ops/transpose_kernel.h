@@ -11,7 +11,7 @@
 #define GE_GRAPH_PASSES_FOLDING_KERNEL_TRANSPOSE_KERNEL_H_
 
 #include <vector>
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 
 namespace ge {
 class TransposeKernel : public Kernel {

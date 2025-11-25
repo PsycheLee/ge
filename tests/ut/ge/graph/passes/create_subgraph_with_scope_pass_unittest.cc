@@ -23,7 +23,7 @@
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph_builder_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph/utils/node_utils.h"
 #include "graph/ge_local_context.h"
 #include "depends/runtime/src/runtime_stub.h"

@@ -17,7 +17,7 @@
 #include "hybrid/executor/rt_callback_manager.h"
 #include "hybrid/executor/subgraph_context.h"
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/bin_cache/node_bin_selector_factory.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"

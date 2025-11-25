@@ -205,7 +205,7 @@ Status RankTableFileParser::ParseWorkerInfo(const std::string &file_path, Deploy
     return FAILED;
   }
 
-  GE_CHK_BOOL_RET_STATUS(server_cluster.server_count == to_string(server_cluster.node_list.size()), FAILED,
+  GE_CHK_BOOL_RET_STATUS(server_cluster.server_count == std::to_string(server_cluster.node_list.size()), FAILED,
                          "Invalid json, server count is:%s, but server list size is %zu",
                          server_cluster.server_count.c_str(), server_cluster.node_list.size());
   ClusterConfig cluster;

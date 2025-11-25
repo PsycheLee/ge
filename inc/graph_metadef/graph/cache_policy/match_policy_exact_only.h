@@ -9,6 +9,7 @@
 
 #ifndef GRAPH_CACHE_POLICY_POLICY_MANAGEMENT_MATCH_POLICY_EXACT_ONLY_H_
 #define GRAPH_CACHE_POLICY_POLICY_MANAGEMENT_MATCH_POLICY_EXACT_ONLY_H_
+#include <memory>
 #include "graph/cache_policy/match_policy.h"
 #include "graph/cache_policy/policy_register.h"
 
@@ -21,7 +22,7 @@ public:
 
 REGISTER_MATCH_POLICY_CREATOR(MatchPolicyType::MATCH_POLICY_EXACT_ONLY,
                               []() {
-                                return make_shared<MatchPolicyExactOnly>();
+                                return std::make_shared<MatchPolicyExactOnly>();
                               });
 }  // namespace ge
 #endif

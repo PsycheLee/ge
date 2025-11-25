@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "graph/passes/base_pass.h"
-#include "inc/kernel.h"
+#include "host_kernels/kernel.h"
 
 namespace ge {
 namespace folding_pass {

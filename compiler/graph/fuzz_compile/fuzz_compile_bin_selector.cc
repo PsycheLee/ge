@@ -12,7 +12,7 @@
 #include "common/profiling_definitions.h"
 #include "framework/common/debug/log.h"
 #include "graph/def_types.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "runtime/rt_model.h"
 #include "common/opskernel/ops_kernel_info_types.h"

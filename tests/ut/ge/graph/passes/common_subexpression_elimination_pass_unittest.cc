@@ -16,9 +16,9 @@
 #include "graph/tuning_utils.h"
 #include "graph_builder_utils.h"
 #include "graph/ge_context.h"
-#include "inc/pass_manager.h"
-#include "inc/kernel_factory.h"
-#include "inc/kernel.h"
+#include "graph/passes/pass_manager.h"
+#include "host_kernels/kernel_factory.h"
+#include "host_kernels/kernel.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;

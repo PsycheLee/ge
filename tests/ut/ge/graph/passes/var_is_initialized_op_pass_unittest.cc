@@ -18,7 +18,7 @@
 #include "graph/passes/variable_optimize/var_is_initialized_op_pass.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph_builder_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "omg/omg.h"
 #include "common/ge_inner_error_codes.h"
 #include "common/types.h"

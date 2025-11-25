@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 #include "graph/utils/node_utils.h"
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 
 namespace ge {
 namespace {

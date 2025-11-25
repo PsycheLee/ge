@@ -16,7 +16,7 @@
 #include "common/debug/memory_dumper.h"
 #include "common/types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

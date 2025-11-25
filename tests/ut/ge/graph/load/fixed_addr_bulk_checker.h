@@ -20,11 +20,11 @@ class StubMemoryBlockManager : public MemoryBlockManager {
       : MemoryBlockManager(mem_type), memory_type_(mem_type) {
   }
   ~StubMemoryBlockManager() = default;
-  void *Malloc(const std::string &purpose, const int64_t size) override {
+  void *Malloc(const std::string &purpose, const size_t size) override {
     auto ptr = MemoryBlockManager::Malloc(purpose, size);
     addrs_to_mem_info_[(void *)ptr] = gert::RuntimeStubImpl::MemoryInfo{(void *)ptr, static_cast<size_t>(size),
                                                                         memory_type_, GE_MODULE_NAME_U16};
-    GELOGI("stub malloc success, ptr: %p, size: %lld, mem_type: %d", ptr, size, memory_type_);
+    GELOGI("stub malloc success, ptr: %p, size: %zu, mem_type: %d", ptr, size, memory_type_);
     return ptr;
   }
   const std::unordered_map<void *, gert::RuntimeStubImpl::MemoryInfo> &GetAllocatedRtsMemory() const {

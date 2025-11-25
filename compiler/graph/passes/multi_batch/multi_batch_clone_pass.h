@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class MultiBatchClonePass : public GraphPass {

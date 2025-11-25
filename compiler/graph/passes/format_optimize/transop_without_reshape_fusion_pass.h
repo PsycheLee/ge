@@ -13,7 +13,7 @@
 #include <vector>
 #include <utility>
 #include <unordered_set>
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 /// Transform operators depth fusion

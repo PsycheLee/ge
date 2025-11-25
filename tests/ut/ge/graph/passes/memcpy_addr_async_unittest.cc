@@ -15,7 +15,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "graph/passes/memory_conflict/memcpy_addr_async_pass.h"
 #include "common/ge_inner_error_codes.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph/normal_graph/ge_tensor_impl.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"

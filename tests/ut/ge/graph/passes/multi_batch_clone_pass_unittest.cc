@@ -12,7 +12,7 @@
 #include <string>
 
 #include "macro_utils/dt_public_scope.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/context/local_context.h"
 #include "graph/passes/multi_batch/multi_batch_pass.h"

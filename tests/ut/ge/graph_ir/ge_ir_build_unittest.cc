@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 #include <gtest/gtest.h>
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "graph/testcase/ge_graph/graph_builder_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
@@ -20,8 +20,8 @@
 #include "ge/ge_api_types.h"
 #include "macro_utils/dt_public_scope.h"
 #include "ge/ge_ir_build.h"
-#include "ir_build/option_utils.h"
-#include "ir_build/attr_options/attr_options.h"
+#include "api/aclgrph/option_utils.h"
+#include "api/aclgrph/attr_options/attr_options.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "mmpa/mmpa_api.h"
 #include "common/plugin/plugin_manager.h"
@@ -44,7 +44,7 @@ const string kOpMaster = "libopmaster_rt2.0.so";
 const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "framework/omg/ge_init.h"
 
 using namespace ge;

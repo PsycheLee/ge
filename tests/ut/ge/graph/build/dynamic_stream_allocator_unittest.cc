@@ -22,7 +22,7 @@
 #include "graph/ge_local_context.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/utils/graph_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace ge {
 class UtestDynamicStreamAllocator : public testing::Test {

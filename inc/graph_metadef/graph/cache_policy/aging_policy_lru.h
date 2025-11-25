@@ -9,6 +9,7 @@
 
 #ifndef GRAPH_CACHE_POLICY_POLICY_MANAGEMENT_AGING_POLICY_LRU_H_
 #define GRAPH_CACHE_POLICY_POLICY_MANAGEMENT_AGING_POLICY_LRU_H_
+#include <memory>
 #include "graph/cache_policy/aging_policy.h"
 #include "graph/cache_policy/policy_register.h"
 
@@ -35,7 +36,7 @@ private:
 
 REGISTER_AGING_POLICY_CREATOR(AgingPolicyType::AGING_POLICY_LRU,
                               []() {
-                                return make_shared<AgingPolicyLru>();
+                                return std::make_shared<AgingPolicyLru>();
                               });
 }  // namespace ge
 #endif

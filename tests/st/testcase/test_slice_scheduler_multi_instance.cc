@@ -18,7 +18,7 @@
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "register/op_tiling_registry.h"
 #include "stub/gert_runtime_stub.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 #include "graph/operator_reg.h"
 #include "graph/ge_attr_value.h"

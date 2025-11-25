@@ -29,7 +29,7 @@
 #include "graph/node.h"
 #include "common/model/ge_model.h"
 #include "framework/omg/omg_inner_types.h"
-#include "inc/model_data_info.h"
+#include "graph/build/model_data_info.h"
 
 namespace ge {
 class ModelBuilder {
