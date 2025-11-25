@@ -1162,24 +1162,6 @@ HcclResult HcomOpsKernelInfoStore::GetOutputCCLbufPtrAndIndirectOutCCLbufPtr(con
     const std::string &sGroup, void* &commOutputPtr, u64 &commOutputSize, void* &indirectOutCCLbufPtr,
     u64 &indirectCommOutputSize)
 {
-#ifndef OPEN_BUILD_PROJECT
-    DevType devType = HcomGetDeviceType();
-    if(devType == DevType::DEV_TYPE_910_95){
-        CHK_RET(HcomGetOutCclBuf(hcomComm, sGroup.c_str(), commOutputPtr, commOutputSize));
-        if (commOutputPtr == nullptr || commOutputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetOutCclBuf(hcomComm, sGroup.c_str(), commOutputPtr, commOutputSize));
-        }
-        CHK_RET(HcomGetIndirectOutCclBuf(hcomComm, sGroup.c_str(), indirectOutCCLbufPtr, indirectCommOutputSize));
-        if (indirectOutCCLbufPtr == nullptr || indirectCommOutputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetIndirectOutCclBuf(hcomComm, sGroup.c_str(), indirectOutCCLbufPtr,
-            indirectCommOutputSize));
-        }
-        return HCCL_SUCCESS;
-    }
-#endif    
-
     if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
         CHK_RET(GetOutCCLbuffer(sGroup.c_str(), commOutputPtr, commOutputSize));
         if (commOutputPtr == nullptr || commOutputSize == 0) {
@@ -1212,23 +1194,6 @@ HcclResult HcomOpsKernelInfoStore::GetInputCCLbufPtrAndIndirectInCCLbufPtr(const
     const std::string &sGroup, void* &commInputPtr, u64 &commInputSize, void* &indirectInCCLbufPtr,
     u64 &indirectCommInputSize)
 {
-#ifndef OPEN_BUILD_PROJECT
-    DevType devType = HcomGetDeviceType();
-    if (devType == DevType::DEV_TYPE_910_95) {
-        CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        if (commInputPtr == nullptr || commInputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        }
-        CHK_RET(HcomGetIndirectInCclBuf(hcomComm, sGroup.c_str(), indirectInCCLbufPtr, indirectCommInputSize));
-        if (indirectInCCLbufPtr == nullptr || indirectCommInputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetIndirectInCclBuf(hcomComm, sGroup.c_str(), indirectInCCLbufPtr, indirectCommInputSize));
-        }
-        return HCCL_SUCCESS;
-    }
-#endif
-
     if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
         CHK_RET(GetInCCLbuffer(sGroup.c_str(), commInputPtr, commInputSize));
         if (commInputPtr == nullptr || commInputSize == 0) {
@@ -1303,18 +1268,6 @@ HcclResult HcomOpsKernelInfoStore::GetHcomOutCCLbufferSize(u64 &commOutputSize, 
 {
     HCCL_DEBUG("[GetHcomOutCCLbufferSize] shapeType[%u]", shapeType);
     void *commOutputPtr = nullptr;
-#ifndef OPEN_BUILD_PROJECT
-    DevType devType = HcomGetDeviceType();
-    if (devType == DevType::DEV_TYPE_910_95) {
-        CHK_RET(HcomGetOutCclBuf(hcomComm, sGroup.c_str(), commOutputPtr, commOutputSize));
-        if (commOutputPtr == nullptr || commOutputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetOutCclBuf(hcomComm, sGroup.c_str(), commOutputPtr, commOutputSize));
-        }
-        return HCCL_SUCCESS;
-    }
-#endif
-
     if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
         CHK_RET(GetOutCCLbuffer(sGroup.c_str(), commOutputPtr, commOutputSize));
         if (commOutputPtr == nullptr || commOutputSize == 0) {
@@ -1338,18 +1291,6 @@ HcclResult HcomOpsKernelInfoStore::GetHcomInCCLbufferSize(u64 &commInputSize, u3
 {
     HCCL_DEBUG("[GetHcomInCCLbufferSize] shapeType[%u]", shapeType);
     void *commInputPtr = nullptr;
-#ifndef OPEN_BUILD_PROJECT
-    DevType devType = HcomGetDeviceType();
-    if (devType == DevType::DEV_TYPE_910_95) {
-        CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        if (commInputPtr == nullptr || commInputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        }
-        return HCCL_SUCCESS;
-    }
-#endif
-
     if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
         CHK_RET(GetInCCLbuffer(sGroup.c_str(), commInputPtr, commInputSize));
         if (commInputPtr == nullptr || commInputSize == 0) {
@@ -2006,14 +1947,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(const std::vector<std::string> &
                 CHK_RET(GetInCCLbuffer(groupname, commInputPtr, commInputSize));
             }
         }
-#ifndef OPEN_BUILD_PROJECT
-        DevType devType = HcomGetDeviceType();
-        if (devType == DevType::DEV_TYPE_910_95) {
-            if (shapeType == ORIGINAL_GRAPH_UNKNOWNSHAPE_TYPE) {
-                CHK_RET(HcomGetInCclBuf(comm, group.c_str(), commInputPtr, commInputSize));
-            }
-        }
-#endif
+
         // 执行 hcom 算子
         if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
             CHK_RET(HcomSend(tagVec[loopTime].c_str(), commInputPtr, curCount, dataType, destRank, srTag,
@@ -2137,14 +2071,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveLoop(const std::vector<std::string
                 CHK_RET(GetOutCCLbuffer(groupname, commOutputPtr, commOutputSize));
             }
         }
-#ifndef OPEN_BUILD_PROJECT
-        DevType devType = HcomGetDeviceType();
-        if (devType == DevType::DEV_TYPE_910_95) {
-            if (shapeType == ORIGINAL_GRAPH_UNKNOWNSHAPE_TYPE) {
-                CHK_RET(HcomGetOutCclBuf(comm, group.c_str(), commOutputPtr, commOutputSize));
-            }
-        }
-#endif
+
         // 执行 hcom 算子
         if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
             CHK_RET(HcomReceive(tagVec[loopTime].c_str(), commOutputPtr, curCount, dataType, srcRank, srTag,
@@ -2301,13 +2228,6 @@ HcclResult HcomOpsKernelInfoStore::GetCommCCLBuf(u32 shapeType, const int64_t &h
     HCCL_DEBUG("[GetCommCCLBuf] shapeType[%u]", shapeType);
     u64 commInputSize = 0;
     u64 commOutputSize = 0;
-#ifndef OPEN_BUILD_PROJECT
-    DevType devType = HcomGetDeviceType();
-    if (devType == DevType::DEV_TYPE_910_95) {
-        CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        CHK_RET(HcomGetOutCclBuf(hcomComm, sGroup.c_str(), commOutputPtr, commOutputSize));
-    }
-#endif
 
     if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
         CHK_RET(GetInCCLbuffer(sGroup.c_str(), commInputPtr, commInputSize));
@@ -2579,26 +2499,6 @@ HcclResult HcomOpsKernelInfoStore::RefreshInputAddr(u32 shapeType, const int64_t
             CHK_RET(GetIndirectInCCLbuf(indirectInCCLbufPtr, indirectCommInputSize));
         }
     }
-    #ifndef OPEN_BUILD_PROJECT    
-    DevType devType = HcomGetDeviceType();
-    if (devType == DevType::DEV_TYPE_910_95) {
-        CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        if (commInputPtr == nullptr || commInputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetInCclBuf(hcomComm, sGroup.c_str(), commInputPtr, commInputSize));
-        }
-        CHK_PRT_RET((inputMemSize > commInputSize),
-            HCCL_ERROR("[Refresh][InputAddr]inputMemSize[0x%x] is greater than CCLbufferSize[0x%x]",
-                inputMemSize,
-                commInputSize),
-            HCCL_E_MEMORY);
-        CHK_RET(HcomGetIndirectInCclBuf(hcomComm, sGroup.c_str(), indirectInCCLbufPtr, indirectCommInputSize));
-        if (indirectInCCLbufPtr == nullptr || indirectCommInputSize == 0) {
-            CHK_RET(HcomCreateCommCclBuf(hcomComm, sGroup.c_str()));
-            CHK_RET(HcomGetIndirectInCclBuf(hcomComm, sGroup.c_str(), indirectInCCLbufPtr, indirectCommInputSize));
-        }
-    }
-#endif
     
     CHK_RET(hrtMemSyncCopy(indirectInCCLbufPtr, indirectCommInputSize, &commInputPtr, indirectCommInputSize,
         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE));
