@@ -18,6 +18,7 @@
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "graph/load/model_manager/task_info/fe/super_kernel_task_info.h"
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
+#include "graph/load/model_manager/task_info/fe/fusion_task_info.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "framework/common/types.h"
@@ -2318,6 +2319,797 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   rtFree((void*)model.globalworkspace_overflow_addr_);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
+
+TEST_F(UtestKernelTaskInfo, mc2_fusion_task_static_bin_reuse_with_sub_aicore_ccu) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
+  auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    addrs.push_back(reinterpret_cast<void *>(0xf1));
+    return ge::GRAPH_SUCCESS;
+  };
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
+
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  funcs.tiling = StubTiling;
+  funcs.tiling_parse = StubTilingParse;
+  funcs.compile_info_creator = CompileInfoCreator;
+  funcs.compile_info_deleter = nullptr;
+  types_to_impl["MatmulAllReduce"] = funcs;
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
+
+  DavinciModel model(0, nullptr);
+  model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
+  model.SetFeatureBaseRefreshable(true);
+  model.runtime_param_.mem_size = 10000UL;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(model.runtime_param_.mem_base),
+                                     6300, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+
+  MemAllocation io_mem_allocation = {1, static_cast<uint64_t>(model.runtime_param_.mem_base) + 6300,
+                                     model.runtime_param_.mem_size - 6300, ge::MemAllocation::Type::OUTPUT, 0U};
+
+  model.logical_mem_allocations_.emplace_back(io_mem_allocation);
+
+  ASSERT_EQ(rtMalloc(&model.globalworkspace_overflow_addr_, static_cast<uint64_t>(16), RT_MEMORY_HBM, GE_MODULE_NAME_U16),
+            SUCCESS);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+  model.platform_infos_.core_num_ = 0U;
+  const auto op_desc = CreateOpDesc("mc2", "MatmulAllReduce", 5, 5);
+  EXPECT_NE(op_desc, nullptr);
+  op_desc->SetId(0);
+
+  std::string kernel_handle_name = model.GetBinHandleKey(*op_desc, "", false);
+  TBEHandleStore::GetInstance().StoreTBEHandle(kernel_handle_name, nullptr, nullptr);
+
+  GeShape shape0({8});
+  GeTensorDesc desc0(shape0);
+  TensorUtils::SetSize(desc0, 32);
+  op_desc->UpdateInputDesc(0, desc0);
+  op_desc->UpdateInputDesc(1, desc0);
+  op_desc->UpdateOutputDesc(0, desc0);
+  op_desc->UpdateOutputDesc(1, desc0);
+
+  GeShape shape1({4, 4, 4, 4});
+  GeTensorDesc desc1(shape1);
+  TensorUtils::SetSize(desc1, 1024);
+  op_desc->UpdateInputDesc(2, desc1);
+  op_desc->UpdateInputDesc(3, desc1);
+  op_desc->UpdateInputDesc(4, desc1);
+  op_desc->UpdateOutputDesc(2, desc1);
+  op_desc->UpdateOutputDesc(3, desc1);
+  op_desc->UpdateOutputDesc(4, desc1);
+
+  // ir_def
+  // 实际连边的顺序
+  op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}, {"k0", 2}, {"k1", 3}, {"a", 4}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}, {"z0", 2}, {"z1", 3}, {"m", 4}};
+
+  // ir的顺序为添加顺序
+  op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("x2", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("bias", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("k", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("a", IrInputType::kIrInputRequired);
+
+  op_desc->AppendIrOutput("y", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("z", IrOutputType::kIrOutputDynamic);
+  op_desc->AppendIrOutput("m", IrOutputType::kIrOutputRequired);
+
+  op_desc->MutableInputDesc(1) = nullptr;
+  AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
+  AttrUtils::SetInt(op_desc, RECV_ATTR_NOTIFY_ID, 0);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  // add aicpu task
+  op_desc->SetInputOffset({1000, 3000, 4100, 4200, 6400});
+  op_desc->SetOutputOffset({5000, 6000, 6100, 6200, 6300});
+  op_desc->SetWorkspace({7000});
+  op_desc->SetWorkspaceBytes({512});
+
+  (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
+  (void)AttrUtils::SetStr(op_desc, HCOM_ATTR_GROUP, "test");
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("11111111");
+  run_info->SetTilingKey(0x1234);
+  run_info->AddWorkspace(512);
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+
+  auto &fusion_task = *model_task_def->add_task();
+  fusion_task.set_type(static_cast<int32_t>(ge::ModelTaskType::MODEL_TASK_FUSION_KERNEL));
+  auto fusion = fusion_task.mutable_fusion_task();
+  fusion->set_args_format("{ffts_addr}{i0}{i2}{}{i_desc3}{i_instance4}{o0}{o1}{o_desc2}{o_instance4}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}{#123}{tiling_context}{*op_type}");
+  fusion->set_op_index(op_desc->GetId());;
+  fusion->set_kfc_args_format_offset(13);;
+
+  // 1.1 AICORE 子任务
+  auto* sub1 = fusion->add_fusion_sub_task_info();
+  sub1->set_type(domi::FusionSubTaskInfo::AICORE);
+  auto* aicore = sub1->mutable_task()->mutable_aicore_fusion_task_info();
+
+  // 1.1.1 KernelContext
+  auto* ctx = aicore->mutable_context();
+  ctx->set_kernel_type(11);
+
+  // 1.1.2 args 二进制
+  aicore->set_is_all_kernel(true);
+
+  // 1.1.3 LaunchConfig → LaunchAttribute
+  auto* cfg = aicore->mutable_config();
+  auto* attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::BLOCKDIM);
+  attr->mutable_value()->set_block_dim(256);
+
+  attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::BLOCKDIM_OFFSET);
+  attr->mutable_value()->set_block_dim_offset(1);
+
+  attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::SCHEMMODE);
+  attr->mutable_value()->set_schem_model(1);
+
+  // 1.2 CCU 子任务
+  auto* sub2 = fusion->add_fusion_sub_task_info();
+  sub2->set_type(domi::FusionSubTaskInfo::CCU);
+  sub2->mutable_task()->mutable_ccu_task_group()->add_group("group");
+
+  rtStream_t stream1 = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
+  rtStream_t stream2 = nullptr;
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
+  model.stream_list_ = {stream1, stream2};
+
+  rtNotify_t rt_notify = nullptr;
+  rtNotifyCreate(0, &rt_notify);
+  model.notify_list_ = {rt_notify};
+
+  model.op_list_[op_desc->GetId()] = op_desc;
+  auto graph = std::make_shared<ComputeGraph>("tmp");
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->SetGraph(graph);
+  auto node = graph->AddNode(op_desc);
+  auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
+  EXPECT_NE(operator_info, nullptr);
+  model.operator_list_[op_desc->GetId()] = operator_info;
+
+  // for SetTvmTaskZeroCopy
+  ZeroCopyOffset zero_copy_offset;
+  std::vector<uint64_t> tensor_addrs;
+  EXPECT_EQ(zero_copy_offset.SetOutputOutsideAddrs(6300, false, reinterpret_cast<uintptr_t>(memory_holder.data()) + 6300, tensor_addrs), SUCCESS);
+  model.output_data_info_[4] = zero_copy_offset;
+
+  ZeroCopyOffset zero_copy_offset1;
+  EXPECT_EQ(zero_copy_offset1.SetInputOutsideAddrs(6400, reinterpret_cast<uintptr_t>(memory_holder.data()) + 6400, false, model.real_virtual_addrs_), SUCCESS);
+  model.input_data_info_[4] = zero_copy_offset1;
+
+  // aicpu kernel
+  std::vector<char> kernel_bin(128, '0');
+  const auto aicpu_bin = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  // model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
+
+  DumpStub::GetInstance().Clear();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
+
+  model.is_op_debug_reg_ = true;
+
+  FusionTaskInfo fusion_task_info;
+  fusion_task_info.davinci_model_ = &model;
+  fusion_task_info.op_desc_ = op_desc;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(fusion_task_info.ParseTaskRunParam(fusion_task, &model, task_run_param), SUCCESS);
+  PisToArgs args;
+  args[0].dev_addr = (uint64_t)malloc(1024);
+  uint8_t host_data[2048] = {0};
+  args[0].len = 2048;
+  args[0].host_addr = host_data;
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                        std::move(task_run_param.parsed_workspace_addrs)};
+  EXPECT_EQ(fusion_task_info.Init(fusion_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+  // rt_sub_task_ 校验
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[0].type, 2);
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[0].task.aicoreInfo.tilingKey, 0x1234);
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[0].task.aicoreInfo.config->numAttrs, 4); // 包含dump
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[1].type, 3);
+
+  // io_addr校验
+  EXPECT_EQ(fusion_task_info.io_addrs_.size(), 41);
+  uint64_t fm_base = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(memory_holder.data()));
+
+  EXPECT_EQ(fusion_task_info.io_addrs_[0], fm_base + 1000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[1], fm_base + 3000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[3], args[0].dev_addr + 15 * sizeof(uint64_t));
+  EXPECT_EQ(fusion_task_info.io_addrs_[4], fm_base + 6400);
+  EXPECT_EQ(fusion_task_info.io_addrs_[5], fm_base + 5000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[6], fm_base + 6000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[7], args[0].dev_addr + 28 * sizeof(uint64_t));
+  EXPECT_EQ(fusion_task_info.io_addrs_[8], fm_base + 6300);
+  EXPECT_EQ(fusion_task_info.io_addrs_[9], 0xf1);
+  EXPECT_EQ(fusion_task_info.io_addrs_[10], fm_base + 7000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[12], fm_base + 7000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[14], 123);
+  EXPECT_EQ(fusion_task_info.io_addrs_[15], 0x58);
+  EXPECT_EQ(fusion_task_info.io_addrs_[16], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[17], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[18], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[19], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[20], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[21], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[22], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[23], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[24], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[25], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[26], fm_base + 4100);
+  EXPECT_EQ(fusion_task_info.io_addrs_[27], fm_base + 4200);
+  EXPECT_EQ(fusion_task_info.io_addrs_[28], 0x58);
+  EXPECT_EQ(fusion_task_info.io_addrs_[29], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[30], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[31], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[32], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[33], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[34], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[35], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[36], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[37], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[38], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[39], fm_base + 6100);
+  EXPECT_EQ(fusion_task_info.io_addrs_[40], fm_base + 6200);
+
+  // l0 excetion dump校验； 旧的l0 exception dump 流程未校验，待补充
+  // iow的长度
+  auto units = ge::DumpStub::GetInstance().GetStaticUnits();
+  ASSERT_EQ(units.size(), 1);
+  ASSERT_EQ(units[0].size(), 23);
+  EXPECT_EQ(units[0][0], 32);    // i0
+  EXPECT_EQ(units[0][1], 32);    // i1
+  EXPECT_EQ(units[0][2], 0);     // hold
+  EXPECT_EQ(units[0][3], 112);   // idesc1
+  EXPECT_EQ(units[0][4], 1024);    // i4
+  EXPECT_EQ(units[0][5], 32);    // o0
+  EXPECT_EQ(units[0][6], 32);    // o1
+  EXPECT_EQ(units[0][7], 112);   // 0desc1
+  EXPECT_EQ(units[0][8], 1024);    // o4
+  EXPECT_EQ(units[0][9], 0);     // hcom
+  EXPECT_EQ(units[0][10], 512);   // ws
+  EXPECT_EQ(units[0][11], 1);     // i1 dim
+  EXPECT_EQ(units[0][12], 8);    //
+  EXPECT_EQ(units[0][13], 1);    // i2 dim
+  EXPECT_EQ(units[0][14], 8);    //
+  EXPECT_EQ(units[0][16], 4);    //
+  EXPECT_EQ(units[0][17], 4);    //
+  EXPECT_EQ(units[0][18], 4);    //
+  EXPECT_EQ(units[0][19], 4);    //
+  EXPECT_EQ(units[0][20], 0);    // o1
+  EXPECT_EQ(units[0][21], 0);    // o2
+  EXPECT_EQ(units[0][22], 0);    // o3
+
+  ge::DumpStub::GetInstance().Clear();
+
+  // data dump 输入输出在args table表中的偏移
+  auto cust_to_relevant = fusion_task_info.cust_to_relevant_offset_;
+  std::map<uint64_t, uint64_t> golden = { {0, 0}, {1, 1}, {2, 26}, {3, 27}, {4, 4}, {5, 5}, {6, 6}, {7, 39}, {8, 40}, {9, 8}};
+  EXPECT_EQ(golden, cust_to_relevant);
+
+  EXPECT_EQ(fusion_task_info.Distribute(), SUCCESS);
+  // rt_args_ex_ 校验
+  EXPECT_EQ(fusion_task_info.rt_args_ex_.argsSize, 44 * sizeof(uint64_t) + 15 * sizeof(uint64_t)); // 按照args table 表最大来赋值，ws* 16 uint32_t
+
+  EXPECT_EQ(fusion_task_info.Release(), SUCCESS);
+
+  ExtraOpInfo extra_dump_info{};
+  fusion_task_info.GetTilingKeyAndData(extra_dump_info.tiling_key, extra_dump_info.tiling_data);
+  EXPECT_EQ(extra_dump_info.tiling_key, 0x1234);
+  // EXPECT_EQ(extra_dump_info.tiling_data, "11111111");
+
+  std::vector<TaskArgsRefreshInfo> infos;
+  EXPECT_EQ(fusion_task_info.GetTaskArgsRefreshInfos(infos), SUCCESS);
+
+  fusion_task_info.PostProcess(fusion_task);
+  EXPECT_EQ(fusion_task_info.ParseOpIndex(fusion_task), 0);
+
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
+  free((void*)args[0].dev_addr);
+  rtFree((void*)model.globalworkspace_overflow_addr_);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+}
+
+TEST_F(UtestKernelTaskInfo, mc2_fusion_task_static_bin_reuse_with_sub_aicore_aicpu) {
+  auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    addrs.push_back(reinterpret_cast<void *>(0xf1));
+    return ge::GRAPH_SUCCESS;
+  };
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
+
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  funcs.tiling = StubTiling;
+  funcs.tiling_parse = StubTilingParse;
+  funcs.compile_info_creator = CompileInfoCreator;
+  funcs.compile_info_deleter = nullptr;
+  types_to_impl["MatmulAllReduce"] = funcs;
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
+
+  DavinciModel model(0, nullptr);
+  model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
+  model.SetFeatureBaseRefreshable(true);
+  model.runtime_param_.mem_size = 10000UL;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(model.runtime_param_.mem_base),
+                                     6300, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+
+  MemAllocation io_mem_allocation = {1, static_cast<uint64_t>(model.runtime_param_.mem_base) + 6300,
+                                     model.runtime_param_.mem_size - 6300, ge::MemAllocation::Type::OUTPUT, 0U};
+
+  model.logical_mem_allocations_.emplace_back(io_mem_allocation);
+
+  ASSERT_EQ(rtMalloc(&model.globalworkspace_overflow_addr_, static_cast<uint64_t>(16), RT_MEMORY_HBM, GE_MODULE_NAME_U16),
+            SUCCESS);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+  model.platform_infos_.core_num_ = 0U;
+  const auto op_desc = CreateOpDesc("mc2", "MatmulAllReduce", 5, 5);
+  EXPECT_NE(op_desc, nullptr);
+  op_desc->SetId(0);
+
+  std::string kernel_handle_name = model.GetBinHandleKey(*op_desc, "", false);
+  TBEHandleStore::GetInstance().StoreTBEHandle(kernel_handle_name, nullptr, nullptr);
+
+  GeShape shape0({8});
+  GeTensorDesc desc0(shape0);
+  TensorUtils::SetSize(desc0, 32);
+  op_desc->UpdateInputDesc(0, desc0);
+  op_desc->UpdateInputDesc(1, desc0);
+  op_desc->UpdateOutputDesc(0, desc0);
+  op_desc->UpdateOutputDesc(1, desc0);
+
+  GeShape shape1({4, 4, 4, 4});
+  GeTensorDesc desc1(shape1);
+  TensorUtils::SetSize(desc1, 1024);
+  op_desc->UpdateInputDesc(2, desc1);
+  op_desc->UpdateInputDesc(3, desc1);
+  op_desc->UpdateInputDesc(4, desc1);
+  op_desc->UpdateOutputDesc(2, desc1);
+  op_desc->UpdateOutputDesc(3, desc1);
+  op_desc->UpdateOutputDesc(4, desc1);
+
+  // ir_def
+  // 实际连边的顺序
+  op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}, {"k0", 2}, {"k1", 3}, {"a", 4}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}, {"z0", 2}, {"z1", 3}, {"m", 4}};
+
+  // ir的顺序为添加顺序
+  op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("x2", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("bias", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("k", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("a", IrInputType::kIrInputRequired);
+
+  op_desc->AppendIrOutput("y", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("z", IrOutputType::kIrOutputDynamic);
+  op_desc->AppendIrOutput("m", IrOutputType::kIrOutputRequired);
+
+  op_desc->MutableInputDesc(1) = nullptr;
+  AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
+  AttrUtils::SetInt(op_desc, RECV_ATTR_NOTIFY_ID, 0);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  // add aicpu task
+  op_desc->SetInputOffset({1000, 3000, 4100, 4200, 6400});
+  op_desc->SetOutputOffset({5000, 6000, 6100, 6200, 6300});
+  op_desc->SetWorkspace({7000});
+  op_desc->SetWorkspaceBytes({512});
+
+  (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
+  (void)AttrUtils::SetStr(op_desc, HCOM_ATTR_GROUP, "test");
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("11111111");
+  run_info->SetTilingKey(0x1234);
+  run_info->AddWorkspace(512);
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+
+  auto &fusion_task = *model_task_def->add_task();
+  fusion_task.set_type(static_cast<int32_t>(ge::ModelTaskType::MODEL_TASK_FUSION_KERNEL));
+  auto fusion = fusion_task.mutable_fusion_task();
+  fusion->set_args_format("{ffts_addr}{i0}{i2}{}{i_desc3}{i_instance4}{o0}{o1}{o_desc2}{o_instance4}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}{#123}{tiling_context}{*op_type}");
+  fusion->set_op_index(op_desc->GetId());;
+  fusion->set_kfc_args_format_offset(13);;
+
+  // 1.1 AICORE 子任务
+  auto* sub1 = fusion->add_fusion_sub_task_info();
+  sub1->set_type(domi::FusionSubTaskInfo::AICORE);
+  auto* aicore = sub1->mutable_task()->mutable_aicore_fusion_task_info();
+
+  // 1.1.1 KernelContext
+  auto* ctx = aicore->mutable_context();
+  ctx->set_kernel_type(11);
+
+  // 1.1.2 args 二进制
+  aicore->set_is_all_kernel(true);
+
+  // 1.1.3 LaunchConfig → LaunchAttribute
+  auto* cfg = aicore->mutable_config();
+  auto* attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::BLOCKDIM);
+  attr->mutable_value()->set_block_dim(256);
+
+  attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::BLOCKDIM_OFFSET);
+  attr->mutable_value()->set_block_dim_offset(1);
+
+  attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::SCHEMMODE);
+  attr->mutable_value()->set_schem_model(1);
+
+  // 1.3 aicpu 子任务 覆盖异常分支
+  auto* sub3 = fusion->add_fusion_sub_task_info();
+  sub3->set_type(domi::FusionSubTaskInfo::AICPU);
+
+  rtStream_t stream1 = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
+  rtStream_t stream2 = nullptr;
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
+  model.stream_list_ = {stream1, stream2};
+
+  rtNotify_t rt_notify = nullptr;
+  rtNotifyCreate(0, &rt_notify);
+  model.notify_list_ = {rt_notify};
+
+  model.op_list_[op_desc->GetId()] = op_desc;
+  auto graph = std::make_shared<ComputeGraph>("tmp");
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->SetGraph(graph);
+  auto node = graph->AddNode(op_desc);
+  auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
+  EXPECT_NE(operator_info, nullptr);
+  model.operator_list_[op_desc->GetId()] = operator_info;
+
+  // for SetTvmTaskZeroCopy
+  ZeroCopyOffset zero_copy_offset;
+  std::vector<uint64_t> tensor_addrs;
+  EXPECT_EQ(zero_copy_offset.SetOutputOutsideAddrs(6300, false, reinterpret_cast<uintptr_t>(memory_holder.data()) + 6300, tensor_addrs), SUCCESS);
+  model.output_data_info_[4] = zero_copy_offset;
+
+  ZeroCopyOffset zero_copy_offset1;
+  EXPECT_EQ(zero_copy_offset1.SetInputOutsideAddrs(6400, reinterpret_cast<uintptr_t>(memory_holder.data()) + 6400, false, model.real_virtual_addrs_), SUCCESS);
+  model.input_data_info_[4] = zero_copy_offset1;
+
+  // aicpu kernel
+  std::vector<char> kernel_bin(128, '0');
+  const auto aicpu_bin = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  // model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
+
+  DumpStub::GetInstance().Clear();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
+
+  model.is_op_debug_reg_ = true;
+
+  FusionTaskInfo fusion_task_info;
+  fusion_task_info.davinci_model_ = &model;
+  fusion_task_info.op_desc_ = op_desc;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(fusion_task_info.ParseTaskRunParam(fusion_task, &model, task_run_param), SUCCESS);
+  PisToArgs args;
+  args[0].dev_addr = (uint64_t)malloc(1024);
+  uint8_t host_data[2048] = {0};
+  args[0].len = 2048;
+  args[0].host_addr = host_data;
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                        std::move(task_run_param.parsed_workspace_addrs)};
+  EXPECT_EQ(fusion_task_info.Init(fusion_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
+  free((void*)args[0].dev_addr);
+  rtFree((void*)model.globalworkspace_overflow_addr_);
+}
+
+TEST_F(UtestKernelTaskInfo, mc2_fusion_task_stubfunc_with_sub_aicore_ccu) {
+  auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    addrs.push_back(reinterpret_cast<void *>(0xf1));
+    return ge::GRAPH_SUCCESS;
+  };
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
+
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  funcs.tiling = StubTiling;
+  funcs.tiling_parse = StubTilingParse;
+  funcs.compile_info_creator = CompileInfoCreator;
+  funcs.compile_info_deleter = nullptr;
+  types_to_impl["MatmulAllReduce"] = funcs;
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
+
+  DavinciModel model(0, nullptr);
+  model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
+  model.SetFeatureBaseRefreshable(true);
+  model.runtime_param_.mem_size = 10000UL;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(model.runtime_param_.mem_base),
+                                     model.runtime_param_.mem_size, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+  ASSERT_EQ(rtMalloc(&model.globalworkspace_overflow_addr_, static_cast<uint64_t>(16), RT_MEMORY_HBM, GE_MODULE_NAME_U16),
+            SUCCESS);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+  model.platform_infos_.core_num_ = 0U;
+  const auto op_desc = CreateOpDesc("mc2", "MatmulAllReduce", 5, 5);
+  EXPECT_NE(op_desc, nullptr);
+  op_desc->SetId(0);
+
+  std::string kernel_handle_name = model.GetBinHandleKey(*op_desc, "", false);
+  TBEHandleStore::GetInstance().StoreTBEHandle(kernel_handle_name, nullptr, nullptr);
+
+  GeShape shape0({8});
+  GeTensorDesc desc0(shape0);
+  TensorUtils::SetSize(desc0, 32);
+  op_desc->UpdateInputDesc(0, desc0);
+  op_desc->UpdateInputDesc(1, desc0);
+  op_desc->UpdateOutputDesc(0, desc0);
+  op_desc->UpdateOutputDesc(1, desc0);
+
+  GeShape shape1({4, 4, 4, 4});
+  GeTensorDesc desc1(shape1);
+  TensorUtils::SetSize(desc1, 1024);
+  op_desc->UpdateInputDesc(2, desc1);
+  op_desc->UpdateInputDesc(3, desc1);
+  op_desc->UpdateInputDesc(4, desc1);
+  op_desc->UpdateOutputDesc(2, desc1);
+  op_desc->UpdateOutputDesc(3, desc1);
+  op_desc->UpdateOutputDesc(4, desc1);
+
+  // ir_def
+  // 实际连边的顺序
+  op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}, {"k0", 2}, {"k1", 3}, {"a", 4}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}, {"z0", 2}, {"z1", 3}, {"m", 4}};
+
+  // ir的顺序为添加顺序
+  op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("x2", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("bias", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("k", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("a", IrInputType::kIrInputRequired);
+
+  op_desc->AppendIrOutput("y", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("z", IrOutputType::kIrOutputDynamic);
+  op_desc->AppendIrOutput("m", IrOutputType::kIrOutputRequired);
+
+  op_desc->MutableInputDesc(1) = nullptr;
+  AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
+  AttrUtils::SetInt(op_desc, RECV_ATTR_NOTIFY_ID, 0);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  // add aicpu task
+  op_desc->SetInputOffset({1000, 3000, 4100, 4200, 4300});
+  op_desc->SetOutputOffset({5000, 6000, 6100, 6200, 6300});
+  op_desc->SetWorkspace({7000});
+  op_desc->SetWorkspaceBytes({512});
+  (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
+  (void)AttrUtils::SetStr(op_desc, HCOM_ATTR_GROUP, "test");
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("11111111");
+  run_info->SetTilingKey(0x1234);
+  run_info->AddWorkspace(512);
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+
+  auto &fusion_task = *model_task_def->add_task();
+  fusion_task.set_type(static_cast<int32_t>(ge::ModelTaskType::MODEL_TASK_FUSION_KERNEL));
+  auto fusion = fusion_task.mutable_fusion_task();
+  fusion->set_args_format("{i0}{i2}{}{i_desc3}{i_instance4}{o0}{o1}{o_desc2}{o_instance4}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}{#123}");
+  fusion->set_op_index(op_desc->GetId());;
+  fusion->set_kfc_args_format_offset(12);;
+
+  // 1.1 AICORE 子任务
+  auto* sub1 = fusion->add_fusion_sub_task_info();
+  sub1->set_type(domi::FusionSubTaskInfo::AICORE);
+  auto* aicore = sub1->mutable_task()->mutable_aicore_fusion_task_info();
+
+  // 1.1.1 KernelContext
+  auto* ctx = aicore->mutable_context();
+  ctx->set_kernel_type(11);
+
+  // 1.1.2 args 二进制
+  aicore->set_is_all_kernel(false);
+
+  // 1.1.3 LaunchConfig → LaunchAttribute
+  auto* cfg = aicore->mutable_config();
+  auto* attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::BLOCKDIM);
+  attr->mutable_value()->set_block_dim(256);
+
+  attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::BLOCKDIM_OFFSET);
+  attr->mutable_value()->set_block_dim_offset(1);
+
+  attr = cfg->add_launch_attribute();
+  attr->set_id(domi::LaunchAttribute::SCHEMMODE);
+  attr->mutable_value()->set_schem_model(1);
+
+  // 1.2 CCU 子任务
+  auto* sub3 = fusion->add_fusion_sub_task_info();
+  sub3->set_type(domi::FusionSubTaskInfo::CCU);
+  sub3->mutable_task()->mutable_ccu_task_group()->add_group("group");
+
+  rtStream_t stream1 = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
+  rtStream_t stream2 = nullptr;
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
+  model.stream_list_ = {stream1, stream2};
+
+  rtNotify_t rt_notify = nullptr;
+  rtNotifyCreate(0, &rt_notify);
+  model.notify_list_ = {rt_notify};
+
+  model.op_list_[op_desc->GetId()] = op_desc;
+  auto graph = std::make_shared<ComputeGraph>("tmp");
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->SetGraph(graph);
+  auto node = graph->AddNode(op_desc);
+  auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
+  EXPECT_NE(operator_info, nullptr);
+  model.operator_list_[op_desc->GetId()] = operator_info;
+
+  // aicpu kernel
+  std::vector<char> kernel_bin(128, '0');
+  const auto aicpu_bin = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  // model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
+
+  DumpStub::GetInstance().Clear();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
+
+  FusionTaskInfo fusion_task_info;
+  fusion_task_info.davinci_model_ = &model;
+  fusion_task_info.op_desc_ = op_desc;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(fusion_task_info.ParseTaskRunParam(fusion_task, &model, task_run_param), SUCCESS);
+  PisToArgs args;
+  args[0].dev_addr = (uint64_t)malloc(1024);
+  uint8_t host_data[2048] = {0};
+  args[0].len = 2048;
+  args[0].host_addr = host_data;
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                        std::move(task_run_param.parsed_workspace_addrs)};
+  EXPECT_EQ(fusion_task_info.Init(fusion_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+  // rt_sub_task_ 校验
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[0].type, 2);
+  EXPECT_NE(fusion_task_info.rt_fusion_task_.subTask[0].task.aicoreInfo.stubFunc, nullptr);
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[0].task.aicoreInfo.config->numAttrs, 4); // 包含dump
+  EXPECT_EQ(fusion_task_info.rt_fusion_task_.subTask[1].type, 3);
+
+  // io_addr校验
+  EXPECT_EQ(fusion_task_info.io_addrs_.size(), 41);
+  uint64_t fm_base = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(memory_holder.data()));
+
+  EXPECT_EQ(fusion_task_info.io_addrs_[0], fm_base + 1000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[1], fm_base + 3000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[3], args[0].dev_addr + 15 * sizeof(uint64_t));
+  EXPECT_EQ(fusion_task_info.io_addrs_[4], fm_base + 4300);
+  EXPECT_EQ(fusion_task_info.io_addrs_[5], fm_base + 5000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[6], fm_base + 6000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[7], args[0].dev_addr + 28 * sizeof(uint64_t));
+  EXPECT_EQ(fusion_task_info.io_addrs_[8], fm_base + 6300);
+  EXPECT_EQ(fusion_task_info.io_addrs_[9], 0xf1);
+  EXPECT_EQ(fusion_task_info.io_addrs_[10], fm_base + 7000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[12], fm_base + 7000);
+  EXPECT_EQ(fusion_task_info.io_addrs_[14], 123);
+  EXPECT_EQ(fusion_task_info.io_addrs_[15], 0x58);
+  EXPECT_EQ(fusion_task_info.io_addrs_[16], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[17], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[18], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[19], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[20], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[21], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[22], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[23], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[24], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[25], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[26], fm_base + 4100);
+  EXPECT_EQ(fusion_task_info.io_addrs_[27], fm_base + 4200);
+  EXPECT_EQ(fusion_task_info.io_addrs_[28], 0x58);
+  EXPECT_EQ(fusion_task_info.io_addrs_[29], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[30], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[31], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[32], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[33], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[34], 0x100000004);
+  EXPECT_EQ(fusion_task_info.io_addrs_[35], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[36], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[37], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[38], 0x4);
+  EXPECT_EQ(fusion_task_info.io_addrs_[39], fm_base + 6100);
+  EXPECT_EQ(fusion_task_info.io_addrs_[40], fm_base + 6200);
+
+  // l0 excetion dump校验； 旧的l0 exception dump 流程未校验，待补充
+  // iow的长度
+  auto units = ge::DumpStub::GetInstance().GetStaticUnits();
+  ASSERT_EQ(units.size(), 1);
+  ASSERT_EQ(units[0].size(), 23);
+  EXPECT_EQ(units[0][0], 32);    // i0
+  EXPECT_EQ(units[0][1], 32);    // i1
+  EXPECT_EQ(units[0][2], 0);     // hold
+  EXPECT_EQ(units[0][3], 112);   // idesc1
+  EXPECT_EQ(units[0][4], 1024);    // i4
+  EXPECT_EQ(units[0][5], 32);    // o0
+  EXPECT_EQ(units[0][6], 32);    // o1
+  EXPECT_EQ(units[0][7], 112);   // 0desc1
+  EXPECT_EQ(units[0][8], 1024);    // o4
+  EXPECT_EQ(units[0][9], 0);     // hcom
+  EXPECT_EQ(units[0][10], 512);   // ws
+  EXPECT_EQ(units[0][11], 1);     // i1 dim
+  EXPECT_EQ(units[0][12], 8);    //
+  EXPECT_EQ(units[0][13], 1);    // i2 dim
+  EXPECT_EQ(units[0][14], 8);    //
+  EXPECT_EQ(units[0][16], 4);    //
+  EXPECT_EQ(units[0][17], 4);    //
+  EXPECT_EQ(units[0][18], 4);    //
+  EXPECT_EQ(units[0][19], 4);    //
+  EXPECT_EQ(units[0][20], 0);    // o1
+  EXPECT_EQ(units[0][21], 0);    // o2
+  EXPECT_EQ(units[0][22], 0);    // o3
+
+  ge::DumpStub::GetInstance().Clear();
+
+  // data dump 输入输出在args table表中的偏移
+  auto cust_to_relevant = fusion_task_info.cust_to_relevant_offset_;
+  std::map<uint64_t, uint64_t> golden = { {0, 0}, {1, 1}, {2, 26}, {3, 27}, {4, 4}, {5, 5}, {6, 6}, {7, 39}, {8, 40}, {9, 8}};
+  EXPECT_EQ(golden, cust_to_relevant);
+
+
+  EXPECT_EQ(fusion_task_info.Distribute(), SUCCESS);
+  // rt_args_ex_ 校验
+  EXPECT_EQ(fusion_task_info.rt_args_ex_.argsSize, 41 * sizeof(uint64_t) + 15 * sizeof(uint64_t)); // ws* 16 uint32_t
+
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
+  free((void*)args[0].dev_addr);
+  rtFree((void*)model.globalworkspace_overflow_addr_);
+}
+
 
 TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   DavinciModel model(0, nullptr);
