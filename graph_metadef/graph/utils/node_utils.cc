@@ -10,6 +10,7 @@
 #include "graph/utils/node_utils.h"
 #include <stack>
 #include <securec.h>
+#include "graph/debug/ge_log.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/graph_utils.h"

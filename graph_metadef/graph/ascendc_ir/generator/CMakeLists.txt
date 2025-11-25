@@ -1,4 +1,4 @@
-include(${METADEF_DIR}/cmake/build_type.cmake)
+include(${GE_METADEF_DIR}/cmake/build_type.cmake)
 add_library(aihac_ir_register SHARED
         ascir_register.cc
         ascir_registry.cc

@@ -7,6 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+include(../graph_metadef/cmake/common_funcs.cmake)
 add_subdirectory(slice)
 if (BUILD_METADEF AND (${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
     add_subdirectory(metadef)

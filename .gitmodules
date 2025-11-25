@@ -1,4 +1,0 @@
-[submodule "base/metadef"]
-	path = base/metadef
-	url = https://gitcode.com/cann/metadef-dev.git
-	branch = master

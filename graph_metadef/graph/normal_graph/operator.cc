@@ -15,7 +15,7 @@
 #include <queue>
 #include <set>
 #include "graph/operator_factory.h"
-#include "debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "debug/ge_op_types.h"
 #include "graph/debug/ge_util.h"
 #include "graph/attr_value.h"

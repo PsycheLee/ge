@@ -101,6 +101,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     runtime_headers
     msprof_headers
     cce_headers
+    air_headers
     -Wl,--as-needed
     GTest::gtest
     error_manager

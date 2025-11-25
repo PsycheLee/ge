@@ -26,7 +26,7 @@
 #include "utils/acl_op_executor_attr_utils.h"
 #include "utils/acl_op_executor_file_utils.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "external/ge/ge_allocator.h"
+#include "ge/ge_allocator.h"
 
 namespace {
 std::atomic<std::uint64_t> atomicModelId(0UL);

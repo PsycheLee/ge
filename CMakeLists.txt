@@ -180,35 +180,20 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(TARGET_SYSTEM_NAME "Linux")
     set(OP_PROTO_DIR ${ASCEND_INSTALL_PATH}/opp/built-in/op_proto/inc)
 
-    set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
-
-    # 兼容处理
-    if(NOT BUILD_PKG_COMPONENT AND NOT ENABLE_PKG)
-        if (EXISTS ${METADEF_DIR}/proto)
-            set(GE_METADEF_DIR ${METADEF_DIR})
-            set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
-        else ()
-            set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
-            set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
-        endif ()
+    if (EXISTS ${AIR_CODE_DIR}/../metadef)
+        set(METADEF_DIR ${AIR_CODE_DIR}/../metadef)
     else ()
-        set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
-        set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
-    endif ()
+        set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
+    endif()
+
+    set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
+
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
     set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 
     include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
-    if (BUILD_METADEF AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
-        add_subdirectory(${METADEF_DIR})
-    endif ()
-
-    message(STATUS "copy head files from ${METADEF_DIR}/inc to ${AIR_CODE_DIR}/inc/graph_metadef")
-    # 兼容以./方式包含其他头文件，如#include "./operator.h"
-    file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
-    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${AIR_CODE_DIR}/inc/graph_metadef/external/graph)
-
 else ()
     # 黄区编译
     set(PARSER_DIR ${TOP_DIR}/parser)
@@ -226,7 +211,6 @@ else ()
     endif ()
 endif ()
 include(cmake/python_depends.cmake)
-include(${METADEF_DIR}/cmake/common_funcs.cmake)
 
 set(METADEF_PROTO_DIR ${GE_METADEF_DIR}/proto)
 
@@ -237,7 +221,7 @@ cmake_print_variables(GE_METADEF_DIR)
 cmake_print_variables(PARSER_DIR)
 cmake_print_variables(METADEF_PROTO_DIR)
 
-if (TARGET metadef_headers AND (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     add_subdirectory(${AIR_CODE_DIR}/inc/graph_metadef)
 endif()
 
@@ -627,7 +611,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
-        install(DIRECTORY ${AIR_CODE_DIR}/base/metadef/inc/external/
+        install(DIRECTORY ${AIR_CODE_DIR}/inc/graph_metadef/external/
                           ${AIR_CODE_DIR}/inc/parser/external/
                           ${AIR_CODE_DIR}/inc/external/
             DESTINATION ${ARCH_LINX_PATH}/include

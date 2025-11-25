@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS error_manager metadef opp_registry rt2_registry_static metadef_headers)
+foreach(_cmake_expected_target IN ITEMS error_manager metadef exe_graph opp_registry rt2_registry_static metadef_headers)
   list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
   if(TARGET "${_cmake_expected_target}")
     list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -41,47 +41,23 @@ unset(_cmake_expected_targets)
 
 # Compute the installation prefix relative to this file.
 set(metadef_INSTALL_PREFIX ${ASCEND_INSTALL_PATH})
-set(metadef_PREFIX ${CMAKE_CURRENT_LIST_DIR}/../../base/metadef)
 
 include(CMakePrintHelpers)
 cmake_print_variables(metadef_INSTALL_PREFIX)
-cmake_print_variables(metadef_PREFIX)
 
 add_library(error_manager SHARED IMPORTED)
 
-set_target_properties(error_manager PROPERTIES
-  INTERFACE_LINK_LIBRARIES "metadef_headers"
-)
-
 add_library(metadef SHARED IMPORTED)
+
+add_library(exe_graph SHARED IMPORTED)
 
 add_library(opp_registry SHARED IMPORTED)
 
 add_library(rt2_registry_static STATIC IMPORTED)
 
-set_target_properties(rt2_registry_static PROPERTIES
-        INTERFACE_LINK_LIBRARIES "metadef_headers"
-        )
-
-add_library(metadef_headers INTERFACE IMPORTED)
-
-target_include_directories(metadef_headers INTERFACE
-    ${metadef_PREFIX}
-    ${metadef_PREFIX}/inc
-    ${metadef_PREFIX}/inc/common
-    ${metadef_PREFIX}/inc/exe_graph
-    ${metadef_PREFIX}/inc/external
-    ${metadef_PREFIX}/inc/graph
-    ${metadef_PREFIX}/inc/graph/utils
-    ${metadef_PREFIX}/inc/register
-    ${metadef_PREFIX}/base
-    ${metadef_PREFIX}/pkg_inc
-)
-
 if(CMAKE_VERSION VERSION_LESS 3.0.0)
   message(FATAL_ERROR "This file relies on consumers using CMake 3.0.0 or greater.")
 endif()
-
 
 set_property(TARGET error_manager APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(error_manager PROPERTIES
@@ -95,6 +71,13 @@ set_target_properties(metadef PROPERTIES
         IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "error_manager;c_sec;alog;"
         IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libmetadef.so"
         IMPORTED_SONAME_DEBUG "libmetadef.so"
+        )
+
+set_property(TARGET exe_graph APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+set_target_properties(exe_graph PROPERTIES
+        IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "error_manager;c_sec;alog;"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libexe_graph.so"
+        IMPORTED_SONAME_DEBUG "libexe_graph.so"
         )
 
 set_property(TARGET opp_registry APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
