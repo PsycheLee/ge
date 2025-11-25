@@ -1109,11 +1109,6 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
            compute_ops.size(), min_compute_nodes);
     return true;
   }
-  if (fuse_attrs->GetOriginOutputBuffers().size() > 1U) {
-    GELOGD("Skip lifting node %s as num origin output anchors %zu > 1", node->GetName().c_str(),
-           fuse_attrs->GetOriginOutputBuffers().size());
-    return true;
-  }
 
   if (!fuse_attrs->GetOptimizedInputBuffers().empty()) {
     auto optimized_input_buffers = fuse_attrs->GetOptimizedInputBuffers();

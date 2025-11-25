@@ -160,6 +160,7 @@ using ReuseScheduleGroupPtr = std::shared_ptr<ReuseScheduleGroup>;
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::string graph_name;
+  std::string score_func;
   std::string sub_case_tag; // Reduce切R，优先切R轴的模板
   Expr workspace_size;  // 用于描述workspace占用
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束

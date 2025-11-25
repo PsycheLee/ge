@@ -21,9 +21,20 @@
         <arch>$(ARCH)</arch>
     </generate_info>
     <version_info install="true" install_path="dflow-executor" install_own="$username:$usergroup" install_mod="440"/>
+    <dir_info value="dflow-executor" install_path="dflow-executor" install_type="all">
+        <path value="dflow-executor/script" install_mod="555"/>
+        <path value="dflow-executor/bin" install_mod="555"/>
+    </dir_info>
+    <file_info value="dflow-executor_script" copy_type="source" src_path="" dst_path="dflow-executor/bin" install_path="dflow-executor/bin">
+        <file value="prereq_check.bash" install_mod="550"/>
+        <file value="prereq_check.csh" install_mod="550"/>
+        <file value="prereq_check.fish" install_mod="550"/>
+        <file value="setenv.bash" install_mod="550"/>
+        <file value="setenv.csh" install_mod="550"/>
+        <file value="setenv.fish" install_mod="550"/>
+    </file_info>
     <file_info value="dflow-executor_script" copy_type="source" src_path="" dst_path="dflow-executor" install_path="dflow-executor">
         <file value="script" entity="true"/>
-        <file value="bin" entity="true"/>
         <file value="version.info" dst_path="."/>
     </file_info>
     <block_info dependtree="false" dst_path="dflow-executor" block_conf_path="ascend">
@@ -33,10 +44,4 @@
         <block name="DflowExecutorInc"/>
         <block name="DflowExecutorBin"/>
     </block_info>
-    <dir_info value="dflow-executor" install_path="dflow-executor" install_type="all">
-        <path value="dflow-executor/script" install_mod="555"/>
-        <path value="dflow-executor/bin" install_mod="555"/>
-        <path value="dflow-executor/lib64" install_mod="555"/>
-        <path value="dflow-executor/include" install_mod="555"/>
-    </dir_info>
 </config>
