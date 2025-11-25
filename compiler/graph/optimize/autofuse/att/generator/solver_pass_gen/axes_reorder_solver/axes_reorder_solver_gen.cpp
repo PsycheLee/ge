@@ -385,11 +385,11 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
     codes += "  }\n";
     return codes;
   }
-  for (uint32_t i=0u; i < input_args_.size(); ++i) {
+  for (uint32_t i = 0u; i < input_args_.size(); ++i) {
     codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars["
         + std::to_string(i) + "]->value);\n";
   }
-  for (uint32_t i=0u; i < local_buffer_tiling_vars_.size(); ++i) {
+  for (uint32_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
     codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(input_.local_buffer_vars["
         + std::to_string(i) + "]->value);\n";
   }
@@ -914,6 +914,19 @@ std::string AxesReorderSolverGen::GenPgoSetMaxBlockDim() const {
   return code;
 }
 
+std::string AxesReorderSolverGen::IsEnableBlockLoopTradeOffByPerf() const {
+  std::string res = "true";
+  if (tiling_schedule_config_table_ != nullptr) {
+    bool enable_trade_off =
+        (tiling_schedule_config_table_->GetTradeOffConfig().default_enable) || (enable_multicore_ub_tradeoff_);
+    // 开启trade off后需要禁用自动核内循环调节
+    if (enable_trade_off || !tiling_schedule_config_table_->IsEnableBlockLoopAutoTune()) {
+      res = "false";
+    }
+  }
+  return res;
+}
+
 std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   std::string codes;
   std::vector<Expr> all_cons;
@@ -923,48 +936,35 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "  bool ExecuteAxesReorderSolver(" + type_name_ + "& tiling_data) {\n";
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
-  auto trade_off_config = (tiling_schedule_config_table_ != nullptr)
+  auto trade_off_config = ((tiling_schedule_config_table_ != nullptr) && !enable_group_parallel_)
                               ? tiling_schedule_config_table_->GetTradeOffConfig()
                               : TradeOffConfig();
   codes += GenInput(trade_off_config, all_cons);
   codes += "    " + class_name + " solver(input);\n";
-  std::string high_perf_val = "false";
+  const ge::char_t *high_perf_val = enable_high_perf_ ? "true" : "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
-
   // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能
-  std::string enable_block_loop_trade_off_by_perf =
-      (((tiling_schedule_config_table_ != nullptr) &&
-        (tiling_schedule_config_table_->GetTradeOffConfig().default_enable)) ||
-       (enable_multicore_ub_tradeoff_))
-          ? "false"
-          : "true";
   // 使能PGO时再修改对应代码
   // 仅显式指定为0时为剪枝算法，默认为控核
-  if (enable_high_perf_) {
-    high_perf_val = "true";
-  }
-  bool is_block_loop_auto_tune =
-      tiling_schedule_config_table_ != nullptr && !tiling_schedule_config_table_->IsEnableBlockLoopAutoTune();
-  if (is_block_loop_auto_tune) {
-    GELOGD("EnableBlockLoopAutoTune is false");
-    enable_block_loop_trade_off_by_perf = "false";
-  }
-
   if (enable_autofuse_pgo_) {
     codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
     codes += "      input.ub_threshold = 0;\n";
     codes += "      input.corenum_threshold = 1;\n";
-    codes += "      if (!solver.Run(true, false, " + high_perf_val + ")) { \n";
+    codes += "      if (!solver.Run(true, false, " + std::string(high_perf_val) + ")) { \n";
     codes += "        return false;\n";
     codes += "      }\n";
     codes += "    } else {\n";
   }
-  std::string enable_multicore_ub_tradeoff =
+  const auto enable_block_loop_trade_off_by_perf = IsEnableBlockLoopTradeOffByPerf();
+  const std::string enable_multicore_ub_tradeoff =
       ((enable_multicore_ub_tradeoff_ || trade_off_config.default_enable) && hit_pattern) ? "true" : "false";
   codes += "    if (!solver.Run(" + enable_multicore_ub_tradeoff + ", " + enable_block_loop_trade_off_by_perf + ", " +
            high_perf_val + ")) {\n";
-  GELOGD("Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d",
-         high_perf_val.c_str(), hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_);
+  GELOGD(
+      "Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d, "
+      "parallel enable flag:%d, enable_block_loop_trade_off_by_perf:%s",
+      high_perf_val, hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_, enable_group_parallel_,
+      enable_block_loop_trade_off_by_perf.c_str());
   // 使能高性能tiling模式并且命中ub多核可调优patterns
   codes += "      return false;\n";
   codes += "    }\n";
