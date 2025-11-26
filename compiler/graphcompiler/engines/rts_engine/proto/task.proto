@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -6,6 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+
 syntax = "proto3";
 
 package domi;
@@ -27,7 +28,6 @@ message ModelTaskDef {
     uint64 weight_addr = 17;  // weight addr
     uint32 batch_num = 18;
 }
-
 
 message TaskDef {
     uint32 id = 1;
@@ -69,6 +69,7 @@ message TaskDef {
     NpuClearFloatDebugStatusDef npu_clear_float_debug_status = 50;
     CmoAddrTaskDef cmo_addr_task = 51;
     UpdatePcTaskDef update_pc_task = 52;
+    FusionTaskDef fusion_task = 53;
 }
 
 message KernelDef {
@@ -172,7 +173,6 @@ message MemcpyAsyncDef {
     uint32 kind = 5;
     uint32 op_index = 6;
     string args_format = 7;
-    bool package_version = 8; //新增字段，用于标识包版本，默认为true。新包
 }
 
 message StreamSwitchDef {
@@ -962,3 +962,100 @@ message SubmodelStatus {
   DataFlowException exception = 4;
 }
 
+message LaunchAttributeValue {
+  message Group {
+    uint32 group_dim = 1;
+    uint32 group_block_dim = 2;
+  }
+
+  oneof attribute_value {
+    uint32 block_dim = 1;
+    uint32 dynamic_share_mem_size = 2;
+    Group group = 3;
+    uint32 qos = 4;
+    uint32 part_id = 5;
+    uint32 schem_model = 6;
+    uint32 block_dim_offset = 7;
+    uint32 dump_flag = 8;
+  }
+}
+
+message LaunchAttribute {
+    enum LaunchAttributeId {
+        BLOCKDIM = 0;
+        DYNAMIC_SHARE_MEM_SIZE = 1;
+        GROUP = 2;
+        QOS = 3;
+        PARTID = 4;
+        SCHEMMODE = 5;
+        BLOCKDIM_OFFSET = 6;
+        DUMPFLAG = 7;
+        MAX = 8;
+    }
+    LaunchAttributeId id = 1;
+    LaunchAttributeValue value = 2;
+}
+
+message LaunchConfig {
+    repeated LaunchAttribute launch_attribute = 1;
+}
+
+message AicoreFusionTaskInfo {
+    KernelContext context = 1;
+    bool is_all_kernel = 2;
+    LaunchConfig config = 3;
+}
+
+message AicpuFusionTaskInfo {
+    KernelContext context = 1;
+    uint32 flags = 2;
+    uint32 block_dim = 3;
+    string so_name = 4;
+    string kernel_name = 5;
+    bytes kernel_ext_info = 6;
+}
+
+message CcuTaskInfo {
+    uint32 die_id = 1;
+    uint32 mission_id = 2;
+    uint32 timeout = 3;
+    uint32 inst_start_id = 4;
+    uint32 inst_cnt = 5;
+    uint32 key = 6;
+    uint32 arg_size = 7;
+    repeated uint64 args = 9;
+}
+
+message CcuTaskGroup {
+    repeated CcuTaskInfo ccu_task_info = 1;
+    repeated string group = 2;
+}
+
+message FusionSubTaskDef {
+    oneof sub_task_info {
+        AicoreFusionTaskInfo aicore_fusion_task_info = 1;
+        AicpuFusionTaskInfo aicpu_fusion_task_info = 2;
+        CcuTaskGroup ccu_task_group = 3;
+    }
+}
+
+message FusionSubTaskInfo {
+    enum FusionType {
+        HCOM_CPU = 0;
+        AICPU = 1;
+        AICORE = 2;
+        CCU = 3;
+        END = 4;
+    }
+
+    FusionType type = 1;
+    FusionSubTaskDef task = 2;
+}
+
+
+message FusionTaskDef {
+    uint32 op_index = 1;
+    string args_format = 2;
+    uint32 kfc_args_format_offset = 3;
+    repeated FusionSubTaskInfo fusion_sub_task_info = 4;
+}
