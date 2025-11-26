@@ -53,3 +53,8 @@ target_include_directories(ut_graph PRIVATE
     ${GE_METADEF_TEST_DIR}/ut/graph
     ${GE_METADEF_TEST_DIR}/ut/graph/common
 )
+
+target_link_options(ut_graph PRIVATE
+        -Wl,--disable-new-dtags
+        -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
+        )
