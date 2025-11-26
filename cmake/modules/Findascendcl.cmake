@@ -78,7 +78,7 @@ if(ascendcl_FOUND)
 
     add_library(ascendcl_headers INTERFACE IMPORTED)
     set_target_properties(ascendcl_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${ascendcl_INCLUDE_DIR};${ascendcl_INCLUDE_DIR}/acl"
+        INTERFACE_INCLUDE_DIRECTORIES "${ascendcl_INCLUDE_DIR}/acl"
     )
 
     include(CMakePrintHelpers)

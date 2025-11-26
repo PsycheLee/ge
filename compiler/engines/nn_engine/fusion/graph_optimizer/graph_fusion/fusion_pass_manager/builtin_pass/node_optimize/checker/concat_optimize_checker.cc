@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/checker/concat_optimize_checker.h"
-#include <external/graph/types.h>
+#include "graph/types.h"
 #include <algorithm>
 #include "common/platform_utils.h"
 #include "common/fe_context_utils.h"

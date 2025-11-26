@@ -11,6 +11,12 @@
 set -e
 
 BASEPATH=$(cd "$(dirname $0)/.."; pwd)
+echo "PYTHONPATH:${PYTHONPATH}"
+echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
+unset LD_LIBRARY_PATH
+unset PYTHONPATH
+echo "PYTHONPATH:${PYTHONPATH}"
+echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 
 # print usage message
 usage() {

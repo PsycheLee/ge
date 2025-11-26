@@ -183,9 +183,9 @@ EsCTensor *EsCreateEsCTensor(const void *data, const int64_t *dim, int64_t dim_n
     case C_DT_BOOL:
       return EsCreateEsCTensorHelper<bool, ge::DT_BOOL>(data, dim, dim_num, format);
     default:
-      REPORT_INPUT_ERROR(
-          "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-          std::vector<std::string>({"data_type", ge::TypeUtils::DataTypeToAscendString(static_cast<ge::DataType>(data_type)).GetString(), "Doesn't support current data type."}));
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char*>({"parameter", "value", "reason"}),
+          std::vector<const char*>({"data_type", ge::TypeUtils::DataTypeToAscendString(static_cast<ge::DataType>(data_type)).GetString(), "Doesn't support current data type."}));
       GELOGE(ge::GRAPH_FAILED, "[Create][EsCTensor] unsupported data type %s", ge::TypeUtils::DataTypeToAscendString(static_cast<ge::DataType>(data_type)).GetString());
       break;
   }

@@ -15,11 +15,16 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_desc_utils.h"
+#include "mmpa/mmpa_api.h"
+#include "framework/common/string_util.h"
+#include "graph/utils/file_utils.h"
 #include "runtime/kernel.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace {
+const std::string kFwkAcllibPath = "fwkacllib/lib64";
+
 uint32_t GetOpIndexKernel(const domi::TaskDef &task_def) {
   return task_def.kernel().context().op_index();
 }
@@ -34,6 +39,42 @@ uint32_t GetOpIndexLabelGoto(const domi::TaskDef &task_def) {
 
 uint32_t GetOpIndexLabelSet(const domi::TaskDef &task_def) {
   return task_def.label_set().op_index();
+}
+
+Status GetBinRealPath(const std::string &switch_kernel_name, std::string &bin_real_path) {
+  const char_t *ascend_home_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, ascend_home_path);
+  GE_ASSERT_NOTNULL(ascend_home_path);
+  std::string bin_path = std::string(ascend_home_path) + "/" + kFwkAcllibPath + "/" + switch_kernel_name;
+  bin_real_path = RealPath(bin_path.c_str());
+  GE_ASSERT_TRUE(!bin_real_path.empty(), "Get binary file path is invalid, path: %s", bin_path.c_str());
+  return GRAPH_SUCCESS;
+}
+
+Status GetKernelBinByName(const std::string &bin_real_path, std::unique_ptr<char_t []> &buf, uint32_t &buf_len) {
+  std::ifstream file(bin_real_path.c_str(), std::ios::binary | std::ios::in);
+  GE_ASSERT_TRUE(file.is_open(), "file: %s does not exist or is unaccessible.", bin_real_path.c_str());
+  GE_MAKE_GUARD(file_guard, [&file]() {
+    (void)file.close();
+  });
+  const std::streampos begin = file.tellg();
+  (void)file.seekg(0, std::ios::end);
+  const std::streampos end = file.tellg();
+  buf_len = static_cast<uint32_t>(end - begin);
+  GE_ASSERT_TRUE(static_cast<int32_t>(buf_len) > 0, "file: %s is empty.", bin_real_path.c_str());
+  buf = MakeUnique<char_t []>(buf_len);
+  GE_ASSERT_NOTNULL(buf);
+  (void)file.seekg(0, std::ios::beg);
+  (void)file.read(buf.get(), buf_len);
+  return GRAPH_SUCCESS;
+}
+
+Status GetKernelBin(const std::string &switch_kernel_name, std::unique_ptr<char_t []> &buf, uint32_t &buf_len) {
+  // nano rts replace
+  std::string bin_real_path;
+  GE_ASSERT_SUCCESS(GetBinRealPath(switch_kernel_name, bin_real_path));
+  GELOGI("switch bin full path: %s", bin_real_path.c_str());
+  return GetKernelBinByName(bin_real_path, buf, buf_len);
 }
 
 using GetOpIndexFunc = std::function<uint32_t(const domi::TaskDef &)>;
@@ -158,22 +199,18 @@ Status NanoDavinciModel::MatchIndexToTaskIndex(const uint32_t label_idx, uint32_
 
 Status NanoDavinciModel::NanoAddSwitchKernel(const OpDescPtr &op_desc) {
   (void)op_desc;
-  uint8_t *buf = nullptr;
+  std::unique_ptr<char_t []> buf = nullptr;
   uint32_t buf_len = 0U;
   const string switch_kernel_name = "switch_by_index.o";
-  const auto ret = rtGetKernelBin(switch_kernel_name.c_str(), PtrToPtr<uint8_t *, char_t *>(&buf), &buf_len);
-  GE_ASSERT_SUCCESS(static_cast<uint32_t>(ret), "[Call][rtGetKernelBin]kernel[%s] get bin fail",
-                    switch_kernel_name.c_str());
+  GE_ASSERT_SUCCESS(GetKernelBin(switch_kernel_name, buf, buf_len),
+      "[Call][GetKernelBin]kernel[%s] get bin fail", switch_kernel_name.c_str());
   GE_ASSERT_NOTNULL(buf);
-  std::vector<char> data(buf, PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(buf) + static_cast<uint64_t>(buf_len))));
+  std::vector<char_t> data(buf.get(), PtrToPtr<void, char_t>(ValueToPtr(PtrToValue(buf.get()) + static_cast<uint64_t>(buf_len))));
   const TBEKernelPtr tbe_kernel = MakeShared<OpKernelBin>(switch_kernel_name, std::move(data));
   GE_ASSERT_NOTNULL(tbe_kernel);
   GELOGD("Nano add switch kernel: %s", switch_kernel_name.c_str());
   auto &tbe_kernel_store = ge_model_->GetTBEKernelStore();
   tbe_kernel_store.AddTBEKernel(tbe_kernel);
-  GE_ASSERT_SUCCESS(static_cast<uint32_t>(rtFreeKernelBin(PtrToPtr<uint8_t, char_t>(buf))),
-                    "[Call][rtFreeKernelBin]kernel[%s] free fail", switch_kernel_name.c_str());
-
   return SUCCESS;
 }
 

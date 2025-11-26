@@ -64,6 +64,7 @@ target_link_libraries(cmd_flag_info_static PRIVATE
 		slog
 		mmpa_headers
 		static_mmpa
+		metadef_headers
 		-lrt
 		-ldl
 		)

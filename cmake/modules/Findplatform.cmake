@@ -78,7 +78,7 @@ if(platform_FOUND)
 
     add_library(platform_headers INTERFACE IMPORTED)
     set_target_properties(platform_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${platform_INCLUDE_DIR};${platform_INCLUDE_DIR}/platform"
+        INTERFACE_INCLUDE_DIRECTORIES "${platform_INCLUDE_DIR}/platform"
     )
 
     include(CMakePrintHelpers)

@@ -7,9 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/tbe_handle_store/kernel_store.h"
-#include "graph/utils/math_util.h"
+#include <functional>
 #include "base/err_msg.h"
+#include "common/elf_data.h"
+#include "graph/utils/math_util.h"
+#include "common/tbe_handle_store/kernel_store.h"
 
 namespace {
 constexpr uint32_t kKernelItemMagic = 0x5D776EFDU;
@@ -97,12 +99,10 @@ bool KernelStore::PreBuild() {
     // copy bin data to buff
     const errno_t mem_ret = memcpy_s(next_buffer, remain_len, kernel->GetBinData(), bin_len);
     GE_ASSERT_EOK(mem_ret, "[PreBuild][memcpy] failed");
-
     // get bin data offset in kernel
     uint32_t bin_data_offset = 0U;
-    const auto ret = rtGetElfOffset(const_cast<void *>(PtrToPtr<uint8_t, void>(kernel->GetBinData())),
-                                    static_cast<uint32_t>(bin_len), &bin_data_offset);
-    GE_ASSERT_SUCCESS(ret, "[PreBuild][rtGetElfOffset] failed get bin data offset");
+    GE_ASSERT_SUCCESS(Elf::GetElfOffset(const_cast<uint8_t *>(kernel->GetBinData()), static_cast<uint32_t>(bin_len),
+        bin_data_offset), "[PreBuild][GetElfOffset] failed get bin data offset");
 
     // calc kernel bin data offset in buff
     const uint32_t total_offset = buff_offset + bin_data_offset;

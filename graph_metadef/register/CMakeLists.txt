@@ -298,6 +298,7 @@ add_library(stub_register SHARED ${STUB_SRC_LIST})
 add_dependencies(stub_register metadef_protos register_stub)
 
 target_include_directories(stub_register PRIVATE
+    ${METADEF_DIR}/inc
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos

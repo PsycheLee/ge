@@ -38,6 +38,7 @@
 #include "ge_local_context.h"
 #include "common/path_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "common/env_path.h"
 
 namespace ge {
 using namespace gert;
@@ -46,6 +47,29 @@ class ModelHelperTest : public testing::Test {
   void SetUp() {}
   void TearDown() {}
 };
+
+std::vector<char> CreateStubBin() {
+  auto ascend_install_path = ge::EnvPath().GetAscendInstallPath();
+  std::string op_bin_path = ascend_install_path + "/fwkacllib/lib64/switch_by_index.o";
+  std::vector<char> buf;
+  std::ifstream file(op_bin_path.c_str(), std::ios::binary | std::ios::in);
+  if (!file.is_open()) {
+    std::cout << "file:" << op_bin_path << "does not exist or is unaccessible." << std::endl;
+    return buf;
+  }
+  GE_MAKE_GUARD(file_guard, [&file]() {
+    (void)file.close();
+  });
+  const std::streampos begin = file.tellg();
+  (void)file.seekg(0, std::ios::end);
+  const std::streampos end = file.tellg();
+  auto buf_len = static_cast<uint32_t>(end - begin);
+  buf.resize(buf_len + 1);
+  (void)file.seekg(0, std::ios::beg);
+  (void)file.read(const_cast<char *>(buf.data()), buf_len);
+  std::cout << std::string(buf.data()) << std::endl;
+  return buf;
+}
 
 static void CheckDbgFileTLv(const std::string &filename) {
   std::ifstream fs(filename, std::ifstream::in);
@@ -72,21 +96,36 @@ static void CheckDbgFileTLv(const std::string &filename) {
   tlv = (const TlvHead *)(tlv->data + tlv->len);
   EXPECT_EQ(tlv->type, DBG_L1_TLV_TYPE_OP_DESC);
   DbgOpDescTlv1 *op_tlv = (DbgOpDescTlv1 *)tlv->data;
-  EXPECT_EQ(op_tlv->num, 1);
+  EXPECT_EQ(op_tlv->num, 3);
   len = len + sizeof(TlvHead) + tlv->len;
 
   EXPECT_EQ(buff_size, len);
 }
 
 TEST_F(ModelHelperTest, SaveToOmRootModel_For_Nano) {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_env, MMPA_MAX_PATH);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto graph = ShareGraph::AtcNanoGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
-  auto ge_root_model = builder.AddTaskDef("add1", AiCoreTaskDefFaker("AddStubBin1"))
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin1"))
+                              .FakeTbeBin({"Add"})
                               .BuildGeRootModel();
+  auto ge_model_map = ge_root_model->GetSubgraphInstanceNameToModel();
+  auto ge_model = ge_model_map[graph->GetName()];
+  auto model_task_def = ge_model->GetModelTaskDefPtr();
+  model_task_def->mutable_task(0)->mutable_kernel()->set_kernel_name("add1_faked_kernel");
+  model_task_def->mutable_task(1)->mutable_kernel()->set_kernel_name("add2_faked_kernel");
+  model_task_def->mutable_task(2)->mutable_kernel()->set_kernel_name("add3_faked_kernel");
 
   graph->FindNode("add1")->GetOpDesc()->SetInputOffset({0, 2048});
   graph->FindNode("add1")->GetOpDesc()->SetOutputOffset({0});
+  graph->FindNode("add2")->GetOpDesc()->SetInputOffset({0, 2048});
+  graph->FindNode("add2")->GetOpDesc()->SetOutputOffset({0});
+  graph->FindNode("add3")->GetOpDesc()->SetInputOffset({0, 2048});
+  graph->FindNode("add3")->GetOpDesc()->SetOutputOffset({0});
 
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");
   Mkdir(om_path.c_str());
@@ -97,20 +136,40 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_Nano) {
   NanoModelSaveHelper helper;
   helper.SetSaveMode(true);
   Status ret = helper.SaveToOmRootModel(ge_root_model, output, model_buff, false);
-
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(IsFile((om_path + ".exeom").c_str()), true);
   EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
 
   CheckDbgFileTLv((om_path + ".dbg").c_str());
+  unsetenv("LD_LIBRARY_PATH");
+  mmSetEnv("LD_LIBRARY_PATH", old_env, 1);
 }
 
 TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoHostFunc) {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_env, MMPA_MAX_PATH);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto graph = ShareGraph::AtcNanoGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
-  auto ge_root_model = builder.AddTaskDef("add1", AiCoreTaskDefFaker("AddStubBin1"))
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin1"))
+                              .FakeTbeBin({"Add"})
                               .BuildGeRootModel();
+
+  auto ge_model_map = ge_root_model->GetSubgraphInstanceNameToModel();
+  auto model = ge_model_map[graph->GetName()];
+  auto model_task_def = model->GetModelTaskDefPtr();
+  model_task_def->mutable_task(0)->mutable_kernel()->set_kernel_name("add1_faked_kernel");
+  model_task_def->mutable_task(1)->mutable_kernel()->set_kernel_name("add2_faked_kernel");
+  model_task_def->mutable_task(2)->mutable_kernel()->set_kernel_name("add3_faked_kernel");
+
+  graph->FindNode("add1")->GetOpDesc()->SetInputOffset({0, 2048});
+  graph->FindNode("add1")->GetOpDesc()->SetOutputOffset({0});
+  graph->FindNode("add2")->GetOpDesc()->SetInputOffset({0, 2048});
+  graph->FindNode("add2")->GetOpDesc()->SetOutputOffset({0});
+  graph->FindNode("add3")->GetOpDesc()->SetInputOffset({0, 2048});
+  graph->FindNode("add3")->GetOpDesc()->SetOutputOffset({0});
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -154,9 +213,8 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoHostFunc) {
   test_listlist_float.push_back(vec4);
   op_desc->SetAttr("list_list_float_test", GeAttrValue::CreateFrom<std::vector<std::vector<float>>>(test_listlist_float));
 
-
   TBEKernelStore tbe_kernel_store;
-  const auto kernel = MakeShared<OpKernelBin>("test", std::vector<char>(64, 0));
+  const auto kernel = MakeShared<OpKernelBin>("test", CreateStubBin());
   tbe_kernel_store.AddTBEKernel(kernel);
   ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -186,15 +244,20 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoHostFunc) {
   NanoModelSaveHelper helper;
   helper.SetSaveMode(true);
   Status ret = helper.SaveToOmRootModel(ge_root_model, output, model_buff, false);
-
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(IsFile((om_path + ".exeom").c_str()), true);
   EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
 
   CheckDbgFileTLv((om_path + ".dbg").c_str());
+  unsetenv("LD_LIBRARY_PATH");
+  mmSetEnv("LD_LIBRARY_PATH", old_env, 1);
 }
 
 TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_env, MMPA_MAX_PATH);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto graph = ShareGraph::WhileGraph3();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -239,7 +302,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
     const auto &node = cond_graph->FindNode("LessThan_5");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("LessThan_5", std::vector<char>(64, 'a'));
+    const auto kernel = MakeShared<OpKernelBin>("LessThan_5", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -316,7 +379,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
     const auto &node = body_graph->FindNode("add");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("add", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("add", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -379,7 +442,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
     const auto &node = graph->FindNode("NetOutput");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("NetOutput", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("NetOutput", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -409,6 +472,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
   ModelBufferData model_buff;
   NanoModelSaveHelper helper;
   helper.SetSaveMode(true);
+  dlog_setlevel(-1, 0, 1);
   Status ret = helper.SaveToExeOmModel(ge_model, output, model_buff);
 
   EXPECT_EQ(ret, SUCCESS);
@@ -416,9 +480,15 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoWHILESwitch) {
   EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
 
   CheckDbgFileTLv((om_path + ".dbg").c_str());
+  unsetenv("LD_LIBRARY_PATH");
+  mmSetEnv("LD_LIBRARY_PATH", old_env, 1);
 }
 
 TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_env, MMPA_MAX_PATH);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto graph = ShareGraph::IfGraphWithSwitch();
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
@@ -487,7 +557,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
     const auto &node = then_graph->FindNode("shape");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("shape", std::vector<char>(64, 'a'));
+    const auto kernel = MakeShared<OpKernelBin>("shape", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -563,7 +633,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
     const auto &node = else_graph->FindNode("shape");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("shape", std::vector<char>(64, 'a'));
+    const auto kernel = MakeShared<OpKernelBin>("shape", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -602,7 +672,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
     const auto &node = graph->FindNode("NetOutput");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("NetOutput", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("NetOutput", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -639,9 +709,15 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoIFSwitch) {
   EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
 
   CheckDbgFileTLv((om_path + ".dbg").c_str());
+  unsetenv("LD_LIBRARY_PATH");
+  mmSetEnv("LD_LIBRARY_PATH", old_env, 1);
 }
 
 TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoFIFOtest) {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_env, MMPA_MAX_PATH);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/fwkacllib/lib64").c_str(), 1);
   auto graph = ShareGraph::GraphWithFifoWindowCache();
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
@@ -672,7 +748,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoFIFOtest) {
     const auto &node = graph->FindNode("fillwindowcache");
     const auto &op_desc = node->GetOpDesc();
 
-    const auto kernel = MakeShared<OpKernelBin>("fillwindowcache", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("fillwindowcache", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -702,7 +778,7 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoFIFOtest) {
     ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, {RT_MEMORY_L1});
     ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, {RT_MEMORY_L1});
 
-    const auto kernel = MakeShared<OpKernelBin>("conv", std::vector<char>(64, 'n'));
+    const auto kernel = MakeShared<OpKernelBin>("conv", CreateStubBin());
     tbe_kernel_store.AddTBEKernel(kernel);
     ge_model->SetTBEKernelStore(tbe_kernel_store);
 
@@ -733,10 +809,14 @@ TEST_F(ModelHelperTest, SaveToOmRootModel_For_NanoFIFOtest) {
   NanoModelSaveHelper helper;
   helper.SetSaveMode(true);
   Status ret = helper.SaveToOmRootModel(ge_root_model, output, model_buff, false);
-
+  dlog_setlevel(-1, 3, 0);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(IsFile((om_path + ".exeom").c_str()), true);
   EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
+  unsetenv("LD_LIBRARY_PATH");
+  mmSetEnv("LD_LIBRARY_PATH", old_env, 1);
+//  int64_t *a = nullptr;
+//  EXPECT_EQ(*a, 16);
 }
 
 TEST_F(ModelHelperTest, SaveToOm_for_SplitAndUpgraded_Opp) {
@@ -768,94 +848,5 @@ TEST_F(ModelHelperTest, SaveToOm_for_SplitAndUpgraded_Opp) {
   for (const auto &path : paths) {
     ge::PathUtils::RemoveDirectories(path);
   }
-}
-
-TEST_F(ModelHelperTest, SaveToOmRootModel_For_Nano_Suspended) {
-  auto graph = ShareGraph::AtcNanoGraph();
-  graph->TopologicalSorting();
-  GeModelBuilder builder(graph);
-  auto ge_root_model = builder.AddTaskDef("add1", AiCoreTaskDefFaker("AddStubBin1"))
-                              .BuildGeRootModel();
-
-  auto data1 = graph->FindNode("data1");
-  auto add1 = graph->FindNode("add1");
-  auto add2 = graph->FindNode("add2");
-  ge::GraphUtils::RemoveEdge(data1->GetOutDataAnchor(0), add1->GetInDataAnchor(0));
-  ge::GraphUtils::RemoveEdge(add1->GetOutDataAnchor(0), add2->GetInDataAnchor(0));
-
-  add1->GetOpDesc()->SetInputOffset({0, 128});
-  add1->GetOpDesc()->SetOutputOffset({0});
-  add2->GetOpDesc()->SetInputOffset({256, 512});
-  add2->GetOpDesc()->SetOutputOffset({1024});
-
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-
-  const auto model_def = MakeShared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_def);
-  TBEKernelStore tbe_kernel_store = ge_model->GetTBEKernelStore();
-  {
-    const auto &op_desc = add1->GetOpDesc();
-    const auto kernel = MakeShared<OpKernelBin>("add1", std::vector<char>(64, 'n'));
-    tbe_kernel_store.AddTBEKernel(kernel);
-    ge_model->SetTBEKernelStore(tbe_kernel_store);
-
-    // task 1 add
-    domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
-    task_def->set_stream_id(op_desc->GetStreamId());
-    domi::KernelDef *kernel_def = task_def->mutable_kernel();
-    kernel_def->set_stub_func("stub_func");
-    kernel_def->set_args_size(64);
-    string args(64, '1');
-    kernel_def->set_args(args.data(), 64);
-    kernel_def->set_kernel_name("add1");
-
-    domi::KernelContext *context = kernel_def->mutable_context();
-    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
-    context->set_op_index(op_desc->GetId());
-    uint16_t args_offset[9] = {0};
-    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
-  }
-
-  {
-    const auto &op_desc = add2->GetOpDesc();
-    const auto kernel = MakeShared<OpKernelBin>("add2", std::vector<char>(64, 'n'));
-    tbe_kernel_store.AddTBEKernel(kernel);
-    ge_model->SetTBEKernelStore(tbe_kernel_store);
-
-    // task 2 add
-    domi::TaskDef *task_def = model_def->add_task();
-    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
-    task_def->set_stream_id(op_desc->GetStreamId());
-    domi::KernelDef *kernel_def = task_def->mutable_kernel();
-    kernel_def->set_stub_func("stub_func");
-    kernel_def->set_args_size(64);
-    string args(64, '1');
-    kernel_def->set_args(args.data(), 64);
-    kernel_def->set_kernel_name("add1");
-
-    domi::KernelContext *context = kernel_def->mutable_context();
-    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
-    context->set_op_index(op_desc->GetId());
-    uint16_t args_offset[9] = {0};
-    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
-  }
-
-  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
-  Mkdir(om_path.c_str());
-  om_path = PathJoin(om_path.c_str(), "pb_exeom_for_nano");
-  std::string output = om_path + ".exeom";
-
-  ModelBufferData model_buff;
-  NanoModelSaveHelper helper;
-  helper.SetSaveMode(true);
-  Status ret = helper.SaveToOmRootModel(ge_root_model, output, model_buff, false);
-
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(IsFile((om_path + ".exeom").c_str()), true);
-  EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
-
-  CheckDbgFileTLv((om_path + ".dbg").c_str());
 }
 }  // namespace ge

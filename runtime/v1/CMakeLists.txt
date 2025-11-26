@@ -72,6 +72,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/ffts_plus/ffts_plus_proto_transfer.cc
     graph/load/model_manager/task_info/fe/fusion_start_task_info.cc
     graph/load/model_manager/task_info/fe/fusion_stop_task_info.cc
+    graph/load/model_manager/task_info/fe/fusion_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_task_info.cc
     graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.cc
     graph/load/model_manager/task_info/fe/kernel_task_info.cc

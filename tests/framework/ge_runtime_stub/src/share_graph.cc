@@ -477,6 +477,10 @@ ComputeGraphPtr ShareGraph::AtcNanoGraph() {
   SetNoStorage(add1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {8});
   AttrUtils::SetBool(add1->GetOpDesc(), "globalworkspace_type", true);
   AttrUtils::SetInt(add1->GetOpDesc(), "globalworkspace_size", 32U);
+  std::vector<int64_t> in_memory_type_list = {2, 2};
+  std::vector<int64_t> out_memory_type_list = {2};
+  (void)ge::AttrUtils::SetListInt(add1->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, in_memory_type_list);
+  (void)ge::AttrUtils::SetListInt(add1->GetOpDesc(), ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, out_memory_type_list);
   add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
 
   auto add2 = graph->FindNode("add2");
@@ -484,11 +488,15 @@ ComputeGraphPtr ShareGraph::AtcNanoGraph() {
   SetNoStorage(add2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {8});
   AttrUtils::SetBool(add2->GetOpDesc(), "globalworkspace_type", true);
   AttrUtils::SetInt(add2->GetOpDesc(), "globalworkspace_size", 32U);
+  (void)ge::AttrUtils::SetListInt(add2->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, in_memory_type_list);
+  (void)ge::AttrUtils::SetListInt(add2->GetOpDesc(), ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, out_memory_type_list);
   add2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
 
   auto add3 = graph->FindNode("add3");
   AddCompileResult(add3, false);
   SetNoStorage(add3->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {8});
+  (void)ge::AttrUtils::SetListInt(add3->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, in_memory_type_list);
+  (void)ge::AttrUtils::SetListInt(add3->GetOpDesc(), ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, out_memory_type_list);
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"add3"});
