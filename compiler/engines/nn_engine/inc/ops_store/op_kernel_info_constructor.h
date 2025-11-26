@@ -19,7 +19,6 @@ namespace fe {
 struct OpContent {
   // optype
   std::string op_type_;
-  std::string ops_path_name_prefix_;
 
   // opType content map
   std::map<std::string, std::map<std::string, std::string>> map_kernel_info_;
