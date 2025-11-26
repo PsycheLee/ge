@@ -1491,6 +1491,8 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
+
   GraphId graph_id = 1;
   graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetGeRootModel(ge_root_model);

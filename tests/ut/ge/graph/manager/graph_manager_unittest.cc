@@ -103,10 +103,10 @@ void CreateSummaryCompiledModelWithStreamInfo(GraphNodePtr &graph_node, GeModelP
   auto relu2 = compute_graph->FindNode("relu2");
   relu2->GetOpDesc()->SetStreamId(2);
   AttrUtils::SetInt(relu2->GetOpDesc(), "_logic_stream_id", 2);
-  std::map<int64_t, int64_t> split_logic_stream_2_origin_logic_stream = {{0, 0}, {1, 1}, {2, 2}, {3, 3}};
-  compute_graph->SetExtAttr("_split_logic_stream_2_origin_logic_stream", split_logic_stream_2_origin_logic_stream);
-  std::vector<int64_t> custom_logical_stream_ids = {2};
-  compute_graph->SetExtAttr("_custom_logical_stream_ids", custom_logical_stream_ids);
+  std::string split_logic_stream_2_origin_logic_stream = "0:0,1:1,2:2,3:3";
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream",
+                    split_logic_stream_2_origin_logic_stream);
+  AttrUtils::SetStr(compute_graph, "_custom_logical_stream_ids", "2");
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
 
@@ -2864,6 +2864,7 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
@@ -3211,6 +3212,7 @@ void CreateSummaryCompiledModelWithTwoOutputs(GraphNodePtr &graph_node, GeModelP
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
@@ -3237,6 +3239,7 @@ void CreateSummaryCompiledModelWithTwoInputs(GraphNodePtr &graph_node, GeModelPt
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
@@ -3263,6 +3266,7 @@ void CreateSummaryCompiledModelWithTwoInputsAndTwoOutputs(GraphNodePtr &graph_no
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 

@@ -163,32 +163,6 @@ std::string PrintAttachedStreamId(const std::vector<int64_t> &attached_streams) 
   return s.str();
 }
 
-ge::Status SetLogicStreamIdAttr(const ge::ComputeGraphPtr &whole_graph) {
-  for (const ge::NodePtr &node : whole_graph->GetAllNodes()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    const int64_t stream_id = op_desc->GetStreamId();
-    if (stream_id != ge::kInvalidStream) {
-      GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, "_logic_stream_id", stream_id));
-      GELOGI("Op [%s] OpType [%s] logic stream id is %lld, ", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
-             stream_id);
-    }
-    const auto attached_stream_ids = op_desc->GetAttachedStreamIds();
-    auto attached_stream_num = attached_stream_ids.size();
-    if (attached_stream_num == 1U && (attached_stream_ids[0U] != ge::kInvalidStream)) {
-      // 兼容处理，老的om在加载时会根据这个属性获取原始逻辑stream id
-      GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, "_logic_attached_stream_id", attached_stream_ids[0U]));
-      GELOGI("Op [%s] OpType [%s] logic attached stream id is %lld", op_desc->GetName().c_str(),
-             op_desc->GetType().c_str(), attached_stream_ids[0U]);
-    } else if (attached_stream_num > 1U) {
-      GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(op_desc, "_logic_attached_stream_ids", attached_stream_ids));
-      GELOGI("Op [%s] OpType [%s] logic attached stream id is %s", op_desc->GetName().c_str(),
-             op_desc->GetType().c_str(), PrintAttachedStreamId(attached_stream_ids).c_str());
-    }
-  }
-  return ge::SUCCESS;
-}
-
 ge::Status GetLastExecRefNodeFromInput(const ge::NodePtr &target_node, const ge::NodePtr &input_node,
                                        const ge::OutDataAnchorPtr &out_anchor_from_input, ge::NodePtr &out_ref_node) {
   if (!ge::OpTypeUtils::IsVarLikeNode(input_node->GetType())) {
@@ -621,10 +595,40 @@ Status StreamAllocator::UpdateStreamSwitchByLogicStream() {
   return SUCCESS;
 }
 
+Status StreamAllocator::SetLogicStreamIdAttr() {
+  for (const ge::NodePtr &node : whole_graph_->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    const int64_t stream_id = op_desc->GetStreamId();
+    if (stream_id != ge::kInvalidStream) {
+      GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, "_logic_stream_id", stream_id));
+      GELOGI("Op [%s] OpType [%s] logic stream id is %lld, ", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+             stream_id);
+      split_stream_id_to_logic_stream_id_[stream_id] = stream_id;
+    }
+    const auto attached_stream_ids = op_desc->GetAttachedStreamIds();
+    for (const auto attached_stream_id : attached_stream_ids) {
+      split_stream_id_to_logic_stream_id_[attached_stream_id] = attached_stream_id;
+    }
+    auto attached_stream_num = attached_stream_ids.size();
+    if (attached_stream_num == 1U && (attached_stream_ids[0U] != ge::kInvalidStream)) {
+      // 兼容处理，老的om在加载时会根据这个属性获取原始逻辑stream id
+      GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, "_logic_attached_stream_id", attached_stream_ids[0U]));
+      GELOGI("Op [%s] OpType [%s] logic attached stream id is %lld", op_desc->GetName().c_str(),
+             op_desc->GetType().c_str(), attached_stream_ids[0U]);
+    } else if (attached_stream_num > 1U) {
+      GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(op_desc, "_logic_attached_stream_ids", attached_stream_ids));
+      GELOGI("Op [%s] OpType [%s] logic attached stream id is %s", op_desc->GetName().c_str(),
+             op_desc->GetType().c_str(), PrintAttachedStreamId(attached_stream_ids).c_str());
+    }
+  }
+  return SUCCESS;
+}
+
 // After allocating the logical stream in the graph, insert the synchronization node.
 Status StreamAllocator::InsertSyncNodesByLogicStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num) {
   GE_ASSERT_NOTNULL(whole_graph_);
-  GE_ASSERT_SUCCESS(SetLogicStreamIdAttr(whole_graph_));
+  GE_ASSERT_SUCCESS(SetLogicStreamIdAttr());
 
   GE_ASSERT_SUCCESS(SetNewTopoId());
   GE_ASSERT_SUCCESS(PreProcessOfInsertSyncNodes());

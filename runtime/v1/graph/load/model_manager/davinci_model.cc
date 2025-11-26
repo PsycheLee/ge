@@ -263,6 +263,23 @@ int32_t GetTaskSqeNum(const domi::TaskDef &task) {
   return sqe_num == 0 ? 1 : sqe_num;
 }
 
+// trans string to map, "0:0,1:0,2:1" to {{0,0}, {1,0}, {2,1}}
+Status TransStrToMap(const std::string map_str, std::map<int64_t, int64_t> &result) {
+  std::stringstream ss(map_str);
+  std::string item;
+  while (std::getline(ss, item, ',')) {
+    size_t pos = item.find(':');
+    if (pos != std::string::npos) {
+      int64_t key = -1L;
+      GE_ASSERT_SUCCESS(ge::ConvertToInt64(item.substr(0, pos), key));
+      int64_t value = -1L;
+      GE_ASSERT_SUCCESS(ge::ConvertToInt64(item.substr(pos + 1), value));
+      result[key] = value;
+    }
+  }
+  return SUCCESS;
+}
+
 }  // namespace
 
 DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelListener> &listener)
@@ -1288,7 +1305,10 @@ Status DavinciModel::InitRuntimeResource() {
   const auto graph = ge_model_->GetGraph();
   GE_ASSERT_NOTNULL(graph);
   std::map<int64_t, int64_t> stream_id_to_logic_stream_id;
-  split_logic_stream_2_origin_logic_stream_ = graph->TryGetExtAttr("_split_logic_stream_2_origin_logic_stream", stream_id_to_logic_stream_id);
+  std::string split_stream_2_logical_stream_str;
+  (void)AttrUtils::GetStr(graph, "_split_logic_stream_2_origin_logic_stream", split_stream_2_logical_stream_str);
+  GE_ASSERT_SUCCESS(
+      TransStrToMap(split_stream_2_logical_stream_str, split_logic_stream_2_origin_logic_stream_));
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
 
   const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
