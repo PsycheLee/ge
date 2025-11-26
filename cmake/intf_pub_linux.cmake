@@ -18,6 +18,7 @@ add_library(intf_pub_base INTERFACE)
 target_compile_options(intf_pub_base INTERFACE
     -Wall
     -fPIC
+    $<$<CONFIG:Debug>:-g>
     $<IF:$<STREQUAL:${CMAKE_SYSTEM_NAME},centos>,-fstack-protector-all,-fstack-protector-strong>
 )
 
@@ -45,6 +46,7 @@ target_link_libraries(intf_pub_base INTERFACE
 add_library(intf_pub INTERFACE)
 
 target_compile_options(intf_pub INTERFACE
+    $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
 )
 
@@ -67,6 +69,7 @@ target_link_libraries(intf_pub_cxx11 INTERFACE
 add_library(intf_pub_cxx14 INTERFACE)
 
 target_compile_options(intf_pub_cxx14 INTERFACE
+    $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++14>
 )
 
@@ -78,6 +81,7 @@ target_link_libraries(intf_pub_cxx14 INTERFACE
 add_library(intf_pub_cxx17 INTERFACE)
 
 target_compile_options(intf_pub_cxx17 INTERFACE
+    $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
 )
 
