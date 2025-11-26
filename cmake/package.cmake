@@ -228,13 +228,13 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/fftseng/common/ffts_config/ffts.ini
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/ffts_config
     )
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl OPTIONAL
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/api/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl
         DESTINATION ${BUILD_COMPONENT}/lib64
     )
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/python/ge/wheel/dist/ge_py-0.0.1-py3-none-any.whl OPTIONAL
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/api/python/ge/wheel/dist/ge_py-0.0.1-py3-none-any.whl
         DESTINATION ${BUILD_COMPONENT}/lib64
     )
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/dflow/pydflow/dataflow-0.0.1-py3-none-any.whl OPTIONAL
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/dflow/pydflow/dataflow-0.0.1-py3-none-any.whl
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op_compiler.h
