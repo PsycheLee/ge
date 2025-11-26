@@ -47,6 +47,8 @@ class SubOpInfoStore {
 
   Status SetOpContent(const OpContent &op_content);
 
+  void SplitOpStoreJson(const std::string& json_file_path, std::string& ops_path_name_prefix);
+
   Status LoadOpJsonFile(const std::string &json_file_path);
 
   Status ConstructOpKernelInfo(const std::string &engine_name);
