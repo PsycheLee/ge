@@ -14,6 +14,7 @@
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
 #include "base/err_msg.h"
+#include "common/memory/tensor_trans_utils.h"
 
 namespace ge {
 namespace {
@@ -194,6 +195,22 @@ Status GraphModelListener::OnComputeDone(const uint32_t model_id, const uint32_t
   return SUCCESS;
 }
 
+Status GraphModelListener::OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
+                                         std::vector<gert::Tensor> &outputs) {
+  (void)outputs;
+  GELOGI(
+      "[GraphManager] graph compute call back, model_id:%u, task_id:%u, "
+      "resultCode:%u.",
+      model_id, data_index, result_code);
+
+  const std::lock_guard<std::mutex> lock(mutex_);
+  result_code_ = result_code;
+  is_finished_ = true;
+  condition_.notify_all();
+
+  return SUCCESS;
+}
+
 uint32_t GraphModelListener::GetResultCode() {
   // Pending until async execute graph complete
   std::unique_lock<std::mutex> lock(mutex_);
@@ -219,7 +236,16 @@ Status GraphModelListener::ResetResult() {
 }
 
 void RunAsyncListener::SetCallback(const RunAsyncCallback &callback) {
-  (void)sem_.Push(callback);
+  auto callback_wrapper = [callback](uint32_t result_code, std::vector<gert::Tensor> &outputs) {
+    std::vector<ge::Tensor> ge_outputs;
+    (void)TensorTransUtils::GertTensors2Tensors(outputs, ge_outputs);
+    callback(result_code, ge_outputs);
+  };
+  SetCallback(callback_wrapper);
+}
+
+void RunAsyncListener::SetCallback(const RunAsyncCallbackV2 &callback) {
+  (void)sem_v2_.Push(callback);
 }
 
 Status RunAsyncListener::OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
@@ -228,6 +254,17 @@ Status RunAsyncListener::OnComputeDone(const uint32_t model_id, const uint32_t d
          model_id, data_index, result_code);
   RunAsyncCallback callback;
   (void)sem_.Pop(callback, 0U); // pop with no wait
+  GE_CHECK_NOTNULL(callback);
+  callback(result_code, outputs);
+  return SUCCESS;
+}
+
+Status RunAsyncListener::OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
+                                       std::vector<gert::Tensor> &outputs) {
+  GELOGI("[GraphManager] run graph async call back, modelId:%u, taskId:%u, resultCode:%u.",
+         model_id, data_index, result_code);
+  RunAsyncCallbackV2 callback;
+  (void)sem_v2_.Pop(callback, 0U); // pop with no wait
   GE_CHECK_NOTNULL(callback);
   callback(result_code, outputs);
   return SUCCESS;

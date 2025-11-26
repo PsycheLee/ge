@@ -30,6 +30,7 @@
 #include "faker/magic_ops.h"
 #include "depends/profiler/src/profiling_auto_checker.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
 #include "runtime/subscriber/global_dumper.h"
 #include "rt_error_codes.h"
@@ -331,6 +332,11 @@ class Listener : public ModelListener {
   Listener(std::function<void()> done) : done_(done) {}
   Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
                        std::vector<ge::Tensor> &outputs) override {
+    done_();
+    return SUCCESS;
+  }
+  Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
+                       std::vector<gert::Tensor> &outputs) override {
     done_();
     return SUCCESS;
   }
@@ -864,6 +870,51 @@ TEST_F(UtestHybridRt2Executor, Test_execute_on_host) {
   EXPECT_EQ(executor_rt_v2.rt_inputs_[0]->GetPlacement(), gert::kOnHost);
 }
 
+TEST_F(UtestHybridRt2Executor, SyncExecute_GertTensor) {
+  auto graph = ShareGraph::SimpleFooGraph();
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == "Foo") {
+      MockLessImportantNodeKernel(node);
+    }
+  }
+  auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
+  netoutput->GetOpDesc()->SetSrcName({"foo"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+
+  std::map<std::string, std::string> options;
+  options["ge.exec.placement"] = "HOST";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  rtStream_t stream = nullptr;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(executor_rt_v2.run_ctx_.host_exec_flag_, true);
+
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[3072]);
+  std::vector<gert::Tensor> inputs(1);
+  inputs[0] = {{{1, 16, 16, 3}, {1, 16, 16, 3}},    // shape
+                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                     gert::kOnHost,                       // placement
+                     ge::DT_FLOAT16,                      // data type
+                     (void *) data_buf.get()};
+
+  std::vector<gert::Tensor> outputs;
+  HybridModelExecutor::CtrlArgs ctrl_args;
+  EXPECT_EQ(executor_rt_v2.Execute(inputs, outputs, ctrl_args), SUCCESS);
+  EXPECT_EQ(executor_rt_v2.rt_inputs_.size(), 1);
+  EXPECT_EQ(executor_rt_v2.rt_inputs_[0]->GetPlacement(), gert::kOnHost);
+}
+
 TEST_F(UtestHybridRt2Executor, prepare_inputdata_failed) {
   auto graph = ShareGraph::SimpleFooGraph();
   for (auto &node : graph->GetAllNodes()) {
@@ -921,7 +972,7 @@ TEST_F(UtestHybridRt2Executor, execute_model_online_return_eos) {
   HybridModelExecutor::ExecuteArgs args;
   ret = executor_rt_v2.Execute(inputs, args);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(args.is_eos, true);
+  EXPECT_EQ(args.ctrl_args.is_eos, true);
   unsetenv(kEnvRecordPath);
 }
 namespace {
@@ -1604,7 +1655,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute) {
   rtStream_t stream = (void *)0x01;
   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
   auto ret = executor_rt_v2.Init();
-  EXPECT_EQ(ret, SUCCESS);
+  ASSERT_EQ(ret, SUCCESS);
   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
@@ -1638,6 +1689,38 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute) {
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("rts_allocator_.* Free:Free block device_id:0 theory_size_:0 theory_min_size_");
+  EXPECT_TRUE(find_log > 0);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+  EXPECT_EQ(ret, SUCCESS);
+  RuntimeStub::Reset();
+}
+
+TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute_GertTensor) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  ASSERT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  std::vector<gert::Tensor> inputs(2);
+  TensorCheckUtils::ConstructGertTensor(inputs[0]);
+  TensorCheckUtils::ConstructGertTensor(inputs[1]);
+
+  GertRuntimeStub runtime_stub;
+  // 通过info日志检查执行过程的正确性
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  runtime_stub.GetSlogStub().Clear();
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, nullptr);
   auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("rts_allocator_.* Free:Free block device_id:0 theory_size_:0 theory_min_size_");
   EXPECT_TRUE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
@@ -1740,8 +1823,8 @@ TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenEOS) {
   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
   EXPECT_EQ(ret, SUCCESS);
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
-  args.is_eos = true;
+  args.ctrl_args.stream = stream;
+  args.ctrl_args.is_eos = true;
   ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, nullptr, nullptr);
   EXPECT_EQ(ret, END_OF_SEQUENCE);
   RuntimeStub::Reset();
@@ -1800,8 +1883,8 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2d_RecycleWhenEOS) {
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
-  args.is_eos = true;
+  args.ctrl_args.stream = stream;
+  args.ctrl_args.is_eos = true;
   ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, nullptr, nullptr);
   EXPECT_EQ(ret, END_OF_SEQUENCE);
   RuntimeStub::Reset();
@@ -1864,8 +1947,8 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dButNotSupport_RecycleWhenEOS
   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
   EXPECT_EQ(ret, SUCCESS);
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
-  args.is_eos = true;
+  args.ctrl_args.stream = stream;
+  args.ctrl_args.is_eos = true;
   ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, nullptr, nullptr);
   EXPECT_EQ(ret, END_OF_SEQUENCE);
   RuntimeStub::Reset();
@@ -2117,7 +2200,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenError) {
   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
   EXPECT_EQ(ret, SUCCESS);
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
+  args.ctrl_args.stream = stream;
   ret = executor_rt_v2.HandleResult(FAILED, 0, args, nullptr, nullptr);
   EXPECT_EQ(ret, INTERNAL_ERROR);
   RuntimeStub::Reset();
@@ -2169,7 +2252,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenCopyOutputsError) {
   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
   EXPECT_EQ(ret, SUCCESS);
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
+  args.ctrl_args.stream = stream;
   auto tensor_buffer = TensorBuffer::Create((void *const)(nullptr), 2);
   args.outputs.push_back(TensorValue(shared_ptr<TensorBuffer>(tensor_buffer.release())));
   ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, &output_data, nullptr);

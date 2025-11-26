@@ -7,6 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "common/mem_conflict_share_graph.h"
+#include "common/memory/tensor_trans_utils.h"
+
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <vector>
@@ -23,6 +26,40 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+namespace {
+size_t AlignSize(size_t data_size) {
+  return (data_size + 32 - 1) / 32 * 32;
+}
+
+std::unique_ptr<uint8_t []> CreateBuffer(size_t size) {
+  std::unique_ptr<uint8_t []> buffer(new uint8_t[size]);
+  int32_t *data = reinterpret_cast<int32_t *>(buffer.get());
+  for (int32_t i = 0; i < static_cast<int32_t>(size / sizeof(int32_t)); i++) {
+    data[i] = i;
+  }
+  return buffer;
+}
+
+bool CheckData(const void *buffer, size_t size) {
+  const int32_t *data = reinterpret_cast<const int32_t *>(buffer);
+  for (int32_t i = 0; i < static_cast<int32_t>(size / sizeof(int32_t)); i++) {
+    if (data[i] != i) {
+      std::cerr << "expect value: " << i << " actual value: " << data[i] << std::endl;
+      return false;
+    }
+  }
+  return true;
+}
+
+gert::Tensor CreateGertTensor(const std::initializer_list<int64_t> &dims, Format format, DataType type,
+  void *buffer, size_t size) {
+  auto tensor = gert::Tensor({dims, dims},
+                 {format, format, {}},
+                 gert::kOnDeviceHbm, type, buffer);
+  tensor.SetSize(size);
+  return tensor;
+}
+}
 using namespace hybrid;
 class MockMalloc : public RuntimeStub {
  public:
@@ -227,12 +264,42 @@ TEST_F(UtestHybridRt1Executor, handle_result_succ) {
   std::vector<ge::Tensor> outputs;
   auto ret = executor.HandleResult(1000, 1, args, &output_data, nullptr);
   ASSERT_EQ(ret, INTERNAL_ERROR);
-  args.is_eos = true;
+  args.ctrl_args.is_eos = true;
   ret = executor.HandleResult(SUCCESS, 1, args, &output_data, nullptr);
   ASSERT_EQ(ret, END_OF_SEQUENCE);
-  args.is_eos = false;
+  args.ctrl_args.is_eos = false;
   ret = executor.HandleResult(SUCCESS, 1, args, &output_data, nullptr);
   ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestHybridRt1Executor, ExecuteWithGertTensor) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  GeModelPtr ge_sub_model = make_shared<GeModel>();
+  HybridModel hybrid_model(ge_root_model);
+  HybridModelRtV1Executor executor(&hybrid_model, 0, nullptr);
+
+  std::vector<gert::Tensor> inputs(2U);
+  std::vector<gert::Tensor> outputs;
+
+  const std::initializer_list<int64_t> dims = {1, 16, 16, 3};
+  GeShape shape(dims);
+  Format format(ge::FORMAT_ND);
+  DataType data_type(ge::DT_INT32);
+  int64_t data_size;
+  ASSERT_EQ(TensorUtils::CalcTensorMemSize(shape, format, data_type, data_size), SUCCESS);
+  const auto aligned_size = AlignSize(data_size);
+
+  unique_ptr<uint8_t[]> data_buf1 = CreateBuffer(aligned_size);
+  inputs[0] = CreateGertTensor(dims, format, data_type, data_buf1.get(), aligned_size);
+  unique_ptr<uint8_t[]> data_buf2 = CreateBuffer(aligned_size);
+  inputs[1] = CreateGertTensor(dims, format, data_type, data_buf2.get(), aligned_size);
+
+  HybridModelExecutor::CtrlArgs ctrl_args;
+  auto ret = executor.Execute(inputs, outputs, ctrl_args);
+  ASSERT_NE(ret, SUCCESS);
 }
 
 TEST_F(UtestHybridRt1Executor, CopyOutputs_success) {
@@ -261,6 +328,213 @@ TEST_F(UtestHybridRt1Executor, CopyOutputs_success) {
   std::vector<ge::Tensor> outputs;
   auto ret = executor.CopyOutputs(args, &output_data, outputs);
   ASSERT_EQ(ret, SUCCESS);
+}
+
+/*
+ * 背景：
+ * 当用户调用RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)时，
+ * 最终执行器产生的输出是device上的gert::Tensor inner_outputs, 会调用CopyOutputs拷贝到host上，该host上的gert::Tensor就是要返回给
+ * 用户的。
+ *
+ * 步骤：
+ * 1. inner_outputs 模拟执行器申请的device上的gert::Tensor，通过CopyOutputs获得 user_outputs.
+ * 2. 释放inner_outputs，校验user_outputs数据
+ * 3. 测试user_outputs可以调用ShareFrom
+ */
+TEST_F(UtestHybridRt1Executor, CopyOutputsGertTensor_Success_CheckValueAndTestShareFrom) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  GeModelPtr ge_sub_model = make_shared<GeModel>();
+  HybridModel hybrid_model(ge_root_model);
+  HybridModelRtV1Executor executor(&hybrid_model, 0, nullptr);
+
+  std::vector<gert::Tensor> inner_outputs(2);
+  std::vector<gert::Tensor> user_outputs;
+
+  const std::initializer_list<int64_t> dims = {1, 16, 16, 3};
+  GeShape shape(dims);
+  Format format(ge::FORMAT_ND);
+  DataType data_type(ge::DT_INT32);
+  int64_t data_size;
+  ASSERT_EQ(TensorUtils::CalcTensorMemSize(shape, format, data_type, data_size), SUCCESS);
+  const auto aligned_size = AlignSize(data_size);
+
+  unique_ptr<uint8_t[]> data_buf1 = CreateBuffer(aligned_size);
+  inner_outputs[0] = CreateGertTensor(dims, format, data_type, data_buf1.get(), aligned_size);
+
+  unique_ptr<uint8_t[]> data_buf2 = CreateBuffer(aligned_size);
+  inner_outputs[1] = CreateGertTensor(dims, format, data_type, data_buf2.get(), aligned_size);
+
+  auto ret = executor.CopyOutputs(inner_outputs, user_outputs);
+  ASSERT_EQ(ret, SUCCESS);
+  ASSERT_EQ(user_outputs.size(), inner_outputs.size());
+  for (size_t i = 0; i < inner_outputs.size(); i++) {
+    EXPECT_EQ(user_outputs[i].GetSize(), data_size);
+    EXPECT_EQ(inner_outputs[i].GetShape(), user_outputs[i].GetShape());
+    EXPECT_EQ(inner_outputs[i].GetDataType(), user_outputs[i].GetDataType());
+    EXPECT_EQ(inner_outputs[i].GetStorageFormat(), user_outputs[i].GetStorageFormat());
+    EXPECT_EQ(user_outputs[i].GetPlacement(), gert::TensorPlacement::kOnHost);
+  }
+
+  // inner_outputs释放， user_outputs还可以正常访问
+  inner_outputs.clear();
+  data_buf1.reset();
+  data_buf2.reset();
+  for (const auto &tensor : user_outputs) {
+    ASSERT_TRUE(CheckData(tensor.GetAddr(), tensor.GetSize()));
+  }
+
+  // 测试share_from, user_outputs释放，还可以访问user_output_share
+  gert::Tensor user_output_share(user_outputs[0].GetShape(), user_outputs[0].GetFormat(), user_outputs[0].GetDataType());
+  user_output_share.MutableTensorData().ShareFrom(user_outputs[0].GetTensorData());
+  user_outputs.clear();
+
+  ASSERT_TRUE(CheckData(user_output_share.GetAddr(), user_output_share.GetSize()));
+}
+
+TEST_F(UtestHybridRt1Executor, CopyOutputsGertTensor_Success_DeviceMemory) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  GeModelPtr ge_sub_model = make_shared<GeModel>();
+  HybridModel hybrid_model(ge_root_model);
+  HybridModelRtV1Executor executor(&hybrid_model, 0, nullptr);
+
+  // 构造输出需要device内存的option
+  std::map<std::string, std::string> options(
+    {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"},
+    {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
+  OptionSetter temp_option(options);
+
+  std::vector<gert::Tensor> inner_outputs(2);
+  std::vector<gert::Tensor> user_outputs;
+
+  const std::initializer_list<int64_t> dims = {1, 16, 16, 3};
+  GeShape shape(dims);
+  Format format(ge::FORMAT_ND);
+  DataType data_type(ge::DT_INT32);
+  int64_t data_size;
+  ASSERT_EQ(TensorUtils::CalcTensorMemSize(shape, format, data_type, data_size), SUCCESS);
+  const auto aligned_size = AlignSize(data_size);
+
+  unique_ptr<uint8_t[]> data_buf1 = CreateBuffer(aligned_size);
+  inner_outputs[0] = CreateGertTensor(dims, format, data_type, data_buf1.get(), aligned_size);
+
+  unique_ptr<uint8_t[]> data_buf2 = CreateBuffer(aligned_size);
+  inner_outputs[1] = CreateGertTensor(dims, format, data_type, data_buf2.get(), aligned_size);
+
+  auto ret = executor.CopyOutputs(inner_outputs, user_outputs);
+  ASSERT_EQ(ret, SUCCESS);
+  ASSERT_EQ(user_outputs.size(), inner_outputs.size());
+  for (size_t i = 0; i < inner_outputs.size(); i++) {
+    EXPECT_EQ(user_outputs[i].GetSize(), data_size);
+    EXPECT_EQ(inner_outputs[i].GetShape(), user_outputs[i].GetShape());
+    EXPECT_EQ(inner_outputs[i].GetDataType(), user_outputs[i].GetDataType());
+    EXPECT_EQ(inner_outputs[i].GetStorageFormat(), user_outputs[i].GetStorageFormat());
+    EXPECT_EQ(user_outputs[i].GetPlacement(), gert::TensorPlacement::kOnDeviceHbm); // 校验placement为hbm
+    EXPECT_EQ(user_outputs[i].GetAddr(), inner_outputs[i].GetAddr()); // 校验地址一致
+  }
+}
+
+TEST_F(UtestHybridRt1Executor, CopyOutputsGertTensor_Success_StringDataTypeCheckSize) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  GeModelPtr ge_sub_model = make_shared<GeModel>();
+  HybridModel hybrid_model(ge_root_model);
+  HybridModelRtV1Executor executor(&hybrid_model, 0, nullptr);
+
+  std::vector<gert::Tensor> inner_outputs(1);
+  std::vector<gert::Tensor> user_outputs;
+
+  const std::initializer_list<int64_t> dims = {1, 16, 16, 3};
+  GeShape shape(dims);
+  Format format(ge::FORMAT_ND);
+  DataType data_type(DT_STRING);
+  int64_t data_size;
+  ASSERT_EQ(TensorUtils::CalcTensorMemSize(shape, format, data_type, data_size), SUCCESS);
+  const auto aligned_size = AlignSize(data_size);
+
+  unique_ptr<uint8_t[]> data_buf1 = CreateBuffer(aligned_size);
+  inner_outputs[0] = CreateGertTensor(dims, format, data_type, data_buf1.get(), aligned_size);
+
+  auto ret = executor.CopyOutputs(inner_outputs, user_outputs);
+  ASSERT_EQ(ret, SUCCESS);
+  ASSERT_EQ(user_outputs.size(), inner_outputs.size());
+  for (size_t i = 0; i < inner_outputs.size(); i++) {
+    EXPECT_EQ(user_outputs[i].GetSize(), aligned_size); // String类型的并没有重新计算size，而是使用执行器输出tensor的size
+    EXPECT_EQ(inner_outputs[i].GetShape(), user_outputs[i].GetShape());
+    EXPECT_EQ(inner_outputs[i].GetDataType(), user_outputs[i].GetDataType());
+    EXPECT_EQ(inner_outputs[i].GetStorageFormat(), user_outputs[i].GetStorageFormat());
+    EXPECT_EQ(user_outputs[i].GetPlacement(), gert::TensorPlacement::kOnHost);
+  }
+}
+
+TEST_F(UtestHybridRt1Executor, CopyOutputsGertTensor_Success_ZeroSize) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  GeModelPtr ge_sub_model = make_shared<GeModel>();
+  HybridModel hybrid_model(ge_root_model);
+  HybridModelRtV1Executor executor(&hybrid_model, 0, nullptr);
+
+  std::vector<gert::Tensor> inner_outputs(1);
+  std::vector<gert::Tensor> user_outputs;
+
+
+  const std::initializer_list<int64_t> dims = {0};
+  GeShape shape(dims);
+  Format format(ge::FORMAT_ND);
+  DataType data_type(DT_INT32);
+  int64_t data_size;
+  ASSERT_EQ(TensorUtils::CalcTensorMemSize(shape, format, data_type, data_size), SUCCESS);
+  const auto aligned_size = AlignSize(data_size);
+
+  unique_ptr<uint8_t[]> data_buf1 = CreateBuffer(aligned_size);
+  inner_outputs[0] = CreateGertTensor(dims, format, data_type, data_buf1.get(), aligned_size);
+
+  auto ret = executor.CopyOutputs(inner_outputs, user_outputs);
+  ASSERT_EQ(ret, SUCCESS);
+  ASSERT_EQ(user_outputs.size(), inner_outputs.size());
+  for (size_t i = 0; i < inner_outputs.size(); i++) {
+    EXPECT_EQ(user_outputs[i].GetSize(), 0); // size 为0
+    EXPECT_EQ(inner_outputs[i].GetShape(), user_outputs[i].GetShape());
+    EXPECT_EQ(inner_outputs[i].GetDataType(), user_outputs[i].GetDataType());
+    EXPECT_EQ(inner_outputs[i].GetStorageFormat(), user_outputs[i].GetStorageFormat());
+    EXPECT_EQ(user_outputs[i].GetPlacement(), gert::TensorPlacement::kOnHost);
+  }
+}
+
+TEST_F(UtestHybridRt1Executor, CopyOutputsGertTensor_Failed_SizeTooSmall) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  GeModelPtr ge_sub_model = make_shared<GeModel>();
+  HybridModel hybrid_model(ge_root_model);
+  HybridModelRtV1Executor executor(&hybrid_model, 0, nullptr);
+
+  std::vector<gert::Tensor> inner_outputs(1);
+  std::vector<gert::Tensor> user_outputs;
+
+  const std::initializer_list<int64_t> dims = {1, 16, 16, 3};
+  GeShape shape(dims);
+  Format format(ge::FORMAT_ND);
+  DataType data_type(DT_INT32);
+  int64_t data_size;
+  ASSERT_EQ(TensorUtils::CalcTensorMemSize(shape, format, data_type, data_size), SUCCESS);
+  const auto aligned_size = AlignSize(data_size);
+
+  unique_ptr<uint8_t[]> data_buf1 = CreateBuffer(aligned_size);
+  inner_outputs[0] = CreateGertTensor(dims, format, data_type, data_buf1.get(), aligned_size);
+  inner_outputs[0].SetSize(data_size - 1);
+  auto ret = executor.CopyOutputs(inner_outputs, user_outputs);
+  ASSERT_NE(ret, SUCCESS);
 }
 
 TEST_F(UtestHybridRt1Executor, BuildDeviceTensor) {

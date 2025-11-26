@@ -31,6 +31,7 @@
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "graph/manager/mem_manager.h"
 
 namespace ge {
@@ -876,6 +877,22 @@ Status ModelManager::SyncExecuteModel(const InputData &input_data, OutputData &o
   return SUCCESS;
 }
 
+Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                                      std::vector<gert::Tensor> &outputs) {
+  GELOGI("SyncExecuteModel execute in, model_id:[%u].", model_id);
+  const auto &model = GetModel(model_id);
+  GE_CHECK_NOTNULL(model);
+  const auto device_id = model->GetDeviceId();
+  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  GE_MAKE_GUARD(reset_device, [device_id]() {
+    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+  });
+  GE_CHK_STATUS_RET(model->NnExecute(nullptr, false, inputs, outputs));
+  GELOGI("Execute model %u success, device id is %d.", model_id, device_id);
+  GELOGI("UpdateOutputTensorShape for model:[%u] success.", model_id);
+  return SUCCESS;
+}
+
 void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::vector<Tensor> &inputs,
                                           InputData &input_data, OutputData &output_data) {
   input_data.model_id = model_id;
@@ -895,40 +912,6 @@ void ModelManager::GenDataInputOutputData(const uint32_t model_id, const std::ve
   output_data.model_id = model_id;
   output_data.index = 0U;
   return;
-}
-
-///
-/// @ingroup domi_ome
-/// @brief load Input and output TensorInfo for Model
-/// @return Status run result
-///
-Status ModelManager::DataInputTensor(const uint32_t model_id, const std::vector<Tensor> &inputs) {
-  const auto &model = GetModel(model_id);
-  const auto &hybrid_model = GetHybridModel(model_id);
-  if (hybrid_model == nullptr) {
-    GE_CHECK_NOTNULL(model);
-  }
-
-  InputData input_data;
-  OutputData output_data;
-  GenDataInputOutputData(model_id, inputs, input_data, output_data);
-  const auto data_wrap = MakeShared<InputDataWrapper>(input_data, output_data);
-  GE_CHECK_NOTNULL(data_wrap);
-
-  if (hybrid_model != nullptr) {
-    GE_CHK_STATUS_RET(hybrid_model->EnqueueData(data_wrap),
-                      "[Enqueue][Data] Data queue is full, please call again later, model_id:%u", model_id);
-    return SUCCESS;
-  }
-
-  GE_CHK_BOOL_RET_STATUS(model != nullptr, PARAM_INVALID,
-                         "[Check][Param] Invalid model id %u in InputData!", model_id);
-
-  GE_CHK_STATUS_EXEC(model->Push(data_wrap), return domi::DATA_QUEUE_ISFULL,
-                     "[Call][Push] Data queue is full, please call again later, model_id %u ", model_id);
-
-  GELOGD("Data input success, model id:%u", model_id);
-  return SUCCESS;
 }
 
 ///
@@ -964,8 +947,31 @@ Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_
   return SUCCESS;
 }
 
-Status ModelManager::DataInputTensorHybrid(const uint32_t model_id, std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model,
-                                           const std::shared_ptr<RunArgs> &args) {
+///
+/// @ingroup domi_ome
+/// @brief load Input and output TensorInfo for Model
+/// @return Status run result
+/// @author
+///
+Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgsV2> &args) {
+  const auto &hybrid_model = GetHybridModel(model_id);
+  if (hybrid_model != nullptr) {
+    GE_CHECK_NOTNULL(args);
+    GE_CHK_STATUS_RET(hybrid_model->EnqueueData(args),
+                    "[Enqueue][Data] Data queue is full, please call again later, model_id:%u", model_id);
+    return SUCCESS;
+  }
+  const auto &model = GetModel(model_id);
+  GE_CHECK_NOTNULL(model);
+  GE_CHK_STATUS_EXEC(model->Push(args), return domi::DATA_QUEUE_ISFULL,
+                     "[Call][Push] Data queue is full, please call again later, model_id:%u", model_id);
+
+  GELOGD("Data input success, model_id:%u", model_id);
+  return SUCCESS;
+}
+
+Status ModelManager::DataInputTensorHybrid(const uint32_t model_id,
+  std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model, const std::shared_ptr<RunArgs> &args) {
   InputData input_data;
   OutputData output_data;
   const std::vector<Tensor> &inputs = args->input_tensor;
@@ -1723,16 +1729,6 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
   return SUCCESS;
 }
 
-Status ModelManager::ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
-                                       const std::vector<gert::Tensor> &input_tensor,
-                                       std::vector<gert::Tensor> &output_tensor) {
-  const auto &davinci_model = GetModel(model_id);
-  GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
-                         "[Get][Model] Invalid model id %u, check whether model has been loaded or not.", model_id);
-
-  return davinci_model->NnExecute(stream, async_mode, input_tensor, output_tensor);
-}
-
 ///
 /// @ingroup domi_ome
 /// @brief  ACL case, not start new thread, return result
@@ -1875,7 +1871,7 @@ Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stre
   return SUCCESS;
 }
 
-Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+Status ModelManager::ExecuteModelWithStream(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                                   const std::vector<gert::Tensor> &input_tensor,
                                   std::vector<gert::Tensor> &output_tensor) {
   const auto &davinci_model = GetModel(model_id);
@@ -1939,7 +1935,7 @@ Status ModelManager::ExecuteModelWithStreamAsync(const uint32_t model_id, const 
                       "malloc outputs memory failed, graph_id:%u.", graph_node->GetGraphId());
   }
 
-  Status result = ExecuteModel(model_id, stream, true, input_tensor, output_tensor);
+  Status result = ExecuteModelWithStream(model_id, stream, true, input_tensor, output_tensor);
   if (is_refreshable) {
     FreeFeatureMemory(graph_node);
   }
@@ -2405,7 +2401,7 @@ bool ModelManager::IsDynamicShape(const uint32_t model_id) {
   return model != nullptr;
 }
 
-Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &inputs,
+Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::vector<GeTensor> &inputs,
                                       std::vector<GeTensor> &outputs) {
   const auto &model = GetHybridModel(model_id);
   if (model == nullptr) {
@@ -2413,6 +2409,18 @@ Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector
     GELOGE(FAILED, "[Check][Param] Hybrid model not found. model id = %u.", model_id);
     return FAILED;
   }
+  const auto device_id = model->GetDeviceId();
+  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  GE_MAKE_GUARD(reset_device, [device_id]() {
+    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+  });
+  return model->Execute(inputs, outputs);
+}
+
+Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+                                      std::vector<gert::Tensor> &outputs) {
+  const auto &model = GetHybridModel(model_id);
+  GE_ASSERT_NOTNULL(model);
   const auto device_id = model->GetDeviceId();
   GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
@@ -2648,6 +2656,16 @@ Status ModelManager::SetCallback(const uint32_t model_id, const GeRootModelPtr &
 
 Status ModelManager::SetCallbackHybridLoad(const uint32_t model_id, const GeRootModelPtr &ge_root_model,
                                            const RunAsyncCallback &callback) {
+  if (IsNeedHybridLoad(*ge_root_model)) {
+    const auto model = GetHybridModel(model_id);
+    GE_CHECK_NOTNULL(model);
+    return model->SetRunAsyncListenerCallback(callback);
+  }
+  return SUCCESS;
+}
+
+Status ModelManager::SetCallbackHybridLoad(const uint32_t model_id, const GeRootModelPtr &ge_root_model,
+                                           const RunAsyncCallbackV2 &callback) {
   if (IsNeedHybridLoad(*ge_root_model)) {
     const auto model = GetHybridModel(model_id);
     GE_CHECK_NOTNULL(model);

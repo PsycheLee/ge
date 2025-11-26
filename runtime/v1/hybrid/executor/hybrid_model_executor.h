@@ -19,14 +19,18 @@ namespace ge {
 namespace hybrid {
 class HybridModelExecutor {
  public:
+  struct CtrlArgs {
+    bool is_eos = false;
+    int32_t num_loops = 10;
+    rtStream_t stream = nullptr;
+  };
+
   struct ExecuteArgs {
     std::vector<TensorValue> inputs;
     std::vector<ConstGeTensorDescPtr> input_desc;
     std::vector<TensorValue> outputs;
     std::vector<ConstGeTensorDescPtr> output_desc;
-    bool is_eos = false;
-    int32_t num_loops = 10;
-    rtStream_t stream = nullptr;
+    CtrlArgs ctrl_args;
   };
 
   explicit HybridModelExecutor(HybridModel *const model, uint32_t device_id, rtStream_t stream)
@@ -46,9 +50,15 @@ class HybridModelExecutor {
   virtual Status Execute(ExecuteArgs &args) = 0;
   // interface is called by sess.RunGraph
   virtual Status Execute(const InputData &input_data, ExecuteArgs &args) = 0;
+  // interface is called by sess.RunGraph
+  virtual Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) = 0;
   // interface is called by sess.RunGraphAsync
   virtual Status ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
                                     std::shared_ptr<ModelListener> listener) = 0;
+  // interface is called by sess.RunGraphAsync
+  virtual Status ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+    std::shared_ptr<ModelListener> listener) = 0;
   virtual void Stop() = 0;
   virtual GraphExecutionContext* GetContext() {return nullptr;};
   virtual bool NeedBuildDeviceTensorAsOutput() const {return false;};
@@ -56,8 +66,10 @@ class HybridModelExecutor {
                                    std::vector<ge::Tensor> &outputs) const;
   Status CopyOutputs(HybridModelExecutor::ExecuteArgs &args, OutputData *const output_data,
                      std::vector<ge::Tensor> &outputs) const;
+  Status CopyOutputs(const std::vector<gert::Tensor> &executor_outputs, std::vector<gert::Tensor> &uer_outputs) const;
   static void ParserContextOption(const std::string &option_name, std::string &option_value);
-
+  void GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+      InputData &input_data, OutputData &output_data) const;
  protected:
   Status InitInputDesc();
   Status SyncVarData() const;
@@ -69,7 +81,11 @@ class HybridModelExecutor {
   virtual Status HandleResult(const Status exec_ret,
                               const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
                               OutputData *const output_data, std::shared_ptr<ModelListener> listener) const;
+  virtual Status HandleResult(const Status exec_ret, const uint32_t data_id, HybridModelExecutor::CtrlArgs &ctrl_args,
+      std::vector<gert::Tensor> &outputs, std::shared_ptr<ModelListener> listener) const;
   Status OnComputeDone(const uint32_t data_index, const uint32_t result_code, std::vector<ge::Tensor> &outputs,
+                       const std::shared_ptr<ModelListener> listener) const;
+  Status OnComputeDone(const uint32_t data_index, const uint32_t result_code, std::vector<gert::Tensor> &outputs,
                        const std::shared_ptr<ModelListener> listener) const;
   uint64_t iterator_count_ = 0U;
   uint32_t model_id_ = 0U;

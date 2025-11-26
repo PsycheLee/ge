@@ -603,6 +603,67 @@ TEST_F(GeApiTest, RunGraphAsync) {
   sleep(1);  // wait callback
   EXPECT_EQ(test_callback_called, true);
   delete session_ptr;
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, RunGraphAsync_Success_Twice) {
+  GeTensorDesc desc(GeShape({1, 1, 1, 1}), FORMAT_NCHW, DT_FLOAT);
+  std::vector<float32_t> value(1, 1);
+  GeTensorPtr data_tensor1 = make_shared<GeTensor>(desc, (uint8_t *)value.data(), sizeof(float32_t));
+  auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("const_1", const1)->EDGE(0, 1)->NODE("add_1", add1));
+  };
+  auto graph = ToGeGraph(g1);
+
+  map<AscendString, AscendString> options;
+  options["ge.graphMaxParallelModelNum"] = "8";
+  Session session(options);
+  auto mem = ModelManager::MallocWeightsMem("0_1_g1_1", 0, 1536);
+  EXPECT_NE(mem, nullptr);
+
+  session.AddGraph(1, graph, options);
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  std::vector<float32_t> input_data(1, 0);
+  TensorDesc desc1(Shape({1, 1, 1, 1}));
+  desc1.SetPlacement(Placement::kPlacementDevice);
+  inputs.emplace_back(desc1, (uint8_t *)input_data.data(), input_data.size() * sizeof(float32_t));
+
+  test_callback_called = false;
+  size_t sleep_times = 0U;
+  const size_t sleep_times_max = 5U;
+  auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    test_callback_called = true;
+  };
+
+  EXPECT_EQ(session.RunGraphAsync(1, inputs, callback), SUCCESS);
+  while (!test_callback_called) {
+    sleep(1);  // wait callback
+    if (++sleep_times > sleep_times_max) {
+      break;
+    }
+  }
+  EXPECT_TRUE(test_callback_called);
+  test_callback_called = false;
+  sleep_times = 0U;
+
+  EXPECT_EQ(session.RunGraphAsync(1, inputs, callback), SUCCESS);
+  while (!test_callback_called) {
+    sleep(1);  // wait callback
+    if (++sleep_times > sleep_times_max) {
+      break;
+    }
+  }
+
+  EXPECT_TRUE(test_callback_called);
+  ModelManager::FreeWeightsMem("0_1_g1_1", 0, mem);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ReInitGe();
 }
 
 TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_Success) {

@@ -81,8 +81,17 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
+    return SUCCESS;
+  }
+
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
     return SUCCESS;
   }
 

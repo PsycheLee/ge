@@ -38,6 +38,7 @@
 #include "exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
 #include <api/gelib/gelib.h>
+#include "common/memory/tensor_trans_utils.h"
 
 namespace ge {
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
@@ -155,6 +156,22 @@ Status SetCompiledFlag(const GraphManager &graph_manager, uint32_t graph_id, boo
   graph_node->SetCompiledFlag(flag);
   return SUCCESS;
 }
+
+void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<gert::Tensor> &outputs,
+                           ge::RunAsyncCallback callback) {
+  if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
+    GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret,
+                         session_id, graph_id);
+  }
+  if (callback != nullptr) {
+    std::vector<ge::Tensor> ge_tensors;
+    (void) ge::TensorTransUtils::GertTensors2Tensors(outputs, ge_tensors);
+    callback(ret, ge_tensors);
+  }
+  GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
+}
+
 }
 
 static std::mutex mutex_;  // BuildGraph and RunGraph use
@@ -495,12 +512,39 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
   if (mutex_.try_lock()) {
     std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
     UpdateThreadContext(graph_id);
-    std::vector<GeTensor> geInputs;
-    for (auto &item : inputs) {
-      geInputs.push_back(TensorAdapter::AsGeTensor(item));
+
+    // find graph
+    GraphNodePtr graph_node = nullptr;
+    GE_ASSERT_SUCCESS(graph_manager_.GetGraphNode(graph_id, graph_node));
+    GE_ASSERT_NOTNULL(graph_node);
+    if (graph_node->GetRunFlag()) {
+      REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid",
+        graph_id);
+      GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
+      return GE_GRAPH_ALREADY_RUNNING;
     }
-    std::vector<GeTensor> geOutputs;
-    Status ret = graph_manager_.RunGraph(graph_id, geInputs, geOutputs, session_id_);
+    graph_manager_.UpdateLocalOmgContext(graph_id);
+
+    // set graph's run flag
+    graph_node->SetRunFlag(true);
+    GE_ASSERT_SUCCESS(graph_manager_.TranFrameOp(graph_node));
+
+    GeRootModelPtr ge_root_model = nullptr;
+    std::vector<GeTensor> ge_inputs;
+    for (auto &item : inputs) {
+      ge_inputs.emplace_back(TensorAdapter::AsGeTensor(item));
+    }
+    auto ret = graph_manager_.StartForRunGraph(graph_node, ge_inputs, ge_root_model, session_id_);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Call][StartForRunGraph] failed, session_id:%lu", session_id_);
+      graph_node->SetRunFlag(false);
+      return ret;
+    }
+
+    std::vector<gert::Tensor> gert_tensors;
+    GE_ASSERT_SUCCESS(TensorTransUtils::Tensors2GertTensors(inputs, gert_tensors));
+    std::vector<gert::Tensor> gert_outputs;
+    ret = graph_manager_.RunGraph(graph_id, gert_tensors, gert_outputs);
     domi::GetContext().out_nodes_map.clear();
     domi::GetContext().user_out_nodes.clear();
     if (ret != SUCCESS) {
@@ -510,10 +554,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
       return ret;
     }
     outputs.clear();
-    for (auto &item : geOutputs) {
-      outputs.push_back(TensorAdapter::AsTensor(item));
-    }
-
+    GE_ASSERT_SUCCESS(TensorTransUtils::GertTensors2Tensors(gert_outputs, outputs));
     GELOGI("[InnerSession:%lu] run graph success, graph_id=%u.", session_id_, graph_id);
     return SUCCESS;
   } else {
@@ -684,7 +725,19 @@ Status InnerSession::RegisterCallBackFunc(
                          "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
-  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
+  auto callback_func = [callback] (uint32_t graph_id, const std::map<AscendString, gert::Tensor>& params_list) {
+    std::map<std::string, ge::Tensor> para_map;
+    for (const auto &item : params_list) {
+      ge::Tensor tensor;
+      if (ge::TensorTransUtils::GertTensor2Tensor(item.second, tensor) != SUCCESS) {
+        GELOGE(FAILED, "convert ge::Tensor to gert::Tensor failed");
+        return FAILED;
+      }
+      para_map[item.first.GetString()] = std::move(tensor);
+    }
+    return callback(graph_id, para_map);
+  };
+  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback_func);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
     REPORT_INNER_ERR_MSG("E19999",
@@ -704,7 +757,19 @@ Status InnerSession::RegisterCallBackFunc(
                          "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
-  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
+  auto callback_func = [callback] (uint32_t graph_id, const std::map<AscendString, gert::Tensor>& params_list) {
+    std::map<AscendString, ge::Tensor> para_map;
+    for (const auto &item : params_list) {
+      ge::Tensor tensor;
+      if (ge::TensorTransUtils::GertTensor2Tensor(item.second, tensor) != SUCCESS) {
+        GELOGE(FAILED, "convert ge::Tensor to gert::Tensor failed");
+        return FAILED;
+      }
+      para_map[item.first] = std::move(tensor);
+    }
+    return callback(graph_id, para_map);
+  };
+  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback_func);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
     REPORT_INNER_ERR_MSG("E19999",
@@ -795,8 +860,14 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
     REPORT_INNER_ERR_MSG("E19999", "Incompatible with API CompileGraph, graph_id=%u", graph_id);
     return check_ret;
   }
+  const uint64_t session_id = session_id_;
+  auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<gert::Tensor> &outputs) -> void {
+    RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
+  };
 
-  Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
+  std::vector<gert::Tensor> gert_tensors;
+  GE_ASSERT_SUCCESS(ge::TensorTransUtils::Tensors2GertTensors(inputs, gert_tensors));
+  Status ret = graph_manager_.RunGraphAsync(graph_id, gert_tensors, session_id_, callback_wrapper);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",

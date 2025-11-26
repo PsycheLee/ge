@@ -64,6 +64,10 @@ class HybridDavinciModel::Impl {
     return executor_.Execute(inputs, outputs);
   }
 
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+    return executor_.Execute(inputs, outputs);
+  }
+
   Status ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
                                                std::vector<gert::Tensor> &outputs,
                                                const rtStream_t stream) {
@@ -85,6 +89,10 @@ class HybridDavinciModel::Impl {
 
   Status EnqueueData(const std::shared_ptr<InputDataWrapper> &data) {
     return executor_.EnqueueData(data);
+  }
+
+  Status EnqueueData(const std::shared_ptr<RunArgsV2> &args) {
+    return executor_.EnqueueData(args);
   }
 
   void SetListener(const shared_ptr<ModelListener> &listener) {
@@ -162,6 +170,12 @@ class HybridDavinciModel::Impl {
     listener->SetCallback(callback);
     return SUCCESS;
   }
+  Status SetRunAsyncListenerCallback(const RunAsyncCallbackV2 &callback) const {
+    const auto listener = dynamic_cast<RunAsyncListener *>(listener_.get());
+    GE_CHECK_NOTNULL(listener);
+    listener->SetCallback(callback);
+    return SUCCESS;
+  }
 
   Status GetOpAttr(const std::string &op_name, const std::string &attr_name, std::string &attr_value) const {
     return model_.GetOpAttr(op_name, attr_name, attr_value);
@@ -222,6 +236,11 @@ Status HybridDavinciModel::Execute(const std::vector<GeTensor> &inputs, std::vec
   return impl_->Execute(inputs, outputs);
 }
 
+Status HybridDavinciModel::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  GE_CHECK_NOTNULL(impl_);
+  return impl_->Execute(inputs, outputs);
+}
+
 Status HybridDavinciModel::ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                                                   const rtStream_t stream) {
   GE_CHECK_NOTNULL(impl_);
@@ -248,6 +267,11 @@ Status HybridDavinciModel::ModelRunStop() {
 Status HybridDavinciModel::EnqueueData(const shared_ptr<InputDataWrapper> &data) {
   GE_CHECK_NOTNULL(impl_);
   return impl_->EnqueueData(data);
+}
+
+Status HybridDavinciModel::EnqueueData(const shared_ptr<RunArgsV2> &args) {
+  GE_CHECK_NOTNULL(impl_);
+  return impl_->EnqueueData(args);
 }
 
 void HybridDavinciModel::SetListener(const shared_ptr<ModelListener> &listener) {
@@ -350,6 +374,12 @@ bool HybridDavinciModel::GetRunningFlag() const {
 }
 
 Status HybridDavinciModel::SetRunAsyncListenerCallback(const RunAsyncCallback &callback) {
+  GE_CHECK_NOTNULL(impl_);
+  return impl_->SetRunAsyncListenerCallback(callback);
+}
+
+Status HybridDavinciModel::SetRunAsyncListenerCallback(
+  const RunAsyncCallbackV2 &callback) {
   GE_CHECK_NOTNULL(impl_);
   return impl_->SetRunAsyncListenerCallback(callback);
 }

@@ -103,6 +103,16 @@ Status HybridModelAsyncExecutor::EnqueueData(const shared_ptr<InputDataWrapper> 
   return SUCCESS;
 }
 
+Status HybridModelAsyncExecutor::EnqueueData(const shared_ptr<RunArgsV2> &args) {
+  if (data_inputer_v2_->Push(args) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Data queue is full, please call again later, model_id %u.", model_id_);
+    GELOGE(domi::DATA_QUEUE_ISFULL,
+        "[Push][Data] Data queue is full, please call again later, model_id %u ", model_id_);
+    return domi::DATA_QUEUE_ISFULL;
+  }
+  return SUCCESS;
+}
+
 Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &listener) {
   GELOGD("HybridModelExecutor::Start IN, has listener = %d", static_cast<int32_t>(listener != nullptr));
   const std::lock_guard<std::mutex> lk(GetDefaultStreamGuarder().mu);
@@ -126,6 +136,19 @@ Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &lis
 
   GE_CHK_BOOL_RET_STATUS(future_.valid(), INTERNAL_ERROR,
                          "[Check][RunState] Failed to start, model_id:%u.", model_id_);
+  future_v2_ = std::async(std::launch::async, [&](const struct error_message::ErrorManagerContext &error_context) -> Status {
+    error_message::SetErrMgrContext(error_context);
+    // rt1 return non-nullptr, rt2 and pipeline will return nullptr
+    if (executor_->GetContext() != nullptr) {
+      GetThreadLocalContext() = *executor_->GetContext()->ge_context;
+      GetContext().SetSessionId(executor_->GetContext()->session_id);
+      GetContext().SetContextId(executor_->GetContext()->context_id);
+    }
+    return RunInternalV2();
+  }, error_message::GetErrMgrContext());
+
+  GE_CHK_BOOL_RET_STATUS(future_v2_.valid(), INTERNAL_ERROR,
+                         "[Check][RunState] Failed to start, model_id:%u.", model_id_);
   GELOGD("HybridModelExecutor::Start successfully.");
   return SUCCESS;
 }
@@ -135,10 +158,14 @@ Status HybridModelAsyncExecutor::Stop() {
   const std::lock_guard<std::mutex> lk(default_stream_guarder.mu);
   run_flag_ = false;
   data_inputer_->Stop();
+  data_inputer_v2_->Stop();
 
   Status ret = SUCCESS;
   if (future_.valid()) {
     ret = future_.get();
+  }
+  if (future_v2_.valid()) {
+    ret = future_v2_.get();
   }
   executor_->Stop();
 
@@ -182,6 +209,8 @@ Status HybridModelAsyncExecutor::BuildExecutor() {
 Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
   data_inputer_ = MakeUnique<DataInputer>();
   GE_CHECK_NOTNULL(data_inputer_);
+  data_inputer_v2_ = MakeUnique<DataInputerV2>();
+  GE_CHECK_NOTNULL(data_inputer_v2_);
   // 如果用户传入了stream，将stream设置为用户传入的, 更新own_stream_为true。
   // 如果用户没有传入stream，则内部创建一条stream，如果有阻塞型算子时，两个网络在同一个stream上就卡死了。
   // （外置stream时属于用户构造的错误场景，不会存在问题）
@@ -258,6 +287,38 @@ Status HybridModelAsyncExecutor::RunInternal() {
   return SUCCESS;
 }
 
+Status HybridModelAsyncExecutor::RunInternalV2() {
+  const auto device_id = static_cast<int32_t>(device_id_);
+  GELOGD("Hybrid model start. model_id = %u, device_id = %u", model_id_, device_id_);
+  GE_CHK_RT_RET(rtSetDevice(device_id));
+  // DeviceReset before thread run finished!
+  GE_MAKE_GUARD(not_used_var, [&device_id] { GE_CHK_RT(rtDeviceReset(device_id)); });
+
+  while (run_flag_) {
+    // Model has not indeedly started running before received data
+    SetRunningFlag(false);
+    std::shared_ptr<RunArgsV2> args = nullptr;
+    Status ret = data_inputer_v2_->Pop(args);
+    // Model indeedly start running
+    GE_IF_BOOL_EXEC((args == nullptr) || (ret != SUCCESS),
+      GELOGI("data_wrapper is null!, ret = %u", ret); continue);
+
+    GELOGI("Getting the input data, model_id:[%u]", model_id_);
+    GE_IF_BOOL_EXEC(!run_flag_, break);
+    SetRunningFlag(true);
+    ScopeGuard running_flag_guarder([this]() { running_flag_ = false; });
+    GELOGI("Model thread Run begin, model id:[%u].", model_id_);
+
+    ret = executor_->ExecuteOnlineModel(args->input_tensor, listener_);
+    if (ret != SUCCESS) {
+      GELOGI("Executor execute model:[%u] is not success.", model_id_);
+      continue;
+    }
+  }
+  GELOGI("Model run end, model id:[%u]", model_id_);
+  return SUCCESS;
+}
+
 Status HybridModelAsyncExecutor::Execute(const std::vector<DataBuffer> &inputs,
                                          const std::vector<GeTensorDesc> &input_desc,
                                          std::vector<DataBuffer> &outputs,
@@ -266,7 +327,7 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<DataBuffer> &inputs,
   GELOGI("Start to execute model.");
   output_cache_.clear();
   HybridModelExecutor::ExecuteArgs args;
-  args.stream = stream;
+  args.ctrl_args.stream = stream;
   args.inputs.resize(inputs.size());
   args.outputs.resize(outputs.size());
   for (size_t i = 0U; i < inputs.size(); ++i) {
@@ -358,6 +419,25 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<GeTensor> &inputs, st
     ++out_index;
   }
 
+  return SUCCESS;
+}
+
+/*
+ * outputs是要返回给用户的数据，为GE申请位于host上的内存。
+ * executor_->Execute出参executor_outputs是位于device上的内存，需要调用CopyOutputs接口拷贝到host上，保存在outputs中，
+ * 返回给用户，由用户释放。
+ */
+Status HybridModelAsyncExecutor::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  GELOGD("Start to execute model.");
+  GE_CHECK_NOTNULL(executor_);
+  std::vector<gert::Tensor> executor_outputs;
+  HybridModelExecutor::CtrlArgs ctrl_args;
+  GE_CHK_STATUS_RET(executor_->Execute(inputs, executor_outputs, ctrl_args),
+    "[Invoke][Execute] Failed, model_id = %u.", model_id_);
+
+  GE_CHK_STATUS_RET(executor_->CopyOutputs(executor_outputs, outputs),
+      "[Invoke][CopyOutputs]Failed to copy outputs, model_id = %u.", model_id_);
+  GELOGD("Done copying output data successfully. output count = %zu", outputs.size());
   return SUCCESS;
 }
 
