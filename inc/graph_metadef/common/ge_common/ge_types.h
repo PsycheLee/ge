@@ -21,6 +21,10 @@
 #include "exe_graph/runtime/tensor.h"
 
 namespace ge {
+#if !defined(RunAsyncCallbackV2)
+// 临时代码，依赖一次黄传蓝
+using RunAsyncCallbackV2 = std::function<void(Status, std::vector<gert::Tensor>&)>;
+#endif
 enum RuntimeType { HOST = 0, DEVICE = 1 };
 
 enum class PerfLevel : int32_t {
