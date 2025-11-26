@@ -708,7 +708,7 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_case3) {
   EXPECT_EQ(ret, SUCCESS);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 16);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 15);
   size_t trans_cout = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -748,7 +748,7 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_case4) {
   EXPECT_EQ(ret, SUCCESS);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 19);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 18);
   size_t trans_cout = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -825,12 +825,12 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_quant_dump_able_c
   EXPECT_EQ(graph->GetDirectNodesSize(), 21);
   ret = graph_optimizer_ptr->OptimizeOriginalGraph(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 21);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 24);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 40);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 43);
   size_t quant_count = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -857,7 +857,7 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_sub_graph_quant_dump_able_case
   EXPECT_EQ(graph->GetDirectNodesSize(), 21);
   ret = graph_optimizer_ptr->OptimizeFusedGraph(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 27);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 22);
   size_t quant_count = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();

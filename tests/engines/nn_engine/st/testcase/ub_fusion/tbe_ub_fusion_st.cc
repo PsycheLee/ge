@@ -1512,6 +1512,7 @@ class BuiltBufferFusionPassTest : public BufferFusionPassBase {
 
 TEST_F(UBFUSION_ST, register_buitin_buffer_fusion_pass)
 {
+  mmSetEnv("ASCEND_HOME_PATH", "/home/jenkins/Ascend/ascend-toolkit/latest", 0);
   BufferFusionPassType type = BUFFER_FUSION_PASS_TYPE_RESERVED;
   REGISTER_BUFFER_FUSION_PASS("BuiltBufferFusionPassTest", type, st::BuiltBufferFusionPassTest);
   size_t size = BufferFusionPassRegistry::GetInstance().GetCreateFnByType(type).size();
@@ -1521,7 +1522,6 @@ TEST_F(UBFUSION_ST, register_buitin_buffer_fusion_pass)
   REGISTER_BUFFER_FUSION_PASS("", type, st::BuiltBufferFusionPassTest);
   size = BufferFusionPassRegistry::GetInstance().GetCreateFnByType(type).size();
   EXPECT_EQ(size, size_before);
-
   REGISTER_BUFFER_FUSION_PASS("test", type, st::BuiltBufferFusionPassTest);
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
@@ -1657,6 +1657,7 @@ void RegisterBufferFusionFunc(BufferFusionFn create_fn) {
 }
 
 TEST_F(UBFUSION_ST, converage_09) {
+  mmSetEnv("ASCEND_HOME_PATH", "/home/jenkins/Ascend/ascend-toolkit/latest", 0);
   std::map<std::string, std::string> options;
   auto fe_ops_kernel_info_store = make_shared<fe::FEOpsKernelInfoStore>();
   FEOpsStoreInfo heavy_op_info{
@@ -1684,15 +1685,11 @@ TEST_F(UBFUSION_ST, converage_09) {
   auto fusion_priority_mgr_vec =
       std::make_shared<FusionPriorityManager>(VECTOR_CORE_NAME, fusion_rule_mgr);
 
-  Configuration::Instance(fe::AI_CORE_NAME).lib_path_ =
-      GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/fusion_config_manager/builtin_config3/";
   ge::GetThreadLocalContext().graph_options_[ge::FUSION_SWITCH_FILE] =
       GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/fusion_config_manager/custom_config/fusion_config3.json";
   fusion_priority_mgr->fusion_config_parser_ptr_ = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
   fusion_priority_mgr->fusion_config_parser_ptr_->ParseFusionConfigFile();
 
-  Configuration::Instance(fe::VECTOR_CORE_NAME).lib_path_ =
-      GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/fusion_config_manager/builtin_config3/";
   ge::GetThreadLocalContext().graph_options_[ge::FUSION_SWITCH_FILE] =
       GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/fusion_config_manager/custom_config/fusion_config3.json";
   fusion_priority_mgr_vec->fusion_config_parser_ptr_ = std::make_unique<FusionConfigParser>(fe::VECTOR_CORE_NAME);

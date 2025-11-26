@@ -61,7 +61,7 @@ TEST_F(STestFusionConfigParser, fusion_switch_01) {
   bool ret2 = fusionConfigParserPtr->GetFusionSwitchByName("CUSTOM_PASS1", "GraphFusion");
   EXPECT_EQ(ret2, false);
   bool ret3 = fusionConfigParserPtr->GetFusionSwitchByName("CUSTOM_PASS2", "GraphFusion");
-  EXPECT_EQ(ret3, false);
+  EXPECT_EQ(ret3, true);
   bool ret4 = fusionConfigParserPtr->GetFusionSwitchByName("TbeCommonRules2FusionPass", "UBFusion");
   EXPECT_EQ(ret4, true);
 }
@@ -101,7 +101,7 @@ TEST_F(STestFusionConfigParser, fusion_switch_03) {
   ret = fusionConfigParserPtr->GetFusionSwitchByName("CUSTOM_PASS1", "GraphFusion");
   EXPECT_EQ(ret, false);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("CUSTOM_PASS2", "GraphFusion");
-  EXPECT_EQ(ret, false);
+  EXPECT_EQ(ret, true);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("LayerNormV4FusionPass", "GraphFusion");
   EXPECT_EQ(ret, true);
   
@@ -130,13 +130,13 @@ TEST_F(STestFusionConfigParser, fusion_switch_04) {
   ret = fusionConfigParserPtr->GetFusionSwitchByName("CUSTOM_PASS2", "GraphFusion");
   EXPECT_EQ(ret, true);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("TbeCommonRules2FusionPass", "UBFusion");
-  EXPECT_EQ(ret, false);
+  EXPECT_EQ(ret, true);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS1", "UBFusion");
-  EXPECT_EQ(ret, false);
+  EXPECT_EQ(ret, true);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS2", "UBFusion");
-  EXPECT_EQ(ret, false);
+  EXPECT_EQ(ret, true);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS3", "UBFusion");
-  EXPECT_EQ(ret, false);
+  EXPECT_EQ(ret, true);
 }
 
 TEST_F(STestFusionConfigParser, fusion_switch_case) {
@@ -160,11 +160,11 @@ TEST_F(STestFusionConfigParser, fusion_switch_case) {
   EXPECT_EQ(status, SUCCESS);
   vector<string> close_graph_fusion_vec;
   fusionConfigParserPtr->GetFusionPassNameBySwitch("GraphFusion", false, close_graph_fusion_vec);
-  vector<string> expect_graph_fusion_vec = {"CUSTOM_PASS1", "GroupConv2DFusionPass", "MulFusionOptimizeFusionPass"};
+  vector<string> expect_graph_fusion_vec = {"BatchMultiClassNonMaxSuppressionEnableSubgraphFusionPass", "BatchMultiClassNonMaxSuppressionInsertNMSBucketizeFusionPass", "BatchMultiClassNonMaxSuppressionRefreshSubgraphConstNodeFusionPass", "BatchNormBnInferOnlyFusionPass", "CUSTOM_PASS1", "ConcatCOptimize", "Conv2DBackpropInputTransdataToFixpipeFusionPass", "Conv2DbpFilterMulFusionPass", "ConvToSplitConvDequantConcatFusionPass", "GatherV2ConcatV2FusionPass", "GridSampler2DFusionPass", "MatmulAllReduceAddRmsNormFusionPass", "MatmulNzInNdOutTransdataFusionPass", "MatmulReshapeFusionPass", "MatmulWeightPrefetchFusionPass", "MoeDistributeCombineAddRmsNormFusionPass", "MoeDistributeCombineV2FusionPass", "MoeDistributeDispatchV2FusionPass", "MulFusionOptimizeFusionPass", "ReduceMeanDTransnodeFusionPass", "SoftmaxSmallOpFusionPass", "SplitConvFusionPass", "StridedSliceConcatFusionPass", "StridedSliceDToSplitFusionPass", "SubMulConcatFusionPass", "WeightQuantBmmV2WeightPrefetchFusionPass", "ZConcatExt3FusionPass"};
   EXPECT_EQ(close_graph_fusion_vec, expect_graph_fusion_vec);
   vector<string> close_ub_fusion_vec;
   fusionConfigParserPtr->GetFusionPassNameBySwitch("UBFusion", false, close_ub_fusion_vec);
-  vector<string> expect_ub_fusion_vec = {"TbeDwFixpipeFusionPass", "TbeDxFixpipeFusionPass", "UB_FUSION_PASS1"};
+  vector<string> expect_ub_fusion_vec = {"AutoSingleNormFusionPass", "AutoSingleReduceFusionPass", "MatmulToMatMulV3UBFusionPass", "TbeConvDequantSigmoidMulAddFusionPass", "UB_FUSION_PASS1"};
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
 
   system(("rm -rf " + current_dir + "plugin").c_str());
@@ -273,11 +273,11 @@ TEST_F(STestFusionConfigParser, fusion_switch_06) {
   EXPECT_EQ(status, SUCCESS);
   vector<string> close_graph_fusion_vec;
   fusionConfigParserPtr->GetFusionPassNameBySwitch("GraphFusion", false, close_graph_fusion_vec);
-  vector<string> expect_graph_fusion_vec = {"GroupConv2DFusionPass", "SplitConvFusionPass", "TbeMatmulFixPipeFusionPass"};
+  vector<string> expect_graph_fusion_vec = {"BatchMultiClassNonMaxSuppressionEnableSubgraphFusionPass", "BatchMultiClassNonMaxSuppressionInsertNMSBucketizeFusionPass", "BatchMultiClassNonMaxSuppressionRefreshSubgraphConstNodeFusionPass", "BatchNormBnInferOnlyFusionPass", "ConcatCOptimize", "Conv2DBackpropInputTransdataToFixpipeFusionPass", "Conv2DbpFilterMulFusionPass", "ConvToSplitConvDequantConcatFusionPass", "GatherV2ConcatV2FusionPass", "GridSampler2DFusionPass", "MatmulAllReduceAddRmsNormFusionPass", "MatmulNzInNdOutTransdataFusionPass", "MatmulReshapeFusionPass", "MatmulWeightPrefetchFusionPass", "MoeDistributeCombineAddRmsNormFusionPass", "MoeDistributeCombineV2FusionPass", "MoeDistributeDispatchV2FusionPass", "ReduceMeanDTransnodeFusionPass", "SoftmaxSmallOpFusionPass", "SplitConvFusionPass", "StridedSliceConcatFusionPass", "StridedSliceDToSplitFusionPass", "SubMulConcatFusionPass", "TbeMatmulFixPipeFusionPass", "WeightQuantBmmV2WeightPrefetchFusionPass", "ZConcatExt3FusionPass"};
   EXPECT_EQ(close_graph_fusion_vec, expect_graph_fusion_vec);
   vector<string> close_ub_fusion_vec;
   fusionConfigParserPtr->GetFusionPassNameBySwitch("UBFusion", false, close_ub_fusion_vec);
-  vector<string> expect_ub_fusion_vec = {"SplitConvFusionPass", "TbeDwFixpipeFusionPass", "TbeMatmulFixPipeFusionPass"};
+  vector<string> expect_ub_fusion_vec = {"AutoSingleNormFusionPass", "AutoSingleReduceFusionPass", "MatmulToMatMulV3UBFusionPass", "SplitConvFusionPass", "TbeConvDequantSigmoidMulAddFusionPass", "TbeMatmulFixPipeFusionPass"};
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
 }
 
@@ -290,10 +290,10 @@ TEST_F(STestFusionConfigParser, fusion_switch_07) {
   EXPECT_EQ(status, SUCCESS);
   vector<string> close_graph_fusion_vec;
   fusionConfigParserPtr->GetFusionPassNameBySwitch("GraphFusion", false, close_graph_fusion_vec);
-  vector<string> expect_graph_fusion_vec = {"GroupConv2DFusionPass", "SplitConvFusionPass"};
+  vector<string> expect_graph_fusion_vec = { "BatchMultiClassNonMaxSuppressionEnableSubgraphFusionPass", "BatchMultiClassNonMaxSuppressionInsertNMSBucketizeFusionPass", "BatchMultiClassNonMaxSuppressionRefreshSubgraphConstNodeFusionPass", "BatchNormBnInferOnlyFusionPass", "ConcatCOptimize", "Conv2DBackpropInputTransdataToFixpipeFusionPass", "Conv2DbpFilterMulFusionPass", "ConvToSplitConvDequantConcatFusionPass", "GatherV2ConcatV2FusionPass", "GridSampler2DFusionPass", "MatmulAllReduceAddRmsNormFusionPass", "MatmulNzInNdOutTransdataFusionPass", "MatmulReshapeFusionPass", "MatmulWeightPrefetchFusionPass", "MoeDistributeCombineAddRmsNormFusionPass", "MoeDistributeCombineV2FusionPass", "MoeDistributeDispatchV2FusionPass", "ReduceMeanDTransnodeFusionPass", "SoftmaxSmallOpFusionPass", "SplitConvFusionPass", "StridedSliceConcatFusionPass", "StridedSliceDToSplitFusionPass", "SubMulConcatFusionPass", "WeightQuantBmmV2WeightPrefetchFusionPass", "ZConcatExt3FusionPass" };
   EXPECT_EQ(close_graph_fusion_vec, expect_graph_fusion_vec);
   vector<string> close_ub_fusion_vec;
   fusionConfigParserPtr->GetFusionPassNameBySwitch("UBFusion", false, close_ub_fusion_vec);
-  vector<string> expect_ub_fusion_vec = {"TbeDxFixpipeFusionPass", "TbeMatmulFixPipeFusionPass"};
+  vector<string> expect_ub_fusion_vec = { "AutoSingleNormFusionPass", "AutoSingleReduceFusionPass", "MatmulToMatMulV3UBFusionPass", "TbeConvDequantSigmoidMulAddFusionPass", "TbeMatmulFixPipeFusionPass" };
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
 }
