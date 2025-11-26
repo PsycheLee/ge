@@ -73,7 +73,7 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
-    ${AIR_CODE_DIR}/runner
+    ${AIR_CODE_DIR}/api/session
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos

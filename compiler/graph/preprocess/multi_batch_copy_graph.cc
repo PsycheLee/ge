@@ -33,7 +33,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "common/context/local_context.h"
 #include "common/omg_util.h"
 

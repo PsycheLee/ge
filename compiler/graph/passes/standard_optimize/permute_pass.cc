@@ -14,8 +14,8 @@
 #include "framework/common/types.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils.h"
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 #include "framework/omg/omg_inner_types.h"
 #include "common/context/local_context.h"
 

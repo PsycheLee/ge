@@ -104,6 +104,8 @@ const std::string kAicpuCustOpsFileRelativePathOld =
 const std::string kAicpuCustOpsFilePath =
     "/op_impl/cpu/config/cust_aicpu_kernel.json";
 
+const std::string kAicpuBuiltInCustOpsFilePath = "builtin_cust_aicpu.json";
+
 const std::string kAicpuCustOpsFileBasedOnEnvPathOld =
     "/op_impl/custom/cpu/config/cust_aicpu_kernel.json";
 
@@ -124,6 +126,10 @@ const std::string kTfDebugMode = "TfDebugMode";
 
 // Op check mode
 const std::string kOpCheckMode = "OpCheckMode";
+
+const std::string kAicpuBuiltInCustConfigFile = "/built-in/op_impl/aicpu/config/";
+
+const std::string kAicpuBuiltInCustKernelFile = "/built-in/op_impl/aicpu/kernel/";
 
 // Load libcpu_kernels.so in model
 const std::string kLoadCpuKernelsInModel = "LoadCpuKernelsInModel";

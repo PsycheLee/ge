@@ -19,7 +19,6 @@ if (BUILD_METADEF)
     add_subdirectory(graph/optimize/autofuse)
 endif()
 add_subdirectory(graphcompiler)
-add_subdirectory(offline)
 
 set(GRAPHENGINE_PROTO_LIST
     "${METADEF_PROTO_DIR}/om.proto"
@@ -110,7 +109,7 @@ set(COMPILER_SRC_LIST
     "analyzer/analyzer.cc"
     "engines/manager/engine_manager/dnnengine_manager.cc"
     "opt_info/ge_opt_info.cc"
-    "generator/ge_generator.cc"
+    "api/generator/ge_generator.cc"
     "graph/build/graph_builder.cc"
     "graph/build/label_allocator.cc"
     "graph/build/stream/assign_attached_stream_pass.cc"
@@ -364,12 +363,12 @@ set(COMPILER_SRC_LIST
     "host_kernels/transformation_ops/permute_kernel.cc"
     "host_kernels/transformation_ops/transdata_kernel.cc"
     "host_kernels/transformation_ops/transpose_kernel.cc"
-    "init/gelib.cc"
-    "ir_build/attr_options/keep_dtype_option.cc"
-    "ir_build/attr_options/utils.cc"
-    "ir_build/attr_options/weight_compress_option.cc"
-    "ir_build/ge_ir_build.cc"
-    "ir_build/option_utils.cc"
+    "api/gelib/gelib.cc"
+    "api/aclgrph/attr_options/keep_dtype_option.cc"
+    "api/aclgrph/attr_options/utils.cc"
+    "api/aclgrph/attr_options/weight_compress_option.cc"
+    "api/aclgrph/ge_ir_build.cc"
+    "api/aclgrph/option_utils.cc"
     "engines/manager/opskernel_manager/ops_kernel_builder_manager.cc"
     "engines/manager/opskernel_manager/ops_kernel_manager.cc"
     "graph/build/model_data_info.cc"

@@ -16,7 +16,7 @@
 #include "common_setup.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "dflow/compiler/model/flow_model_cache.h"
-#include "runner/jit_execution/utils/guarded_execution_point_util.h"
+#include "api/session/jit_execution/utils/guarded_execution_point_util.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #undef private
 #undef protected

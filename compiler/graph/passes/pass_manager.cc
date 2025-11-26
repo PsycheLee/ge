@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"

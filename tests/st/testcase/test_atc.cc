@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "compiler/offline/main_impl.h"
+#include "api/atc/main_impl.h"
 #include "ge_running_env/path_utils.h"
 #include "ge_running_env/atc_utils.h"
 #include "ge_running_env/op_reg.h"

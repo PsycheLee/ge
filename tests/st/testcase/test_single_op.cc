@@ -18,7 +18,7 @@
 #include "framework/executor/ge_executor.h"
 #include "init_ge.h"
 #include "ge_running_env/path_utils.h"
-#include "compiler/offline/main_impl.h"
+#include "api/atc/main_impl.h"
 #include "runtime/rt.h"
 #include "framework/executor/ge_executor.h"
 #include "framework/generator/ge_generator.h"

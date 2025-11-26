@@ -21,7 +21,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/build/task_generator_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "assign_attached_notify_pass.h"
 #include "assign_attached_event_pass.h"
 #include "common/util.h"

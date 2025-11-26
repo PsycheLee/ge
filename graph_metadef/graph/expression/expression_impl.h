@@ -119,7 +119,7 @@ class ExpressionImpl {
    */
   ExpressionImplPtr CanonicalizeBoolExpr();
 
-  vector<ExpressionImplPtr> GetArgs();
+  std::vector<ExpressionImplPtr> GetArgs();
  private:
   double GetIntegerResult(const SymEngine::Integer &integer_expr) const;
 
@@ -144,8 +144,8 @@ class ExpressionImpl {
   friend ExpressionImplPtr Le(const ExpressionImplPtr &a, const ExpressionImplPtr &b);
   friend ExpressionImplPtr Not(const ExpressionImplPtr &a);
   friend ExpressionImplPtr Neg(const ExpressionImplPtr &a);
-  friend ExpressionImplPtr LogicalAnd(const vector<ExpressionImplPtr> &s);
-  friend ExpressionImplPtr LogicalOr(const vector<ExpressionImplPtr> &s);
+  friend ExpressionImplPtr LogicalAnd(const std::vector<ExpressionImplPtr> &s);
+  friend ExpressionImplPtr LogicalOr(const std::vector<ExpressionImplPtr> &s);
   // friend std::string DefaultPowPrinter(const std::vector<ExpressionImplPtr> &args);
   friend class Parser;
 
@@ -176,8 +176,8 @@ ExpressionImplPtr Lt(const ExpressionImplPtr &a, const ExpressionImplPtr &b);
 ExpressionImplPtr Le(const ExpressionImplPtr &a, const ExpressionImplPtr &b);
 ExpressionImplPtr Not(const ExpressionImplPtr &a);
 ExpressionImplPtr Neg(const ExpressionImplPtr &a);
-ExpressionImplPtr LogicalAnd(const vector<ExpressionImplPtr> &s);
-ExpressionImplPtr LogicalOr(const vector<ExpressionImplPtr> &s);
+ExpressionImplPtr LogicalAnd(const std::vector<ExpressionImplPtr> &s);
+ExpressionImplPtr LogicalOr(const std::vector<ExpressionImplPtr> &s);
 }  // namespace ge
 
 #endif  // GRAPH_EXPRESSION_EXPRESSION_IMPL_H_

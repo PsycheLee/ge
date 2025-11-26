@@ -38,7 +38,7 @@ const std::string kLogLevelEnvName = "ASCEND_GLOBAL_LOG_LEVEL";
 const std::string kLogModuleLogLevelEnvName = "ASCEND_MODULE_LOG_LEVEL";
 const std::string kLogEventEnableEnvName = "ASCEND_GLOBAL_EVENT_ENABLE";
 const std::string kLogHostFileNumEnvName = "ASCEND_HOST_LOG_FILE_NUM";
-const std::unordered_set<string> kLogEnvNames = {kLogLevelEnvName, kLogModuleLogLevelEnvName, kLogEventEnableEnvName,
+const std::unordered_set<std::string> kLogEnvNames = {kLogLevelEnvName, kLogModuleLogLevelEnvName, kLogEventEnableEnvName,
                                                  kLogHostFileNumEnvName};
 // array keys
 constexpr char_t const *kKeyName = "key";

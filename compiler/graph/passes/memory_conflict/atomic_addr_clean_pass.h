@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "graph/graph.h"
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 /*

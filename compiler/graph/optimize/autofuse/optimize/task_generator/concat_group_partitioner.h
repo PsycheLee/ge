@@ -21,12 +21,14 @@ class ConcatGroupPartitioner {
     size_t start;
     size_t end;
     uint32_t group_type;
-    int64_t size;
+    int64_t size;  // cols
   };
 
   ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_t concat_dim);
 
   Status PartitionGroups(std::vector<ConcatGroup> &groups);
+
+  bool HasRecompute() const;
 
  private:
   Status Initialize();
@@ -46,7 +48,7 @@ class ConcatGroupPartitioner {
   static bool IsSmallTail(uint32_t group_type);
   static void MergeGroups(std::vector<ConcatGroup>::value_type &lhs_group,
                           std::vector<ConcatGroup>::value_type &rhs_group);
-  ge::Status RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups) const;
+  ge::Status RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups, bool &has_recompute) const;
   ge::Status FindFirstMultiOutputAnchors(const ge::InDataAnchorPtr &in_anchor, int32_t end_index,
                                          ge::InDataAnchorPtr &to_split) const;
   ge::Status CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index, bool &need_split) const;
@@ -89,6 +91,7 @@ class ConcatGroupPartitioner {
   int64_t known_rows_ = 1L;
   int64_t total_rows_ = 0L;
   int64_t default_cols_per_group_ = 0L;
+  bool has_recompute_ = false;
 };
 }  // namespace optimize
 

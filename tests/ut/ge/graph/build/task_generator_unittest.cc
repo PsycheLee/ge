@@ -22,7 +22,7 @@
 #include "../passes/graph_builder_utils.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "graph/build/task_generator.h"
 #include "graph/manager/mem_manager.h"

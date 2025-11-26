@@ -23,7 +23,7 @@
 #include "faker/space_registry_faker.h"
 #include "common_setup.h"
 #include "ge/ge_api.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 
 using namespace testing;
 

@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "macro_utils/dt_public_scope.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/passes/standard_optimize/end_of_sequence_add_control_pass.h"

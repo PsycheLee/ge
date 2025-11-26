@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include "utils/graph_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/passes/control_flow_and_stream/for_pass.h"
 

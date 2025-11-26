@@ -7376,14 +7376,15 @@ Status DavinciModel::MallocExMem() {
  */
 void* DavinciModel::MallocDynamicMemory(const size_t size, const rtMemType_t mem_type) {
   auto &allocator = mem_type_to_allocator_[mem_type];
+  const auto block_size = ((mem_type == RT_MEMORY_TS) ? kSmallPagesize : kHugePagesize);
   if (allocator == nullptr) {
-    allocator = ge::MakeShared<MemoryBlockManager>(mem_type);
+    allocator = ge::MakeShared<MemoryBlockManager>(mem_type, block_size);
     GE_ASSERT_NOTNULL(allocator);
   }
 
-  auto ptr = allocator->Malloc(kMallocPurpose, static_cast<int64_t>(size));
+  auto ptr = allocator->Malloc(kMallocPurpose, size);
   GE_ASSERT_NOTNULL(ptr, "malloc failed, size: %zu, mem_type: %u", size, mem_type);
-  GELOGI("malloc success, ptr: %p, size: %zu, mem_type: %u", ptr, size, mem_type);
+  GELOGI("malloc success, ptr: %p, size: %zu, mem_type: %u, block_size: %zu", ptr, size, mem_type, block_size);
   return ptr;
 }
 

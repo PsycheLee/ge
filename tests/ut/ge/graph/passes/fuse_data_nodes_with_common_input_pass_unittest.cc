@@ -14,7 +14,7 @@
 #include <vector>
 #include <map>
 
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph_builder_utils.h"
 #include "graph/utils/tensor_utils.h"

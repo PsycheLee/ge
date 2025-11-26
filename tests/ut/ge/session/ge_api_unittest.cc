@@ -37,7 +37,7 @@
 #include "ge_running_env/fake_graph_optimizer.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/label/label_maker.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/build/stream/stream_utils.h"
 #include "register/register_custom_pass.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"

@@ -27,8 +27,8 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "base/common/fp16_t.h"
-#include "inc/kernel.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel.h"
+#include "host_kernels/kernel_factory.h"
 
 using namespace std;
 using namespace ge;

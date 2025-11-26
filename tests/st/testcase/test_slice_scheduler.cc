@@ -17,7 +17,7 @@
 #include "hybrid/common/npu_memory_allocator.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "register/op_tiling_registry.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 #include "graph/operator_reg.h"
 #include "graph/ge_attr_value.h"
@@ -31,7 +31,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
-#include "compiler/offline/main_impl.h"
+#include "api/atc/main_impl.h"
 
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"

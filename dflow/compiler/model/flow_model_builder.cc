@@ -24,13 +24,13 @@
 #include "dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.h"
 #include "dflow/compiler/model/flow_model_cache.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/base/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
 
 // need ge add interface
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph/passes/standard_optimize/save_pass.h"
 #include "graph/passes/feature/net_output_pass.h"
 #include "graph/passes/control_flow_and_stream/data_pass.h"

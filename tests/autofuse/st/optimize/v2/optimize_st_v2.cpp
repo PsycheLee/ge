@@ -1694,7 +1694,9 @@ TEST_F(OptimizerStV2, SliceConcat) {
 
   ascir_op::Concat concat_op("concat");
   concat_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-  concat_op.x = {load0.y, load0.y};
+  concat_op.x = {load0.y, load0.y, load0.y, load0.y, load0.y, load0.y, load0.y, load0.y,
+                 load0.y, load0.y, load0.y, load0.y, load0.y, load0.y, load0.y, load0.y,
+                 load0.y, load0.y, load0.y, load0.y, load0.y, load0.y, load0.y, load0.y};
   concat_op.y.dtype = ge::DT_FLOAT;
   *concat_op.y.axis = {z0.id, z1.id, z2.id};
   *concat_op.y.repeats = {s0, s1, s2_sliced + s2_sliced};

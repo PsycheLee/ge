@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNNING_ENV_INCLUDE_GE_RUNNING_ENV_ATC_UTILS_H_
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNNING_ENV_INCLUDE_GE_RUNNING_ENV_ATC_UTILS_H_
 #include <gtest/gtest.h>
-#include "compiler/offline/cmd_flag_info.h"
+#include "api/atc/cmd_flag_info.h"
 #include "common/context/local_context.h"
 
 // 这些选项的值是定义在main_impl.cc的全局变量，全局变量的值会影响到每个用例的执行，所以如果用例里面有

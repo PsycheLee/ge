@@ -14,7 +14,7 @@
 #include "graph/passes/feature/hccl_sequence_adjust_pass.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/graph_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

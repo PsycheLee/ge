@@ -406,7 +406,7 @@ graphStatus ShapeEnvAttr::AppendReplacement(const ge::Expression &target, const 
     ge::Expression expr1 = target;
     ge::Expression expr2 = replacement;
     auto expr = sym::Eq(target, replacement).CanonicalizeBoolExpr();
-    vector<Expression> args = expr.GetArgs();
+    std::vector<Expression> args = expr.GetArgs();
     if (args.size() == kSizeTwo) {
         expr1 = args[0];
         expr2 = args[1];

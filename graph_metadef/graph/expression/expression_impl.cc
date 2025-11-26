@@ -354,8 +354,8 @@ ExpressionImplPtr ExpressionImpl::CanonicalizeBoolExpr() {
   return ExpressionImpl::CreateExpressionImpl<const SymEngineExprPtr &>(expr_new);
 }
 
-vector<ExpressionImplPtr> ExpressionImpl::GetArgs() {
-  vector<ExpressionImplPtr> args;
+std::vector<ExpressionImplPtr> ExpressionImpl::GetArgs() {
+  std::vector<ExpressionImplPtr> args;
   GE_ASSERT_TRUE(!sym_expr_.is_null());
   for (auto &arg : sym_expr_.get()->get_args()) {
     args.emplace_back(ExpressionImpl::CreateExpressionImpl<const SymEngineExprPtr &>(arg));
@@ -801,7 +801,7 @@ ExpressionImplPtr Neg(const ExpressionImplPtr &a) {
   return ExpressionImpl::CreateExpressionImpl<const SymEngineExprPtr &>(sym_expr);
 }
 
-ExpressionImplPtr LogicalAnd(const vector<ExpressionImplPtr> &s) {
+ExpressionImplPtr LogicalAnd(const std::vector<ExpressionImplPtr> &s) {
   SymEngine::set_boolean set;
   for (const auto &e : s) {
     GE_ASSERT_NOTNULL(e);
@@ -813,7 +813,7 @@ ExpressionImplPtr LogicalAnd(const vector<ExpressionImplPtr> &s) {
   return ExpressionImpl::CreateExpressionImpl<const SymEngineExprPtr &>(SymEngine::logical_and(set));
 }
 
-ExpressionImplPtr LogicalOr(const vector<ExpressionImplPtr> &s) {
+ExpressionImplPtr LogicalOr(const std::vector<ExpressionImplPtr> &s) {
   SymEngine::set_boolean set;
   for (const auto &e : s) {
     GE_ASSERT_NOTNULL(e);

@@ -15,22 +15,26 @@
 #include "runtime/mem.h"
 
 namespace ge {
+constexpr size_t kHugePagesize = 2U * 1024U * 1024U;
+constexpr size_t kSmallPagesize = 4U * 1024U;
 struct RtMemBlock {
   void *addr;
-  int64_t size;
-  int64_t used_size;
+  size_t size;
+  size_t used_size;
 };
 
 class MemoryBlockManager {
  public:
-  explicit MemoryBlockManager(const uint32_t mem_type = RT_MEMORY_HBM) : mem_type_(mem_type) {}
-  virtual void *Malloc(const std::string &purpose, const int64_t size);
+  explicit MemoryBlockManager(const uint32_t mem_type = RT_MEMORY_HBM, const size_t block_size = kHugePagesize) :
+  mem_type_(mem_type), block_size_(block_size) {}
+  virtual void *Malloc(const std::string &purpose, const size_t size);
   void Release();
   virtual ~MemoryBlockManager() = default;
  private:
-  void *FindFreeMem(const int64_t aligned_size);
+  void *FindFreeMem(const size_t aligned_size);
  private:
   uint32_t mem_type_;
+  size_t block_size_;
   std::vector<RtMemBlock> mem_blocks_;
 };
 }  // namespace ge

@@ -11,7 +11,7 @@
 #define GE_GRAPH_PASSES_RECOMPUTE_PASS_H_
 
 #include <atomic>
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 /* Pass Explaination:
  *                                                     ————————————————
  *                                                   /                   |

@@ -13,7 +13,7 @@ graphengine:
       - base/metadef
       - compiler/analyzer/
       - compiler/engines/manager/engine_manager/
-      - compiler/generator/
+      - compiler/api/generator/
       - compiler/graph/build/
       - compiler/graph/common/
       - compiler/graph/eager_style_graph_builder/
@@ -28,10 +28,10 @@ graphengine:
       - compiler/graph/optimize/symbolic/
       - compiler/host_kernels/
       - compiler/inc/
-      - compiler/init/
-      - compiler/ir_build/
+      - compiler/api/gelib/
+      - compiler/api/aclgrph/
       - compiler/engines/local_engine/
-      - compiler/offline/
+      - api/atc/
       - compiler/engines/manager/opskernel_manager/
       - compiler/opt_info/
       - compiler/plugin/
@@ -47,7 +47,7 @@ graphengine:
       - inc/framework/pne/
       - inc/framework/runtime/
       - inc/graph_metadef/
-      - runner/
+      - api/session/
       - dflow/
       - runtime/llm_datadist
       - runtime/stub

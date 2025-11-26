@@ -97,8 +97,12 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     GroupEnd(all_in_data_anchors.size());
   }
   MergeSmallGroups(groups);
-  GE_ASSERT_SUCCESS(RecomputeNodesCrossGroups(groups));
+  GE_ASSERT_SUCCESS(RecomputeNodesCrossGroups(groups, has_recompute_));
   return ge::SUCCESS;
+}
+
+bool ConcatGroupPartitioner::HasRecompute() const {
+  return has_recompute_;
 }
 
 bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, uint32_t new_group_type) {
@@ -272,7 +276,7 @@ bool ConcatGroupPartitioner::CanMerge(const ConcatGroupPartitioner::ConcatGroup 
   auto total_num = (lhs.end - lhs.start) + (rhs.end - rhs.start);
   auto any_group_has_single_item = (lhs.end - lhs.start == 1) || (rhs.end - rhs.start == 1);
   return (any_group_has_single_item || (total_num <= max_input_num_per_group_)) &&
-         ((lhs.size + rhs.size) <= kMaxBlockSize);
+         ((lhs.size + rhs.size) <= kMaxBlockSize / dtype_size_);
 }
 
 void ConcatGroupPartitioner::ConvertToDefaultIfTooSmall() {
@@ -305,10 +309,12 @@ bool ConcatGroupPartitioner::IsSmallTail(uint32_t group_type) {
   return (group_type & kGroupTypeSmallTail) != 0U;
 }
 
-ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups) const {
+ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups,
+                                                             bool &has_recompute) const {
   std::set<size_t> multi_ref_input_indices;
   GE_ASSERT_SUCCESS(IndexIo(multi_ref_input_indices));
   for (const auto &group : groups) {
+    std::map<std::string, ge::AscNodePtr> name_to_new_node;
     for (size_t i = group.start; i < group.end; ++i) {
       if (multi_ref_input_indices.find(i) == multi_ref_input_indices.cend()) {
         continue;
@@ -316,7 +322,6 @@ ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<C
       GELOGD("input[%zu] has multi-ref ancestor", i);
       auto const in_anchor = concat_node_->GetInDataAnchor(static_cast<int32_t>(i));
       int32_t depth = 64;
-      std::map<std::string, ge::AscNodePtr> name_to_new_node;
       while (--depth >= 0) {
         ge::InDataAnchorPtr to_split;
         GE_ASSERT_SUCCESS(FindFirstMultiOutputAnchors(in_anchor, group.end, to_split));
@@ -324,6 +329,7 @@ ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<C
           break;
         }
         GE_ASSERT_SUCCESS(RecomputeInNodes(to_split, i, name_to_new_node));
+        has_recompute = true;
       }
       GE_ASSERT_TRUE(depth >= 0);
     }
@@ -494,6 +500,7 @@ Status ConcatGroupPartitioner::TryOptimizeGroupSize() {
   auto num_groups = CeilDiv(concat_dim_sizes_.size(), max_input_num_per_group_);
   GE_ASSERT_TRUE(num_groups > 0);  // impossible, just assert
   int64_t avg_cols_per_group = output_cols_ / num_groups;
+  avg_cols_per_group = std::min(avg_cols_per_group, (kMaxBlockSize / dtype_size_));
   GELOGD("num_inputs = %zu, max_input_num_per_group = %u, estimated num_groups = %ld, cols_per_group = %ld", num_inputs,
          max_input_num_per_group_, num_groups, avg_cols_per_group);
   // 防止分group导致size过小，跳写导致性能劣化

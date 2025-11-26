@@ -17,7 +17,7 @@
 #include "hybrid/node_executor/node_executor.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/attr_value.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ge/ge_api_types.h"
 #include "common/sgt_slice_type.h"
 #include "omg/ge_init.h"

@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace ge {
 

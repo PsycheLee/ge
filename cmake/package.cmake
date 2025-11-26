@@ -208,7 +208,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(TARGETS fwk_atc.bin OPTIONAL
         RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/compiler/offline/atc
+    install(FILES ${CMAKE_SOURCE_DIR}/api/atc/atc
         DESTINATION ${BUILD_COMPONENT}/bin
     )
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/manager/engine_manager/engine_conf.json

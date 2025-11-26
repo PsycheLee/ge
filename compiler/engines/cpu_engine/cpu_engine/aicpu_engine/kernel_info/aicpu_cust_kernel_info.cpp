@@ -9,7 +9,9 @@
 
 #include "aicpu_cust_kernel_info.h"
 
+#include <dirent.h>
 #include <fstream>
+#include <iostream>
 #include <mutex>
 #include "config/ops_json_file.h"
 #include "error_code/error_code.h"
@@ -23,6 +25,7 @@ KernelInfoPtr AicpuCustKernelInfo::instance_ = nullptr;
 const std::string kSplitSeparator = ":";
 const char_t *const kCustOppEnvName = "ASCEND_CUSTOM_OPP_PATH";
 const char_t *const kOppEnvName = "ASCEND_OPP_PATH";
+constexpr int kJsonIndent = 2;
 
 KernelInfoPtr AicpuCustKernelInfo::Instance() {
   static once_flag flag;
@@ -48,7 +51,10 @@ bool AicpuCustKernelInfo::ReadOpInfoFromJsonFile() {
     env_path = std::string(path_env);
     custom_path = env_path + kAicpuCustPathPrefix;
     // 如果/vendors/config.ini存在且非空认为是新自定义算子包路径，否则读取老路径。
+    AICPUE_LOGI("path env set to %s, custom path is %s.", env_path.c_str(), custom_path.c_str());
     if (GetCustJsonFile(custom_path)) {
+      return true;
+    } else if (GetBuiltInCustJsonFile(env_path)) {
       return true;
     } else {
       real_cust_aicpu_ops_file_path = env_path + kAicpuCustOpsFileBasedOnEnvPathOld;
@@ -110,6 +116,119 @@ bool AicpuCustKernelInfo::GetCustJsonFile(const std::string &path) {
   return true;
 }
 
+bool AicpuCustKernelInfo::LoadJsonFile(const std::string &file_path, nlohmann::json &out_json) const {
+  std::ifstream ifs(file_path);
+  if (!ifs.is_open()) {
+    return false;
+  }
+  try {
+    ifs >> out_json;
+  } catch (const std::exception &e) {
+    AICPUE_LOGW("json parse on %s.", file_path.c_str());
+    return false;
+  }
+  return true;
+}
+
+bool AicpuCustKernelInfo::SaveJsonFile(const std::string &file_path, const nlohmann::json &content) const {
+  std::ofstream ofs(file_path, std::ios::trunc);
+  if (!ofs.is_open()) {
+    AICPUE_LOGW("try to write file to: %s.", file_path.c_str());
+    return false;
+  }
+  ofs << content.dump(kJsonIndent);
+  AICPUE_LOGI("save json content to %s file successful.", file_path.c_str());
+  return true;
+}
+
+bool AicpuCustKernelInfo::IsAicpuJsonFile(const std::string &filename) const {
+  const std::string prefix = "aicpu_";
+  const std::string suffix = ".json";
+
+  if (filename.size() < prefix.size() + suffix.size()) {
+    return false;
+  }
+
+  const bool has_prefix = filename.compare(0, prefix.size(), prefix) == 0;
+  const bool has_suffix = filename.compare(filename.size() - suffix.size(), suffix.size(), suffix) == 0;
+  AICPUE_LOGI("check is aicpu json file which has prefix is %d, has suffix is %d.", has_prefix, has_suffix);
+
+  return has_prefix && has_suffix;
+}
+
+bool AicpuCustKernelInfo::RecordBuiltInCustConfigFile(const std::string &builtin_custom_config_dir) const {
+  DIR *dir = opendir(builtin_custom_config_dir.c_str());
+  if (dir == nullptr) {
+    return false;
+  }
+
+  AICPUE_LOGI("builtin custom config directory is %s", builtin_custom_config_dir.c_str());
+  nlohmann::json merged_json;
+  struct dirent *entry;
+
+  while ((entry = readdir(dir)) != nullptr) {
+    std::string file_name(entry->d_name);
+
+    if (entry->d_type != DT_REG) {
+      continue;
+    }
+
+    if (!IsAicpuJsonFile(file_name)) {
+      continue;
+    }
+
+    const std::string file_path = builtin_custom_config_dir + "/" + file_name;
+    nlohmann::json current;
+    if (!LoadJsonFile(file_path, current)) {
+      AICPUE_LOGW("Skip invalid file: %s.", file_path.c_str());
+      continue;
+    }
+
+    for (auto it = current.begin(); it != current.end(); ++it) {
+      merged_json[it.key()] = it.value();
+    }
+
+    AICPUE_LOGI("json file merged to: %s.", file_name.c_str());
+  }
+
+  if (closedir(dir) != 0) {
+    AICPUE_LOGW("close dir failed, config path: [%s].", builtin_custom_config_dir.c_str());
+  }
+
+  const std::string output_path = builtin_custom_config_dir + kAicpuBuiltInCustOpsFilePath;
+  if (!SaveJsonFile(output_path, merged_json)) {
+    AICPUE_LOGW("save json to %s not success.", output_path.c_str());
+    return false;
+  }
+
+  AICPUE_LOGI("Successfully merged %zu files ops into %s.", merged_json.size(), output_path.c_str());
+  return true;
+}
+
+bool AicpuCustKernelInfo::GetBuiltInCustJsonFile(const std::string &path) {
+  AICPUE_LOGI("Begin to load builtin custom file.");
+
+  const std::string builtin_custom_config = path + kAicpuBuiltInCustConfigFile;
+  if (!RecordBuiltInCustConfigFile(builtin_custom_config)) {
+    AICPUE_LOGW("don't need to merge builtin custom json files.");
+    return false;
+  }
+
+  has_cust_op_ = true;
+
+  const std::string cust_ops_file_path = builtin_custom_config + kAicpuBuiltInCustOpsFilePath;
+  const std::string name = builtin_custom_config;
+  AICPUE_LOGI("cust_ops_file_path=%s, name=%s.", cust_ops_file_path.c_str(), name.c_str());
+
+  if (!ReadBuiltInCustJsonFile(name, cust_ops_file_path)) {
+    AICPUE_LOGW("read merged cust json file.");
+    return false;
+  }
+
+  AICPUE_LOGI("End to load builtin custom file.");
+  return true;
+}
+
 bool AicpuCustKernelInfo::ReadCustJsonFile(const std::string &user_name, const std::string &cust_ops_file_path) {
   nlohmann::json cust_op_info_file;
   std::ifstream ifs(cust_ops_file_path);
@@ -126,6 +245,23 @@ bool AicpuCustKernelInfo::ReadCustJsonFile(const std::string &user_name, const s
 
   custop_info_json_file_.emplace_back(pair<string, nlohmann::json>(user_name, cust_op_info_file));
 
+  return true;
+}
+
+bool AicpuCustKernelInfo::ReadBuiltInCustJsonFile(const std::string &user_name, const std::string &cust_ops_file_path) {
+  nlohmann::json cust_op_info_file;
+  std::ifstream ifs(cust_ops_file_path);
+  AICPU_IF_BOOL_EXEC(!ifs.is_open(), AICPUE_LOGW("Open custom op impl %s failed, do next", cust_ops_file_path.c_str());
+                     return true);
+
+  AICPU_CHECK_FALSE_EXEC(
+      OpsJsonFile::Instance().ParseUnderPath(
+          cust_ops_file_path, cust_op_info_file).state == ge::SUCCESS,
+      AICPU_REPORT_INNER_ERR_MSG("Parse custom json file[%s] failed.",
+          cust_ops_file_path.c_str());
+      return false);
+
+  custop_info_json_file_.emplace_back(pair<string, nlohmann::json>(user_name, cust_op_info_file));
   return true;
 }
 

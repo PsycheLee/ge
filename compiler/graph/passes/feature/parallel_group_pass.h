@@ -13,7 +13,7 @@
 #include <map>
 #include <unordered_set>
 #include "graph/graph.h"
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class ParallelGroupPass : public GraphPass {

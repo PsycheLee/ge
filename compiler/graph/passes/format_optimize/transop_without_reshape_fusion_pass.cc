@@ -27,7 +27,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/common/trans_op_creator.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace {
 const char *const kRemainNode = "node_remain";

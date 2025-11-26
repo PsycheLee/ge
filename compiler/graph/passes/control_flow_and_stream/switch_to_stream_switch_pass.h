@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_PASSES_SWITCH_TO_STREAM_SWITCH_PASS_H_
 #define GE_GRAPH_PASSES_SWITCH_TO_STREAM_SWITCH_PASS_H_
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 /* Variable Initialize Flow, take as FrameworkOp

@@ -27,7 +27,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "framework/memory/memory_assigner.h"
 #include "framework/omg/version.h"
 #include "framework/common/types.h"
@@ -40,7 +40,7 @@
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/op_type_utils.h"
 #include "common/math/math_util.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "base/err_msg.h"
 
 namespace {

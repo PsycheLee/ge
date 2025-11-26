@@ -23,7 +23,7 @@
 #include "graph/attr_value.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph_builder_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"

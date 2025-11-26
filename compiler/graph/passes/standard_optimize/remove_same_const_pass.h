@@ -11,7 +11,7 @@
 #define GE_GRAPH_PASSES_REMOVE_SAME_CONST_PASS_H_
 
 #include "graph/types.h"
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class RemoveSameConstPass : public GraphPass {

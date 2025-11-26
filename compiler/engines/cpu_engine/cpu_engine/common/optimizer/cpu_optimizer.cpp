@@ -67,6 +67,7 @@ constexpr uint64_t kLoadTypeForCpuKernelsInPkg = 0;
 constexpr const char *kPatternForCpuKernelsSo = "libcpu_kernels_v.+\\.so";
 // regex pattern for libpt_kernels.soF
 constexpr const char *kPatternForPtKernelsSo = "libpt_kernels_v.+\\.so";
+constexpr int DOT_THIRD_CHAR_NUM = 2;
 
 // global variable: so name with version map, key: so name, value: so name with
 // version
@@ -295,6 +296,7 @@ ge::Status CpuOptimizer::SetCustKernelBinFile(
   if (!CheckSoNeedLoadInModel(op_full_info, cust_kernel_so_real_path, op_type)) {
     return ge::SUCCESS;
   }
+  AICPUE_LOGI("cust so real path is %s.", cust_kernel_so_real_path.c_str());
   AICPU_IF_BOOL_EXEC(
       cust_kernel_so_real_path.empty(),
       AICPU_REPORT_INNER_ERR_MSG("Get cust kernel so real path failed.");
@@ -309,11 +311,32 @@ ge::Status CpuOptimizer::SetCustKernelBinFile(
   return ge::SUCCESS;
 }
 
+bool CpuOptimizer::isVendorCustPathEmpty(const std::string &path) const {
+  DIR *dir = opendir(path.c_str());
+  if (!dir) {
+    return true;
+  }
+
+  struct dirent *entry = nullptr;
+  while ((entry = readdir(dir)) != nullptr) {
+    if (entry->d_name[0] == '.' &&
+       (entry->d_name[1] == '\0' ||
+       (entry->d_name[1] == '.' && entry->d_name[DOT_THIRD_CHAR_NUM] == '\0'))) {
+      continue;
+    }
+    (void)closedir(dir);
+    return false;
+  }
+
+  (void)closedir(dir);
+  return true;
+}
+
 const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const {
   std::string cust_user_name;
   map<std::string, std::string> cust_user_info;
   GetCustUserInfos(cust_user_info);
-  AICPUE_LOGD("cust_user_info size is %zu", cust_user_info.size());
+  AICPUE_LOGI("cust user info size is %zu", cust_user_info.size());
   auto itor = cust_user_info.find(op_type);
   if (itor != cust_user_info.end()) {
     cust_user_name = itor->second;
@@ -323,6 +346,7 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
   std::string cust_kernel_so_real_path;
   const char *path_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
+  AICPUE_LOGI("cust user name is %s, path env is %s.", cust_user_name.c_str(), path_env);
   if (path_env != nullptr) {
     std::string path = path_env;
     if (path[path.size() - 1] != '/') {
@@ -331,6 +355,10 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
     cust_kernel_so_real_path = path + kCustKernelSoPathBasedOnEnv;
     if (cust_user_name != "") {
       cust_kernel_so_real_path = cust_user_name + kCustKernelSoPathNew;
+      if (isVendorCustPathEmpty(cust_kernel_so_real_path)) {
+        AICPUE_LOGI("vendor path is empty so we use built in cust path.");
+        cust_kernel_so_real_path = path_env + kAicpuBuiltInCustKernelFile;
+      }
     }
   } else {
     std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&CpuOptimizer::Initialize));
@@ -347,7 +375,8 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
       }
     }
   }
-  AICPUE_LOGI("cust_kernel_so_real_path = %s.", cust_kernel_so_real_path.c_str());
+  
+  AICPUE_LOGI("after all path check cust so real path is %s.", cust_kernel_so_real_path.c_str());
   return cust_kernel_so_real_path;
 }
 
@@ -390,6 +419,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
                                   uint32_t graph_id,
                                   bool exist_graph_id) const {
   std::string bin_file_name;
+  AICPUE_LOGI("Save so name [%s] and graph id [%u] success.", bin_file_name.c_str(), graph_id);
   if (GetBinFileName(op_full_info, bin_folder_path, bin_file_name) !=
       ge::SUCCESS) {
     AICPU_REPORT_INNER_ERR_MSG("Call GetBinFileName failed.");
@@ -410,8 +440,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
       return true;
     }
     (void)g_so_in_graph_set.insert(pair);
-    AICPUE_LOGI("Save soName [%s] and graph_id [%u] success.",
-                bin_file_name.c_str(), graph_id);
+    AICPUE_LOGI("Save so name [%s] and graph id [%u] success.", bin_file_name.c_str(), graph_id);
   }
 
   std::string bin_file_path = bin_folder_path;
@@ -452,7 +481,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
   (void)ge::AttrUtils::SetStr(op_desc_ptr, "kernelSo", bin_file_name);
   (void)ge::AttrUtils::SetBool(op_desc_ptr, kCustAicpuFlag, true);
 
-  AICPUE_LOGI("Set extend attr OP_EXTATTR_CUSTAICPU_KERNEL success!");
+  AICPUE_LOGI("Set extend attr cust aicpu kernel success!");
   return true;
 }
 

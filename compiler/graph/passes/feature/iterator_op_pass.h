@@ -11,7 +11,7 @@
 #define GE_GRAPH_PASSES_ITERATOR_OP_PASS_H_
 
 #include "graph/graph.h"
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 #include "runtime/rt.h"
 
 namespace ge {

@@ -22,7 +22,7 @@
 #include "runtime/rt.h"
 #include "graph/utils/op_type_utils.h"
 #include "exec_runtime/execution_runtime.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 
 namespace ge {
 namespace {

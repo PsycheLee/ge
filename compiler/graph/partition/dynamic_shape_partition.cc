@@ -28,7 +28,7 @@
 #include "exe_graph/lowering/data_dependent_interpreter.h"
 #include "graph/ge_local_context.h"
 #include "graph/passes/pass_utils.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "common/context/local_context.h"
 #include "runtime/config.h"
 #include "runtime/dev.h"

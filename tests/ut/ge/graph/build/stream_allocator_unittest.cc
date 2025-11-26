@@ -23,7 +23,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/ir_definitions_recover.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/build/task_generator_utils.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "ge_running_env/op_reg.h"

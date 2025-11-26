@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_PASSES_MARK_FORCE_UNKNOWN_FOR_COND_PASS_H_
 #define GE_GRAPH_PASSES_MARK_FORCE_UNKNOWN_FOR_COND_PASS_H_
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 #include <queue>
 

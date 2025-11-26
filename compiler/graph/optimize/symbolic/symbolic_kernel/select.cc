@@ -56,25 +56,25 @@ bool CheckInputsValue(const std::vector<ge::Expression> *condition_value, const 
          x2_value != nullptr && !x2_value->empty();
 }
 
-vector<int64_t> AlignShape(const vector<int64_t> &src, const vector<int64_t> &dst) {
-  vector<int64_t> aligned = src;
+std::vector<int64_t> AlignShape(const std::vector<int64_t> &src, const std::vector<int64_t> &dst) {
+  std::vector<int64_t> aligned = src;
   while (aligned.size() < dst.size()) {
     aligned.insert(aligned.begin(), 1);
   }
   return aligned;
 }
 
-vector<int64_t> ComputeStrides(const vector<int64_t> &shape) {
-  vector<int64_t> strides(shape.size(), 1);
+std::vector<int64_t> ComputeStrides(const std::vector<int64_t> &shape) {
+  std::vector<int64_t> strides(shape.size(), 1);
   for (int64_t i = shape.size() - 2; i >= 0; --i) {
     strides[i] = strides[i + 1] * shape[i + 1];
   }
   return strides;
 }
 
-bool Broadcast(const vector<Expression> &src_data, const vector<int64_t> &src_shape, const vector<int64_t> &dst_shape,
-               vector<Expression> &dst_data) {
-  vector<int64_t> aligned_src = AlignShape(src_shape, dst_shape);
+bool Broadcast(const std::vector<Expression> &src_data, const std::vector<int64_t> &src_shape, const std::vector<int64_t> &dst_shape,
+               std::vector<Expression> &dst_data) {
+  std::vector<int64_t> aligned_src = AlignShape(src_shape, dst_shape);
   if (aligned_src.size() != dst_shape.size()) {
     GELOGW("Can not broadcast, after aligned shape size is not equal, aligned_size: %zu , dst_size: %zu",
            aligned_src.size(), dst_shape.size());
@@ -96,8 +96,8 @@ bool Broadcast(const vector<Expression> &src_data, const vector<int64_t> &src_sh
     return true;
   }
 
-  vector<int64_t> src_strides = ComputeStrides(aligned_src);
-  vector<int64_t> dst_strides = ComputeStrides(dst_shape);
+  std::vector<int64_t> src_strides = ComputeStrides(aligned_src);
+  std::vector<int64_t> dst_strides = ComputeStrides(dst_shape);
   GE_ASSERT_TRUE((aligned_src.size() == src_strides.size()) && (dst_shape.size() == dst_strides.size()));
   dst_data.reserve(total_elements);
 

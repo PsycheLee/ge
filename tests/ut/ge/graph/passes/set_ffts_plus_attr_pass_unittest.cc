@@ -21,7 +21,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 using namespace testing;
 
 namespace ge {

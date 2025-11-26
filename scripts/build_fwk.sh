@@ -234,7 +234,7 @@ mk_dir() {
 run_pyge_pytests() {
   echo "----------pyge tests start----------"
   PYGE_INSTALL_PATH=${BUILD_PATH}/tests/ut/ge/graph/pyge_tests/ge_py_install
-  PYGE_SRC_PATH=${BASEPATH}/python/ge
+  PYGE_SRC_PATH=${BASEPATH}/api/python/ge
   PYGE_LIB_PATH=${PYGE_SRC_PATH}/ge/_capi/
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   export LD_LIBRARY_PATH=${PYGE_INSTALL_PATH}/ge/_capi/:${ORIGINAL_LD_LIBRARY_PATH}
@@ -387,16 +387,16 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD
-      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist_v1
+      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/api/python/llm_datadist_v1
       cp -r ${BASEPATH}/tests/python_tests ./
       PYTHON_ORIGINAL_PATH=$PYTHONPATH
-      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       export LD_PRELOAD=${USE_ASAN}
       echo "----------v1 ut start----------"
 
       ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_python -m unittest discover python_tests/v1/ut
       run_pyge_pytests
-      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       unset LD_PRELOAD
     fi
 
@@ -449,8 +449,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
 
       lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
               -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
-              -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/runtime/llm_datadist -d ${BUILD_PATH}/python \
-              -d ${BUILD_PATH}/python/llm_datadist_v1 -d ${BUILD_PATH}/python/llm_wrapper \
+              -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/runtime/llm_datadist -d ${BUILD_PATH}/api/python \
+              -d ${BUILD_PATH}/api/python/llm_datadist_v1 -d ${BUILD_PATH}/api/python/llm_wrapper \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
         echo "No valid cpp coverage data found; skip filtering."
@@ -545,15 +545,15 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
       unset LD_PRELOAD
-      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist_v1
+      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/api/python/llm_datadist_v1
       cp -r ${BASEPATH}/tests/python_tests ./
       PYTHON_ORIGINAL_PATH=$PYTHONPATH
-      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       export LD_PRELOAD=${USE_ASAN}
       echo "----------v1 st start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_python -m unittest discover python_tests/v1/st
       run_pyge_pytests
-      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       unset LD_PRELOAD
     fi
 

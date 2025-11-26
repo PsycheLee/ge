@@ -295,7 +295,7 @@ bool AxisUtil::GetAxisValueByDHWNC(const gert::Shape &shape, AxisValue &axis_val
   return true;
 }
 
-int32_t AxisUtil::GetAxisIndexByFormat(const ge::Format &format, const string &axis) {
+int32_t AxisUtil::GetAxisIndexByFormat(const ge::Format &format, const std::string &axis) {
   auto iter = kFormatAxisIndexMap.find(static_cast<ge::Format>(GetPrimaryFormat(format)));
   if (iter == kFormatAxisIndexMap.end()) {
     GELOGW("Does not support this format: %s.", ge::TypeUtils::FormatToSerialString(format).c_str());
@@ -310,7 +310,7 @@ int32_t AxisUtil::GetAxisIndexByFormat(const ge::Format &format, const string &a
   return iter2->second;
 }
 
-int32_t AxisUtil::GetAxisIndexByFormat(const ge::Format &format, const string &axis,
+int32_t AxisUtil::GetAxisIndexByFormat(const ge::Format &format, const std::string &axis,
                                        const std::map<std::string, int32_t> &valid_axis_map) {
   int32_t axis_index = GetAxisIndexByFormat(format, axis);
   if (axis_index == -1) {

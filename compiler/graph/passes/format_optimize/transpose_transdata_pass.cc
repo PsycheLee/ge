@@ -17,7 +17,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "graph/common/trans_op_creator.h"
 
