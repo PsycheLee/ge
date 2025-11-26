@@ -65,8 +65,6 @@ TEST_F(PlatFormUtilsUT, init_success_case_cloud)
   EXPECT_EQ(instance.IsSupportVectorEngine(), false);
   EXPECT_EQ(instance.IsSpecifiedMemBase(), false);
   EXPECT_EQ(instance.IsDCSoc(), false);
-  EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 10);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), false);
   std::vector<uint32_t> vir_type_list = {2,4,8,16};
@@ -116,8 +114,6 @@ TEST_F(PlatFormUtilsUT, init_success_case_mini)
   EXPECT_EQ(instance.IsSupportVectorEngine(), false);
   EXPECT_EQ(instance.IsSpecifiedMemBase(), false);
   EXPECT_EQ(instance.IsDCSoc(), false);
-  EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 2);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), false);
   std::vector<uint32_t> vir_type_list = {};
@@ -168,8 +164,6 @@ TEST_F(PlatFormUtilsUT, init_success_case_1951)
   EXPECT_EQ(instance.IsSupportVectorEngine(), true);
   EXPECT_EQ(instance.IsSpecifiedMemBase(), false);
   EXPECT_EQ(instance.IsDCSoc(), true);
-  EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 10);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), false);
   std::vector<uint32_t> vir_type_list = {1,2,4,8};
@@ -219,8 +213,6 @@ TEST_F(PlatFormUtilsUT, init_success_case_1971)
   EXPECT_EQ(instance.IsSupportVectorEngine(), false);
   EXPECT_EQ(instance.IsSpecifiedMemBase(), false);
   EXPECT_EQ(instance.IsDCSoc(), false);
-  EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 24);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), true);
   std::vector<uint32_t> vir_type_list = {2,3,6,12,24};
@@ -270,8 +262,6 @@ TEST_F(PlatFormUtilsUT, init_success_case_1911)
   EXPECT_EQ(instance.IsSupportVectorEngine(), false);
   EXPECT_EQ(instance.IsSpecifiedMemBase(), false);
   EXPECT_EQ(instance.IsDCSoc(), false);
-  EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 1);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), false);
   std::vector<uint32_t> vir_type_list = {};
@@ -321,8 +311,6 @@ TEST_F(PlatFormUtilsUT, init_success_case_nano)
   EXPECT_EQ(instance.IsSupportVectorEngine(), false);
   EXPECT_EQ(instance.IsSpecifiedMemBase(), true);
   EXPECT_EQ(instance.IsDCSoc(), false);
-  EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 1);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), false);
   std::vector<uint32_t> vir_type_list = {};

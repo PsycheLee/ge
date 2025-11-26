@@ -59,9 +59,6 @@ struct HcomOpInputStruct {
 
 std::vector<std::string> PrintLaunchArgs(const gert::KernelContext *context);
 ge::graphStatus PrepareHcomKernel(gert::KernelContext *context);
-#ifndef OPEN_BUILD_PROJECT
-ge::graphStatus PrepareHcomKernelV2(gert::KernelContext *context);
-#endif
 ge::graphStatus LaunchHcomKernel(gert::KernelContext *context);
 ge::graphStatus LaunchRecvKernel(gert::KernelContext *context);
 ge::graphStatus LaunchHcomKernelInitComm(gert::KernelContext *context);

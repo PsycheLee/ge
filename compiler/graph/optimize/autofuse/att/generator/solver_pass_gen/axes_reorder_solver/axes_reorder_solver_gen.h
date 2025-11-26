@@ -140,24 +140,19 @@ namespace att {
     void SetTilingScheduleConfigTable(const TilingScheduleConfigTable *tiling_schedule_config_table) {
       tiling_schedule_config_table_ = tiling_schedule_config_table;
     }
+    void SetEnableParallel(bool enable_parallel) {
+      enable_group_parallel_ = enable_parallel;
+    }
 
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
     void GetMCArgs();
     void GetLocalBufferTilingVars();
-    void GetLargestAlign(const Expr &arg, uint32_t &max_align);
     void GetRelatedArgs(const Expr &expr, std::vector<Expr> &related_args) const;
-    bool IsBindMulticore(const Expr &arg);
-    bool IsMulticoreArg(const Expr &arg);
     bool NeedUBMultiCoreBalance();
     std::string GenObjFunc();
     std::string GenUBThresholdFunc();
-    std::string GenPgoSolverGenerateAllTilingDataInner();
-    std::string GenPgoSolverGenerateAllTilingData();
-    std::string GenPgoSolverGenerateAllTilingDataHead();
-    std::string GenPgoSolverGenerateAllTilingDataBody();
-    std::string GenPgoSolverGenerateAllTilingDataTail();
     std::string GenPgoSolverClassImpl(const std::string& className) const;
     std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
@@ -184,6 +179,7 @@ namespace att {
     std::string GenPgoBatchCallback() const;
     std::string GenPgoSetMaxBlockDim() const;
     std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
+    std::string IsEnableBlockLoopTradeOffByPerf() const;
     std::vector<Expr> mc_args_;
     std::vector<Expr> input_args_;
     std::vector<Expr> const_args_;
@@ -218,6 +214,7 @@ namespace att {
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
     std::string arrange_code_;
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
+    bool enable_group_parallel_{false};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

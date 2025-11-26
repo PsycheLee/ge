@@ -131,6 +131,8 @@ class CpuOptimizer : public Optimizer {
  private:
   // load type for libcpu_kernels.so
   uint64_t load_type_for_cpu_kernels_ = kDefaultLoadTypeForCpuKernels;
+
+  bool isVendorCustPathEmpty(const std::string &path) const;
 };
 }  // namespace aicpu
 

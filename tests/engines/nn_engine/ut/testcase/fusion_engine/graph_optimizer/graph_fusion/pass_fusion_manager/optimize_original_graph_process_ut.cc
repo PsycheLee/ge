@@ -101,6 +101,78 @@ protected:
     GraphUtils::AddEdge(GMM_node->GetOutDataAnchor(0), net_output_node->GetInDataAnchor(0));
     return graph;
   }
+
+  ge::ComputeGraphPtr CreatePyPTOGraphForUserSemanticInferUt() {
+    std::vector<int64_t> dim_nd = {8, 1, 4096};
+    std::vector<int64_t> dim_nz = {8, 32, 448, 16, 16};
+    std::vector<int64_t> dim_nz_ed = {8, 64, 448, 16, 64};
+    std::vector<int64_t> dim_nd_out = {384, 4096};
+    ge::GeShape shape_nd(dim_nd);
+    ge::GeShape shape_nz(dim_nz);
+    
+    ge::GeTensorDesc tensor_desc_nd(shape_nd, ge::FORMAT_ND, ge::DT_INT32);
+    tensor_desc_nd.SetOriginShape(shape_nd);
+    tensor_desc_nd.SetOriginDataType(ge::DT_INT32);
+    tensor_desc_nd.SetOriginFormat(ge::FORMAT_ND);
+    
+    ge::GeTensorDesc tensor_desc_nz(shape_nz, ge::FORMAT_FRACTAL_NZ, ge::DT_INT32);
+    tensor_desc_nz.SetOriginShape(shape_nz);
+    tensor_desc_nz.SetOriginDataType(ge::DT_INT32);
+    tensor_desc_nz.SetOriginFormat(ge::FORMAT_FRACTAL_NZ);
+    tensor_desc_nz.SetFormat(ge::FORMAT_FRACTAL_NZ);
+    
+    OpDescPtr data_op = std::make_shared<OpDesc>("data", "Data");
+    OpDescPtr pypto_op = std::make_shared<OpDesc>("pypto", "LightningIndexerPrologPto");
+    data_op->AddOutputDesc(tensor_desc_nz);
+    pypto_op->AddInputDesc(tensor_desc_nd);
+
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    NodePtr data_node = graph->AddNode(data_op);
+    NodePtr pypto_node = graph->AddNode(pypto_op);
+    
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), pypto_node->GetInDataAnchor(0));
+    return graph;
+  }
+
+  ge::ComputeGraphPtr CreatePyPTOGraph2ForUserSemanticInferUt() {
+    std::vector<int64_t> dim_nd = {8, 1, 4096};
+    ge::GeShape shape_nd(dim_nd);
+    
+    ge::GeTensorDesc tensor_desc_nd(shape_nd, ge::FORMAT_ND, ge::DT_INT32);
+    tensor_desc_nd.SetOriginShape(shape_nd);
+    tensor_desc_nd.SetOriginDataType(ge::DT_INT32);
+    tensor_desc_nd.SetOriginFormat(ge::FORMAT_ND);
+    tensor_desc_nd.SetFormat(ge::FORMAT_ND);
+    
+    OpDescPtr data_op = std::make_shared<OpDesc>("data", "Data");
+    OpDescPtr pypto_op = std::make_shared<OpDesc>("pypto", "LightningIndexerPrologPto");
+    data_op->AddOutputDesc(tensor_desc_nd);
+    pypto_op->AddInputDesc(tensor_desc_nd);
+
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    NodePtr data_node = graph->AddNode(data_op);
+    NodePtr pypto_node = graph->AddNode(pypto_op);
+    
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), pypto_node->GetInDataAnchor(0));
+    return graph;
+  }
+
+  ge::ComputeGraphPtr CreatePyPTOGraph3ForUserSemanticInferUt() {
+    std::vector<int64_t> dim_nd = {8, 1, 4096};
+    ge::GeShape shape_nd(dim_nd);
+
+    ge::GeTensorDesc tensor_desc_nd(shape_nd, ge::FORMAT_ND, ge::DT_INT32);
+    tensor_desc_nd.SetOriginShape(shape_nd);
+    tensor_desc_nd.SetOriginDataType(ge::DT_INT32);
+    tensor_desc_nd.SetOriginFormat(ge::FORMAT_ND);
+    tensor_desc_nd.SetFormat(ge::FORMAT_ND);
+
+    OpDescPtr pypto_op = std::make_shared<OpDesc>("pypto", "LightningIndexerPrologPto");
+    pypto_op->AddInputDesc(tensor_desc_nd);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    NodePtr pypto_node = graph->AddNode(pypto_op);
+    return graph;
+  }
 };
 
 TEST_F(UTEST_OptimizeOriginalGraph, optimize_origin_graph_user_semantic)
@@ -110,4 +182,31 @@ TEST_F(UTEST_OptimizeOriginalGraph, optimize_origin_graph_user_semantic)
   vector<GraphPass*> passes = {&pass};
   Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
   EXPECT_EQ(ret, fe::NOT_CHANGED);
+}
+
+TEST_F(UTEST_OptimizeOriginalGraph, optimize_origin_graph_user_semantic_pypto_nz)
+{
+  ComputeGraphPtr graph = CreatePyPTOGraphForUserSemanticInferUt();
+  UserSemanticInferencePass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(UTEST_OptimizeOriginalGraph, optimize_origin_graph_user_semantic_pypto_nd)
+{
+  ComputeGraphPtr graph = CreatePyPTOGraph2ForUserSemanticInferUt();
+  UserSemanticInferencePass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(UTEST_OptimizeOriginalGraph, optimize_origin_graph_user_semantic_pypto_nd_2)
+{
+  ComputeGraphPtr graph = CreatePyPTOGraph3ForUserSemanticInferUt();
+  UserSemanticInferencePass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
+  EXPECT_EQ(ret, fe::SUCCESS);
 }

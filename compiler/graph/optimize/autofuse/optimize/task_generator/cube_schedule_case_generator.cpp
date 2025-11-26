@@ -24,8 +24,8 @@ namespace {
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
 
-std::string GetNewNodeName(const ge::AscNodePtr &src_node, const ge::AscNodePtr &dst_node, const std::string &type) {
-  return src_node->GetName() + "_to_" + dst_node->GetName() + "_" + type;
+std::string GetNewNodeName(const ge::AscNodePtr &src_node, const std::string &type) {
+  return src_node->GetName() + "_" + type;
 }
 
 Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &cube_node, ge::AscNodePtr &store_node) {
@@ -69,12 +69,12 @@ Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &cube_node, const ge::AscNod
   auto tensor_attr_group = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
   GE_CHECK_NOTNULL(tensor_attr_group);
   const auto &cube_next_output_attr = cube_next_node->outputs[0].attr;
-  tensor_attr_group->dtype = static_cast<ge::DataType>(cube_next_output_attr.dtype);
   tensor_attr_group->axis = cube_next_output_attr.axis;
 
   const auto &cube_output_attr = cube_node->outputs[0].attr;
   tensor_attr_group->repeats = cube_output_attr.repeats;
   tensor_attr_group->strides = cube_output_attr.strides;
+  tensor_attr_group->dtype = cube_output_attr.dtype;
 
   for (size_t i = 0U; i < cube_next_output_attr.axis.size(); i++) {
     auto it = std::find(cube_output_attr.axis.begin(), cube_output_attr.axis.end(), cube_next_output_attr.axis[i]);
@@ -134,11 +134,19 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);
 
-  bool is_first = true;
   for (const auto &node : optimize_graph.GetAllNodes()) {
     if (!ScheduleUtils::IsCube(node)) {
       continue;
     }
+    bool first = true;
+    ge::AscNodePtr workspace_pre_node;
+    ge::AscNodePtr workspace_post_node;
+    ge::AscNodePtr load_node;
+    ge::AscNodePtr store_node;
+    ge::ascir_op::Workspace workspace_pre(GetNewNodeName(node,  "Workspace").c_str());
+    ge::ascir_op::Workspace workspace_post(GetNewNodeName(node, "Workspace").c_str());
+    ge::ascir_op::Load load(("Cube_Load_" + GetNewNodeName(node, "Load")).c_str());
+    ge::ascir_op::Store store(GetNewNodeName(node, "Store").c_str());
     for (const auto &cube_output_node : node->GetOutNodes()) {
       GE_CHECK_NOTNULL(cube_output_node);
       if (ge::ops::IsOps<ge::ascir_op::Store>(cube_output_node)) {
@@ -146,15 +154,7 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
       }
       ge::AscNodePtr cube_node = std::dynamic_pointer_cast<ge::AscNode>(cube_output_node);
       GE_ASSERT_NOTNULL(cube_node);
-      ge::AscNodePtr workspace_pre_node;
-      ge::AscNodePtr workspace_post_node;
-      ge::AscNodePtr load_node;
-      ge::AscNodePtr store_node;
-      if (is_first) {
-        ge::ascir_op::Workspace workspace_pre(GetNewNodeName(node, cube_node, "Workspace").c_str());
-        ge::ascir_op::Workspace workspace_post(GetNewNodeName(node, cube_node, "Workspace").c_str());
-        ge::ascir_op::Load load(("Cube_Load_" + GetNewNodeName(node, cube_node, "Load")).c_str());
-        ge::ascir_op::Store store(GetNewNodeName(node, cube_node, "Store").c_str());
+      if (first) {
         workspace_pre_node = optimize_graph.AddNode(workspace_pre);
         GE_ASSERT_NOTNULL(workspace_pre_node);
         workspace_post_node = optimize_graph.AddNode(workspace_post);
@@ -168,7 +168,6 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
         GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_pre_node));
         GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
       }
-
       for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
         GE_CHK_BOOL_EXEC(out_anchor != nullptr,
                          REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", node->GetName().c_str());
@@ -179,27 +178,27 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
           GE_CHK_BOOL_EXEC(peer_in_anchor->GetOwnerNodeBarePtr() != nullptr,
                            REPORT_INNER_ERROR("E18888", "Peer in node:%s is null", node->GetName().c_str());
                            return ge::GRAPH_FAILED, "Peer in node:%s is null", node->GetName().c_str());
-
           if (peer_in_anchor->GetOwnerNodeBarePtr()->GetName() == cube_node->GetName()) {
             // remove src->dst
             GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(node->GetOutAnchor(out_anchor->GetIdx()),
                                                          cube_node->GetInAnchor(peer_in_anchor->GetIdx())));
-            if (is_first) {
-              // add src->store->workspace_pre_node
-              GE_CHK_STATUS_RET(
-                  ge::GraphUtils::AddEdge(node->GetOutAnchor(out_anchor->GetIdx()), store_node->GetInAnchor(0UL)));
-              GE_CHK_STATUS_RET(
-                  ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL), workspace_pre_node->GetInAnchor(0UL)));
-              // add workspace_post_node->load->dst
-              GE_CHK_STATUS_RET(
-                  ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL), load_node->GetInAnchor(0UL)));
-            }
-            GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
+            // load->dst
+            GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(out_anchor->GetIdx()),
                                                       cube_node->GetInAnchor(peer_in_anchor->GetIdx())));
           }
         }
       }
-      is_first = false;
+      if (first) {
+        // add src->store->workspace_pre_node
+        GE_CHK_STATUS_RET(
+            ge::GraphUtils::AddEdge(node->GetOutAnchor(0UL), store_node->GetInAnchor(0UL)));
+        GE_CHK_STATUS_RET(
+            ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL), workspace_pre_node->GetInAnchor(0UL)));
+        // add workspace_post_node->load
+        GE_CHK_STATUS_RET(
+            ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL), load_node->GetInAnchor(0UL)));
+      }
+      first = false;
     }
   }
   ascir::utils::DumpGraph(graph, "before_partition");

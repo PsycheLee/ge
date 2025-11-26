@@ -139,6 +139,10 @@ class TilingCodeGenImpl {
   ge::Status GenInputSummary(const ModelInfo &model_info);
   // 生成目标函数
   ge::Status GenGetObj(const ModelInfo &model_info);
+  // 生成score函数
+  ge::Status GenCalcScore(const ModelInfo &model_info);
+  // 生成score计算相关变量
+  ge::Status GenCalcScoreVars();
   // 生成ub/corenum相关的tiling的上限值
   void InitTilingUpperBound(const std::vector<Expr> &hardware_args, const ArgsManager &args_manager, 
     const HardwareDef &hardware_def, std::map<std::string, bool> &visited);

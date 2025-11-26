@@ -51,12 +51,7 @@ bool IsTailAxisTranspose(const ge::AscTensorAttr &attr) {
   return false;
 }
 
-bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node) {
-  bool is_tail_axis_transpose = IsTailAxisTranspose(node->outputs[0].attr);
-  if (!is_tail_axis_transpose) {
-    return false;
-  }
-
+bool IsHasReduceNode(const ge::AscNodePtr &node) {
   std::set<ge::Node *> visited_nodes;
   std::queue<ge::Node *> node_queue;
   node_queue.emplace(node.get());
@@ -78,6 +73,15 @@ bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node) {
     }
   }
   return false;
+}
+
+bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node) {
+  bool is_tail_axis_transpose = IsTailAxisTranspose(node->outputs[0].attr);
+  if (!is_tail_axis_transpose) {
+    return false;
+  }
+
+  return IsHasReduceNode(node);
 }
 
 /**
@@ -122,7 +126,11 @@ bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
 
 bool IsLoadNeedAlign(const ge::AscNodePtr &node_load) {
   const auto &output_attr = node_load->outputs[0].attr;
-  if (IsTailAxisTransposeV2(node_load) || !ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) || IsLoadNeedAlignForReduce(node_load)) {
+  if (IsHasReduceNode(node_load) &&
+      (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) ||
+       IsTailAxisTransposeV2(node_load) ||
+       IsTailAxisTranspose(node_load->outputs[0].attr))
+     ) {
     return true;
   }
   return false;

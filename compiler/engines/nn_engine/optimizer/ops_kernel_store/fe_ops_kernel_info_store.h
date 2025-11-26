@@ -264,7 +264,6 @@ class FEOpsKernelInfoStore : public ge::OpsKernelInfoStore, public std::enable_s
   void CopyTensorDesc(const ge::GeTensorDescPtr &src, const ge::GeTensorDescPtr &dst) const;
   void ClearOpAttr(const ge::NodePtr &node_ptr) const;
   void SetConstValueAttr(ge::ConstNodePtr &const_node_ptr, const ge::OpDescPtr &op_desc_ptr) const;
-  void CheckSocSupportDynamic(const ge::NodePtr &node, const bool &bres, ge::CheckSupportFlag &flag) const;
   Status CompileOpTiling(const ge::NodePtr &node) const;
   Status SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceInfo &memset_workspace_info, const ge::NodePtr &node,
       const ge::ComputeGraphPtr &tmp_graph, vector<ge::NodePtr> &memset_nodes) const;

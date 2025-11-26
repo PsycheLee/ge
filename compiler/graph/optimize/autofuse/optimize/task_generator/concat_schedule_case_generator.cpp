@@ -158,7 +158,8 @@ Status ConcatFusionCaseGenerator::GenerateScoreFunctions(const std::vector<ascir
     // 没有分组时, 优先UB全载的模板
     if (!split_concat_) {
       const auto concat_node = FindConcatNodes(graphs.front()).front();
-      if (KeepOriginGraph(concat_node)) {
+      constexpr uint32_t kMaxNumInputs = 16;
+      if ((!has_recompute_) && (concat_node->inputs.Size() <= kMaxNumInputs) && IsSmallBlock(concat_node, concat_dim_)) {
         score_functions.resize(graphs.size());
         ConcatScoreFunctionGenerator::GenerateScoreOne(score_functions.front());
       }
@@ -200,6 +201,7 @@ Status ConcatFusionCaseGenerator::SplitConcats(ascir::HintGraph &owner_graph,
   if ((groups.size() <= 1U) || (groups.size() == concat_node->inputs.Size())) {
     return ge::SUCCESS;
   }
+  has_recompute_ = partitioner.HasRecompute();
   const auto &all_in_data_anchors = concat_node->GetAllInDataAnchors();
   std::vector<ge::OutDataAnchorPtr> out_data_anchors;
   for (size_t i = 0U; i < groups.size(); ++i) {
@@ -608,9 +610,13 @@ Status ConcatFusionCaseGenerator::MarkNoMergeFirstAxis(std::vector<ascir::ImplGr
 }
 
 bool ConcatFusionCaseGenerator::KeepOriginGraph(const ge::AscNodePtr &concat_node) const {
-  constexpr uint32_t kMaxNumInputs = 16;
-  return (!support_small_tail_) && (concat_node->inputs.Size() <= kMaxNumInputs) &&
-         IsSmallBlock(concat_node, concat_dim_);
+  bool keep_origin = false;
+  if (!support_small_tail_) {
+    constexpr uint32_t kMaxNumInputs = 16;
+    keep_origin =
+        has_recompute_ || (concat_node->inputs.Size() <= kMaxNumInputs) || IsSmallBlock(concat_node, concat_dim_);
+  }
+  return keep_origin;
 }
 
 bool ConcatFusionCaseGenerator::IsSmallBlock(const ge::AscNodePtr &concat_node, size_t concat_dim) {

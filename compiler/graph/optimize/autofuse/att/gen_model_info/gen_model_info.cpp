@@ -332,7 +332,8 @@ ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_i
 }
 
 ge::Status GetAllSubImplGraphs(const ascir::FusedScheduledResult &schedule_results,
-                               std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs) {
+                               std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs,
+                               std::map<std::string, std::string> &all_graph_score_funcs) {
   bool has_none_graph = true;
   for (const auto &asc_graph : schedule_results.node_idx_to_scheduled_results) {
     std::vector<std::vector<std::vector<ge::AscGraph>>> cur_asc_graphs;
@@ -340,6 +341,8 @@ ge::Status GetAllSubImplGraphs(const ascir::FusedScheduledResult &schedule_resul
       std::vector<std::vector<ge::AscGraph>> schedule_result_graphs;
       for (const auto &schedule_group : schedule_result.schedule_groups) {
         schedule_result_graphs.emplace_back(schedule_group.impl_graphs);
+        all_graph_score_funcs.insert(schedule_group.graph_name_to_score_funcs.begin(),
+                                     schedule_group.graph_name_to_score_funcs.end());
         if (!schedule_group.impl_graphs.empty()) {
           has_none_graph = false;
         }
@@ -356,7 +359,8 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
                            const std::map<std::string, std::string> &options,
                            FusedParsedScheduleResult &out_all_model_infos) {
   std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists;
-  GE_ASSERT_SUCCESS(GetAllSubImplGraphs(schedule_results, all_graphs_lists));
+  std::map<std::string, std::string> all_graph_score_funcs;
+  GE_ASSERT_SUCCESS(GetAllSubImplGraphs(schedule_results, all_graphs_lists, all_graph_score_funcs));
   // 最外层表示asc_graph_id
   for (size_t asc_graph_id = 0UL; asc_graph_id < all_graphs_lists.size(); asc_graph_id++) {
     auto &out_asc_graph_model_infos = out_all_model_infos[asc_graph_id];
@@ -394,6 +398,7 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
           model_info.schedule_group_ident.group_id = schedule_group_id;
           model_info.input_nodes = schedule_results.input_nodes;
           model_info.output_nodes = schedule_results.output_nodes;
+          model_info.score_func = all_graph_score_funcs[model_info.graph_name];
         }
         const auto &ident = model_info_list[0].schedule_group_ident;
         GELOGD("Group identifier prefix: [%s].", ident.GetItemPrefix().c_str());

@@ -447,16 +447,6 @@ Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(const uint64_t &reason,
 
 void FEOpsKernelInfoStore::SetCheckSupportedStaticFlag(bool stat_flag) { check_support_static_flag_ = stat_flag; }
 
-void FEOpsKernelInfoStore::CheckSocSupportDynamic(const ge::NodePtr &node, const bool &bres,
-                                                  ge::CheckSupportFlag &flag) const {
-  ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-  bool is_dynamic_shape = UnknownShapeUtils::IsUnknownShapeOp(*op_desc_ptr);
-  bool is_soc_support_dynamic_shape = PlatformUtils::Instance().IsSocSupportDynamicShape();
-  if (!is_soc_support_dynamic_shape && is_dynamic_shape && !bres) {
-    flag = ge::CheckSupportFlag::kNotSupportDynamicShape;
-  }
-}
-
 bool FEOpsKernelInfoStore::CheckSupported(const ge::OpDescPtr &op_desc_ptr, std::string &un_supported_reason) const {
   ge::ComputeGraphPtr graph = nullptr;
   FE_MAKE_SHARED(graph = std::make_shared<ge::ComputeGraph>("Node"), return false);
@@ -485,11 +475,6 @@ bool FEOpsKernelInfoStore::CheckSupported(const ge::NodePtr &node, std::string &
     FE_LOGE("Node[%s, %s] check support failed, exception message is [%s].",
             node->GetNamePtr(), node->GetTypePtr(), exp.what());
     bres = false;
-  }
-  CheckSocSupportDynamic(node, bres, flag);
-  if (flag == ge::CheckSupportFlag::kNotSupportDynamicShape) {
-    FE_LOGD("Node %s with dynamic shape is not supported by cur soc, End CheckSupport.",
-            node->GetNamePtr());
   }
   return bres;
 }
@@ -598,9 +583,7 @@ bool FEOpsKernelInfoStore::CheckSupportedBase(const ge::NodePtr &node, std::stri
      * format and data type. Actually there is no op implementation for this op.
      * So we return false and then GE will not distribute this op to FE to
      * precompile and compile. */
-    bool l1_reshape_condition = (op_desc_ptr->GetType() == RESHAPE &&
-        Configuration::Instance(engine_name_).EnableL1Fusion() && PlatformUtils::Instance().IsLhisiSoc());
-    if (IsGeOp(node) && !l1_reshape_condition) {
+    if (IsGeOp(node)) {
       FE_LOGI("FE does not support Ge Op [%s,%s], although it's in ops info library.", op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str());
       return false;

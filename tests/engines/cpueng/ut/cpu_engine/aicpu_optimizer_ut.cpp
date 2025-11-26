@@ -425,7 +425,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_SUCCESS_004)
     ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
-TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_FAILED)
+TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_SUCCESS)
 {
     RegisterOpCreator("Cast", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
@@ -461,7 +461,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_FAILED)
     auto node3 = graphPtr->AddNode(Op2DescPtr);
     node3->AddLinkFrom(node2);
 
-    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), PACKAGE_BIN_FILE);
+    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
 TEST(AicpuGraphOptimizer, OptimizeFusedGraph_SUCCESS_006)
@@ -623,7 +623,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_FAIL_002)
     ASSERT_NE(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
-TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_FAILED)
+TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_SUCCESS)
 {
     RegisterOpCreator("Cast", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
@@ -647,7 +647,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_FAILED)
     auto node3 = graphPtr->AddNode(Op2DescPtr);
     node3->AddLinkFrom(node2);
 
-    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), PACKAGE_BIN_FILE);
+    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
 TEST(AicpuGraphOptimizer, GetBinFileName_FIALED)
@@ -673,7 +673,7 @@ TEST(AicpuGraphOptimizer, GetBinFileName_FIALED)
     command = "touch " + fileSo0;
     system((char*) command.c_str());
     ASSERT_EQ(optimizer.GetBinFileName(opInfo, real_dir_file_path,
-                                       bin_file_name), NO_CPU_KERNELS_SO_EXIST);
+                                       bin_file_name), SUCCESS);
     string fileSo1 = real_dir_file_path + "/libcpu_kernels_v1.so";
     command = "touch " + fileSo1;
     system((char*) command.c_str());
@@ -681,7 +681,7 @@ TEST(AicpuGraphOptimizer, GetBinFileName_FIALED)
     command = "touch " + fileSo2;
     system((char*) command.c_str());
     ASSERT_EQ(optimizer.GetBinFileName(opInfo, real_dir_file_path,
-                                       bin_file_name), MULTI_CPU_KERNELS_SO_EXIST);
+                                       bin_file_name), SUCCESS);
 
     real_dir_file_path = so_file_path.substr(0, so_file_path.rfind('/') + 1) + "op_impl/";
     command = "rm -rf " + real_dir_file_path;

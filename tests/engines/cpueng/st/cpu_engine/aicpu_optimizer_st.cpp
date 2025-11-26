@@ -396,7 +396,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_FAIL_001)
     ASSERT_NE(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
-TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_FAILED)
+TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_SUCCESS)
 {
     RegisterOpCreator("Cast", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
@@ -432,7 +432,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraphFftsCast_FAILED)
     auto node3 = graphPtr->AddNode(Op2DescPtr);
     node3->AddLinkFrom(node2);
 
-    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), PACKAGE_BIN_FILE);
+    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
 TEST(AicpuGraphOptimizer, GetAttrValueFromGe_STRING_SUCCESS)
@@ -516,7 +516,7 @@ TEST(AicpuGraphOptimizer, GetAttrValueFromGe_TENSOR_SUCCESS)
 
     ASSERT_EQ(GetAttrValueFromGe(opDescPtr, attrName, GeAttrValue::ValueType::VT_TENSOR, attrValue), SUCCESS);
 }
-TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_FAILED)
+TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_SUCCESS)
 {
     RegisterOpCreator("Cast", {"x"}, {"y"});
     map<string, GraphOptimizerPtr> graphOptimizers;
@@ -540,19 +540,7 @@ TEST(AicpuGraphOptimizer, OptimizeFusedGraph_OPTIMIZE_CPU_KERNEL_FAILED)
     auto node3 = graphPtr->AddNode(Op2DescPtr);
     node3->AddLinkFrom(node2);
 
-    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), PACKAGE_BIN_FILE);
-}
-
-TEST(AicpuGraphOptimizer, GetCpuKernelSoPath_FAILED)
-{
-    char buf[MMPA_MAX_PATH];
-    getcwd(buf, sizeof(buf));
-    std::cout << "==============" << buf << std::endl;
-    AicpuOptimizer optimizer;
-    std::string dir = optimizer.GetCpuKernelSoPath();
-    std::string dest_dir(buf);
-    dest_dir +=  "/../../ops/op_impl/built-in/aicpu/aicpu_kernel/lib/Ascend310/";
-    ASSERT_EQ(dir, dest_dir);
+    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }
 
 TEST(AicpuGraphOptimizer, ValidateStr_FAILED)
