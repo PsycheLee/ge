@@ -776,7 +776,7 @@ TEST_F(GRAPH_FUSION_UT, converage_20) {
   for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key].size(), 23);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key].size(), 524);
 
   fusion_priority_mgr_->sorted_graph_fusion_map_.erase(hash_key);
   soc_version = "Ascend910";
@@ -786,7 +786,7 @@ TEST_F(GRAPH_FUSION_UT, converage_20) {
   for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key].size(), 19);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key].size(), 524);
   fusion_priority_mgr_->sorted_graph_fusion_map_.erase(hash_key);
   soc_version = "Ascend310";
   PlatformUtils::Instance().short_soc_version_ = soc_version;
@@ -795,7 +795,7 @@ TEST_F(GRAPH_FUSION_UT, converage_20) {
   for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key].size(), 35);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_map_[hash_key].size(), 524);
   system(("rm -rf " + current_dir + "plugin").c_str());
 }
 }

@@ -81,7 +81,8 @@ constexpr char const *kOldBuiltInPassPath = "fusion_pass/built_in";
 constexpr char const *kFp16OpType = "fp16.op_type";
 constexpr char const *kOppConfigFile = "vendors/config.ini";
 constexpr char const *CONFIG_FILE_RELATIVE_PATH = "plugin/opskernel/fe_config/fe.ini";
-constexpr char const *CONFIG_OPS_RELATIVE_PATH = "../../opp/";
+constexpr char const *CONFIG_OPS_RELATIVE_PATH = "/opp/";
+constexpr char const *CONFIG_LIB64_RELATIVE_PATH = "/lib64/";
 constexpr char const *CONFIG_OPP_LATEST_PATH = "/opp_latest/";
 constexpr char const *kStrOpCompile = "op_compile";
 constexpr char const *kStrUbFusion = "ub_fusion";
@@ -642,7 +643,14 @@ Status Configuration::InitAscendOpsPath() {
   if (!ascend_ops_path.empty()) {
     ascend_ops_path_ = GetRealPath(ascend_ops_path);
   } else {
-    ascend_ops_path_ = GetRealPath(lib_path_ + CONFIG_OPS_RELATIVE_PATH);
+    const char_t *env_value = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+    if (env_value == nullptr) {
+    FE_LOGI("Env: MM_ENV_ASCEND_HOME_PATH is not found.");
+    return FAILED;
+    }
+    std::string path_env = string(env_value);
+    ascend_ops_path_ = GetRealPath(path_env + CONFIG_OPS_RELATIVE_PATH);
   }
 
   if (ascend_ops_path_.empty()) {
@@ -1258,7 +1266,10 @@ void Configuration::GetCompilerGraphFilePath(string &graph_file_path) {
       FE_LOGW("The path of input compiler graph fusion rule json file is empty.");
       return;
     }
-    graph_file_path = lib_path_ + graph_file_path;
+    const char_t *env_value = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+    std::string path_env = string(env_value);
+    graph_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + graph_file_path;
   }
   return;
 }
@@ -1361,7 +1372,10 @@ void Configuration::GetCompilerPassFilePath(string &compiler_pass_file_path) {
       FE_LOGW("Input graph fusion so path is empty.");
       return;
     }
-    compiler_pass_file_path = lib_path_ + compiler_pass_file_path;
+    const char_t *env_value = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+    std::string path_env = string(env_value);
+    compiler_pass_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + compiler_pass_file_path;
   }
   return;
 }
@@ -1370,6 +1384,7 @@ Status Configuration::GetBuiltinPassFilePath(string &builtin_pass_file_path) {
   GetCompilerPassFilePath(builtin_pass_file_path);
   std::string real_path = GetRealPath(builtin_pass_file_path);
   if (!real_path.empty()) {
+    FE_LOGD("Input graph fusion so path is %s.", real_path);
     return SUCCESS;
   }
 
@@ -1714,7 +1729,10 @@ void Configuration::GetCompilerFusionConfigFilePath(std::string &fusion_config_f
     FE_LOGD("Cannot find %s in content_map_", FUSION_CONFIG_COMPILER_FILE.c_str());
     return;
   }
-  fusion_config_file_path = lib_path_ + fusion_config_file_path;
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+  std::string path_env = string(env_value);
+  fusion_config_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + fusion_config_file_path;
   FE_LOGD("The actual path to the compiler fusion configuration file is %s.", fusion_config_file_path.c_str());
   return;
 }
@@ -1743,8 +1761,10 @@ string Configuration::GetSupportFusionPassFilePath() const {
   if (iter != content_map_.end()) {
     support_fusion_pass_file_path = iter->second;
   }
-  support_fusion_pass_file_path = lib_path_ + support_fusion_pass_file_path;
-  FE_LOGD("The actual file path for the support fusion pass is %s.", support_fusion_pass_file_path.c_str());
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+  std::string path_env = string(env_value);
+  support_fusion_pass_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + support_fusion_pass_file_path;
   return support_fusion_pass_file_path;
 }
 

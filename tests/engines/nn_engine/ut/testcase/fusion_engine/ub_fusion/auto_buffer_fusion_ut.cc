@@ -839,6 +839,7 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION_PASS_RUNNER, update_op_slice_info_01) {
 }
 
 TEST_F(UB_FUSION_UT_AUTO_FUSION_PASS_RUNNER, enale_auto_buffer_fusion_01) {
+  mmSetEnv("ASCEND_HOME_PATH", "/home/jenkins/Ascend/ascend-toolkit/latest", 0);
   std::map<std::string, std::string> options;
   auto fe_ops_kernel_info_store = make_shared<fe::FEOpsKernelInfoStore>();
   FEOpsStoreInfo heavy_op_info{
