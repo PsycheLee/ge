@@ -647,7 +647,7 @@ Status FusionTaskInfo::SetAicoreTaskStubFunc(rtAicoreFusionInfo_t &aicore_fusion
   const std::string bin_handle_key = davinci_model_->GetBinHandleKey(*op_desc_, "", false);
   const rtError_t rt_ret = rtGetFunctionByName(bin_handle_key.c_str(), &stub_func_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:%d",
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:%d",
                       op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str(), rt_ret);
     GELOGE(RT_FAILED, "[Execute][RtGetFunctionByName] failed for op:%s(%s), bin_file_key:%s",
            op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str());

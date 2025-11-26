@@ -18,6 +18,9 @@ endif ()
 
 # 影响sdk包导出cmake，增加时必须包含BUILD_INTERFACE
 target_include_directories(metadef_headers INTERFACE
+    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external>
+    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/base>
+    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
     $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc>
@@ -57,9 +60,6 @@ target_include_directories(metadef_headers INTERFACE
 # 黄区支持run包后可删除
 if (ENABLE_OPEN_SRC)
     target_include_directories(metadef_headers INTERFACE
-            $<BUILD_INTERFACE:${METADEF_DIR}/inc/external>
-            $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/base>
-            $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph>
             $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc>
             $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/graph>
             $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/base>
