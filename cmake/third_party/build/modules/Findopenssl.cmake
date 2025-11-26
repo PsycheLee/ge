@@ -13,6 +13,15 @@ endif()
 
 include(ExternalProject)
 
+if(CCACHE_PROGRAM)
+    set(OPENSSL_CC "${CCACHE_PROGRAM} ${CMAKE_C_COMPILER}")
+    set(OPENSSL_CXX "${CCACHE_PROGRAM} ${CMAKE_CXX_COMPILER}")
+else()
+    set(OPENSSL_CC "${CMAKE_C_COMPILER}")
+    set(OPENSSL_CXX "${CMAKE_CXX_COMPILER}")
+endif()
+
+
 find_path(OPENSSL_INCLUDE
     NAMES openssl/ssl.h
     NO_CMAKE_SYSTEM_PATH
@@ -79,16 +88,17 @@ else()
                         ${OPENSSL_EXTRA_ARGS}
                         SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
                         TLS_VERIFY OFF
-                        CONFIGURE_COMMAND <SOURCE_DIR>/Configure
+                        CONFIGURE_COMMAND
+                            <SOURCE_DIR>/Configure
                             ${OPENSSL_HOST_LOCAL_ARCH} no-afalgeng no-asm no-shared threads enable-ssl3-method no-tests
                             ${SAFE_SP_OPTIONS} ${COMPILE_OPTIONE}
                             --prefix=${CMAKE_THIRD_PARTY_LIB_DIR}/openssl-temp
                             --libdir=lib64
+                            CC=${OPENSSL_CC} CXX=${OPENSSL_CXX}
                         BUILD_COMMAND $(MAKE)
                         INSTALL_COMMAND $(MAKE) install_dev
                         EXCLUDE_FROM_ALL TRUE
                         )
-
     ExternalProject_Add_Step(openssl_build extra_install
         COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/crypto ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/include/crypto
         COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/internal ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/include/internal
