@@ -348,11 +348,6 @@ void FEOpsKernelInfoStore::GetAndSetCustomOpFilePath(const ge::NodePtr &node, co
   }
 }
 
-void FEOpsKernelInfoStore::SetOpsPathNamePrefix(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_ptr) const {
-  std::string ops_path_name_prefix = op_kernel_ptr->GetOpsPathNamePrefix();
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), OPS_PATH_NAME_PREFIX, ops_path_name_prefix);
-}
-
 bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, const CheckSupportMode &check_mode,
                                                     CheckSupportParam &check_param, OpImplType &impl_type) const {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
@@ -398,7 +393,6 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
         !Configuration::Instance(engine_name_).IsDynamicImplFirst()) {
       if (CheckIsStaticShape(sub_ops_store_ptr, node, check_mode, check_param)) {
         GetAndSetCustomOpFilePath(node, ops_store);
-        SetOpsPathNamePrefix(node, check_param.op_kernel_ptr);
         impl_type = ops_store.op_impl_type;
         return true;
       }
@@ -406,7 +400,6 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
 
     if (CheckIsDynamicShape(sub_ops_store_ptr, node, check_mode, check_param)) {
       GetAndSetCustomOpFilePath(node, ops_store);
-      SetOpsPathNamePrefix(node, check_param.op_kernel_ptr);
       impl_type = ops_store.op_impl_type;
       return true;
     }
@@ -414,7 +407,6 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
     if (check_param.check_static && Configuration::Instance(engine_name_).IsDynamicImplFirst()) {
       if (CheckIsStaticShape(sub_ops_store_ptr, node, check_mode, check_param)) {
         GetAndSetCustomOpFilePath(node, ops_store);
-        SetOpsPathNamePrefix(node, check_param.op_kernel_ptr);
         impl_type = ops_store.op_impl_type;
         return true;
       }

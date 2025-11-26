@@ -65,28 +65,6 @@ Status SubOpInfoStore::Initialize(const std::string &engine_name) {
   return SUCCESS;
 }
 
-void SubOpInfoStore::SplitOpStoreJson(const std::string& json_file_path, std::string& ops_path_name_prefix) {
-  size_t vector_core_pos = json_file_path.find("ai_core");
-  if (vector_core_pos == std::string::npos) {
-    return;
-  }
-  size_t last_under_score = json_file_path.find_last_of('-');
-  if (last_under_score == std::string::npos) {
-    return;
-  }
-  size_t dot_json_pos = json_file_path.find(".json", last_under_score);
-  if (dot_json_pos == std::string::npos) {
-    return;
-  }
-  ops_path_name_prefix = json_file_path.substr(last_under_score + 1, dot_json_pos - last_under_score - 1);
-  if (ops_path_name_prefix == "info") {
-    ops_path_name_prefix = "";
-  } else {
-    ops_path_name_prefix = "ops_" + ops_path_name_prefix;
-  }
-  FE_LOGD("ops_path_name_prefix is [%s]", ops_path_name_prefix.c_str());
-}
-
 Status SubOpInfoStore::LoadOpInfo(const string &real_path) {
   vector<string> ops_cfg_files;
   DIR *dir;
@@ -140,8 +118,6 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
     REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Failed to read JSON object in %s.", json_file_path.c_str());
     return FAILED;
   }
-  std::string ops_path_name_prefix = "";
-  SplitOpStoreJson(json_file_path, ops_path_name_prefix);
   try {
     if (!op_json_file.is_object()) {
       REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The top level of the JSON file should be an object, but it is actually %s.",
@@ -155,7 +131,6 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
     for (auto &op_type : op_type_vec) {
       OpContent op_content;
       op_content.op_type_ = op_type;
-      op_content.ops_path_name_prefix_ = ops_path_name_prefix;
       if (!op_json_file[op_type].is_object()) {
         REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The second level of the JSON file should be an object, but it is actually %s.",
                         GetJsonObjectType(op_json_file[op_type]).c_str());

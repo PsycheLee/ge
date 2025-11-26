@@ -211,7 +211,6 @@ Status OpKernelInfoConstructor::InitializeOpKernelInfo(const std::string &engine
   }
 
   op_kernel_info->op_type_ = op_content.op_type_;
-  op_kernel_info->ops_path_name_prefix_ = op_content.ops_path_name_prefix_;
 
   if (ParseBasicParameter(op_content, op_kernel_info) != SUCCESS) {
     return FAILED;
