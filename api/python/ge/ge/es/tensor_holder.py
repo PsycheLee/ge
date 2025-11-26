@@ -237,8 +237,7 @@ class TensorHolder:
 
     def __rsub__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Support right subtraction operator."""
-        if not isinstance(other, TensorHolder):
-            other = convert_to_tensor_holder(other, self._builder)
+        other = convert_to_tensor_holder(other, self._builder)
         return other.sub(self)
 
     def __rmul__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
@@ -247,8 +246,7 @@ class TensorHolder:
 
     def __rtruediv__(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Support right division operator."""
-        if not isinstance(other, TensorHolder):
-            other = convert_to_tensor_holder(other, self._builder)
+        other = convert_to_tensor_holder(other, self._builder)
         return other.div(self)
 
     def add(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
@@ -264,8 +262,7 @@ class TensorHolder:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
-        if not isinstance(other, TensorHolder):
-            other = convert_to_tensor_holder(other, self._builder)
+        other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "add")
         generated_lib = self._get_math_operator_lib()
@@ -289,9 +286,7 @@ class TensorHolder:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
-
-        if not isinstance(other, TensorHolder):
-            other = convert_to_tensor_holder(other, self._builder)
+        other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "sub")
         generated_lib = self._get_math_operator_lib()
@@ -315,9 +310,7 @@ class TensorHolder:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
-
-        if not isinstance(other, TensorHolder):
-            other = convert_to_tensor_holder(other, self._builder)
+        other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "mul")
         generated_lib = self._get_math_operator_lib()
@@ -341,8 +334,7 @@ class TensorHolder:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
-        if not isinstance(other, TensorHolder):
-            other = convert_to_tensor_holder(other, self._builder)
+        other = convert_to_tensor_holder(other, self._builder)
 
         self._validate_operation(other, "div")
         generated_lib = self._get_math_operator_lib()
@@ -352,6 +344,9 @@ class TensorHolder:
             raise RuntimeError("Failed to create div operation")
 
         return TensorHolder._create_from(result_handle, self._builder)
+
+    def get_owner_builder(self):
+        return self._builder
 
     def _get_node_snapshot(self) -> 'Node':
         """Get a snapshot of the producer node of this tensor. (internal use by internal api)

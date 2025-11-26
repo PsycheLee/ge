@@ -21,7 +21,7 @@ try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
     from ge.graph import Graph, Tensor, DumpFormat
     from ge.graph.types import DataType, Format
-    from es_ut_test import phony_1i_1o, Add, Const
+    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If
 except Exception as e:
     import traceback
 
@@ -380,7 +380,19 @@ class TestGraphConstruction:
             shape=[1]
         )
 
-        add_res = input_tensor + [1, 2, 3, 4, 5]
+        then_graph_builder = GraphBuilder("then_graph")
+        then_graph_const = then_graph_builder.create_const_int64(1)
+        then_graph_builder.set_graph_output(then_graph_const, 0)
+        then_graph = then_graph_builder.build()
+
+        else_graph_builder = GraphBuilder("else_graph")
+        else_graph_const = else_graph_builder.create_const_int64(1)
+        else_graph_builder.set_graph_output(else_graph_const, 0)
+        else_graph = else_graph_builder.build()
+
+        phony_res = phony_1i1dyi_1o(input_tensor, [1, 2])
+        phony_if_res = phony_If(phony_res, [1, 2], 1, then_graph, else_graph)
+        add_res = phony_if_res[0] + [1, 2, 3, 4, 5]
         assert isinstance(add_res, TensorHolder)
 
         builder.set_graph_output(add_res, 0)
@@ -394,5 +406,7 @@ class TestGraphConstruction:
         node_types = [node.type for node in nodes]
         assert "Data" in node_types
         assert "Const" in node_types
+        assert "phony_1i1dyi_1o" in node_types
+        assert "phony_If" in node_types
         assert "Add" in node_types
         assert "NetOutput" in node_types
