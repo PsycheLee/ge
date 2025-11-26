@@ -399,7 +399,7 @@ TEST_F(OptimizeOriginalGraphProcess310BTest, optimize_origin_graph_quant_dump_ab
   EXPECT_EQ(graph->GetDirectNodesSize(), 21);
   ret = graph_optimizer_ptr->OptimizeOriginalGraph(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 21);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 23);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);

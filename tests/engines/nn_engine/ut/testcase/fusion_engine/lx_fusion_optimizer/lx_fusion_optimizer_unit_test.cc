@@ -512,6 +512,7 @@ class ConcatCOptimizeFusionPassTest : public PatternFusionBasePass {
 };
 
 TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_7) {
+  mmSetEnv("ASCEND_HOME_PATH", "/home/jenkins/Ascend/ascend-toolkit/latest", 0);
   FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr_;
   std::make_shared<FEOpsKernelInfoStore>();
   auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_);

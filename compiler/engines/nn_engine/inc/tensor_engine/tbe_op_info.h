@@ -171,6 +171,14 @@ public:
         opImplSwitch_ = opImplSwitch;
     }
 
+    void SetOpsPathNamePrefix(const std::string &opsPathNamePrefix) {
+        opsPathNamePrefix_ = opsPathNamePrefix;
+    }
+
+    void GetOpsPathNamePrefix(std::string &opsPathNamePrefix) const {
+        opsPathNamePrefix = opsPathNamePrefix_;
+    }
+
     JitCompileType GetOpJitCompile() const
     {
         return opJitCompile_;
@@ -586,6 +594,7 @@ private:
     std::string op_check_supported_name_;
     std::string core_type_;
     std::string opImplSwitch_;
+    std::string opsPathNamePrefix_;
 
     // parameter from lower
     std::string kernel_name_;
