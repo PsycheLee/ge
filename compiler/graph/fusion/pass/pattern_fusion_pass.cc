@@ -20,6 +20,10 @@
 
 namespace ge {
 namespace fusion {
+PatternFusionPass::PatternFusionPass() : match_config_(PatternMatcherConfigBuilder().Build()) {}
+PatternFusionPass::PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match_config)
+    : match_config_(std::move(match_config)) {}
+
 Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) {
   (void) pass_context;
   bool is_changed = false;
@@ -28,7 +32,9 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
     auto pattern = MakeUnique<Pattern>(std::move(*pattern_graph));
     GE_ASSERT_NOTNULL(pattern);
 
-    PatternMatcher matcher(std::move(pattern), graph);
+    auto match_config =  std::make_unique<PatternMatcherConfig>(*match_config_);
+    GE_ASSERT_NOTNULL(match_config);
+    PatternMatcher matcher(std::move(pattern), graph, std::move(match_config));
     std::unique_ptr<MatchResult> match_result;
     while (match_result = matcher.MatchNext(), match_result != nullptr) {
       if (!MeetRequirements(match_result)) {
@@ -52,6 +58,7 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
   }
   return is_changed ? SUCCESS : NOT_CHANGED;
 }
+
 bool PatternFusionPass::MeetRequirements(const unique_ptr<MatchResult> &match_result) {
   (void) match_result;
   return true;

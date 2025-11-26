@@ -17,6 +17,8 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
 #include "common/math/math_util.h"
+#include "graph/ir_definitions_recover.h"
+#include "exe_graph/lowering/bg_ir_attrs.h"
 
 namespace ge {
 namespace fusion{
@@ -32,8 +34,8 @@ bool IsTensorDataEqualWith(ConstGeTensorPtr &a_tensor, ConstGeTensorPtr &b_tenso
   }
   return true;
 }
-// todo make user decide match logic of const value to support more datatype expand in the future
-bool IsValueEqualWith(ConstGeTensorPtr &a_tensor, ConstGeTensorPtr &b_tensor) {
+
+bool IsTensorEqualWith(ConstGeTensorPtr &a_tensor, ConstGeTensorPtr &b_tensor) {
   const auto &a_tensor_desc = a_tensor->GetTensorDesc();
   const auto &b_tensor_desc = b_tensor->GetTensorDesc();
 
@@ -48,30 +50,16 @@ bool IsValueEqualWith(ConstGeTensorPtr &a_tensor, ConstGeTensorPtr &b_tensor) {
   if (a_tensor->GetData().GetSize() != b_tensor->GetData().GetSize()) {
     return false;
   }
-  const size_t ele_count = a_tensor_desc.GetShape().IsScalar() ? 1U : a_tensor_desc.GetShape().GetShapeSize();
-  switch (a_tensor_desc.GetDataType()) {
-    case ge::DT_INT32:
-      return IsTensorDataEqualWith<int32_t>(a_tensor, b_tensor, ele_count);
-    case ge::DT_UINT32:
-      return IsTensorDataEqualWith<uint32_t>(a_tensor, b_tensor, ele_count);
-    case ge::DT_INT64:
-      return IsTensorDataEqualWith<int64_t>(a_tensor, b_tensor, ele_count);
-    case ge::DT_FLOAT:
-      return IsTensorDataEqualWith<float>(a_tensor, b_tensor, ele_count);
-    case ge::DT_DOUBLE:
-      return IsTensorDataEqualWith<double>(a_tensor, b_tensor, ele_count);
-    default:
-      GELOGW("Not support tensor match with datatype of %s, please try customize tensor match if needed",
-             TypeUtils::DataTypeToSerialString(a_tensor_desc.GetDataType()).c_str());
-      return false;
-  }
+  return memcmp(a_tensor->GetData().data(), b_tensor->GetData().data(), a_tensor->GetData().GetSize()) == 0;
 }
 
-// todo make user decide if find node cross subgraph
-NodePtr GetRealConst(const NodePtr &node) {
+NodePtr GetRealConst(const NodePtr &node, bool enable_cross_subgraph) {
   if (ConstantUtils::IsRealConst(node->GetOpDesc())) {
     return node;
   } else if (OpTypeUtils::IsSubgraphInnerData(node->GetOpDesc())){
+    if (!enable_cross_subgraph) {
+      return nullptr;
+    }
     auto real_node = ge::NodeUtils::GetInNodeCrossSubgraph(node);
     GE_ASSERT_NOTNULL(real_node);
     if (!ConstantUtils::IsRealConst(real_node->GetOpDesc())) {
@@ -82,11 +70,96 @@ NodePtr GetRealConst(const NodePtr &node) {
   }
   return nullptr;
 }
+std::string AttrNamesToString(const std::vector<std::string> &attr_names) {
+  std::stringstream ss;
+  ss << "[";
+  for (const auto &attr_name : attr_names) {
+    ss << "{" << attr_name << "}";
+  }
+  ss << "]";
+  return ss.str();
+}
+
+bool IsAttrNamesMatch(const NodePtr &p_node, const NodePtr &t_node, const std::vector<std::string> &p_attr_names) {
+  const auto &t_attr_names = t_node->GetOpDesc()->GetIrAttrNames();
+  GE_WARN_ASSERT(
+      p_attr_names.size() == t_attr_names.size(),
+      "[AttrMiss] Ir attr num is not match. P node[%s][%s] attr names: %s attr num is %zu, T node [%s][%s] attr names"
+      ":%s attr num is %zu.",
+      p_node->GetNamePtr(), p_node->GetTypePtr(), AttrNamesToString(p_attr_names).c_str(), p_attr_names.size(),
+      t_node->GetNamePtr(), t_node->GetTypePtr(), AttrNamesToString(t_attr_names).c_str(), t_attr_names.size());
+  GE_WARN_ASSERT(
+      std::is_permutation(p_attr_names.begin(), p_attr_names.end(), t_attr_names.begin()),
+      "[AttrMiss] Ir attr names is not match. P node[%s][%s] attr names: %s, T node [%s][%s] attr names: %s.",
+      p_node->GetNamePtr(), p_node->GetTypePtr(), AttrNamesToString(p_attr_names).c_str(), t_node->GetNamePtr(),
+      t_node->GetTypePtr(), AttrNamesToString(t_attr_names).c_str());
+  return true;
+}
+
+bool IsAttrValuesMatch(const NodePtr &p_node, const NodePtr &t_node, const std::vector<std::string> &ir_attr_names) {
+  size_t attr_num = ir_attr_names.size();
+  std::vector<std::vector<uint8_t>> p_attr_values, t_attr_values;
+  GE_WARN_ASSERT(gert::bg::GetAllIrAttrs(p_node, p_attr_values));
+  GE_WARN_ASSERT(gert::bg::GetAllIrAttrs(t_node, t_attr_values));
+  GE_WARN_ASSERT(p_attr_values.size() == attr_num,
+                 "P node[%][%s] ir attr value num:[%zu] is not equal with ir attr def num:[%zu]", p_node->GetNamePtr(),
+                 p_node->GetTypePtr(), p_attr_values.size(), attr_num);
+  GE_WARN_ASSERT(t_attr_values.size() == attr_num,
+                 "T node[%][%s] ir attr value num:[%zu] is not equal with ir attr def num:[%zu]", t_node->GetNamePtr(),
+                 t_node->GetTypePtr(), t_attr_values.size(), attr_num);
+
+  for (size_t i = 0U; i < attr_num; ++i) {
+    const auto &attr_name = ir_attr_names[i];
+    const auto &p_attr_value_buf = p_attr_values[i];
+    const auto &t_attr_value_buf = t_attr_values[i];
+    if (p_attr_value_buf.size() != t_attr_value_buf.size()) {
+      GELOGD(
+          "[AttrMiss] Ir attr value size is not match. Attr name [%s], P node[%s][%s] attr value size: %zu, T node "
+          "[%s][%s] attr value size: %zu.",
+          attr_name.c_str(), p_node->GetNamePtr(), p_node->GetTypePtr(), p_attr_value_buf.size(), t_node->GetNamePtr(),
+          t_node->GetTypePtr(), t_attr_value_buf.size());
+      return false;
+    }
+    if (memcmp(p_attr_value_buf.data(), t_attr_value_buf.data(), p_attr_value_buf.size()) != 0) {
+      // todo better to print attr value
+      GELOGD("[AttrMiss] Ir attr value is not match. Attr name [%s], P node[%s][%s], T node [%s][%s].",
+             attr_name.c_str(), p_node->GetNamePtr(), p_node->GetTypePtr(), t_node->GetNamePtr(), t_node->GetTypePtr());
+      return false;
+    }
+  }
+  return true;
+}
+
+bool IsIrAttrMatch(const NodePtr &p_node, const NodePtr &t_node) {
+  const auto &p_attr_names = p_node->GetOpDesc()->GetIrAttrNames();
+  if (!IsAttrNamesMatch(p_node, t_node, p_attr_names)) {
+    return false;
+  }
+
+  return IsAttrValuesMatch(p_node, t_node, p_attr_names);
+}
 } // namespace
-bool ConstantWithValueMatcher::IsMatch(const NodePtr &p_node, const NodePtr &t_node) const {
-  auto real_const = GetRealConst(t_node);
+
+bool NormalNodeMatcher::IsMatch(const NodePtr &p_node, const NodePtr &t_node) const {
+  // todo make op type fuzzy
+  if (!enable_ir_attr_match_) {
+    return strcmp(p_node->GetTypePtr(), t_node->GetTypePtr()) == 0;
+  }
+  // 恢复ir属性后，没被设置的可选属性将挂在节点上，并设置为默认值，因此预期p和t的IR属性个数一致, 且ir attr names顺序一致
+  GE_ASSERT_GRAPH_SUCCESS(RecoverOpDescIrDefinition(p_node->GetOpDesc()));
+  GE_ASSERT_GRAPH_SUCCESS(RecoverOpDescIrDefinition(t_node->GetOpDesc()));
+
+  return IsIrAttrMatch(p_node, t_node);
+}
+
+bool ConstantMatcher::IsMatch(const NodePtr &p_node, const NodePtr &t_node) const {
+  auto real_const = GetRealConst(t_node, enable_match_cross_subgraph_);
   if (real_const == nullptr) {
     return false;
+  }
+
+  if (!enable_value_match_) {
+    return true;
   }
 
   ConstGeTensorPtr p_tensor;
@@ -100,20 +173,7 @@ bool ConstantWithValueMatcher::IsMatch(const NodePtr &p_node, const NodePtr &t_n
     GELOGW("[Matching][Const]%s has no weight which is invalid const.", t_node->GetNamePtr());
     return false;
   }
-  return IsValueEqualWith(p_tensor, t_tensor);
-}
-
-bool NormalNodeMatcher::IsMatch(const NodePtr &p_node, const NodePtr &t_node) const {
-  const auto &p_node_type = p_node->GetTypePtr();
-  const auto &t_node_type = t_node->GetTypePtr();
-  // todo make op type fuzzy
-  // todo check ir attr if needed
-  return strcmp(p_node_type, t_node_type) == 0;
-}
-
-bool ConstantMatcher::IsMatch(const NodePtr &p_node, const NodePtr &t_node) const {
-  (void) p_node;
-  return ConstantUtils::IsRealConst(t_node->GetOpDesc());
+  return IsTensorEqualWith(p_tensor, t_tensor);
 }
 }  // namespace fusion
 }  // namespace ge

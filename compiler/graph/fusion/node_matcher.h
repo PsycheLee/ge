@@ -37,41 +37,34 @@ class DataMatcher : public NodeMatcher {
     return true;
   };
 };
-
-class ConstantWithValueMatcher : public NodeMatcher {
- public:
-  bool IsMatch(const NodePtr &p_node, const NodePtr &t_node) const override;
-};
-
+/**
+ * 常量节点的matcher，通过enable_value_match_开关配置支持值匹配
+ * 当enable_value_match_为false:若t_node类型为const/constant，则认为匹配成功
+ * 当enable_value_match_为true: 支持Scaler或一维向量的值匹配，(这两种场景在图融合中最常用）
+ *                             若超出matcher支持范围，返回不匹配及miss原因，引导用户转向自定义校验逻辑
+ */
 class ConstantMatcher : public NodeMatcher {
  public:
+  explicit ConstantMatcher(bool enable_value_match, bool enable_match_cross_subgraph)
+      : enable_value_match_(enable_value_match), enable_match_cross_subgraph_(enable_match_cross_subgraph) {}
   bool IsMatch(const NodePtr &p_node, const NodePtr &t_node) const override;
+ private:
+  bool enable_value_match_ = false;
+  bool enable_match_cross_subgraph_ = false;
 };
 
+/**
+ * 普通计算节点的matcher，通过enable_ir_attr_match_开关配置支持ir属性的值匹配
+ * 当enable_ir_attr_match_为false:若t_node类型与p_node一致，则认为匹配成功
+ * 当enable_ir_attr_match_为true:支持对p_node上表达的IR属性进行匹配，包含属性个数，属性值。
+ */
 class NormalNodeMatcher : public NodeMatcher {
  public:
+  explicit NormalNodeMatcher(bool enable_ir_attr_match) : enable_ir_attr_match_(enable_ir_attr_match) {}
   bool IsMatch(const NodePtr &p_node, const NodePtr &t_node) const override;
+ private:
+  bool enable_ir_attr_match_ = false;
 };
-
-static inline std::shared_ptr<NodeMatcher> GetOrCreateNodeMatcher(const NodePtr &node) {
-  if (strcmp(node->GetTypePtr(), DATA) == 0) {
-    static std::shared_ptr<NodeMatcher> data_matcher = MakeShared<DataMatcher>();
-    GE_ASSERT_NOTNULL(data_matcher);
-    return data_matcher;
-  } else if (ConstantUtils::IsRealConst(node->GetOpDesc())) {
-    static std::shared_ptr<NodeMatcher> const_matcher = MakeShared<ConstantMatcher>();
-    GE_ASSERT_NOTNULL(const_matcher);
-    return const_matcher;
-  } else {
-    static std::shared_ptr<NodeMatcher> normal_matcher = MakeShared<NormalNodeMatcher>();
-    GE_ASSERT_NOTNULL(normal_matcher);
-    return normal_matcher;
-  }
-}
-
-inline bool IsNodeMatchWith(const NodePtr &p_node, const NodePtr &t_node) {
-  return GetOrCreateNodeMatcher(p_node)->IsMatch(p_node, t_node);
-}
 } // namespace fusion
 } // namespace ge
 #endif  // CANN_GRAPH_ENGINE_NODE_MATCHER_H

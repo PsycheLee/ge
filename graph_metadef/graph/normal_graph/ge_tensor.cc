@@ -1886,8 +1886,11 @@ bool TensorUtils::IsShapeEqual(const GeShape &src, const GeShape &dst) {
       GELOGW("src dim %d is %d, dst dim %d is %d, there has unknown shape.", i, src_dims[i], i, dst_dims[i]);
       continue;
     }
-    GE_ASSERT_TRUE(src_dims[i] == dst_dims[i], "src(%s) dim(%zu) = %ld is not equal to dst(%s) dim(%zu) = %ld.",
-                   src.ToString().c_str(), i, src_dims[i], dst.ToString().c_str(), i, dst_dims[i]);
+    if (src_dims[i] != dst_dims[i]) {
+      GELOGW("src(%s) dim(%zu) = %ld is not equal to dst(%s) dim(%zu) = %ld.", src.ToString().c_str(), i, src_dims[i],
+             dst.ToString().c_str(), i, dst_dims[i]);
+      return false;
+    }
   }
   return true;
 }
