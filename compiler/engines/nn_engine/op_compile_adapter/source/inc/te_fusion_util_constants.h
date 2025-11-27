@@ -73,6 +73,7 @@ constexpr const char *FUZZILY_BUILD_TYPE = "fuzzily_build";
 constexpr const char *BINARY_BUILD_TYPE = "binary_build";
 constexpr const char *ATTR_NAME_IS_LIMITED_GRAPH = "_is_limited_graph";
 constexpr const char *FUSION_OP_BUILD_OPTIONS = "fusion_op_build_options";
+constexpr const char *OPS_PATH_NAME_PREFIX = "ops_path_name_prefix";
 constexpr const char *ATTR_NAME_CAN_NOT_REUSE_OM = "_can_not_reuse_om";
 constexpr const char *ATTR_NAME_OP_PATTERN = "_pattern";
 constexpr const char *STATUS_CHECK = "status_check";

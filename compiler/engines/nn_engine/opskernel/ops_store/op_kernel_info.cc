@@ -150,6 +150,8 @@ const std::string& OpKernelInfo::GetOpType() const { return op_type_; }
 
 OpImplType OpKernelInfo::GetOpStoreImplType() const { return impl_type_; }
 
+const std::string& OpKernelInfo::GetOpsPathNamePrefix() const { return ops_path_name_prefix_; }
+
 Status OpKernelInfo::GetAttrTypeByAttrName(const std::string &attr_name,
                                                  ge::GeAttrValue::ValueType &dtype) const {
   if (attrs_info_.empty()) {

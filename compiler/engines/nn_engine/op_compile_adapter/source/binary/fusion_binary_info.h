@@ -56,7 +56,8 @@ private:
     void InsertBinaryInfoIntoMap(const std::string opType, const SimpleKeyModeType simpleKeyMode,
                                 const std::string &optionalInputMode, const std::string &dynamicParamMode,
                                 const std::unordered_map<std::string, std::string> &simpleKeyInfoMap);
-    bool GetBinaryInfoConfigPath(const std::string &binaryConfigPath, std::string &configRealPath, const bool &isSuperKernel) const;
+    bool GetBinaryInfoConfigPath(const std::string &binaryConfigPath, std::string &configRealPath,
+                                 const bool &isSuperKernel, const std::string &path) const;
     bool ReadOpBinaryInfoConfig(const std::string &binaryInfoConfigPath, nlohmann::json &binaryInfoConfig) const;
     bool GenerateBinaryInfo(nlohmann::json &binaryInfoConfig);
     bool GenerateSimpleKeyList(const std::string &opType, const nlohmann::json &binaryList,

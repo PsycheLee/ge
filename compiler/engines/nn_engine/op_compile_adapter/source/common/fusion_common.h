@@ -61,7 +61,7 @@ bool HasCustomOp(const std::vector<ge::Node *> &nodes);
 
 std::string GetTaskNodeName(const OpBuildTaskPtr &opTask);
 
-void UpdateOpModuleFromStaicToDynamic(const TbeOpInfo &tbeOpInfo, std::string &opModule);
+void UpdateOpModuleFromStaicToDynamicAndAddPrefix(const TbeOpInfo &tbeOpInfo, std::string &opModule);
 
 bool IsOpParameterValid(const std::string &opModule, const std::string &opFuncName);
 

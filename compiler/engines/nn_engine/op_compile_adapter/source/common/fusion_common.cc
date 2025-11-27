@@ -464,24 +464,43 @@ std::string GetTaskNodeName(const OpBuildTaskPtr &opTask)
     return "";
 }
 
-void UpdateOpModuleFromStaicToDynamic(const TbeOpInfo &tbeOpInfo, std::string &opModule)
+void UpdateOpModulePath(const std::string &opsPathNamePrefix, std::string &opModule, size_t pos, bool flag) {
+    std::string opModulePrefixPart = opModule.substr(0, pos);
+    std::string opModuleSuffixPart = opModule.substr(pos + 1, opModule.size() - 1);
+    if (flag) {
+        if (opsPathNamePrefix == "") {
+            opModule = opModulePrefixPart + "/dynamic/" + opModuleSuffixPart;
+        } else {
+            opModule = opModulePrefixPart + "/" + opsPathNamePrefix + "/dynamic/" + opModuleSuffixPart;
+        }
+    } else {
+        if (opsPathNamePrefix == "") {
+            opModule = opModulePrefixPart + ".dynamic." + opModuleSuffixPart;
+        } else {
+            opModule = opModulePrefixPart + "." + opsPathNamePrefix + ".dynamic." + opModuleSuffixPart;
+        }
+    }
+}
+
+void UpdateOpModuleFromStaicToDynamicAndAddPrefix(const TbeOpInfo &tbeOpInfo, std::string &opModule)
 {
+    std::string opsPathNamePrefix = tbeOpInfo.GetOpsPathNamePrefix();
     if (tbeOpInfo.IsDynamicImpl() || tbeOpInfo.GetIsUnknownShape()) {
         size_t posLine = opModule.find_last_of('/');
         size_t posDot = opModule.find_last_of('.');
         if (posLine != string::npos && posDot != string::npos) {
             if (posLine > posDot) {
-                opModule = opModule.substr(0, posLine) + "/dynamic/" + opModule.substr(posLine+1, opModule.size() - 1);
+                UpdateOpModulePath(opsPathNamePrefix, opModule, posLine, true);
             } else {
-                opModule = opModule.substr(0, posDot) + ".dynamic." + opModule.substr(posDot+1, opModule.size() - 1);
+                UpdateOpModulePath(opsPathNamePrefix, opModule, posDot, false);
             }
         } else {
             if (posLine != string::npos) {
-                opModule = opModule.substr(0, posLine) + "/dynamic/" + opModule.substr(posLine+1, opModule.size() - 1);
+                UpdateOpModulePath(opsPathNamePrefix, opModule, posLine, true);
                 return;
             }
             if (posDot != string::npos) {
-                opModule = opModule.substr(0, posDot) + ".dynamic." + opModule.substr(posDot+1, opModule.size() - 1);
+                UpdateOpModulePath(opsPathNamePrefix, opModule, posDot, false);
                 return;
             }
         }
