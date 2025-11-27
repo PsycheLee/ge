@@ -47,9 +47,21 @@ class RtSession {
     return notify_allocator_.get();
   }
 
+  void SetExternalVar(void *external_var_addr, uint64_t external_var_size) {
+    external_var_addr_ = external_var_addr;
+    external_var_size_ = external_var_size;
+  }
+
+  void GetExternalVar(void *&external_var_addr, uint64_t &external_var_size) const {
+    external_var_addr = external_var_addr_;
+    external_var_size = external_var_size_;
+  }
+
  private:
   uint64_t session_id_;
   RtVarManager *var_manager_{nullptr};
+  void* external_var_addr_{nullptr};
+  uint64_t external_var_size_{0U};
   std::unique_ptr<StreamAllocator> stream_allocator_;
   std::unique_ptr<EventAllocator> event_allocator_;
   std::unique_ptr<NotifyAllocator> notify_allocator_;
