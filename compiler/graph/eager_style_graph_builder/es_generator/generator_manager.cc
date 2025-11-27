@@ -53,9 +53,14 @@ void GeneratorManager::HandleGenerationException(
 
 void GeneratorManager::GenAllOps(const std::vector<OpDescPtr> &all_ops,
                                  std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops,
+                                 std::vector<std::string> &exclude_ops,
                                  size_t &supported_num) {
   for (const auto &op : all_ops) {
     if (IsOpSkip(op->GetType())) {
+      continue;
+    }
+
+    if (IsOpExclude(op->GetType(), exclude_ops)) {
       continue;
     }
 

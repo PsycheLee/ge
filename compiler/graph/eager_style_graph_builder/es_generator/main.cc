@@ -12,14 +12,17 @@
 #include <cstdlib>
 #include "es_codegen_default_value.h"
 #include "cmd_flag_info.h"
+namespace ge {
+namespace es {
 
 // 定义命令行参数
 DEFINE_string(output_dir, ge::es::kEsCodeGenDefaultOutputDir, "Output directory for generated code files");
 DEFINE_string(module_name, ge::es::kEsCodeGenDefaultModelName, "Module name for aggregate header file naming");
 DEFINE_string(h_guard_prefix, ge::es::kEsCodeGenDefaultPrefixGuard, "Header guard prefix for generated headers");
+DEFINE_string(exclude_ops, ge::es::kEsCodeGenDefaultExcludeOps, "Exclude ops for code generation");
 DEFINE_bool(help, false, "show this help message");
 
-void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix);
+void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix, const std::string &exclude_ops);
 /**
  * ES (Eager Style) Graph Builder Code Generator
  *
@@ -32,7 +35,7 @@ void GenEsImpl(const std::string &output_dir, const std::string &module_name, co
  * - 聚合Python文件，方便用户一次性导入所有算子
  *
  * 使用方法：
- * ./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX]
+ * ./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX] [--exclude_ops=OP_TYPE1,OP_TYPE2]
  * 参数说明：
  * --output_dir：可选参数，指定代码生成的目标目录
  *   如果不指定，默认输出到当前目录
@@ -44,6 +47,8 @@ void GenEsImpl(const std::string &output_dir, const std::string &module_name, co
  *   - 如果不指定，使用默认前缀
  *   - 指定时，拼接默认前缀
  *   - python文件不感知此参数，同名场景通过不同的路径避免冲突
+ * --exclude_ops: 可选参数, 控制排除生成的算子
+ *   - 根据','分隔算子名
  * 环境变量要求：
  * - ASCEND_OPP_PATH：必须设置，指向CANN安装目录下的ops路径
  *   例如：export ASCEND_OPP_PATH=<cann-install-path>/ops
@@ -74,6 +79,9 @@ void GenEsImpl(const std::string &output_dir, const std::string &module_name, co
  *
  * # 生成到指定目录，使用"math"模块名，自定义保护宏前缀"MY_CUSTOM"
  * ./gen_esb --output_dir=./output --module_name=math --h_guard_prefix=MY_CUSTOM
+ *
+ * # 生成到指定目录，使用"math"模块名，自定义保护宏前缀"MY_CUSTOM", 并排除Add算子生成
+ * ./gen_esb --output_dir=./output --module_name=math --h_guard_prefix=MY_CUSTOM --exclude_ops=Add
  *
  * # 检查环境变量
  * echo $ASCEND_OPP_PATH
@@ -111,11 +119,11 @@ void DisplayProgramHeader() {
  * @return 是否解析成功
  */
 bool ParseCommandLineArgs(int argc, char *argv[], std::string &output_dir, std::string &module_name,
-                          std::string &h_guard_prefix) {
+                          std::string &h_guard_prefix, std::string &exclude_ops) {
   // 使用cmd_flag_info库解析参数
   ge::flgs::SetUsageMessage(R"(
 ES Graph Builder Code Generator v1.0
-Usage: ./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX]
+Usage: ./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX] [--exclude_ops=OP_TYPE]
 
 Examples:
   ./gen_esb                                    # Use all defaults
@@ -123,7 +131,8 @@ Examples:
   ./gen_esb --module_name=math                # Use 'math' module name
   ./gen_esb --h_guard_prefix=MY_CUSTOM       # Custom header guard prefix
   ./gen_esb --output_dir=./output --module_name=math --h_guard_prefix=MY_CUSTOM # Combine options
-
+  ./gen_esb --exclude_ops=Add,Conv2D
+  
 Environment variables required:
   ASCEND_OPP_PATH        # Must be set, pointing to CANN ops path
   LD_LIBRARY_PATH        # Must be set, pointing to CANN lib path
@@ -144,7 +153,7 @@ Environment variables required:
   output_dir = FLAGS_output_dir;
   module_name = FLAGS_module_name;
   h_guard_prefix = FLAGS_h_guard_prefix;
-
+  exclude_ops = FLAGS_exclude_ops;
   return true;
 }
 
@@ -184,9 +193,9 @@ bool CheckEnvironmentVariables() {
  * @return 是否成功
  */
 bool ExecuteCodeGeneration(const std::string &output_dir, const std::string &module_name,
-                           const std::string &h_guard_prefix) {
+                           const std::string &h_guard_prefix, const std::string &exclude_ops_str) {
   try {
-    GenEsImpl(output_dir, module_name, h_guard_prefix);
+    GenEsImpl(output_dir, module_name, h_guard_prefix, exclude_ops_str);
     return true;
   } catch (const std::exception &e) {
     std::cerr << "\nError: Exception occurred during code generation:" << std::endl;
@@ -199,19 +208,22 @@ bool ExecuteCodeGeneration(const std::string &output_dir, const std::string &mod
     return false;
   }
 }
+}  // namespace es
+}  // namespace ge
+
 
 int main(int argc, char *argv[]) {
   try {
     // 1. 显示程序标题
-    DisplayProgramHeader();
+    ge::es::DisplayProgramHeader();
 
     // 2. 初始化默认参数
     std::string output_dir = ge::es::kEsCodeGenDefaultOutputDir;
     std::string module_name = ge::es::kEsCodeGenDefaultModelName;
     std::string h_guard_prefix = ge::es::kEsCodeGenDefaultPrefixGuard;
-
+    std::string exclude_ops_str = ge::es::kEsCodeGenDefaultExcludeOps;
     // 3. 解析命令行参数
-    if (!ParseCommandLineArgs(argc, argv, output_dir, module_name, h_guard_prefix)) {
+    if (!ge::es::ParseCommandLineArgs(argc, argv, output_dir, module_name, h_guard_prefix, exclude_ops_str)) {
       // 显示帮助信息或参数解析失败
       return 0;  // 帮助信息正常退出
     }
@@ -220,12 +232,12 @@ int main(int argc, char *argv[]) {
     std::cout << "Starting code generation..." << std::endl;
 
     // 5. 检查环境变量
-    if (!CheckEnvironmentVariables()) {
+    if (!ge::es::CheckEnvironmentVariables()) {
       return 1;
     }
 
     // 6. 执行代码生成
-    if (ExecuteCodeGeneration(output_dir, module_name, h_guard_prefix)) {
+    if (ge::es::ExecuteCodeGeneration(output_dir, module_name, h_guard_prefix, exclude_ops_str)) {
       std::cout << "\n==========================================" << std::endl;
       std::cout << "Code generation completed!" << std::endl;
       std::cout << "Module name: " << module_name << std::endl;
