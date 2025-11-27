@@ -82,6 +82,7 @@ constexpr char const *kFp16OpType = "fp16.op_type";
 constexpr char const *kOppConfigFile = "vendors/config.ini";
 constexpr char const *CONFIG_FILE_RELATIVE_PATH = "plugin/opskernel/fe_config/fe.ini";
 constexpr char const *CONFIG_OPS_RELATIVE_PATH = "/opp/";
+constexpr char const *CONFIG_OPS_RELATIVE_PATH_BACK = "../../opp/";
 constexpr char const *CONFIG_LIB64_RELATIVE_PATH = "/lib64/";
 constexpr char const *CONFIG_OPP_LATEST_PATH = "/opp_latest/";
 constexpr char const *kStrOpCompile = "op_compile";
@@ -646,11 +647,11 @@ Status Configuration::InitAscendOpsPath() {
     const char_t *env_value = nullptr;
     MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
     if (env_value == nullptr) {
-    FE_LOGI("Env: MM_ENV_ASCEND_HOME_PATH is not found.");
-    return FAILED;
+      ascend_ops_path_ = GetRealPath(lib_path_ + CONFIG_OPS_RELATIVE_PATH_BACK);
+    } else {
+      std::string path_env = string(env_value);
+      ascend_ops_path_ = GetRealPath(path_env + CONFIG_OPS_RELATIVE_PATH);
     }
-    std::string path_env = string(env_value);
-    ascend_ops_path_ = GetRealPath(path_env + CONFIG_OPS_RELATIVE_PATH);
   }
 
   if (ascend_ops_path_.empty()) {
@@ -1268,8 +1269,12 @@ void Configuration::GetCompilerGraphFilePath(string &graph_file_path) {
     }
     const char_t *env_value = nullptr;
     MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
-    std::string path_env = string(env_value);
-    graph_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + graph_file_path;
+    if (env_value == nullptr) {
+      graph_file_path = lib_path_ + graph_file_path;
+    } else {
+      std::string path_env = string(env_value);
+      graph_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + graph_file_path;
+    }
   }
   return;
 }
@@ -1295,7 +1300,6 @@ Status Configuration::GetGraphFilePath(string &graph_file_path) {
       FE_LOGW("The path for the input built-in graph fusion rule JSON file is empty.");
       return SUCCESS;
     }
-
     graph_file_path = ascend_ops_path_ + graph_file_path;
   }
   FE_LOGD("The real path of graph fusion rule json is %s.", graph_file_path.c_str());
@@ -1374,8 +1378,12 @@ void Configuration::GetCompilerPassFilePath(string &compiler_pass_file_path) {
     }
     const char_t *env_value = nullptr;
     MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
-    std::string path_env = string(env_value);
-    compiler_pass_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + compiler_pass_file_path;
+    if (env_value == nullptr) {
+      compiler_pass_file_path = lib_path_ + compiler_pass_file_path;
+    } else {
+      std::string path_env = string(env_value);
+      compiler_pass_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + compiler_pass_file_path;
+    }
   }
   return;
 }
@@ -1384,7 +1392,7 @@ Status Configuration::GetBuiltinPassFilePath(string &builtin_pass_file_path) {
   GetCompilerPassFilePath(builtin_pass_file_path);
   std::string real_path = GetRealPath(builtin_pass_file_path);
   if (!real_path.empty()) {
-    FE_LOGD("Input graph fusion so path is %s.", real_path);
+    FE_LOGD("Input graph fusion so path is %s.", real_path.c_str());
     return SUCCESS;
   }
 
@@ -1731,8 +1739,12 @@ void Configuration::GetCompilerFusionConfigFilePath(std::string &fusion_config_f
   }
   const char_t *env_value = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
-  std::string path_env = string(env_value);
-  fusion_config_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + fusion_config_file_path;
+  if (env_value == nullptr) {
+    fusion_config_file_path = lib_path_ + fusion_config_file_path;
+  } else {
+    std::string path_env = string(env_value);
+    fusion_config_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + fusion_config_file_path;
+  }
   FE_LOGD("The actual path to the compiler fusion configuration file is %s.", fusion_config_file_path.c_str());
   return;
 }
@@ -1763,8 +1775,12 @@ string Configuration::GetSupportFusionPassFilePath() const {
   }
   const char_t *env_value = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
-  std::string path_env = string(env_value);
-  support_fusion_pass_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + support_fusion_pass_file_path;
+  if (env_value == nullptr) {
+    support_fusion_pass_file_path = lib_path_ + support_fusion_pass_file_path;
+  } else {
+    std::string path_env = string(env_value);
+    support_fusion_pass_file_path = path_env + CONFIG_LIB64_RELATIVE_PATH + support_fusion_pass_file_path;
+  }
   return support_fusion_pass_file_path;
 }
 
