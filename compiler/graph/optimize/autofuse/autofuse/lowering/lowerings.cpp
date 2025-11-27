@@ -225,6 +225,23 @@ bool IsOutputAnchorEmptyTensor(const ge::OutDataAnchor* out_anchor) {
   });
 }
 
+bool IsViewNodeShouldLowering(vector<const ge::Node *> origin_nodes) {
+  if (origin_nodes.size() != 1) {
+    GELOGI("View node num exceed one, Fall back lowering.");
+    return false;
+  }
+  auto node = origin_nodes.at(0);
+  if (node->GetType() != "Reshape") {
+    GELOGI("Now only support single reshape node lowering, Fall back lowering.");
+    return false;
+  }
+  if (!node->GetOutControlNodes().empty() || !node->GetInControlNodes().empty() ||
+      (node->GetOutDataNodesSize() != 1)) {
+    GELOGI("View node has control edge, or node has multi output anchor, Fall back lowering.");
+  }
+  return true;
+}
+
 std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, const AscBackendFuseConfig &config) {
   std::vector<loop::KernelBox> realized_kernel_boxes;
   if (node->GetAllOutDataAnchorsSize() == 0) {
@@ -241,10 +258,16 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
     auto nodes = kernel_box.GetAscendIrNodes();
     vector<const ge::Node *> compute_ops = GetComputeOps(nodes);
     if (kernel_box.IsRealized()) {
-      if (compute_ops.empty()) {
-        GELOGI("Special lowering for node scope: %s. As no Compute node", kernel_box.DebugString().c_str());
+      if (!compute_ops.empty()) {
+        GELOGI("Lowering for node scope: %s. As has Compute node", kernel_box.DebugString().c_str());
+        realized_kernel_boxes.emplace_back(kernel_box);
+      } else if (IsViewNodeShouldLowering(nodes)) {
+        GELOGI("Lowering for single view node scope: %s", kernel_box.DebugString().c_str());
+        realized_kernel_boxes.emplace_back(kernel_box);
+      } else {
+        GELOGI("Fall back lowering for node scope: %s", kernel_box.DebugString().c_str());
       }
-      realized_kernel_boxes.emplace_back(kernel_box);
+
     }
   }
   if (realized_kernel_boxes.empty()) {
@@ -555,6 +578,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   fuse_attrs->SetOptimizedInputBuffers(kernel_box.GetOptimizedInputAscendBuffers());
   GE_ASSERT_SUCCESS(fuse_attrs->SetAndPrintOriginNames(asc_desc, graph_name, origin_inputs, anchor));
   GE_ASSERT_SUCCESS(SetAttrCoreNum(asc_desc, kernel_box));
+  GetInterAttrs(fuse_attrs).is_fuse_from_lowering = true;
   auto buffer_desc = loop::GetBufferDesc(anchor);
   GE_ASSERT_NOTNULL(buffer_desc);
   GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateOutputDesc(0, *buffer_desc));
@@ -1093,6 +1117,10 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
 bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
+  if (!GetInterAttrs(fuse_attrs).is_fuse_from_lowering) {
+    GELOGI("Skip lifting node:%s, as it is fused from can_fuse.", node->GetName().c_str());
+    return true;
+  }
   if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
     return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs);
   }
