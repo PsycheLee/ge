@@ -32,10 +32,14 @@ else()
     message(STATUS "[protoc] protoc not found, finding binary file..")
 
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
+    set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-25.1.tar.gz")
     # 初始化可选参数列表
     set(PROTOBUF_EXTRA_ARGS "")
     if(EXISTS ${REQ_URL})
         message(STATUS "[protoc] ${REQ_URL} found, start compile.")
+    elseif(EXISTS ${REQ_URL_BACK})
+        message(STATUS "[protoc] ${REQ_URL_BACK} found, start compile.")
+        set(REQ_URL ${REQ_URL_BACK})
     else()
         message(STATUS "[protoc] ${REQ_URL} not found, need download.")
         set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
@@ -49,6 +53,7 @@ else()
 
     ExternalProject_Add(protoc_build
                         URL ${REQ_URL}
+                        TLS_VERIFY OFF
                         ${PROTOBUF_EXTRA_ARGS}
                         PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}

@@ -50,6 +50,7 @@ else()
     set(GRPC_CXX_FLAGS "-Wl,-z,relro,-z,now,-z,noexecstack -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-all -s -D_GLIBCXX_USE_CXX11_ABI=0")
     ExternalProject_Add(grpc_build
                         URL ${REQ_URL}
+                        TLS_VERIFY OFF
                         ${GRPC_EXTRA_ARGS}
                         PATCH_COMMAND ${CMAKE_COMMAND} -E make_directory <SOURCE_DIR>/third_party/opencensus-proto/src
                             COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/zlib_bin_build-prefix/src/zlib_bin_build <SOURCE_DIR>/third_party/zlib

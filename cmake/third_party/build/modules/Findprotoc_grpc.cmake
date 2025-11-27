@@ -45,6 +45,7 @@ else()
 
     ExternalProject_Add(protoc_grpc_build
                         URL ${REQ_URL}
+                        TLS_VERIFY OFF
                         ${GRPC_EXTRA_ARGS}
                         PATCH_COMMAND ${CMAKE_COMMAND} -E make_directory <SOURCE_DIR>/third_party/opencensus-proto/src
                             COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/grpc-fix-compile-bug-in-device.patch

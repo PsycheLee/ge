@@ -19,6 +19,7 @@ BUILD_RELATIVE_PATH="build/third_party" # 编译路径
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
 THIRD_PARTY_LIB_DIR=$1 # 三方库路径
 THREAD_NUM=$2
+BUILD_COMPONENT=$3
 VERBOSE=""
 
 # build start
@@ -41,8 +42,8 @@ build_third_party() {
   mkdir -p "${THIRD_PARTY_LIB_DIR}"
   cd "${BASEPATH}"
 
-  CMAKE_ARGS="-D CMAKE_THIRD_PARTY_LIB_DIR=${THIRD_PARTY_LIB_DIR}"
-
+  CMAKE_ARGS="-D CMAKE_THIRD_PARTY_LIB_DIR=${THIRD_PARTY_LIB_DIR} \
+              -D CMAKE_BUILD_COMPONENT=${BUILD_COMPONENT}"
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   # make clean
   [ -d "${BUILD_PATH}" ] && rm -rf "${BUILD_PATH}"

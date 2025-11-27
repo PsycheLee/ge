@@ -28,6 +28,7 @@ endif()
 
 ExternalProject_Add(abseil_build
                     URL ${REQ_URL}
+                    TLS_VERIFY OFF
                     ${ABSEIL_EXTRA_ARGS}
                     PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf-hide_absl_symbols.patch
                     CONFIGURE_COMMAND ""
