@@ -29,6 +29,7 @@ endif()
 
 ExternalProject_Add(cares_build
                     URL ${REQ_URL}
+                    TLS_VERIFY OFF
                     ${CARES_EXTRA_ARGS}
                     CONFIGURE_COMMAND ""
                     BUILD_COMMAND ""
