@@ -1470,7 +1470,7 @@ static TilingOption tiling_option_default{};
    GE_ASSERT_SUCCESS(GenExtraSummaryInfo(args_manager, case_info_str), "Generate summary info failed.");
    if (hardware_has_ub_) {
      tiling_func_.AddLine(
-         "    cur_ub_ratio = static_cast<double>(Getub_size(tiling_data)) / tiling_data.get_ub_size();");
+         "    cur_ub_ratio = static_cast<double>(Getub_size(tiling_data) - " + Str(model_info.reserved_ub_size) + ") / tiling_data.get_ub_size();");
      tiling_func_.AddLine("    if (std::isnan(cur_ub_ratio)) {");
      tiling_func_.AddLine("      cur_ub_ratio = 1;");
      tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"The ub ratio is NaN, set it to 1.\");");

@@ -477,6 +477,7 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
   solver_gen.SetObjFunc(args_manager_.GetHeadCost(), args_manager_.GetObjectFunc());
   solver_gen.SetUBThreshold(ub_threshold_);
+  solver_gen.SetReservedUbSize(reserved_ub_size_);
   solver_gen.SetCoreNumThreshold(corenum_threshold_);
   solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
   solver_gen.SetEnableAutofusePGO(enable_autofuse_pgo_);
