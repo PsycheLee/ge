@@ -49,6 +49,7 @@
 #include "register/op_tiling_info.h"
 #include "reusable_stream_allocator.h"
 #include "memory_block_manager.h"
+#include "common/memory/tensor_trans_utils.h"
 
 
 namespace ge {
@@ -164,23 +165,6 @@ struct CopyHostInputInfo {
   uint64_t device_addr;
   uint64_t tensor_size;
   CopyHostInputInfo() :input_index(0), host_addr(nullptr), device_addr(0u), tensor_size(0U) {}
-};
-
-// 输入信息
-struct BatchMemcpyInput {
-  int32_t device_id;
-  const DataBuffer &data_buf;
-  uint64_t data_size;
-  void *mem_addr;
-};
-
-struct BatchMemcpyArgs {
-  std::vector<void *> dsts;
-  std::vector<void *> srcs;
-  std::vector<size_t> sizes;
-  std::vector<size_t> attr_idxs;
-  std::vector<rtMemcpyBatchAttr> attrs;
-  std::vector<DataCopyInfo> fallback_copy_infos;
 };
 
 // comments
@@ -1076,11 +1060,7 @@ class DavinciModel {
 
   Status CopyInputData(const InputData &input_data);
 
-  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) const;
-
-  Status TryBatchMemcpy(BatchMemcpyArgs &args) const;
-
-  void ResetBatchMemcpyArgs();
+  void ResetMemcpyBatchParams();
 
   Status CopyOutputDataLegacy(const OutputData &output_data);
 
@@ -1725,7 +1705,7 @@ class DavinciModel {
   uint64_t input_merge_copy_mem_size_{0UL};
   std::map<uint32_t, uint64_t> input_index_to_merge_copy_offset_;
   uint32_t fisrt_input_index_of_merge_copy_{0U};  // index of input locate at the begin of merge copy buffer
-  BatchMemcpyArgs batch_memcpy_args_;
+  MemcpyBatchParam memcpy_batch_params_;
 
   void InitModelProf();
   void InitModelExecuteProf();
