@@ -9,6 +9,7 @@
         <path value="$(TARGET_ENV)/include/acl/ops" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl/error_codes" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/transformer" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/proto" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_api_error_codes.h"/>
@@ -71,5 +72,14 @@
     <file_info value="include" copy_type="source" src_path="graph_metadef/third_party/transformer/inc" dst_path="include/transformer" install_path="$(TARGET_ENV)/include/transformer" install_type="devel" install_mod="440" feature="comm">
         <file value="transfer_def.h"/>
         <file value="transfer_shape_according_to_format_ext.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="graph_metadef/proto/caffe" dst_path="include/proto" install_path="$(TARGET_ENV)/include/proto" install_type="devel" install_mod="440">
+        <file value="caffe.proto"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="graph_metadef/proto/onnx" dst_path="include/proto" install_path="$(TARGET_ENV)/include/proto" install_type="devel" install_mod="440">
+        <file value="ge_onnx.proto"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="graph_metadef/proto" dst_path="include/proto" install_path="$(TARGET_ENV)/include/proto" install_type="devel" install_mod="440">
+        <file value="ge_ir.proto"/>
     </file_info>
 </block>

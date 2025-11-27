@@ -5,7 +5,7 @@ set_source_files_properties(
     update_model_param.h PROPERTIES LANGUAGE CXX
 )
 
-if(PROJECT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+if(BUILD_PKG_COMPONENT)
     set(CCEC_PATH ${ASCEND_INSTALL_PATH}/tools/ccec_compiler/bin)
     set(TILING_DEPENDS "")
     set(INCLUDE_PATHS
