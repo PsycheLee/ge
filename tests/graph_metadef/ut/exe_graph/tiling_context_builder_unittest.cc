@@ -21,7 +21,6 @@
 #include "platform/platform_infos_def.h"
 #include "common/ge_common/util.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "faker/node_faker.h"
 #include "faker/space_registry_faker.h"
 #include "graph/debug/ge_attr_define.h"
@@ -161,7 +160,8 @@ TEST_F(TilingContextBuilderUT, BuildRTInputTensorsFailed) {
   // construct op impl registry
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("DDIT02");
+  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = default_space_registry->GetOpImpl("DDIT02");
   registry_holder->AddTypesToImpl("DDIT02", *funcs);
   space_registry->AddRegistry(registry_holder);
   DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
@@ -213,7 +213,8 @@ TEST_F(TilingContextBuilderUT, BuildRTInputTensorsFailed_UseRegistryV2) {
   // construct op impl registry
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("DDIT02");
+  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = default_space_registry->GetOpImpl("DDIT02");
   registry_holder->AddTypesToImpl("DDIT02", *funcs);
   space_registry->AddRegistry(registry_holder);
   DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);

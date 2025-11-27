@@ -13,7 +13,6 @@
 #include "exe_graph/runtime/storage_shape.h"
 #include "exe_graph/runtime/storage_format.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_data.h"
 
@@ -25,7 +24,8 @@ ge::graphStatus InferShapeForTransData(InferShapeContext *context);
 namespace gert_test {
 class TransDataImplUT : public testing::Test {};
 TEST_F(TransDataImplUT, TransDataInferShapeOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("TransData"), nullptr);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("TransData"), nullptr);
   auto infer_shape_func = gert::kernel::InferShapeForTransData;
 
   gert::StorageShape input_shape = {{8, 3, 224, 224}, {8, 3, 224, 224}};
@@ -58,9 +58,9 @@ TEST_F(TransDataImplUT, TilingParseOk) {
                     .Outputs(std::vector<void *>({&compile_info}))
                     .Build();
 
-
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("TransData"), nullptr);
-  auto func = gert::OpImplRegistry::GetInstance().GetOpImpl("TransData")->tiling_parse;
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("TransData"), nullptr);
+  auto func = space_registry->GetOpImpl("TransData")->tiling_parse;
   ASSERT_NE(func, nullptr);
 
   EXPECT_EQ(func(holder.GetContext<gert::KernelContext>()), ge::GRAPH_SUCCESS);
@@ -94,9 +94,9 @@ TEST_F(TransDataImplUT, TilingNd2Nz) {
                     .CompileInfo(&compile_info)
                     .TilingData(param.get())
                     .Build();
-
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("TransData"), nullptr);
-  auto tiling_func = gert::OpImplRegistry::GetInstance().GetOpImpl("TransData")->tiling;
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("TransData"), nullptr);
+  auto tiling_func = space_registry->GetOpImpl("TransData")->tiling;
   ASSERT_NE(tiling_func, nullptr);
 
   EXPECT_EQ(tiling_func(holder.GetContext<gert::TilingContext>()), ge::GRAPH_SUCCESS);
@@ -125,9 +125,9 @@ TEST_F(TransDataImplUT, TilingNz2Nd) {
                     .CompileInfo(&compile_info)
                     .TilingData(param.get())
                     .Build();
-
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("TransData"), nullptr);
-  auto tiling_func = gert::OpImplRegistry::GetInstance().GetOpImpl("TransData")->tiling;
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("TransData"), nullptr);
+  auto tiling_func = space_registry->GetOpImpl("TransData")->tiling;
   ASSERT_NE(tiling_func, nullptr);
 
   EXPECT_EQ(tiling_func(holder.GetContext<gert::TilingContext>()), ge::GRAPH_SUCCESS);

@@ -9,7 +9,6 @@
 
 #include "op_impl/dynamic_rnn_impl.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "exe_graph/runtime/storage_shape.h"
@@ -21,7 +20,8 @@ ge::graphStatus InferShapeForDynamicRNNV3(InferShapeContext *context);
 namespace gert_test {
 class DynamicRNNV3UT : public testing::Test {};
 TEST_F(DynamicRNNV3UT, InferShapeOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3"), nullptr);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("DynamicRNNV3"), nullptr);
   auto infer_shape_func = gert::InferShapeForDynamicRNNV3;
   ASSERT_NE(infer_shape_func, nullptr);
 
@@ -76,9 +76,9 @@ TEST_F(DynamicRNNV3UT, TilingOk) {
                     .CompileInfo(&compile_info)
                     .TilingData(param.get())
                     .Build();
-
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3"), nullptr);
-  auto tiling_func = gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3")->tiling;
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("DynamicRNNV3"), nullptr);
+  auto tiling_func = space_registry->GetOpImpl("DynamicRNNV3")->tiling;
   ASSERT_NE(tiling_func, nullptr);
 
   EXPECT_EQ(tiling_func(holder.GetContext<gert::TilingContext>()), ge::GRAPH_SUCCESS);
@@ -94,9 +94,9 @@ TEST_F(DynamicRNNV3UT, TilingParseOk) {
                     .Outputs({&compile_info})
                     .IrInstanceNum({1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1})
                     .Build();
-
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3"), nullptr);
-  auto tiling_parse_func = gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3")->tiling_parse;
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("DynamicRNNV3"), nullptr);
+  auto tiling_parse_func = space_registry->GetOpImpl("DynamicRNNV3")->tiling_parse;
   ASSERT_NE(tiling_parse_func, nullptr);
 
   EXPECT_EQ(tiling_parse_func(holder.GetContext<gert::KernelContext>()), ge::GRAPH_SUCCESS);
@@ -105,10 +105,11 @@ TEST_F(DynamicRNNV3UT, TilingParseOk) {
 }
 
 TEST_F(DynamicRNNV3UT, DetaDepencyOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3"), nullptr);
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3")->IsInputDataDependency(0));
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3")->IsInputDataDependency(1));
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3")->IsInputDataDependency(2));
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicRNNV3")->IsInputDataDependency(3));
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("DynamicRNNV3"), nullptr);
+  EXPECT_FALSE(space_registry->GetOpImpl("DynamicRNNV3")->IsInputDataDependency(0));
+  EXPECT_FALSE(space_registry->GetOpImpl("DynamicRNNV3")->IsInputDataDependency(1));
+  EXPECT_FALSE(space_registry->GetOpImpl("DynamicRNNV3")->IsInputDataDependency(2));
+  EXPECT_FALSE(space_registry->GetOpImpl("DynamicRNNV3")->IsInputDataDependency(3));
 }
 }  // namespace gert_test

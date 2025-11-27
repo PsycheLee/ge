@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "exe_graph/runtime/storage_shape.h"
@@ -22,7 +21,8 @@ namespace gert_test {
 class ReshapeUT : public testing::Test {};
 
 TEST_F(ReshapeUT, InferShapeOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("Reshape"), nullptr);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("Reshape"), nullptr);
   auto infer_shape_func = gert::InferShapeForReshape;
 
   gert::StorageShape input_shape = {{8, 3, 224, 224}, {8, 3, 224, 224}};
@@ -56,8 +56,9 @@ TEST_F(ReshapeUT, InferShapeOk) {
 }
 
 TEST_F(ReshapeUT, DataDependentOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("Reshape"), nullptr);
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("Reshape")->IsInputDataDependency(0));
-  EXPECT_TRUE(gert::OpImplRegistry::GetInstance().GetOpImpl("Reshape")->IsInputDataDependency(1));
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry->GetOpImpl("Reshape"), nullptr);
+  EXPECT_FALSE(space_registry->GetOpImpl("Reshape")->IsInputDataDependency(0));
+  EXPECT_TRUE(space_registry->GetOpImpl("Reshape")->IsInputDataDependency(1));
 }
 }  // namespace gert_test

@@ -24,7 +24,7 @@
 #include "graph/debug/ge_log.h"
 #include "register/shape_inference.h"
 #include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_base.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 
 using Json = nlohmann::json;
 using namespace gert;
@@ -215,8 +215,9 @@ class InferenceRuleUtest : public testing::Test {
     // construct op impl registry
     const auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
     const auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    const auto funcs = gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("RuleInferOp");
-    registry_holder->AddTypesToImpl("RuleInferOp", funcs);
+    auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+    const auto funcs = default_space_registry->CreateOrGetOpImpl("RuleInferOp");
+    registry_holder->AddTypesToImpl("RuleInferOp", *funcs);
     space_registry->AddRegistry(registry_holder);
     DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
   }

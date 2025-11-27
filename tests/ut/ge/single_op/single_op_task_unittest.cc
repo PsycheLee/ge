@@ -27,7 +27,6 @@
 #include "register/op_tiling_registry.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
-#include "register/op_impl_registry_base.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
@@ -298,9 +297,9 @@ NodePtr CreateNodeWithSoftSyncOp(ComputeGraphPtr graph, const gert::OpImplSpaceR
   funcs.compile_info_deleter = nullptr;
   types_to_impl[RELU6] = funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU6).tiling = StubTilingNeedAtomic;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU6).tiling_parse = StubTilingParse;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU6).compile_info_creator = CompileInfoCreator;
+  space_registry->CreateOrGetOpImpl(RELU6)->tiling = StubTilingNeedAtomic;
+  space_registry->CreateOrGetOpImpl(RELU6)->tiling_parse = StubTilingParse;
+  space_registry->CreateOrGetOpImpl(RELU6)->compile_info_creator = CompileInfoCreator;
 
   auto op_desc = make_shared<OpDesc>("relu6", RELU6);
   AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
