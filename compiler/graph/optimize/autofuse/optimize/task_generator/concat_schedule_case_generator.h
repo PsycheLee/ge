@@ -21,8 +21,16 @@
 #include "ascir/meta/ascir.h"
 #include "common/ascgen_log.h"
 #include "optimize/task_generator/schedule_case_generator.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
+struct ExpressionStaticCheckEq {
+  // cooncat子图表达式可能不一致, 依赖guard
+  bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
+    return ge::SymbolicUtils::StaticCheckEq(lhs, rhs) == ge::TriBool::kTrue;
+  }
+};
+using ConcatDimAxisMap = std::unordered_map<ge::Expression, ge::AxisId, ge::ExpressionHash, ExpressionStaticCheckEq>;
 class ConcatFusionCaseGenerator : public FusionCaseGenerator {
  public:
   Status Generate(ascir::HintGraph &graph,
@@ -42,7 +50,10 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   Status SplitConcats(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, bool &split);
   Status Prepare(const ge::AscNodePtr &concat_node, size_t concat_dim);
   Status ReplaceWithStore(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &concat_node,
-                          const ge::InDataAnchorPtr &concat_in_anchor);
+                          const ge::InDataAnchorPtr &concat_in_anchor, const ge::Axis &replace_axis);
+  Status ConvertSingleInput(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, size_t in_index,
+                            size_t group_idx, ConcatDimAxisMap &repeat_to_axis_id);
+  Status PropagateAxisChanges(ge::Node *start_node, const std::vector<ascir::AxisId> &new_axis_ids);
   Status ReplaceWithConcat(::ascir::ImplGraph &owner_graph,
                            const ge::AscNodePtr &concat_node,
                            size_t start,
@@ -57,16 +68,11 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                     size_t start,
                                     size_t end);
   static Status CollectBackwardNodes(const ge::NodePtr &concat_node, std::vector<ge::AscNodePtr> &nodes);
-  Status CloneNonConcatNodes(::ascir::ImplGraph &owner_graph,
-                             const std::vector<ge::AscNodePtr> &nodes,
-                             const ge::Axis &new_axis,
-                             size_t index,
-                             std::vector<ge::InDataAnchorPtr> &in_anchors);
-  static ge::Status ReplaceAxis(ascir::ImplGraph &owner_graph,
-                                const ge::AscNodePtr &node,
-                                size_t axis_index,
-                                const ge::Axis &from_axis,
-                                const ge::Axis &to_axis);
+  Status CloneNonConcatNodes(::ascir::ImplGraph &owner_graph, const std::vector<ge::AscNodePtr> &nodes,
+                             const ge::Axis &new_axis, size_t index, std::vector<ge::InDataAnchorPtr> &in_anchors,
+                             const std::vector<ascir::AxisId> &new_axis_ids);
+  static ge::Status ReplaceAxis(const ge::AscNodePtr &node, size_t axis_index, const ge::Axis &to_axis,
+                                const std::vector<ascir::AxisId> &new_axis_ids);
   static ge::Status UpdateRepeatAndStrides(const ge::AscNodePtr &node, size_t axis_index,
                                            const ge::Expression &axis_size, ge::AscTensorAttr &tensor_attr);
   static Status InsertAxis(ascir::ImplGraph &optimized_graph);

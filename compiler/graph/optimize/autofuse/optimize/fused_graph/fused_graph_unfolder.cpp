@@ -445,19 +445,17 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
                                                 std::vector<ge::AxisPtr> &new_loop_axes) {
   GE_ASSERT_TRUE(!asc_backend_to_asc_graph.empty(),
                  "The map is empty after deserialization, which means the fused graph is valid.");
-  // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并
-  ConcatDimAxisMap repeat_to_axis_id;
   size_t concat_dim = 0UL;
   bool has_concat = false;
   std::map<ge::Node *, ge::AscGraph> post_concat_node_to_asc_graph;
   std::vector<ge::AxisId> loop_axis_ids;
-  std::map<const ge::AscGraph *, ge::AxisId> seen_graph_to_changed_axis_id;
   std::set<ge::Node *> seen_nodes;
   for (auto &iter : asc_backend_to_asc_graph) {
     for (const auto &node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
         continue;
       }
+      GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
       has_concat = true;
       auto loop_axis = iter.second.GetAllAxis();
       loop_axis_ids.resize(loop_axis.size());
@@ -466,31 +464,6 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
       }
       GE_ASSERT_SUCCESS(CollectPostConcatAscGraphs(iter.first, asc_backend_to_asc_graph, loop_axis, loop_axis_ids,
                                                    post_concat_node_to_asc_graph));
-      GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
-      repeat_to_axis_id[node->outputs[0].attr.repeats[concat_dim]] = node->outputs[0].attr.axis[concat_dim];
-      GE_ASSERT_SUCCESS(MarkAllOutputAxisId(iter.first, asc_backend_to_asc_graph,
-                                            node->outputs[0].attr.axis[concat_dim], seen_graph_to_changed_axis_id,
-                                            seen_nodes));
-      for (size_t i = 0UL; i < node->GetAllInDataAnchorsSize(); ++i) {
-        auto load_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(i));
-        GE_CHECK_NOTNULL(load_node);
-        auto cur_repeat = load_node->outputs[0].attr.repeats[concat_dim];
-        if (repeat_to_axis_id.find(cur_repeat) == repeat_to_axis_id.end()) {
-          auto new_axis = iter.second.CreateAxis(loop_axis[concat_dim]->name + "_" + std::to_string(i), cur_repeat);
-          repeat_to_axis_id[cur_repeat] = new_axis.id;
-          GELOGD("Create axis [%s, %ld] for input repeat=[%s].", new_axis.name.c_str(), new_axis.id,
-                 ge::SymbolicUtils::ToString(cur_repeat).c_str());
-        }
-        load_node->attr.sched.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
-        load_node->outputs[0].attr.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
-        auto in_anchor = iter.first->GetInDataAnchor(i);
-        if ((in_anchor != nullptr) && (in_anchor->GetPeerOutAnchor() != nullptr)) {
-          GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr());
-          GE_ASSERT_SUCCESS(MarkAllInputAxisId(in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr(),
-                                               asc_backend_to_asc_graph, repeat_to_axis_id[cur_repeat],
-                                               seen_graph_to_changed_axis_id, seen_nodes));
-        }
-      }
       new_loop_axes = iter.second.GetAllAxis();
       break;
     }
@@ -502,8 +475,7 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
     if (post_concat_node_to_asc_graph.count(iter.first) == 0UL) {
-      GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, repeat_to_axis_id,
-                                            seen_graph_to_changed_axis_id, concat_dim));
+      GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, concat_dim));
     }
   }
 
@@ -589,30 +561,18 @@ Status FusedGraphUnfolder::MarkAllInputAxisId(ge::Node *concat_input_node,
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::ApplyMergedLoopAxis(
-    const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
-    const std::vector<ge::AxisId> &loop_axis_ids, const ConcatDimAxisMap &repeat_to_axis_id,
-    const std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id, const size_t concat_dim) {
+Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
+                                               const std::vector<ge::AxisId> &loop_axis_ids, const size_t concat_dim) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   const auto graph_attr = compute_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
   bool need_expand = false;
-  std::vector<int64_t> graph_loop_axis_ids = loop_axis_ids;
   auto old_axis = graph_attr->axis;
-  if (old_axis.size() == loop_axis_ids.size()) {
-    const auto iter = repeat_to_axis_id.find(old_axis[concat_dim]->size);
-    GE_ASSERT_TRUE(iter != repeat_to_axis_id.end(), "Graph [%s] has invalid size:[%s].", graph.GetName().c_str(),
-                   ge::SymbolicUtils::ToString(old_axis[concat_dim]->size).c_str());
-    graph_loop_axis_ids[concat_dim] = iter->second;
-  } else {
+  if (old_axis.size() != loop_axis_ids.size()) {
     // 补轴场景只支持补concat_dim轴
     need_expand = true;
     GE_ASSERT_TRUE(old_axis.size() + 1UL == loop_axis_ids.size(), "Only expand concat_dim axis is supported.");
-    const auto it = seen_graph_to_changed_axis_id.find(&graph);
-    GE_ASSERT_TRUE(it != seen_graph_to_changed_axis_id.end(), "Graph [%s] has not been set with new axis id.",
-                   graph.GetName().c_str());
-    graph_loop_axis_ids[concat_dim] = it->second;
   }
   graph_attr->axis = new_loop_axes;
 
@@ -621,10 +581,10 @@ Status FusedGraphUnfolder::ApplyMergedLoopAxis(
       continue;
     }
 
-    node->attr.sched.axis = graph_loop_axis_ids;
+    node->attr.sched.axis = loop_axis_ids;
     for (auto &output : node->outputs()) {
       GE_ASSERT_NOTNULL(output);
-      output->attr.axis = graph_loop_axis_ids;
+      output->attr.axis = loop_axis_ids;
       if (!need_expand) {
         continue;
       }

@@ -54,7 +54,7 @@ private:
     static bool CheckIsSpecShape(const ge::OpDescPtr &opDesc);
     static bool IsSpecShapeAndRange(const OpBuildTaskPtr &opTask);
     static bool IsDynamicNodes(const OpBuildTaskPtr &opTask);
-    static bool GetJsonFilePathInBinList(const std::string &opName, const json &binListJson, std::string &jsonFilePath);
+    static bool GetJsonFilePathInBinList(const OpBuildTaskPtr &opTask, const json &binListJson, std::string &jsonFilePath);
     bool GetJsonValueByJsonFilePath(const std::string &jsonFilePath, nlohmann::json &jsonValue);
     bool GetHighPerformaceAndCompileInfoFromJson(const OpBuildTaskPtr &opTask, const std::string &jsonFilePath);
     static bool MatchSingleOpAttrs(const json &opParamsJson, const json &binJson);

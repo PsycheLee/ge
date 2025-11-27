@@ -1729,7 +1729,7 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   std::string load0_axes = AxisToStr(impl_graph, "load0");
   EXPECT_EQ(load0_repeats, "(s0 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, s1, ");
   EXPECT_EQ(load0_strides, "(s1 * z0Tb_size * z0t_size), (s1 * z0t_size), s1, 1, ");
-  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1_0, ");
+  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1, ");
 
   // concat
   std::string max0_repeats = RepeatsToStr(impl_graph, "concat");
@@ -1790,7 +1790,7 @@ TEST_F(OptimizerSt, TestSingleConcatGraph_OptimizeSuccess) {
   std::string load0_axes = AxisToStr(impl_graph, "concat_load0");
   EXPECT_EQ(load0_repeats, "(32 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 1, ");
   EXPECT_EQ(load0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 0, ");
-  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1_0, ");
+  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1, ");
 
   // concat
   std::string max0_repeats = RepeatsToStr(impl_graph, "concat");
@@ -2128,11 +2128,9 @@ TEST_F(OptimizerSt, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 4);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
-  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 11UL);
   auto data0 = unfolded_asc_graph.FindNode("data0");
   ASSERT_NE(data0, nullptr);
@@ -4903,8 +4901,8 @@ TEST_F(OptimizerSt, ConcatFirstDim) {
     axis_names_1.emplace(axis->name);
   }
 
-  std::set<std::string> expected_0{"z3z2", "z3z2T", "z3z2TB", "z3z2Tb", "z3z2t"};
-  std::set<std::string> expected_1{"z3z2", "z3z2T", "z3z2TB", "z3z2Tb", "z3z2t"};
+  std::set<std::string> expected_0{"z3z2_1", "z3z2_1T", "z3z2_1TB", "z3z2_1Tb", "z3z2_1t"};
+  std::set<std::string> expected_1{"z3z2_0", "z3z2_0T", "z3z2_0TB", "z3z2_0Tb", "z3z2_0t"};
   EXPECT_EQ(axis_names_0, expected_0);
   EXPECT_EQ(axis_names_1, expected_1);
 }

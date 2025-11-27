@@ -32,7 +32,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party/makeself-fetch.cmake)
 function(install_public_packages components)
     set(script_prefix ${CMAKE_CURRENT_SOURCE_DIR}/scripts/package/${components}/scripts)
     install(DIRECTORY ${script_prefix}/
-        DESTINATION ${components}/script
+        DESTINATION share/info/${components}/script
         FILE_PERMISSIONS
         OWNER_READ OWNER_WRITE OWNER_EXECUTE  # 文件权限
         GROUP_READ GROUP_EXECUTE
@@ -52,7 +52,7 @@ function(install_public_packages components)
     )
 
     install(FILES ${SCRIPTS_FILES}
-        DESTINATION ${components}/script
+        DESTINATION share/info/${components}/script
     )
     set(COMMON_FILES
         ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/install_common_parser.sh
@@ -76,13 +76,13 @@ function(install_public_packages components)
         ${CMAKE_SOURCE_DIR}/scripts/package/common/cfg/path.cfg
     )
     install(FILES ${CMAKE_SOURCE_DIR}/version.info
-        DESTINATION .
+        DESTINATION share/info/${components}
     )
     install(FILES ${CONF_FILES}
         DESTINATION ${components}/conf
     )
     install(FILES ${PACKAGE_FILES}
-        DESTINATION ${components}/script
+        DESTINATION share/info/${components}/script
     )
     install(FILES ${LATEST_MANGER_FILES}
         DESTINATION latest_manager
@@ -99,7 +99,7 @@ function(install_public_packages components)
         ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/setenv.fish
     )
     install(FILES ${BIN_FILES}
-        DESTINATION ${components}/bin
+        DESTINATION share/info/${components}/bin
     )
 endfunction()
 

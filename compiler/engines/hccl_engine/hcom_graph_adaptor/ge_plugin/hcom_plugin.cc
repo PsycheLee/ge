@@ -363,19 +363,19 @@ HcclResult HcomPlugin::HcomSetGroupToTopoInfo(const char *group, uint32_t rankSi
 
     u32 gRankSize;
     CommTopo topoType;
-    ret = CommGetInstSizeByNetLayer(commHandle, static_cast<uint32_t>(HcclTopoLevel::HCCL_TOPO_L0), &gRankSize);
+    u32 netLayerNum = 0;
+    u32 *netLayer = nullptr;
+    
+    ret = CommGetNetLayers(commHandle, &netLayer, &netLayerNum);
     if (ret != HCCL_SUCCESS) return ret;
-    ret = CommGetInstTopoTypeByNetLayer(commHandle, static_cast<uint32_t>(HcclTopoLevel::HCCL_TOPO_L0), &topoType);
-    if (ret != HCCL_SUCCESS) return ret;
-    topoInfo.topo_level_descs[static_cast<uint32_t>(ge::HcomTopoInfo::TopoLevel::L0)].comm_sets = static_cast<uint32_t>(topoType);
-    topoInfo.topo_level_descs[static_cast<uint32_t>(ge::HcomTopoInfo::TopoLevel::L0)].rank_size = gRankSize;
-
-    ret = CommGetInstSizeByNetLayer(commHandle, static_cast<uint32_t>(HcclTopoLevel::HCCL_TOPO_L1), &gRankSize);
-    if (ret != HCCL_SUCCESS) return ret;
-    ret = CommGetInstTopoTypeByNetLayer(commHandle, static_cast<uint32_t>(HcclTopoLevel::HCCL_TOPO_L1), &topoType);
-    if (ret != HCCL_SUCCESS) return ret;
-    topoInfo.topo_level_descs[static_cast<uint32_t>(ge::HcomTopoInfo::TopoLevel::L1)].comm_sets = static_cast<uint32_t>(topoType);
-    topoInfo.topo_level_descs[static_cast<uint32_t>(ge::HcomTopoInfo::TopoLevel::L1)].rank_size = gRankSize;
+    for (u32 i=0; i<netLayerNum; i++) {
+        ret = CommGetInstSizeByNetLayer(commHandle, netLayer[i], &gRankSize);
+        if (ret != HCCL_SUCCESS) return ret;
+        ret = CommGetInstTopoTypeByNetLayer(commHandle, netLayer[i], &topoType);
+        if (ret != HCCL_SUCCESS) return ret;
+        topoInfo.topo_level_descs[netLayer[i]].comm_sets = static_cast<uint32_t>(topoType);
+        topoInfo.topo_level_descs[netLayer[i]].rank_size = gRankSize;
+    }
 
     uint32_t retInstance = ge::HcomTopoInfo::Instance().SetGroupTopoInfo(group, topoInfo);
     if (retInstance != ge::GRAPH_SUCCESS) {

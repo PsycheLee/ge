@@ -19,7 +19,7 @@ docker_root=""
 sourcedir="$PWD/ge-executor"
 curpath=$(dirname $(readlink -f "$0"))
 common_func_path="${curpath}/common_func.inc"
-pkg_version_path="${curpath}/../../version.info"
+pkg_version_path="${curpath}/../version.info"
 chip_type="all"
 feature_type="all"
 
@@ -73,7 +73,7 @@ get_install_param() {
     echo "${_param}"
 }
 
-install_info="${common_parse_dir}/ge-executor/ascend_install.info"
+install_info="${common_parse_dir}/share/info/ge-executor/ascend_install.info"
 if [ -f "$install_info" ]; then
     chip_type=$(get_install_param "GE-EXECUTOR_Chip_Type" "${install_info}")
     feature_type=$(get_install_param "GE-EXECUTOR_Feature_Type" "${install_info}")
@@ -144,7 +144,7 @@ new_install() {
     # 执行安装
     custom_options="--custom-options=--common-parse-dir=$common_parse_dir,--logfile=$logfile,--stage=install,--quiet=$is_quiet,--pylocal=$pylocal,--hetero-arch=$hetero_arch"
     sh "$curpath/install_common_parser.sh" --package="ge-executor" --install --username="$username" --usergroup="$usergroup" --set-cann-uninstall \
-        --version=$pkg_version --version-dir=$pkg_version_dir \
+        --version=$pkg_version --version-dir=$pkg_version_dir --use-share-info \
         $setenv_option $in_install_for_all --docker-root="$docker_root" --chip="$chip_type" --feature="$feature_type" \
         $custom_options "$common_parse_type" "$input_install_dir" "$curpath/filelist.csv"
     if [ $? -ne 0 ]; then

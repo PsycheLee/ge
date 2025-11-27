@@ -37,6 +37,7 @@
 #include "platform/platform_factory.h"
 #include "runtime_stub.h"
 #include "easy_graph/easy_asc_graph.h"
+#include "codegen.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -767,8 +768,8 @@ TEST_F(TestOptimizer, ConcatFirstDim) {
     axis_names_1.emplace(axis->name);
   }
 
-  std::set<std::string> expected_0{"z3z2", "z3z2T", "z3z2TB", "z3z2Tb", "z3z2t"};
-  std::set<std::string> expected_1{"z3z2", "z3z2T", "z3z2TB", "z3z2Tb", "z3z2t"};
+  std::set<std::string> expected_0{"z3z2_1", "z3z2_1T", "z3z2_1TB", "z3z2_1Tb", "z3z2_1t"};
+  std::set<std::string> expected_1{"z3z2_0", "z3z2_0T", "z3z2_0TB", "z3z2_0Tb", "z3z2_0t"};
   EXPECT_EQ(axis_names_0, expected_0);
   EXPECT_EQ(axis_names_1, expected_1);
 }
@@ -1337,9 +1338,9 @@ TEST_F(TestOptimizer, optimize_with_fused_ascbacked) {
 }
 
 static void CreatSingleConcatAscGraph(ge::AscGraph &graph) {
-  auto s0 = Symbol("s0");
-  auto s2 = Symbol("s2");
-  auto s1 = Symbol("s1");
+  auto s0 = Symbol("10");
+  auto s2 = Symbol("8");
+  auto s1 = Symbol("24");
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -1438,6 +1439,19 @@ TEST_F(TestOptimizer, only_concat_graph_tail_dim1_scene) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.input_nodes.size(), 3UL);
   EXPECT_EQ(fused_scheduled_result.output_nodes.size(), 1UL);
+
+  auto codegen = codegen::Codegen(
+    codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+  codegen::CodegenResult result;
+  codegen.Generate(fused_scheduled_result, result);
+
+  std::fstream tiling_func("concat_tiling_func.cpp", std::ios::out);
+  std::fstream tiling_data("concat_tiling_data.h", std::ios::out);
+  std::fstream kernel_func("concat_kernel_func.cpp", std::ios::out);
+
+  tiling_func << result.tiling;
+  tiling_data << result.tiling_data;
+  kernel_func << result.kernel;
 }
 
 TEST_F(TestOptimizer, StoreLoadCancellation) {

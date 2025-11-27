@@ -180,7 +180,7 @@ Status ConcatCOptimizeFusionPass::MatchInnerPatterns(const ge::NodePtr &node) {
         }
       }
       if (!type_check_flag) {
-        FE_LOGD("Node[%s]: does not meet the output of inner pattern.", in_node->GetName().c_str());
+        FE_LOGD("Node[%s]: does not meet the output of inner pattern!", in_node->GetName().c_str());
         continue;
       }
       Mapping mapping;
@@ -190,7 +190,7 @@ Status ConcatCOptimizeFusionPass::MatchInnerPatterns(const ge::NodePtr &node) {
       }
     }
     if (!match_check_flag) {
-      FE_LOGD("Node[%s]: does not match the inner pattern.", in_node->GetName().c_str());
+      FE_LOGD("Node[%s]: does not match the inner pattern!", in_node->GetName().c_str());
       return NOT_CHANGED;
     }
   }
@@ -201,19 +201,19 @@ bool ConcatCOptimizeFusionPass::CheckIsValidNode(const ge::NodePtr &node) {
   auto op_desc = node->GetOpDesc();
   std::string op_name = node->GetName();
   if (!CheckConcatFormat(op_desc)) {
-    FE_LOGD("Node[%s]: concat format is not NC1HWC0, which can not do c-axis optimize.", op_name.c_str());
+    FE_LOGD("Node[%s]: concat format is not NC1HWC0, which can not do c-axis optimize!", op_name.c_str());
     return false;
   }
   if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("Node[%s] is unknown shape op, which can not do c-axis optimize.", op_name.c_str());
+    FE_LOGD("Node[%s] is unknown shape op, which can not do c-axis optimize!", op_name.c_str());
     return false;
   }
   if (FeGraphCommon::IsNodeOfUnknownGraph(*node)) {
-    FE_LOGD("Owner graph is dynamic graph, %s can not do c-axis optimize.", op_name.c_str());
+    FE_LOGD("Owner graph is dynamic graph, %s can not do c-axis optimize!", op_name.c_str());
     return false;
   }
   if (!CheckConcatDimAndAlignment(op_desc)) {
-    FE_LOGD("Node[%s]: concat dim check is invalid, which can not do c-axis optimize.", op_name.c_str());
+    FE_LOGD("Node[%s]: concat dim check is invalid, which can not do c-axis optimize!", op_name.c_str());
     return false;
   }
   if (!CheckInput(node)) {

@@ -78,7 +78,7 @@ class UTEST_FE_CHECK_PARAM_TYPE : public testing::Test {
 protected:
     void SetUp()
     {
-        op_content_ = {"FrameworkOp", {{"compute", COST_INFO},
+        op_content_ = {"FrameworkOp", "", {{"compute", COST_INFO},
                                       {"partial",FLAG_INFO},
                                       {"async",FLAG_INFO},
                                       {"input0", IN0_TENSOR_DESC_INFO_MAP},
@@ -199,6 +199,7 @@ TEST_F(UTEST_FE_CHECK_PARAM_TYPE, ParseBasicParameterOutputInplace)
 {
     fe::OpContent op_content;
     op_content.op_type_ = "InplaceA";
+    op_content.ops_path_name_prefix_ = "";
     op_content.map_kernel_info_ = {{"outputInplaceAbility", {{"flag", "{{0, 0}, {0, 1}}"}}}};
                                 
     OpKernelInfoPtr op_kernel_info_ptr = std::make_shared<OpKernelInfo>("InplaceA");

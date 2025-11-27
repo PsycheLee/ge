@@ -126,7 +126,7 @@ if (ENABLE_GE_C_LLT)
 endif ()
 
 cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM BUILD_METADEF ENABLE_GE_DT)
-cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
+cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT ENABLE_HCCE_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
 
 set(CMAKE_VERBOSE_MAKEFILE True)
 
@@ -154,7 +154,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
 option(BUILD_OPEN_PROJECT "Enable air compile in opensource." FALSE)
 
 include(cmake/find_3rd_party_packages.cmake)
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     find_package(GTest CONFIG REQUIRED)
 endif ()
 
@@ -257,7 +257,7 @@ if (ENABLE_OPEN_SRC AND RUN_TEST)
 endif ()
 
 add_custom_target(select_targets)
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     set(TOP_DIR ${CMAKE_SOURCE_DIR})
     # build dt
     if (ENABLE_FE_LLT AND ENABLE_UT)
@@ -283,6 +283,12 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     endif()
     if (ENABLE_DVPP_LLT AND (ENABLE_UT OR ENABLE_ST))
         add_dependencies(select_targets dvpp_ut)
+    endif()
+    if (ENABLE_HCCE_LLT AND ENABLE_UT)
+        add_dependencies(select_targets hcce_ut)
+    endif()
+    if (ENABLE_HCCE_LLT AND ENABLE_ST)
+        add_dependencies(select_targets hcce_st)
     endif()
 
     if (ENABLE_GE_BENCHMARK)
@@ -512,7 +518,7 @@ if (PACKAGE STREQUAL "opensdk")
     )
 endif()
 
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     message(STATUS "In test mode, skip installing")
 else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
@@ -678,55 +684,51 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering register_static)
             add_dependencies(ge-executor graph register lowering)
             add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
-
-            add_custom_target(dflow-executor)
-            add_dependencies(dflow-executor npu_sched_model_loader deployer_daemon npu_executor_main host_cpu_executor_main
-                    udf_dump reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
         endif ()
 
         if (ENABLE_DFLOW_COMPILE)
             add_custom_target(dflow-executor)
             add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump
                     reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
-        endif ()
 
-        if (DEFINED ENV{TOOLCHAIN_DIR})
-            message(STATUS $ENV{TOOLCHAIN_DIR})
-            set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
-            set(CMAKE_CXX_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++")
-            set(CMAKE_C_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc")
-            set(CMAKE_C_AR "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-ar")
-            set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
-            cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
-            if (NOT DEFINED TOP_DIR)
-                set(TOP_DIR ${CMAKE_SOURCE_DIR})
-                message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
-            endif()
-            include(ExternalProject)
-            ExternalProject_Add(udf_device
-                    SOURCE_DIR ${CMAKE_SOURCE_DIR}/dflow/udf/cmake/device
-                    BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
-                    CMAKE_ARGS
-                    -DTOP_DIR=${TOP_DIR}
-                    -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
-                    -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
-                    -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
-                    -DOPEN_SOURCE_DIR=${OPEN_SOURCE_DIR}
-                    -DCMAKE_C_AR=${CMAKE_C_AR}
-                    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER_}
-                    -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER_}
-                    -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
-                    -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
-                    -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
-                    -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
-                    -DHI_PYTHON=${HI_PYTHON}
-                    -DENABLE_SIGN=${ENABLE_SIGN}
-                    -DCUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT}
-                    BUILD_ALWAYS TRUE)
-            add_dependencies(dflow-executor udf_device)
-        else()
-            message(WARNING "ENV TOOLCHAIN_DIR is not defined, can't build udf device pkg!!!")
-        endif()
+            if (DEFINED ENV{TOOLCHAIN_DIR})
+                message(STATUS $ENV{TOOLCHAIN_DIR})
+                set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
+                set(CMAKE_CXX_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++")
+                set(CMAKE_C_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc")
+                set(CMAKE_C_AR "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-ar")
+                set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
+                cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
+                if (NOT DEFINED TOP_DIR)
+                    set(TOP_DIR ${CMAKE_SOURCE_DIR})
+                    message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
+                endif ()
+                include(ExternalProject)
+                ExternalProject_Add(udf_device
+                        SOURCE_DIR ${CMAKE_SOURCE_DIR}/dflow/udf/cmake/device
+                        BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
+                        CMAKE_ARGS
+                        -DTOP_DIR=${TOP_DIR}
+                        -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
+                        -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
+                        -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
+                        -DOPEN_SOURCE_DIR=${OPEN_SOURCE_DIR}
+                        -DCMAKE_C_AR=${CMAKE_C_AR}
+                        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER_}
+                        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER_}
+                        -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
+                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+                        -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
+                        -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
+                        -DHI_PYTHON=${HI_PYTHON}
+                        -DENABLE_SIGN=${ENABLE_SIGN}
+                        -DCUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT}
+                        BUILD_ALWAYS TRUE)
+                add_dependencies(dflow-executor udf_device)
+            else ()
+                message(WARNING "ENV TOOLCHAIN_DIR is not defined, can't build udf device pkg!!!")
+            endif ()
+        endif ()
 
         include(cmake/package.cmake)
     endif()

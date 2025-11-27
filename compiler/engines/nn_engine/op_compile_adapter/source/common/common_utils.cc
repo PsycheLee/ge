@@ -23,7 +23,6 @@
 namespace te {
 namespace fusion {
 const char *const REASON = "The path can only contain 'a-z' 'A-Z' '0-9' '-' '.' '_' and chinese character";
-
 int64_t GetMicroSecondTime()
 {
     struct timeval tv = {0, 0};
@@ -429,6 +428,44 @@ bool CheckPathValid(const std::string &path, const std::string &pathOwner)
     }
 
     return true;
+}
+
+void AssembleJsonPath(const std::string &opsPathNamePrefix, std::string &jsonFilePath, std::string &binFilePath) {
+    const size_t NUM_2 = 2;
+    TE_DBGLOG("Before revert opsPathNamePrefix is %s, jsonFilePath is %s, binFilePath is %s",
+              opsPathNamePrefix.c_str(), jsonFilePath.c_str(),binFilePath.c_str());
+    if (opsPathNamePrefix == "") {
+        TE_DBGLOG("After revert opsPathNamePrefix is %s, jsonFilePath is %s, binFilePath is %s",
+                  opsPathNamePrefix.c_str(), jsonFilePath.c_str(),binFilePath.c_str());
+        jsonFilePath = jsonFilePath + binFilePath;
+        return;
+    }
+    std::stringstream ss(binFilePath);
+    std::string token;
+    std::vector<std::string> tokens;
+
+    while(std::getline(ss, token, '/')) {
+        if (!token.empty()) {
+            tokens.emplace_back(token);
+        }
+    }
+
+    if (tokens.size() < NUM_2) {
+        return;
+    }
+    std::string part = tokens[1];
+    if (part == opsPathNamePrefix) {
+        jsonFilePath = jsonFilePath + binFilePath;
+    } else {
+        std::string tempPath = tokens[0] + "/" + opsPathNamePrefix;
+        for (size_t i = 1; i < tokens.size(); i++) {
+            tempPath += "/" + tokens[i];
+        }
+        jsonFilePath = jsonFilePath + tempPath;
+    }
+    TE_DBGLOG("After revert opsPathNamePrefix is %s, jsonFilePath is %s, binFilePath is %s",
+              opsPathNamePrefix.c_str(), jsonFilePath.c_str(),binFilePath.c_str());
+    return;
 }
 } // namespace fusion
 } // namespace te

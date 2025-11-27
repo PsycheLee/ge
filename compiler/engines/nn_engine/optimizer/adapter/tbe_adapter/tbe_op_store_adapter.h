@@ -236,6 +236,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   bool GetOpDslFilePath(const ge::OpDescPtr &op_desc, const OpKernelInfoPtr &op_kernel_info_ptr,
                         std::string &op_dsl_file_path) const;
 
+  void GetAndSetOpsPathNamePrefix(const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &tbe_op_info) const;
+
   TbeInfoAssemblerPtr tbe_info_assembler_ptr_;
 
   TbeSingleOpInfoAssemblerPtr tbe_single_op_info_assembler_ptr_;

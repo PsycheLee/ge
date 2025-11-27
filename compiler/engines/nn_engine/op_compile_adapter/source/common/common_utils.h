@@ -98,6 +98,8 @@ void TeErrMessageReport(const std::string &errorCode, std::map<std::string, std:
 void TeInnerErrMessageReport(const std::string &errorCode, const std::string &errorMsg);
 
 bool CheckPathValid(const std::string &path, const std::string &pathOwner);
+
+void AssembleJsonPath(const std::string &opsPathNamePrefix, std::string &jsonFilePath, std::string &binFilePath);
 }  // namespace fusion
 }  // namespace te
 #endif  // ATC_OPCOMPILER_TE_FUSION_SOURCE_COMMON_COMMON_UTILS_H_

@@ -38,12 +38,18 @@ static const std::unordered_map<std::string, DynamicParamModeEnum> DYN_PARAM_MOD
     std::make_pair(UNFOLDED, DynamicParamModeEnum::UNFOLDED)
 };
 
-bool BinaryInfoBase::GetBinaryInfoConfigPath(const string &binaryConfigPath, std::string &configRealPath, const bool &isSuperKernel) const
+bool BinaryInfoBase::GetBinaryInfoConfigPath(const string &binaryConfigPath, std::string &configRealPath,
+                                             const bool &isSuperKernel, const std::string &path) const
 {
     std::string shortSocVersion = TeConfigInfo::Instance().GetShortSocVersion();
     std::transform(shortSocVersion.begin(), shortSocVersion.end(), shortSocVersion.begin(), ::tolower);
     std::string binaryInfoJsonPath = isSuperKernel ? RELOCATABLE_KERNEL_INFO_CONFIG_JSON : BINARY_INFO_CONFIG_JSON;
-    std::string binaryInfoConfigPath = binaryConfigPath + shortSocVersion + "/" + binaryInfoJsonPath;
+    std::string binaryInfoConfigPath;
+    if (path.empty()) {
+        binaryInfoConfigPath = binaryConfigPath + shortSocVersion + "/" + binaryInfoJsonPath;
+    } else {
+        binaryInfoConfigPath = binaryConfigPath + shortSocVersion + "/" + path + "/" + binaryInfoJsonPath;
+    }
     configRealPath = RealPath(binaryInfoConfigPath);
     if (configRealPath.empty()) {
         TE_WARNLOG("binary_info_config.json file[%s] does not exist", binaryInfoConfigPath.c_str());
@@ -115,22 +121,6 @@ void BinaryInfoBase::InsertBinaryInfoIntoMap(const std::string opType, const Sim
                                              const std::unordered_map<std::string, std::string> &simpleKeyInfoMap)
 {
     std::lock_guard<std::mutex> lockGuard(simpleKeyMutex_);
-    if (simpleKeyModeMap_.find(opType) != simpleKeyModeMap_.end()) {
-        TE_WARNLOG("opType[%s] is already in simpleKeyModeMap.", opType.c_str());
-        return;
-    }
-    if (optionalInputMode_.find(opType) != optionalInputMode_.end()) {
-        TE_WARNLOG("opType[%s] is already in optionalInputMode.", opType.c_str());
-        return;
-    }
-    if (opDynParamMode_.find(opType) != opDynParamMode_.end()) {
-        TE_WARNLOG("opType[%s] is already in opDynParamModeMap.", opType.c_str());
-        return;
-    }
-    if (simpleKeyMap_.find(opType) != simpleKeyMap_.end()) {
-        TE_WARNLOG("opType[%s] is already in simpleKeyMap_.", opType.c_str());
-        return;
-    }
     int inputMode = 0;  // default no_placehold
     if (optionalInputMode == GEN_PLACEHOLDER) {
         inputMode = 1;
@@ -336,16 +326,6 @@ bool BinaryInfoBase::GenerateDtypeFormatMode(const std::string &opType, const nl
     GenerateInOutPutMode(opType, INPUTS, binaryInfoParams, inputMode);
     GenerateInOutPutMode(opType, OUTPUTS, binaryInfoParams, outputMode);
 
-    auto iter = inputMode_.find(opType);
-    if (iter != inputMode_.end()) {
-        TE_ERRLOG("opType [%s], inputMode already exists", opType.c_str());
-        return false;
-    }
-    iter = outputMode_.find(opType);
-    if (iter != outputMode_.end()) {
-        TE_ERRLOG("opType [%s], outputMode already exists", opType.c_str());
-        return false;
-    }
     inputMode_.emplace(opType, inputMode);
     outputMode_.emplace(opType, outputMode);
     return true;
@@ -447,20 +427,23 @@ bool BinaryInfoBase::GenerateBinaryInfo(nlohmann::json &binaryInfoConfig)
 bool BinaryInfoBase::ParseBinaryInfoFile(const string &binaryConfigPath, const bool &isSuperKernel)
 {
     TE_INFOLOG("start to ParseBinaryInfoFile.");
-
-    std::string binaryInfoConfigPath;
-    nlohmann::json binaryInfoConfig;
-    if (!GetBinaryInfoConfigPath(binaryConfigPath, binaryInfoConfigPath, isSuperKernel)) {
-        TE_WARNLOG("binary_info_config.json file does not exist.");
-        return false;
-    };
-    if (!ReadOpBinaryInfoConfig(binaryInfoConfigPath, binaryInfoConfig)) {
-        TE_WARNLOG("Failed to read binary_info_config.json");
-        return false;
-    }
-    if (!GenerateBinaryInfo(binaryInfoConfig)) {
-        TE_WARNLOG("GenerateBinaryInfo failed");
-        return false;
+    std::vector<std::string> binaryConfigPathPrefix = {"", "ops_legacy", "ops_cv", "ops_nn",
+                                                       "ops_math", "ops_transformer"};
+    for (auto &path : binaryConfigPathPrefix) {
+        std::string binaryInfoConfigPath;
+        nlohmann::json binaryInfoConfig;
+        if (!GetBinaryInfoConfigPath(binaryConfigPath, binaryInfoConfigPath, isSuperKernel, path)) {
+            TE_WARNLOG("binary_info_config.json file does not exist.");
+            continue;
+        };
+        if (!ReadOpBinaryInfoConfig(binaryInfoConfigPath, binaryInfoConfig)) {
+            TE_WARNLOG("Failed to read binary_info_config.json");
+            return false;
+        }
+        if (!GenerateBinaryInfo(binaryInfoConfig)) {
+            TE_WARNLOG("GenerateBinaryInfo failed");
+            return false;
+        }
     }
     return true;
 }

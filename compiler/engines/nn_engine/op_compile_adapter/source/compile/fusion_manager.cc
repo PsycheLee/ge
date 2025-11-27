@@ -597,7 +597,9 @@ bool TeFusionManager::BuildSingleOp(OpBuildTaskPtr &opTask)
 
     TbeOpInfo &opInfo = *pOpInfo;
     opInfo.SetKernelName(kernelName);
-
+    std::string opsPathNamePrefix;
+    (void)ge::AttrUtils::GetStr(pNode->GetOpDesc(), OPS_PATH_NAME_PREFIX, opsPathNamePrefix);
+    opInfo.SetOpsPathNamePrefix(opsPathNamePrefix);
     opTask->pTbeOpInfo = pOpInfo;
     // search for cached op kernel
     OpBuildTaskResultPtr opRes;
@@ -1440,7 +1442,7 @@ void TeFusionManager::GetOpModuleName(const OpBuildTaskPtr &relBuildTaskPtr, str
             std::string name = "";
             (void)opInfo->GetModuleName(name);
             const TbeOpInfo &tbeOpInfo = *opInfo;
-            UpdateOpModuleFromStaicToDynamic(tbeOpInfo, name);
+            UpdateOpModuleFromStaicToDynamicAndAddPrefix(tbeOpInfo, name);
             if (idx != 0) {
                 opModuleNames += + " | ";
             }
@@ -1451,7 +1453,7 @@ void TeFusionManager::GetOpModuleName(const OpBuildTaskPtr &relBuildTaskPtr, str
     } else {
         TbeOpInfo &opInfo = *relBuildTaskPtr->pPrebuildOp;
         opInfo.GetModuleName(opModuleNames);
-        UpdateOpModuleFromStaicToDynamic(opInfo, opModuleNames);
+        UpdateOpModuleFromStaicToDynamicAndAddPrefix(opInfo, opModuleNames);
         opModuleNames += ".py";
     }
 }
