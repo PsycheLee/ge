@@ -28,7 +28,6 @@
 #include "graph/operator_factory_impl.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "faker/space_registry_faker.h"
 #include "graph/utils/op_desc_utils.h"
 #include "engine/aicore/fe_rt2_common.h"
@@ -2777,9 +2776,10 @@ TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
   funcs.compile_info_deleter = nullptr;
   types_to_impl[CAST] = funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(CAST).tiling = StubTilingFFTS;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(CAST).tiling_parse = StubTilingParseFFTS;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(CAST).compile_info_creator = CompileInfoCreatorFFTS;
+  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  default_space_registry->CreateOrGetOpImpl(CAST)->tiling = StubTilingFFTS;
+  default_space_registry->CreateOrGetOpImpl(CAST)->tiling_parse = StubTilingParseFFTS;
+  default_space_registry->CreateOrGetOpImpl(CAST)->compile_info_creator = CompileInfoCreatorFFTS;
 
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_subgraph;

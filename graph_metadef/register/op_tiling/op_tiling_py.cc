@@ -124,7 +124,7 @@ struct ContextComponent {
   uint32_t schedule_mode = 0;
 };
 
-bool FindImplFuncsOld(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctions *&funcs) {
+bool FindImplFuncsOld(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctionsV2 *&funcs) {
     funcs = gert::OpImplRegistry::GetInstance().GetOpImpl(op_type);
     if (funcs == nullptr || funcs->tiling == nullptr || funcs->tiling_parse == nullptr) {
       funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl");
@@ -141,7 +141,7 @@ bool FindImplFuncsOld(const ge::char_t *op_type, const gert::OpImplKernelRegistr
     return true;
 }
 
-bool FindImplFuncs(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctions *&funcs) {
+bool FindImplFuncs(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctionsV2 *&funcs) {
     auto registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
     if (registry == nullptr) {
       GELOGW("Failed to find implfuncs in 2.0 way, registery is null. op type is %s.", op_type);
@@ -1500,7 +1500,7 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
 
 gert::KernelContextHolder BuildTilingParseContextHolder(ge::OpDescPtr &op_desc, const char *compile_info,
                                                         const char *op_type, fe::PlatFormInfos &platform_info,
-                                                        const gert::OpImplRegistry::OpImplFunctions *funcs) {
+                                                        const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs) {
   std::vector<std::pair<void *, gert::Chain::Deleter>> tiling_parse_outputs(1, std::make_pair(nullptr, nullptr));
   if (op_desc->GetType() != OP_TYPE_AUTO_TILING) {
     tiling_parse_outputs[0].first = funcs->compile_info_creator();
@@ -1610,13 +1610,13 @@ gert::KernelContextHolder BuildTilingContext(ContextComponent &context_com, gert
       .Build(context_com.op_desc);
 }
 
-ge::graphStatus DoTilingParse(const gert::OpImplRegistry::OpImplFunctions *funcs,
+ge::graphStatus DoTilingParse(const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs,
                               gert::KernelContextHolder &tiling_parse_context_holder) {
   GE_CHECK_NOTNULL(tiling_parse_context_holder.context_);
   return (funcs->tiling_parse)(tiling_parse_context_holder.context_);
 }
 
-ge::graphStatus DoTilingWithTiming(const gert::OpImplRegistry::OpImplFunctions *funcs, uint64_t *elapse,
+ge::graphStatus DoTilingWithTiming(const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs, uint64_t *elapse,
                                    gert::KernelContextHolder &tiling_context_holder) {
   GE_CHECK_NOTNULL(tiling_context_holder.context_);
   // calcu tiling cost time
@@ -1758,7 +1758,7 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
     return 0;
   }
 
-  const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
+  const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs;
   if (!FindImplFuncs(op_type, funcs)) {
     return 0;
   }

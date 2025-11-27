@@ -23,7 +23,6 @@
 #include "common/dump/dump_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "faker/space_registry_faker.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -183,9 +182,9 @@ void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func =
   funcs.compile_info_deleter = nullptr;
   types_to_impl[MATMUL] = funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(MATMUL).tiling = StubTilingSingleopMix;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(MATMUL).tiling_parse = StubTilingParseSingleopMix;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(MATMUL).compile_info_creator = CompileInfoCreatorSingleopMix;
+  space_registry->CreateOrGetOpImpl(MATMUL)->tiling = StubTilingSingleopMix;
+  space_registry->CreateOrGetOpImpl(MATMUL)->tiling_parse = StubTilingParseSingleopMix;
+  space_registry->CreateOrGetOpImpl(MATMUL)->compile_info_creator = CompileInfoCreatorSingleopMix;
 
   std::string model_name = "test_model";
 
