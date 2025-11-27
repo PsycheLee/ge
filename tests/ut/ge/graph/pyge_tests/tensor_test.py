@@ -18,6 +18,7 @@ import ctypes
 # 添加 ge 到 Python 路径
 try:
     from ge.graph import Tensor
+    from ge.graph.tensor import _parse_str_list, unflatten_tensor_data
     from ge.graph.types import DataType, Format
 except ImportError as e:
     pytest.skip(f"无法导入 ge 模块: {e}", allow_module_level=True)
@@ -29,7 +30,7 @@ class TestTensor:
     def tensor(self):
         """创建 Tensor 实例的 fixture"""
         try:
-            tensor = Tensor([1, 2, 3, 4, 5], None, DataType.DT_INT8, Format.FORMAT_ND, [1,2,3])
+            tensor = Tensor([1, 2, 3, 4, 5, 6], None, DataType.DT_INT8, Format.FORMAT_ND, [1, 2, 3])
             return tensor
         except Exception as e:
             print(f"Exception occurs {e}")
@@ -44,12 +45,12 @@ class TestTensor:
     def test_tensor_shape_invalid(self):
         """测试shape传入错误"""
         with pytest.raises(TypeError, match="Shape must be a list of integers"):  
-            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], shape=1)
+            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2, 6.0], shape=1)
 
     def test_tensor_all_args_invalid(self):
         """测试所有data和file_path同时传入时错误"""
         with pytest.raises(RuntimeError, match="Tensor should be created either by data or by file"):  
-            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], "test.txt")
+            tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2, 6.0], "test.txt")
 
     def test_tensor_data_invalid(self):
         """测试data类型必须为List"""
@@ -73,23 +74,23 @@ class TestTensor:
 
     def test_create_tensor_float_data(self):
         """测试通过Float构造Tensor"""
-        tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2], shape=[1,2,3])
+        tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2, 6.0], shape=[1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_int_data(self):
         """测试通过Int构造Tensor"""
-        tensor = Tensor([1, 2, 3, 4, 5], data_type=DataType.DT_INT32, shape=[1,2,3])
+        tensor = Tensor([1, 2, 3, 4, 5, 6], data_type=DataType.DT_INT32, shape=[1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_bool_data(self):
         """测试通过Bool构造Tensor"""
-        tensor = Tensor([True, True, False, False, False], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
+        tensor = Tensor([True, True, False, False, False, False], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
         assert tensor._handle is not None
 
     def test_create_tensor_invalid_data(self):
         """测试无效构造Tensor"""
         with pytest.raises(RuntimeError, match="Failed to create Tensor"):  
-            tensor = Tensor([1.0, bool, 3.2, 4.3, 5.2], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
+            tensor = Tensor([1.0, bool, 3.2, 4.3, 5.2, 3], None, DataType.DT_BOOL, Format.FORMAT_ND, [1,2,3])
 
     def test_copy_not_supported(self, tensor):
         """测试复制不支持"""
@@ -193,3 +194,77 @@ class TestTensor:
             tensor._transfer_ownership_when_pass_as_attr(builder)
         # 还原为了避免内存泄漏
         tensor._owns_handle = True
+
+    def test_get_shape(self, tensor):
+        # 获取当前Shape
+        tensor_shape = tensor.get_shape()
+        assert len(tensor_shape) == 3
+        assert tensor_shape[0] == 1
+        assert tensor_shape[1] == 2
+        assert tensor_shape[2] == 3
+
+    def test_get_data(self, tensor):
+        # 获取当前Data
+        tensor_data = tensor.get_data()
+        assert len(tensor_data) == 1
+        assert len(tensor_data[0]) == 2
+        assert len(tensor_data[0][0]) == 3
+
+    def test_get_data_error(self, tensor):
+        # 获取当前Data
+        handle = tensor._handle
+        try:
+            with pytest.raises(RuntimeError, match="Failed to get Tensor data"):
+                tensor._handle = ctypes.c_void_p(None)
+                tensor_data = tensor.get_data()
+        finally:
+            tensor._handle = handle
+
+    def test_tensor_print(self, tensor): 
+        val = tensor.__str__()
+        print(tensor)
+        assert val == f'''
+        Tensor format is 2, 
+        data_type is 2, 
+        shape is [1, 2, 3], 
+        data is [[[1, 2, 3], [4, 5, 6]]]
+        '''
+
+    def test_parse_str_list_invalid(self):
+        """验证解析无效 list字符串"""
+        with pytest.raises(ValueError, match="Input must start with '[' and end with ']'"):
+            _parse_str_list("")
+
+    def test_parse_str_list_empty(self):
+        """验证解析空 list字符串"""
+        res = _parse_str_list("[]")
+        assert len(res) == 0
+
+    def test_parse_str_list_int(self):
+        """验证解析int list字符串"""
+        res = _parse_str_list("[1, 2, -3, 5, 7]")
+        assert len(res) == 5
+        assert res[2] == -3
+
+    def test_parse_str_list_float(self):
+        """验证解析float list字符串"""
+        res = _parse_str_list("[1.0, 2.0, -3.2, 5.7, 7.22, 9.0]")
+        assert len(res) == 6
+        assert res[2] == -3.2
+
+
+    def test_parse_str_list_mix(self):
+        """验证解析list字符串无效"""
+        res = _parse_str_list("[1, 2.0, 3.3, 5, 7]")
+        assert len(res) == 5
+        assert res[2] == 3.3
+
+    def test_parse_str_list_invalid(self):
+        """验证解析list字符串无效"""
+        with pytest.raises(ValueError, match="Invalid item: '2;23'"):
+            res = _parse_str_list("[1, 2;23 , 3.3, 5, 7]")
+
+    def test_unflatten_tensor_data(self):
+        """验证正常TensorData去扁平化"""
+        res = unflatten_tensor_data("[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]", [3, 2, 1])
+        assert res.__str__() == "[[[1.0], [2.0]], [[3.0], [4.0]], [[5.0], [6.0]]]"

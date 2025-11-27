@@ -4,6 +4,7 @@ from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
 from .types import DataType, Format
 from ._numeric import float_list_to_fp16_bits
+from ge.es.tensor_like import TensorLike, _unflatten
 
 if TYPE_CHECKING:
     from ge.es.graph_builder import GraphBuilder
@@ -120,7 +121,15 @@ class Tensor:
     def __deepcopy__(self, memodict) -> None:
         """Deep copy is not supported."""
         raise RuntimeError("Tensor does not support deepcopy")
-
+        
+    def __str__(self) -> str:
+        return f'''
+        Tensor format is {self.get_format()}, 
+        data_type is {self.get_data_type()}, 
+        shape is {self.get_shape()}, 
+        data is {self.get_data()}
+        '''
+        
     @classmethod
     def _create_from(cls, handle: ctypes.c_void_p) -> 'Tensor':
         """Create Tensor object from C++ pointer.
@@ -190,6 +199,9 @@ class Tensor:
         res = graph_lib.GeApiWrapper_Tensor_GetFormat(self._handle)
         return Format(res)
 
+    @property
+    def format(self) -> Format:
+        return self.get_format()
 
     def set_data_type(self, data_type: DataType) -> 'Tensor':
         """Set datatype of tensor.
@@ -222,4 +234,84 @@ class Tensor:
         res = graph_lib.GeApiWrapper_Tensor_GetDataType(self._handle)
         return DataType(res)
 
+    @property
+    def data_type(self) -> DataType:
+        return self.get_data_type()
 
+    def get_shape(self) -> List[int]:
+        """Get shape of tensor.
+
+        Returns:
+            Shape of tensor
+        """
+        dims_num = ctypes.c_size_t()
+        dims_arr = ctypes.POINTER(ctypes.c_int64)()
+        ret = graph_lib.GeApiWrapper_Tensor_GetShape(self._handle, ctypes.byref(dims_arr), ctypes.byref(dims_num))
+
+        if ret != 0:  # GRAPH_SUCCESS
+            raise RuntimeError(f"Failed to get shape of tensor")
+        try: 
+            return [dims_arr[i] for i in range(dims_num.value)]
+        finally:
+            graph_lib.GeApiWrapper_Tensor_FreeDimsArray(dims_arr)
+    
+    @property
+    def shape(self) -> List[int]:
+        return self.get_shape()
+
+    def get_data(self) -> 'TensorLike':
+        """Get tensor data.
+
+        Returns:
+            Tensor data.
+
+        Raises:
+            RuntimeError: If data retrieval fails.
+        """
+        c_str = graph_lib.GeApiWrapper_Tensor_GetData(self._handle)
+        if not c_str:
+            raise RuntimeError("Failed to get Tensor data")
+        
+        try:
+            data_str = ctypes.string_at(c_str).decode('utf-8')
+            return unflatten_tensor_data(data_str, self.shape)
+        finally:
+            graph_lib.GeApiWrapper_FreeString(c_str)
+    
+    @property
+    def data(self) -> 'TensorLike':
+        return self.get_data()
+
+
+def _parse_str_list(list_str: str) -> List['Number']:
+    """
+    Convert string like '[1, 2, 3]' into python list.
+
+    Args:
+        list_str: string format of list
+
+    Returns:
+        List of Number
+    """
+    list_str = list_str.strip()
+    if not (list_str.startswith("[") and list_str.endswith("]")):
+        raise ValueError("Input must start with '[' and end with ']'")
+    inner = list_str[1:-1].strip()
+    if not inner:
+        return []
+    items = [x.strip() for x in inner.split(",")]
+    result = []
+    for item in items:
+        if item.isdigit() or (item.startswith("-") and item[1:].isdigit()):
+            result.append(int(item))
+        else:
+            try:
+                result.append(float(item))
+            except ValueError:
+                raise ValueError(f"Invalid item: '{item}'")
+    return result
+
+
+def unflatten_tensor_data(tensor_data: str, shape: List[int]) -> 'TensorLike':
+    tensor_data_list = _parse_str_list(tensor_data)
+    return _unflatten(tensor_data_list, shape)
