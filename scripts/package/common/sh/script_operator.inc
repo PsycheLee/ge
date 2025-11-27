@@ -234,7 +234,7 @@ add_env_rc() {
     local usergroup="$7"
     local add_multi_version_param="$8"
     local docker_root="$9"
-    local path_suffix="share/info${package}/bin/setenv.${shell_type}"
+    local path_suffix="${package}/bin/setenv.${shell_type}"
     local path_regex
     local matched
     local userpath
