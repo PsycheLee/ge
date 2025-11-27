@@ -9651,6 +9651,7 @@ TEST_F(UtestDavinciModel, InputBatchCopyH2DWithMergeH2DEnabled2) {
 }
 
 TEST_F(UtestDavinciModel, InputBatchCopyH2DWithMergeH2DDisabled) {
+  dlog_setlevel(0, 0, 0);
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
   const uint64_t input_size = 25600U;
   const uint64_t start_logic_addr = 30902000U;  // random value for test

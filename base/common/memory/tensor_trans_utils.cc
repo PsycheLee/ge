@@ -16,6 +16,7 @@
 #include "runtime/rt.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "graph/utils/type_utils.h"
+#include "rt_error_codes.h"
 namespace ge {
 namespace {
 constexpr size_t kValAlignment = 64U;
@@ -190,31 +191,41 @@ std::vector<int64_t> TensorTransUtils::GetDimsFromGertShape(const gert::Shape &g
   return dims;
 }
 
-Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
-                                                           gert::Tensor &rt_tensor, MemBlock *&mem_block_to_keep) {
-  static std::unordered_map<Placement, gert::TensorPlacement> kPlacementToRtPlacement = {
-      {Placement::kPlacementDevice, gert::TensorPlacement::kOnDeviceHbm},
-      {Placement::kPlacementHost, gert::TensorPlacement::kOnHost, },
-      {Placement::kPlacementEnd, gert::TensorPlacement::kTensorPlacementEnd}
-  };
-  auto tensor_desc = tensor.GetTensorDesc();
-  auto origin_shape = ContructRtShapeFromShape(tensor_desc.GetOriginShape());
-  auto storage_shape = ContructRtShapeFromShape(tensor_desc.GetShape());
-  rt_tensor.MutableOriginShape() = origin_shape;
-  rt_tensor.MutableStorageShape() = storage_shape;
-  rt_tensor.MutableFormat() =
-      gert::StorageFormat(tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), gert::ExpandDimsType());
-  rt_tensor.SetDataType(tensor_desc.GetDataType());
-  GE_ASSERT_TRUE(tensor_desc.GetPlacement() <= Placement::kPlacementEnd);
-  rt_tensor.SetPlacement(kPlacementToRtPlacement[tensor_desc.GetPlacement()]);
+Status TensorTransUtils::TransHostTensorsToDeviceGertTensors(Allocator *allocator, const std::vector<Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
+                                                             std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy) {
+  MemcpyBatchParam memcpy_batch_param;
+  int32_t device_id = -1;
+  (void)rtGetDevice(&device_id);
+  memcpy_batch_param.device_id = device_id;
+  size_t attr_idx = 0;
+  for (size_t i = 0U; i < src_tensors.size(); ++i) {
+    size_t aligned_size = 0U;
+    GE_ASSERT_SUCCESS(TensorTransUtils::FillRtTensorDesc(src_tensors[i], dst_tensors[i]));
+    GE_ASSERT_SUCCESS(TensorTransUtils::AllocDeviceMemory(
+        allocator, src_tensors[i].GetSize(), dst_tensors[i], inputs_memblocks[i], aligned_size));
 
-  GE_ASSERT_SUCCESS(HostTensorToDeviceGertTensor(allocator, reinterpret_cast<const void *>(tensor.GetData()),
-                                                 tensor.GetSize(), rt_tensor, mem_block_to_keep));
-  GELOGD("Transed ge_tensor %s to rt_tensor %s",
-         GeTensorDescToString(TensorAdapter::TensorDesc2GeTensorDesc(tensor_desc)).c_str(),
-         RtTensorDescToString(rt_tensor).c_str());
+    const size_t src_size = src_tensors[i].GetSize();
+    const void *host_addr = reinterpret_cast<const void *>(src_tensors[i].GetData());
+    if (src_size <= 0U) {
+      continue;;
+    }
+
+    if (enable_input_batch_cpy) {
+      // rts 底层需要 void*, 不会修改，所以 const_cast 是安全的
+      MemcpyParam memcpy_param {dst_tensors[i].GetAddr(),aligned_size, const_cast<void *>(host_addr), src_size, attr_idx++}; // NOLINT(*)
+      AddMemcpyBatchParam(memcpy_param, memcpy_batch_param);
+    } else {
+      GE_ASSERT_RT_OK(rtMemcpy(dst_tensors[i].GetAddr(), aligned_size, host_addr, src_size,
+                               RT_MEMCPY_HOST_TO_DEVICE));
+      GELOGD("Call rtMemcpy success, rt_tensor %p, dst_aligned_size %zu, host_addr %p, src_size %zu",
+             dst_tensors[i].GetAddr(), aligned_size, host_addr, src_size);
+    }
+  }
+
+  GE_ASSERT_SUCCESS(TryBatchMemcpy(memcpy_batch_param));
   return SUCCESS;
 }
+
 Status TensorTransUtils::TransTensorToGertTensor(const Tensor &tensor, gert::Tensor &rt_tensor) {
   static std::unordered_map<Placement, gert::TensorPlacement> kPlacementToRtPlacement = {
       {Placement::kPlacementDevice, gert::TensorPlacement::kOnDeviceHbm},
@@ -237,18 +248,17 @@ Status TensorTransUtils::TransTensorToGertTensor(const Tensor &tensor, gert::Ten
          RtTensorDescToString(rt_tensor).c_str());
   return SUCCESS;
 }
-Status TensorTransUtils::HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *host_addr, uint64_t length,
-                                                      gert::Tensor &tensor, MemBlock *&mem_block_to_keep) {
-  GE_CHECK_LE(length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
-  const size_t aligned_size = ((length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
-  auto mem_block = allocator->Malloc(aligned_size);
-  GE_ASSERT_NOTNULL(mem_block);
-  GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", aligned_size);
-  mem_block_to_keep = mem_block;
-  tensor.SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
-  if (length > 0U) {
-    GE_ASSERT_RT_OK(rtMemcpy(tensor.GetAddr(), aligned_size, host_addr, length, RT_MEMCPY_HOST_TO_DEVICE));
+Status TensorTransUtils::HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *src_tensor_addr, uint64_t src_tensor_length,
+                                                      gert::Tensor &dst_tensor, MemBlock *&mem_block_to_keep) {
+  size_t dst_aligned_size = 0;
+  GE_ASSERT_SUCCESS(AllocDeviceMemory(allocator, src_tensor_length, dst_tensor, mem_block_to_keep, dst_aligned_size));
+
+  if (src_tensor_length <= 0U) {
+    return SUCCESS;
   }
+  GE_ASSERT_RT_OK(rtMemcpy(dst_tensor.GetAddr(), dst_aligned_size, src_tensor_addr, src_tensor_length, RT_MEMCPY_HOST_TO_DEVICE));
+  GELOGD("Call rtMemcpy success, dst_tensor %p, dst_aligned_size %zu, src_tensor_addr %p, src_tensor_length %zu",
+         dst_tensor.GetAddr(), dst_aligned_size, src_tensor_addr, src_tensor_length);
   return SUCCESS;
 }
 
@@ -469,5 +479,91 @@ std::vector<gert::Tensor> TensorTransUtils::ShareFromGertTenosrs(const std::vect
     ret.emplace_back(std::move(ret_tensor));
   }
   return ret;
+}
+
+void TensorTransUtils::AddMemcpyBatchParam(const MemcpyParam &param, MemcpyBatchParam &memcpy_batch_params) {
+  GELOGD("Prepare data for batch memcpy, idx: %zu", param.idx);
+  rtMemcpyBatchAttr attr;
+  // 仅支持H2D
+  attr.srcLoc.type = RT_MEMORY_LOC_HOST;
+  attr.dstLoc.type = RT_MEMORY_LOC_DEVICE;
+  attr.dstLoc.id = memcpy_batch_params.device_id;
+
+  memcpy_batch_params.dsts.emplace_back(param.dst);
+  memcpy_batch_params.dst_aligned_sizes.emplace_back(param.dst_aligned_size);
+  memcpy_batch_params.srcs.emplace_back(param.src);
+  memcpy_batch_params.src_sizes.emplace_back(param.src_size);
+  memcpy_batch_params.attrs.emplace_back(attr);
+  memcpy_batch_params.attr_idxs.emplace_back(param.idx);
+}
+
+Status TensorTransUtils::TryBatchMemcpy(MemcpyBatchParam &args) {
+  if (args.dsts.empty()) {
+    GELOGI("No need to batch memcpy");
+    return SUCCESS;
+  }
+  if (args.dsts.size() == 1) {
+    GELOGW("The switch of input_batch_cpy is open but only one input remains, not enable batch memcpy");
+    GE_ASSERT_TRUE(args.dst_aligned_sizes.size() == 1);
+    return rtMemcpy(args.dsts[0],args.dst_aligned_sizes[0], args.srcs[0], args.src_sizes[0], RT_MEMCPY_HOST_TO_DEVICE);
+  }
+  size_t fail_idx = -1;
+  rtError_t ret =
+      rtsMemcpyBatch(const_cast<void **>(args.dsts.data()), const_cast<void **>(args.srcs.data()),
+                     args.src_sizes.data(), args.srcs.size(), args.attrs.data(),
+                     args.attr_idxs.data(), args.attrs.size(), &fail_idx);
+  if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+    GELOGW("Batch memcpy not supported, ret=%d, fallback to individual memcpy.", ret);
+    for (size_t i = 0; i < args.srcs.size(); ++i) {
+      GE_ASSERT_RT_OK(rtMemcpy(args.dsts[i], args.dst_aligned_sizes[i], args.srcs[i],
+        args.src_sizes[i], RT_MEMCPY_HOST_TO_DEVICE));
+    }
+    GELOGI("Fallback individual memcpy completed successfully for %zu items", args.dsts.size());
+    return SUCCESS;
+  }
+
+  if (ret != RT_ERROR_NONE) {
+    GELOGE(RT_FAILED, "Batch memcpy failed, ret=%d, failed index=%zu", ret, fail_idx);
+    return RT_FAILED;
+  }
+
+  GELOGI("Batch memcpy success for %zu items", args.dsts.size());
+  return SUCCESS;
+}
+
+Status TensorTransUtils::FillRtTensorDesc(const Tensor &src_tensor, gert::Tensor &dst_tensor) {
+  static const std::unordered_map<Placement, gert::TensorPlacement> kPlacementToRtPlacement = {
+      {Placement::kPlacementDevice, gert::TensorPlacement::kOnDeviceHbm},
+      {Placement::kPlacementHost, gert::TensorPlacement::kOnHost},
+      {Placement::kPlacementEnd, gert::TensorPlacement::kTensorPlacementEnd}
+  };
+
+  auto tensor_desc = src_tensor.GetTensorDesc();
+  auto origin_shape = ContructRtShapeFromShape(tensor_desc.GetOriginShape());
+  auto storage_shape = ContructRtShapeFromShape(tensor_desc.GetShape());
+  dst_tensor.MutableOriginShape() = origin_shape;
+  dst_tensor.MutableStorageShape() = storage_shape;
+  dst_tensor.MutableFormat() =
+      gert::StorageFormat(tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), gert::ExpandDimsType());
+  dst_tensor.SetDataType(tensor_desc.GetDataType());
+  GE_ASSERT_TRUE(tensor_desc.GetPlacement() <= Placement::kPlacementEnd);
+  dst_tensor.SetPlacement(kPlacementToRtPlacement.at(tensor_desc.GetPlacement()));
+  GELOGD("FillRtTensorDesc src_tensor %s dst_tensor %s",
+         GeTensorDescToString(TensorAdapter::TensorDesc2GeTensorDesc(tensor_desc)).c_str(),
+         RtTensorDescToString(dst_tensor).c_str());
+  return SUCCESS;
+}
+
+Status TensorTransUtils::AllocDeviceMemory(ge::Allocator *allocator, uint64_t src_tensor_length, gert::Tensor &dst_tensor,
+                                MemBlock *&mem_block_to_keep, size_t &dst_aligned_size) {
+  GE_CHECK_LE(src_tensor_length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
+  dst_aligned_size = ((src_tensor_length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
+  auto mem_block = allocator->Malloc(dst_aligned_size);
+  GE_ASSERT_NOTNULL(mem_block);
+  GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", dst_aligned_size);
+  mem_block_to_keep = mem_block;
+
+  dst_tensor.SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
+  return SUCCESS;
 }
 } // ge

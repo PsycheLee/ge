@@ -14,7 +14,28 @@
 #include "exe_graph/runtime/tensor.h"
 #include "graph/tensor.h"
 #include "graph/ge_tensor.h"
+#include "mem_base.h"
 namespace ge {
+
+struct MemcpyBatchParam {
+  std::vector<void *> dsts;
+  // fallback时调用rtMemcpy接口时使用
+  std::vector<size_t> dst_aligned_sizes;
+  std::vector<void *> srcs;
+  std::vector<size_t> src_sizes;
+  std::vector<rtMemcpyBatchAttr> attrs;
+  std::vector<size_t> attr_idxs;
+  int32_t device_id;
+};
+
+struct MemcpyParam {
+  void *dst;
+  uint64_t dst_aligned_size;
+  void *src;
+  uint64_t src_size;
+  size_t idx;
+};
+
 class TensorTransUtils {
  public:
   static GeShape ContructGeShapeFromRtShape(const gert::Shape &rt_shape);
@@ -23,11 +44,13 @@ class TensorTransUtils {
   static gert::Shape ContructRtShapeFromVector(const std::vector<int64_t> &dims);
   static std::vector<int64_t> GetDimsFromGertShape(const gert::Shape &gert_shape);
 
-  static Status TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
-                                                  gert::Tensor &rt_tensor, MemBlock *&mem_block_to_keep);
-  static Status HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *host_addr, uint64_t length,
-                                             gert::Tensor &tensor, MemBlock *&mem_block_to_keep);
-
+  static Status TransHostTensorsToDeviceGertTensors(Allocator *allocator, const std::vector<Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
+                                                  std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy);
+  static Status HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *src_tensor_addr, uint64_t src_tensor_length,
+                                             gert::Tensor &dst_tensor, MemBlock *&mem_block_to_keep);
+  static Status FillRtTensorDesc(const Tensor &src_tensor, gert::Tensor &dst_tensor);
+  static Status AllocDeviceMemory(ge::Allocator *allocator, uint64_t src_tensor_length, gert::Tensor &dst_tensor,
+                                MemBlock *&mem_block_to_keep, size_t &dst_aligned_size);
   static GeTensor TransRtTensorToGeTensor(const gert::Tensor &input);
   static Status TransTensorToGertTensor(const Tensor &tensor, gert::Tensor &rt_tensor);
   static Status TransRtTensorToGeTensor(const gert::Tensor &src, GeTensor &dst);
@@ -60,6 +83,8 @@ class TensorTransUtils {
 
   static Status TransGertTensorToHost(const gert::Tensor &device_tensor, gert::Tensor &host_tensor);
   static std::vector<gert::Tensor> ShareFromGertTenosrs(const std::vector<gert::Tensor> &gert_tensors);
+  static void AddMemcpyBatchParam(const MemcpyParam &param, MemcpyBatchParam &memcpy_batch_params);
+  static Status TryBatchMemcpy(MemcpyBatchParam &args);
 };
 } // ge
 #endif  // CANN_GRAPH_ENGINE_TENSOR_TRANS_UTILS_H
