@@ -239,7 +239,7 @@ class OpKernelInfo {
 
   const std::string& GetOpType() const;
   OpImplType GetOpStoreImplType() const;
-  const std::string& GetOpsPathNamePrefix() const;
+
   /* Now all AttrInfo are stored in a vector, so we offer a find function(loop in vector)
    * for specific attribute with name attr_name to get its Attr Value Type or Attr
    * Value
@@ -304,7 +304,6 @@ class OpKernelInfo {
  private:
   bool init_flag_;
   std::string op_type_;
-  std::string ops_path_name_prefix_;
   OpImplType impl_type_;
   ge::OpInfo op_info_;
   std::string op_impl_path_;

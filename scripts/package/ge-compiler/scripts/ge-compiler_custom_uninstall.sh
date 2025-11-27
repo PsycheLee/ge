@@ -157,15 +157,6 @@ remove_empty_dir() {
     fi
 }
 
-remove_dir() {
-    local _path="${1}"
-    if [ -d "${_path}" ]; then
-        prev_path=$(dirname "${_path}")
-        chmod +w "${prev_path}" > /dev/null 2>&1
-        rm -rf "${_path}" > /dev/null 2>&1
-    fi
-}
-
 remove_last_license() {
     if [ -d "$WHL_INSTALL_DIR_PATH" ]; then
         if [ -f "$WHL_INSTALL_DIR_PATH/LICENSE" ]; then
@@ -207,7 +198,7 @@ custom_uninstall() {
     fi
 
     test -d "$WHL_SOFTLINK_INSTALL_DIR_PATH" && rm -rf "$WHL_SOFTLINK_INSTALL_DIR_PATH" > /dev/null 2>&1
-    remove_dir "${common_parse_dir}/ge-compiler/python"
+    remove_empty_dir "${common_parse_dir}/ge-compiler/python"
 
     if [ "$hetero_arch" != "y" ]; then
         if [ -d "${WHL_INSTALL_DIR_PATH}" ]; then
@@ -216,8 +207,8 @@ custom_uninstall() {
             remove_last_license
         fi
 
-        remove_dir "${WHL_INSTALL_DIR_PATH}"
-        remove_dir "${common_parse_dir}/python"
+        remove_empty_dir "${WHL_INSTALL_DIR_PATH}"
+        remove_empty_dir "${common_parse_dir}/python"
     fi
 
     return 0

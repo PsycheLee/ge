@@ -11,6 +11,7 @@
 #define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_INNER_PROCESS_MSG_FORWARDING_H_
 #include <thread>
 #include <map>
+#include <mutex>
 #include "ge/ge_api_types.h"
 #include "dflow/base/deploy/exchange_service.h"
 #include "proto/task.pb.h"

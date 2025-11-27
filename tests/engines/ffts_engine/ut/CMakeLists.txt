@@ -146,6 +146,7 @@ target_link_libraries(ffts_ut PRIVATE
         msprof_headers
         runtime_headers
         static_mmpa
+        air_headers
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov
         exe_graph

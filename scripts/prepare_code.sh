@@ -55,6 +55,10 @@ if [ -d ${METADEF_DIR} ]; then
       echo "ERROR: Yellow zone need add air/inc/graph_metadef to ${FARM_LAND}"
     else
       copy_dir_files "${TOP_DIR}/air/inc/graph_metadef" "${METADEF_DIR}/inc"
+      if [ ! -d ${METADEF_DIR}/inc/include/register ]; then
+        mkdir -p ${METADEF_DIR}/inc/include/register
+      fi
+      cp -rf ${METADEF_DIR}/inc/external/register/register.h ${METADEF_DIR}/inc/include/register/register.h
     fi
   fi
 fi

@@ -10,27 +10,38 @@
 if (NOT DEFINED GE_METADEF_INC_DIR)
     # 黄区编译兼容处理
     set(METADEF_DIR ${TOP_DIR}/metadef)
-    if(NOT IS_SYMLINK ${METADEF_DIR}/proto)
-        return()
-        set(GE_METADEF_DIR ${METADEF_DIR})
-        set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
-    else ()
-        set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
-        set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
-    endif ()
-endif()
+    set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
+    set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
+else ()
+    add_library(metadef_headers INTERFACE)
+endif ()
 
+# 影响sdk包导出cmake，增加时必须包含BUILD_INTERFACE
 target_include_directories(metadef_headers INTERFACE
+    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external>
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/base>
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph>
-    $<BUILD_INTERFACE:${AIR_CODE_DIR}/inc>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}>
+    $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc/base>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc/graph>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc/common>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc/graph/utils>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc/common/ge_common>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include/external>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include/base>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include/graph>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include/exe_graph>
+    $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/include/experiment/metadef>
+    $<BUILD_INTERFACE:${AIR_CODE_DIR}/inc>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/common>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/exe_graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external/exe_graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external/op_common>
-    $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph/utils>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/register>
 
@@ -46,21 +57,40 @@ target_include_directories(metadef_headers INTERFACE
     # ---------------------end-----------------------
 )
 
+# 黄区支持run包后可删除
+if (ENABLE_OPEN_SRC)
+    target_include_directories(metadef_headers INTERFACE
+            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc>
+            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/graph>
+            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/base>
+            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/common>
+            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/graph/utils>
+            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/common/ge_common>
+            )
+endif ()
+
 message(STATUS "inc gaph_metadef")
 #恢复原有metadef头文件，减少依赖组件的修改
 
-# 此处需要解决源码依赖，当前从run包目录拷贝的是符号链接，无法正确指向头文件
-# if (NOT EXISTS "${ASCEND_INSTALL_PATH}/include/graph")
-    message(STATUS "copy head files from ${METADEF_DIR}/inc/external/graph to ${GE_METADEF_INC_DIR}/external/graph")
-    # 兼容以./方式包含其他头文件，如#include "./operator.h"
-    file(GLOB METADEF_HEAD_FILES "${METADEF_DIR}/inc/external/graph/*.h")
-    file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
-# else ()
-#     message(STATUS "copy head files from ${ASCEND_INSTALL_PATH}/include/graph to ${GE_METADEF_INC_DIR}/external/graph")
-#     # 兼容以./方式包含其他头文件，如#include "./operator.h"
-#     file(GLOB METADEF_HEAD_FILES "${ASCEND_INSTALL_PATH}/include/graph/*.h")
-#     file(COPY ${METADEF_HEAD_FILES} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
-# endif ()
+if (EXISTS "${ASCEND_INSTALL_PATH}/include/graph")
+    set(SRC_GRAPH_DIR ${ASCEND_INSTALL_PATH}/include/graph)
+else ()
+    set(SRC_GRAPH_DIR ${METADEF_DIR}/inc/external/graph)
+endif()
+
+message(STATUS "copy head files from ${SRC_GRAPH_DIR} to ${GE_METADEF_INC_DIR}/external/graph")
+
+# 兼容以./方式包含其他头文件，如#include "./operator.h"
+file(GLOB METADEF_HEAD_FILES "${SRC_GRAPH_DIR}/*.h")
+
+# 安装包下是软连接，需要转换为真实路径
+foreach(head_file IN LISTS METADEF_HEAD_FILES)
+    get_filename_component(ABS_PATH_NAME ${head_file} REALPATH)
+    get_filename_component(file_name ${ABS_PATH_NAME} NAME)
+    if (NOT EXISTS "${GE_METADEF_INC_DIR}/external/graph/${file_name}")
+        file(COPY ${ABS_PATH_NAME} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
+    endif()
+endforeach()
 
 get_target_property(INCLUDE_PATHS metadef_headers INTERFACE_INCLUDE_DIRECTORIES)
 foreach(line IN LISTS INCLUDE_PATHS)

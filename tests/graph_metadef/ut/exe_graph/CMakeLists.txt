@@ -42,7 +42,7 @@ target_link_libraries(ut_exe_graph PRIVATE
         runtime_headers
         exe_graph lowering register opp_registry rt2_registry_static error_manager
         mmpa
-        GTest::gtest GTest::gtest_main slog_stub ascend_protobuf c_sec mmpa_stub -lrt -ldl -lgcov
+        GTest::gtest GTest::gtest_main unified_dlog ascend_protobuf c_sec mmpa_stub -lrt -ldl -lgcov
         metadef_headers
         graph
         graph_base

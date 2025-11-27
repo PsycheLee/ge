@@ -15,8 +15,33 @@
 #include "common/debug/log.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/host_resource_center/host_resource_center.h"
+#include "common/env_path.h"
 
 namespace gert {
+namespace {
+std::vector<char> CreateStubBin() {
+  auto ascend_install_path = ge::EnvPath().GetAscendInstallPath();
+  std::string op_bin_path = ascend_install_path + "/fwkacllib/lib64/switch_by_index.o";
+  std::vector<char> buf;
+  std::ifstream file(op_bin_path.c_str(), std::ios::binary | std::ios::in);
+  if (!file.is_open()) {
+    std::cout << "file:" << op_bin_path << "does not exist or is unaccessible." << std::endl;
+    return buf;
+  }
+  GE_MAKE_GUARD(file_guard, [&file]() {
+    (void)file.close();
+  });
+  const std::streampos begin = file.tellg();
+  (void)file.seekg(0, std::ios::end);
+  const std::streampos end = file.tellg();
+  auto buf_len = static_cast<uint32_t>(end - begin);
+  buf.resize(buf_len + 1);
+  (void)file.seekg(0, std::ios::beg);
+  (void)file.read(const_cast<char *>(buf.data()), buf_len);
+  std::cout << std::string(buf.data()) << std::endl;
+  return buf;
+}
+}
 
 GeModelBuilder::GeModelBuilder(ge::ComputeGraphPtr compute_graph) : compute_graph_(compute_graph),
                                                                     use_default_task_(true) {
@@ -85,6 +110,7 @@ void GeModelBuilder::FakeTbeBinToNodes() {
     if (iter == node_names_or_types_to_tbe_bin_fake_cfg_.end()) {
       iter = node_names_or_types_to_tbe_bin_fake_cfg_.find(node->GetType());
       if (iter == node_names_or_types_to_tbe_bin_fake_cfg_.end()) {
+        std::cout << "Cannot find node: " << node->GetName() << ", type: " << node->GetType() << std::endl;
         continue;
       }
     }
@@ -93,7 +119,7 @@ void GeModelBuilder::FakeTbeBinToNodes() {
     ge::AttrUtils::SetStr(node->GetOpDesc(), "compile_info_json", compile_info_json);
     ge::AttrUtils::SetInt(node->GetOpDesc(), "op_para_size", 2048);
     auto name = node->GetName() + "_faked_kernel";
-    auto bin = std::make_shared<ge::OpKernelBin>(name, std::vector<char>({'F', 'a', 'k', 'e', 'b', 'i', 'n'}));
+    auto bin = std::make_shared<ge::OpKernelBin>(name, CreateStubBin());
     node->GetOpDesc()->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, bin);
     ge::AttrUtils::SetStr(node->GetOpDesc(), ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
     ge::AttrUtils::SetStr(node->GetOpDesc(), ge::TVM_ATTR_NAME_METADATA, "FakeMeta");
@@ -105,8 +131,7 @@ void GeModelBuilder::FakeTbeBinToNodes() {
       ge::AttrUtils::SetInt(node->GetOpDesc(), "atomic_op_para_size", 2048);
 
       name = node->GetName() + "_faked_atomic_kernel";
-      auto atomic_bin = std::make_shared<ge::OpKernelBin>(
-          name, std::vector<char>({'F', 'a', 'k', 'e', 'A', 't', 'o', 'm', 'i', 'c', 'B', 'i', 'n'}));
+      auto atomic_bin = std::make_shared<ge::OpKernelBin>(name, CreateStubBin());
       node->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_TBE_KERNEL, atomic_bin);
       ge::AttrUtils::SetStr(node->GetOpDesc(), ge::ATOMIC_ATTR_TVM_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
       ge::AttrUtils::SetStr(node->GetOpDesc(), ge::ATOMIC_ATTR_TVM_METADATA, "FakeAtomicMeta");
@@ -116,6 +141,7 @@ void GeModelBuilder::FakeTbeBinToNodes() {
     }
   }
 }
+
 GeModelBuilder &GeModelBuilder::AddTaskDef(const std::string &node_type_or_name, const TaskDefFaker &task_def) {
   use_default_task_ = false;
   node_name_or_types_to_task_def_faker_[node_type_or_name] = task_def.Clone();

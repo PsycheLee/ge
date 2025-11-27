@@ -45,19 +45,61 @@ include(${TOP_DIR}/cmake/modules/Findmetadef.cmake)
 
 add_subdirectory(${TOP_DIR}/dflow/udf ${CMAKE_BINARY_DIR}/udf_device)
 
-install(TARGETS flow_func reader_writer udf_profiling built_in_flowfunc udf_executor udf_dump
-    LIBRARY DESTINATION lib64
-    RUNTIME DESTINATION bin
+set(PACKAGE_TAR_FILE_NAME "cann-udf-compat.tar.gz")
+set(PACKAGE_BIN_DIR "bin")
+set(PACKAGE_LIB_DIR "lib64")
+
+add_custom_command(
+        OUTPUT ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_BIN_DIR}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}
+
+        # 将可执行文件复制到临时目录的 bin 下
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:udf_executor> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_BIN_DIR}/
+
+        # 将库文件复制到临时目录的 lib64 下
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:flow_func> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:reader_writer> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:built_in_flowfunc> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:udf_profiling> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:udf_dump> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
+
+        # 执行 tar 命令进行打包
+        # WORKING_DIRECTORY 设置为临时目录的父目录，这样 tar 打包的路径就是相对的
+        COMMAND tar -czf ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME} -C ${CMAKE_BINARY_DIR}/package_temp .
+
+        # 打包完成后，删除临时目录
+        COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/package_temp
+
+        # 明确指定这个命令依赖于哪些目标
+        DEPENDS udf_executor flow_func reader_writer built_in_flowfunc udf_profiling udf_dump
+
+        COMMENT "Creating udf package: ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME}"
 )
+
+add_custom_target(pack_udf_compat ALL
+        DEPENDS ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME}
+)
+
+if (ENABLE_SIGN)
+    sign_file(
+            INPUT "${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME}"
+            CONFIG ${CMAKE_CURRENT_SOURCE_DIR}/sign.xml
+            RESULT_VAR "udf_compat_sign_file"
+            DEPENDS pack_udf_compat
+    )
+    install(FILES
+            ${udf_compat_sign_file}
+            DESTINATION ${CMAKE_INSTALL_PREFIX}
+    )
+else ()
+    install(
+            FILES "${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME}"
+            DESTINATION ${CMAKE_INSTALL_PREFIX}
+            COMPONENT application_packaging
+    )
+endif ()
 
 install(TARGETS flow_func
     LIBRARY DESTINATION device/lib64
 )
-
-install(CODE "
-    message(STATUS \"Creating flat tar package in ${CMAKE_INSTALL_PREFIX}...\")
-    execute_process(
-        COMMAND tar czf \"${CMAKE_INSTALL_PREFIX}/cann-udf-compat.tar.gz\"
-            -C \"${CMAKE_INSTALL_PREFIX}\" bin lib64
-    )
-")

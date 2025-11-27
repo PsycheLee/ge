@@ -22,7 +22,7 @@ usage() {
   echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--dflow] [--engines] [--executor_c]"
   echo "              [--pkg] [--ge_compiler] [--ge_executor]"
   echo "              [--not_build_cann_3rd_lib] [--cann_3rd_lib_path=<PATH>]"
-  echo "              [--build_type=<Release|Debug>] [--output_path=<PATH>]"
+  echo "              [--build_type=<TYPE> | --build-type=<TYPE>] [--output_path=<PATH>]"
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
@@ -39,12 +39,16 @@ usage() {
   echo "                      Build third_party package"
   echo "    --cann_3rd_lib_path=<PATH>"
   echo "                      Set ascend third_party package install path, default ./output/third_party"
-  echo "    --build_type=<Release|Debug>"
-  echo "                      Set build type, default Release"
+  echo "    --build_type=<TYPE>, --build-type=<TYPE>"
+  echo "                      Specify build type (TYPE option: Release/Debug), Default: Release"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
   echo "    --python_path=<PATH>"
   echo "                      Set python path, for example:/usr/local/bin/python3.9, default python3"
+  echo "    --enable-sign"
+  echo "                      Enable sign device package"
+  echo "    --sign-script=<PATH>"
+  echo "                      Set custom sign script path, default \"\""
   echo ""
 }
 
@@ -68,6 +72,8 @@ checkopts() {
   ENABLE_GE_COMPILE="off"
   ENABLE_DFLOW_COMPILE="off"
   ENABLE_EXECUTOR_C_COMPILE="off"
+  ENABLE_SIGN="off"
+  CUSTOM_SIGN_SCRIPT=""
 
   OUTPUT_PATH="${BASEPATH}/output"
   CANN_3RD_LIB_PATH="${BASEPATH}/output/third_party"
@@ -86,7 +92,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,not_build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,python_path: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,not_build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
     usage
     exit 1 
   }
@@ -161,8 +167,21 @@ checkopts() {
         CMAKE_BUILD_TYPE="$2"
         shift 2
         ;;
+      --build-type)
+        check_build_type "$2" build-type
+        CMAKE_BUILD_TYPE="$2"
+        shift 2
+        ;;
       --python_path)
         PYTHON_PATH="$2"
+        shift 2
+        ;;
+      --enable-sign)
+        ENABLE_SIGN="on"
+        shift
+        ;;
+      --sign-script)
+        CUSTOM_SIGN_SCRIPT="$(realpath $2)"
         shift 2
         ;;
       --)
@@ -219,6 +238,8 @@ make_package() {
         -D FORCE_REBUILD_CANN_3RD=False \
         -D BUILD_COMPONENT=$1 \
         -D CMAKE_FIND_DEBUG_MODE=OFF \
+        -D ENABLE_SIGN=${ENABLE_SIGN} \
+        -D CUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT} \
         ..
   make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
   mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
@@ -228,17 +249,6 @@ make_package() {
 
 build_pkg() {
   echo "Create build directory and build AIR";
-  # 当前编译仍然需要metadef仓，蓝区在子仓中，黄区暂时采用软连接方式编译
-  if [ ! -d "${BASEPATH}/base/metadef" ]; then  # 子仓不存在，创建软连接
-    echo "Sub module ${BASEPATH}/base/metadef not exist, creating..."
-    if [ ! -d "${BASEPATH}/../metadef" ]; then
-      echo "ERROR: ${BASEPATH}/../metadef not exist, exiting..."
-      exit 2
-    else
-      ln -s ${BASEPATH}/../metadef base/
-    fi
-  fi
-
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then

@@ -19,9 +19,11 @@ target_include_directories(acl_cblas PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
 
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
     ${METADEF_DIR}/inc ## TODO: common/util/error_manager/error_manager.h
+    ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/prof
 

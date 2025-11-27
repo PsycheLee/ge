@@ -58,7 +58,6 @@ protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})
 
 ################################################################################
 file(GLOB_RECURSE METADEF_BASE_FILES
-    ${METADEF_DIR}/base/*.cc
     ${GE_METADEF_DIR}/register/op_lib_register.cc
     ${GE_METADEF_DIR}/graph/*.cc
 )
@@ -338,6 +337,7 @@ target_link_libraries(ut_parser
     runtime_headers
     msprof_headers
     ut_parser_proto
+    metadef
     -Wl,--whole-archive ut_parser_common -Wl,--no-whole-archive
     attr_util_stub ut_parser_graph ut_parser_register error_manager parser_mmpa_stub platform_stub_parser
     GTest::gtest GTest::gtest_main parser_slog_stub ascend_protobuf c_sec json -lrt -ldl -lgcov
