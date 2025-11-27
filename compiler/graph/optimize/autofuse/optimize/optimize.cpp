@@ -345,8 +345,6 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                       "Failed to unfold graph[%s].", fused_graph->GetName().c_str());
   } else {
     hint_graph = asc_backend_to_ascgraph.begin()->second;
-    // 单个concat子图需要特殊处理
-    GE_ASSERT_SUCCESS(AdapterForSingleConcatGraph(hint_graph), "Modify single_concat graph failed.");
   }
 
   auto owner_graph = ge::AscGraphUtils::GetComputeGraph(hint_graph);
@@ -629,36 +627,6 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) {
     GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
   }
 
-  return ge::SUCCESS;
-}
-
-Status Optimizer::AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) const {
-  ConcatDimAxisMap repeat_to_axis_id;
-  size_t concat_dim = 0UL;
-
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node);
-    if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
-      continue;
-    }
-    auto loop_axis = impl_graph.GetAllAxis();
-    GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
-    repeat_to_axis_id[node->outputs[0].attr.repeats[concat_dim]] = node->outputs[0].attr.axis[concat_dim];
-    for (size_t i = 0UL; i < node->GetAllInDataAnchorsSize(); ++i) {
-      auto load_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(i));
-      GE_CHECK_NOTNULL(load_node);
-      auto cur_repeat = load_node->outputs[0].attr.repeats[concat_dim];
-      if (repeat_to_axis_id.find(cur_repeat) == repeat_to_axis_id.end()) {
-        auto new_axis = impl_graph.CreateAxis(loop_axis[concat_dim]->name + "_" + std::to_string(i), cur_repeat);
-        repeat_to_axis_id[cur_repeat] = new_axis.id;
-        GELOGD("Create axis [%s, %ld] for input repeat=[%s].", new_axis.name.c_str(), new_axis.id,
-               ge::SymbolicUtils::ToString(cur_repeat).c_str());
-      }
-      load_node->attr.sched.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
-      load_node->outputs[0].attr.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
-    }
-    break;
-  }
   return ge::SUCCESS;
 }
 

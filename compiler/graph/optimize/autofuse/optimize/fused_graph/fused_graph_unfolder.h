@@ -21,14 +21,6 @@ const char *const kAscBackendType = "AscBackend";
 using AscGraphPtr = ge::AscGraph;
 
 class FusedGraphUnfolder {
-  struct ExpressionStaticCheckEq {
-    // cooncat子图表达式可能不一致, 依赖guard
-    bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
-      return ge::SymbolicUtils::StaticCheckEq(lhs, rhs) == ge::TriBool::kTrue;
-    }
-  };
-  using ConcatDimAxisMap = std::unordered_map<ge::Expression, ge::AxisId, ge::ExpressionHash, ExpressionStaticCheckEq>;
-
  public:
   static Status UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_graph,
                                  std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
@@ -50,10 +42,7 @@ class FusedGraphUnfolder {
                                    std::set<ge::Node *> &seen_node);
 
   static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
-                                    const std::vector<ge::AxisId> &loop_axis_ids,
-                                    const ConcatDimAxisMap &repeat_to_axis_id,
-                                    const std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
-                                    const size_t concat_dim);
+                                    const std::vector<ge::AxisId> &loop_axis_ids, const size_t concat_dim);
   static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
                                 const ge::ComputeGraphPtr &target_computer_graph);
   static Status ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused_graph,
