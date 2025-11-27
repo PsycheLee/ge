@@ -339,7 +339,7 @@ exit 1
     if (OPP_BASE_PATH STREQUAL OPP_PROTO_OUTPUT_DIR)
         # 非标准路径，需要创建标准路径
         set(USE_STANDARD_PATH TRUE)
-        set(STANDARD_OPP_BASE "${BUILD_DIR}/opp_standard_path")
+        set(STANDARD_OPP_BASE "${BUILD_DIR}/opp_standard_path_${ARG_OPP_PROTO_TARGET}")
         set(STANDARD_OPP_PROTO_DIR "${STANDARD_OPP_BASE}/op_proto/custom")
 
         file(MAKE_DIRECTORY ${STANDARD_OPP_PROTO_DIR})
