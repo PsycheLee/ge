@@ -127,7 +127,7 @@ public:
   optiling::OP_CHECK_FUNC op_get_support = nullptr;
   optiling::OP_CHECK_FUNC op_get_spec = nullptr;
   optiling::PARAM_GENERALIZE_FUNC op_generlize_func = nullptr;
-  bool ZeroEleOutputLaunchFLag = false;
+  bool zero_eleoutput_launch_flag = false;
   std::map<ge::AscendString, OpAICoreConfig> aicore_configs = {};
 };
 
