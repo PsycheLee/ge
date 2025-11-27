@@ -81,6 +81,8 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
   flow_root_compute_graph->SetAllSubgraphs({compute_graph});
 
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
+
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);

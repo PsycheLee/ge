@@ -147,6 +147,8 @@ class StreamAllocator {
   bool NeedSpiltNewStream(int64_t stream_node_num, int64_t max_node_num_one_stream, const OpDescPtr &op_desc,
                           bool is_stream_first_node) const;
 
+  Status SetLogicStreamIdAttr();
+
   Status UpdateStreamSwitchByLogicStream();
   Status UpdateActiveStreams(const std::vector<std::set<int64_t>> &split_streams);
   void UpdateLabelStreams(const std::vector<std::set<int64_t>> &split_streams);
