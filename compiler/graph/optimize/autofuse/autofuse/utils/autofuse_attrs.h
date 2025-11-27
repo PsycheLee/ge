@@ -42,6 +42,7 @@ struct AutofuseInnerAttrs {
   int32_t vector_core_num;  // user set vector vore num scope
   size_t reduce_fused_elementwise_node_num;  // reduce节点向后融合的elementwise节点数量
   int64_t split_global_id = -1; // split op 在 lowering 之前的全局编号
+  bool is_fuse_from_lowering = false;  // 标识融合节点来自lowering还是can_fuse
 
   bool IsReduction() const {
     return HasFuseType(loop::FuseType::kReduction);
