@@ -126,7 +126,7 @@ if (ENABLE_GE_C_LLT)
 endif ()
 
 cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM BUILD_METADEF ENABLE_GE_DT)
-cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
+cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT ENABLE_HCCE_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
 
 set(CMAKE_VERBOSE_MAKEFILE True)
 
@@ -154,7 +154,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
 option(BUILD_OPEN_PROJECT "Enable air compile in opensource." FALSE)
 
 include(cmake/find_3rd_party_packages.cmake)
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     find_package(GTest CONFIG REQUIRED)
 endif ()
 
@@ -257,7 +257,7 @@ if (ENABLE_OPEN_SRC AND RUN_TEST)
 endif ()
 
 add_custom_target(select_targets)
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     set(TOP_DIR ${CMAKE_SOURCE_DIR})
     # build dt
     if (ENABLE_FE_LLT AND ENABLE_UT)
@@ -283,6 +283,12 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     endif()
     if (ENABLE_DVPP_LLT AND (ENABLE_UT OR ENABLE_ST))
         add_dependencies(select_targets dvpp_ut)
+    endif()
+    if (ENABLE_HCCE_LLT AND ENABLE_UT)
+        add_dependencies(select_targets hcce_ut)
+    endif()
+    if (ENABLE_HCCE_LLT AND ENABLE_ST)
+        add_dependencies(select_targets hcce_st)
     endif()
 
     if (ENABLE_GE_BENCHMARK)
@@ -512,7 +518,7 @@ if (PACKAGE STREQUAL "opensdk")
     )
 endif()
 
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     message(STATUS "In test mode, skip installing")
 else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
