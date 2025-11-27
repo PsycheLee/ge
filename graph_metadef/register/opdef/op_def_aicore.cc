@@ -178,7 +178,7 @@ OpAICoreDef &OpAICoreDef::AddConfig(const char *soc) {
 }
 
 OpAICoreDef &OpAICoreDef::LaunchWithZeroEleOutputTensors(bool launchFlag) {
-  this->impl_->ZeroEleOutputLaunchFLag = launchFlag;
+  this->impl_->zero_ele_output_launch_flag = launchFlag;
   return *this;
 }
 
@@ -190,7 +190,7 @@ OpAICoreDef &OpAICoreDef::AddConfig(const char *soc, OpAICoreConfig &aicore_conf
 }
 
 bool OpAICoreDef::GetZeroEleOutputLaunchFlag(void) {
-  return this->impl_->ZeroEleOutputLaunchFLag;
+  return this->impl_->zero_ele_output_launch_flag;
 }
 
 std::map<ge::AscendString, OpAICoreConfig> &OpAICoreDef::GetAICoreConfigs(void) {
