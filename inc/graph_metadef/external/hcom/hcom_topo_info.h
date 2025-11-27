@@ -24,6 +24,7 @@ class HcomTopoInfo {
   enum class TopoLevel {
     L0 = 0,
     L1,
+    L2,
     MAX,
   };
   struct TopoLevelDesc {
