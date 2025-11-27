@@ -4,38 +4,34 @@
         <product_name>cann</product_name>
         <func_name>dflow-executor</func_name>
         <suffix>run</suffix>
-        <install_script>dflow-executor/script/install.sh</install_script>
-        <help>dflow-executor/script/help.info</help>
+        <install_script>share/info/dflow-executor/script/install.sh</install_script>
+        <help>share/info/dflow-executor/script/help.info</help>
         <version>package/dflow-executor/version.xml</version>
-        <cleanup>dflow-executor/script/cleanup.sh</cleanup>
+        <cleanup>share/info/dflow-executor/script/cleanup.sh</cleanup>
         <parallel>true</parallel>
         <check_features>true</check_features>
     </package_info>
-    <generate_info value="dflow-executor_version.h" dst_path="dflow-executor" install_path="$(TARGET_ENV)/include/version" install_mod="440" install_type="devel" generator="version_header">
+    <version_info install="true" install_path="dflow-executor" install_own="$username:$usergroup" install_mod="440"/>
+    <generate_info value="dflow-executor_version.h" dst_path="share/info/dflow-executor" install_path="$(TARGET_ENV)/include/version" install_mod="440" install_type="devel" generator="version_header">
        <DFLOW_VERSION>$(VERSION_DIR)</DFLOW_VERSION>
        <DFLOW_TIMESTAMP>$(TIMESTAMP_NO)</DFLOW_TIMESTAMP>
     </generate_info>
-    <generate_info value="scene.info" dst_path="dflow-executor" install_path="dflow-executor" install_mod="440">
+    <generate_info value="scene.info" dst_path="share/info/dflow-executor" install_path="share/info/dflow-executor" install_mod="440">
         <os>$(OS_NAME)</os>
         <os_version>$(OS_VER)</os_version>
         <arch>$(ARCH)</arch>
     </generate_info>
-    <version_info install="true" install_path="dflow-executor" install_own="$username:$usergroup" install_mod="440"/>
-    <dir_info value="dflow-executor" install_path="dflow-executor" install_type="all">
-        <path value="dflow-executor/script" install_mod="555"/>
-        <path value="dflow-executor/bin" install_mod="555"/>
-    </dir_info>
-    <file_info value="dflow-executor_script" copy_type="source" src_path="" dst_path="dflow-executor/bin" install_path="dflow-executor/bin">
-        <file value="prereq_check.bash" install_mod="550"/>
-        <file value="prereq_check.csh" install_mod="550"/>
-        <file value="prereq_check.fish" install_mod="550"/>
-        <file value="setenv.bash" install_mod="550"/>
-        <file value="setenv.csh" install_mod="550"/>
-        <file value="setenv.fish" install_mod="550"/>
+    <file_info value="dflow-executor_script" copy_type="source" dst_path="share/info/dflow-executor/bin" install_path="share/info/dflow-executor/bin">
+        <file value="prereq_check.bash"/>
+        <file value="prereq_check.csh"/>
+        <file value="prereq_check.fish"/>
+        <file value="setenv.bash"/>
+        <file value="setenv.csh"/>
+        <file value="setenv.fish"/>
     </file_info>
-    <file_info value="dflow-executor_script" copy_type="source" src_path="" dst_path="dflow-executor" install_path="dflow-executor">
+    <file_info value="dflow-executor_script" copy_type="source" dst_path="share/info/dflow-executor" install_path="share/info/dflow-executor">
         <file value="script" entity="true"/>
-        <file value="version.info" dst_path="."/>
+        <file value="version.info" dst_path="share/info/dflow-executor" install_path="share/info/dflow-executor"/>
     </file_info>
     <block_info dependtree="false" dst_path="dflow-executor" block_conf_path="ascend">
         <block name="EngineeringCommon"/>
@@ -44,4 +40,9 @@
         <block name="DflowExecutorInc"/>
         <block name="DflowExecutorBin"/>
     </block_info>
+    <dir_info value="dflow-executor" install_path="dflow-executor" install_type="all">
+        <path value="share/info/dflow-executor" install_mod="750"/>
+        <path value="share/info/dflow-executor/script" install_mod="550"/>
+        <path value="share/info/dflow-executor/bin" install_mod="550"/>
+    </dir_info>
 </config>

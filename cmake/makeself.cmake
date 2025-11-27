@@ -64,7 +64,7 @@ set(SCENE_OUT_PUT
 )
 configure_file(
     ${SCENE_OUT_PUT}
-    ${STAGING_DIR}/${CPACK_BUILD_COMPONENT}/
+    ${STAGING_DIR}/share/info/${CPACK_BUILD_COMPONENT}/
     COPYONLY
 )
 set(OPS_VERSION_OUT_PUT
@@ -72,12 +72,12 @@ set(OPS_VERSION_OUT_PUT
 )
 configure_file(
     ${OPS_VERSION_OUT_PUT}
-    ${STAGING_DIR}/${CPACK_BUILD_COMPONENT}/
+    ${STAGING_DIR}/share/info/${CPACK_BUILD_COMPONENT}/
     COPYONLY
 )
 configure_file(
     ${CSV_OUTPUT}
-    ${STAGING_DIR}/${CPACK_BUILD_COMPONENT}/script
+    ${STAGING_DIR}/share/info/${CPACK_BUILD_COMPONENT}/script
     COPYONLY
 )
 
@@ -90,8 +90,8 @@ message(STATUS "makeself: ${makeself_param_string}")
 
 execute_process(COMMAND bash ${MAKESELF_EXE}
         --header ${MAKESELF_HEADER_EXE}
-        --help-header ${CPACK_BUILD_COMPONENT}/script/help.info
-        ${makeself_param_string} ${CPACK_BUILD_COMPONENT}/script/install.sh
+        --help-header share/info/${CPACK_BUILD_COMPONENT}/script/help.info
+        ${makeself_param_string} share/info/${CPACK_BUILD_COMPONENT}/script/install.sh
         WORKING_DIRECTORY ${STAGING_DIR}
         RESULT_VARIABLE EXEC_RESULT
         ERROR_VARIABLE  EXEC_ERROR
