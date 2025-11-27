@@ -87,13 +87,14 @@ TEST_F(GraphConstructionTest, UpdateFormatGraphConstruction) {
   EXPECT_EQ(input_tensor.GetProducer()->GetOutputDesc(0, tensor_desc), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_NCHW);
   input_tensor = phony_1i1opi_1o(input_tensor, input_tensor, true);
+  EXPECT_EQ(input_tensor.GetProducer()->GetOutputDesc(5, tensor_desc), ge::GRAPH_FAILED);
 
   EXPECT_EQ(input_tensor.GetProducer()->GetOutputDesc(0, tensor_desc), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);
   EXPECT_EQ(input_tensor.GetProducer()->GetInputDesc(0, tensor_desc), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_NCHW);  // 必选输入
+  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);  // 必选输入
   EXPECT_EQ(input_tensor.GetProducer()->GetInputDesc(1, tensor_desc), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_NCHW);  // 可选输入
+  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);  // 可选输入
   graph_builder_->SetOutput(input_tensor, 0);
   // 验证图构建器状态 - 检查是否可以构建图
   auto graph = graph_builder_->Build();
