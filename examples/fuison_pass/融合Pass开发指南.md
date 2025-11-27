@@ -17,82 +17,59 @@
 ## 一般场景下的融合pass开发
 
 本节首先对一般场景下涉及的核心数据结构`PatternFusionPass`作出介绍，
-其次介绍开发过程中需要重写的3个函数:`PatternGraphs`、`MeetRequirements`与`Replacement`，
+其次介绍开发过程中需要重写的3个函数:`Patterns`、`MeetRequirements`与`Replacement`，
 最后介绍了如何将pass注册到指定阶段。
 
 ### PatternFusionPass
 
-PatternFusionPass声明如下所示，
-`Run`是执行pass的主函数，其通过调用另外3个成员函数实现改图。
-
+PatternFusionPass声明如下所示:
 
 ```c++
 class PatternFusionPass : public FusionBasePass {
  public:
   Status Run(GraphPtr &graph, CustomPassContext &pass_context) override;
  protected:
-  virtual std::vector<PatternUniqPtr> PatternGraphs() = 0;
+  virtual std::vector<PatternUniqPtr> Patterns() = 0;
   virtual bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result);
   virtual GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) = 0;
 };
 ```
 
-`Run`函数调用`PatternGraphs`获取模板pattern，将pattern在目标graph中逐一匹配，
+`Run`函数调用`Patterns`获取模板的拓扑pattern，将pattern在目标graph中逐一匹配，
 调用`MeetRequirements`对匹配到的pattern作出是否需要被替换的判断，
 最后通过`Replacement`获取目标结构，将满足替换条件的pattern进行替换。
-以下为`Run`函数的实现逻辑伪码：
 
-```c++
-Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) {
-  // 调用PatternGraphs获取匹配模板
-  auto pattern_graphs = PatternGraphs();
-  for (auto &pattern_graph : pattern_graphs) {
-    PatternMatcher matcher(std::move(pattern_graph), graph);
-    std::unique_ptr<MatchResult> match_result;
-    // 遍历每个匹配结果match_result
-    while (match_result = matcher.MatchNext(), match_result != nullptr) {
-      // 判断匹配结果是否符合要求
-      if (!MeetRequirements(match_result)) {
-         continue;
-      }
-      // 对符合要求的进行替换
-      const auto replacement = Replacement(match_result);
-      // ...
-    }
-  }
-}
-```
+### 需要重写的3个函数：Patterns、MeetRequirements与Replacement
 
-### 需要重写的3个函数：PatternGraphs、MeetRequirements与Replacement
-
-开发者通过继承`PatternFusionPass`并重写`PatternGraphs`、`MeetRequirements`与`Replacement`方法实现自定义融合pass的开发：
+开发者通过继承`PatternFusionPass`并重写`Patterns`、`MeetRequirements`与`Replacement`方法实现自定义融合pass的开发：
 
 | 函数             | 说明                                                         | 是否必须重写         |
 | :--------------- | :----------------------------------------------------------- | :------------------- |
-| PatternGraphs    | 定义在目标图中匹配的模板拓扑。返回一个或多个图结构指针。     | 是                   |
-| MeetRequirements | 对PatternGraphs匹配到的图结构按条件进行过滤。输入匹配结果，返回布尔值。 | 否，默认直接返回true |
+| Patterns    | 定义在目标图中匹配的模板拓扑。返回一个或多个图结构指针。     | 是                   |
+| MeetRequirements | 对Patterns匹配到的图结构按条件进行过滤。输入匹配结果，返回布尔值。 | 否，默认直接返回true |
 | Replacement      | 定义替换结构。输入匹配结果，返回图指针。                     | 是                   |
 
 ---
 
-#### PatternGraphs
+#### Patterns
 
-`PatternGraphs`定义在目标图中匹配的一个或多个模板，
-使用`EsGraphBuilder`来构建pattern，如下所示：
+`Patterns`定义在目标图中匹配的一个或多个模板拓扑，
+使用`EsGraphBuilder`构建一张DAG图来表达pattern，如下所示：
 
 ```c++
-std::vector<PatternUniqPtr> PatternGraphs() override {
-  std::vector<PatternUniqPtr> pattern_graphs;
+std::vector<PatternUniqPtr> Patterns() override {
+  std::vector<PatternUniqPtr> patterns;
   // 使用EsGraphBuilder构建pattern
   auto graph_builder = es::EsGraphBuilder("pattern");
   // 此处定义pattern
   // ...
   // 初始化Pattern对象
-  auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build({xxx})));
-  pattern_graphs.emplace_back(std::move(pattern));
-  // 可以继续向pattern_graphs中添加多个pattern
+  auto graph = pattern_graph.Build({xxx});
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+  patterns.emplace_back(std::move(pattern));
+  // 可以继续向patterns中添加多个pattern
   // ...
-  return pattern_graphs;
+  return patterns;
 }
 ```
 
@@ -114,12 +91,13 @@ std::vector<PatternUniqPtr> PatternGraphs() override {
 以下是使用Eager Style API定义一个ReLu单算子pattern的示例：
 
 ```c++
-std::vector<PatternUniqPtr> pattern_graphs;
+std::vector<PatternUniqPtr> patterns;
 auto graph_builder = es::EsGraphBuilder("pattern");
 auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
-auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build({relu})));
-pattern_graphs.emplace_back(std::move(pattern));
+auto graph = pattern_graph.Build({relu});
+auto pattern = std::make_unique<Pattern>(std::move(*graph));
+patterns.emplace_back(std::move(pattern));
 ```
 
 > **注意！**
@@ -148,14 +126,15 @@ struct NodeIo {
 调用CaptureTensor捕获data示例如下：
 
 ```c++
-std::vector<PatternUniqPtr> pattern_graphs;
+std::vector<PatternUniqPtr> patterns;
 auto graph_builder = es::EsGraphBuilder("pattern");
 auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
-auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build({relu})));
+auto graph = pattern_graph.Build({relu});
+auto pattern = std::make_unique<Pattern>(std::move(*graph));
 // 调用CaptureTensor捕获data
 pattern->CaptureTensor({NodeAdapter::Node2GNode(data->GetProducer()), 0})
-pattern_graphs.emplace_back(std::move(pattern));
+patterns.emplace_back(std::move(pattern));
 ```
 
 如何在match_result中获取tensor参见[后文示例](#target0)。
@@ -173,7 +152,7 @@ explicit PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match_config);
 `Build`函数用于构造`PatternMatcherConfig`。
 
 - `EnableConstValueMatch`开启const值匹配，
-在匹配过程中将对pattern中定义的const/constant上携带的标量或一维向量进行值的匹配，值相等才认为匹配成功
+在匹配过程中将对pattern中定义的const/constant进行值的匹配，值相等才认为匹配成功
 (注意：若在开启值匹配的场景下，pattern中const的tensor维度高于1维，将匹配失败)。
 
 - `EnableIrAttrMatch`开启ir属性及其值匹配，
@@ -190,7 +169,7 @@ pass将在pattern匹配过程中对pattern中节点上携带的IR属性的数量
 
 #### MeetRequirements
 
-对于`PatternGraphs`获取到的匹配结果，在`MeetRequirements`中进行筛选。
+对于`Patterns`获取到的匹配结果，在`MeetRequirements`中进行筛选。
 由上文`Run`函数的实现中可以看到，每个`MatchResult`类型的匹配结果作为`MeetRequirements`的入参，
 通过`MatchResult`开发者可以获取匹配结果的信息进行筛选，
 最后返回的布尔值作为是否替换该匹配结果的依据，如下所示：
@@ -207,13 +186,10 @@ bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override
 }
 ```
 
+<a id="target0"></a>
 `MatchResult`是匹配结果类，包含匹配结果的节点、连边等信息。
 开发者可以使用`MatchResult`成员函数获取匹配结果的相关信息以进行筛选，
-以下是部分示例：
-
-<a id="target0"></a>
-
-- `GetCapturedTensor`校验ReLu输出是否为动态shape。
+以下是使用`GetCapturedTensor`校验ReLu输出是否为动态shape的示例：
 
   ```c++
   NodeIo relu_outpu;
@@ -228,31 +204,12 @@ bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override
   return true;
   ```
 
-- `GetMatchedNodes`获取匹配结果中的所有节点，找到Const类型并判断是否为0。
-
-  ```c++
-  atched_nodes = match_result->GetMatchedNodes();
-  GNode matched_node;
-  for (GNode node : matched_nodes) {
-    AscendString type;
-    node.GetType(type);
-    if (type == "Const") {
-      Tensor const_tensor;
-      node.GetAttr("value", const_tensor);
-      if (!IsTensorValueEqualToZero(const_tensor)) {
-        return false;
-      }
-    }
-  }
-  return true;
-  ```
-
 ---
 
 #### Replacement
 
-`Replacement`中定义目标结构，替换与`PatternGraphs`中匹配且`MeetRequirements`为true的部分。
-与`PatternGraphs`一样，使用`EsGraphBuilder`定义结构，此处不再赘述：
+`Replacement`中定义目标结构，替换与`Patterns`中匹配且`MeetRequirements`为true的部分。
+与`Patterns`一样，使用`EsGraphBuilder`定义结构，此处不再赘述：
 
 ```c++
 std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_result) override {
@@ -284,7 +241,6 @@ REG_FUSION_PASS(CustomFusionPass).Stage(CustomPassStage::kBeforeInferShape);
 | :---------------------- | :----------------------------------------------------- |
 | kBeforeInferShape       | InferShape前，注册在这个阶段的pass不需要自行infershape |
 | kAfterInferShape        | InferShape后                                           |
-| kAfterAssignLogicStream | 分配逻辑流后                                           |
 | kAfterBuiltinFusionPass | 执行完内置融合pass后                                   |
 | kInvalid                | 不生效                                                 |
 
@@ -293,7 +249,7 @@ REG_FUSION_PASS(CustomFusionPass).Stage(CustomPassStage::kBeforeInferShape);
 ## 1对N场景下的融合pass开发
 
 1对N场景下的pass继承的基类为`DecomposePass`。
-由于被替换结构是单个节点，此处pattern不再需要通过`PatternGraphs`定义，
+由于被替换结构是单个节点，此处pattern不再需要通过`Patterns`定义，
 而是在构造函数中直接传入算子类型，如下所示：
 
 ```c++
