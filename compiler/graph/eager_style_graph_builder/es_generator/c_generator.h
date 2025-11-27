@@ -544,7 +544,7 @@ class CGenerator : public ICodeGenerator {
   }
   static std::string GenAttrValueInit(const OpDescPtr &op, const IrAttrInfo &attr) {
     std::stringstream ss;
-    ss << "ge::CreateFrom(";
+    ss << "ge::es::CreateFrom(";
     if (strcmp(attr.type_info.c_api_type, "int64_t ") == 0) {
       ss << "static_cast<int64_t>(" << AttrName(attr.name, op) << ")";
     } else if (strcmp(attr.type_info.c_api_type, "float ") == 0) {
@@ -592,87 +592,6 @@ class CGenerator : public ICodeGenerator {
     return ss.str();
   }
 
-  // 为标量类型生成可选属性的条件赋值代码，返回 true 表示已处理
-  static bool GenScalarOptionalAttrValueInit(const IrAttrInfo &attr,
-                                             const std::string &attr_var_name, const std::string &param_name,
-                                             const std::string &default_value_str, std::stringstream &css) {
-    const char *c_api_type = attr.type_info.c_api_type;
-    std::string cast_expr;
-    std::string create_expr;
-    std::string compare_expr;
-
-    if (strcmp(c_api_type, "int64_t ") == 0) {
-      cast_expr = "static_cast<int64_t>(" + param_name + ")";
-      compare_expr = cast_expr + " != " + default_value_str;
-      create_expr = "ge::CreateFrom(" + cast_expr + ")";
-    } else if (strcmp(c_api_type, "float ") == 0) {
-      cast_expr = "static_cast<float>(" + param_name + ")";
-      // 使用 epsilon 比较浮点数，避免精度问题
-      compare_expr = "std::fabs(" + cast_expr + " - " + default_value_str + "f) >= 1e-6f";
-      create_expr = "ge::CreateFrom(" + cast_expr + ")";
-    } else if (strcmp(c_api_type, "bool ") == 0) {
-      cast_expr = "static_cast<bool>(" + param_name + ")";
-      compare_expr = cast_expr + " != " + default_value_str;
-      create_expr = "ge::CreateFrom(" + cast_expr + ")";
-    } else if (strcmp(c_api_type, "C_DataType ") == 0) {
-      cast_expr = "static_cast<ge::DataType>(" + param_name + ")";
-      compare_expr = cast_expr + " != " + default_value_str;
-      create_expr = "ge::CreateFrom(" + cast_expr + ")";
-    } else if (strcmp(c_api_type, "const char *") == 0) {
-      compare_expr = "strcmp(" + param_name + ", " + default_value_str + ") != 0";
-      create_expr = "ge::CreateFrom(ge::AscendString(" + param_name + "))";
-    } else {
-      return false;  // 不是标量类型
-    }
-
-    css << "  if (" << compare_expr << ") {" << std::endl;
-    css << "    " << attr_var_name << " = " << create_expr << ";" << std::endl;
-    css << "  }" << std::endl;
-    return true;
-  }
-
-  // 为简单列表类型生成可选属性的条件赋值代码，返回 true 表示已处理
-  static bool GenSimpleListOptionalAttrValueInit(const IrAttrInfo &attr,
-                                                 const std::string &attr_var_name, const std::string &param_name,
-                                                 const std::string &default_value_str, std::stringstream &css) {
-    const char *c_api_type = attr.type_info.c_api_type;
-    std::string vector_type;
-    std::string create_from_expr;
-    std::string compare_expr;
-
-    if (strcmp(c_api_type, "const int64_t *") == 0) {
-      vector_type = "std::vector<int64_t>";
-      create_from_expr = vector_type + "(" + param_name + ", " + param_name + " + " + param_name + "_num)";
-      compare_expr = create_from_expr + " != " + vector_type + default_value_str;
-    } else if (strcmp(c_api_type, "const float *") == 0) {
-      vector_type = "std::vector<float>";
-      create_from_expr = vector_type + "(" + param_name + ", " + param_name + " + " + param_name + "_num)";
-      // 对于 float 列表，使用自定义比较函数，逐个元素使用 epsilon 比较
-      std::string actual_vec = "std::vector<float>(" + param_name + ", " + param_name + " + " + param_name + "_num)";
-      std::string default_vec = "std::vector<float>" + default_value_str;
-      compare_expr = "([](const std::vector<float> &a, const std::vector<float> &b) { "
-                     "if (a.size() != b.size()) return true; "
-                     "for (size_t i = 0; i < a.size(); ++i) { "
-                     "if (std::fabs(a[i] - b[i]) >= 1e-6f) return true; } "
-                     "return false; })(" + actual_vec + ", " + default_vec + ")";
-    } else if (strcmp(c_api_type, "const bool *") == 0) {
-      vector_type = "std::vector<bool>";
-      create_from_expr = vector_type + "(" + param_name + ", " + param_name + " + " + param_name + "_num)";
-      compare_expr = create_from_expr + " != " + vector_type + default_value_str;
-    } else if (strcmp(c_api_type, "const char **") == 0) {
-      vector_type = "std::vector<ge::AscendString>";
-      create_from_expr = vector_type + "(" + param_name + ", " + param_name + " + " + param_name + "_num)";
-      compare_expr = create_from_expr + " != " + vector_type + default_value_str;
-    } else {
-      return false;  // 不是简单列表类型
-    }
-
-    css << "  if (" << compare_expr << ") {" << std::endl;
-    css << "    " << attr_var_name << " = ge::CreateFrom(" << create_from_expr << ");" << std::endl;
-    css << "  }" << std::endl;
-    return true;
-  }
-
   // 为 ListDataType 生成转换 lambda 表达式
   static std::string GenListDataTypeConversionLambda(const std::string &param_name) {
     return "[](const C_DataType *es_type_list, int64_t es_type_list_size) { "
@@ -692,50 +611,56 @@ class CGenerator : public ICodeGenerator {
            param_name + ", " + param_name + "_num, " + param_name + "_inner_num)";
   }
 
-  // 为可选属性生成条件赋值代码：如果传入值等于默认值，则不设置该属性
-  static void GenOptionalAttrValueInit(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &css) {
-    const std::string attr_var_name = "av_" + AttrName(attr.name, op);
+  // 为可选属性生成表达式：如果传入值等于默认值，则不设置该属性
+  static std::string GenOptionalAttrValueInit(const OpDescPtr &op, const IrAttrInfo &attr) {
     const std::string param_name = AttrName(attr.name, op);
     const std::string default_value_str = GetDefaultValueString(op, attr.name, attr.type_info.av_type);
-
-    css << "  ge::AttrValue " << attr_var_name << ";" << std::endl;
-
-    // 尝试标量类型
-    if (GenScalarOptionalAttrValueInit(attr, attr_var_name, param_name, default_value_str, css)) {
-      return;
-    }
-
-    // 尝试简单列表类型
-    if (GenSimpleListOptionalAttrValueInit(attr, attr_var_name, param_name, default_value_str, css)) {
-      return;
-    }
-
-    // 处理特殊类型
     const char *c_api_type = attr.type_info.c_api_type;
-    if (strcmp(c_api_type, "const C_DataType *") == 0) {
+    std::stringstream ss;
+
+    // 标量类型
+    if (strcmp(c_api_type, "int64_t ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(" << param_name << ", static_cast<int64_t>(" << default_value_str << "))";
+    } else if (strcmp(c_api_type, "float ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(" << param_name << ", static_cast<float>(" << default_value_str << "))";
+    } else if (strcmp(c_api_type, "bool ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(" << param_name << ", static_cast<bool>(" << default_value_str << "))";
+    } else if (strcmp(c_api_type, "C_DataType ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(static_cast<ge::DataType>(" << param_name << "), " << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const char *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(ge::AscendString(" << param_name << "), ge::AscendString(" << default_value_str << "))";
+    }
+    // 简单列表类型
+    else if (strcmp(c_api_type, "const int64_t *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<int64_t>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<int64_t>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const float *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<float>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<float>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const bool *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<bool>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<bool>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const char **") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<ge::AscendString>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<ge::AscendString>" << default_value_str << ")";
+    }
+    // 特殊类型
+    else if (strcmp(c_api_type, "const C_DataType *") == 0) {
       std::string conversion_lambda = GenListDataTypeConversionLambda(param_name);
-      css << "  if (std::vector<ge::DataType>(" << conversion_lambda << ") != std::vector<ge::DataType>"
-          << default_value_str << ") {" << std::endl;
-      css << "    " << attr_var_name << " = ge::CreateFrom(std::vector<ge::DataType>(" << conversion_lambda << "));"
-          << std::endl;
-      css << "  }" << std::endl;
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<ge::DataType>(" << conversion_lambda
+         << "), std::vector<ge::DataType>" << default_value_str << ")";
     } else if (IsListListIntType(attr)) {
       std::string conversion_lambda = GenListListIntConversionLambda(param_name);
-      css << "  if (std::vector<std::vector<int64_t>>(" << conversion_lambda << ") != std::vector<std::vector<int64_t>>"
-          << default_value_str << ") {" << std::endl;
-      css << "    " << attr_var_name << " = ge::CreateFrom(std::vector<std::vector<int64_t>>(" << conversion_lambda
-          << "));" << std::endl;
-      css << "  }" << std::endl;
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<std::vector<int64_t>>(" << conversion_lambda
+         << "), std::vector<std::vector<int64_t>>" << default_value_str << ")";
     } else if (strcmp(c_api_type, "EsCTensor *") == 0) {
-      // Tensor 类型：如果传入的 Tensor 不为 nullptr，则设置属性
-      css << "  if (" << param_name << " != nullptr) {" << std::endl;
-      css << "    " << attr_var_name << " = ge::CreateFrom(*" << GetStoredAttrTensorName(op, attr.name) << ");"
-          << std::endl;
-      css << "  }" << std::endl;
+      // Tensor 类型无法判等，因此一直设置
+      ss << "ge::es::CreateFrom(*" << GetStoredAttrTensorName(op, attr.name) <<")";
     } else {
       throw std::runtime_error(std::string("Unsupported optional attr type for default value comparison: ") +
                                attr.type_info.av_type + ", " + attr.type_info.c_api_type);
     }
+    return ss.str();
   }
 
   static void GenSubgraphCheckAndStore(std::stringstream &css, const std::string& subgraph_name,
@@ -838,11 +763,10 @@ class CGenerator : public ICodeGenerator {
         css << "              \"" << attr.name << "\"," << std::endl;
         css << "              " << attr.GetRequiredString() << "," << std::endl;
         css << "              \"" << attr.type_info.ir_type << "\"," << std::endl;
-        // 对于可选属性，使用生成的变量名；对于必选属性，使用原有的 GenAttrValueInit
         if (attr.is_required) {
           css << "              " << GenAttrValueInit(op, attr) << std::endl;
         } else {
-          css << "              av_" << AttrName(attr.name, op) << std::endl;
+          css << "              " << GenOptionalAttrValueInit(op, attr) << std::endl;
         }
         css << "          }," << std::endl;
       }
@@ -852,13 +776,6 @@ class CGenerator : public ICodeGenerator {
   }
   static void GenNodeConstruction(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
                                   std::stringstream &css) {
-    // 为所有可选属性生成条件赋值代码（在节点构建之前）
-    for (const auto &attr : ir_and_dts) {
-      if (!attr.is_required) {
-        GenOptionalAttrValueInit(op, attr, css);
-      }
-    }
-    
     css << "  auto node = ge::CompliantNodeBuilder(ge_graph).OpType(\"" << op->GetType() << "\")" << std::endl;
     css << "      .Name( builder.GenerateNodeName(\"" << op->GetType() << "\").GetString())" << std::endl;
     css << "      .IrDefInputs({" << std::endl;
