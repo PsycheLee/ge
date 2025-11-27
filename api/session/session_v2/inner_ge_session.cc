@@ -440,7 +440,6 @@ Status InnerGeSession::LoadGraph(const uint32_t graph_id,
     }
     return ret;
   }
-
   graph_node->SetLoadFlag(true);
   return SUCCESS;
 }
@@ -472,8 +471,8 @@ Status InnerGeSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
   return SUCCESS;
 }
 
-Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<ge::GeTensor> &inputs,
-  std::vector<ge::GeTensor> &outputs) {
+Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+                                std::vector<gert::Tensor> &outputs) {
   GELOGI("[InnerGeSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
   // find graph
   GraphNodePtr graph_node = nullptr;
@@ -583,7 +582,7 @@ Status InnerGeSession::RemoveGraph(uint32_t graph_id) {
 
 Status InnerGeSession::RegisterCallBackFunc(
     const std::string &key,
-    const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
+    const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
@@ -599,14 +598,14 @@ Status InnerGeSession::RegisterCallBackFunc(
   return SUCCESS;
 }
 
-Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs,
-                                   RunAsyncCallback callback) {
+Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+      std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback) {
   GELOGI("[InnerGeSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
   UpdateThreadContext(graph_id);
   const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphAsync);
   if (check_ret != SUCCESS) {
     if (callback != nullptr) {
-      std::vector<ge::Tensor> outputs;
+      std::vector<gert::Tensor> outputs;
       callback(check_ret, outputs);
     }
     REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
@@ -614,7 +613,6 @@ Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Te
     return check_ret;
   }
   Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
-  GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphAsync));
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",

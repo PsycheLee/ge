@@ -13,6 +13,7 @@
 #include "value_holder.h"
 namespace gert {
 namespace bg {
+bool GetAllIrAttrs(const ge::NodePtr &node, std::vector<std::vector<uint8_t>> &runtime_attrs);
 std::unique_ptr<uint8_t[]> CreateAttrBuffer(const ge::NodePtr &node, size_t &size);
 std::unique_ptr<uint8_t[]> CreateAttrBuffer(const ge::NodePtr &node,
                                             const std::vector<ge::AnyValue> &runtime_attrs_list,

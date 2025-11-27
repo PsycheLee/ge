@@ -14,13 +14,28 @@
 #include "graph/graph.h"
 #include "pattern.h"
 #include "match_result.h"
+#include "pattern_matcher_config.h"
 
 namespace ge {
 namespace fusion {
 class PatternMatcherImpl;
 class PatternMatcher {
  public:
+  /**
+   * 构造PatternMatcher
+   * 当使用这个构造函数时，match config中的配置项均为默认值，即不开启任何配置的状态
+   * @param pattern
+   * @param target_graph
+   */
   explicit PatternMatcher(std::unique_ptr<Pattern> pattern, const GraphPtr &target_graph);
+  /**
+   * 构造PatternMatcher
+   * @param pattern
+   * @param target_graph
+   * @param matcher_config  匹配选项配置
+   */
+  PatternMatcher(std::unique_ptr<Pattern> pattern, const GraphPtr &target_graph,
+                 std::unique_ptr<PatternMatcherConfig> matcher_config);
 
   ~PatternMatcher();
   /**

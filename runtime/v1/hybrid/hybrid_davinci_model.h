@@ -39,6 +39,8 @@ class HybridDavinciModel {
 
   Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
 
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
+
   Status ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                                 const rtStream_t stream = nullptr);
   Status ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
@@ -50,6 +52,7 @@ class HybridDavinciModel {
   Status ModelRunStop();
 
   Status EnqueueData(const std::shared_ptr<InputDataWrapper> &data);
+  Status EnqueueData(const std::shared_ptr<RunArgsV2> &args);
 
   void SetListener(const shared_ptr<ModelListener> &listener);
 
@@ -87,6 +90,8 @@ class HybridDavinciModel {
   bool GetRunningFlag() const;
 
   Status SetRunAsyncListenerCallback(const RunAsyncCallback &callback);
+
+  Status SetRunAsyncListenerCallback(const RunAsyncCallbackV2 &callback);
 
   bool GetOpDescInfo(const uint32_t stream_id, const uint32_t task_id, OpDescInfo &op_desc_info) const;
 

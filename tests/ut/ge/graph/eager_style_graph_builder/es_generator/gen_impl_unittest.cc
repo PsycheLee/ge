@@ -393,12 +393,22 @@ TEST_F(GenImplLLT, Add_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_Add_c.h"
 namespace ge {
 namespace es {
 
-inline EsTensorHolder Add(const EsTensorHolder &x1, const EsTensorHolder &x2) {
-  auto out = EsAdd(x1.GetCTensorHolder(), x2.GetCTensorHolder());
+/**
+ * @note at least one of the following input arguments should be EsTensorHolder object:
+ *   x1
+ *   x2
+ */
+inline EsTensorHolder Add(const EsTensorLike &x1, const EsTensorLike &x2) {
+  auto *owner_builder = ResolveBuilder(x1, x2);
+  ES_ASSERT_NOTNULL(owner_builder);
+  auto out = EsAdd(x1.ToTensorHolder(owner_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_builder).GetCTensorHolder());
   return out;
 }
 }  // namespace es
@@ -740,13 +750,18 @@ TEST_F(GenImplLLT, phony_1i1dyi_1o_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_1i1dyi_1o_c.h"
 namespace ge {
 namespace es {
 
-inline EsTensorHolder phony_1i1dyi_1o(const EsTensorHolder &x, const std::vector<EsTensorHolder> &dx, const std::vector<int64_t> &index={10, 10, 10}) {
+inline EsTensorHolder phony_1i1dyi_1o(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, const std::vector<int64_t> &index={10, 10, 10}) {
+  auto *owner_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_1o(x.GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), index.data(), static_cast<int64_t>(index.size()));
+  auto out = Esphony_1i1dyi_1o(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), index.data(), static_cast<int64_t>(index.size()));
   return out;
 }
 }  // namespace es
@@ -920,18 +935,27 @@ TEST_F(GenImplLLT, phony_1i1opi_1o_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_1i1opi_1o_c.h"
 namespace ge {
 namespace es {
 
-inline EsTensorHolder phony_1i1opi_1o(const EsTensorHolder &x, const EsTensorHolder &dx, bool flag, ge::DataType dt=ge::DT_FLOAT) {
-  auto out = Esphony_1i1opi_1o(x.GetCTensorHolder(), dx.GetCTensorHolder(), flag, static_cast<C_DataType>(dt));
+/**
+ * @note at least one of the following input arguments should be EsTensorHolder object:
+ *   x
+ *   dx
+ */
+inline EsTensorHolder phony_1i1opi_1o(const EsTensorLike &x, const EsTensorLike &dx, bool flag, ge::DataType dt=ge::DT_FLOAT) {
+  auto *owner_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder);
+  auto out = Esphony_1i1opi_1o(x.ToTensorHolder(owner_builder).GetCTensorHolder(), dx.ToTensorHolder(owner_builder).GetCTensorHolder(), flag, static_cast<C_DataType>(dt));
   return out;
 }
 }  // namespace es
 }  // namespace ge
 #endif
-
 
 )";
 
@@ -1204,6 +1228,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_1dyo_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_1i1dyi_1dyo_c.h"
 namespace ge {
 namespace es {
@@ -1212,9 +1239,11 @@ namespace es {
  * @note user needs to provide following inputs for dynamic output numbers:
  *   dy_num: dynamic output number of dy
  */
-inline std::vector<EsTensorHolder> phony_1i1dyi_1dyo(const EsTensorHolder &x, const std::vector<EsTensorHolder> &dx, int64_t dy_num) {
+inline std::vector<EsTensorHolder> phony_1i1dyi_1dyo(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy_num) {
+  auto *owner_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_1dyo(x.GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy_num);
+  auto out = Esphony_1i1dyi_1dyo(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy_num);
   std::vector<EsTensorHolder> dy_dynamic_outs;
   dy_dynamic_outs.reserve(out.dy_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.dy_num; ++dyn_idx) {
@@ -1720,6 +1749,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_3dyo_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_1i1dyi_3dyo_c.h"
 namespace ge {
 namespace es {
@@ -1735,9 +1767,11 @@ struct phony_1i1dyi_3dyoOutput {
  *   dy2_num: dynamic output number of dy2
  *   dy3_num: dynamic output number of dy3
  */
-inline phony_1i1dyi_3dyoOutput phony_1i1dyi_3dyo(const EsTensorHolder &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num) {
+inline phony_1i1dyi_3dyoOutput phony_1i1dyi_3dyo(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num) {
+  auto *owner_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_3dyo(x.GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num);
+  auto out = Esphony_1i1dyi_3dyo(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num);
   std::vector<EsTensorHolder> dy1_dynamic_outs;
   dy1_dynamic_outs.reserve(out.dy1_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.dy1_num; ++dyn_idx) {
@@ -1982,6 +2016,9 @@ TEST_F(GenImplLLT, phony_1i1dyi_2o2dyo1o_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_1i1dyi_2o2dyo1o_c.h"
 namespace ge {
 namespace es {
@@ -2002,9 +2039,11 @@ struct phony_1i1dyi_2o2dyo1oOutput {
  *   dy2_num: dynamic output number of dy2
  *   dy3_num: dynamic output number of dy3
  */
-inline phony_1i1dyi_2o2dyo1oOutput phony_1i1dyi_2o2dyo1o(const EsTensorHolder &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const std::vector<int64_t> &index={10, 10, 10}, std::unique_ptr<ge::Tensor> value=std::make_unique<ge::Tensor>(ge::Tensor())) {
+inline phony_1i1dyi_2o2dyo1oOutput phony_1i1dyi_2o2dyo1o(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const std::vector<int64_t> &index={10, 10, 10}, std::unique_ptr<ge::Tensor> value=std::make_unique<ge::Tensor>(ge::Tensor())) {
+  auto *owner_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_2o2dyo1o(x.GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num, index.data(), static_cast<int64_t>(index.size()), static_cast<EsCTensor *>(static_cast<void *>(value.release())));
+  auto out = Esphony_1i1dyi_2o2dyo1o(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num, index.data(), static_cast<int64_t>(index.size()), static_cast<EsCTensor *>(static_cast<void *>(value.release())));
   std::vector<EsTensorHolder> dy1_dynamic_outs;
   dy1_dynamic_outs.reserve(out.dy1_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.dy1_num; ++dyn_idx) {
@@ -2741,6 +2780,9 @@ TEST_F(GenImplLLT, phony_If_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_If_c.h"
 namespace ge {
 namespace es {
@@ -2752,9 +2794,11 @@ namespace es {
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-inline std::vector<EsTensorHolder> phony_If(const EsTensorHolder &cond, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> then_branch, std::unique_ptr<ge::Graph> else_branch) {
+inline std::vector<EsTensorHolder> phony_If(const EsTensorLike &cond, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> then_branch, std::unique_ptr<ge::Graph> else_branch) {
+  auto *owner_builder = ResolveBuilder(cond, input);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = Esphony_If(cond.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(then_branch.release())), static_cast<EsCGraph *>(static_cast<void *>(else_branch.release())));
+  auto out = Esphony_If(cond.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(then_branch.release())), static_cast<EsCGraph *>(static_cast<void *>(else_branch.release())));
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -2864,6 +2908,9 @@ TEST_F(GenImplLLT, phony_Case_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_Case_c.h"
 namespace ge {
 namespace es {
@@ -2874,11 +2921,12 @@ namespace es {
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-inline std::vector<EsTensorHolder> phony_Case(const EsTensorHolder &branch_index, const std::vector<EsTensorHolder> &input, int64_t output_num, std::vector<std::unique_ptr<ge::Graph>> branches) {
+inline std::vector<EsTensorHolder> phony_Case(const EsTensorLike &branch_index, const std::vector<EsTensorHolder> &input, int64_t output_num, std::vector<std::unique_ptr<ge::Graph>> branches) {
+  auto *owner_builder = ResolveBuilder(branch_index, input);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_input = TensorsToEsCTensorHolders(input);
   auto esb_branches= static_cast<int64_t>(branches.size());
-
-  auto out = Esphony_Case(branch_index.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
+  auto out = Esphony_Case(branch_index.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3529,6 +3577,9 @@ TEST_F(GenImplLLT, phony_mix_subgraphs_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_mix_subgraphs_c.h"
 namespace ge {
 namespace es {
@@ -3540,11 +3591,12 @@ namespace es {
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorHolder &opt_input, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> cond, std::vector<std::unique_ptr<ge::Graph>> branches) {
+inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorLike &opt_input, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> cond, std::vector<std::unique_ptr<ge::Graph>> branches) {
+  auto *owner_builder = ResolveBuilder(opt_input, input);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_input = TensorsToEsCTensorHolders(input);
   auto esb_branches= static_cast<int64_t>(branches.size());
-
-  auto out = Esphony_mix_subgraphs(opt_input.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
+  auto out = Esphony_mix_subgraphs(opt_input.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3563,7 +3615,6 @@ inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorHolder &opt
   std::stringstream cpp_content;
   cpp_content << read_cpp.rdbuf();
   read_cpp.close();
-
   // 比较生成的文件内容与预期内容是否完全一致
   EXPECT_EQ(Normalize(cpp_content.str()), Normalize(expected_cpp_content)) << "Generated C++ header content does not "
                                                                               "match "
@@ -3772,6 +3823,9 @@ TEST_F(GenImplLLT, phony_dup_name_OpCppHeaderGeneration) {
 #include <utility>
 #include "es_tensor_holder.h"
 #include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
 #include "es_phony_dup_name_c.h"
 namespace ge {
 namespace es {
@@ -3787,9 +3841,11 @@ struct phony_dup_nameOutput {
  *   ref_x_num: dynamic output number of x
  *   ref_dx_num: dynamic output number of dx
  */
-inline phony_dup_nameOutput phony_dup_name(const EsTensorHolder &x, const std::vector<EsTensorHolder> &dx, int64_t ref_x_num, int64_t ref_dx_num, int64_t index=0, std::unique_ptr<ge::Tensor> value=std::make_unique<ge::Tensor>(ge::Tensor()), int64_t attr_x=1, int64_t attr_dx=2) {
+inline phony_dup_nameOutput phony_dup_name(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t ref_x_num, int64_t ref_dx_num, int64_t index=0, std::unique_ptr<ge::Tensor> value=std::make_unique<ge::Tensor>(ge::Tensor()), int64_t attr_x=1, int64_t attr_dx=2) {
+  auto *owner_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_dup_name(x.GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), ref_x_num, ref_dx_num, index, static_cast<EsCTensor *>(static_cast<void *>(value.release())), attr_x, attr_dx);
+  auto out = Esphony_dup_name(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), ref_x_num, ref_dx_num, index, static_cast<EsCTensor *>(static_cast<void *>(value.release())), attr_x, attr_dx);
   std::vector<EsTensorHolder> ref_x_dynamic_outs;
   ref_x_dynamic_outs.reserve(out.ref_x_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.ref_x_num; ++dyn_idx) {

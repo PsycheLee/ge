@@ -12,11 +12,24 @@
 #include "fusion_base_pass.h"
 #include "ge/fusion/match_result.h"
 #include "fusion_pass_reg.h"
+#include "ge/fusion/pattern_matcher_config.h"
 namespace ge {
 namespace fusion {
 using GraphUniqPtr = std::unique_ptr<Graph>;
 class PatternFusionPass : public FusionBasePass {
  public:
+  /**
+   * PatternFusionPass的默认构造函数
+   * 通过此构造函数构造的pass，其match config中的配置项均为默认值，即不开启任何配置的状态
+   */
+  PatternFusionPass();
+
+  /**
+   * 通过PatternMatcherConfig来构造PatternFusionPass
+   * 子类可通过传入PatternMatcherConfig使能各项匹配的选项
+   * @param match_config
+   */
+  explicit PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match_config);
   /**
    * 执行pass的主函数
    * 该函数将获取到PatternGraphs构造的pattern graph，用来构造pattern
@@ -38,6 +51,8 @@ class PatternFusionPass : public FusionBasePass {
   /**
    * 通过对匹配到的node进行条件判断，符合条件返回true
    * 该函数为匹配节点的过滤器
+   *
+   * 若子类不重新实现，默认返回true
    * @param matched_node
    * @return
    */
@@ -49,6 +64,9 @@ class PatternFusionPass : public FusionBasePass {
    * @return
    */
   virtual GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) = 0;
+
+ private:
+  std::unique_ptr<PatternMatcherConfig> match_config_;
 };
 
 #define REG_FUSION_PASS(pass_class) REG_FUSION_PASS_UNIQ_HELPER(__COUNTER__, #pass_class, pass_class)

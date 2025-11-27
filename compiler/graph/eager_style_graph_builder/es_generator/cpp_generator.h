@@ -64,9 +64,9 @@ class CppGenerator : public ICodeGenerator {
   void GenOp(const OpDescPtr &op) override {
     // 只有一个hpp
     std::stringstream h_stream("");
-    GenPerOpHHead(op->GetType(), h_stream);
+    GenPerOpHHead(op, h_stream);
     GenOutputStructIfNeeded(op, h_stream);
-    GenCommentsIfNeeded(op, h_stream);
+    GenCommentsIfNeeded(op, h_stream, SupportTensorLike(op));
     GenDeclaration(op, h_stream);
     GenFuncBody(op, h_stream);
     GenPerOpHTail(h_stream);
@@ -158,18 +158,39 @@ class CppGenerator : public ICodeGenerator {
   std::string MakeGuardFromOp(const std::string &op_type) {
     return ge::es::MakeGuardFromOp(op_type, h_guard_prefix_, "_CPP_H_");
   }
-  void GenPerOpHHead(const std::string &op_type, std::stringstream &ss) {
+  void GenPerOpHHead(const OpDescPtr &op, std::stringstream &ss) {
     GenCopyright(ss);
+    std::string op_type = op->GetType();
     ss << "\n#ifndef " << MakeGuardFromOp(op_type) << "\n";
     ss << "#define " << MakeGuardFromOp(op_type) << "\n";
     ss << "#include <utility>\n";
     ss << "#include \"es_tensor_holder.h\"\n";
     ss << "#include \"es_graph_builder.h\"\n";
+    if (SupportTensorLike(op)) {
+      ss << "#include \"es_tensor_like.h\"\n";
+      ss << "#include \"es_log.h\"\n";
+      ss << "#include <iostream>\n";
+    }
     ss << "#include \"" << CGenerator::PerOpHeaderFileName(op_type) << "\"\n";
     ss << R"(namespace ge {
 namespace es {
 )" << std::endl;
   }
+
+  // 判断是否支持input类型为TensorLike: 1、IrInputs个数大于1；2、不都是向量
+  static bool SupportTensorLike(const OpDescPtr &op) {
+    if (op->GetIrInputs().size() <= 1) {
+      return false;
+    }
+
+    for (const auto &in : op->GetIrInputs()) {
+      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static void GenPerOpHTail(std::stringstream &ss) {
     ss << R"(}  // namespace es
 }  // namespace ge)"
@@ -241,6 +262,36 @@ namespace es {
     return ss.str();
   }
 
+  static std::string GenIrAttrsPassIn(const OpDescPtr &op) {
+    std::stringstream ss;
+    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      ss << ", ";
+      if (attr.type_info.is_list_type) {
+        if (strcmp(attr.type_info.av_type, "VT_LIST_BOOL") == 0) {
+          ss << "static_cast<const bool *>(static_cast<const void *>(" << AttrName(attr.name, op)
+              << ".data())), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+        } else if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
+          ss << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").first.data(), static_cast<int64_t>("
+          << AttrName(attr.name, op) << ".size()), "
+          << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").second.data()";
+        } else if (strcmp(attr.type_info.av_type, "VT_LIST_DATA_TYPE") == 0) {
+          ss << "DataTypesToEsCDataTypes(" << AttrName(attr.name, op) << ").data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+        } else if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
+          ss << "const_cast<const char **>(" << AttrName(attr.name, op) << ".data()), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+        } else {
+          ss << AttrName(attr.name, op) << ".data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+        }
+      } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
+        ss << "static_cast<C_DataType>(" << AttrName(attr.name, op) << ")";
+      } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0)  {
+        ss << "static_cast<EsCTensor *>(static_cast<void *>(" + AttrName(attr.name, op) + ".release()))";
+      } else {
+        ss << AttrName(attr.name, op);
+      }
+    }
+    return ss.str();
+  }
+
   static std::string GetSubgraphArgDefIfNeed(const OpDescPtr &op) {
     std::stringstream ss;
     for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
@@ -288,6 +339,7 @@ namespace es {
     hss << op->GetTypePtr() << "(";
     const auto dv = DefaultValueHelper(op);
 
+    const std::string tensor_type_name = SupportTensorLike(op) ? "EsTensorLike" : "EsTensorHolder";
     bool first = true;
     for (const auto &in : op->GetIrInputs()) {
       if (first) {
@@ -296,7 +348,7 @@ namespace es {
         hss << ", ";
       }
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
-        hss << "const EsTensorHolder &" << InName(in.first);
+        hss << "const " << tensor_type_name << " &" << InName(in.first);
         if (dv.IsInputHasDefault(in.first)) {
           hss << "=nullptr";
         }
@@ -333,7 +385,11 @@ namespace es {
         hss << ", ";
       }
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
-        hss << InName(in.first) << ".GetCTensorHolder()";
+        if (SupportTensorLike(op)) {
+          hss << InName(in.first) << ".ToTensorHolder(owner_builder).GetCTensorHolder()";
+        } else {
+          hss << InName(in.first) << ".GetCTensorHolder()";
+        }
       } else {
         hss << "esb_" + InName(in.first) << ".data(), static_cast<int64_t>(esb_" + InName(in.first) << ".size())";
       }
@@ -350,32 +406,7 @@ namespace es {
     }
 
     hss << GenSubgraphPassIn(op);
-
-    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
-      hss << ", ";
-      if (attr.type_info.is_list_type) {
-        if (strcmp(attr.type_info.av_type, "VT_LIST_BOOL") == 0) {
-          hss << "static_cast<const bool *>(static_cast<const void *>(" << AttrName(attr.name, op)
-              << ".data())), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
-        } else if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
-          hss << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").first.data(), static_cast<int64_t>("
-          << AttrName(attr.name, op) << ".size()), "
-          << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").second.data()";
-        } else if (strcmp(attr.type_info.av_type, "VT_LIST_DATA_TYPE") == 0) {
-          hss << "DataTypesToEsCDataTypes(" << AttrName(attr.name, op) << ").data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
-        } else if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
-          hss << "const_cast<const char **>(" << AttrName(attr.name, op) << ".data()), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
-        } else {
-          hss << AttrName(attr.name, op) << ".data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
-        }
-      } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
-        hss << "static_cast<C_DataType>(" << AttrName(attr.name, op) << ")";
-      } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0)  {
-        hss << "static_cast<EsCTensor *>(static_cast<void *>(" + AttrName(attr.name, op) + ".release()))";
-      } else {
-        hss << AttrName(attr.name, op);
-      }
-    }
+    hss << GenIrAttrsPassIn(op);
   }
 
   static bool GenDynamicOutputReturnIfNeeded(const OpDescPtr &op, std::stringstream &hss) {
@@ -407,6 +438,7 @@ namespace es {
 
   static void GenFuncBody(const OpDescPtr &op, std::stringstream &hss) {
     hss << " {" << std::endl;
+    GenResolveBuilderForTensorLike(op, hss);
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputDynamic) {
         hss << "  auto esb_" << InName(in.first) << " = TensorsToEsCTensorHolders(" << InName(in.first) << ");"
@@ -447,6 +479,25 @@ namespace es {
     hss << "}" << std::endl;
   }
 
+  static void GenResolveBuilderForTensorLike(const OpDescPtr &op, std::stringstream &hss) {
+    if (!SupportTensorLike(op)) {
+      return;
+    }
+
+    hss << "  auto *owner_builder = ResolveBuilder(";
+    bool first = true;
+    for (const auto &in : op->GetIrInputs()) {
+      if (first) {
+        first = false;
+      } else {
+        hss << ", ";
+      }
+      hss << InName(in.first);
+    }
+    hss << ");" << std::endl;
+
+    hss << "  ES_ASSERT_NOTNULL(owner_builder);" << std::endl;
+  }
  private:
   std::stringstream hss_;
   std::unordered_map<std::string, std::stringstream> op_type_to_hss_;

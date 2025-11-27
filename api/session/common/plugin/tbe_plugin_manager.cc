@@ -38,6 +38,7 @@ const uint32_t kMaxPointStrLen = 3U;
 
 namespace ge {
 const int32_t kBaseIntValue = 10;
+constexpr const char_t* kLegacySoSuffix = "_legacy.so";
 
 std::map<std::string, std::string> TBEPluginManager::options_ = {};
 
@@ -189,6 +190,11 @@ void TBEPluginManager::LoadPluginSo(const std::map<std::string, std::string> &op
 
   // Whether there are files in the plugin so path
   GetOpPluginSoFileList(plugin_path, file_list, caffe_parser_path);
+  // sort, move "_legacy.so" to the end
+  std::stable_partition(file_list.begin(), file_list.end(), [](const std::string &file_path) {
+    return file_path.size() < std::strlen(kLegacySoSuffix) ||
+           file_path.compare((file_path.size() - std::strlen(kLegacySoSuffix)), std::strlen(kLegacySoSuffix), kLegacySoSuffix) != 0;
+  });
 
   //  No file
   if (file_list.empty()) {

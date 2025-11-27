@@ -23,24 +23,52 @@ Number = Union[int, float]
 TensorLike = Union[Number, List['TensorLike']]
 
 
-def convert_to_tensor_holder(value: Union['TensorLike'], owner_builder: 'GraphBuilder') -> 'TensorHolder':
+def convert_to_tensor_holder(value: Union['TensorHolder', 'TensorLike'],
+                             owner_builder: 'GraphBuilder') -> 'TensorHolder':
     """
     Convert value to TensorHolder object.
     Args:
-        value: int/float or nested lists of int|float
+        value: TensorHolder or int|float or nested lists of int|float
         owner_builder: The GraphBuilder that owns this value.
     Returns:
         TensorHolder object
     Raises:
-        TypeError: If value is not TensorLike.
+        TypeError: If value is not TensorHolder or TensorLike.
     """
+    from ge.es.tensor_holder import TensorHolder
+    if not value or isinstance(value, TensorHolder):
+        return value
     if isinstance(value, (int, float)):
         return _convert_scalar_to_tensor_holder(value, owner_builder)
 
     if isinstance(value, list):
         return _convert_list_to_tensor_holder(value, owner_builder)
 
-    raise TypeError("Value must be int/float or nested lists of int|float")
+    raise TypeError("Value must be TensorHolder or int|float or nested lists of int|float")
+
+
+def resolve_builder(*values: Union['TensorLike', 'TensorHolder']) -> 'GraphBuilder':
+    """
+    Resolve the owning GraphBuilder from inputs.
+
+    Args:
+        *values: TensorHolder or TensorLike arguments.
+
+    Returns:
+        The owner GraphBuilder.
+
+    Raises:
+        ValueError: If no TensorHolder is provided to infer the GraphBuilder.
+    """
+    if not values:
+        raise ValueError("At least one argument is required to resolve GraphBuilder")
+
+    from ge.es.tensor_holder import TensorHolder
+    for value in values:
+        if isinstance(value, TensorHolder):
+            return value.get_owner_builder()
+
+    raise ValueError("At least one TensorHolder argument is required")
 
 
 def _flatten_and_infer_shape(value: List['TensorLike']) -> Tuple[List['Number'], List[int]]:
@@ -65,7 +93,7 @@ def _flatten_and_infer_shape(value: List['TensorLike']) -> Tuple[List['Number'],
             return [current], []
 
         if not isinstance(current, list) or not current:
-            raise TypeError("Value must be int/float or nested lists of int|float")
+            raise TypeError("Value must be int|float or nested lists of int|float")
 
         first_flat, inner_shape = _recurse(current[0])
         flat_acc: List[Number] = list(first_flat)

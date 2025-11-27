@@ -581,18 +581,6 @@ TEST_F(StestGraphExecutor, execute_graph_async_multi) {
     ModelManager::GetInstance().InsertModel(1, model);
   }
 
-  GraphExecutor graph_executer;
-  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelId(0);
-  ge_root_model->SetModelId(1);
-  std::vector<ge::Tensor> input_tensor;
-  RunAsyncCallback callback_stub = [](Status, std::vector<ge::Tensor> &) {};
-  std::vector<InputOutputDescInfo> output_desc;
-  InputOutputDescInfo desc0;
-  output_desc.push_back(desc0);
-
-  EXPECT_EQ(graph_executer.ExecuteGraphAsync(0, ge_root_model, input_tensor, callback_stub), SUCCESS);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(0U), SUCCESS);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(1U), SUCCESS);
 }

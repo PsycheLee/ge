@@ -83,6 +83,8 @@ class UtilsGenerator {
 #include <securec.h>
 #include <memory>
 #include <vector>
+namespace ge {
+namespace es {
 struct EsErrorResult {
   operator bool() const {
     return false;
@@ -139,13 +141,13 @@ inline std::vector<char> CreateErrorMsg() {
 #define ES_ASSERT(exp, v, ...)                               \
   do {                                                       \
     if (!(exp)) {                                            \
-      auto msg = CreateErrorMsg(__VA_ARGS__);                \
+      auto msg = ge::es::CreateErrorMsg(__VA_ARGS__);                \
       if (msg.empty()) {                                     \
         std::cerr << __FILE__ << ": " << __LINE__ << " [" << __FUNCTION__ << "]: Assert failed: " << #exp << std::endl; \
       } else {                                               \
         std::cerr << __FILE__ << ": "<< __LINE__ << " ["<< __FUNCTION__ << "]: "<< msg.data() << std::endl;             \
       }                                                      \
-      return ::EsErrorResult();                              \
+      return ge::es::EsErrorResult();                              \
     }                                                        \
   } while (false);
 #define ES_ASSERT_NOTNULL(v, ...) ES_ASSERT(((v) != nullptr), v, __VA_ARGS__)
@@ -155,6 +157,9 @@ inline std::vector<char> CreateErrorMsg() {
 #define ES_ASSERT_EOK(v, ...) ES_ASSERT(((v) == EOK), __VA_ARGS__)
 #define ES_ASSERT_TRUE(v, ...) ES_ASSERT((v), __VA_ARGS__)
 #define ES_ASSERT_HYPER_SUCCESS(v, ...) ES_ASSERT(((v).IsSuccess()), __VA_ARGS__)
+}  // namespace es
+}  // namespace ge
+
 #endif  // CANN_GRAPH_ENGINE_ES_ELOG_H
 )";
     hss << elog_contents;

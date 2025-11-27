@@ -103,18 +103,21 @@ using Graph2InputNodesSubGraphInfo = std::unordered_map<ComputeGraphPtr, SubGrap
 // for run graph async listener
 class RunAsyncListener : public ModelListener {
  public:
-  RunAsyncListener() : ModelListener(), sem_(32U) {}
+  RunAsyncListener() : ModelListener(), sem_(32U), sem_v2_(32U) {}
 
   ~RunAsyncListener() override = default;
 
   void SetCallback(const RunAsyncCallback &callback) override;
-
+  void SetCallback(const RunAsyncCallbackV2 &callback) override;
   // callback
   Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
                        std::vector<Tensor> &outputs) override;
-
+  // callback
+  Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
+                       std::vector<gert::Tensor> &outputs) override;
  private:
   BlockingQueue<RunAsyncCallback> sem_;
+  BlockingQueue<RunAsyncCallbackV2> sem_v2_;
 };
 
 enum class RunGraphMode {
@@ -332,6 +335,8 @@ class GraphModelListener : public ge::ModelListener {
   // callback
   Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
                        std::vector<ge::Tensor> &outputs) override;
+  Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
+                       std::vector<gert::Tensor> &outputs) override;
 
   uint32_t GetResultCode() override;
 

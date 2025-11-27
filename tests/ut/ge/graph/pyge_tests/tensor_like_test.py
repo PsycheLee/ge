@@ -22,6 +22,7 @@ try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
     from ge.es.tensor_like import (
         convert_to_tensor_holder,
+        resolve_builder,
         _flatten_and_infer_shape
     )
 except ImportError as e:
@@ -60,6 +61,15 @@ def test_flatten_and_infer_shape_ragged_list_raises():
 
     with pytest.raises(TypeError, match="Value must be int/float or nested lists of int|float"):
         _flatten_and_infer_shape([[]])
+
+
+def test_convert_tensor_to_tensor_holder():
+    """验证TensorHolder对象可转换为 TensorHolder"""
+    builder = GraphBuilder("test_graph")
+    const_tensor = builder.create_const_int64(1)
+    result = convert_to_tensor_holder(const_tensor, builder)
+    assert isinstance(result, TensorHolder)
+    assert result is const_tensor
 
 
 def test_convert_scalar_int_to_tensor_holder():
@@ -102,3 +112,29 @@ def test_convert_invalid_type_raises_type_error():
 
     with pytest.raises(TypeError, match="Value must be int/float or nested lists of int|float"):
         convert_to_tensor_holder(["invalid"], builder)
+
+
+def test_resolve_builder_from_args_success():
+    """验证能从混合入参中解析出builder"""
+    builder = GraphBuilder("test_graph")
+    tensor1 = builder.create_const_float(2.0)
+
+    result = resolve_builder(1, [2, 3], tensor1)
+    assert result is builder
+
+    tensor2 = builder.create_const_float(2.0)
+    tensor_list = [tensor1, tensor2]
+    tensor_list1 = []
+    tensor_list2 = [None]
+    result = resolve_builder(
+        1,
+        *(tensor_list if tensor_list else [None]),
+        *(tensor_list1 if tensor_list1 else [None]),
+        *(tensor_list2 if tensor_list2 else [None]))
+    assert result is builder
+
+
+def test_resolve_builder_raises_without_tensor_holder():
+    """验证未提供 TensorHolder 时抛出异常"""
+    with pytest.raises(ValueError, match="At least one TensorHolder argument is required"):
+        resolve_builder(1, [2, 3.0])

@@ -61,11 +61,12 @@ const std::string kEnumNameVectorNum = "vector_num";
 constexpr const char_t* kSoSuffix = ".so";
 constexpr const char_t* kRt2SoSuffix = "rt2.0.so";
 constexpr const char_t* kRtSoSuffix = "rt.so";
+constexpr const char_t* kLegacySoSuffix = "_legacy.so";
 constexpr const char_t* kCompilerVersion = "compiler_version=";
 constexpr const char_t* kOppVersion = "Version=";
 constexpr const char_t* kVersionInfo = "/version.info";
 constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
-constexpr const char_t*  kVectorcoreNum = "ge.vectorcoreNum";
+constexpr const char_t* kVectorcoreNum = "ge.vectorcoreNum";
 }
 
 namespace ge {
@@ -420,6 +421,11 @@ Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split, bool is
     ge::PluginManager::GetFileListWithSuffix(path, so_buff, op_so_list);
   } else {
     ge::PluginManager::GetFileListWithSuffix(path, kSoSuffix, op_so_list);
+    // 排序，将"_legacy.so"移到到最后
+    std::stable_partition(op_so_list.begin(), op_so_list.end(), [](const std::string &op_so_name) {
+      return op_so_name.size() < std::strlen(kLegacySoSuffix) ||
+             op_so_name.compare((op_so_name.size() - std::strlen(kLegacySoSuffix)), std::strlen(kLegacySoSuffix), kLegacySoSuffix) != 0;
+    });
   }
 
   if (is_built_in_path && op_so_list.empty()) {

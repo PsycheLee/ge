@@ -42,9 +42,11 @@
 #include "ge_running_env/fake_op.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge/ge_api.h"
+#include "ge/ge_api_v2.h"
 #include "session/session_manager.h"
 #include "graph/utils/tensor_adapter.h"
 #include "init_ge.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "utils/bench_env.h"
 #include "utils/mock_ops_kernel_builder.h"
 #include "utils/taskdef_builder.h"
@@ -1017,6 +1019,34 @@ Status RunGraphAsync(Session &session,
     std::unique_lock<std::mutex> lk(mu);
     ret = status;
     outputs = output_tensors;
+    done = true;
+    cv.notify_all();
+  };
+
+  auto run_ret = session.RunGraphAsync(graph_id, inputs, callback);
+  if (run_ret != SUCCESS) {
+    return run_ret;
+  }
+
+  std::unique_lock<std::mutex> lk(mu);
+  if (!cv.wait_for(lk, std::chrono::seconds(15), [&]() { return done; })) {
+    // TODO timeout occasionally
+    return SUCCESS;
+  }
+  return ret;
+}
+Status RunGraphAsync(GeSession &session,
+                     uint32_t graph_id,
+                     const std::vector<gert::Tensor> &inputs,
+                     std::vector<gert::Tensor> &outputs) {
+  std::mutex mu;
+  std::condition_variable cv;
+  bool done = false;
+  Status ret = SUCCESS;
+  RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &output_tensors) {
+    std::unique_lock<std::mutex> lk(mu);
+    ret = status;
+    outputs = std::move(output_tensors);
     done = true;
     cv.notify_all();
   };
@@ -3206,6 +3236,58 @@ TEST_F(DynamicGraphTest, TestFuzzCompileUnknownRankLoadWithOutKernel) {
   inputs.emplace_back(CreateTensor({2,2,100,2}));
   std::vector<Tensor> outputs;
   EXPECT_EQ(RunGraphAsync(session, graph_id, inputs, outputs), SUCCESS);
+
+  // check fuzz_compile called count when execute
+  OpsKernelManager &kernel_manager = OpsKernelManager::GetInstance();
+  auto iter = kernel_manager.GetAllOpsKernelInfoStores().find("AIcoreEngine");
+  auto fuzz_compile_store = dynamic_cast<FakeFuzzCompilerOpsKernelInfoStore *>(iter->second.get());
+  auto fuzz_compile_counts = fuzz_compile_store->GetNodeFuzzCompileCount("conv2d");
+  EXPECT_EQ(fuzz_compile_counts, 1); // input shape is out of fuzz range, so conv2d will fuzz_compile once
+  session.RemoveGraph(graph_id);
+}
+
+/**
+ * 测试思路
+ * 准备工作：
+ * 1、构造动态shape图，图中conv2d算子shape为{-2}
+ * 2、不打桩gentask，即跳过gentask
+ * 3、为FE的执行时泛化编译接口FuzzComile打桩
+ *
+ * 执行用例：
+ * 1、session配置graph option, 开启OPTION_EXEC_DYNAMIC_EXECUTE_MODE为dynamic_execute，不配置shape range。表示开启模糊编译
+ *    开启ge.shape_generalized_build_mode为shape_generalized，模拟adapter在训练时开启模糊编译传入的option
+ * 2、session add准备工作中构造的动态图
+ * 3、执行RunGraphAsync，给定input shape.  [2,2,100,2]
+ * 4、执行成功
+ *    校验FuzzComile函数被调用了1次，表示-2的conv2d算子发生了在线编译.
+ *
+ */
+TEST_F(DynamicGraphTest, TestFuzzCompileUnknownRankLoadWithOutKernel_GertTensor) {
+  FakeFuzzCompileEngine();
+  MockOnceForOnceSkipGenerateTask("AIcoreEngine", SkipGenerateTask, GenerateTaskForTaskWithHandle);
+  auto graph = BuildFuzzCompileUnknownRankGraph();
+  std::map<AscendString, AscendString> options;
+  options[OPTION_GRAPH_RUN_MODE] = "1";  // train
+  options[OPTION_EXEC_ENABLE_DUMP_DEBUG] = "1";
+  options[OPTION_EXEC_DUMP_PATH] = "./";
+  options[OPTION_EXEC_DUMP_DEBUG_MODE] = "aicore_overflow"; // OP_DEBUG_ATOMIC /  OP_DEBUG_ALL
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+
+  std::map<AscendString, AscendString> graph_options;
+  graph_options[OPTION_EXEC_DYNAMIC_EXECUTE_MODE] = "dynamic_execute";
+  graph_options["ge.shape_generalized_build_mode"] = "shape_generalized";
+
+  GeSession session(options);
+  GraphId graph_id = 1;
+  EXPECT_EQ(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
+
+  std::vector<Tensor> inputs;
+  inputs.emplace_back(CreateTensor({2,2,100,2}));
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(RunGraphAsync(session, graph_id, gert_inputs, outputs), SUCCESS);
 
   // check fuzz_compile called count when execute
   OpsKernelManager &kernel_manager = OpsKernelManager::GetInstance();

@@ -61,6 +61,23 @@ TEST_F(GraphConstructionTest, BasicGraphConstruction) {
   EXPECT_EQ(output_nodes.front().second, 0);
 }
 
+TEST_F(GraphConstructionTest, Test_AddWithTensorLike) {
+  // 创建一个输入tensor
+  auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
+  ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
+  // 验证图构建器状态 - 检查是否可以数值构建图
+  input_tensor = phony_2opi1i_1o(input_tensor, 3.14f, 1L);
+  auto graph = graph_builder_->Build({Add(input_tensor, 1.0f)});
+  EXPECT_NE(graph, nullptr);
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+  gert::SummaryChecker checker(compute_graph);
+  const std::map<std::string, size_t> &node_types_to_count = {
+    {"Data", 1}, {"Const", 3}, {"phony_2opi1i_1o", 1}, {"Add", 1}, {"NetOutput", 1}};
+  (void)checker.StrictDirectNodeTypes(node_types_to_count);
+  STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
+}
+
 TEST_F(GraphConstructionTest, UpdateFormatGraphConstruction) {
   // 创建一个输入tensor
   auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});

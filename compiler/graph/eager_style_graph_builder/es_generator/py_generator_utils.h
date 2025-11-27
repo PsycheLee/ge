@@ -11,137 +11,13 @@
 
 #include "utils.h"
 #include "cpp_generator.h"
+#include "py_gen_constants.h"
 #include <sstream>
-#include <unordered_map>
 #include <string>
 #include <vector>
 
 namespace ge {
 namespace es {
-
-// ==================== 常量定义 ====================
-
-namespace PyGenConstants {
-// 字符串常量
-constexpr const char *kPythonGeneratorName = "Python generator";
-constexpr const char *kCommentStart = "\"\"\"";
-constexpr const char *kCommentLinePrefix = " # ";
-constexpr const char *kCommentEnd = "\"\"\"";
-constexpr const char *kOutputSuffix = "Output";
-constexpr const char *kCtypesPrefix = "C";
-constexpr const char *kPerOpFilePrefix = "es_";
-constexpr const char *kPerOpFileSuffix = ".py";
-constexpr const char *kOwnerGraphBuilder = "owner_graph_builder";
-
-// 类型相关常量
-constexpr const char *kTensorHolderType = "TensorHolder";
-constexpr const char *kTensorHolderPtrType = "EsCTensorHolderPtr";
-constexpr const char *kGraphBuilderType = "GraphBuilder";
-constexpr const char *kGraphBuilderPtrType = "EsCGraphBuilderPtr";
-constexpr const char *kGraphType = "Graph";
-constexpr const char *kGraphPtrType = "ctypes.POINTER(EsCGraph)";
-constexpr const char *kDynamicGraphPtrType = "ctypes.POINTER(ctypes.POINTER(EsCGraph))";
-constexpr const char *kEsCTensorPtrType = "EsCTensorPtr";
-constexpr const char *kCtypesVoidPtr = "ctypes.c_void_p";
-constexpr const char *kCtypesInt64 = "ctypes.c_int64";
-constexpr const char *kCtypesCharP = "ctypes.c_char_p";
-constexpr const char *kCtypesFloat = "ctypes.c_float";
-constexpr const char *kCtypesBool = "ctypes.c_bool";
-constexpr const char *kCtypesInt = "ctypes.c_int";
-constexpr const char *kEsCTensor = "EsCTensor";
-
-// 字符串处理常量
-constexpr const char *kTrueValue = "true";
-constexpr const char *kFalseValue = "false";
-constexpr const char *kPythonTrue = "True";
-constexpr const char *kPythonFalse = "False";
-constexpr const char *kEmptyList = "[]";
-constexpr const char *kNoneValue = "None";
-constexpr const char *kDataTypePrefix = "DataType.";
-constexpr const char *kGePrefix = "ge::";
-constexpr const char *kUtf8Encoding = "utf-8";
-
-// 符号常量
-constexpr const char *kLeftCurlyBracket = "{";
-constexpr const char *kRightCurlyBracket = "}";
-constexpr const char *kLeftBracket = "[";
-constexpr const char *kRightBracket = "]";
-
-// 数值常量
-constexpr size_t kGePrefixLength = 4;  // ge::
-constexpr size_t kTrueLength = 4;
-constexpr size_t kFalseLength = 5;
-}  // namespace PyGenConstants
-
-// ==================== 类型映射结构 ====================
-
-struct PythonTypeMapping {
-  std::string ctypes_type;
-  std::string type_annotation;
-  std::string type_description;
-};
-
-class PythonValueHelper {
- public:
-  explicit PythonValueHelper(const OpDescPtr &op) {
-    for (const auto& ir_out: op->GetIrOutputs()) {
-      if (ir_out.second == kIrOutputDynamic) {
-        return ;
-      }
-    }
-    for (const auto &ir_in : op->GetIrInputs()) {
-      if (ir_in.second == kIrInputOptional) {
-        input_names_to_default_[ir_in.first] = true;
-      } else {
-        input_names_to_default_.clear();
-      }
-    }
-  }
-
-  bool IsInputHasDefault(const std::string &name) const {
-    return input_names_to_default_.count(name) > 0;
-  }
-
- private:
-  std::unordered_map<std::string, bool> input_names_to_default_;
-};
-
-class PythonTypeMapper {
- public:
-  static const PythonTypeMapping &GetTypeMapping(const std::string &av_type) {
-    static const std::unordered_map<std::string, PythonTypeMapping> type_map = {
-        {"VT_INT", {PyGenConstants::kCtypesInt64, "int", "int value"}},
-        {"VT_FLOAT", {PyGenConstants::kCtypesFloat, "float", "float value"}},
-        {"VT_STRING", {PyGenConstants::kCtypesCharP, "str", "string"}},
-        {"VT_BOOL", {PyGenConstants::kCtypesBool, "bool", "boolean value"}},
-        {"VT_DATA_TYPE", {PyGenConstants::kCtypesInt, "DataType", "DataType enum"}},
-        {"VT_LIST_INT", {PyGenConstants::kCtypesInt64, "List[int]", "list of integers"}},
-        {"VT_LIST_FLOAT", {PyGenConstants::kCtypesFloat, "List[float]", "list of floats"}},
-        {"VT_LIST_BOOL", {PyGenConstants::kCtypesBool, "List[bool]", "list of booleans"}},
-        {"VT_TENSOR", {PyGenConstants::kEsCTensor, "Tensor", "Tensor value"}},
-        {"VT_LIST_DATA_TYPE", {PyGenConstants::kCtypesInt64, "List[DataType]", "list of DataType"}},
-        {"VT_LIST_LIST_INT", {PyGenConstants::kCtypesFloat, "List[List[int]]", "list of list of integers"}},
-        {"VT_LIST_STRING", {PyGenConstants::kCtypesBool, "List[str]", "list of strings"}}};
-
-    auto it = type_map.find(av_type);
-    if (it == type_map.end()) {
-      throw std::runtime_error("Unsupported Python type: " + av_type);
-    }
-    return it->second;
-  }
-
-  static std::string GetCtypesType(const TypeInfo &type_info) {
-    return GetTypeMapping(type_info.av_type).ctypes_type;
-  }
-
-  static std::string GetTypeAnnotation(const TypeInfo &type_info) {
-    return GetTypeMapping(type_info.av_type).type_annotation;
-  }
-
-  static std::string GetTypeDescription(const TypeInfo &type_info) {
-    return GetTypeMapping(type_info.av_type).type_description;
-  }
-};
 
 // ==================== 名称生成工具 ====================
 
@@ -275,6 +151,25 @@ class SubgraphHandler {
  private:
   static std::string SubgraphName(const std::string &ir_name) {
     return ir_name;
+  }
+};
+
+// ==================== 输入处理工具 ====================
+
+class InputHandler {
+ public:
+  static bool SupportTensorLike(const OpDescPtr &op) {
+    return op->GetIrInputs().size() > 1;
+  }
+
+  static std::string GetTensorTypeUnion() {
+    return "Union[" + std::string(PyGenConstants::kTensorHolderType) + ", " + PyGenConstants::kTensorLikeType + "]";
+  }
+
+  static std::string GetTensorLikeConvertExpr(const std::string &var_name) {
+    std::ostringstream oss;
+    oss << "convert_to_tensor_holder(" << var_name << ", " << PyGenConstants::kOwnerGraphBuilder << ")";
+    return oss.str();
   }
 };
 
@@ -670,35 +565,45 @@ class StringConverter {
   }
 };
 
-static std::string GetOwnerGraphBuilderRecursively(const std::vector<std::pair<std::string, IrInputType>> &input_infos,
-                                                   size_t index) {
-  if (index >= input_infos.size()) {
-    throw std::runtime_error("GetOwnerGraphBuilderRecursively: index out of range: " + std::to_string(index));
+static void GenOwnerGraphBuilder(const std::pair<std::string, IrInputType> &input_info, std::stringstream &ss) {
+  const std::string &input_name = InName(input_info.first);
+  const IrInputType &input_type = input_info.second;
+
+  if (input_type == kIrInputRequired || input_type == kIrInputOptional) {
+    // 必需/可选输入，直接返回
+    ss << input_name << ".get_owner_builder()";
+    return;
   }
-
-  const auto &input = input_infos[index];
-  const std::string &input_name = InName(input.first);
-  const IrInputType &input_type = input.second;
-
-  if (input_type == kIrInputRequired) {
-    // 必需输入，直接返回
-    return input_name + "._builder";
-  } else if (input_type == kIrInputDynamic) {
+  if (input_type == kIrInputDynamic) {
     // 动态输入，使用列表的第一个元素
-    return input_name + "[0]._builder";
-  } else if (input_type == kIrInputOptional) {
-    // 可选输入，需要检查是否为None
-    if (index + 1 < input_infos.size()) {
-      std::string fallback = GetOwnerGraphBuilderRecursively(input_infos, index + 1);
-      return input_name + "._builder if " + input_name + " is not None else " + fallback;
-    } else {
-      // 最后一个输入，直接使用
-      return input_name + "._builder";
-    }
-  } else {
-    throw std::runtime_error("GetOwnerGraphBuilderRecursively: input type: " + std::to_string(input_type) +
-                             " is not valid");
+    ss << input_name << "[0].get_owner_builder()";
+    return;
   }
+  throw std::runtime_error("GetOwnerGraphBuilder: input type: " + std::to_string(input_type) + " is not valid");
+}
+
+static void GenOwnerGraphBuilder(const std::vector<std::pair<std::string, IrInputType>> &input_infos,
+                                 std::stringstream &ss) {
+  ss << "resolve_builder(";
+  bool first = true;
+
+  for (const auto &input : input_infos) {
+    if (!first) ss << ", ";
+    first = false;
+
+    const std::string &input_name = InName(input.first);
+    const IrInputType &input_type = input.second;
+
+    if (input_type == kIrInputRequired || input_type == kIrInputOptional) {
+      ss << input_name;
+    } else if (input_type == kIrInputDynamic) {
+      // 动态输入，如果列表不为空，展开列表；如果为空，展开 [None]
+      ss << "*(" << input_name << " if " << input_name << " else [None])";
+    } else {
+      throw std::runtime_error("GetOwnerGraphBuilder: input type: " + std::to_string(input_type) + " is not valid");
+    }
+  }
+  ss << ")" << std::endl;
 }
 }  // namespace es
 }  // namespace ge

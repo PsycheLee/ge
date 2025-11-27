@@ -13,12 +13,10 @@
 #include <map>
 #include <string>
 #include <vector>
-#include <set>
 #include "common/dump/dump_properties.h"
 #include "framework/common/ge_types.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_data_flow_api.h"
-#include "ge/ge_continuous_tensor_list_api.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/execute/model_executor.h"
 #include "ge/ge_allocator.h"
@@ -44,16 +42,17 @@ class InnerGeSession {
 
   Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream);
 
-  Status RunGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
+  Status RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
-  Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback);
+  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+      std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback);
 
   Status RunGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
                                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   Status RegisterCallBackFunc(
     const std::string &key,
-    const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback);
+    const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback);
 
   const GraphManager &getGraphManagerObj() const;
 

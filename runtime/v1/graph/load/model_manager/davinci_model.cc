@@ -45,6 +45,8 @@
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/platform_info_util.h"
 #include "hcom/hcom_topo_info.h"
+#include "common/memory/tensor_trans_utils.h"
+#include "external/hcom/hcom_topo_info.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
 
@@ -4823,7 +4825,7 @@ void DavinciModel::UpdateOutputTensorShape(std::vector<GeTensor> &output_tensor)
     }
   }
 }
-
+// 待删除，勿新增功能
 Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<Tensor> &outputs) {
   if (!output_data.blobs.empty()) {
     GELOGI("No need to generate output tensor info, model id:%u", model_id_);
@@ -4866,6 +4868,51 @@ Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<Te
 
   return SUCCESS;
 }
+
+Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<gert::Tensor> &outputs) {
+  if (!output_data.blobs.empty()) {
+    GELOGI("No need to generate output tensor info, model id:%u", model_id_);
+    return SUCCESS;
+  }
+
+  std::vector<int64_t> output_size_info;
+  std::vector<std::vector<int64_t>> output_shape_info;
+  const size_t output_num = output_buffer_size_.size();
+  for (size_t i = 0U; i < output_num; ++i) {
+    if (output_no_tiling_flag_[i] && (output_data_info_.find(static_cast<uint32_t>(i)) == output_data_info_.end())) {
+      GELOGW("output_data_info_[%zu] is empty.", i);
+      continue;
+    }
+
+    std::vector<int64_t> output_shape;
+    int64_t output_size = output_buffer_size_[i];
+    GE_CHK_STATUS_RET_NOLOG(BuildOutputShapeInfo(i, output_shape, output_size));
+
+    GELOGI("Output size is %" PRId64 ", output shape is %s.", output_size, ToString(output_shape).c_str());
+    output_size_info.push_back(output_size);
+    output_shape_info.push_back(output_shape);
+  }
+
+  GELOGI("Output blobs size:%zu, model id:%u", output_size_info.size(), model_id_);
+  for (size_t i = 0U; i < output_size_info.size(); ++i) {
+    const auto output_buffer = MakeShared<AlignedPtr>(output_size_info[i], kMemAlignment);
+    GE_CHECK_NOTNULL(output_buffer);
+    const GeTensorDesc tensor_desc(GeShape(output_shape_info[i]), FORMAT_ND, DT_FLOAT);
+    GeTensor ge_tensor(tensor_desc);
+    ge_tensor.SetData(output_buffer, static_cast<size_t>(output_size_info[i]));
+
+    void *const data_ptr = output_buffer->MutableGet();
+    output_data.blobs.push_back({data_ptr, static_cast<uint64_t>(output_size_info[i])});
+    gert::Tensor gert_tensor;
+    GE_ASSERT_SUCCESS(TensorTransUtils::GeTensor2GertTensor(ge_tensor, gert_tensor));
+    outputs.emplace_back(std::move(gert_tensor));
+    GELOGD("Output index:%zu, output dims is %s, data length:%" PRIu64 ".",
+           i, ToString(output_shape_info[i]).c_str(), output_size_info[i]);
+  }
+
+  return SUCCESS;
+}
+// 待删除，勿新增功能
 ///
 /// @ingroup ge
 /// @brief send Output Op result to upper layer
@@ -4909,6 +4956,45 @@ void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgs> &args, 
   }
 }
 
+///
+/// @ingroup ge
+/// @brief send Output Op result to upper layer
+/// @already malloced in ModelLoad, no need to malloc again
+/// @param [in] data_id: the index of output_data
+/// @param [in] rslt_flg: result flag
+/// @param [in] seq_end_flag: sequence end flag
+/// @param [out] output_data: real user output_data
+/// @return Status result
+/// @author
+///
+void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
+                                          std::vector<gert::Tensor> &outputs) {
+  if (listener_ == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
+    GELOGE(PARAM_INVALID, "listener_ is nullptr, check invalid, model id: %u", model_id_);
+    return;
+  }
+
+  if (is_getnext_sink_dynamic_) {
+    GELOGD("Reinit cur dynamic dims when getnext sink dynamic.");
+    cur_dynamic_dims_.clear();
+    cur_dynamic_dims_.resize(shape_of_cur_dynamic_dims_);
+    const auto ret = rtMemcpy(cur_dynamic_dims_.data(), shape_of_cur_dynamic_dims_ * sizeof(int32_t),
+                              netoutput_last_input_addr_, static_cast<uint64_t>(netoutput_last_input_size_),
+                              RT_MEMCPY_DEVICE_TO_HOST);
+    GE_CHK_RT_EXEC(ret, return);
+  }
+  OutputData output_data;
+  GELOGD("Cur dynamic dims is %s.", ToString(cur_dynamic_dims_).c_str());
+  if (GenOutputTensorInfo(output_data, outputs) != SUCCESS) {
+    return;
+  }
+
+  if (CopyOutputDataLegacy(output_data) != SUCCESS) {
+    OnComputeDoneWithResultCallback(args, data_id, INTERNAL_ERROR, outputs);
+  }
+}
+// 待删除，勿新增功能
 void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
                                         OutputData &output_data, bool seq_end_flag) {
   std::vector<Tensor> outputs;
@@ -4924,6 +5010,19 @@ void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, co
   }
 }
 
+void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
+  bool seq_end_flag) {
+  std::vector<gert::Tensor> outputs;
+  OutputData output_data;
+  if (!seq_end_flag || !has_output_node_) {
+    OnComputeDoneWithResultCallback(args, data_id, INTERNAL_ERROR, outputs);
+  } else {
+    AssembleListenerOutput(args, data_id, outputs);
+    GELOGW("End of sequence, model id: %u", model_id_);
+    OnComputeDoneWithResultCallback(args, data_id, END_OF_SEQUENCE, outputs);
+  }
+}
+// 待删除，勿新增功能
 void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
                                                    uint32_t result, std::vector<Tensor> &outputs) {
   // 静态shape和动态shape都启用了扩展模式
@@ -4942,7 +5041,37 @@ void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs
   }
 }
 
+void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
+                                                   uint32_t result, std::vector<gert::Tensor> &outputs) {
+  // 静态shape和动态shape都启用了扩展模式
+  std::shared_ptr<ActiveMemoryAllocator> mem_allocator = nullptr;
+  if (support_extend_memory_full_) {
+    mem_allocator =
+        SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
+    if (mem_allocator != nullptr) {
+      mem_allocator->Recycle(active_memorys_);
+    }
+  }
+  if ((args != nullptr) && (args->callback != nullptr)) {
+    args->callback(result, outputs);
+  } else {
+    OnComputeDoneWithResult(data_id, result, outputs);
+  }
+}
+// 待删除，勿新增功能
 void DavinciModel::OnComputeDoneWithResult(const uint32_t data_id, uint32_t result, std::vector<Tensor> &outputs) {
+  if (listener_ == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
+    GELOGE(PARAM_INVALID, "[Check][Param]listener_ is nullptr, check invalid.");
+    return;
+  }
+
+  GE_CHK_STATUS(listener_->OnComputeDone(model_id_, data_id, result, outputs),
+                "[Call][OnComputeDone] failed, model_id:%u, data_id:%u.", model_id_, data_id);
+}
+
+void DavinciModel::OnComputeDoneWithResult(const uint32_t data_id, uint32_t result,
+  std::vector<gert::Tensor> &outputs) {
   if (listener_ == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
     GELOGE(PARAM_INVALID, "[Check][Param]listener_ is nullptr, check invalid.");
@@ -4982,7 +5111,7 @@ void DavinciModel::ConstructActiveMemBaseAddrs() {
            allocation_ids_to_active_base_addr_[i]);
   }
 }
-
+// 待删除，勿新增功能
 void DavinciModel::Run() {
   SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
   const uint32_t run_dev_id = device_id_;
@@ -5134,6 +5263,147 @@ void DavinciModel::Run() {
   GELOGI("Model run end, model id:%u", model_id_);
 }
 
+void DavinciModel::RunV2() {
+  SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
+  const uint32_t run_dev_id = device_id_;
+  error_message::SetErrMgrContext(error_message::GetErrMgrContext());
+
+  GELOGI("Model Run thread start, model_id:%u.", model_id_);
+  ModelUtils::SetDevice(run_dev_id);
+
+  // set graphLevelSat
+  if (isGraphLevelSat_) {
+    (void)ge::rtSetStreamTag(rt_model_stream_, model_id_);
+  }
+  // DeviceReset before thread run finished!
+  GE_MAKE_GUARD(reset_device, [run_dev_id]() {
+    GE_CHK_STATUS(ModelUtils::ResetDevice(run_dev_id));
+  });
+
+  while (run_flg_) {
+    // Model hasn't truly started running before received data
+    const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
+    SetRunningFlag(false);
+    std::vector<gert::Tensor> outputs;
+    std::shared_ptr<RunArgsV2> args;
+    Status ret = data_inputer_v2_.Pop(args);
+    const bool close_terminated = (args == nullptr) || (ret != SUCCESS) ||
+      (!run_flg_);
+    if (close_terminated) {
+      GELOGW("args is null or data queue closed, exit!");
+      break;
+    }
+
+    if (!copy_host_input_indexes_.empty()) {
+      GELOGW("ge.exec.hostInputIndexes does not support RunGraphAsync!");
+    }
+
+    SetRunningFlag(true);
+    InputData current_data;
+    const std::vector<gert::Tensor> &inputs = args->input_tensor;
+    current_data.blobs.reserve(inputs.size());
+    current_data.shapes.reserve(inputs.size());
+    for (size_t i = 0U; i < inputs.size(); ++i) {
+      current_data.shapes.emplace_back(TensorTransUtils::GetDimsFromGertShape(inputs[i].GetStorageShape()));
+      DataBuffer data_blob;
+      data_blob.data = ValueToPtr(PtrToValue(inputs[i].GetAddr()));
+      data_blob.length = inputs[i].GetSize();
+      data_blob.placement = static_cast<uint32_t>(gert::TensorPlacementUtils::IsOnDevice(inputs[i].GetPlacement()) ?
+        ge::Placement::kPlacementDevice : ge::Placement::kPlacementHost);
+      current_data.blobs.push_back(data_blob);
+    }
+    if (MallocPhysicalMemory() != SUCCESS) {
+      OnComputeDoneWithResultCallback(args, 0U, INTERNAL_ERROR, outputs);
+      return;
+    }
+
+    // 当前流程模型的所有输入都走强制拷贝, 此处只需刷新1次就可以
+    args_manager_.InitDfxStage1Begin();
+    if (!is_first_time_model_execute_) {
+      // 首次刷新为all-one-time
+      uint32_t ret_up = kUpdatePolicyAllOneTime;
+      ConstructActiveMemBaseAddrs();
+      if (rt_model_stream_!=nullptr) {
+        GELOGW("model stream is null");
+      }
+      if (args_manager_.UpdateForExecute(ret_up, rt_model_stream_) != SUCCESS) {
+        GELOGE(FAILED, "UpdateForExecute, model_id:%u.", model_id_);
+        OnComputeDoneWithResultCallback(args, 0U, INTERNAL_ERROR, outputs);
+        return;
+      }
+      is_first_time_model_execute_ = true;
+    }
+    args_manager_.InitDfxStatsticsEnd();
+    args_manager_.PrintDfxStatistics();
+
+    // Model run indeedly start after received data.
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
+    GELOGI("Model thread Run begin, model id:%u, data index:%u.", model_id_, 0U);
+    ret = HandleInputData(current_data);
+    if (ret != SUCCESS) {
+      GELOGE(FAILED, "[Call][HandleInputData] handle input data failed, model_id:%u.", model_id_);
+      OnComputeDoneWithResultCallback(args, 0U, INTERNAL_ERROR, outputs);
+      continue;
+    }
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
+    GE_TIMESTAMP_START(rtModelExecute);
+    GELOGI("rtModelExecute start, model id:%u.", model_id_);
+    CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
+    auto rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+    if (rt_ret != RT_ERROR_NONE) {
+      OnComputeDoneWithResultCallback(args, 0U, INTERNAL_ERROR, outputs);
+      continue;
+    }
+    GELOGI("rtModelExecute end, model id:%u.", model_id_);
+    CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
+    GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(rtModelExecute, "rtModelExecute"));
+    iterator_count_++;
+
+    GE_TIMESTAMP_START(rtStreamSynchronizeWithTimeout);
+    GELOGI("rtStreamSynchronizeWithTimeout start, model id:%u.", model_id_);
+    rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
+    if (rt_ret == ACL_ERROR_RT_SOCKET_CLOSE) {
+      GELOGI("connect lost to model exec, befause socket closed, model_id:%u", model_id_);
+      ModelManager::GetInstance().SetSocketCloseStatus(true);
+    }
+    if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
+      is_stream_sync_timeout_ = true;
+      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
+                        stream_sync_timeout_, rt_ret);
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
+             rt_ret);
+      OnComputeDoneWithResultCallback(args, 0U, INTERNAL_ERROR, outputs);
+      return;
+    }
+    const bool model_abort = ((rt_ret == kSinkModelAbortNormal) || (rt_ret == kSinkModelAbortNormalNew));
+    if ((!model_abort) && (rt_ret != RT_ERROR_NONE)) {
+      const bool seq_end_flag = ((rt_ret == kSinkModelEndOfSequence) || (rt_ret == kSinkModelEndOfSequenceNew));
+      GELOGI("seq_end_flg: %d", static_cast<int32_t>(seq_end_flag));
+      ReturnSequenceResult(args, 0U, seq_end_flag);
+      continue;
+    }
+    GELOGI("rtStreamSynchronizeWithTimeout end, model id:%u, status:%s.", model_id_, model_abort ? "abort" : "normal");
+    GE_IF_BOOL_EXEC(is_first_execute_,
+                    GE_TIMESTAMP_EVENT_END(rtStreamSynchronizeWithTimeout, "Wait for rtStreamSynchronizeWithTimeout"));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
+    GE_TIMESTAMP_START(ReturnResult);
+    if (has_output_node_) {
+      AssembleListenerOutput(args, 0U, outputs);
+    }
+    GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(ReturnResult, "CopyDataFromDeviceToHost"));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_END));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SinkTimeProfile(0U, iterator_count_ - 1UL));
+    OnComputeDoneWithResultCallback(args, 0U, SUCCESS, outputs);
+    is_first_execute_ = false;
+    // model run finished
+    GELOGI("run iterator count is %" PRIu64 ", model_id:%u", iterator_count_, model_id_);
+  }
+  GELOGI("Model run end, model id:%u", model_id_);
+}
+
 ///
 /// @ingroup ge
 /// @brief call API provided by data inputer to destroy thread
@@ -5145,8 +5415,12 @@ Status DavinciModel::DestroyThread() {
   run_flg_ = false;
 
   data_inputer_.Stop();
+  data_inputer_v2_.Stop();
   if (thread_id_.joinable()) {
     thread_id_.join();
+  }
+  if (thread_id_v2_.joinable()) {
+    thread_id_v2_.join();
   }
 
   return SUCCESS;
@@ -5174,6 +5448,7 @@ Status DavinciModel::ModelRunStart() {
   GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
   error_context_ = error_message::GetErrMgrContext();
   thread_id_ = std::thread(&DavinciModel::Run, this);
+  thread_id_v2_ = std::thread(&DavinciModel::RunV2, this);
 
   GELOGI("model thread create success, model id:%u.", model_id_);
   return SUCCESS;
@@ -6965,6 +7240,11 @@ Status DavinciModel::InitModelStream(rtStream_t const stream) {
 
   // asynchronize mode, use user input stream.
   if (is_async_mode_) {
+    if (is_inner_model_stream_) {
+      // destroy stream that is bound with rt_model
+      (void)reusable_stream_allocator_->DestroyStream(rt_model_stream_, true);
+      rt_model_stream_ = nullptr;
+    }
     rt_model_stream_ = stream;
     is_inner_model_stream_ = false;
     return SUCCESS;
@@ -7034,17 +7314,10 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GELOGI("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, 0, static_cast<int32_t>(is_async_mode_));
   }
-  // gert::tensor入参的Nnexecute由ExecuteGraphWithStreamAsync调用，只支持异步场景
-  GE_ASSERT_TRUE(is_async_mode_);
 
-  if ((rt_model_stream_ != nullptr) && is_inner_model_stream_) {
-    GELOGI("need to destroy rt_model_stream_ %p", rt_model_stream_);
-    rt_stream_to_destroy_ = rt_model_stream_;
-  }
-
-  rt_model_stream_ = stream;
-  is_inner_model_stream_ = false;
-  last_execute_mode_ = ExecuteMode::ASYNCHRONIZATION;
+  GE_CHK_STATUS_RET(InitModelStream(stream), "[Init][ModelStream] failed, model_id:%u.", model_id_);
+  GE_ASSERT_TRUE(!(is_forbidden_stream_ && host_input_size_ != 0U),
+    "forbidden stream no support host input tensor option");
   is_dynamic_ = is_online_infer_dynamic_;
 
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
@@ -7071,7 +7344,15 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
     GetStageTimestampStart(kMdlExecute);
-    const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+    rtError_t rt_ret;
+    if (is_forbidden_stream_ && is_inner_model_stream_) {
+      // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
+      const int32_t stream_sync_timeout_exe = GetContext().StreamSyncTimeout();
+      GELOGD("[NnExecute] Get stream_sync_timeout_exe: %dms.", stream_sync_timeout_exe);
+      rt_ret = rtModelExecuteSync(rt_model_handle_, rt_model_stream_, 0U, stream_sync_timeout_exe);
+    } else {
+      rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+    }
     GetStageTimestampEnd(kMdlExecute);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
@@ -7079,7 +7360,23 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }
-
+  if (is_inner_model_stream_ &&
+    (is_prof_enabled || (ProfilingManager::Instance().ProfilingSubscribeOn()) || (!is_forbidden_stream_))) {
+    const auto rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
+    if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
+      is_stream_sync_timeout_ = true;
+      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
+             rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
+                        stream_sync_timeout_, rt_ret);
+      return FAILED;
+    }
+    if (rt_ret != RT_ERROR_NONE) {
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, ret:%d.", rt_ret);
+      return FAILED;
+    }
+  }
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageAfterRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
   GetStageTimestampStart(kCopyOutputData);
