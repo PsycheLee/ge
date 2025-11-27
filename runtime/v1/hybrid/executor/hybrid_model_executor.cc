@@ -364,8 +364,24 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
         copy_tensor.MutableTensorData().ShareFrom(arg_output.GetTensorData());
         uer_outputs.emplace_back(std::move(copy_tensor));
       } else {
+        // size使用没有padding的
+        const auto aligned_ptr = MakeShared<AlignedPtr>(output_size, kValAlignment);
+        GE_CHECK_NOTNULL(aligned_ptr);
+        auto data_buf = aligned_ptr->MutableGet();
+        GE_CHECK_NOTNULL(data_buf);
+        GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(output_size), arg_output.GetAddr(),
+                               static_cast<uint64_t>(output_size), RT_MEMCPY_DEVICE_TO_HOST));
+        GeTensor ge_tensor;
+        ge_tensor.SetData(aligned_ptr, static_cast<size_t>(output_size));
         gert::Tensor host_tensor;
-        GE_ASSERT_SUCCESS(TensorTransUtils::TransGertTensorToHost(arg_output, host_tensor));
+        GE_ASSERT_SUCCESS(TensorTransUtils::GeTensor2GertTensor(ge_tensor, host_tensor));
+
+        // shape, format, data type
+        host_tensor.MutableFormat() = arg_output.GetFormat();
+        host_tensor.SetDataType(arg_output.GetDataType());
+        host_tensor.MutableOriginShape() = arg_output.GetOriginShape();
+        host_tensor.MutableStorageShape() = arg_output.GetStorageShape();
+        host_tensor.MutableTensorData().SetPlacement(gert::TensorPlacement::kOnHost);
         uer_outputs.emplace_back(std::move(host_tensor));
       }
     } else {
