@@ -727,7 +727,17 @@ ge::Status callbackFunc1(uint32_t a, const std::map<std::string, ge::Tensor> b)
   return SUCCESS;
 }
 
+ge::Status callbackFuncGertTensor1(uint32_t a, const std::map<AscendString, gert::Tensor> &b)
+{
+  return SUCCESS;
+}
+
 ge::Status callbackFunc2(uint32_t a, const std::map<AscendString, ge::Tensor> b)
+{
+  return SUCCESS;
+}
+
+ge::Status callbackFuncGertTensor2(uint32_t a, const std::map<AscendString, gert::Tensor> &b)
 {
   return SUCCESS;
 }
@@ -1300,6 +1310,32 @@ TEST_F(UtestGraphManagerTest, test_push_summarydate2me) {
   EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
   graph_manager.RegisterCallBackFunc(summary, callbackFunc1);
   EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_push_summarydate2me_gert_tensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  const std::string summary = "Summary";
+  {
+    gert::Tensor te;
+    std::map<std::string, gert::Tensor> summary_data;
+    summary_data["data1"] = std::move(te);
+    EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), FAILED);
+  }
+  graph_manager.RegisterCallBackFunc(summary, callbackFuncGertTensor2);
+  {
+    gert::Tensor te;
+    std::map<std::string, gert::Tensor> summary_data;
+    summary_data["data1"] = std::move(te);
+    EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
+  }
+  graph_manager.RegisterCallBackFunc(summary, callbackFuncGertTensor1);
+  {
+    gert::Tensor te;
+    std::map<std::string, gert::Tensor> summary_data;
+    summary_data["data1"] = std::move(te);
+    EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
+  }
 }
 
 TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
@@ -2928,6 +2964,14 @@ TEST_F(UtestGraphManagerTest, CompileGraph_Error_StateInvalid) {
   graph_node->SetRunFlag(false);
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, {}), SUCCESS);
+
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  graph_node->SetGraph(graph);
+  graph_node->SetRunFlag(false);
+  graph_node->SetBuildFlag(false);
+  graph_manager.options_.local_fmk_op_flag = true;
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, {}), SUCCESS);
+  graph_node->SetBuildFlag(true);
 
   std::shared_ptr<GraphRebuildStateCtrl> rebuild_ctrl = std::make_shared<GraphRebuildStateCtrl>();
   rebuild_ctrl->AddGraph(graph_id, compute_graph);

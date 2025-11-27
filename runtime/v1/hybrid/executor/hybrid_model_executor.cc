@@ -12,31 +12,13 @@
 #include "graph/ge_context.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
-#include "runtime/gert_api.h"
+
 namespace ge {
 namespace hybrid {
 namespace {
 constexpr int32_t kDataOutputFirstIndex = 0;
 constexpr uint32_t kPlaceDeviceData = 1U;
 const size_t kValAlignment = 64U;
-/*
- * 为什么作为全局变量，而不作为HybridModelExecutor的成员变量？
- * 1. 作为全局变量，当so卸载时才析构。Tensor只要保证在GEFinalize之前释放就可以了。
- * 2. 如果作为HybridModelExecutor的成员变量，随着模型卸载而析构，就得要求Tensor在卸载模型前析构了。
- * 3. RunGraph返回给用户的Tensor，文档中并没有要求要在模型卸载前释放，因此2可能有兼容性问题。
- *
- * 多线程访问安全吗？
- * 基本安全，因为HostMemAllocator没有成员变量，是无状态的；
- * 另外由于同一个执行器也不支持多线程执行，因此申请出来的Tensor只有一个线程访问/释放，因此是安全的。
- */
-std::unique_ptr<Allocator> g_host_allocator = nullptr;
-Allocator *GetHostAllocator() {
-  if (g_host_allocator == nullptr) {
-    g_host_allocator = gert::AllocatorFactory::Create(gert::TensorPlacement::kOnHost);
-    GE_ASSERT_NOTNULL(g_host_allocator);
-  }
-  return g_host_allocator.get();
-}
 }
 
 Status HybridModelExecutor::InitInputDesc() {
@@ -383,7 +365,7 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
         uer_outputs.emplace_back(std::move(copy_tensor));
       } else {
         gert::Tensor host_tensor;
-        GE_ASSERT_SUCCESS(TensorTransUtils::TransGertTensorToHost(GetHostAllocator(), arg_output, host_tensor));
+        GE_ASSERT_SUCCESS(TensorTransUtils::TransGertTensorToHost(arg_output, host_tensor));
         uer_outputs.emplace_back(std::move(host_tensor));
       }
     } else {

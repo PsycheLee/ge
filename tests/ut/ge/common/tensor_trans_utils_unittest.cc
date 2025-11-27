@@ -226,9 +226,12 @@ TEST_F(UtestTensorTransUtils, TransGertTensorToHost_WithShareFrom) {
   ASSERT_EQ(TensorTransUtils::GeTensor2GertTensor(ge_tensor, device_gert_tensor), SUCCESS);
   EXPECT_EQ(TensorCheckUtils::CheckGeTensorEqGertTensor(ge_tensor, device_gert_tensor), SUCCESS);
 
-  auto allocator = gert::AllocatorFactory::Create("", gert::TensorPlacement::kOnHost);
-  ASSERT_EQ(TensorTransUtils::TransGertTensorToHost(allocator.get(), device_gert_tensor,
+  ASSERT_EQ(TensorTransUtils::TransGertTensorToHost(device_gert_tensor,
     host_gert_tensor), SUCCESS);
+
+  // address 64 aligned
+  auto addr = host_gert_tensor.GetAddr();
+  EXPECT_EQ(PtrToValue(addr) % 64, 0);
 
   // 释放device gert_tensor
   EXPECT_EQ(TensorCheckUtils::CheckGeTensorEqGertTensor(ge_tensor, device_gert_tensor), SUCCESS);

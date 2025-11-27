@@ -101,28 +101,6 @@ private:
   size_t count_;
 };
 
-graphStatus HostMemManager(gert::TensorAddress addr, gert::TensorOperateType operate_type, void **out) {
-  GE_ASSERT_NOTNULL(addr);
-  if (operate_type == gert::TensorOperateType::kFreeTensor) {
-    auto mem_block = reinterpret_cast<MemBlock *>(addr);
-    mem_block->Free();
-    return SUCCESS;
-  }
-  if (operate_type == gert::TensorOperateType::kGetTensorAddress) {
-    GE_ASSERT_NOTNULL(out);
-    auto mem_block = reinterpret_cast<MemBlock *>(addr);
-    *out = mem_block->GetAddr();
-    return SUCCESS;
-  }
-  if (operate_type == gert::TensorOperateType::kPlusShareCount) {
-    auto mem_block = reinterpret_cast<MemBlock *>(addr);
-    mem_block->AddCount();
-    return SUCCESS;
-  }
-  GELOGE(ge::PARAM_INVALID, "Unexpected operate type %d", static_cast<int32_t>(operate_type));
-  return GRAPH_FAILED;
-}
-
 std::vector<int64_t> GetDimsFromGertShape(const gert::Shape &gert_shape) {
   std::vector<int64_t> dims;
   for (size_t i = 0U; i < gert_shape.GetDimNum(); ++i) {
@@ -462,22 +440,23 @@ Status TensorTransUtils::Tensors2GertTensors(const std::vector<Tensor> &ge_tenso
   return SUCCESS;
 }
 
-Status TensorTransUtils::TransGertTensorToHost(Allocator *host_allocator, const gert::Tensor &device_tensor,
-    gert::Tensor &host_tensor) {
-  GE_ASSERT_NOTNULL(host_allocator);
+Status TensorTransUtils::TransGertTensorToHost(const gert::Tensor &device_tensor, gert::Tensor &host_tensor) {
+  GeTensor ge_tensor;
+  const auto aligned_ptr = MakeShared<AlignedPtr>(device_tensor.GetSize(), kValAlignment);
+  GE_CHECK_NOTNULL(aligned_ptr);
+  auto data_buf = aligned_ptr->MutableGet();
+  GE_CHECK_NOTNULL(data_buf);
+  GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(device_tensor.GetSize()), device_tensor.GetAddr(),
+                         static_cast<uint64_t>(device_tensor.GetSize()), RT_MEMCPY_DEVICE_TO_HOST));
+  ge_tensor.SetData(aligned_ptr, device_tensor.GetSize());
+  GE_ASSERT_SUCCESS(GeTensor2GertTensor(ge_tensor, host_tensor));
 
   // shape, format, data type
   host_tensor.MutableFormat() = device_tensor.GetFormat();
   host_tensor.SetDataType(device_tensor.GetDataType());
   host_tensor.MutableOriginShape() = device_tensor.GetOriginShape();
   host_tensor.MutableStorageShape() = device_tensor.GetStorageShape();
-
-  auto mem_block = host_allocator->Malloc(device_tensor.GetSize());
-  GE_ASSERT_NOTNULL(mem_block, "malloc %zu bytes host memory failed", device_tensor.GetSize());
-  host_tensor.SetData(gert::TensorData{mem_block, HostMemManager, mem_block->GetSize(),
-    gert::TensorPlacement::kOnHost});
-  GE_CHK_RT_RET(rtMemcpy(mem_block->GetAddr(), mem_block->GetSize(), device_tensor.GetAddr(),
-                         device_tensor.GetSize(), RT_MEMCPY_DEVICE_TO_HOST));
+  host_tensor.MutableTensorData().SetPlacement(gert::TensorPlacement::kOnHost);
   return SUCCESS;
 }
 

@@ -58,8 +58,7 @@ class TensorTransUtils {
   static Status Tensors2GertTensors(const std::vector<Tensor> &ge_tensors,
     std::vector<gert::Tensor> &gert_tensors);
 
-  static Status TransGertTensorToHost(Allocator *host_allocator, const gert::Tensor &device_tensor,
-    gert::Tensor &host_tensor);
+  static Status TransGertTensorToHost(const gert::Tensor &device_tensor, gert::Tensor &host_tensor);
   static std::vector<gert::Tensor> ShareFromGertTenosrs(const std::vector<gert::Tensor> &gert_tensors);
 };
 } // ge
