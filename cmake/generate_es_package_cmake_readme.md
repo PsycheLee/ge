@@ -241,7 +241,8 @@ pip install output/whl/es_math-1.0.0-py3-none-any.whl
 ```
 
 ```python
-from es_math import Add
+# 通过 entry_point 机制自动加载的插件，使用统一的导入方式
+from ge.es.math import Add
 from ge.es import GraphBuilder
 
 builder = GraphBuilder("my_graph")
@@ -251,11 +252,12 @@ input2 = builder.create_const_float(2.0)
 result = Add(input1, input2)
 graph = builder.build()
 ```
-**计划支持**：后续计划支持更加统一的导入方式, 如：
-```python
-from ge.es.math import Add
-from ge.es import GraphBuilder
-```
+
+**说明**：
+- 插件通过 entry_point 机制自动加载，导入路径为 `ge.es.<module_name>`
+- `module_name` 是从 `ES_LINKABLE_AND_ALL_TARGET` 去掉 `es_` 前缀得到的（如 `es_math` → `math`）
+- 可以使用 `ge.es.list_plugins()` 查看所有已加载的插件名称
+- 可以使用 `ge.es.get_plugin('math')` 检查插件是否存在（返回模块对象或 None）。
 
 ## 命名规则
 

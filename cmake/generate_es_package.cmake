@@ -748,6 +748,9 @@ exit 1
         message(STATUS "add_es_library: Set _GLIBCXX_USE_CXX11_ABI=0 for ABI compatibility")
     endif ()
 
+    # 13.1.1 在 Release 配置下添加 -s 选项去除符号表
+    target_link_options(${SO_NAME} PRIVATE $<$<CONFIG:Release>:-s>)
+
     # 13.2 准备头文件搜索路径列表（供 SO 和 IMPORTED library 共用）
     set(ES_INCLUDE_DIRS ${GEN_CODE_DIR} ${INCLUDE_DIR})
 
@@ -834,6 +837,11 @@ setup(
     author='Huawei Technologies Co., Ltd.',
     packages=find_packages(),
     python_requires='>=3.7',
+    entry_points={
+        'ge.es.plugins': [
+            '${MODULE_NAME} = ${PYTHON_PKG_NAME}:get_module',
+        ],
+    },
     classifiers=[
         'Development Status :: 4 - Beta',
         'Intended Audience :: Developers',
@@ -856,6 +864,12 @@ message(STATUS \"Created setup.py for package '${ARG_ES_LINKABLE_AND_ALL_TARGET}
     file(WRITE ${CREATE_INIT_SCRIPT} "# Auto-generated script for creating __init__.py
 file(WRITE \"${PYTHON_PKG_DIR}/__init__.py\" \"# Auto-generated ES API for ${ARG_ES_LINKABLE_AND_ALL_TARGET}
 from .es_${MODULE_NAME}_ops import *
+
+__all__ = [name for name in dir() if not name.startswith('_')]
+
+def get_module():
+    import sys
+    return sys.modules[__name__]
 \")
 ")
 
