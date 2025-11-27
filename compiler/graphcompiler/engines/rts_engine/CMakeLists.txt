@@ -1,7 +1,7 @@
 #------------------------- public ----------------------------
 protobuf_generate(rts_engine_proto rts_engine_proto_c rts_engine_proto_h
-                ${CMAKE_CURRENT_SOURCE_DIR}/proto/task.proto
-                ${CMAKE_CURRENT_SOURCE_DIR}/proto/om.proto
+                ${METADEF_PROTO_DIR}/task.proto
+                ${METADEF_PROTO_DIR}/om.proto
                 TARGET)
 
 set(rts_engine_source
