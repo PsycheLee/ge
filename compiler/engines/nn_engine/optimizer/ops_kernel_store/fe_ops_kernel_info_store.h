@@ -193,6 +193,8 @@ class FEOpsKernelInfoStore : public ge::OpsKernelInfoStore, public std::enable_s
 
   void GetAndSetCustomOpFilePath(const ge::NodePtr &node, const FEOpsStoreInfo &ops_store) const;
 
+  void SetOpsPathNamePrefix(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_ptr) const;
+
   Status GetDefFeOpsStoreInfo(FEOpsStoreInfo &fe_ops_store);
 
   Status GetOpImplyRealPath(std::string op_imply_relative_path, const OpImplType &op_impl_type,

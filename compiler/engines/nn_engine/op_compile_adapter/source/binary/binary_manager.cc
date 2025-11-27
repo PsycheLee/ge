@@ -351,8 +351,17 @@ bool BinaryManager::GetBinaryFileName(const OpBuildTaskPtr &opTask, std::string 
         (void)pOpInfo->GetOpFileName(binaryFileNameByOpFile);
         pOpInfo->GetOpType(binaryFileName);
         pOpInfo->NormalizeFuncName(binaryFileName);
+    } 
+    std::string opsPathNamePrefix = "";
+    std::string binaryFile;
+    if (opTask->opNodes.size() == 1) {
+        (void)ge::AttrUtils::GetStr(opTask->opNodes[0]->GetOpDesc(), OPS_PATH_NAME_PREFIX, opsPathNamePrefix);
     }
-    std::string binaryFile = filePath + binaryFileName + ".json";
+    if (opsPathNamePrefix != "") {
+        binaryFile = filePath + opsPathNamePrefix + "/" + binaryFileName + ".json";
+    } else {
+        binaryFile = filePath + binaryFileName + ".json";
+    }
     binaryFileRealPath = RealPath(binaryFile);
     if (binaryFileRealPath.empty()) {
         TE_DBGLOG("Node(%s) binary file(%s) does not exist, try to find the binary file which assembly by opFile",
@@ -1500,8 +1509,10 @@ bool BinaryManager::ReuseBinKernelBySimpleKey(const OpBuildTaskPtr &opTask)
     }
     TE_DBGLOG("Node(%s) jsonFilePath = [%s], binaryPath = [%s]",
               opName.c_str(), jsonFilePath.c_str(), binaryPath.c_str());
-    jsonFilePath = binaryPath + jsonFilePath;
-    std::string jsonFileRealPath = RealPath(jsonFilePath);
+    std::string opsPathNamePrefix;
+    (void)ge::AttrUtils::GetStr(opTask->opNodes[0]->GetOpDesc(), OPS_PATH_NAME_PREFIX, opsPathNamePrefix);
+    AssembleJsonPath(opsPathNamePrefix, binaryPath, jsonFilePath);
+    std::string jsonFileRealPath = RealPath(binaryPath);
     if (jsonFileRealPath.empty()) {
         TE_DBGLOG("Node(%s) json file(%s) does not exist.", opName.c_str(), jsonFilePath.c_str());
         return false;

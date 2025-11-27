@@ -181,7 +181,7 @@ bool BinaryManager::IsBinaryFileValid(bool isOm, const OpBuildTaskPtr &opTask,
     GetBinaryPath(opTask, isOm, true, jsonFilePath);
 
     std::string opName = GetTaskNodeName(opTask);
-    if (!GetJsonFilePathInBinList(opName, binListJson, jsonFilePath)) {
+    if (!GetJsonFilePathInBinList(opTask, binListJson, jsonFilePath)) {
         TE_DBGLOGF("Node(%s) get json file path did not succeed.", opName.c_str());
         return false;
     }
@@ -303,9 +303,10 @@ bool BinaryManager::CheckConditionsForReuse(const OpBuildTaskPtr &opTask) const
     return CheckJitCompileForBinReuse(opTask);
 }
 
-bool BinaryManager::GetJsonFilePathInBinList(const std::string &opName, const json &binListJson,
-                                               std::string &jsonFilePath)
+bool BinaryManager::GetJsonFilePathInBinList(const OpBuildTaskPtr &opTask, const json &binListJson,
+                                             std::string &jsonFilePath)                         
 {
+    std::string opName = GetTaskNodeName(opTask);
     auto iter = binListJson.find(BIN_INFO);
     if (iter == binListJson.end()) {
         TE_DBGLOGF("Node(%s) do not get bin info.", opName.c_str());
@@ -327,7 +328,11 @@ bool BinaryManager::GetJsonFilePathInBinList(const std::string &opName, const js
         return false;
     }
     TE_DBGLOG("Node(%s) get bin info file path:%s.", opName.c_str(), binFilePath.c_str());
-    jsonFilePath += binFilePath;
+    std::string opsPathNamePrefix = "";
+    if (opTask->opNodes.size() == 1 && opTask->opNodes[0] != nullptr) {
+        (void)ge::AttrUtils::GetStr(opTask->opNodes[0]->GetOpDesc(), OPS_PATH_NAME_PREFIX, opsPathNamePrefix);
+    }
+    AssembleJsonPath(opsPathNamePrefix, jsonFilePath, binFilePath);
     return true;
 }
 

@@ -372,6 +372,7 @@ TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_par
   FE_MAKE_SHARED(tbe_op_info_ptr = std::make_shared<te::TbeOpInfo>(op_name, comp_para.op_dsl_file_path, opFuncName,
                                                                    GetCoreType(engine_name)), return nullptr);
   tbe_op_info_ptr->SetRealName(op_desc->GetName());
+  GetAndSetOpsPathNamePrefix(comp_para.op_kernel_info_ptr, *tbe_op_info_ptr);
 
   bool is_dynamic_impl = IsOpDynamicImpl(op_desc);
   tbe_op_info_ptr->SetDynamicImpl(is_dynamic_impl);
@@ -2188,6 +2189,7 @@ bool TbeOpStoreAdapter::CheckSupport(const ge::NodePtr &node, CheckSupportParam 
   }
 
   te::TbeOpInfo op_info(op_name, op_dsl_file_path, op_type, engine_name_);
+  GetAndSetOpsPathNamePrefix(check_param.op_kernel_ptr, op_info);
   if (!AssembleTbeByMixPrecisionMode(node, check_param.op_kernel_ptr,
       is_dynamic_impl, op_info)) {
     return false;
@@ -2304,6 +2306,7 @@ bool TbeOpStoreAdapter::GetSelectOpFormat(const ge::NodePtr &node, std::string &
 }
 
 void TbeOpStoreAdapter::SetPrebuildPattern(const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &op_info) const {
+  GetAndSetOpsPathNamePrefix(op_kernel_info_ptr, op_info);
   std::string prebuild_pattern = op_kernel_info_ptr->GetPrebuildPattern();
   if (prebuild_pattern == kStrDynamic || prebuild_pattern == kFunc) {
     if (GetOpSpecificInfoByKey(op_info, kStrPrebuildPattern, prebuild_pattern) != SUCCESS) {
@@ -2369,6 +2372,7 @@ Status TbeOpStoreAdapter::GetDynamicPromoteType(const ge::NodePtr &node, const O
   }
 
   te::TbeOpInfo op_info(op_desc_ptr->GetName(), op_dsl_file_path, op_desc_ptr->GetType(), engine_name_);
+  GetAndSetOpsPathNamePrefix(op_kernel_info_ptr, op_info);
   if (tbe_info_assembler_ptr_->AssembleTbeInfo(node, op_kernel_info_ptr, engine_name_, op_info) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s type %s.",
                     op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
@@ -2800,6 +2804,7 @@ Status TbeOpStoreAdapter::SetTbeOpSliceInfo(const ge::NodePtr &node_ptr, OpKerne
   }
 
   te::TbeOpInfo op_info(op_name, op_dsl_file_path, op_type, engine_name_);
+  GetAndSetOpsPathNamePrefix(op_kernel_info_ptr, op_info);
   if (tbe_info_assembler_ptr_->AssembleTbeInfo(node_ptr, op_kernel_info_ptr, engine_name_, op_info) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s type %s.",
                     op_name.c_str(), op_type.c_str());
@@ -2910,6 +2915,15 @@ bool TbeOpStoreAdapter::GetOpDslFilePath(const ge::OpDescPtr &op_desc, const OpK
   FE_LOGD("Op dsl file path of op[%s, %s] is [%s].",
           op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_dsl_file_path.c_str());
   return true;
+}
+
+void TbeOpStoreAdapter::GetAndSetOpsPathNamePrefix(const OpKernelInfoPtr &op_kernel_info_ptr,
+                                                   te::TbeOpInfo &tbe_op_info) const {
+  if (op_kernel_info_ptr == nullptr) {
+    return;
+  }
+  std::string ops_path_name_prefix = op_kernel_info_ptr->GetOpsPathNamePrefix();
+  tbe_op_info.SetOpsPathNamePrefix(ops_path_name_prefix);
 }
 
 Status TbeOpStoreAdapter::GetOpUniqueKeys(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
