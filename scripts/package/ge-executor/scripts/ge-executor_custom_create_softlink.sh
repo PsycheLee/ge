@@ -86,15 +86,3 @@ python_dir_chmod_reset() {
     fi
     chmod u+w "$dir" > /dev/null 2>&1
 }
-
-WHL_INSTALL_DIR_PATH="$install_path/$version_dir/python/site-packages"
-WHL_SOFTLINK_INSTALL_DIR_PATH="$install_path/$latest_dir/python/site-packages"
-
-mkdir -p "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-python_dir_chmod_reset "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-
-create_softlink_if_exists "${WHL_INSTALL_DIR_PATH}" "$WHL_SOFTLINK_INSTALL_DIR_PATH" "superkernel"
-create_softlink_if_exists "${WHL_INSTALL_DIR_PATH}" "$WHL_SOFTLINK_INSTALL_DIR_PATH" "superkernel-*.dist-info"
-
-python_dir_chmod_set "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-python_dir_chmod_set "$(dirname $WHL_SOFTLINK_INSTALL_DIR_PATH)"

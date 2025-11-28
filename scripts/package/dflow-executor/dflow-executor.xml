@@ -13,7 +13,7 @@
     </package_info>
     <version_info install="true" install_path="dflow-executor" install_own="$username:$usergroup" install_mod="440"/>
     <generate_info value="dflow-executor_version.h" dst_path="share/info/dflow-executor" install_path="$(TARGET_ENV)/include/version" install_mod="440" install_type="devel" generator="version_header">
-       <DFLOW_VERSION>$(VERSION_DIR)</DFLOW_VERSION>
+       <DFLOW_VERSION>$(ASCEND_VER)</DFLOW_VERSION>
        <DFLOW_TIMESTAMP>$(TIMESTAMP_NO)</DFLOW_TIMESTAMP>
     </generate_info>
     <generate_info value="scene.info" dst_path="share/info/dflow-executor" install_path="share/info/dflow-executor" install_mod="440">
