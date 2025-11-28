@@ -16,19 +16,31 @@ template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
                            const AscendC::LocalTensor<T> &src2, const uint32_t calCount,
                            AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
+  if constexpr (std::is_same_v<T, float>) {
+    Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
+  } else {
+    Power(dst, src1, src2, tmp_buf, calCount);
+  }
 }
 
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1, const T &src2,
                            const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
+  if constexpr (std::is_same_v<T, float>) {
+    Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
+  } else {
+    Power(dst, src1, src2, tmp_buf, calCount);
+  }
 }
 
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, const AscendC::LocalTensor<T> &src2,
                            const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
+  if constexpr (std::is_same_v<T, float>) {
+    Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
+  } else {
+    Power(dst, src1, src2, tmp_buf, calCount);
+  }
 }
 
 template <typename T>
@@ -44,7 +56,11 @@ inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, co
   LocalTensor<uint8_t> left_tmp_buf = tmp_buf[2*ONE_BLK_SIZE].template ReinterpretCast<uint8_t>();
   Duplicate(src1_buf, src1, block_cnt);
   // 调用Power基础API：tensor(block size) + scalar
-  Power<T, false, pow_config>(dst_buf, src1_buf, src2, left_tmp_buf, block_cnt);
+  if constexpr (std::is_same_v<T, float>) {
+    Power<T, false, pow_config>(dst_buf, src1_buf, src2, left_tmp_buf, block_cnt);
+  } else {
+    Power(dst_buf, src1_buf, src2, left_tmp_buf, block_cnt);
+  }
   // 取block tensor中的一个scalar元素，扩充为dst size长度的tensor
   Duplicate(dst, dst_buf.GetValue(0), dst.GetSize());
 }
