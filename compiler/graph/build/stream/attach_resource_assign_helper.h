@@ -59,6 +59,7 @@ struct AttachedResourceInfoV2 {
                           // 即：不填时则按照默认name复用
   std::vector<int64_t> depend_value_input_indices; // 可选，用于表达值依赖，默认为空
   bool required = false; // 可选，true表示必须申请，false表示可以申请不到，默认为false
+  bool force_reuse = false; // 可选，当设置为true时，GE在拼接新的reuse_key时不拼上主流stream id，默认为false
 
   int64_t resource_id; // GE分配完成后的stream/event/notify id
   bool is_valid = false; // GE分配后，成功返回true，失败返回false
