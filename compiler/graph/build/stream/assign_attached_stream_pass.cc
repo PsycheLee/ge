@@ -12,13 +12,14 @@
 #include "graph/debug/ge_attr_define.h"
 
 namespace {
-std::string CalcuAttachedStreamReuseKey(const std::string &usage_name, const std::string &reuse_key,
+// 如果force_reuse为true则不拼主流id
+std::string CalcuAttachedStreamReuseKey(const std::string &usage_name, const std::string &reuse_key, bool force_reuse,
                                         const ge::OpDescPtr &op_desc) {
-  return std::string()
-      .append(reuse_key)
-      .append(usage_name)
-      .append("_stream_")
-      .append(std::to_string(op_desc->GetStreamId()));
+  std::string new_reuse_key = std::string().append(reuse_key).append(usage_name);
+  if (!force_reuse) {
+    new_reuse_key.append("_stream_").append(std::to_string(op_desc->GetStreamId()));
+  }
+  return new_reuse_key;
 }
 }
 namespace ge {
@@ -134,9 +135,12 @@ Status AssignAttachedStreamPass::CheckAndGetAttachedStreamInfoV2(
     // name 必填，reuse_key选填，不填则按照name复用
     GE_ASSERT_TRUE(AttrUtils::GetStr(attr, ATTR_NAME_ATTACHED_RESOURCE_NAME, cur_attached_stream_info.name));
     (void) AttrUtils::GetStr(attr, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, cur_attached_stream_info.reuse_key);
+    (void) AttrUtils::GetBool(attr, ATTR_NAME_ATTACHED_RESOURCE_FORCE_REUSE, cur_attached_stream_info.force_reuse);
     // 当主流不一致时，从流不复用，保证最大并发，如果流不够，最终依赖流复用解决
+    // 当force_reuse为true时，表示跨主流复用从流
     cur_attached_stream_info.reuse_key =
-        CalcuAttachedStreamReuseKey(cur_attached_stream_info.name, cur_attached_stream_info.reuse_key, op_desc);
+        CalcuAttachedStreamReuseKey(cur_attached_stream_info.name, cur_attached_stream_info.reuse_key,
+                                    cur_attached_stream_info.force_reuse, op_desc);
     (void) AttrUtils::GetBool(attr, ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, cur_attached_stream_info.required);
     GELOGD("Op [%s %s] get [%s] successfully.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
            cur_attached_stream_info.ToString("stream").c_str());
@@ -160,11 +164,14 @@ Status AssignAttachedStreamPass::SetAttachedStreamV2(const OpDescPtr &op_desc, c
   for (auto &attr : attached_stream_info_list_from_attr) {
     std::string attr_name;
     std::string attr_reuse_key;
+    bool force_reuse = false;
     // name 必填，reuse_key选填，不填则按照name复用
     GE_ASSERT_TRUE(AttrUtils::GetStr(attr, ATTR_NAME_ATTACHED_RESOURCE_NAME, attr_name));
     (void) AttrUtils::GetStr(attr, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, attr_reuse_key);
-    GELOGD("Try set stream id, reuse key is %s, reuse_key_from_attr is %s", reuse_key.c_str(), attr_reuse_key.c_str());
-    const std::string calc_reuse_key = CalcuAttachedStreamReuseKey(attr_name, attr_reuse_key, op_desc);
+    (void) AttrUtils::GetBool(attr, ATTR_NAME_ATTACHED_RESOURCE_FORCE_REUSE, force_reuse);
+    GELOGI("Try set stream id, reuse key is %s, reuse_key_from_attr is %s，force_reuse is %d", reuse_key.c_str(),
+           attr_reuse_key.c_str(), static_cast<int32_t>(force_reuse));
+    const std::string calc_reuse_key = CalcuAttachedStreamReuseKey(attr_name, attr_reuse_key, force_reuse, op_desc);
     if (calc_reuse_key != reuse_key) {
       continue;
     }
