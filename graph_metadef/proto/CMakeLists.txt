@@ -33,6 +33,8 @@ set(METADEF_PROTO_LIST
         "${METADEF_PROTO_DIR}/aicpu/cpu_tensor_shape.proto"
         "${METADEF_PROTO_DIR}/aicpu/cpu_tensor.proto"
         "${METADEF_PROTO_DIR}/ascendc_ir.proto"
+        "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+        "${METADEF_PROTO_DIR}/task_mobile.proto"
         )
 
 set(METADEF_ATTR_GROUP_PROTO_LIST
@@ -51,6 +53,8 @@ set(METADEF_GRAPH_PROTO_SRCS
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/onnx/ge_onnx.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/var_manager.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/flow_model.pb.cc"
+        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/ge_ir_mobile.pb.cc"
+        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/task_mobile.pb.cc"
         )
 
 if(NOT DEFINED BUILD_COMPONENT)

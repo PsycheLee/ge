@@ -15,7 +15,7 @@
 #include "model.h"
 
 class EvaluatorDataParallel {
-public:
-    std::vector<int> run(Model &model, Cluster &cluster, int batchSize = 32);
+ public:
+  std::vector<int> run(Model &model, Cluster &cluster, int batchSize = 32);
 };
 #endif

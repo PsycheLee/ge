@@ -166,22 +166,13 @@ remove_last_license() {
 }
 
 WHL_INSTALL_DIR_PATH="${common_parse_dir}/python/site-packages"
-GE_COMPILER_NAME="ge-compiler"
+DATAFLOW_NAME="dataflow"
+LLM_DATADIST_NAME="llm_datadist_v1"
 
 custom_uninstall() {
-    if [ -z "$common_parse_dir/ge-compiler" ]; then
+    if [ -z "$common_parse_dir/share/info/ge-compiler" ]; then
         log "ERROR" "ERR_NO:0x0001;ERR_DES:ge-compiler directory is empty"
         exit 1
-    fi
-
-    if [ "$hetero_arch" != "y" ]; then
-        local arch_name="$(get_arch_name $common_parse_dir/ge-compiler)"
-        local ref_dir="$common_parse_dir/ge-compiler/lib64/stub/linux/$arch_name"
-        remove_stub_softlink "$ref_dir" "$common_parse_dir/ge-compiler/lib64/stub"
-    else
-        local arch_name="$(get_arch_name $common_parse_dir/ge-compiler)"
-        local ref_dir="$common_parse_dir/ge-compiler/lib64/stub/linux/$arch_name"
-        remove_stub_softlink "$ref_dir" "$common_parse_dir/ge-compiler/lib64/stub"
     fi
 
     if [ "$hetero_arch" != "y" ]; then
@@ -192,7 +183,8 @@ custom_uninstall() {
         chmod +w -R "${WHL_INSTALL_DIR_PATH}/dataflow-*.dist-info" 2> /dev/null
 
         log "INFO" "uninstall ge-compiler tool begin..."
-        whl_uninstall_package "${GE_COMPILER_NAME}" "${WHL_INSTALL_DIR_PATH}"
+        whl_uninstall_package "${DATAFLOW_NAME}" "${WHL_INSTALL_DIR_PATH}"
+        whl_uninstall_package "${LLM_DATADIST_NAME}" "${WHL_INSTALL_DIR_PATH}"
         log "INFO" "ge-compiler tool uninstalled successfully!"
     fi
 

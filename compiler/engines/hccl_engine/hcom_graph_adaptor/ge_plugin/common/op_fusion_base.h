@@ -13,7 +13,6 @@
 
 #include "op_fusion_base_pub.h"
 
-namespace hccl {
-}  // namespace hccl
+namespace hccl {}  // namespace hccl
 
 #endif /* OP_FUSION_BASE_H */

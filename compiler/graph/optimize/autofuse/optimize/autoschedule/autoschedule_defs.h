@@ -16,6 +16,7 @@ struct AutoScheduleOutput {
   ge::AscGraph scheduled_graph;
   // <dst_var_name, src_var>>
   std::map<std::string, ge::Expression> var_relations_;
+  std::string score_func;
 
   explicit AutoScheduleOutput(const char *name = "default") : scheduled_graph(name) {}
 };

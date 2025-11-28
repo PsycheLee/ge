@@ -26,46 +26,47 @@ using StatusCallback = std::function<void(HcclResult status)>;
 using HcclRtEvent = void *;
 
 struct RemoteAccessInfo {
-    std::string remoteAccessType;
+  std::string remoteAccessType;
 };
 
 enum class ExecutorMessageType {
-    MSG_OPBASED = 0,
-    MSG_REMOTE_ACCESS = 1,
-    MSG_ALLTOALL = 2,
-    MSG_ALLTOALLVC = 3,
-    MSG_REMOTE_OP = 4
+  MSG_OPBASED = 0,
+  MSG_REMOTE_ACCESS = 1,
+  MSG_ALLTOALL = 2,
+  MSG_ALLTOALLVC = 3,
+  MSG_REMOTE_OP = 4
 };
 
 class ExecutorMessage {
-public:
-    ExecutorMessage();
-    ~ExecutorMessage();
+ public:
+  ExecutorMessage();
+  ~ExecutorMessage();
 
-    ExecutorMessageType GetMessageType();
+  ExecutorMessageType GetMessageType();
 
-    void SetOperationMessage(const HcomOperation_t& opInfo);
-    HcomOperation_t GetOperationMessage() const;
+  void SetOperationMessage(const HcomOperation_t &opInfo);
+  HcomOperation_t GetOperationMessage() const;
 
-    void SetAlltoAllMessage(const HcomAllToAllVParams& opInfo, bool isGatherAlltoAll = false);
-    HcomAllToAllVParams GetAlltoAllMessage() const;
+  void SetAlltoAllMessage(const HcomAllToAllVParams &opInfo, bool isGatherAlltoAll = false);
+  HcomAllToAllVParams GetAlltoAllMessage() const;
 
-    void SetAlltoAllVCMessage(const HcomAllToAllVCParams& opInfo);
-    HcomAllToAllVCParams GetAlltoAllVCMessage() const;
+  void SetAlltoAllVCMessage(const HcomAllToAllVCParams &opInfo);
+  HcomAllToAllVCParams GetAlltoAllVCMessage() const;
 
-    void SetStatusCallback(StatusCallback callBack);
-    StatusCallback GetStatusCallback() const;
+  void SetStatusCallback(StatusCallback callBack);
+  StatusCallback GetStatusCallback() const;
 
-    bool isGatherAlltoAll_;
-private:
-    HcomOperation_t hcomOperationInfo_;
-    HcomRemoteOperationParams hcomRemoteOperationInfo_;
-    RemoteAccessInfo remoteAccessInfo_;
-    HcomAllToAllVParams hcomAlltoAllInfo_;
-    HcomAllToAllVCParams hcomAlltoAllVCInfo_;
-    StatusCallback statusCallback_;
-    ExecutorMessageType messageType_;
+  bool isGatherAlltoAll_;
+
+ private:
+  HcomOperation_t hcomOperationInfo_;
+  HcomRemoteOperationParams hcomRemoteOperationInfo_;
+  RemoteAccessInfo remoteAccessInfo_;
+  HcomAllToAllVParams hcomAlltoAllInfo_;
+  HcomAllToAllVCParams hcomAlltoAllVCInfo_;
+  StatusCallback statusCallback_;
+  ExecutorMessageType messageType_;
 };
-}
+}  // namespace hccl
 
 #endif

@@ -10,6 +10,8 @@
 #include "framework/generator/ge_generator.h"
 
 #include <atomic>
+#include <set>
+#include <cstdlib>
 
 #include "analyzer/analyzer.h"
 #include "common/plugin/ge_make_unique_util.h"
@@ -99,6 +101,21 @@ bool ContainsDynamicInpus(const ge::OpDesc &op_desc) {
 // if optional in/out, format is format_reserved and dtype is dt_undefined
 bool IsOptional(const ge::GeTensorDesc &tensor_desc) {
   return tensor_desc.GetFormat() == ge::FORMAT_RESERVED && tensor_desc.GetDataType() == ge::DT_UNDEFINED;
+}
+
+bool IsMobile()
+{
+  const std::set<std::string> mobile_soc_version_list = {
+    "KirinX90",
+  };
+  std::string soc_version;
+  (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
+  GELOGI("[Mobile] SOC_VERSION: %s.", soc_version.c_str());
+  if (mobile_soc_version_list.find(soc_version) == mobile_soc_version_list.end()) {
+    return false;
+  }
+  GELOGI("[Mobile] SOC_VERSION: %s is mobile.", soc_version.c_str());
+  return true;
 }
 }  // namespace
 
@@ -1512,6 +1529,10 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.",
                     ge_root_model->GetModelId());
   SetHostEnvOsCpuInfo(ge_root_model, *(model_root.get()));
+  if (IsMobile()) {
+    GELOGI("[Mobile] set om_format to OM_FORMAT_MOBILE.");
+    om_format = OM_FORMAT_MOBILE;
+  }
   const auto model_save_helper = ModelSaveHelperFactory::Instance().Create(om_format);
   GE_CHECK_NOTNULL(model_save_helper);
   model_save_helper->SetSaveMode(is_offline_);

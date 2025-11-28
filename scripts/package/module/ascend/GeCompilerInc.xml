@@ -18,6 +18,8 @@
         <path value="$(TARGET_ENV)/lib64/plugin/opskernel/config" install_mod="555"/>
         <path value="$(TARGET_ENV)/lib64/plugin/opskernel/fe_config" install_mod="555"/>
         <path value="$(TARGET_ENV)/lib64/plugin/opskernel/ffts_config" install_mod="555"/>
+        <path value="$(TARGET_ENV)/python" install_mod="555"/>
+        <path value="$(TARGET_ENV)/python/func2graph" install_mod="555"/>
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/llm_datadist" install_path="$(TARGET_ENV)/include/llm_datadist" install_type="devel" install_mod="440">
         <file value="llm_datadist.h"/>
@@ -75,6 +77,11 @@
         <file value="ascir_api.py"/>
         <file value="compile_adapter.py"/>
         <file value="__init__.py"/>
+    </file_info>
+    <file_info value="python" copy_type="source" src_path="parser/parser/func_to_graph" dst_path="python/func2graph" install_path="$(TARGET_ENV)/python/func2graph" install_type="all" install_mod="550">
+        <file value="func2graph.py"/>
+        <file value="util_3_14" install_type="devel"/>
+        <file value="util" install_type="devel"/>
     </file_info>
     <file_info value="lib64" copy_type="source" src_path="lib/host" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
         <!-- ge -->

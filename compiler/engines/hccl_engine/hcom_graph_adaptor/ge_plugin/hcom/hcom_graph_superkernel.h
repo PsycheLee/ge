@@ -18,6 +18,6 @@ bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outpu
 bool GetGraphIdFromDesc(const ge::OpDescPtr &op, int32_t &graphId);
 ge::graphStatus HcomGetSuperKernelHiddenInputs(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts);
 ge::graphStatus HcomCreateSuperkernelResource(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts);
-}
+}  // namespace hccl
 
 #endif /* HCOM_GRAPH_SUPERKERNEL */

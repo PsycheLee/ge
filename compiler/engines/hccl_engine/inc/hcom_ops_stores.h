@@ -19,7 +19,7 @@ using GraphOptimizerPtr = std::shared_ptr<ge::GraphOptimizer>;
 
 #ifdef __cplusplus
 extern "C" {
-#endif // __cplusplus
+#endif  // __cplusplus
 
 /**
  * @brief Initialize HCOM operators plugin.
@@ -52,5 +52,5 @@ void GetGraphOptimizerObjs(std::map<string, GraphOptimizerPtr> &graphOptimizers)
 
 #ifdef __cplusplus
 }
-#endif // __cplusplus
-#endif // HCOM_OPS_STORES_H
+#endif  // __cplusplus
+#endif  // HCOM_OPS_STORES_H

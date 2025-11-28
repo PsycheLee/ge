@@ -19,18 +19,19 @@ using AutoTuningHcomGraphOptimizerPtr = std::shared_ptr<hccl::AutoTuningHcomGrap
 
 namespace hccl {
 class AutoTuningPlugin {
-public:
-    static AutoTuningPlugin &Instance();
-    ge::Status Initialize(const std::map<string, string> &options);
-    ge::Status Finalize();
-    void GetOpsKernelInfoStores(map<string, OpsKernelInfoStorePtr> &opKernInfos);
-    void GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graphOptimizers);
-private:
-    AutoTuningPlugin();
-    ~AutoTuningPlugin();
-    AutoTuningHcomOpsKernelInfoStorePtr opsKernelInfoStorePtr_;
-    AutoTuningHcomGraphOptimizerPtr graphOptimizerPtr_;
+ public:
+  static AutoTuningPlugin &Instance();
+  ge::Status Initialize(const std::map<string, string> &options);
+  ge::Status Finalize();
+  void GetOpsKernelInfoStores(map<string, OpsKernelInfoStorePtr> &opKernInfos);
+  void GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graphOptimizers);
+
+ private:
+  AutoTuningPlugin();
+  ~AutoTuningPlugin();
+  AutoTuningHcomOpsKernelInfoStorePtr opsKernelInfoStorePtr_;
+  AutoTuningHcomGraphOptimizerPtr graphOptimizerPtr_;
 };
-}
+}  // namespace hccl
 
 #endif

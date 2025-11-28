@@ -35,7 +35,6 @@ else()
     message(STATUS "[zlib] zlib_FOUND:${zlib_FOUND}, FORCE_REBUILD_CANN_3RD:${FORCE_REBUILD_CANN_3RD}")
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/zlib/zlib-1.2.13.tar.xz")
     set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/zlib/zlib-1.2.13.tar.gz")
-    set(ZLIB_EXTRA_ARGS "")
     if(EXISTS ${REQ_URL})
         message(STATUS "[zlib] ${REQ_URL} found.")
     elseif(EXISTS ${REQ_URL_BACK})
@@ -44,15 +43,12 @@ else()
     else()
         message(STATUS "[zlib] ${REQ_URL} not found, need download.")
         set(REQ_URL "https://gitcode.com/cann-src-third-party/zlib/releases/download/v1.2.13/zlib-1.2.13.tar.gz")
-        list(APPEND ZLIB_EXTRA_ARGS
-            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
-        )
     endif()
 
     set(ZLIB_C_FLAGS "-fPIC -fexceptions -O2")
     ExternalProject_Add(zlib_bin_build
                         URL ${REQ_URL}
-                        ${ZLIB_EXTRA_ARGS}
+                        TLS_VERIFY OFF
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}
                             -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
                             -DCMAKE_C_FLAGS=${ZLIB_C_FLAGS}

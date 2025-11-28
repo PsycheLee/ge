@@ -19,7 +19,7 @@
 
 #ifdef __cplusplus
 extern "C" {
-#endif // __cplusplus
+#endif  // __cplusplus
 
 /**
  * @brief Initialize hcom executor.
@@ -63,8 +63,8 @@ HcclResult HcomExecEnqueueRemoteOperation(HcomRemoteOperation opInfo, std::funct
  * @param callback callback after collective communication operation.
  * @return HcclResult
  */
-HcclResult HcomExecEnqueueRemoteAccess(const std::string& remoteAccessType,
-                                       const std::vector<HcomRemoteAccessAddrInfo>& addrInfos,
+HcclResult HcomExecEnqueueRemoteAccess(const std::string &remoteAccessType,
+                                       const std::vector<HcomRemoteAccessAddrInfo> &addrInfos,
                                        std::function<void(HcclResult status)> callback);
 
 /**
@@ -102,12 +102,12 @@ HcclResult HcomExecEnqueueGatherAllToAllV(HcomGatherAllToAllVParams params,
  * @param count number of remote memory addresses.
  * @return HcclResult
  */
-HcclResult HcomRegRemoteAccessMem(const MemRegisterAddr* addrList, u32 count);
+HcclResult HcomRegRemoteAccessMem(const MemRegisterAddr *addrList, u32 count);
 
 HcclResult HcomGetActualRankSize(const char *group, u32 *rankSize);
 
 HcclResult HcomSetRankTable(const char *rankTable);
 #ifdef __cplusplus
 }
-#endif // __cplusplus
-#endif // HCOM_H
+#endif  // __cplusplus
+#endif  // HCOM_H

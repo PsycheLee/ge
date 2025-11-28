@@ -65,26 +65,6 @@ class PerfParamTable {
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
 };
-
-enum class TilingScheduleConfigPriority : int32_t {
-  kDefaultPriority = 0,
-  kHeavyOpPriority = 1,
-};
-
-struct TradeOffConfig {
-  bool default_enable = false;
-  double ub_ratio = 0.1;
-  double core_num_ratio = 0.8;
-};
-
-class TilingScheduleConfigTable {
- public:
-  [[nodiscard]] virtual bool IsEnableBlockLoopAutoTune() const = 0;
-  [[nodiscard]] virtual TradeOffConfig GetTradeOffConfig() const = 0;
-  [[nodiscard]] virtual TilingScheduleConfigPriority GetConfigPriority() const {
-    return TilingScheduleConfigPriority::kDefaultPriority;
-  }
-};
 }  // namespace att
 
 #endif  // AUTOFUSE_PERF_PARAM_H

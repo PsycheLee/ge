@@ -753,6 +753,63 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleReshapeConst) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 }
 
+TEST_F(LoopAscIrLowerPrunerUT, ReshapeUnsqueezeTwoViewNode) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "1", "s1", "1", "1"});
+    auto shape = es::FileConstant(*es_graph_, {2}, ge::DT_INT32);
+    GeTensorDesc desc(GeShape({2}), ge::FORMAT_ND, ge::DT_INT32);
+    vector<int32_t> vec = {1, 3, 4};
+    GeTensorPtr tensor =
+        std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(vec.data()), sizeof(int32_t) * vec.size());
+    AttrUtils::SetTensor(shape.GetEsbTensor()->GetProducer()->GetOpDesc(), "shape", tensor);
+    shape.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+
+    auto unsqueeze = es::Unsqueeze(reshape, {2});
+    unsqueeze.SetSymbolShape({"s0", "s1", "1"});
+    es_graph_->SetOutput(unsqueeze, 0);
+  }();
+
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, ReshapeMultiOutAnchorFallBackLowering) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "1", "s1", "1", "1"});
+    auto shape = es::FileConstant(*es_graph_, {2}, ge::DT_INT32);
+    GeTensorDesc desc(GeShape({2}), ge::FORMAT_ND, ge::DT_INT32);
+    vector<int32_t> vec = {1, 3, 4};
+    GeTensorPtr tensor =
+      std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(vec.data()), sizeof(int32_t) * vec.size());
+    AttrUtils::SetTensor(shape.GetEsbTensor()->GetProducer()->GetOpDesc(), "shape", tensor);
+    shape.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+
+    auto unsqueeze = es::Unsqueeze(reshape, {2});
+    unsqueeze.SetSymbolShape({"s0", "s1", "1"});
+
+    auto abs = es::Abs(reshape);
+    abs.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(unsqueeze, 0);
+    es_graph_->SetOutput(abs, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
+
 TEST_F(LoopAscIrLowerPrunerUT, SimpleUnsqueezeSqueeze) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);

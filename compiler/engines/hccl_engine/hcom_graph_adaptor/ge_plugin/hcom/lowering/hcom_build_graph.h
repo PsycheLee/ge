@@ -20,112 +20,112 @@ namespace hccl {
 constexpr u32 LAUNCH_RECV_KERNEL_OUTPUT_SIZE = 2; /* recv kerner的输出 */
 
 enum class HcomOpType {
-    HCOM_ALL_GATHER,
-    HCOM_ALL_GATHER_V,
-    HCOM_ALL_REDUCE,
-    HCOM_BROADCAST,
-    HCOM_REDUCE_SCATTER,
-    HCOM_REDUCE_SCATTER_V,
-    HCOM_ALL_TO_ALL_V,
-    HCOM_ALL_TO_ALL_VC,
-    HCOM_ALL_TO_ALL,
-    HCOM_SEND,
-    HCOM_REDUCE,
-    HCOM_RECEIVE,
+  HCOM_ALL_GATHER,
+  HCOM_ALL_GATHER_V,
+  HCOM_ALL_REDUCE,
+  HCOM_BROADCAST,
+  HCOM_REDUCE_SCATTER,
+  HCOM_REDUCE_SCATTER_V,
+  HCOM_ALL_TO_ALL_V,
+  HCOM_ALL_TO_ALL_VC,
+  HCOM_ALL_TO_ALL,
+  HCOM_SEND,
+  HCOM_REDUCE,
+  HCOM_RECEIVE,
 };
 
 struct HcomAllReduceOpAttr {
-    HcclReduceOp reduction;
+  HcclReduceOp reduction;
 };
 
 struct HcomAllGatherOpAttr {
-    int32_t rankSize;
+  int32_t rankSize;
 };
 
 struct HcomAllGatherVOpAttr {
-    HcclDataType recvType;
+  HcclDataType recvType;
 };
 
 struct HcomBroadcastOpAttr {
-    int32_t root;
+  int32_t root;
 };
 
 struct HcomReduceScatterOpAttr {
-    HcclReduceOp reduction;
-    int32_t rankSize;
+  HcclReduceOp reduction;
+  int32_t rankSize;
 };
 
 struct HcomReduceScatterVOpAttr {
-    HcclReduceOp reduction;
-    int32_t rankSize;
+  HcclReduceOp reduction;
+  int32_t rankSize;
 };
 
 struct HcomAllToAllVOpAttr {
-    HcclDataType recvType;
+  HcclDataType recvType;
 };
 
 struct HcomRecvOpAttr {
-    int32_t srcRank;
-    int32_t srTag;
+  int32_t srcRank;
+  int32_t srTag;
 };
 
 struct HcomSendOpAttr {
-    int32_t destRank;
-    int32_t srTag;
+  int32_t destRank;
+  int32_t srTag;
 };
 
 struct HcomReduceOpAttr {
-    int32_t root;
-    HcclReduceOp reduction;
+  int32_t root;
+  HcclReduceOp reduction;
 };
 
 struct HcomOpAttr {
-    HcomOpType opType = HcomOpType::HCOM_RECEIVE;
-    HcclDataType dataType = HcclDataType::HCCL_DATA_TYPE_RESERVED;
-    char group[GROUP_NAME_MAX_LEN + 1];
-    union {
-        HcomAllGatherOpAttr allgather;
-        HcomAllGatherVOpAttr allgatherv;
-        HcomAllReduceOpAttr allreduce;
-        HcomBroadcastOpAttr broadcast;
-        HcomReduceScatterOpAttr reducescatter;
-        HcomReduceScatterVOpAttr reducescatterv;
-        HcomAllToAllVOpAttr alltoallv;
-        HcomSendOpAttr send;
-        HcomRecvOpAttr recv;
-        HcomReduceOpAttr reduce;
-    } op;
+  HcomOpType opType = HcomOpType::HCOM_RECEIVE;
+  HcclDataType dataType = HcclDataType::HCCL_DATA_TYPE_RESERVED;
+  char group[GROUP_NAME_MAX_LEN + 1];
+  union {
+    HcomAllGatherOpAttr allgather;
+    HcomAllGatherVOpAttr allgatherv;
+    HcomAllReduceOpAttr allreduce;
+    HcomBroadcastOpAttr broadcast;
+    HcomReduceScatterOpAttr reducescatter;
+    HcomReduceScatterVOpAttr reducescatterv;
+    HcomAllToAllVOpAttr alltoallv;
+    HcomSendOpAttr send;
+    HcomRecvOpAttr recv;
+    HcomReduceOpAttr reduce;
+  } op;
 
-    HcomOpAttr() : opType(HcomOpType::HCOM_RECEIVE), dataType(HcclDataType::HCCL_DATA_TYPE_RESERVED) {
-        memset_s(group, sizeof(group), 0, sizeof(group));
-        new (&op.allgather) HcomAllGatherOpAttr();
-        new (&op.allgatherv) HcomAllGatherVOpAttr();
-        new (&op.allreduce) HcomAllReduceOpAttr();
-        new (&op.broadcast) HcomBroadcastOpAttr();
-        new (&op.reducescatter) HcomReduceScatterOpAttr();
-        new (&op.reducescatterv) HcomReduceScatterVOpAttr();
-        new (&op.alltoallv) HcomAllToAllVOpAttr();
-        new (&op.send) HcomSendOpAttr();
-        new (&op.recv) HcomRecvOpAttr();
-        new (&op.reduce) HcomReduceOpAttr();
-    }
+  HcomOpAttr() : opType(HcomOpType::HCOM_RECEIVE), dataType(HcclDataType::HCCL_DATA_TYPE_RESERVED) {
+    memset_s(group, sizeof(group), 0, sizeof(group));
+    new (&op.allgather) HcomAllGatherOpAttr();
+    new (&op.allgatherv) HcomAllGatherVOpAttr();
+    new (&op.allreduce) HcomAllReduceOpAttr();
+    new (&op.broadcast) HcomBroadcastOpAttr();
+    new (&op.reducescatter) HcomReduceScatterOpAttr();
+    new (&op.reducescatterv) HcomReduceScatterVOpAttr();
+    new (&op.alltoallv) HcomAllToAllVOpAttr();
+    new (&op.send) HcomSendOpAttr();
+    new (&op.recv) HcomRecvOpAttr();
+    new (&op.reduce) HcomReduceOpAttr();
+  }
 };
 
 struct HcomLaunchArg {
-    gert::bg::ValueHolderPtr opArgs;
-    gert::bg::ValueHolderPtr stream;
+  gert::bg::ValueHolderPtr opArgs;
+  gert::bg::ValueHolderPtr stream;
 };
 
 gert::bg::ValueHolderPtr GenerateHcomOpArgs(const ge::NodePtr &node);
 
 std::vector<gert::bg::ValueHolderPtr> LaunchHcomOpKernel(const HcomLaunchArg &opAttr,
-    const std::vector<gert::bg::DevMemValueHolderPtr> &inputAddrs,
-    const std::vector<gert::bg::DevMemValueHolderPtr> &outputAddrs,
-    const std::vector<gert::bg::ValueHolderPtr> &inputShapes,
-    const std::vector<gert::bg::ValueHolderPtr> &outputShapes);
+                                                         const std::vector<gert::bg::DevMemValueHolderPtr> &inputAddrs,
+                                                         const std::vector<gert::bg::DevMemValueHolderPtr> &outputAddrs,
+                                                         const std::vector<gert::bg::ValueHolderPtr> &inputShapes,
+                                                         const std::vector<gert::bg::ValueHolderPtr> &outputShapes);
 
 std::vector<gert::bg::DevMemValueHolderPtr> LaunchRecvOpKernel(const HcomLaunchArg &args, const ge::NodePtr &node,
-    const gert::LowerInput &lowerInput);
-HcclResult HcomAllToAllGetOpAttr(const ge::NodePtr& node, struct HcomOpAttr& opAttr);
+                                                               const gert::LowerInput &lowerInput);
+HcclResult HcomAllToAllGetOpAttr(const ge::NodePtr &node, struct HcomOpAttr &opAttr);
 }  // namespace hccl
-#endif // HCOM_BUILD_GRAPH_H
+#endif  // HCOM_BUILD_GRAPH_H

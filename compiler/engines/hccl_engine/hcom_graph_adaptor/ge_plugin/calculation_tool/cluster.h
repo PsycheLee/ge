@@ -24,27 +24,27 @@
 constexpr double EPSILON = 1e-6; /* 双精度比较可接受的误差 */
 
 class Cluster {
-public:
-    explicit Cluster(std::string workPath, int gpuNum = 16, float fixedJetter = 0);
+ public:
+  explicit Cluster(std::string workPath, int gpuNum = 16, float fixedJetter = 0);
 
-    ~Cluster();
+  ~Cluster();
 
-    float CalculateCost(const Communication &op, float size = 0, float divisor = 1);
+  float CalculateCost(const Communication &op, float size = 0, float divisor = 1);
 
-    float CalculateCostWithJetter(const Communication &op, float size, float fixedJetter = 0, float divisor = 1);
+  float CalculateCostWithJetter(const Communication &op, float size, float fixedJetter = 0, float divisor = 1);
 
-    float CalculateStartUpCost(const Communication &op, float size = 0, float divisor = 1);
+  float CalculateStartUpCost(const Communication &op, float size = 0, float divisor = 1);
 
-private:
-    float mFixedJetter_;
-    int gpuNum_;
-    int mDeviceMemory_;
-    std::vector<Topology> mTopoList_;
-    std::vector<int> mTopoNumList_;
+ private:
+  float mFixedJetter_;
+  int gpuNum_;
+  int mDeviceMemory_;
+  std::vector<Topology> mTopoList_;
+  std::vector<int> mTopoNumList_;
 };
 
 std::string GetModelPara(std::string workPath, std::string str);
 void InitDefaultTopoInfo(struct TopoInfo &topoFirst, struct TopoInfo &topoSecond);
 void InitModelPara(struct ModelPara &modelPara);
-void GetTopoInfoFromFile(std::vector<TopoInfo>& toposInfo);
+void GetTopoInfoFromFile(std::vector<TopoInfo> &toposInfo);
 #endif

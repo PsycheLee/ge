@@ -22,76 +22,74 @@
 
 namespace hccl {
 const string HCCL_GRAPH_OPTIMIZER_NAME = "hccl_graph_optimizer";
-constexpr std::int64_t HCCL_FORMAT_PAIRED_INPUT_OUTPUT = 2; // 输入输出地格式须相同
+constexpr std::int64_t HCCL_FORMAT_PAIRED_INPUT_OUTPUT = 2;  // 输入输出地格式须相同
 
 using GroupParaLabel = std::map<std::string, std::string>;
 
 const std::set<HcclCMDType> HCCL_SUPER_KERNEL_OP_TYPE_MAP = {
-    HcclCMDType::HCCL_CMD_ALLREDUCE,
-    HcclCMDType::HCCL_CMD_ALLGATHER,
-    HcclCMDType::HCCL_CMD_REDUCE_SCATTER,
-    HcclCMDType::HCCL_CMD_ALLTOALL
-};
+    HcclCMDType::HCCL_CMD_ALLREDUCE, HcclCMDType::HCCL_CMD_ALLGATHER, HcclCMDType::HCCL_CMD_REDUCE_SCATTER,
+    HcclCMDType::HCCL_CMD_ALLTOALL};
 
 class HcomGraphOptimizer : public ge::GraphOptimizer {
-public:
-    HcomGraphOptimizer();
-    ~HcomGraphOptimizer() override;
-    virtual ge::Status Initialize(const map<std::string, std::string>& options,
-                                  ge::OptimizeUtility *const optimizeUtility) override;
-    // close graphOptimizer
-    ge::Status Finalize() override;
-    // optimize original graph for FE quant optimize
-    ge::Status OptimizeGraphPrepare(ge::ComputeGraph& graph) override;
-    // optimize original graph, using in graph preparation stage
-    ge::Status OptimizeOriginalGraph(ge::ComputeGraph& graph) override;
-    // optimize fused graph
-    ge::Status OptimizeFusedGraph(ge::ComputeGraph& graph) override;
-    // optimize whole graph, using after graph merged stage
-    ge::Status OptimizeWholeGraph(ge::ComputeGraph& graph) override;
-    // get attribute of graph optimizer
-    ge::Status GetAttributes(ge::GraphOptimizerAttribute& attrs) const override;
+ public:
+  HcomGraphOptimizer();
+  ~HcomGraphOptimizer() override;
+  virtual ge::Status Initialize(const map<std::string, std::string> &options,
+                                ge::OptimizeUtility *const optimizeUtility) override;
+  // close graphOptimizer
+  ge::Status Finalize() override;
+  // optimize original graph for FE quant optimize
+  ge::Status OptimizeGraphPrepare(ge::ComputeGraph &graph) override;
+  // optimize original graph, using in graph preparation stage
+  ge::Status OptimizeOriginalGraph(ge::ComputeGraph &graph) override;
+  // optimize fused graph
+  ge::Status OptimizeFusedGraph(ge::ComputeGraph &graph) override;
+  // optimize whole graph, using after graph merged stage
+  ge::Status OptimizeWholeGraph(ge::ComputeGraph &graph) override;
+  // get attribute of graph optimizer
+  ge::Status GetAttributes(ge::GraphOptimizerAttribute &attrs) const override;
 
-protected:
-    virtual HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
-    virtual HcclResult CalcOpRunningParam(ge::Node& node, bool uknownShapeGraph);
-    virtual HcclResult SetOpOutputMemSize(ge::Node& node, const std::string &sCollectiveType);
-    virtual HcclResult CalcHCCLOutputMemSize(const std::string &sCollectiveType, int64_t& memSize);
-    virtual HcclResult SetOpMemAttr(ge::Node& node, const std::string &sCollectiveType, const u64 &opMemSize);
-    HcclResult HcomGraphOptimizeInitialize(const map<std::string, std::string>& options,
-                            ge::OptimizeUtility *const optimizeUtility);
-    HcclResult HcomOptimizeOriginalGraph(ge::ComputeGraph& graph, bool& uknownShapeGraph);
-    HcclResult OriginalGraphShapeTypeCfg(ge::ComputeGraph &graph, bool &uknownShapeGraph);
-    HcclResult SetUnknownShapeAttr(ge::ComputeGraph &graph, bool uknownShapeGraph);
-    HcclResult SetSuperKernelScopeAttr(ge::ComputeGraph &graph);
-    HcclResult UpdateFusionTensorSizeLimit(bool unknownShape, u64 &fusionTensorSize);
-private:
-    HcclResult FuseHcomAllReduceNode(ge::ComputeGraph& graph);
-    HcclResult FuseHcomBroadcastNode(ge::ComputeGraph& graph, u64 fusionTensorSize);
-    HcclResult FuseHcomReduceNode(ge::ComputeGraph& graph);
-    HcclResult SetHcomOpAttrs(ge::OpDescPtr &opDescPtr);
-    HcclResult SetHcomOpFormat(ge::OpDescPtr &opDescPtr);
-    HcclResult SetHcomOpParallelLabel(ge::Node &node, std::string groupLabel);
-    HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, \
-        HcclDataType dataType, u64 &count);
-    HcclResult GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t hcomComm, std::string &sGroup);
-    HcclResult SetOpAtomicInputIndex(ge::Node& node, const std::string &sCollectiveType);
-    HcclResult GetHcomReceiveOpOutputSize(const ge::OpDescPtr &op, u32 dataTypeSize, u64 &outputSize);
-    HcclResult HcomCalcOpRunningParam(ge::Node& node, bool uknownShapeGraph);
-    HcclResult SetHcomOpParam(const ge::Node& node, HcomOpParam *hcomOpParam,
-        std::string &sCollectiveType, std::string &sGroup, std::string &socVersion,
-        std::vector<int64_t> &sendCountMatrix, std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
-        std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
-        std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
-    HcclResult SetOpWorkerSpaceForKnowShape(ge::Node& node, u64 &opMemSize);
-    HcclResult GetOriginalGraphShapeTypeFromDesc(const ge::OpDescPtr &op, u32 &shapeType);
-    HcclResult CheckForceUnknown(const ge::Node &node, u32 &taskNum);
+ protected:
+  virtual HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
+  virtual HcclResult CalcOpRunningParam(ge::Node &node, bool uknownShapeGraph);
+  virtual HcclResult SetOpOutputMemSize(ge::Node &node, const std::string &sCollectiveType);
+  virtual HcclResult CalcHCCLOutputMemSize(const std::string &sCollectiveType, int64_t &memSize);
+  virtual HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize);
+  HcclResult HcomGraphOptimizeInitialize(const map<std::string, std::string> &options,
+                                         ge::OptimizeUtility *const optimizeUtility);
+  HcclResult HcomOptimizeOriginalGraph(ge::ComputeGraph &graph, bool &uknownShapeGraph);
+  HcclResult OriginalGraphShapeTypeCfg(ge::ComputeGraph &graph, bool &uknownShapeGraph);
+  HcclResult SetUnknownShapeAttr(ge::ComputeGraph &graph, bool uknownShapeGraph);
+  HcclResult SetSuperKernelScopeAttr(ge::ComputeGraph &graph);
+  HcclResult UpdateFusionTensorSizeLimit(bool unknownShape, u64 &fusionTensorSize);
 
-    bool IsSubgraphMultiBatch(ge::ComputeGraph& graph);
+ private:
+  HcclResult FuseHcomAllReduceNode(ge::ComputeGraph &graph);
+  HcclResult FuseHcomBroadcastNode(ge::ComputeGraph &graph, u64 fusionTensorSize);
+  HcclResult FuseHcomReduceNode(ge::ComputeGraph &graph);
+  HcclResult SetHcomOpAttrs(ge::OpDescPtr &opDescPtr);
+  HcclResult SetHcomOpFormat(ge::OpDescPtr &opDescPtr);
+  HcclResult SetHcomOpParallelLabel(ge::Node &node, std::string groupLabel);
+  HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, HcclDataType dataType,
+                                u64 &count);
+  HcclResult GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t hcomComm, std::string &sGroup);
+  HcclResult SetOpAtomicInputIndex(ge::Node &node, const std::string &sCollectiveType);
+  HcclResult GetHcomReceiveOpOutputSize(const ge::OpDescPtr &op, u32 dataTypeSize, u64 &outputSize);
+  HcclResult HcomCalcOpRunningParam(ge::Node &node, bool uknownShapeGraph);
+  HcclResult SetHcomOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, std::string &sCollectiveType,
+                            std::string &sGroup, std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
+                            std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
+                            std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
+                            std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
+  HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
+  HcclResult GetOriginalGraphShapeTypeFromDesc(const ge::OpDescPtr &op, u32 &shapeType);
+  HcclResult CheckForceUnknown(const ge::Node &node, u32 &taskNum);
 
-    uint64_t fusionTensorSizeLimit_;
-    int32_t hcomMultiMode_;
-    int32_t optionFeatureBaseRefreshable_;
+  bool IsSubgraphMultiBatch(ge::ComputeGraph &graph);
+
+  uint64_t fusionTensorSizeLimit_;
+  int32_t hcomMultiMode_;
+  int32_t optionFeatureBaseRefreshable_;
 };
-}
+}  // namespace hccl
 #endif

@@ -241,6 +241,15 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op_compiler.h
             DESTINATION ${BUILD_COMPONENT}/include/acl
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/parser/parser/func_to_graph/func2graph.py
+            DESTINATION ${BUILD_COMPONENT}/python/func2graph
+    )
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/parser/parser/func_to_graph/proto_python_3_14/
+            DESTINATION ${BUILD_COMPONENT}/python/func2graph/util_3_14/
+    )
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/parser/parser/func_to_graph/proto_python_3_14/
+            DESTINATION ${BUILD_COMPONENT}/python/func2graph/util
+    )
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
     install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
@@ -307,6 +316,12 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_executor.h
         DESTINATION ${BUILD_COMPONENT}/include/graph
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/graph_metadef/proto/caffe/caffe.proto
+                  ${CMAKE_SOURCE_DIR}/graph_metadef/proto/onnx/ge_onnx.proto
+                  ${CMAKE_SOURCE_DIR}/graph_metadef/proto/ge_ir.proto
+        DESTINATION ${BUILD_COMPONENT}/include/proto
+    )
+
     set(EXTERNAL_REGISTER_FILES
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_base.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_lib_register.h

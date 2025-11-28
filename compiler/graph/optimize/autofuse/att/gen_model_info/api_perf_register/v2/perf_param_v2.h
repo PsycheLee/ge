@@ -20,12 +20,11 @@
 #include <string>
 #include "base/base_types.h"
 // TTODO V2暂时引用V1的参数依赖
-#include "api_perf_register/v1/perf_param_v1.h"
+#include "api_perf_register/perf_param.h"
 
 namespace att {
 constexpr ge::char_t kAscendCApiRegKeyName[] = "V2";
-// TTODO 暂时使用V1的参数，待后续完成性能测试后，刷新为V2的参
-class PerfParamTableV2 : public PerfParamTableV1 {
+class PerfParamTableV2 : public PerfParamTable {
  public:
   PerfParamTableV2();
   ~PerfParamTableV2() = default;
@@ -41,7 +40,7 @@ class PerfParamTableV2 : public PerfParamTableV1 {
 
  private:
   std::map<std::string, std::vector<VfInstructPerf>> vf_instruct_type_2_api_perf_;
-  std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
+  std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf_;
 };
 
 class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
@@ -51,7 +50,16 @@ class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
     return TradeOffConfig{true, 0.1, 0.8};
   }
+  [[nodiscard]] double GetUbThresholdPerfValEffect() const override {
+    constexpr double kDefaultUbThresholdPerfValEffect = 0.05;
+    return kDefaultUbThresholdPerfValEffect;
+  }
+  [[nodiscard]] double GetPerfEffectVal() const override {
+    constexpr double kDefaultPerfEffectVal = 2000.0;
+    return kDefaultPerfEffectVal;
+  }
 };
+
 class TilingScheduleConfigTableV2HeavyOp : public TilingScheduleConfigTableV2 {
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
     return TradeOffConfig{true, 0.05, 1.0};

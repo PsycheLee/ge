@@ -11,13 +11,10 @@
 #include "layers.h"
 using namespace std;
 
-Layer::Layer(string name, float param_size, float cal_time)
-{
-    mName_ = name;
-    mParamSize_ = param_size;
-    mCalTime_ = cal_time;
+Layer::Layer(string name, float param_size, float cal_time) {
+  mName_ = name;
+  mParamSize_ = param_size;
+  mCalTime_ = cal_time;
 }
 
-Layer::~Layer()
-{
-}
+Layer::~Layer() {}

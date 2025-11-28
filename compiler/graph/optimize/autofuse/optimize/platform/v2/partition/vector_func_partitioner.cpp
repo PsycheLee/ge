@@ -27,6 +27,32 @@ constexpr int32_t kMaxBitWidthGap = 2;
 constexpr int64_t kOutLoopAxisId = -1L;
 constexpr size_t kMinVfNodesNum = 2UL;
 
+bool HasHighToLowCastNode(const std::unordered_set<ge::AscNodePtr> &nodes) {
+  for (const auto &node : nodes) {
+    if (!ge::ops::IsOps<ge::ascir_op::Cast>(node)) {
+      continue;
+    }
+    const auto in_dtype_size = ge::GetSizeByDataType(node->inputs[0].attr.dtype);
+    const auto out_dtype_size = ge::GetSizeByDataType(node->outputs[0].attr.dtype);
+    return in_dtype_size > out_dtype_size;
+  }
+  return false;
+}
+
+bool CheckSupportedDtype(const std::unordered_set<ge::AscNodePtr> &nodes, int type_width) {
+  for (const auto &node : nodes) {
+    for (const auto &out_tensor : node->outputs()) {
+      const auto dtype_size = ge::GetSizeByDataType(out_tensor->attr.dtype);
+      if (dtype_size != type_width) {
+        GELOGD("Collected node [%s]'s output dtype width [%d] mismatch with target [%d].", node->GetNamePtr(),
+               dtype_size, type_width);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 ge::Status UnalignNode(const ge::AscNodePtr &node) {
   for (const auto &tensor : node->outputs()) {
     GE_ASSERT_SUCCESS(optimize::BaseAlignmentStrategy::SetVectorizedStridesForTensor(
@@ -303,10 +329,6 @@ ge::Status VectorFuncPartitioner::Partition() {
   // 1.InitClusters
   GE_ASSERT_SUCCESS(InitClusters(), "Failed to do topological sorting for graph[%s].", impl_graph_.GetName().c_str());
 
-  // 2.Try to merge clusters with priority
-  GE_ASSERT_GRAPH_SUCCESS(MergeByPriority(), "Failed to do priority merge for graph[%s]",
-                          impl_graph_.GetName().c_str());
-
   // 3.TryMergeClusters
   GE_ASSERT_GRAPH_SUCCESS(MergeClusters(), "Failed to merge clusters for graph[%s]", impl_graph_.GetName().c_str());
 
@@ -378,7 +400,19 @@ ge::Status VectorFuncPartitioner::InitClusters() {
     auto codegen_impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(codegen_impl, "Cannot find impl for ir type:[%s].", node->GetTypePtr());
     cluster->meta_data_.enable_vf = codegen_impl->IsVectorFunctionSupported(*node);
-
+    if (IsScalarBrc(node) && cluster->meta_data_.enable_vf) {
+      bool is_out_support_vf = false;
+      for (const auto &out_node : node->GetOutDataNodes()) {
+        auto out_asc_node = dynamic_cast<ge::AscNode *>(out_node.get());
+        GE_ASSERT_NOTNULL(out_asc_node);
+        auto out_impl = ascgen_utils::GetAscIrCodegenImpl(out_asc_node->GetType());
+        if (out_impl->IsVectorFunctionSupported(*out_asc_node)) {
+          is_out_support_vf = true;
+          break;
+        }
+      }
+      cluster->meta_data_.enable_vf = is_out_support_vf;
+    }
     if (cluster->meta_data_.enable_vf) {
       GE_ASSERT_SUCCESS(InitClusterAttr(codegen_impl, node, cluster));
     }
@@ -436,13 +470,18 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
     return false;
   }
 
-  // 低位宽到高位宽，不允许向前融合
-  if (to_meta.from_width < to_meta.to_width) {
+  auto connected_nodes = Cluster::FindConnectedNodes(from, to);
+  // 输出cluster从低位宽到高位宽变换，不允许向前融合
+  if ((to_meta.from_width < to_meta.to_width) && (!CheckSupportedDtype(connected_nodes, to_meta.to_width))) {
+    GELOGD("Output bit width mismatch with input, skip fuse [%s] to [%s].", from.DebugString().c_str(),
+           to.DebugString().c_str());
     return false;
   }
 
   // 高位宽到低位宽，不允许向后融合
-  if (from_meta.max_width > from_meta.to_width) {
+  if ((from_meta.max_width > from_meta.to_width) && HasHighToLowCastNode(connected_nodes)) {
+    GELOGD("Input bit width mismatch with output, skip fuse [%s] to [%s].", from.DebugString().c_str(),
+           to.DebugString().c_str());
     return false;
   }
 
@@ -451,54 +490,21 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
   const int32_t global_min_width =
       std::min({from_meta.from_width, from_meta.to_width, to_meta.from_width, to_meta.to_width});
   if (global_max_width > global_min_width * kMaxBitWidthGap) {
-    GELOGD("Max bit width gap exceeds threshold, skip fuse [%zu] to [%zu].", from.Id(), to.Id());
+    GELOGD("Max bit width gap exceeds threshold, skip fuse [%s] to [%s].", from.DebugString().c_str(),
+           to.DebugString().c_str());
     return false;
   }
 
-  // 输入+输出节点个数<=4
-  auto connected_nodes = Cluster::FindConnectedNodes(from, to);
+  // 输入+输出节点个数<=8
   auto merged_in = Cluster::CalculateMergedInNodes(from, to, connected_nodes);
-  auto merged_out = Cluster::CalculateMergedOutNodes(from, to, connected_nodes);
+  auto merged_out = Cluster::CalculateMergedOutNodes(from, to);
   if (merged_in.size() + merged_out.size() > kMaxIONum) {
-    GELOGD("the total io num  after fusion exceeds the threshold, skip to fuse [%zu] to [%zu].", from.Id(), to.Id());
+    GELOGD("the total io num  after fusion exceeds the threshold, skip to fuse [%s] to [%s].",
+           from.DebugString().c_str(), to.DebugString().c_str());
     return false;
   }
 
   return true;
-}
-
-ge::Status VectorFuncPartitioner::MergeByPriority() {
-  for (const auto &node : impl_graph_.GetAllNodes()) {
-    if (!IsScalarBrc(node)) {
-      continue;
-    }
-    auto brc_cluster = cluster_dict_.GetNodeCluster(node);
-    GE_ASSERT_NOTNULL(brc_cluster);
-    bool merge_output = false;
-    const auto out_clusters = brc_cluster->Outputs();
-    for (auto &out_cluster : out_clusters) {
-      if (!out_cluster->meta_data_.enable_vf) {
-        continue;
-      }
-      if (HasDetectedCycle(brc_cluster.get(), out_cluster)) {
-        GELOGD("There exists cycle between %zu and %zu, will skip to merge.", brc_cluster->Id(), out_cluster->Id());
-        continue;
-      }
-      // Merge To
-      merge_output = true;
-      brc_cluster->MergeFrom(*out_cluster, false);
-      for (const auto &owned_node : out_cluster->Nodes()) {
-        cluster_dict_.SetNodeClusterPair(owned_node, brc_cluster);
-      }
-      GELOGD("Merge cluster from %zu to %zu.", out_cluster->Id(), brc_cluster->Id());
-    }
-    // 单brc节点会退
-    if (!merge_output) {
-      brc_cluster->meta_data_.enable_vf = false;
-    }
-  }
-
-  return ge::SUCCESS;
 }
 
 ge::Status VectorFuncPartitioner::MergeClusters() {
