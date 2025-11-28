@@ -9,6 +9,7 @@
 
 #include "op_impl/maxpoolv3/max_pool_v3_impl.h"
 #include "register/op_impl_registry.h"
+#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "exe_graph/runtime/storage_shape.h"
@@ -22,8 +23,7 @@ ge::graphStatus InferShapeForMaxPoolV3(InferShapeContext *context);
 namespace gert_test {
 class MaxPoolV3UT : public testing::Test {};
 TEST_F(MaxPoolV3UT, InferShapeOk) {
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("MaxPoolV3"), nullptr);
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
   auto infer_shape_func = gert::InferShapeForMaxPoolV3;
   ASSERT_NE(infer_shape_func, nullptr);
 
@@ -54,9 +54,8 @@ TEST_F(MaxPoolV3UT, InferShapeOk) {
 
 TEST_F(MaxPoolV3UT, InferShapeAttrs) {
 using namespace gert;
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("MaxPoolV3"), nullptr);
-  auto infer_shape_func = space_registry->GetOpImpl("MaxPoolV3")->infer_shape;
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
+  auto infer_shape_func = gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->infer_shape;
   ASSERT_NE(infer_shape_func, nullptr);
 
   StorageShape x_shape = {{1, 4, 56, 56, 16}, {1, 4, 56, 56, 16}};
@@ -149,9 +148,9 @@ TEST_F(MaxPoolV3UT, TilingOk) {
                     .NodeInputTd(0, ge::DT_FLOAT, ge::FORMAT_NC1HWC0, ge::FORMAT_NC1HWC0)
                     .TilingData(param.get())
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("MaxPoolV3"), nullptr);
-  auto tiling_func = space_registry->GetOpImpl("MaxPoolV3")->tiling;
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
+  auto tiling_func = gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->tiling;
   ASSERT_NE(tiling_func, nullptr);
 
   EXPECT_EQ(tiling_func(holder.GetContext<gert::TilingContext>()), ge::GRAPH_SUCCESS);
@@ -169,9 +168,9 @@ TEST_F(MaxPoolV3UT, TilingParseOk) {
                     .Outputs({&compile_info})
                     .IrInstanceNum({1})
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("MaxPoolV3"), nullptr);
-  auto tiling_prepare_func = space_registry->GetOpImpl("MaxPoolV3")->tiling_parse;
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
+  auto tiling_prepare_func = gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->tiling_parse;
   ASSERT_NE(tiling_prepare_func, nullptr);
 
   EXPECT_EQ(tiling_prepare_func(holder.GetContext<gert::KernelContext>()), ge::GRAPH_SUCCESS);
@@ -204,11 +203,10 @@ TEST_F(MaxPoolV3UT, TilingParseOk) {
 }
 
 TEST_F(MaxPoolV3UT, DetaDepencyOk) {
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("MaxPoolV3"), nullptr);
-  EXPECT_FALSE(space_registry->GetOpImpl("MaxPoolV3")->IsInputDataDependency(0));
-  EXPECT_FALSE(space_registry->GetOpImpl("MaxPoolV3")->IsInputDataDependency(1));
-  EXPECT_FALSE(space_registry->GetOpImpl("MaxPoolV3")->IsInputDataDependency(2));
-  EXPECT_FALSE(space_registry->GetOpImpl("MaxPoolV3")->IsInputDataDependency(3));
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(0));
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(1));
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(2));
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(3));
 }
 }  // namespace gert_test

@@ -27,6 +27,7 @@
 #include "graph/manager/graph_mem_allocator.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
+#include "register/op_impl_registry_base.h"
 #include "graph/utils/op_desc_utils.h"
 #include "faker/space_registry_faker.h"
 #include "framework/runtime/subscriber/global_dumper.h"
@@ -2135,10 +2136,9 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   op_desc->SetId(0);
   op_desc->SetWorkspace({32});
   op_desc->SetWorkspaceBytes({32});
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl(RELU)->tiling = StubTiling;
-  default_space_registry->CreateOrGetOpImpl(RELU)->tiling_parse = StubTilingParse;
-  default_space_registry->CreateOrGetOpImpl(RELU)->compile_info_creator = CompileInfoCreator;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).tiling = StubTiling;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).tiling_parse = StubTilingParse;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).compile_info_creator = CompileInfoCreator;
 
   std::vector<char> kernelBin;
   TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/data", std::move(kernelBin));
@@ -4978,10 +4978,9 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
   (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl("MatmulAllReduce")->tiling = StubTiling;
-  default_space_registry->CreateOrGetOpImpl("MatmulAllReduce")->tiling_parse = StubTilingParse;
-  default_space_registry->CreateOrGetOpImpl("MatmulAllReduce")->compile_info_creator = CompileInfoCreator;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").tiling = StubTiling;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").tiling_parse = StubTilingParse;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").compile_info_creator = CompileInfoCreator;
 
   auto &aicpu_task = *model_task_def->add_task();
   aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));

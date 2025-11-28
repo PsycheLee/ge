@@ -9,6 +9,7 @@
 
 #include "op_impl/dynamicatomicaddrclean/dynamic_atomic_addr_clean_impl.h"
 #include "register/op_impl_registry.h"
+#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "exe_graph/runtime/storage_shape.h"
@@ -52,8 +53,8 @@ TEST_F(DynamicAtomicAddrCleanUT, TilingOk) {
                     .Inputs({workspace_sizes_holder.get(), (void*)clean_size, &compile_info, nullptr})
                     .Outputs({nullptr, nullptr, nullptr, param.get(), self_workspace_sizes.get(), nullptr})
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("DynamicAtomicAddrClean"), nullptr);
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean"), nullptr);
   auto tiling_func = gert::TilingForDynamicAtomicAddrClean;
   ASSERT_NE(tiling_func, nullptr);
 
@@ -69,9 +70,9 @@ TEST_F(DynamicAtomicAddrCleanUT, TilingParseOk) {
                     .Inputs({json_str})
                     .Outputs({&compile_info})
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("DynamicAtomicAddrClean"), nullptr);
-  auto tiling_prepare_func = space_registry->GetOpImpl("DynamicAtomicAddrClean")->tiling_parse;
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean"), nullptr);
+  auto tiling_prepare_func = gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean")->tiling_parse;
   ASSERT_NE(tiling_prepare_func, nullptr);
 
   EXPECT_EQ(tiling_prepare_func(holder.GetContext<gert::KernelContext>()), ge::GRAPH_SUCCESS);
@@ -86,11 +87,10 @@ TEST_F(DynamicAtomicAddrCleanUT, TilingParseOk) {
 }
 
 TEST_F(DynamicAtomicAddrCleanUT, DetaDepencyOk) {
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("DynamicAtomicAddrClean"), nullptr);
-  EXPECT_FALSE(space_registry->GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(0));
-  EXPECT_FALSE(space_registry->GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(1));
-  EXPECT_FALSE(space_registry->GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(2));
-  EXPECT_FALSE(space_registry->GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(3));
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean"), nullptr);
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(0));
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(1));
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(2));
+  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("DynamicAtomicAddrClean")->IsInputDataDependency(3));
 }
 }  // namespace gert_test

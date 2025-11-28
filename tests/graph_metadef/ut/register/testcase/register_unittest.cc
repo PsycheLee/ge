@@ -19,6 +19,7 @@
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "graph_metadef/register/register.h"
 #include "base/registry/op_impl_space_registry_v2.h"
+#include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "register/op_impl_space_registry.h"
 #include "common/util/error_manager/error_manager.h"
 
@@ -35,6 +36,7 @@
 #include "op_tiling/op_tiling_constants.h"
 #include "register/op_compile_info_base.h"
 #include "op_tiling.h"
+#include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "register/op_check_register.h"
 #include "register/op_check.h"
 #include "register/tilingdata_base.h"

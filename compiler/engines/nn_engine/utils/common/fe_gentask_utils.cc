@@ -9,6 +9,7 @@
 #include <regex>
 #include "common/fe_gentask_utils.h"
 #include "common/platform_utils.h"
+#include "register/op_impl_space_registry.h"
 #include "runtime/rt_model.h"
 #include "graph/utils/args_format_desc_utils.h"
 #include "platform/platform_info.h"

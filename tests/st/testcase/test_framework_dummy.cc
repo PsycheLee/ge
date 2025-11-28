@@ -29,6 +29,7 @@
 #include "platform/platform_infos_def.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "register/op_impl_registry.h"
+#include "register/op_impl_registry_base.h"
 
 using namespace std;
 using namespace ge;
@@ -316,8 +317,7 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessWithCoreNum) {
 TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   // mock dynamic atomic clean tiling func
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl("trans1")->tiling = DummyTilingForDynamicAtomicAddrClean;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
   auto graph = gert::ShareGraph::BuildAtomicAicoreGraph();
   auto trans1_node = graph->FindNode("trans1");
   trans1_node->GetOpDesc()->SetWorkspaceBytes({256,1,2}); // simulate trans1 node finished tiling

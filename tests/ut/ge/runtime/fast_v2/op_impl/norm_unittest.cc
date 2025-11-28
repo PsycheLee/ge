@@ -9,6 +9,7 @@
 
 #include "op_impl/autotiling/norm.h"
 #include "register/op_impl_registry.h"
+#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "exe_graph/runtime/storage_shape.h"
@@ -69,8 +70,8 @@ TEST_F(NormUT, TilinglistattrOk) {
                     .TilingData(param.get())
                     .Workspace(workspace)
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("DefaultImpl"), nullptr);
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl"), nullptr);
   auto tiling_func = gert::NormTiling;
   ASSERT_NE(tiling_func, nullptr);
 
@@ -128,9 +129,9 @@ TEST_F(NormUT, TilingOk) {
                     .TilingData(param.get())
                     .Workspace(workspace)
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("DefaultImpl"), nullptr);
-  auto tiling_func = space_registry->GetOpImpl("DefaultImpl")->tiling;
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl"), nullptr);
+  auto tiling_func = gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl")->tiling;
   ASSERT_NE(tiling_func, nullptr);
 
   gert::TilingContext *context = holder.GetContext<gert::TilingContext>();
@@ -241,9 +242,9 @@ TEST_F(NormUT, TilingParseOk) {
                     .Outputs({&compile_info})
                     .IrInstanceNum({1})
                     .Build();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  ASSERT_NE(space_registry->GetOpImpl("DefaultImpl"), nullptr);
-  auto tiling_parse_func = space_registry->GetOpImpl("DefaultImpl")->tiling_parse;
+
+  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl"), nullptr);
+  auto tiling_parse_func = gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl")->tiling_parse;
   ASSERT_NE(tiling_parse_func, nullptr);
   EXPECT_EQ(tiling_parse_func(holder.GetContext<gert::KernelContext>()), ge::GRAPH_SUCCESS);
   gert::NormCompileInfo expect_struct;

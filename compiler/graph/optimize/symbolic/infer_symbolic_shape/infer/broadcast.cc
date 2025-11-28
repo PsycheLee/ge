@@ -13,6 +13,7 @@
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
+#include "base/registry/op_impl_register_v2_impl.h"
 
 namespace ge {
 namespace {

@@ -26,6 +26,7 @@
 #include "register/hidden_inputs_func_registry.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "register/op_impl_registry.h"
+#include "register/op_impl_registry_base.h"
 #include "faker/space_registry_faker.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
@@ -874,9 +875,9 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
   funcs.compile_info_deleter = nullptr;
   types_to_impl["MC2_T"] = funcs;
   space_registry->AddRegistry(registry_holder);
-  space_registry->CreateOrGetOpImpl("MC2_T")->tiling = StubTilingMC2;
-  space_registry->CreateOrGetOpImpl("MC2_T")->tiling_parse = StubTilingParseMC2;
-  space_registry->CreateOrGetOpImpl("MC2_T")->compile_info_creator = CompileInfoCreatorMC2;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MC2_T").tiling = StubTilingMC2;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MC2_T").tiling_parse = StubTilingParseMC2;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MC2_T").compile_info_creator = CompileInfoCreatorMC2;
 
   RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
   auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
