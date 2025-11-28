@@ -23,6 +23,7 @@
 #include "exe_graph/runtime/symbolic_tensor.h"
 #include "register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include <common_error_codes.h>

@@ -16,7 +16,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/transformer_utils.h"
-#include "base/registry/op_impl_space_registry_v2.h"
+#include "register/op_impl_space_registry.h"
 #include "common/checker.h"
 #include "graph/utils/inference_rule.h"
 
@@ -70,12 +70,11 @@ void GetMinMaxStorageShape(const ge::GeTensorDesc &input_desc, gert::StorageShap
 ge::graphStatus GetTensorAddress(const ge::Operator &op, const ge::OpDescPtr &op_desc,
                                  const Index &index, TensorAddress &address,
                                  std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
-  const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+  const auto *const space_registry = DefaultOpImplSpaceRegistry::GetInstance()
+    .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   GE_ASSERT_NOTNULL(space_registry);
-  const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+
+  const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
   const size_t instance_index = index.input_index - index.invalid_index_num;
   // check valid map
   const auto valid_op_ir_map = ge::OpDescUtils::GetInputIrIndexes2InstanceIndexesPairMap(op_desc);
@@ -100,12 +99,11 @@ ge::graphStatus GetTensorAddress(const ge::Operator &op, const ge::OpDescPtr &op
 
 bool IsTensorDependencyValid(const ge::Operator &op, const ge::OpDescPtr &op_desc,
                              const size_t input_index, const size_t invalid_index_num) {
-  const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+  const auto *const space_registry = DefaultOpImplSpaceRegistry::GetInstance()
+    .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   GE_ASSERT_NOTNULL(space_registry);
-  const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+
+  const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
   GE_ASSERT_NOTNULL(functions);
   const size_t instance_index = input_index - invalid_index_num;
   size_t ir_index;
@@ -613,12 +611,12 @@ ge::graphStatus InferShapeRangeOnCompile(const ge::Operator &op, const ge::OpDes
     GELOGD("No need to infer shape range, op[%s]", op_desc->GetName().c_str());
     return ge::GRAPH_SUCCESS;
   }
-  const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+
+  const auto *const space_registry = DefaultOpImplSpaceRegistry::GetInstance()
+    .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   GE_ASSERT_NOTNULL(space_registry);
-  const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+
+  const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
   GE_ASSERT_NOTNULL(functions);
   if (functions->infer_shape_range != nullptr) {
     GELOGD("Op[%s], type[%s] use custom derivation strategy.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -635,9 +633,7 @@ ge::graphStatus InferShapeRangeOnCompile(const ge::Operator &op, const ge::OpDes
 
 ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc) {
   const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+      DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   GE_ASSERT_NOTNULL(space_registry);
 
   ge::NodeShapeTransUtils transformer(op_desc);
@@ -662,7 +658,7 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
                                          .Build(op_desc);
   auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
 
-  const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+  const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
 
   ret = InferShapeByRegisteredFuncOrRule(functions, op_desc, infer_shape_ctx);
   GE_CHK_STATUS_RET(ret, "[Call][InferShapeV2Func] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), ret);
@@ -677,9 +673,7 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
 
 ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc) {
   const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+      DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   if (space_registry == nullptr) {
     GELOGW("Default space registry has not been initialized!");
     if (op_desc->IsSupportSymbolicInferDataType()) {
@@ -691,7 +685,7 @@ ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc) {
     return ge::GRAPH_FAILED;
   }
 
-  const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+  const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
   if ((!functions || !functions->infer_datatype) && op_desc->IsSupportSymbolicInferDataType()) {
     GELOGD("Infer dtype for %s[%s] by ir symbol", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return op_desc->SymbolicInferDataType();
@@ -715,11 +709,10 @@ ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc) {
 
 ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc) {
   const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+      DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   GE_ASSERT_NOTNULL(space_registry);
-  const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+
+  const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
   if ((functions == nullptr) || (functions->infer_format_func == nullptr)) {
     REPORT_INNER_ERR_MSG("EZ9999",
                          "Can not find infer_format func of node %s[%s]. Please confirm whether the op_proto shared "
@@ -756,11 +749,9 @@ ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr
 
 bool IsInferFormatV2Registered(const ge::OpDescPtr &op_desc) {
   const auto *const space_registry =
-      gert::DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
+      gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
   if (space_registry != nullptr) {
-    const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+    const auto &functions = space_registry->GetOpImpl(op_desc->GetType());
     if ((functions != nullptr) && (functions->infer_format_func != nullptr)) {
       return true;
     }

@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "kernel/common_kernel_impl/tiling.h"
+#include "register/op_impl_registry_base.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "register/op_impl_registry.h"
@@ -154,11 +155,10 @@ TEST_F(TilingUT, FindTilingFunc_Success) {
   auto run_context = BuildKernelRunContext(2, 1);
   const char *node_type = "null_tiling";
   run_context.value_holder[0].Set(const_cast<char *>(node_type), nullptr);
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl(node_type)->tiling = StubTiling;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling = StubTiling;
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
-  types_to_impl[node_type].tiling = default_space_registry->CreateOrGetOpImpl(node_type)->tiling;
+  types_to_impl[node_type].tiling = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling;
   auto space_registry = std::make_shared<OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
   space_registry->AddRegistry(registry_holder);
@@ -167,7 +167,7 @@ TEST_F(TilingUT, FindTilingFunc_Success) {
   ASSERT_EQ(findTilingFunc->run_func(run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(*run_context.GetContext<KernelContext>()->GetOutputPointer<OpImplKernelRegistry::TilingKernelFunc>(0),
             &StubTiling);
-  default_space_registry->CreateOrGetOpImpl(node_type)->tiling = nullptr;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling = nullptr;
 }
 
 TEST_F(TilingUT, test_tiling_parse_create_output_failed_on_empty_node_type) {
@@ -183,18 +183,17 @@ TEST_F(TilingUT, test_tiling_parse_create_output_success) {
   auto run_context = BuildKernelRunContext(3, 1);
   const char *node_type = "null_tiling";
   run_context.value_holder[1].Set(const_cast<char *>(node_type), nullptr);
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl(node_type)->compile_info_creator = StubCreateCompileInfo;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = StubCreateCompileInfo;
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].compile_info_creator =
-      default_space_registry->CreateOrGetOpImpl(node_type)->compile_info_creator;
+      OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator;
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   space_registry->AddRegistry(registry_holder);
   run_context.value_holder[2].Set(space_registry.get(), nullptr);
 
   ASSERT_EQ(tilingParse->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
-  default_space_registry->CreateOrGetOpImpl(node_type)->compile_info_creator = nullptr;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = nullptr;
 }
 
 TEST_F(TilingUT, test_tiling_parse_create_output_is_null_follow_default_impl) {
@@ -202,19 +201,18 @@ TEST_F(TilingUT, test_tiling_parse_create_output_is_null_follow_default_impl) {
   const char *node_type = "null_tiling";
   run_context.value_holder[1].Set(const_cast<char *>(node_type), nullptr);
   // set compile_info_creator is null, make it follow default impl of compile_info_creator
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl(node_type)->compile_info_creator = nullptr;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = nullptr;
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].compile_info_creator =
-      default_space_registry->CreateOrGetOpImpl(node_type)->compile_info_creator;
+      OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator;
   auto space_registry = SpaceRegistryFaker().Build();
   ASSERT_NE(space_registry, nullptr);
   space_registry->AddRegistry(registry_holder);
   run_context.value_holder[2].Set(space_registry.get(), nullptr);
 
   ASSERT_EQ(tilingParse->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
-  default_space_registry->CreateOrGetOpImpl(node_type)->compile_info_creator = nullptr;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = nullptr;
   run_context.FreeAll();
 }
 
@@ -238,17 +236,16 @@ TEST_F(TilingUT, test_tiling_parse_func_run_success) {
   auto run_context = BuildKernelRunContext(3, 1);
   const char *node_type = "null_tiling_parse";
   run_context.value_holder[1].Set(const_cast<char *>(node_type), nullptr);
-  auto &default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  default_space_registry->CreateOrGetOpImpl(node_type)->tiling_parse = StubTilingParse;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse = StubTilingParse;
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
-  types_to_impl[node_type].tiling_parse = default_space_registry->CreateOrGetOpImpl(node_type)->tiling_parse;
+  types_to_impl[node_type].tiling_parse = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse;
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   space_registry->AddRegistry(registry_holder);
   run_context.value_holder[2].Set(space_registry.get(), nullptr);
 
   ASSERT_EQ(tilingParse->run_func(run_context), ge::GRAPH_SUCCESS);
-  default_space_registry->CreateOrGetOpImpl(node_type)->tiling_parse = nullptr;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse = nullptr;
 }
 
 TEST_F(TilingUT, test_build_unmanage_tensor_data_success) {

@@ -66,6 +66,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/share_graph.h"
 #include "register/node_converter_registry.h"
+#include "register/op_impl_registry_base.h"
 #include "depends/op_stub/op_impl/less_important_op_impl.h"
 #include "framework/ge_runtime_stub/include/faker/ge_model_builder.h"
 #include "register/op_impl_registry.h"
@@ -3510,9 +3511,9 @@ TEST_F(DynamicGraphTest, load_KnownSubgraph_WithSoftsyncop_ExecuteSuccess) {
   funcs.compile_info_deleter = nullptr;
   types_to_impl["Relu"] = funcs;
   space_registry->AddRegistry(registry_holder);
-  space_registry->CreateOrGetOpImpl("Relu")->tiling = StubTiling4ST;
-  space_registry->CreateOrGetOpImpl("Relu")->tiling_parse = StubTilingParse4ST;
-  space_registry->CreateOrGetOpImpl("Relu")->compile_info_creator = CompileInfoCreator4ST;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").tiling = StubTiling4ST;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").tiling_parse = StubTilingParse4ST;
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").compile_info_creator = CompileInfoCreator4ST;
 
   gert::ModelDescHolder model_desc_holder;
   model_desc_holder.SetSpaceRegistry(space_registry);

@@ -13,7 +13,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_util.h"
-#include "base/registry/op_impl_space_registry_v2.h"
+#include "register/op_impl_space_registry.h"
 #include "graph/def_types.h"
 
 namespace gert {
@@ -31,14 +31,11 @@ KernelContextHolder KernelRunContextBuilder::Build(const ge::OpDescPtr &op_desc,
     GELOGE(ge::GRAPH_FAILED, "Create context holder failed.");
     return holder;
   }
-  const auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance()
-    .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+  const auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+    .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
   OpImplRegisterV2::PrivateAttrList private_attrs;
   if (space_registry != nullptr) {
-    const auto op_impl_func_v2 = space_registry->GetOpImpl(op_desc->GetType().c_str());
-    if (op_impl_func_v2 != nullptr) {
-      private_attrs = op_impl_func_v2->private_attrs;
-    }
+    private_attrs = space_registry->GetPrivateAttrs(op_desc->GetType());
   }
   GELOGD("Default space registry is %s. Op:%s(%s) has %zu private attrs.",
          space_registry == nullptr ? "nullptr" : "not nullptr", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
