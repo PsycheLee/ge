@@ -1,12 +1,7 @@
 #include "gtest/gtest.h"
 #include "base/base_types.h"
-#include "base/model_info.h"
 #define private public
 #include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
-#include <symengine/functions.h>
-#include <symengine/simplify.h>
-#include <symengine/integer.h>
-#include <symengine/real_double.h>
 using namespace att;
 
 class TestAxesReorderSolverGen : public ::testing::Test {

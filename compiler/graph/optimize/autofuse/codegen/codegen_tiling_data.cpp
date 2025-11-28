@@ -287,7 +287,9 @@ void codegen::TilingData::GetTmpBufName(const ge::AscGraph& graph, std::set<std:
   std::unordered_map<int64_t, ge::Expression> max_size;
   for (auto node : graph.GetAllNodes()) {
     std::unordered_map<int64_t, ge::Expression> sum_size;
-    for (auto tmp_buffer : node->attr.tmp_buffers) {
+    for (auto &tmp_buffer : node->attr.tmp_buffers) {
+      GELOGD("Get tmp buffer [%ld, %s] for node %s.", tmp_buffer.buf_desc.life_time_axis_id,
+             tmp_buffer.buf_desc.size.Str().get(), node->GetNamePtr());
       auto it = sum_size.find(tmp_buffer.buf_desc.life_time_axis_id);
       if (it == sum_size.end()) {
         sum_size[tmp_buffer.buf_desc.life_time_axis_id] = tmp_buffer.buf_desc.size;
