@@ -121,6 +121,8 @@ void AscendGraphParser::SaveTmpBufferInfos(const std::string &node_name,
                                            std::vector<ge::TmpBuffer> &tmp_buffers) const {
   std::map<int64_t, Expr> node_tmp_buffers_map;
   for (const auto &buffer : tmp_buffers) {
+    GELOGD("Save tmp buffer [%ld, %s] for node %s.", buffer.buf_desc.life_time_axis_id,
+           buffer.buf_desc.size.Str().get(), node_name.c_str());
     const auto &iter = node_tmp_buffers_map.find(buffer.buf_desc.life_time_axis_id);
     if (iter == node_tmp_buffers_map.cend()) {
       node_tmp_buffers_map[buffer.buf_desc.life_time_axis_id] = buffer.buf_desc.size;

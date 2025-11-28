@@ -517,8 +517,45 @@ inline std::string GenInitLocalMCVars() {
   codes += "  }\n";
   return codes;
 }
-inline std::string GenNaiveLocalBufTilingImpl() {
+
+inline std::string GenNaiveMcRelatedVar() {
   return R"(
+        if (var->mc_related && SatisfyThresholdUBSize()) {
+          if (var_tiling_times == 0L) {
+            if (!MulticoreTilingCore(false)) {
+              OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
+                      input_.DebugString().c_str());
+              return false;
+            }
+          }
+          int64_t available_core_num = 0L;
+          // 减少多核轴，核数应该提高，除非是核数超出上限，此时会导致更多地核内循环，会生成劣化解，退出调节
+          if (CalRealUsedCoreNum(available_core_num) && (available_core_num >= max_core_num)) {
+            // 首次出现超出上限，不需要重新调节核内循环或回退解
+            if (var_tiling_times > 0L) {
+              // 尝试调节多核循环，以满足核数上限
+              if (InitMulticoreVars() && MulticoreTilingCore(false) &&
+                  CalRealUsedCoreNum(available_core_num) && (available_core_num <= max_core_num)) {
+                OP_LOGD(OP_NAME, "Multicore tiling calculation success, available_core_num:%ld, max_core_num:%ld",
+                  available_core_num, max_core_num);
+              } else {
+                OP_LOGD(OP_NAME, "Restore input tiling vars as current tiling has more core loop may cause"
+                        " performance issue, available_core_num:%ld, max_core_num:%ld, input: %s.", available_core_num,
+                        max_core_num, input_.DebugString().c_str());
+                RestoreInputTilingVars(tiling_var, nullptr, nullptr);
+              }
+            }
+            break;
+          }
+          var_tiling_times++;
+        } else {
+          break;
+        }
+)";
+}
+
+inline std::string GenNaiveLocalBufTilingImpl() {
+  std::string kNaiveLocalBufTilingImpl = R"(
   uint32_t num_vars = input_.local_buffer_vars_size;
   auto *vars = input_.local_buffer_vars;
   double threshold = input_.corenum_threshold;
@@ -535,30 +572,8 @@ inline std::string GenNaiveLocalBufTilingImpl() {
       SaveInputTilingVars(tiling_var, nullptr, nullptr);
       var->SetValue(val);
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
-        if (var->mc_related && SatisfyThresholdUBSize()) {
-          if (var_tiling_times == 0L) {
-            if (!MulticoreTilingCore(block_loop_auto_tune)) {
-              OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
-                      input_.DebugString().c_str());
-              return false;
-            }
-          }
-          int64_t available_core_num = 0L;
-          CalRealUsedCoreNum(available_core_num);
-          // 减少多核轴，核数应该提高，除非是核数超出上限，此时会导致更多地核内循环，会生成劣化解，退出调节
-          if (available_core_num >= max_core_num) {
-            OP_LOGW(OP_NAME, "Restore input tiling vars as current tiling has more core loop may cause"
-                    " performance issue, available_core_num:%ld, max_core_num:%ld, input: %s.", available_core_num,
-                    max_core_num, input_.DebugString().c_str());
-            if (var_tiling_times > 0L) {
-              RestoreInputTilingVars(tiling_var, nullptr, nullptr);
-            }
-            break;
-          }
-          var_tiling_times++;
-        } else {
-          break;
-        }
+)";
+  std::string kNaiveTilingPostProcess = R"(
       }
     }
     if (!TuneNotailVar(var)) {
@@ -581,6 +596,7 @@ inline std::string GenNaiveLocalBufTilingImpl() {
   return true;
   }
 )";
+  return kNaiveLocalBufTilingImpl + GenNaiveMcRelatedVar() + kNaiveTilingPostProcess;
 }
 
 // 通过双阈值平衡多核占用和ub利用，双阈值分别是ub和多核的占比，默认ub为0.2，多核为0.8，满足如下两条规则，需要停止增大ub

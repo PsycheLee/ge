@@ -305,6 +305,13 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
         (api_perf->GetTilingScheduleConfigTable() != nullptr &&
          api_perf->GetTilingScheduleConfigTable()->GetConfigPriority() >
              tuning_space_->tiling_schedule_config_table->GetConfigPriority())) {
+      GELOGD(
+          "Replace node [%s] type [%s] tiling schedule config table with api perf tiling schedule config table, "
+          "default_enable = %d, core_num_ratio = %lf, ub_ratio = %lf.",
+          node.name.c_str(), node_type.c_str(),
+          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().default_enable,
+          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().core_num_ratio,
+          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().ub_ratio);
       tuning_space_->tiling_schedule_config_table = api_perf->GetTilingScheduleConfigTable();
     }
   }

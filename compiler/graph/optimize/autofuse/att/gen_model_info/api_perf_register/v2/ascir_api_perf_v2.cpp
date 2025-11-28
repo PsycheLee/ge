@@ -35,12 +35,17 @@ ApiPerfRegister<ApiPerf> ApiPerfRegisterV2(const std::string &api_name,
 namespace ascir_v2 {
 /*
 LoadApi(DataCopy from GM to UB)的性能公式：（其中a-b-c-d-e为待拟合参数）
-  1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
+  1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(0.043 * (stride % (256) * block_count))
   2. 总MTE2 = 单次MTE2 * 调用次数 + H(pipe启动头开销)
-  3. H = a * blockdim + b
-  4. h = c
-  5. T = d + e/blockdim
+  当Shape > 256B时：
+  3. H = 1174.3
+  4. h = 34
+  5. T = 11.8292 + 6.6155 / blockdim
      (单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
+  当前Shape <= 256B时：
+  3. H = 775.0
+  4. h = 15.01
+  5. T = 13.1355 + 6.4088 / blockdim
   6. mte2 = S/T + h
   7. overall_mte2 = mte2 * mte2_count + H
   8. 外抛for循环：最外侧4个维度丢到循环次数里面去
@@ -64,9 +69,9 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 NddmaApi(MultiDataCopy from GM to UB)的性能公式：
   1. 单次Nddma = S(数据量Byte)/T + h(指令头开销)
   2. 总Nddma = 单次Nddma * 调用次数 + H(pipe启动头开销)
-  3. H = a * blockdim + b
-  4. h = c
-  5. T = d + e/blockdim
+  3. 当Shape > 256B时：H = 1174.3，当Shape <= 256B时：H = 775.0
+  4. h = 418.9789
+  5. T = 7.61 + 6.39 / blockdim
      (单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
   6. nddma = S/T + h
   7. overall_nddma = nddma * nddma_count + H
@@ -91,9 +96,9 @@ ge::Status NddmaApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
 StoreApi(DataCopy from UB to GM)的性能公式：（其中a-b-c-d为待拟合参数）
   1. 单次MTE3 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
   2. 总MTE3 = 单次MTE3 * 调用次数 + H(pipe启动头开销)
-  3. H = a
-  4. h = b
-  5. T = c + d/blockdim(单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
+  3. H = 571
+  4. h = 160
+  5. T = 11.774 + 10.265 / blockdim(单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
   6. mte3 = S/T + h
   7. overall_mte3 = mte3 * mte3_count + H
   8. 外抛for循环：最外侧4个维度丢到循环次数里面去

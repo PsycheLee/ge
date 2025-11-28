@@ -355,9 +355,9 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
   };
   return kVfInstructPerfTable;
 }
-PerfParamTableV2::PerfParamTableV2() : PerfParamTableV1() {
-  pipes_head_perf.emplace(PipeType::AIV_MTE2, &PerfParamTableV2::GetMTE2PipeHead);
-  pipes_head_perf.emplace(PipeType::AIV_MTE3,
+PerfParamTableV2::PerfParamTableV2() {
+  pipes_head_perf_.emplace(PipeType::AIV_MTE2, &PerfParamTableV2::GetMTE2PipeHead);
+  pipes_head_perf_.emplace(PipeType::AIV_MTE3,
                           [](const std::vector<NodeInfo> &node_infos,
                              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) -> Expr {
                             (void)node_infos;
@@ -381,7 +381,7 @@ Expr PerfParamTableV2::GetVectorFunctionHeadCost() const {
 }
 
 Expr PerfParamTableV2::GetOpHeadCost() const {
-  constexpr auto kOpHeadCost = 300.0;
+  constexpr auto kOpHeadCost = 0;
   return CreateExpr(kOpHeadCost);
 }
 
@@ -857,8 +857,8 @@ const std::string *PerfParamTableV2::GetAscendCApiPerfTable() const {
 }
 
 PipeHeadPerfFunc PerfParamTableV2::GetPipeHeadPerfFunc(PipeType pipe_type) const {
-  auto it = pipes_head_perf.find(pipe_type);
-  if (it == pipes_head_perf.end()) {
+  auto it = pipes_head_perf_.find(pipe_type);
+  if (it == pipes_head_perf_.end()) {
     static auto default_func = [](const std::vector<NodeInfo> &node_infos,
                                   std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) -> Expr {
       (void)node_infos;
