@@ -30,7 +30,7 @@
 
 1. 定义类`FuseMatMulAndAddPass`继承`PatternFusionPass`。
 2. 重写基类`PatternFusionPass`中的3个函数：
-    - `PatternGraphs`定义匹配模板，用于在整图中获取与该模板相同的拓扑。
+    - `Patterns`定义匹配模板，用于在整图中获取与该模板相同的拓扑。
     - `MeetRequirements`对模板匹配到的拓扑进行筛选。
     - `Replacement`定义替换部分。
 3. 注册`FuseMatMulAndAddPass`为自定义融合pass，执行阶段为BeforeInferShape。
