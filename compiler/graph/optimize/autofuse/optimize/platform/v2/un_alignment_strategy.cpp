@@ -50,7 +50,11 @@ bool HasMoreThanOneDiscontinuousAxis(const ge::AscTensorAttr &output_tensor) {
 
 ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &node) {
   const auto &output_attr = node->outputs[0].attr;
-  if (ge::ops::IsOps<ge::ascir_op::Load>(node) && HasMoreThanOneDiscontinuousAxis(output_attr)) {
+  if (ge::ops::IsOps<ge::ascir_op::Load>(node) && IsLoadNeedAlignForReduce(node)) {
+    // 符合该条件的load节点会转为nddma，不必对齐
+    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be fixed not aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+  } else if (ge::ops::IsOps<ge::ascir_op::Load>(node) && HasMoreThanOneDiscontinuousAxis(output_attr)) {
     // vectorized_axis 在gm上非连续,需要尾轴对齐搬运
     GELOGD("Node[%s] is discontinuous loading, input tensor needs to be aligned.", node->GetNamePtr());
     tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
