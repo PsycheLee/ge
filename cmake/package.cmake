@@ -32,7 +32,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party/makeself-fetch.cmake)
 function(install_public_packages components)
     set(script_prefix ${CMAKE_CURRENT_SOURCE_DIR}/scripts/package/${components}/scripts)
     install(DIRECTORY ${script_prefix}/
-        DESTINATION ${components}/script
+        DESTINATION share/info/${components}/script
         FILE_PERMISSIONS
         OWNER_READ OWNER_WRITE OWNER_EXECUTE  # 文件权限
         GROUP_READ GROUP_EXECUTE
@@ -52,7 +52,7 @@ function(install_public_packages components)
     )
 
     install(FILES ${SCRIPTS_FILES}
-        DESTINATION ${components}/script
+        DESTINATION share/info/${components}/script
     )
     set(COMMON_FILES
         ${CMAKE_SOURCE_DIR}/scripts/package/common/sh/install_common_parser.sh
@@ -76,13 +76,13 @@ function(install_public_packages components)
         ${CMAKE_SOURCE_DIR}/scripts/package/common/cfg/path.cfg
     )
     install(FILES ${CMAKE_SOURCE_DIR}/version.info
-        DESTINATION .
+        DESTINATION share/info/${components}
     )
     install(FILES ${CONF_FILES}
         DESTINATION ${components}/conf
     )
     install(FILES ${PACKAGE_FILES}
-        DESTINATION ${components}/script
+        DESTINATION share/info/${components}/script
     )
     install(FILES ${LATEST_MANGER_FILES}
         DESTINATION latest_manager
@@ -99,7 +99,7 @@ function(install_public_packages components)
         ${CMAKE_SOURCE_DIR}/scripts/package/${components}/scripts/setenv.fish
     )
     install(FILES ${BIN_FILES}
-        DESTINATION ${components}/bin
+        DESTINATION share/info/${components}/bin
     )
 endfunction()
 
@@ -189,6 +189,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_c_tensor_holder.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_graph_builder.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_holder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_like.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py
@@ -239,6 +240,15 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op_compiler.h
             DESTINATION ${BUILD_COMPONENT}/include/acl
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/parser/parser/func_to_graph/func2graph.py
+            DESTINATION ${BUILD_COMPONENT}/python/func2graph
+    )
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/parser/parser/func_to_graph/proto_python_3_14/
+            DESTINATION ${BUILD_COMPONENT}/python/func2graph/util_3_14/
+    )
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/parser/parser/func_to_graph/proto_python_3_14/
+            DESTINATION ${BUILD_COMPONENT}/python/func2graph/util
     )
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
@@ -306,6 +316,12 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_executor.h
         DESTINATION ${BUILD_COMPONENT}/include/graph
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/graph_metadef/proto/caffe/caffe.proto
+                  ${CMAKE_SOURCE_DIR}/graph_metadef/proto/onnx/ge_onnx.proto
+                  ${CMAKE_SOURCE_DIR}/graph_metadef/proto/ge_ir.proto
+        DESTINATION ${BUILD_COMPONENT}/include/proto
+    )
+
     set(EXTERNAL_REGISTER_FILES
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_base.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_lib_register.h

@@ -43,6 +43,8 @@ set(PROTO_LIST
     "${METADEF_PROTO_DIR}/ascendc_ir.proto"
     "${AIR_CODE_DIR}/dflow/base/proto/udf_attr.proto"
     "${AIR_CODE_DIR}/dflow/base/proto/udf_def.proto"
+    "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+    "${METADEF_PROTO_DIR}/task_mobile.proto"
 )
 
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}" TARGET)

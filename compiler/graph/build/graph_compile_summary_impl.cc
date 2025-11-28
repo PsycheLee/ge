@@ -28,6 +28,7 @@
 #include "graph/utils/type_utils.h"
 #include "stream/stream_info.h"
 #include "graph/utils/node_adapter.h"
+#include "graph/build/stream/stream_utils.h"
 
 namespace ge {
 namespace {
@@ -574,8 +575,12 @@ Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosF
   std::map<int64_t, std::set<int64_t>> logical_stream_id_to_real_stream_ids;
   std::map<int64_t, std::set<int64_t>> logical_main_stream_id_to_attached_logical_stream_ids;
   std::map<int64_t, int64_t> hccl_real_stream_id_to_hccl_followed_stream_num;
-  auto real_stream_id_to_logical_stream_id =
-      graph->TryGetExtAttr("_split_logic_stream_2_origin_logic_stream", std::map<int64_t, int64_t>());
+  std::string split_stream_2_logical_stream_str;
+  GE_ASSERT_TRUE(
+      AttrUtils::GetStr(graph, "_split_logic_stream_2_origin_logic_stream", split_stream_2_logical_stream_str));
+  std::map<int64_t, int64_t> real_stream_id_to_logical_stream_id;
+  GE_ASSERT_SUCCESS(StreamUtils::TransStrToMap(split_stream_2_logical_stream_str,
+                                                               real_stream_id_to_logical_stream_id));
   for (const auto &node : graph->GetDirectNode()) {
     const auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -622,7 +627,8 @@ Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosF
     auto real_attached_stream_ids = op_desc->GetAttachedStreamIds();
     for (const auto real_attach_stream_id : real_attached_stream_ids) {
       auto real_attached_iter = real_stream_id_to_logical_stream_id.find(real_attach_stream_id);
-      GE_ASSERT_TRUE(real_attached_iter != real_stream_id_to_logical_stream_id.end());
+      GE_ASSERT_TRUE(real_attached_iter != real_stream_id_to_logical_stream_id.end(),
+                     "real attached stream id %ld not found in map", real_attach_stream_id);
       auto logical_attached_stream_id = real_attached_iter->second;
       // 收集逻辑主流对应的逻辑从流id
       logical_main_stream_id_to_attached_logical_stream_ids[logical_main_stream_id].insert(logical_attached_stream_id);
@@ -678,7 +684,11 @@ Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosF
   }
 
   // 统计用户自定义pass分流的信息
-  auto custom_logical_stream_ids = graph->TryGetExtAttr("_custom_logical_stream_ids", std::vector<int64_t>());
+  std::string vec_str;
+  std::vector<int64_t> custom_logical_stream_ids;
+  if (AttrUtils::GetStr(graph, "_custom_logical_stream_ids", vec_str)) {
+    GE_ASSERT_SUCCESS(StreamUtils::TransStrToVec(vec_str, custom_logical_stream_ids));
+  }
   for (const auto custom_logical_stream_id : custom_logical_stream_ids) {
     auto stream_info_iter = logical_stream_id_to_stream_info.find(custom_logical_stream_id);
     GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());
@@ -747,7 +757,11 @@ Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosF
   }
 
   // 统计用户自定义pass分流的信息
-  auto custom_logical_stream_ids = graph->TryGetExtAttr("_custom_logical_stream_ids", std::vector<int64_t>());
+  std::string vec_str;
+  std::vector<int64_t> custom_logical_stream_ids;
+  if (AttrUtils::GetStr(graph, "_custom_logical_stream_ids", vec_str)) {
+    GE_ASSERT_SUCCESS(StreamUtils::TransStrToVec(vec_str, custom_logical_stream_ids));
+  }
   for (const auto custom_logical_stream_id : custom_logical_stream_ids) {
     auto stream_info_iter = logical_stream_id_to_stream_info.find(custom_logical_stream_id);
     GE_ASSERT_TRUE(stream_info_iter != logical_stream_id_to_stream_info.end());

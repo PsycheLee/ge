@@ -421,8 +421,11 @@ Expr CalculateStride(const std::vector<Expr> &strides, const std::vector<Expr> &
     return CreateExpr(0);
   }
   if (filtered_dim_size == 1 || filtered_strides.empty()) {
-    GELOGW("%s, total len is %d, node_info=%s.", node_info.ToString().c_str(), filtered_dim_size, node_info.ToString().c_str());
-    return CreateExpr(0);
+    bool is_stride_zero = filtered_strides.empty() || (filtered_strides.back() == 0);
+    auto stride = is_stride_zero ? CreateExpr(0) : (filtered_strides.back() - CreateExpr(1)) * filtered_repeats.back();
+    GELOGD("%s, total len is %d, is_stride_zero=%d, stride=%s.", node_info.ToString().c_str(), filtered_dim_size,
+           is_stride_zero, Str(stride).c_str());
+    return stride;
   }
   // 比如，repeat = [10, 20, 30]， stride = [20 * 30, 30, 1]，supported_max_dma_len=2
   // 若交换，repeat = [20, 10, 30]，对应stride需要交换为[30, 20 * 30, 1]

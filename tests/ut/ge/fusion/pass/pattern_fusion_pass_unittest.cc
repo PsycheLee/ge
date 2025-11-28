@@ -1,13 +1,11 @@
-/*
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================
- */
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+* ===================================================================================================================*/
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
@@ -284,6 +282,48 @@ TEST_F(UtestPatternFusionPass, RepalceFailed) {
   CustomPassContext context;
   EXPECT_NE(transdata_2_relu_pass.Run(target_graph, context), SUCCESS);
   EXPECT_NE(transdata_2_relu_pass.Run(target_graph, context), NOT_CHANGED);
+}
+
+/**
+ * single node match
+ *      data
+ *        |
+ *     transdata
+ *        |
+ *       out
+ */
+TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_EnableIrAttrMatch_NotChange) {
+  // define pass
+  class TransDataToReluPass : public PatternFusionPass {
+    TransDataToReluPass() : PatternFusionPass(PatternMatcherConfigBuilder().EnableIrAttrMatch().Build()) {}
+   protected:
+    std::vector<std::unique_ptr<Graph>> PatternGraphs() override {
+      std::vector<std::unique_ptr<Graph>> pattern_graphs;
+      // build pattern graph
+      auto pattern_graph = es::Graph("pattern");
+      auto esb_graph = pattern_graph.GetEsbGraph();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
+      esb_graph->SetGraphOutput(transdata, 0);
+      pattern_graphs.emplace_back(pattern_graph.Build());
+      return pattern_graphs;
+    }
+    std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
+      auto replace_graph = es::Graph("replacement");
+      auto esb_graph = replace_graph.GetEsbGraph();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto relu = EsRelu(data);
+      esb_graph->SetGraphOutput(relu, 0);
+      return replace_graph.Build();
+    }
+  };
+
+  auto target_compute_graph = gert::ShareGraph::LstmpGraph();
+  auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+  TransDataToReluPass transdata_2_relu_pass;
+  CustomPassContext context;
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  EXPECT_EQ(transdata_2_relu_pass.Run(target_graph, context), NOT_CHANGED);
 }
 } // namespace fusion
 } // namespace ge

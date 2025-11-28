@@ -155,6 +155,16 @@ set(SRC_BASE_LIST
     "common/host_resource_center/weight_manager.cc"
     "common/option_register.cc"
     "common/elf_data.cc"
+    "common/helper/mobile_model_helper.cc"
+    "common/helper/mobile/compatible_info_v2.cc"
+    "common/helper/mobile/compiled_model.cc"
+    "common/helper/mobile/compiled_target_saver.cc"
+    "common/helper/mobile/compiled_target.cc"
+    "common/helper/mobile/kernelbin_info.cc"
+    "common/helper/mobile/large_memory_ops.cc"
+    "common/helper/mobile/model_buffer_helper.cc"
+    "common/helper/mobile/model_file_saver.cc"
+    "common/helper/mobile/model.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)

@@ -175,7 +175,7 @@ remove_last_license() {
 }
 
 custom_uninstall() {
-    if [ -z "$common_parse_dir/dflow-executor" ]; then
+    if [ -z "$common_parse_dir/share/info/dflow-executor" ]; then
         log "ERROR" "ERR_NO:0x0001;ERR_DES:dflow-executor directory is empty"
         exit 1
     fi

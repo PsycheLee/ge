@@ -49,6 +49,13 @@ ge::Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &har
   return ge::SUCCESS;
 }
 
+ge::Status GenerateTilingExpr::GetReservedUbSize(Expr &reserved_ub_size) {
+  for (const auto &reserved_ub : tuning_space_->reserve_ub) {
+    reserved_ub_size = reserved_ub_size + CreateExpr(reserved_ub.second);
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim;
   auto iter = hardware_cons.find(HardwareDef::CORENUM);
@@ -286,6 +293,9 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
 
   GE_ASSERT_SUCCESS(GetCoreConstraint(model_info.hardware_cons), "Get core constraints failed.");
   GELOGD("Get core constraints success.");
+
+  GE_ASSERT_SUCCESS(GetReservedUbSize(model_info.reserved_ub_size), "Get reserved ub size failed.");
+  GELOGD("Get reserved ub size success.");
 
   GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.tenary_op_map, model_info.head_cost),
                     "Get perf objects failed.");

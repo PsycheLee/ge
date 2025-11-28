@@ -1,12 +1,7 @@
 #include "gtest/gtest.h"
 #include "base/base_types.h"
-#include "base/model_info.h"
 #define private public
 #include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
-#include <symengine/functions.h>
-#include <symengine/simplify.h>
-#include <symengine/integer.h>
-#include <symengine/real_double.h>
 using namespace att;
 
 class TestAxesReorderSolverGen : public ::testing::Test {
@@ -407,7 +402,7 @@ TEST_F(TestAxesReorderSolverGen, GenUBThresholdFunc_WithUBAndVariables) {
   solver.hardware_use_map_ = hardware_use_map_;
   solver.enable_multicore_ub_tradeoff_ = true;
   std::string actual = solver.GenUBThresholdFunc();
-  EXPECT_TRUE(actual.find("return ub_size > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);") != std::string::npos);
+  EXPECT_TRUE(actual.find("return (ub_size - 0) > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);") != std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, GenSolverFuncImpl_WithUBAndVariables) {

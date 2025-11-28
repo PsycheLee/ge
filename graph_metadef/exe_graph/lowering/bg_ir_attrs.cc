@@ -84,6 +84,7 @@ bool AppendAttrTensor(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>
       return AppendAttr(attr, attrs);
   }
 }
+}  // namespace
 
 bool GetAllIrAttrs(const ge::NodePtr &node, std::vector<std::vector<uint8_t>> &runtime_attrs) {
   const auto op_desc = node->GetOpDescBarePtr();
@@ -103,7 +104,6 @@ bool GetAllIrAttrs(const ge::NodePtr &node, std::vector<std::vector<uint8_t>> &r
   return true;
 }
 
-}  // namespace
 std::unique_ptr<uint8_t[]> CreateAttrBuffer(const ge::NodePtr &node, size_t &size) {
   return CreateAttrBuffer(node, {}, size);
 }

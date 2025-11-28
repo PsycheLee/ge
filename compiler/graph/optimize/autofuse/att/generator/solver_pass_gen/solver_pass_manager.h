@@ -54,6 +54,9 @@ namespace att
     void SetUBThreshold(double &ub_threshold) {
       ub_threshold_ = ub_threshold;
     }
+    void SetReservedUbSize(const Expr &reserved_ub_size) {
+      reserved_ub_size_ = reserved_ub_size;
+    };
     void SetCoreNumThreshold(double &corenum_threshold) {
       corenum_threshold_ = corenum_threshold;
     }
@@ -130,6 +133,7 @@ namespace att
     bool do_variable_replace_{false};
     bool enable_high_perf_{false};
     double ub_threshold_{0.5};
+    Expr reserved_ub_size_{CreateExpr(0)};
     double corenum_threshold_{0.4};
     std::string input_output_def_;
     std::string input_output_call_;

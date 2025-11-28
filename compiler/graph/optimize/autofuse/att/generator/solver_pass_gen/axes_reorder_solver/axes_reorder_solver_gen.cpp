@@ -409,7 +409,7 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
   if (!ub_exist) {
     codes += "    return false;\n";
   } else {
-    codes += "    return ub_size > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);\n";
+    codes += "    return (ub_size - " + Str(reserved_ub_size_) + ") > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);\n";
   }
   codes += "  }\n";
   codes += "\n";

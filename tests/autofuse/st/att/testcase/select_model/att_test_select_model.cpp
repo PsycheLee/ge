@@ -26,27 +26,6 @@ class TestSelectModel : public ::testing::Test {
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
     std::cout << "Test begin." << std::endl;
   }
-// void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name) {
-//     std::string content;
-//     std::ifstream in_file(file_name);
-//     if (in_file.is_open()) {
-//         std::string line;
-//         while (std::getline(in_file, line)) {
-//             content += line + "\n";
-//         }
-//         in_file.close();
-//     }
-
-//     std::ofstream out_file;
-//     out_file.open(file_name, std::ios::out);
-//     out_file << "#ifndef " << macro_name << "\n";
-//     out_file << "#define " << macro_name << "\n";
-//     out_file << "\n";
-//     out_file << content;
-//     out_file << "\n";
-//     out_file << "#endif // " << macro_name << "\n";
-//     out_file.close();
-// }
 
   void SetUp() override {
     TilingModelInfo modelInfos;
@@ -120,29 +99,6 @@ TEST_F(TestSelectModel, att_test_select_model_01) {
       EXPECT_GT(it->second, min_obj);
     }
   }
-}
-
-TEST_F(TestSelectModel, att_test_select_model_02) {
-  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
-  EXPECT_EQ(ret, 0);
-
-  uint64_t used_key = ObtainOutput("tiling_key = (\\d+)");
-
-  std::string cmd = "./tiling_func_select_main 8192 2048 2048 " + std::to_string(used_key);
-  ret = std::system(cmd.c_str());
-  EXPECT_EQ(ret, 0);
-
-  uint64_t another_key = 0;
-  while (another_key < 2) {
-    if (another_key != used_key) {
-      break;
-    }
-    ++another_key;
-  }
-  std::string cmd2 = "./tiling_func_select_main 8192 2048 2048 " + std::to_string(another_key) + " > ./info.log";
-  ret = std::system(cmd2.c_str());
-  
-  EXPECT_TRUE(ExistOutput("Case select tiling func execute failed."));
 }
 
 TEST_F(TestSelectModel, att_test_select_model_03) {

@@ -271,7 +271,7 @@ migrate_user_assets() {
         for src in $path_list
         do
             dst=${src##*$pkg_name/}
-            dst="$common_parse_dir/dflow-executor/$dst"
+            dst="$common_parse_dir/share/info/dflow-executor/$dst"
 
             if [ "$dst" = "$(realpath "$src")" ]; then
                 log "INFO" "file '$src' and '$dst' are the same file, no need copy."
@@ -320,7 +320,7 @@ clear_kernel_cache_dir() {
 
 
 custom_install() {
-    if [ -z "$common_parse_dir/dflow-executor" ]; then
+    if [ -z "$common_parse_dir/share/info/dflow-executor" ]; then
         log "ERROR" "ERR_NO:0x0001;ERR_DES:dflow-executor directory is empty"
         exit 1
     fi

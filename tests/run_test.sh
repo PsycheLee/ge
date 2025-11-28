@@ -25,6 +25,7 @@ usage() {
   echo "               [-c | --cov] [-j<N>] [--pkg] [-h | --help] [-v | --verbose]"
   echo "               [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
   echo ""
+  echo "    --pkg             Build run package with kernel bin, hcce test only support run with sub packages"
   echo "Options:"
   echo "    -u, --ut       Build all ut"
   echo "        =ge               Build all ge ut"
@@ -38,6 +39,7 @@ usage() {
   echo "            =dvpp         Build dvpp engine ut"
   echo "            =aicpu        Build aicpu engine ut"
   echo "            =ffts         Build ffts engine ut"
+  echo "            =hcce         Build hcce engine ut"
   echo "        =executor_c       Build executor_c ut"
   echo "        =autofuse         Build autofuse ut"
   echo "    -s, --st       Build all st"
@@ -53,6 +55,7 @@ usage() {
   echo "            =dvpp         Build dvpp engine st"
   echo "            =aicpu        Build aicpu engine st"
   echo "            =ffts         Build ffts engine st"
+  echo "            =hcce         Build hcce engine st"
   echo "        =executor_c       Build executor_c st"
   echo "        =autofuse         Build autofuse st"
   echo "    --pkg          Run ut/st with sub packages"
@@ -107,6 +110,7 @@ checkopts() {
   ENABLE_ENGINES="off"
   ENABLE_FE="off"
   ENABLE_FFTS="off"
+  ENABLE_HCCE="off"
   ENABLE_AICPU="off"
   ENABLE_DVPP="off"
   ENABLE_ST_WHOLE_PROCESS="off"
@@ -150,6 +154,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_HCCE="on"
             shift 2
             ;;
           "ge")
@@ -192,6 +197,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_HCCE="on"
             shift 2
             ;;
           "fe")
@@ -213,6 +219,12 @@ checkopts() {
           "ffts")
             ENABLE_ENGINES="on"
             ENABLE_FFTS="on"
+            shift 2
+            ;;
+          "hcce")
+            ENABLE_ENGINES="on"
+            ENABLE_HCCE="on"
+            BUILD_METADEF="on"
             shift 2
             ;;
           "executor_c")
@@ -245,6 +257,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_HCCE="on"
             shift 2
             ;;
           "ge")
@@ -293,6 +306,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_HCCE="on"
             shift 2
             ;;
           "fe")
@@ -314,6 +328,11 @@ checkopts() {
           "ffts")
             ENABLE_ENGINES="on"
             ENABLE_FFTS="on"
+            shift 2
+            ;;
+          "hcce")
+            ENABLE_ENGINES="on"
+            ENABLE_HCCE="on"
             shift 2
             ;;
           "executor_c")
@@ -397,6 +416,7 @@ main() {
     ENABLE_DVPP="on"
     ENABLE_AICPU="on"
     ENABLE_FFTS="on"
+    ENABLE_HCCE="on"
   fi
 
   export ENABLE_PKG=${ENABLE_PKG}
@@ -464,6 +484,9 @@ main() {
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
+      if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+        bash scripts/build.sh -u -e -j $THREAD_NUM $VERBOSE $COVERAGE
+      fi
     fi
 
     # engines st
@@ -479,6 +502,9 @@ main() {
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -s -j $THREAD_NUM $VERBOSE $COVERAGE
+      fi
+      if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+        bash scripts/build.sh -s -e -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
 
       # fe process st

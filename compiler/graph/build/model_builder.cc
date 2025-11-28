@@ -1160,7 +1160,8 @@ Status ModelBuilder::BuildModelDefForStream(ge::Model &model) {
                  "[Set][Attr] %s in model failed", ATTR_MODEL_HUGE_STREAM_LIST.c_str());
   const auto graph = model.GetGraph();
   GE_ASSERT_NOTNULL(graph);
-  GE_ASSERT_TRUE(graph->SetExtAttr("_split_logic_stream_2_origin_logic_stream", stream_allocator_.GetSplitStreamToLogicStream()));
+  GE_ASSERT_TRUE(ge::AttrUtils::SetStr(graph, "_split_logic_stream_2_origin_logic_stream",
+                                       StreamUtils::TransMapToStr(stream_allocator_.GetSplitStreamToLogicStream())));
   GELOGI("build model def about stream, stream num: %ld, event_num: %ld, notify_num: %ld", stream_num_, event_num_,
          notify_num_);
   return SUCCESS;

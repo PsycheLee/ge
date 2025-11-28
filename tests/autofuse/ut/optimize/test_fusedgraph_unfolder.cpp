@@ -868,11 +868,9 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
   ::ascir::utils::DumpGraph(unfolded_asc_graph, "after_unfold");
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 4);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
-  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
 }
 
@@ -914,11 +912,9 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Repeats) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 4);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
-  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 12UL);
 }
 
@@ -960,11 +956,9 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Offset) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 4);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
-  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 12UL);
 }
 
@@ -1006,11 +1000,9 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 4);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
-  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 11UL);
 }
 
@@ -1045,7 +1037,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Multi_Output) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 3);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
 }
 
@@ -1082,14 +1074,13 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_DifferentAxis) {
   ASSERT_EQ(ret, ge::SUCCESS);
   auto axis = unfolded_asc_graph.GetAllAxis();
 
-  ASSERT_EQ(axis.size(), 3);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 15UL);
   std::vector<int64_t> golden_axis_concat = {axis[0]->id, axis[1]->id};
-  std::vector<int64_t> golden_axis_schedule = {axis[2]->id, axis[1]->id};
 
   for (auto node : unfolded_asc_graph.GetAllNodes()) {
     if (ScheduleUtils::IsLoad(node)) {
-      EXPECT_EQ(node->attr.sched.axis, golden_axis_schedule);
+      EXPECT_EQ(node->attr.sched.axis, golden_axis_concat);
     }
     if (ScheduleUtils::IsConcat(node)) {
       EXPECT_EQ(node->attr.sched.axis, golden_axis_concat);
@@ -1135,11 +1126,9 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Reuse_Output) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 4);
+  ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
-  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
   auto data0 = unfolded_asc_graph.FindNode("data0");
   ASSERT_NE(data0, nullptr);

@@ -84,7 +84,7 @@ void WriteOut(const char *file_path, const std::stringstream &ss) {
   }
 }
 
-void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream) {
+void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream, const bool support_tensor_like) {
   std::vector<std::string> subgraphs_name;
   for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
     subgraphs_name.emplace_back(ir_subgraph.first);
@@ -103,6 +103,9 @@ void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream) {
   }
 
   std::stringstream comment_stream;
+  if (support_tensor_like) {
+    GenTensorLikeInputComments(op, comment_stream);
+  }
   if (!subgraphs_name.empty()) {
     comment_stream << " * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:"
                    << std::endl;
@@ -130,6 +133,20 @@ void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream) {
     h_stream << "/**" << std::endl;
     h_stream << comment_stream.str();
     h_stream << " */" << std::endl;
+  }
+}
+
+void GenTensorLikeInputComments(const OpDescPtr &op, std::stringstream &comment_stream) {
+  for (const auto &in : op->GetIrInputs()) {
+    if (in.second == kIrInputDynamic) {
+      return;
+    }
+  }
+
+  comment_stream << " * @note at least one of the following input arguments should be EsTensorHolder object:"
+                   << std::endl;
+  for (const auto &in : op->GetIrInputs()) {
+    comment_stream << " *   " << InName(in.first) << std::endl;
   }
 }
 

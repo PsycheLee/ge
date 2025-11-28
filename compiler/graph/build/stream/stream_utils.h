@@ -67,6 +67,12 @@ class StreamUtils {
   static bool EnableDynamicShapeMultiStream();
   static bool EnableCvParallel();
 
+  static Status TransStrToMap(const std::string &map_str, std::map<int64_t, int64_t> &result);
+  static std::string TransMapToStr(const std::map<int64_t, int64_t> &map);
+
+  static Status TransStrToVec(const std::string &vec_str, std::vector<int64_t> &result);
+  static std::string TransVecToStr(const std::vector<int64_t> &vec);
+
   static std::unordered_map<NodePtr, SubgraphPtr> InitEndSubgraphMap(const std::vector<SubgraphPtr> &subgraphs);
   static std::unordered_map<NodePtr, SubgraphPtr> InitPldSubgraphMap(const std::vector<SubgraphPtr> &subgraphs);
 

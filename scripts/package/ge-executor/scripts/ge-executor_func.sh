@@ -235,8 +235,8 @@ create_acl_empty_headers() {
     local install_dir="$1"
     local pkg_version_dir="$2"
     local arch_name="$pkg_arch_name"
-    if [ -f "$install_dir/runtime/version.info" ] && \
-       [ -f "$install_dir/runtime/ascend_install.info" ]; then # if runtime package installed
+    if [ -f "$install_dir/share/info/runtime/version.info" ] && \
+       [ -f "$install_dir/share/info/runtime/ascend_install.info" ]; then # if runtime package installed
         local acl_headers_dir="$install_dir/$arch_name-linux/include/acl"
         local acl_headers_dir_latest="$install_dir/../latest/$arch_name-linux/include/acl"
         [ -d "$acl_headers_dir" ] && chmod u+w "$acl_headers_dir" "$acl_headers_dir_latest" && \

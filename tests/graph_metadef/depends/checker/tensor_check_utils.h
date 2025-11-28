@@ -28,7 +28,10 @@ class TensorCheckUtils {
                                 const DataType &data_type = DataType::DT_INT32,
                                 const Format &format = Format::FORMAT_ND,
                                 const ge::Placement placement = ge::Placement::kPlacementHost);
+  // 校验地址
   static Status CheckGeTensorEqGertTensor(const GeTensor &ge_tensor, const gert::Tensor &gert_tensor);
+  // 校验数据
+  static Status CheckGeTensorEqGertTensorWithData(const GeTensor &ge_tensor, const gert::Tensor &gert_tensor);
   static Status CheckTensorEqGertTensor(const Tensor &tensor, const gert::Tensor &gert_tensor);
 };
 }  // namespace ge

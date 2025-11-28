@@ -1,0 +1,219 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "compiled_target.h"
+#include "common/checker.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/buffer.h"
+#include <iostream>
+#include <google/protobuf/text_format.h>
+#include <google/protobuf/io/coded_stream.h>
+#include <google/protobuf/io/zero_copy_stream_impl.h>
+
+namespace {
+
+constexpr uint32_t NPU_COMPILED_MAGIC_NUM = 0xABCDABCD;
+constexpr uint32_t VERSION = 0;
+
+struct Tlv {
+    uint32_t type;
+    uint32_t len;
+};
+
+constexpr uint32_t RESV_MAX = 4;
+
+struct Head {
+    uint32_t magic_num;
+    uint32_t ver;
+    uint32_t total_len;
+    uint32_t optional_num;
+    uint32_t resv[RESV_MAX];
+};
+
+std::size_t GetModelTaskSize(std::shared_ptr<ge::mobile::proto::ModelTaskDef> model_task)
+{
+    std::size_t size = 0;
+    if (model_task == nullptr) {
+        GELOGI("[Mobile] model_task == nullptr");
+        return 0;
+    }
+    size += sizeof(Tlv);
+    // For protobuf versions below 3.13.0, use ByteSize; otherwise, use ByteSizeLong.
+#if GOOGLE_PROTOBUF_VERSION < 3013000
+    size += static_cast<size_t>(static_cast<uint32_t>(model_task->ByteSize()));
+
+#else
+    size += static_cast<size_t>(static_cast<uint32_t>(model_task->ByteSizeLong()));
+#endif
+    return size;
+}
+
+void FillHead(Head* head, uint32_t total_len, uint32_t opt_num)
+{
+    (void)memset_s(head, sizeof(Head), 0, sizeof(Head));
+    head->ver = VERSION;
+    head->total_len = total_len;
+    head->magic_num = NPU_COMPILED_MAGIC_NUM;
+    head->optional_num = opt_num;
+    GELOGI("[Mobile] total len: %d", head->total_len);
+}
+
+} // namespace
+
+namespace ge {
+
+std::size_t CompiledTarget::GetSize() const
+{
+    std::size_t size = sizeof(Head);
+    GE_ASSERT_TRUE(sections_.size() <= 3, "[Mobile] section num = %u should be <= 3", sections_.size());
+    for (const SectionHolder& item : sections_) {
+        size += sizeof(Tlv);
+        size += item.size;
+    }
+    size += GetModelTaskSize(model_task_);
+    return size == sizeof(Head) ? 0 : size;
+}
+
+uint32_t CompiledTarget::SerializeModelTask(uint8_t* addr, uint32_t space_size, uint32_t section_type)
+{
+    uint32_t size;
+    std::shared_ptr<mobile::proto::ModelTaskDef> model_task = model_task_;
+    GE_ASSERT_NOTNULL(model_task, "[Mobile] model_task is empty.");
+
+#if GOOGLE_PROTOBUF_VERSION < 3013000
+    size = static_cast<uint32_t>(model_task->ByteSize());
+#else
+    size = static_cast<uint32_t>(model_task->ByteSizeLong());
+#endif
+    uint32_t len = size + sizeof(Tlv);
+    if (len > space_size) {
+        GELOGE(ge::FAILED, "[Mobile] spaceSize[need :%d, real = %d] is not enough", len, space_size);
+        return 0;
+    }
+
+    GE_ASSERT_NOTNULL(addr, "[Mobile] addr is empty.");
+    Tlv* tlvHead = reinterpret_cast<Tlv*>(addr);
+    tlvHead->type = section_type;
+    tlvHead->len = len;
+    model_task->SerializePartialToArray(addr + sizeof(Tlv), size);
+    return len;
+}
+
+uint32_t CompiledTarget::Serialize(ge::BaseBuffer& buffer)
+{
+    GELOGI("[Mobile] MobileModel CompiledTarget Serialize.");
+    uint32_t size = GetSize();
+    uint8_t *base_addr = buffer.GetData();
+    GE_ASSERT_TRUE((size <= buffer.GetSize()) && (static_cast<std::size_t>(size) >= sizeof(Head)),
+        "[Mobile] buffer is no enough");
+    GE_ASSERT_NOTNULL(base_addr, "[Mobile] GetData is null.");
+
+    Head* head = reinterpret_cast<Head*>(base_addr);
+    FillHead(head, size, sections_.size());
+    uint32_t offset = sizeof(Head);
+
+    // add modelTaskDef
+    offset += SerializeModelTask(base_addr + offset, size - offset, SECTION_TYPE_MODELDEF);
+
+    Tlv* tlvHead = nullptr;
+    for (const SectionHolder& section : sections_) {
+        if ((offset + sizeof(Tlv) + section.size) <= size) {
+            tlvHead = reinterpret_cast<Tlv *>(base_addr + offset);
+            tlvHead->type = section.type;
+            tlvHead->len = section.size + sizeof(Tlv);
+            offset += sizeof(Tlv);
+            auto ret = memcpy_s(base_addr + offset, size - offset, section.data.get(), section.size);
+            if (ret != EOK) {
+                GELOGE(ge::FAILED, "[Mobile] memcpy_s failed.");
+                return ge::FAILED;
+            }
+            offset += section.size;
+        } else {
+            GELOGE(ge::FAILED, "[Mobile] buffer is not enough, calc size is wrong.");
+            return ge::FAILED;
+        }
+    }
+    return ge::SUCCESS;
+}
+
+void CompiledTarget::AddSection(SectionHolder& section)
+{
+    sections_.push_back(std::move(section));
+}
+
+void CompiledTarget::AddModelTaskDef(std::shared_ptr<mobile::proto::ModelTaskDef> task_def)
+{
+    model_task_ = task_def;
+}
+
+void CompiledTarget::UpdateModelModelTaskDef(
+    ge::GeModelPtr& ge_model, ge::mobile::proto::ModelDef& mobile_model_def)
+{
+    (void)ge_model;
+    // save subgraph data and netoutput
+    for (const auto& g: mobile_model_def.graph()) {
+        GELOGI("[Mobile] subgraph name: %s", g.name().c_str());
+        if (g.name() != "ge_default/SubGraph_0") {
+            continue;
+        }
+        GELOGI("[Mobile] use subgraph name: %s, update model task op.", g.name().c_str());
+        for (const auto& op: g.op()) {
+            if ((op.type() != "Data") && (op.type() != "NetOutput")) {
+                continue;
+            }
+            GELOGI("[Mobile] op name: %s type: %s", op.name().c_str(), op.type().c_str());
+#if GOOGLE_PROTOBUF_VERSION < 3013000
+            uint32_t buffer_size = static_cast<uint32_t>(op.ByteSize());
+#else
+            uint32_t buffer_size = static_cast<uint32_t>(op.ByteSizeLong());
+#endif
+            for (const auto& output_offset: op.output_i()) {
+                GELOGI("[Mobile]   output_offset: %d", output_offset);
+            }
+
+            ge::Buffer buffer(buffer_size);
+            google::protobuf::io::ArrayOutputStream array_stream(
+                buffer.GetData(), static_cast<int32_t>(buffer.GetSize()));
+            google::protobuf::io::CodedOutputStream output_stream(&array_stream);
+            output_stream.SetSerializationDeterministic(true);
+            (void)op.SerializeToCodedStream(&output_stream);
+            model_task_->add_op(reinterpret_cast<const void*>(buffer.GetData()), buffer.GetSize());
+            GELOGI("[Mobile] op buffer size: %d", buffer.GetSize());
+        }
+        break;
+        GELOGI("[Mobile] model task op size: %d", model_task_->op_size());
+    }
+
+    // update graph op task size
+    const std::string GRAPH_OP_TYPE = "GraphOp";
+    for (auto i = 0; i < mobile_model_def.graph_size(); i++) {
+        auto* g = mobile_model_def.mutable_graph(i);
+        GELOGI("[Mobile] subgraph name: %s", g->name().c_str());
+        if (g->name() != "ge_default") {
+            continue;
+        }
+        for (auto j = 0; j < g->op_size(); j++) {
+            auto* op = g->mutable_op(j);
+            if (op->type() != GRAPH_OP_TYPE) {
+                continue;
+            }
+
+            auto* attr = op->mutable_attr();
+            const std::string graphop_task_size_str = "graphop_task_size";
+            (*attr)[graphop_task_size_str].set_i(GetSize());
+
+            GELOGI("[Mobile] base_addr:  0x%x", model_task_->base_addr());
+            GELOGI("[Mobile] weight_addr: 0x%x", model_task_->weight_addr());
+        }
+        break;
+    }
+}
+
+} // namespace ge

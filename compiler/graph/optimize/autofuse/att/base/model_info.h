@@ -23,7 +23,6 @@
 #include "util/tenary_op.h"
 
 namespace att {
-class TilingScheduleConfigTable;
 // NO_TAIL用于modelifno等式约束表达父轴大小要整除子轴，no_tail对应的表达式应为div
 const std::string kFatherToChildNoTail = "NO_TAIL";
 // NORMAL 用于modelinfo不等式约束中表达父轴大于子轴， normal对应的表达式应为sub
@@ -157,6 +156,34 @@ struct ReuseScheduleGroup {
   }
 };
 using ReuseScheduleGroupPtr = std::shared_ptr<ReuseScheduleGroup>;
+
+enum class TilingScheduleConfigPriority : int32_t {
+  kDefaultPriority = 0,
+  kHeavyOpPriority = 1,
+};
+
+struct TradeOffConfig {
+  bool default_enable = false;
+  double ub_ratio = 0.1;
+  double core_num_ratio = 0.8;
+};
+
+class TilingScheduleConfigTable {
+ public:
+  [[nodiscard]] virtual bool IsEnableBlockLoopAutoTune() const = 0;
+  [[nodiscard]] virtual TradeOffConfig GetTradeOffConfig() const = 0;
+  [[nodiscard]] virtual TilingScheduleConfigPriority GetConfigPriority() const {
+    return TilingScheduleConfigPriority::kDefaultPriority;
+  }
+  // ub利用率大于该值时，性能公式在模板选择是才会生效
+  [[nodiscard]] virtual double GetUbThresholdPerfValEffect() const = 0;
+  // 模板比较时，相差超过该值时，才会使用性能公式进行比较，否则直接比较ub利用率
+  [[nodiscard]] virtual double GetPerfEffectVal() const {
+    constexpr double kDefaultPerfEffectVal = 5000.0;
+    return kDefaultPerfEffectVal;
+  }
+};
+
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::string graph_name;
@@ -164,6 +191,7 @@ struct ModelInfo {
   std::string sub_case_tag; // Reduce切R，优先切R轴的模板
   Expr workspace_size;  // 用于描述workspace占用
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
+  Expr reserved_ub_size{CreateExpr(0)};
   std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
   std::map<std::string, std::vector<Expr>> leq_exprs;  // 用于描述不等式约束
   std::map<std::string, NodeApiTilingCode> node_name_to_api_code;  // 用于定义高阶API的代码

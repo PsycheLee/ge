@@ -674,6 +674,10 @@ class DModelListener : public ModelListener {
     complete_flag_ = true;
     return 0;
   }
+  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<gert::Tensor> &outputs) {
+    complete_flag_ = true;
+    return 0;
+  }
   bool complete_flag_{false};
 };
 shared_ptr<ModelListener> g_local_call_back(new DModelListener());
@@ -1792,6 +1796,42 @@ TEST_F(UtestDavinciModel, output_no_tiling_data) {
 
   free(reinterpret_cast<uint8_t *>(model.runtime_param_.mem_base));
   model.runtime_param_.mem_base = 0U;
+}
+
+TEST_F(UtestDavinciModel, OnComputeDoneWithResult_ListenerNull) {
+  DavinciModel model(0, nullptr);
+  std::vector<gert::Tensor> outputs;
+  model.OnComputeDoneWithResult(1, 1, outputs);
+}
+
+TEST_F(UtestDavinciModel, AssembleListenerOutput_ListenerNull) {
+  DavinciModel model(0, nullptr);
+  std::vector<gert::Tensor> outputs;
+  model.AssembleListenerOutput(nullptr, 1, outputs);
+}
+
+TEST_F(UtestDavinciModel, AssembleListenerOutput_IsGetNexTTrue) {
+  DavinciModel model(0, g_local_call_back);
+  model.is_getnext_sink_dynamic_ = true;
+  model.shape_of_cur_dynamic_dims_ = 1;
+  model.netoutput_last_input_size_ = sizeof(int32_t);
+  int32_t temp;
+  model.netoutput_last_input_addr_ = &temp;
+  std::vector<gert::Tensor> outputs;
+  model.AssembleListenerOutput(nullptr, 1, outputs);
+}
+
+TEST_F(UtestDavinciModel, ReturnSequenceResult_SeqEndFlag_False) {
+  DavinciModel model(0, g_local_call_back);
+  auto args = std::make_shared<RunArgsV2>();
+  model.ReturnSequenceResult(args, 1, false);
+}
+
+TEST_F(UtestDavinciModel, ReturnSequenceResult_SeqEndFlag_True) {
+  DavinciModel model(0, g_local_call_back);
+  model.has_output_node_ = true;
+  auto args = std::make_shared<RunArgsV2>();
+  model.ReturnSequenceResult(args, 1, true);
 }
 
 TEST_F(UtestDavinciModel, copy_input_data_no_tiling) {
@@ -3811,6 +3851,45 @@ TEST_F(UtestDavinciModel, run_with_task) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
+  task->_impl_.stream_id_ = 0;
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+  TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+  model.task_list_.push_back(task_info);
+  model.has_output_node_ = true;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test", "test");
+  std::vector<int64_t> input_offset;
+  input_offset.emplace_back(0);
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->SetInputOffset(input_offset);
+  model.InitOutputTensorInfo(op_desc);
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+  sleep(5);
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestDavinciModel, RunWithTask_GertTensor) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  DavinciModel model(0, g_local_call_back);
+  model.SetId(1);
+  model.isGraphLevelSat_ = true;
+  (void)model.copy_host_input_indexes_.insert(0U);
+
+  std::vector<gert::Tensor> inputs(1);
+  auto args = std::make_shared<RunArgsV2>();
+  args->input_tensor = std::move(inputs);
+  model.data_inputer_v2_.Push(args);
+  model.data_inputer_v2_.Push(args);
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef *task = model_task_def.add_task();
+  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
   task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -6564,7 +6643,7 @@ TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
                       (void *) data_buf_3.get()};
   // 模拟ACL在执行前设置超时时间的方法，同步方式调用该接口
   ge::GetContext().SetStreamSyncTimeout(15000);
-  EXPECT_EQ(model.NnExecute(stream, false, input_tensor, output_tensor), PARAM_INVALID);
+  EXPECT_EQ(model.NnExecute(stream, false, input_tensor, output_tensor), GRAPH_SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {

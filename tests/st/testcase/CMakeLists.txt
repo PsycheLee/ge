@@ -34,6 +34,8 @@ set(PROTO_LIST
         "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
         "${METADEF_PROTO_DIR}/var_manager.proto"
         "${METADEF_PROTO_DIR}/attr_group_base.proto"
+        "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+        "${METADEF_PROTO_DIR}/task_mobile.proto"
         )
 
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
@@ -157,8 +159,11 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/jit_share_graph.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/graph/common/ge_utils_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher/constant_node_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher/data_node_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher/normal_node_matcher_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_matcher_config_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/subgraph_boundary_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/graph_rewriter_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/match_result_unittest.cc"

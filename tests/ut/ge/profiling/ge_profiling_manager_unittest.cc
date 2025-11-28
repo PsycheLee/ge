@@ -331,6 +331,11 @@ class DModelListener : public ge::ModelListener {
     GELOGI("In Call back. OnComputeDone");
     return SUCCESS;
   }
+  Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t resultCode,
+                       std::vector<gert::Tensor> &outputs) {
+    GELOGI("In Call back. OnComputeDone");
+    return SUCCESS;
+  }
 };
 shared_ptr<ge::ModelListener> g_label_call_back(new DModelListener());
 

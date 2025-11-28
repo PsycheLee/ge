@@ -318,7 +318,13 @@ main() {
 
   # 编译三方库
   if [ "X$NOT_BUILD_CANN_3RD_LIB" != "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
-    bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM}
+      if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
+      elif [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
+      elif [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
+      fi
   fi
 
   mk_dir ${OUTPUT_PATH}

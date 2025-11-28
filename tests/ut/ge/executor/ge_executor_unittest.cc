@@ -44,6 +44,7 @@
 #include "framework/ge_runtime_stub/include/faker/ge_model_builder.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "common/share_graph.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "single_op/single_op_model.h"
 #include "graph/manager/mem_manager.h"
 #include "v2/kernel/memory/caching_mem_allocator.h"
@@ -76,6 +77,11 @@ class DModelListener : public ge::ModelListener {
   };
   Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t resultCode,
                        std::vector<ge::Tensor> &outputs) {
+    GELOGI("In Call back. OnComputeDone");
+    return SUCCESS;
+  }
+  Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t resultCode,
+                       std::vector<gert::Tensor> &outputs) {
     GELOGI("In Call back. OnComputeDone");
     return SUCCESS;
   }
@@ -1473,6 +1479,164 @@ TEST_F(UtestGeExecutor, execute_graph_sync) {
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(1U), SUCCESS);
 }
 
+TEST_F(UtestGeExecutor, execute_graph_sync_gert_tensor) {
+  VarManager::Instance(0)->Init(0, 0, 0, 0);
+  map<string, string> options;
+  options[GRAPH_MEMORY_MAX_SIZE] = "1048576";
+  VarManager::Instance(0)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
+
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({1024});
+    op_desc->SetOutputOffset({1024});
+    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("square", "Square");
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({1024});
+    op_desc->SetOutputOffset({1024});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 1
+    EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_op_index(op_desc->GetId());
+    context->set_kernel_type(2);    // ccKernelType::TE
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({1024});
+    op_desc->SetOutputOffset({5120});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 2
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(5120);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({5120});
+    op_desc->SetSrcName( { "memcpy" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  auto mock_listener = MakeShared<GraphModelListener>();
+  {
+    shared_ptr<DavinciModel> model = MakeShared<DavinciModel>(0, mock_listener);
+    model->SetId(0);
+
+    model->Assign(ge_model);
+    auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
+    graph_options[ge::AICORE_NUM] = "1";
+    graph_options[kVectorcoreNum] = "1";
+    GetThreadLocalContext().SetGraphOption(graph_options);
+    EXPECT_EQ(model->Init(), SUCCESS);
+
+    EXPECT_EQ(model->input_addrs_list_.size(), 1);
+    EXPECT_EQ(model->output_addrs_list_.size(), 1);
+    EXPECT_EQ(model->task_list_.size(), 2);
+
+    OutputData output_data;
+    vector<gert::Tensor> outputs;
+    EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
+    ModelManager::GetInstance().InsertModel(0U, model);
+  }
+
+  {
+    shared_ptr<DavinciModel> model = MakeShared<DavinciModel>(1, mock_listener);
+    model->SetId(1);
+
+    model->Assign(ge_model);
+    EXPECT_EQ(model->Init(), SUCCESS);
+
+    EXPECT_EQ(model->input_addrs_list_.size(), 1);
+    EXPECT_EQ(model->output_addrs_list_.size(), 1);
+    EXPECT_EQ(model->task_list_.size(), 2);
+
+    OutputData output_data;
+    vector<gert::Tensor> outputs;
+    EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
+    ModelManager::GetInstance().InsertModel(1U, model);
+  }
+
+  GraphExecutor graph_executer;
+  InputOutputDescInfo desc0;
+  std::vector<InputOutputDescInfo> output_desc{desc0};
+  GeTensorDesc td(GeShape({4, 4}), FORMAT_NCHW, DT_FLOAT);
+  GeTensor ge_tensor(td);
+  vector<uint8_t> data(512, 0);
+  ge_tensor.SetData(data);
+  std::vector<GeTensor> input_tensor;
+  input_tensor.push_back(std::move(ge_tensor));
+  std::vector<gert::Tensor> output_tensor;
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::GeTensors2GertTensors(input_tensor, gert_inputs);
+  {
+    const auto ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    ge_root_model->SetModelId(0);
+    ge_root_model->SetModelId(1);
+
+    EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, gert_inputs, output_tensor), SUCCESS);
+  }
+  output_tensor.clear();
+  {
+    const auto ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    ge_root_model->SetModelId(1);
+    EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, gert_inputs, output_tensor), GRAPH_SUCCESS);
+  }
+
+  {
+    const auto ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    ge_root_model->SetModelId(1);
+    EXPECT_NE(graph_executer.ExecuteGraph(0, ge_root_model, gert_inputs, output_tensor), GRAPH_SUCCESS);
+  }
+
+  EXPECT_EQ(ModelManager::GetInstance().DeleteModel(0U), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().DeleteModel(1U), SUCCESS);
+}
+
 TEST_F(UtestGeExecutor, execute_graph_async_multi) {
   VarManager::Instance(0)->Init(0, 0, 0, 0);
   map<string, string> options;
@@ -1589,18 +1753,6 @@ TEST_F(UtestGeExecutor, execute_graph_async_multi) {
     ModelManager::GetInstance().InsertModel(1, model);
   }
 
-  GraphExecutor graph_executer;
-  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  ge_root_model->SetModelId(0);
-  ge_root_model->SetModelId(1);
-  std::vector<ge::Tensor> input_tensor;
-  RunAsyncCallback callback_stub = [](Status, std::vector<ge::Tensor> &) {};
-  std::vector<InputOutputDescInfo> output_desc;
-  InputOutputDescInfo desc0;
-  output_desc.push_back(desc0);
-
-  EXPECT_EQ(graph_executer.ExecuteGraphAsync(0, ge_root_model, input_tensor, callback_stub), SUCCESS);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(0U), SUCCESS);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(1U), SUCCESS);
 }

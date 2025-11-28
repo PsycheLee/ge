@@ -12,6 +12,7 @@
 #include "utils.h"
 #include "generator_interface.h"
 #include "py_generator_utils.h"
+#include "py_type_mapper.h"
 #include <sstream>
 #include <unordered_map>
 #include <string>
@@ -110,9 +111,10 @@ class PyGenerator : public ICodeGenerator {
   static void GenImports(std::stringstream &ss, const std::string &module_name) {
     ss << R"(import ctypes
 import os
-from typing import List, Optional
+from typing import List, Optional, Union
 try:
     from ge.es import GraphBuilder, TensorHolder
+    from ge.es.tensor_like import TensorLike, convert_to_tensor_holder, resolve_builder
     from ge.graph.types import DataType, Format
     from ge.graph.graph import Graph
     from ge.graph.tensor import Tensor
@@ -128,7 +130,6 @@ except ImportError as e:
 
 # 获取生成产物C实现的so句柄
 )";
-    ss << std::endl;
     ss << "try:" << std::endl;
     ss << "    esb_generated_lib = get_generated_lib(\"lib" << PyGenConstants::kPerOpFilePrefix << module_name << ".so\")" << std::endl;
     ss << "except RuntimeError:" << std::endl;
@@ -293,6 +294,9 @@ except ImportError as e:
   static void GenFunctionParameters(const OpDescPtr &op, std::stringstream &ss) {
     const auto dv = PythonValueHelper(op);
     bool first = true;
+    const std::string type_annotation = InputHandler::SupportTensorLike(op)
+                                        ? InputHandler::GetTensorTypeUnion()
+                                        : PyGenConstants::kTensorHolderType;
 
     // 处理输入参数
     for (const auto &in : op->GetIrInputs()) {
@@ -301,13 +305,13 @@ except ImportError as e:
 
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
         if (dv.IsInputHasDefault(in.first)) {
-          ss << InName(in.first, GenLanType::GenPy) << ": Optional[" << PyGenConstants::kTensorHolderType << "]";
-          ss << " = " << PyGenConstants::kNoneValue; 
+          ss << InName(in.first, GenLanType::GenPy) << ": Optional[" << type_annotation << "]";
+          ss << " = " << PyGenConstants::kNoneValue;
         } else {
-          ss << InName(in.first, GenLanType::GenPy) << ": " << PyGenConstants::kTensorHolderType;
+          ss << InName(in.first, GenLanType::GenPy) << ": " << type_annotation;
         }
       } else {
-        ss << InName(in.first, GenLanType::GenPy) << ": List[" << PyGenConstants::kTensorHolderType
+        ss << InName(in.first, GenLanType::GenPy) << ": List[" << type_annotation
            << "]";  // 兼容低于3.9版本的python使用typeing.List而非list
       }
     }
@@ -351,13 +355,18 @@ except ImportError as e:
     GenSubgraphParameterDocs(op, ss);
     GenAttributeParameterDocs(op, ss);
     GenReturnParameterDocs(op, ss);
+    GenCommentsIfNeeded(op, ss);
 
     ss << "    " << PyGenConstants::kCommentEnd;
   }
 
   static void GenInputParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &in : op->GetIrInputs()) {
-      ss << "        " << InName(in.first, GenLanType::GenPy) << ": " << PyGenConstants::kTensorHolderType << " object";
+      ss << "        " << InName(in.first, GenLanType::GenPy) << ": " << PyGenConstants::kTensorHolderType;
+      if (InputHandler::SupportTensorLike(op)) {
+        ss << " or " << PyGenConstants::kTensorLikeType;
+      }
+      ss << " object";
       if (in.second == kIrInputOptional) {
         ss << " (optional)";
       } else if (in.second == kIrInputDynamic) {
@@ -400,16 +409,28 @@ except ImportError as e:
     ss << OutputTypeHandler::GetReturnDescription(op) << std::endl;
   }
 
+  static void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &ss) {
+    if (!InputHandler::SupportTensorLike(op)) {
+      return;
+    }
+
+    ss << "    Note: at least one of the following input arguments should be TensorHolder object:" << std::endl;
+    for (const auto &input : op->GetIrInputs()) {
+      ss << "          " << InName(input.first, GenLanType::GenPy) << std::endl;
+    }
+  }
+
   static void GenFunctionBody(const OpDescPtr &op, std::stringstream &ss) {
     ss << std::endl;
     GenOwnerGraphBuilderExtraction(op, ss);
+    GenTensorLikeInputNormalization(op, ss);
     GenDynamicInputConversion(op, ss);
     GenSubgraphConversion(op, ss);
     GenTensorAttrConversion(op, ss);
     GenFunctionCall(op, ss);
     GenReturnHandling(op, ss);
   }
-  
+
   static void GenOwnerGraphBuilderExtraction(const OpDescPtr &op, std::stringstream &ss) {
     const auto &input_infos = op->GetIrInputs();
     if (input_infos.empty()) {
@@ -418,8 +439,34 @@ except ImportError as e:
     }
     // 如果有输入，按顺序找到第一个可以获取到GraphBuilder的输入
     ss << "    # 获取owner_graph_builder" << std::endl;
-    ss << "    " << PyGenConstants::kOwnerGraphBuilder << " = " << GetOwnerGraphBuilderRecursively(input_infos, 0)
-       << std::endl;
+    ss << "    " << PyGenConstants::kOwnerGraphBuilder << " = ";
+    if (InputHandler::SupportTensorLike(op)) {
+      // 多个入参时，使用 resolve_builder 从所有入参中获取到GraphBuilder
+      GenOwnerGraphBuilder(input_infos, ss);
+    } else {
+      // 单个入参时，直接返回
+      GenOwnerGraphBuilder(input_infos[0], ss);
+    }
+    ss << std::endl;
+  }
+
+  static void GenTensorLikeInputNormalization(const OpDescPtr &op, std::stringstream &ss) {
+    if (!InputHandler::SupportTensorLike(op)) {
+      return;
+    }
+
+    ss << "    # 将TensorLike输入转换为TensorHolder" << std::endl;
+    for (const auto &input : op->GetIrInputs()) {
+      const std::string input_name = InName(input.first, GenLanType::GenPy);
+      const IrInputType input_type = input.second;
+
+      if (input_type == kIrInputRequired || input_type == kIrInputOptional) {
+        ss << "    " << input_name << " = " << InputHandler::GetTensorLikeConvertExpr(input_name) << std::endl;
+      } else {
+        ss << "    " << input_name << " = [" << InputHandler::GetTensorLikeConvertExpr("t") << " for t in "
+           << input_name << "]" << std::endl;
+      }
+    }
     ss << std::endl;
   }
 

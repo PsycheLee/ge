@@ -5,9 +5,10 @@
         <path value="$(TARGET_ENV)/bin" install_softlink="bin"/>
         <path value="$(TARGET_ENV)/include" install_softlink="include"/>
         <path value="$(TARGET_ENV)/include/version" install_type="devel"/>
-        <path value="$(TARGET_ENV)/pkg_inc" install_softlink="pkg_inc"/>
         <path value="$(TARGET_ENV)/lib64" install_softlink="lib64"/>
         <path value="$(TARGET_ENV)/conf" install_softlink="conf"/>
+        <path value="share" install_mod="550"/>
+        <path value="share/info" install_mod="750"/>
         <path value="var" install_mod="750"/>
     </dir_info>
 </block>

@@ -8,9 +8,11 @@
  * ===================================================================================================================*/
 
 #include "hybrid_model_executor.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "graph/ge_context.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
+
 namespace ge {
 namespace hybrid {
 namespace {
@@ -200,12 +202,31 @@ Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint3
                                           const std::shared_ptr<ModelListener> listener) const {
   GELOGD("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
   if (listener != nullptr) {
+    std::vector<gert::Tensor> gert_outputs;
+    GE_ASSERT_SUCCESS(TensorTransUtils::Tensors2GertTensors(outputs, gert_outputs));
+    GE_CHK_STATUS(listener->OnComputeDone(model_id_, data_index, result_code, gert_outputs),
+                  "[Invoke][OnComputeDone] failed, model_id = %u.", model_id_);
+  }
+  return result_code;
+}
+
+Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint32_t result_code,
+                                          std::vector<gert::Tensor> &outputs,
+                                          const std::shared_ptr<ModelListener> listener) const {
+  GELOGD("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
+  if (listener != nullptr) {
     GE_CHK_STATUS(listener->OnComputeDone(model_id_, data_index, result_code, outputs),
                   "[Invoke][OnComputeDone] failed, model_id = %u.", model_id_);
   }
   return result_code;
 }
 
+/*
+ *  args是输入，output_data和outputs是输出
+ *  1. 根据shape重新计算大小，申请host内存，并把数据从args中拷贝过去。这块内存生命周期由outputs管理，output_data只是引用。
+ *     为什么还需要重新计算大小呢？难道是担心args中的size是加了padding了？
+ *  2. shape使用args.output_desc上的，更新到outputs中。
+ */
 Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, OutputData *const output_data,
                                         std::vector<ge::Tensor> &outputs) const {
   // copy output data from op to designated position
@@ -296,6 +317,106 @@ Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, 
   return SUCCESS;
 }
 
+/*
+ *  1. 根据shape重新计算大小，申请host内存，并把数据从executor_outputs中拷贝过去。这块内存生命周期由uer_outputs管理.
+ *     为什么还需要重新计算大小呢？executor_outputs中内存大小可能加了padding
+ *  2. shape使用executor_outputs上的，更新到outputs中。
+ */
+Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executor_outputs,
+  std::vector<gert::Tensor> &uer_outputs) const {
+  uer_outputs.clear();
+  uer_outputs.reserve(executor_outputs.size());
+  for (size_t i = 0U; i < executor_outputs.size(); ++i) {
+    GELOGD("Start to process output[%zu]", i);
+    const auto &arg_output = executor_outputs.at(i);
+    const auto ge_shape = TensorTransUtils::ContructGeShapeFromRtShape(arg_output.GetShape().GetStorageShape());
+    int64_t output_size = -1;
+    if (arg_output.GetDataType() == DT_STRING) {
+      output_size = static_cast<int64_t>(arg_output.GetSize());
+    } else {
+      GE_CHK_GRAPH_STATUS_RET(TensorUtils::CalcTensorMemSize(ge_shape,
+                                                             arg_output.GetStorageFormat(),
+                                                             arg_output.GetDataType(),
+                                                             output_size),
+                              "[Calc][TensorMemSize]Failed for output[%zu]. shape = [%s], type = %s, format = %s",
+                              i,
+                              ge_shape.ToString().c_str(),
+                              TypeUtils::DataTypeToSerialString(arg_output.GetDataType()).c_str(),
+                              TypeUtils::FormatToSerialString(arg_output.GetStorageFormat()).c_str());
+    }
+    GELOGD("Got tensor size for output[%zu] successfully. shape = [%s], type = %s, format = %s, size = %ld", i,
+           ge_shape.ToString().c_str(), TypeUtils::DataTypeToSerialString(arg_output.GetDataType()).c_str(),
+           TypeUtils::FormatToSerialString(arg_output.GetStorageFormat()).c_str(), output_size);
+
+    GE_CHECK_GE(output_size, 0);
+    if (arg_output.GetSize() < static_cast<size_t>(output_size)) {
+      GELOGE(INTERNAL_ERROR,
+             "[Check][Size]output[%zu] tensor size(%zu) is not enough for output shape [%s], model_id = %u.",
+             i, arg_output.GetSize(), ge_shape.ToString().c_str(), model_id_);
+      REPORT_INNER_ERR_MSG("E19999", "output[%zu] tensor size(%zu) is not enough for output shape [%s] model_id = %u",
+                         i, arg_output.GetSize(), ge_shape.ToString().c_str(), model_id_);
+      return INTERNAL_ERROR;
+    }
+
+    if (output_size > 0) {
+      if (NeedBuildDeviceTensorAsOutput()) {
+        gert::Tensor copy_tensor(arg_output.GetShape(), arg_output.GetFormat(), arg_output.GetDataType());
+        copy_tensor.MutableTensorData().ShareFrom(arg_output.GetTensorData());
+        uer_outputs.emplace_back(std::move(copy_tensor));
+      } else {
+        // size使用没有padding的
+        const auto aligned_ptr = MakeShared<AlignedPtr>(output_size, kValAlignment);
+        GE_CHECK_NOTNULL(aligned_ptr);
+        auto data_buf = aligned_ptr->MutableGet();
+        GE_CHECK_NOTNULL(data_buf);
+        GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(output_size), arg_output.GetAddr(),
+                               static_cast<uint64_t>(output_size), RT_MEMCPY_DEVICE_TO_HOST));
+        GeTensor ge_tensor;
+        ge_tensor.SetData(aligned_ptr, static_cast<size_t>(output_size));
+        gert::Tensor host_tensor;
+        GE_ASSERT_SUCCESS(TensorTransUtils::GeTensor2GertTensor(ge_tensor, host_tensor));
+
+        // shape, format, data type
+        host_tensor.MutableFormat() = arg_output.GetFormat();
+        host_tensor.SetDataType(arg_output.GetDataType());
+        host_tensor.MutableOriginShape() = arg_output.GetOriginShape();
+        host_tensor.MutableStorageShape() = arg_output.GetStorageShape();
+        host_tensor.MutableTensorData().SetPlacement(gert::TensorPlacement::kOnHost);
+        uer_outputs.emplace_back(std::move(host_tensor));
+      }
+    } else {
+      gert::Tensor copy_tensor(arg_output.GetShape(), arg_output.GetFormat(), gert::TensorPlacement::kOnHost,
+        arg_output.GetDataType(), nullptr);
+      GELOGW("Output [%zu] is empty. shape size = [%ld]", i, arg_output.GetStorageShape().GetShapeSize());
+      uer_outputs.emplace_back(std::move(copy_tensor));
+    }
+    GELOGD("Output[%zu] added, type = %s, shape = [%s], size = %ld", i,
+           TypeUtils::DataTypeToSerialString(arg_output.GetDataType()).c_str(),
+           ge_shape.ToString().c_str(), output_size);
+  }
+  return SUCCESS;
+}
+
+void HybridModelExecutor::GenDataInputOutputData(const uint32_t model_id, const std::vector<gert::Tensor> &inputs,
+    InputData &input_data, OutputData &output_data) const {
+  input_data.model_id = model_id;
+  input_data.timeout = 0U;
+  input_data.timestamp = 0U;
+  input_data.index = 0U;
+  input_data.blobs.reserve(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); ++i) {
+    input_data.shapes.emplace_back(TensorTransUtils::GetDimsFromGertShape(inputs[i].GetStorageShape()));
+    DataBuffer data_blob;
+    data_blob.data = ValueToPtr(PtrToValue(inputs[i].GetAddr()));
+    data_blob.length = inputs[i].GetSize();
+    data_blob.placement = static_cast<uint32_t>(gert::TensorPlacementUtils::IsOnDevice(inputs[i].GetPlacement()) ?
+      Placement::kPlacementDevice : Placement::kPlacementHost);
+    input_data.blobs.push_back(data_blob);
+  }
+  output_data.model_id = model_id;
+  output_data.index = 0U;
+}
+
 // 当前几个执行器的处理逻辑一致，放到了基类实现，后面实现不同可以在子类中重新实现
 Status HybridModelExecutor::HandleResult(const Status exec_ret,
                                          const uint32_t data_id,
@@ -304,7 +425,7 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
                                          std::shared_ptr<ModelListener> listener) const {
   GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
   std::vector<ge::Tensor> output_tensor_info_list;
-  if (args.is_eos) {
+  if (args.ctrl_args.is_eos) {
     GELOGI("End of sequence, model id = %u.", model_id_);
     GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, output_tensor_info_list, listener));
     return SUCCESS;
@@ -325,6 +446,34 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
 
   GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
+}
+
+// 当前几个执行器的处理逻辑一致，放到了基类实现，后面实现不同可以在子类中重新实现
+Status HybridModelExecutor::HandleResult(const Status exec_ret, const uint32_t data_id,
+  HybridModelExecutor::CtrlArgs &ctrl_args, std::vector<gert::Tensor> &outputs,
+  std::shared_ptr<ModelListener> listener) const {
+  GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  std::vector<gert::Tensor> host_outputs;
+  if (ctrl_args.is_eos) {
+    GELOGI("End of sequence, model id = %u.", model_id_);
+    GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, host_outputs, listener));
+    return SUCCESS;
+  }
+
+  if (exec_ret != SUCCESS) {
+    GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
+    REPORT_INNER_ERR_MSG("E19999", "failed to execute graph. model_id = %u", model_id_);
+    return OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
+  }
+
+  const auto ret = CopyOutputs(outputs, host_outputs);
+  if (ret != SUCCESS) {
+    (void)OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
+    return INTERNAL_ERROR;
+  }
+
+  GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  return OnComputeDone(data_id, SUCCESS, host_outputs, listener);
 }
 
 void HybridModelExecutor::ParserContextOption(const string &option_name, string &option_value) {

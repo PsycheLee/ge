@@ -347,6 +347,22 @@ Status HybridModelPipelineExecutor::ExecuteOnlineModel(const InputData &input_da
   return ret;
 }
 
+Status HybridModelPipelineExecutor::ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+    std::shared_ptr<ModelListener> listener) {
+  PROFILING_SCOPE_CONST(-1, profiling::kModelExecute);
+  RECORD_MODEL_EXECUTION_EVENT(&context_, "[RunInternal] [iteration = %d] Start", iterator_count_);
+  InputData input_data;
+  OutputData output_data;
+  GenDataInputOutputData(model_id_, inputs, input_data, output_data);
+  HybridModelExecutor::ExecuteArgs args;
+  auto ret = ProcessOnlineModel(input_data, args);
+  RECORD_MODEL_EXECUTION_EVENT(&context_, "[RunInternal] [iteration = %d] End", iterator_count_);
+  iterator_count_++;
+  GELOGI("run iterator count is %lu, model_id:%u", iterator_count_, model_->GetModelId());
+  ret = HandleResult(ret, input_data.index, args, &output_data, listener);
+  return ret;
+}
+
 Status HybridModelPipelineExecutor::ProcessOnlineModel(const InputData &input_data,
                                                        HybridModelExecutor::ExecuteArgs &args) {
   const auto ret = PreRun(input_data, args);
@@ -358,7 +374,7 @@ Status HybridModelPipelineExecutor::ProcessOnlineModel(const InputData &input_da
   const char_t *iter_per_run = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ITER_NUM, iter_per_run);
   if (iter_per_run != nullptr) {
-    args.num_loops = static_cast<int32_t>(strtol(iter_per_run, nullptr, kDefaultLoopCount));
+    args.ctrl_args.num_loops = static_cast<int32_t>(strtol(iter_per_run, nullptr, kDefaultLoopCount));
   }
   return Execute(args);
 }
@@ -370,8 +386,17 @@ Status HybridModelPipelineExecutor::Execute(const InputData &input_data, Execute
   return FAILED;
 }
 
+Status HybridModelPipelineExecutor::Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) {
+  (void)ctrl_args;
+  (void)outputs;
+  (void)inputs;
+  GELOGE(FAILED, "Pipeline executor not support upper interface RunGraph");
+  return FAILED;
+}
+
 Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
-  const int32_t loop_count = args.num_loops;
+  const int32_t loop_count = args.ctrl_args.num_loops;
   GE_CHECK_GE(loop_count, kMinLoopCount);
 
   auto &inputs = args.inputs;
@@ -407,7 +432,7 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
     GELOGD("Start to sync result of executor[%zu]", i);
     auto ret = futures[i].get();
     if (ret == END_OF_SEQUENCE) {
-      args.is_eos = true;
+      args.ctrl_args.is_eos = true;
       continue;
     }
     if (ret != SUCCESS) {

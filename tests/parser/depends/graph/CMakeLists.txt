@@ -25,6 +25,8 @@ set(PARSER_PROTO_LIST
     "${METADEF_PROTO_DIR}/caffe/caffe.proto"
     "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
     #"${METADEF_PROTO_DIR}/proto_inner/ge_onnx.proto"
+    "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+    "${METADEF_PROTO_DIR}/task_mobile.proto"
 )
 
 protobuf_generate(ge PARSER_PROTO_SRCS PARSER_PROTO_HDRS ${PARSER_PROTO_LIST})

@@ -554,7 +554,6 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
   stringstream ss;
   int64_t count = 0;
   for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
-    auto &axis = this->GetAxis(tensor.vectorized_axis[i]);
     auto &stride = tensor.vectorized_strides[i];
     if (stride == 0) {
       continue;
@@ -564,7 +563,16 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
       ss << " + ";
     }
 
-    ss << "(" + axis.actual_size.Str() + " - 1)";
+    auto axis = GetAxis(tensor.vectorized_axis[i]);
+    auto axis_pos = tensor.vectorized_axis_pos[i];
+    auto axis_size = tensor.axis_size[axis_pos];
+    bool size_equal = ge::SymbolicUtils::StaticCheckEq(axis_size, axis.size_expr) == ge::kTrue;
+    if (axis.type == Axis::Type::kAxisTypeTileInner || size_equal) {
+      ss << "(" + axis.actual_size.Str() + " - 1)";
+    } else {
+      ss << "(" + this->Size(axis_size) + " - 1)";
+    }
+
     if (stride != 1) {
       ss << " * " << this->Size(stride);
     }

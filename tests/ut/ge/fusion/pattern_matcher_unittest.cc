@@ -1,13 +1,11 @@
-/*
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================
- */
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+* ===================================================================================================================*/
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
@@ -63,6 +61,42 @@ void ExpectMatchedBoundaryEqualWith(const SubgraphBoundary &actual_boundary, con
               NodeAdapter::GNode2Node(expect_node_output.node));
     EXPECT_EQ(actual_node_output.index, expect_node_output.index);
   }
+}
+
+/**
+*                          data3   data4
+*                              \     /
+*                     data2    add0
+*                        \      /
+*                          add
+*                           |
+*        data0  data1     cast1
+*            \     \      /
+*             addlayernorm
+*              /   |  |  |
+*           cast2  |  |  |
+*              \   |  | /
+*               netoutput
+ * @param cast_dst_type
+ * @return
+ */
+std::unique_ptr<Graph> BuildPartialOutputAnchorsAsPatternOutputGraph(DataType cast_dst_type) {
+  auto pattern_graph = es::Graph("pattern");
+  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto data0 = EsCreateGraphInput(esb_graph, 0);
+  auto data1 = EsCreateGraphInput(esb_graph, 1);
+  auto data2 = EsCreateGraphInput(esb_graph, 2);
+  auto data3 = EsCreateGraphInput(esb_graph, 3);
+  auto data4 = EsCreateGraphInput(esb_graph, 4);
+  auto add = EsAdd(data2, EsAdd(data3, data4));
+  auto cast1 = EsCast(add, cast_dst_type);
+  auto add_layer_norm = EsAddLayerNorm(data0, data1, cast1, EsCreateScalarInt32(esb_graph, 1), EsCreateScalarInt32(esb_graph, 1), 0, 0);
+  auto cast2 = EsCast(add_layer_norm.x, cast_dst_type);
+  esb_graph->SetGraphOutput(cast2, 0);
+  esb_graph->SetGraphOutput(add_layer_norm.mean, 1);
+  esb_graph->SetGraphOutput(add_layer_norm.rstd, 2);
+  esb_graph->SetGraphOutput(add_layer_norm.x, 3);
+  return pattern_graph.Build();
 }
 }  // namespace
 using namespace es;
@@ -224,6 +258,42 @@ TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_Match) {
     ExpectMatchedNodeEqualWith(match_ret[i], reshape->GetProducer(), expect_match_node_name[i]);
   }
 }
+
+/**
+ * single node match
+ *      data    const
+ *        |    /
+ *     reshape
+ *        |
+ *       out
+ */
+TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_EnableValueMatch_ValueMiss) {
+  // build pattern graph
+  auto pattern_graph = es::Graph("pattern");
+  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+
+  std::vector<int64_t> x_reshape_const_data({-1, 2, 256});
+  std::vector<int64_t> x_reshape_shape({3});
+
+  auto shape_const =
+      EsCreateConstInt64(esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
+  auto reshape = EsReshape(data, shape_const, 0, 0);
+  esb_graph->SetGraphOutput(reshape, 0);
+  auto graph = pattern_graph.Build();
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+
+  auto matcher_config = PatternMatcherConfigBuilder().EnableConstValueMatch().Build();
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0), std::move(matcher_config));
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 0);
+}
+
 
 /**
  *      data    const
@@ -577,6 +647,92 @@ TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_M
   }
 
   EXPECT_EQ(match_ret.size(), 1);
+}
+
+/**
+ * 该测试用例中的pattern，add_layer_norm共4个输出，其中后3个作为pattern的输出
+ *  pattern:
+ *     data0  data1           data3   data4
+ *                              \     /
+ *                     data2    add0
+ *                        \      /
+ *                          add
+ *                           |
+ *        data0  data1     cast1
+ *            \     \      /
+ *             addlayernorm
+ *              /   |  |  |
+ *           cast2  |  |  |
+ *              \   |  | /
+ *               netoutput
+ */
+TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_EnableIrAttrMatch_Match) {
+  // build pattern graph
+  auto pattern_graph = es::Graph("pattern");
+  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto data0 = EsCreateGraphInput(esb_graph, 0);
+  auto data1 = EsCreateGraphInput(esb_graph, 1);
+  auto data2 = EsCreateGraphInput(esb_graph, 2);
+  auto data3 = EsCreateGraphInput(esb_graph, 3);
+  auto data4 = EsCreateGraphInput(esb_graph, 4);
+  auto add = EsAdd(data2, EsAdd(data3, data4));
+  auto cast1 = EsCast(add, DT_FLOAT);
+  auto add_layer_norm = EsAddLayerNorm(data0, data1, cast1, EsCreateScalarInt32(esb_graph, 1), EsCreateScalarInt32(esb_graph, 1), 0, 0);
+  auto cast2 = EsCast(add_layer_norm.x, DT_FLOAT);
+  esb_graph->SetGraphOutput(cast2, 0);
+  esb_graph->SetGraphOutput(add_layer_norm.mean, 1);
+  esb_graph->SetGraphOutput(add_layer_norm.rstd, 2);
+  esb_graph->SetGraphOutput(add_layer_norm.x, 3);
+  auto graph = pattern_graph.Build();
+
+  // build target graph
+  ComputeGraphPtr target_graph = MakeShared<ComputeGraph>("target_graph");
+  GraphUtils::CopyComputeGraph(GraphUtilsEx::GetComputeGraph(*graph), target_graph);
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+  PatternMatcher matcher(std::move(pattern), GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_graph));
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 1);
+}
+
+/**
+ * 该测试用例中的pattern，add_layer_norm共4个输出，其中后3个作为pattern的输出
+ *  pattern:
+ *     data0  data1           data3   data4
+ *                              \     /
+ *                     data2    add0
+ *                        \      /
+ *                          add
+ *                           |
+ *        data0  data1     cast1
+ *            \     \      /
+ *             addlayernorm
+ *              /   |  |  |
+ *           cast2  |  |  |
+ *              \   |  | /
+ *               netoutput
+ */
+TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_EnableIrAttrMatch_AttrValueMiss) {
+  // build pattern graph
+  auto pattern_graph = BuildPartialOutputAnchorsAsPatternOutputGraph(DT_FLOAT);
+  // build target graph
+  auto target_graph = BuildPartialOutputAnchorsAsPatternOutputGraph(DT_INT64);
+
+  auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph));
+  auto matcher_config = PatternMatcherConfigBuilder().EnableIrAttrMatch().Build();
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(*target_graph), std::move(matcher_config));
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 0);
+  // todo check log
 }
 /**
    target graph:        pattern:

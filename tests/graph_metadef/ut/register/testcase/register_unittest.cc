@@ -1465,8 +1465,8 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid)
                                              invalid_extra_infos.dump().c_str())),
             "{\"ret_code\":0}");
   int64_t rank_size_get = -1;
-  EXPECT_NE(ge::HcomTopoInfo::Instance().GetGroupRankSize("g3", rank_size_get), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(rank_size_get, -1);
+  EXPECT_EQ(ge::HcomTopoInfo::Instance().GetGroupRankSize("g3", rank_size_get), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(rank_size_get, 64);
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
 }
 

@@ -272,6 +272,8 @@ class DModelListener : public ModelListener {
   DModelListener() {};
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
                          uint32_t resultCode, std::vector<ge::Tensor> &outputs) { return 0; }
+  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
+                         uint32_t resultCode, std::vector<gert::Tensor> &outputs) { return 0; }
 };
 
 class StubExecutor : public Executor {
@@ -289,10 +291,19 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
+    return SUCCESS;
+  }
+
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;
   }
+
+   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                   const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
+     return SUCCESS;
+   }
 
   Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
                             const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
@@ -464,22 +475,6 @@ TEST_F(UtestModelManagerModelManager, load_unknown_shape_model_data_success) {
   }
 
   delete [] (uint8_t *)data.model_data;
-}
-
-// test DataInputTensor
-TEST_F(UtestModelManagerModelManager, test_data_input_tensor) {
-  shared_ptr<ModelListener> g_label_call_back(nullptr);
-  auto model = std::make_shared<DavinciModel>(0, g_label_call_back);
-  ModelManager mm;
-  uint32_t model_id = 1;
-  mm.model_map_[1] = model;
-  mm.hybrid_model_map_[1] = std::make_shared<hybrid::HybridDavinciModel>();
-
-  ge::Tensor input_tensor;
-  vector<ge::Tensor> inputs;
-  inputs.emplace_back(input_tensor);
-  auto ret = mm.DataInputTensor(model_id, inputs);
-  EXPECT_EQ(PARAM_INVALID, ret);    // HybridDavinciModel::impl_ is null.
 }
 
 TEST_F(UtestModelManagerModelManager, test_launch_kernel_cust_aicpu_resource_id_not_found) {
@@ -835,7 +830,7 @@ TEST_F(UtestModelManagerModelManager, test_execute_model1_davincimodel) {
   EXPECT_TRUE(ModelManager::GetInstance().GetModel(davinci_model_id) != nullptr);
   
   shared_model->args_manager_.AllocKernelLaunchArgsHostMem(shared_model->GetLogicalMemAllocation().size());
-  auto ret = ModelManager::GetInstance().ExecuteModel(davinci_model_id, stream, async_mode, gert_input_tensor, gert_output_tensor);
+  auto ret = ModelManager::GetInstance().ExecuteModelWithStream(davinci_model_id, stream, async_mode, gert_input_tensor, gert_output_tensor);
   EXPECT_EQ(ret, SUCCESS);
   ModelManager::GetInstance().model_map_.clear();
 }
@@ -1490,6 +1485,8 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   ge_model->SetGraph(compute_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
+
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
 
   GraphId graph_id = 1;
   graph_node = MakeShared<ge::GraphNode>(graph_id);

@@ -32,6 +32,7 @@ else()
     ExternalProject_Add(json_build
                         URL ${REQ_URL}
                         DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/json
+                        TLS_VERIFY OFF
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}
                             -DJSON_MultipleHeaders=ON
                             -DJSON_BuildTests=OFF

@@ -244,6 +244,60 @@ bool StreamUtils::EnableCvParallel() {
   return false;
 }
 
+// trans string to map, "0:0,1:0,2:1" to {{0,0}, {1,0}, {2,1}}
+Status StreamUtils::TransStrToMap(const std::string &map_str, std::map<int64_t, int64_t> &result) {
+  std::stringstream ss(map_str);
+  std::string item;
+  while (std::getline(ss, item, ',')) {
+    size_t pos = item.find(':');
+    if (pos != std::string::npos) {
+      int64_t key = -1L;
+      GE_ASSERT_SUCCESS(ge::ConvertToInt64(item.substr(0, pos), key));
+      int64_t value = -1L;
+      GE_ASSERT_SUCCESS(ge::ConvertToInt64(item.substr(pos + 1), value));
+      result[key] = value;
+    }
+  }
+  return SUCCESS;
+}
+
+// trans map to string, {{0,0}, {1,0}, {2,1}} to "0:0,1:0,2:1"
+std::string StreamUtils::TransMapToStr(const std::map<int64_t, int64_t> &map) {
+  std::stringstream ss;
+  bool first = true;
+  for (const auto& pair : map) {
+    if (!first) {
+      ss << ",";
+    }
+    ss << pair.first << ":" << pair.second;
+    first = false;
+  }
+  return ss.str();
+}
+
+// trans vector to string, {0,1,2} to "0,1,2"
+std::string StreamUtils::TransVecToStr(const std::vector<int64_t> &vec) {
+  std::ostringstream oss;
+  for (size_t i = 0; i < vec.size(); ++i) {
+    if (i != 0) oss << ",";
+    oss << vec[i];
+  }
+  return oss.str();
+}
+
+// trans string to vector, "0,1,2" to {0,1,2}
+Status StreamUtils::TransStrToVec(const std::string &vec_str, std::vector<int64_t> &result) {
+  std::istringstream iss(vec_str);
+  std::string token;
+
+  while (std::getline(iss, token, ',')) {
+    int64_t val = -1L;
+    GE_ASSERT_SUCCESS(ge::ConvertToInt64(token, val));
+    result.push_back(val);
+  }
+  return SUCCESS;
+}
+
 std::unordered_map<NodePtr, SubgraphPtr> StreamUtils::InitEndSubgraphMap(const vector<SubgraphPtr> &subgraphs) {
   std::unordered_map<NodePtr, SubgraphPtr> end_subgraph_map;
   for (const auto &subgraph : subgraphs) {
@@ -523,7 +577,8 @@ Status StreamUtils::RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64
   for (int64_t i = (orgin_max_stream_id + 1); i < next_stream_id; i++) {
     custom_logical_stream_ids.emplace_back(i);
   }
-  GE_ASSERT_TRUE(root_graph->SetExtAttr("_custom_logical_stream_ids", custom_logical_stream_ids));
+  GE_ASSERT_TRUE(AttrUtils::SetStr(root_graph, "_custom_logical_stream_ids",
+                                   StreamUtils::TransVecToStr(custom_logical_stream_ids)));
   return SUCCESS;
 }
 }  // namespace ge

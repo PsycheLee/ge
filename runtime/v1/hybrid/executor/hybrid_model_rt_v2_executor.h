@@ -149,6 +149,8 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   }
   Status ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
                             std::shared_ptr<ModelListener> listener) override;
+  Status ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
+                            std::shared_ptr<ModelListener> listener) override;
   Status Init(CallbackManager *const callback_manager = nullptr) override;
   Status ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                                 const rtStream_t stream = nullptr) override;
@@ -156,6 +158,8 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
                                 std::vector<gert::Tensor> &outputs, const rtStream_t stream) override;
   Status Execute(const InputData &input_data, ExecuteArgs &args) override;
   Status Execute(ExecuteArgs &args) override;
+  Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
+    CtrlArgs &ctrl_args) override;
   void Stop() override;
   bool NeedBuildDeviceTensorAsOutput() const override;
   Status BuildDeviceTensor(TensorValue &output_tensor, GeTensorDesc &ge_tensor_desc, const int64_t output_size,
@@ -167,6 +171,8 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status HandleResult(const Status exec_ret,
                       const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
                       OutputData *const output_data, std::shared_ptr<ModelListener> listener) const override;
+  Status HandleResult(const Status exec_ret, const uint32_t data_id, HybridModelExecutor::CtrlArgs &ctrl_args,
+    std::vector<gert::Tensor> &outputs, std::shared_ptr<ModelListener> listener) const override;
  private:
   Status LoadGuardFunc(const ge::ComputeGraphPtr &graph);
   Status CheckGuard();
@@ -176,6 +182,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status CheckInputIsOnDevice();
   Status AllocatorRecycle(const rtStream_t stream) const;
   Status RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const;
+  Status RecycleOutputs(std::vector<gert::Tensor> &outputs, const rtStream_t stream) const;
   void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
   Status TryBatchMemcpy(BatchMemcpyArgs &args);
   Status TryUpdateStreamCoreLimits(const rtStream_t stream);

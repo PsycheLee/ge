@@ -42,6 +42,9 @@ private:
   ge::Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                           std::map<std::string, Expr> &container_exprs);
 
+  // 获取预留的ub空间大小
+  ge::Status GetReservedUbSize(Expr &reserved_ub_size);
+
   // 获取算子流水约束
   ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object,
                                 std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, Expr &head_cost);

@@ -19,8 +19,8 @@ include(CMakePrintHelpers)
 include(CMakePackageConfigHelpers)
 
 message(STATUS "[Third part build] Variables for third_party packages:")
-cmake_print_variables(D_PKG_SERVER)
-cmake_print_variables(ENABLE_GITHUB)
+cmake_print_variables(CMAKE_THIRD_PARTY_LIB_DIR)
+cmake_print_variables(CMAKE_BUILD_COMPONENT)
 cmake_print_variables(CMAKE_MODULE_PATH)
 
 set(INSTALL_BASE_DIR "")
@@ -53,48 +53,105 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
     )
 endif()
 
-find_package(grpc MODULE REQUIRED)
-find_package(protoc_grpc MODULE REQUIRED)
-# protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
-if(TARGET protoc_grpc_build OR TARGET grpc_build)
-    set(FORCE_REBUILD_CANN_3RD true)
-endif()
-find_package(abseil-cpp MODULE REQUIRED)
-find_package(protobuf_static MODULE REQUIRED)
-find_package(cares MODULE REQUIRED)
-find_package(re2 MODULE REQUIRED)
-# grpc_build需要编译则强制重新编译zlib,openssl
-if(TARGET grpc_build)
-    set(FORCE_REBUILD_CANN_3RD true)
+if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
+    message(STATUS "[ge-compiler] third-party process")
+    find_package(json MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    set(selected_targets
+            ascend_protobuf_build
+            json_build
+            openssl_build
+            protoc_build
+            boost_build
+            symengine_build
+    )
+elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
+    message(STATUS "[ge-executor] third-party process")
+    find_package(grpc MODULE REQUIRED)
+    find_package(protoc_grpc MODULE REQUIRED)
+    # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
+    if(TARGET protoc_grpc_build OR TARGET grpc_build)
+        set(FORCE_REBUILD_CANN_3RD true)
+    endif()
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protobuf_static MODULE REQUIRED)
+    find_package(cares MODULE REQUIRED)
+    find_package(re2 MODULE REQUIRED)
+    # grpc_build需要编译则强制重新编译zlib,openssl
+    if(TARGET grpc_build)
+        set(FORCE_REBUILD_CANN_3RD true)
+    else()
+        set(FORCE_REBUILD_CANN_3RD false)
+    endif()
+    find_package(zlib_bin MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    # 以下独立判断是否重新编译
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(ascend_protobuf_static MODULE REQUIRED)
+    find_package(json MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    set(selected_targets
+            ascend_protobuf_build
+            ascend_protobuf_static_build
+            grpc_build
+            json_build
+            protobuf_static_build
+            protoc_build
+            protoc_grpc_build
+            zlib_bin_build
+            boost_build
+            symengine_build
+    )
 else()
-    set(FORCE_REBUILD_CANN_3RD false)
-endif()
-find_package(zlib MODULE REQUIRED)
-find_package(zlib_bin MODULE REQUIRED)
-find_package(openssl MODULE REQUIRED)
-# 以下独立判断是否重新编译
-find_package(ascend_protobuf_shared MODULE REQUIRED)
-find_package(ascend_protobuf_static MODULE REQUIRED)
-find_package(json MODULE REQUIRED)
-find_package(protoc MODULE REQUIRED)
-find_package(boost MODULE REQUIRED)
-find_package(symengine MODULE REQUIRED)
+    message(STATUS "[dflow-executor] third-party process")
+    find_package(grpc MODULE REQUIRED)
+    find_package(protoc_grpc MODULE REQUIRED)
+    # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
+    if(TARGET protoc_grpc_build OR TARGET grpc_build)
+        set(FORCE_REBUILD_CANN_3RD true)
+    endif()
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protobuf_static MODULE REQUIRED)
+    find_package(cares MODULE REQUIRED)
+    find_package(re2 MODULE REQUIRED)
+    # grpc_build需要编译则强制重新编译zlib,openssl
+    if(TARGET grpc_build)
+        set(FORCE_REBUILD_CANN_3RD true)
+    else()
+        set(FORCE_REBUILD_CANN_3RD false)
+    endif()
+    find_package(zlib_bin MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    # 以下独立判断是否重新编译
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(ascend_protobuf_static MODULE REQUIRED)
+    find_package(json MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
 
-# abseil_build,cares_build,re2_build只在被依赖时编译,不主动编译
-set(selected_targets
-        ascend_protobuf_build
-        ascend_protobuf_static_build
-        grpc_build
-        json_build
-        openssl_build
-        protobuf_static_build
-        protoc_build
-        protoc_grpc_build
-        zlib_build
-        zlib_bin_build
-        boost_build
-        symengine_build
-)
+    # abseil_build,cares_build,re2_build只在被依赖时编译,不主动编译
+    set(selected_targets
+            ascend_protobuf_build
+            ascend_protobuf_static_build
+            grpc_build
+            json_build
+            openssl_build
+            protobuf_static_build
+            protoc_build
+            protoc_grpc_build
+            zlib_bin_build
+            boost_build
+            symengine_build
+    )
+endif()
 
 message(STATUS "[Third part build] Building default targets")
 add_custom_target(select_targets)

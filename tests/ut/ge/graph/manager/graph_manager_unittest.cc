@@ -103,10 +103,10 @@ void CreateSummaryCompiledModelWithStreamInfo(GraphNodePtr &graph_node, GeModelP
   auto relu2 = compute_graph->FindNode("relu2");
   relu2->GetOpDesc()->SetStreamId(2);
   AttrUtils::SetInt(relu2->GetOpDesc(), "_logic_stream_id", 2);
-  std::map<int64_t, int64_t> split_logic_stream_2_origin_logic_stream = {{0, 0}, {1, 1}, {2, 2}, {3, 3}};
-  compute_graph->SetExtAttr("_split_logic_stream_2_origin_logic_stream", split_logic_stream_2_origin_logic_stream);
-  std::vector<int64_t> custom_logical_stream_ids = {2};
-  compute_graph->SetExtAttr("_custom_logical_stream_ids", custom_logical_stream_ids);
+  std::string split_logic_stream_2_origin_logic_stream = "0:0,1:1,2:2,3:3";
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream",
+                    split_logic_stream_2_origin_logic_stream);
+  AttrUtils::SetStr(compute_graph, "_custom_logical_stream_ids", "2");
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
 
@@ -417,8 +417,17 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
+    return SUCCESS;
+  }
+
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
     return SUCCESS;
   }
 
@@ -463,9 +472,18 @@ class StubExecutorFail : public Executor {
     return FAILED;
   }
 
+  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
+    return FAILED;
+  }
+
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return FAILED;
+  }
+
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
   }
 
   Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
@@ -709,7 +727,17 @@ ge::Status callbackFunc1(uint32_t a, const std::map<std::string, ge::Tensor> b)
   return SUCCESS;
 }
 
+ge::Status callbackFuncGertTensor1(uint32_t a, const std::map<AscendString, gert::Tensor> &b)
+{
+  return SUCCESS;
+}
+
 ge::Status callbackFunc2(uint32_t a, const std::map<AscendString, ge::Tensor> b)
+{
+  return SUCCESS;
+}
+
+ge::Status callbackFuncGertTensor2(uint32_t a, const std::map<AscendString, gert::Tensor> &b)
 {
   return SUCCESS;
 }
@@ -1256,6 +1284,20 @@ TEST_F(UtestGraphManagerTest, test_push_savedate2me) {
   EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_push_savedate2me_GertTensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  gert::Tensor te;
+  std::map<std::string, gert::Tensor> save_data;
+  save_data["data1"] = std::move(te);
+  const std::string summary = "Save";
+  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
+  graph_manager.RegisterCallBackFunc(summary, callbackFunc2);
+  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
+  graph_manager.RegisterCallBackFunc(summary, callbackFunc1);
+  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
+}
+
 TEST_F(UtestGraphManagerTest, test_push_summarydate2me) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -1270,6 +1312,32 @@ TEST_F(UtestGraphManagerTest, test_push_summarydate2me) {
   EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_push_summarydate2me_gert_tensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  const std::string summary = "Summary";
+  {
+    gert::Tensor te;
+    std::map<std::string, gert::Tensor> summary_data;
+    summary_data["data1"] = std::move(te);
+    EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), FAILED);
+  }
+  graph_manager.RegisterCallBackFunc(summary, callbackFuncGertTensor2);
+  {
+    gert::Tensor te;
+    std::map<std::string, gert::Tensor> summary_data;
+    summary_data["data1"] = std::move(te);
+    EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
+  }
+  graph_manager.RegisterCallBackFunc(summary, callbackFuncGertTensor1);
+  {
+    gert::Tensor te;
+    std::map<std::string, gert::Tensor> summary_data;
+    summary_data["data1"] = std::move(te);
+    EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
+  }
+}
+
 TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -1277,6 +1345,24 @@ TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
   auto compute_graph1 = CreateGraphWithVariableOutput();
   Graph graph1 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
   std::vector<GeTensor> outputs;
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph1, outputs), PARAM_INVALID);
+  auto compute_graph2 = CreateGraphNoOutput();
+  Graph graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph2);
+  outputs.clear();
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph2, outputs), FAILED);
+  auto compute_graph3 = CreateGraphWithVariableOutput1();
+  Graph graph3 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph3);
+  outputs.clear();
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph3, outputs), PARAM_INVALID);
+}
+
+TEST_F(UtestGraphManagerTest, test_checkpoint_handle_GertTensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.options_.train_graph_flag = true;
+  auto compute_graph1 = CreateGraphWithVariableOutput();
+  Graph graph1 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph1, outputs), PARAM_INVALID);
   auto compute_graph2 = CreateGraphNoOutput();
   Graph graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph2);
@@ -1298,6 +1384,19 @@ TEST_F(UtestGraphManagerTest, test_summary_handle) {
   OmgContext context;
   graph_manager.AddGraph(graph_id, graph, options, context);
   std::vector<GeTensor> outputs;
+  EXPECT_EQ(graph_manager.SummaryHandle(graph_id, outputs), FAILED);
+}
+
+TEST_F(UtestGraphManagerTest, test_summary_handle_GertTensor) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.options_.train_graph_flag = true;
+  auto compute_graph = CreateGraphWithVariableOutput();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::map<std::string, std::string> options;
+  OmgContext context;
+  graph_manager.AddGraph(graph_id, graph, options, context);
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(graph_manager.SummaryHandle(graph_id, outputs), FAILED);
 }
 
@@ -2348,6 +2447,26 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1) {
   EXPECT_EQ(status, ge::SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1_gerttensor) {
+  // no need to build
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  auto ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_NE(ge_root_model, nullptr);
+  ge_root_model->Initialize(compute_graph);
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
+  ASSERT_TRUE(arg != nullptr);
+  arg->input_tensor.resize(1);
+  arg->input_tensor[0].MutableStorageShape().AppendDim(1);
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetBuildFlag(true);
+  Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
 TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_2) {
   // need build while buildflag is true, var format changed
   GraphId graph_id = 1;
@@ -2846,6 +2965,14 @@ TEST_F(UtestGraphManagerTest, CompileGraph_Error_StateInvalid) {
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, {}), SUCCESS);
 
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  graph_node->SetGraph(graph);
+  graph_node->SetRunFlag(false);
+  graph_node->SetBuildFlag(false);
+  graph_manager.options_.local_fmk_op_flag = true;
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, {}), SUCCESS);
+  graph_node->SetBuildFlag(true);
+
   std::shared_ptr<GraphRebuildStateCtrl> rebuild_ctrl = std::make_shared<GraphRebuildStateCtrl>();
   rebuild_ctrl->AddGraph(graph_id, compute_graph);
   rebuild_ctrl->SetStateChanged("i_am_a_variable");
@@ -2864,6 +2991,7 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
@@ -3211,6 +3339,7 @@ void CreateSummaryCompiledModelWithTwoOutputs(GraphNodePtr &graph_node, GeModelP
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
@@ -3237,6 +3366,7 @@ void CreateSummaryCompiledModelWithTwoInputs(GraphNodePtr &graph_node, GeModelPt
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
@@ -3263,6 +3393,7 @@ void CreateSummaryCompiledModelWithTwoInputsAndTwoOutputs(GraphNodePtr &graph_no
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 

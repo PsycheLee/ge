@@ -29,6 +29,8 @@ set(PROTO_LIST
     "${METADEF_PROTO_DIR}/tensorflow/node_def.proto"
     "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
     "${METADEF_PROTO_DIR}/var_manager.proto"
+    "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+    "${METADEF_PROTO_DIR}/task_mobile.proto"
 )
 
 set(DEPLOYER_PROTO_LIST
@@ -208,6 +210,16 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/host_resource_center/host_resource_serializer.cc"
     "${AIR_CODE_DIR}/base/common/host_resource_center/tiling_resource_manager.cc"
     "${AIR_CODE_DIR}/base/common/host_resource_center/weight_manager.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile_model_helper.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/compatible_info_v2.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/compiled_model.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/compiled_target_saver.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/compiled_target.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/kernelbin_info.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/large_memory_ops.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/model_buffer_helper.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/model_file_saver.cc"
+    "${AIR_CODE_DIR}/base/common/helper/mobile/model.cc"
 )
 
 set(DATA_FLOW_GRAPH_SRC_FILES
@@ -287,6 +299,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/fusion/match_result.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/node_matcher.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pattern_matcher.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pattern_matcher_config.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/subgraph_boundary.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/graph_rewriter.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/fusion_utils.cc"
@@ -1072,8 +1085,11 @@ set(PASS_TEST_FILES
     "fusion/pattern_unittest.cc"
     "fusion/subgraph_boundary_unittest.cc"
     "fusion/graph_rewriter_unittest.cc"
-    "fusion/node_matcher_unittest.cc"
+    "fusion/node_matcher/constant_node_matcher_unittest.cc"
+    "fusion/node_matcher/data_node_matcher_unittest.cc"
+    "fusion/node_matcher/normal_node_matcher_unittest.cc"
     "fusion/pattern_matcher_unittest.cc"
+    "fusion/pattern_matcher_config_unittest.cc"
     "fusion/match_result_unittest.cc"
     "fusion/fusion_component_test.cc"
     "fusion/pass/pattern_fusion_pass_unittest.cc"
@@ -1435,6 +1451,7 @@ set(HYBRID_TEST_FILES
     "hybrid/executor/hybrid_model_rt1_executor_unittest.cc"
     "hybrid/executor/hybrid_model_pipeline_executor_unittest.cc"
     "hybrid/executor/hybrid_model_rt2_executor_unittest.cc"
+    "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
     "hybrid/executor/rt_v2_pipeline_executor_unittest.cc"
     "hybrid/executor/runtime_v2/rt_v2_utils_unittests.cc"
     "hybrid/node_executor/aicore/aicore_op_task_unittest.cc"

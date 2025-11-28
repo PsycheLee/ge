@@ -271,6 +271,7 @@ class DavinciModel {
   void SetRunContext(const OmeContext &context) { run_context_ = context; }
 
   void Run();
+  void RunV2();
 
   void *GetOverflowAddr() const {
     return globalworkspace_overflow_addr_;
@@ -360,8 +361,15 @@ class DavinciModel {
     return data_inputer_.Push(data);
   }
 
+  /// @ingroup ge
+  /// @brief get Push Data to Queue
+  /// @return 0 for success / others for fail
+  Status Push(const std::shared_ptr<RunArgsV2> &args) {
+    return data_inputer_v2_.Push(args);
+  }
+
   uint32_t GetDataInputerSize() {
-    return data_inputer_.Size();
+    return data_inputer_.Size() + data_inputer_v2_.Size();
   }
 
   // get model priority
@@ -527,14 +535,20 @@ class DavinciModel {
 
   void AssembleListenerOutput(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
                               std::vector<Tensor> &outputs, OutputData &output_data);
+  void AssembleListenerOutput(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
+                              std::vector<gert::Tensor> &outputs);
 
   void OnComputeDoneWithResult(const uint32_t data_id, uint32_t result, std::vector<Tensor> &outputs);
+  void OnComputeDoneWithResult(const uint32_t data_id, uint32_t result, std::vector<gert::Tensor> &outputs);
   void OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs> &args, const uint32_t data_id, uint32_t result,
                                        std::vector<Tensor> &outputs);
+  void OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id, uint32_t result,
+                                       std::vector<gert::Tensor> &outputs);
   Status UpdateHbmFmMemBasesWithInnerMemory(uint8_t *mem_base, const size_t mem_size,
                                             const size_t data_size);
   void ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, const uint32_t data_id, OutputData &output_data,
                             bool seq_end_flag);
+  void ReturnSequenceResult(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id, bool seq_end_flag);
 
   Status ModelRunStart();
 
@@ -991,6 +1005,7 @@ class DavinciModel {
   bool is_inner_weight_base_{false};
   // input data manager
   DataInputer data_inputer_;
+  DataInputerV2 data_inputer_v2_;
   uint64_t load_begin_time_{0U};
   uint64_t load_end_time_{0U};
   uint64_t execute_start_time_{0UL};
@@ -1331,6 +1346,7 @@ class DavinciModel {
 
   Status InitOutputTensorInfo(const OpDescPtr &op_desc);
   Status GenOutputTensorInfo(OutputData &output_data, std::vector<Tensor> &outputs);
+  Status GenOutputTensorInfo(OutputData &output_data, std::vector<gert::Tensor> &outputs);
   Status BuildOutputShapeInfo(const size_t output_idx, std::vector<int64_t> &output_shape, int64_t &output_size);
 
   Status InitInputDescInfo(const OpDescPtr &op_desc);
@@ -1467,6 +1483,7 @@ class DavinciModel {
   std::vector<int64_t> output_memory_size_list_;
 
   std::thread thread_id_;
+  std::thread thread_id_v2_;
 
   std::shared_ptr<ModelListener> listener_;
 

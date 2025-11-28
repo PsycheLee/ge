@@ -18,6 +18,8 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "init_ge.h"
+#include "common/memory/tensor_trans_utils.h"
+#include "ge/ge_api_v2.h"
 #include "graph/ge_global_options.h"
 
 using namespace std;
@@ -192,6 +194,54 @@ TEST_F(SummaryAndCheckPointTest, test_optimize_summary_graph) {
   // build_graph through session
   DUMP_GRAPH_WHEN("PreRunAfterHandleSummaryOp");
   ret = session.RunGraph(graph_id, inputs, outputs);
+  EXPECT_EQ(ret, SUCCESS);
+  // check result
+  CHECK_GRAPH(PreRunAfterHandleSummaryOp) {
+    auto summary = graph->FindNode("summary");
+    ASSERT_EQ(summary, nullptr); // summary has been deleted
+    auto netoutput = graph->FindNode("output");
+    ASSERT_NE(netoutput, nullptr);
+    ASSERT_EQ(netoutput->GetInDataNodes().size(), 3); // add relu3 as input of netoutput
+  };
+  EXPECT_EQ(called_count, 1);
+}
+
+TEST_F(SummaryAndCheckPointTest, test_optimize_summary_graph_gesession) {
+  // build graph
+  Graph graph = BuildVariableGraph();
+
+  // new session & add graph
+  map<AscendString, AscendString> options;
+  options[ge::OPTION_GRAPH_RUN_MODE] = AscendString("1"); // train flag
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  GeSession session(options);
+  uint32_t graph_id = 1;
+  auto ret = session.AddGraph(graph_id, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // register Summary call back func
+  static uint32_t called_count = 0;
+  RunCallback callbackFuncSummary = [](uint32_t graph_id, const std::map<AscendString, gert::Tensor> &params_list) {
+    called_count++;
+    return SUCCESS;
+  };
+  ret = session.RegisterCallBackFunc("Summary", callbackFuncSummary);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // build input tensor
+  std::vector<Tensor> inputs;
+  Shape shape({1, 1, 224, 224});
+  TensorDesc tensor_desc(shape, FORMAT_NCHW, DT_FLOAT);
+  std::vector<uint8_t> data(224 * 224 * sizeof(float));
+  Tensor tensor(tensor_desc, data);
+  inputs.emplace_back(tensor);
+
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  std::vector<gert::Tensor> outputs;
+  // build_graph through session
+  DUMP_GRAPH_WHEN("PreRunAfterHandleSummaryOp");
+  ret = session.RunGraph(graph_id, gert_inputs, outputs);
   EXPECT_EQ(ret, SUCCESS);
   // check result
   CHECK_GRAPH(PreRunAfterHandleSummaryOp) {

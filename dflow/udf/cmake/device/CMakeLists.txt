@@ -49,6 +49,9 @@ set(PACKAGE_TAR_FILE_NAME "cann-udf-compat.tar.gz")
 set(PACKAGE_BIN_DIR "bin")
 set(PACKAGE_LIB_DIR "lib64")
 
+get_target_property(ALOG_PATH alog IMPORTED_LOCATION)
+get_filename_component(ALOG_REAL_PATH "${ALOG_PATH}" REALPATH MUST_EXIST)
+
 add_custom_command(
         OUTPUT ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_BIN_DIR}
@@ -63,6 +66,7 @@ add_custom_command(
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:built_in_flowfunc> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:udf_profiling> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:udf_dump> ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E copy ${ALOG_REAL_PATH} ${CMAKE_BINARY_DIR}/package_temp/${PACKAGE_LIB_DIR}/
 
         # 执行 tar 命令进行打包
         # WORKING_DIRECTORY 设置为临时目录的父目录，这样 tar 打包的路径就是相对的

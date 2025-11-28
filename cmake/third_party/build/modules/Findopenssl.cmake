@@ -80,7 +80,6 @@ else()
         message(STATUS "[openssl] ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/tools not found, need download.")
         list(APPEND OPENSSL_EXTRA_ARGS
             URL "https://gitcode.com/cann-src-third-party/openssl/releases/download/openssl-3.0.9/openssl-openssl-3.0.9.tar.gz"
-            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
         )
     endif()
     

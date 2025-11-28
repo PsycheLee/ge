@@ -258,7 +258,7 @@ migrate_user_assets() {
         for src in $path_list
         do
             dst=${src##*$pkg_name/}
-            dst="$common_parse_dir/ge-executor/$dst"
+            dst="$common_parse_dir/share/info/ge-executor/$dst"
 
             if [ "$dst" = "$(realpath "$src")" ]; then
                 log "INFO" "file '$src' and '$dst' are the same file, no need copy."
@@ -306,15 +306,15 @@ clear_kernel_cache_dir() {
 }
 
 custom_install() {
-    if [ -z "$common_parse_dir/ge-executor" ]; then
+    if [ -z "$common_parse_dir/share/info/ge-executor" ]; then
         log "ERROR" "ERR_NO:0x0001;ERR_DES:ge-executor directory is empty"
         exit 1
     fi
 
     if [ "$hetero_arch" != "y" ]; then
-        local arch_name="$(get_arch_name $common_parse_dir/ge-executor)"
+        local arch_name="$(get_arch_name $common_parse_dir/share/info/ge-executor)"
     else
-        local arch_name="$(get_arch_name $common_parse_dir/ge-executor)"
+        local arch_name="$(get_arch_name $common_parse_dir/share/info/ge-executor)"
     fi
 
     if [ "$hetero_arch" != "y" ]; then

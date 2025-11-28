@@ -40,8 +40,8 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 # Compute the installation prefix relative to this file.
-set(metadef_COMPILER_PREFIX ${ASCEND_INSTALL_PATH}/metadef)
-set(metadef_RUNTIME_PREFIX ${ASCEND_INSTALL_PATH}/runtime)
+set(metadef_COMPILER_PREFIX ${ASCEND_INSTALL_PATH})
+set(metadef_RUNTIME_PREFIX ${ASCEND_INSTALL_PATH})
 
 include(CMakePrintHelpers)
 cmake_print_variables(metadef_COMPILER_PREFIX)

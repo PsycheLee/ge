@@ -142,33 +142,23 @@ TEST_F(HybridDavinciModelTest, HybridDavinciModel_Init_InvalidOption) {
   EXPECT_EQ(mod->Init(), PARAM_INVALID);
 }
 
-// TEST_F(HybridDavinciModelTest, HybridDavinciModel_GertTensor) {
-//   auto mod = HybridDavinciModel::Create(std::make_shared<GeRootModel>());
-//   mod->SetModelId(100);
-//   mod->SetDeviceId(1001);
-//   EXPECT_EQ(mod->GetDeviceId(), 1001);
-//   mod->SetOmName("om_name");
-//   mod->SetListener(std::make_shared<GraphModelListener>());
-//   EXPECT_EQ(mod->GetSessionId(), 0);
-//   std::vector<std::vector<int64_t>> batch_info;
-//   int32_t dynamic_type = 0;
-//   EXPECT_EQ(mod->GetDynamicBatchInfo(batch_info, dynamic_type), SUCCESS);
-//   std::vector<std::string> user_input_shape_order;
-//   mod->GetUserDesignateShapeOrder(user_input_shape_order);
-//   EXPECT_EQ(user_input_shape_order.size(), 0);
-//   std::vector<std::string> dynamic_output_shape_info;
-//   mod->GetOutputShapeInfo(dynamic_output_shape_info);
-//   EXPECT_EQ(dynamic_output_shape_info.size(), 0);
-//   mod->SetModelDescVersion(true);
-//   EXPECT_EQ(mod->GetRunningFlag(), false);
-//   EXPECT_EQ(mod->SetRunAsyncListenerCallback(ListenerCallback), PARAM_INVALID);
-//   EXPECT_EQ(mod->GetGlobalStepAddr(), 0);
+TEST_F(HybridDavinciModelTest, HybridDavinciModel_Execute_GertTensor) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeModelPtr ge_sub_model = std::make_shared<GeModel>();
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  ge_root_model->SetSubgraphInstanceNameToModel("sub", ge_sub_model);
+  auto mod = HybridDavinciModel::Create(ge_root_model);
+  setenv("ENABLE_RUNTIME_V2", "0", 1);
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE] = "2";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_EQ(mod->Init(), SUCCESS);
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  EXPECT_EQ(mod->Execute(inputs, outputs), SUCCESS);
+  unsetenv("ENABLE_RUNTIME_V2");
+}
 
-//   std::vector<GeTensor> inputs;
-//   std::vector<GeTensor> outputs;
-//   EXPECT_EQ(mod->Execute(inputs, outputs), PARAM_INVALID);
-//   std::vector<gert::Tensor> gert_inputs;
-//   std::vector<gert::Tensor> gert_outputs;
-//   EXPECT_EQ(mod->ExecuteWithStreamAsync(gert_inputs, gert_outputs), PARAM_INVALID);
-// }
 }

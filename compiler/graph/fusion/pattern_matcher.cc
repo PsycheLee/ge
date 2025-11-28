@@ -149,40 +149,6 @@ void CollectDirectOpTypeToNodes(const ge::ComputeGraphPtr &compute_graph, OpType
   }
 }
 
-std::vector<MatchCoordinate> GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph, const NodePtr &p_output_node, const size_t p_output_idx) {
-  OpType2Nodes t_optype_2_nodes;
-  CollectDirectOpTypeToNodes(t_graph, t_optype_2_nodes);
-
-  GE_ASSERT_NOTNULL(p_output_node);
-  // todo add fuzzy node type
-  auto op_type = p_output_node->GetTypePtr();
-  auto iter = t_optype_2_nodes.find(op_type);
-  if (iter == t_optype_2_nodes.cend()) {
-    return {};
-  }
-  std::vector<MatchCoordinate> match_coordinates;
-  for (const auto &node : iter->second) {
-    if (IsNodeMatchWith(p_output_node, node->shared_from_this())) {
-      MatchCoordinate coordinate = {node->shared_from_this(), p_output_idx};
-      match_coordinates.emplace_back(coordinate);
-    }
-  }
-  return match_coordinates;
-}
-
-std::vector<MatchCoordinateSeq> GetAllMatchCoordinates(
-    const ComputeGraphPtr &t_graph, const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors) {
-  std::vector<MatchCoordinateSeq> t_idx_2_out_nodes;
-  for (size_t i = 0U; i < p_idx_2_out_anchors.size(); ++i) {
-    auto idx_of_output = i;
-    auto &p_out_data_anchor = p_idx_2_out_anchors[i];
-    auto p_out_node = p_out_data_anchor->GetOwnerNode();
-    const auto t_nodes = GetMatchCoordinatesByIdx(t_graph, p_out_node, idx_of_output);  // 可以挪到matchbranch里面做
-    t_idx_2_out_nodes.emplace_back(t_nodes);
-  }
-  return t_idx_2_out_nodes;
-}
-
 /*
  * 若返回false表示其输入node不匹配
  */
@@ -209,64 +175,17 @@ bool ElectQualifiedInputsCandidate(const NodePtr &p_node, const NodePtr &t_node,
   }
   return true;
 }
-
-bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor, MatchResult &match_ret) {
-  auto p_out_node = p_out_anchor->GetOwnerNode();
-  if(!IsNodeMatchWith(p_out_node, t_out_node)) {
-    GELOGD("[MATCH][MISS] pattern node [%s][%s], target node [%s][%s].", p_out_node->GetNamePtr(),
-           p_out_node->GetTypePtr(), t_out_node->GetNamePtr(), t_out_node->GetTypePtr());
-    return false;
-  }
-  // 本函数为回溯算法中的一次尝试，因此需要将match_ret备份
-  MatchResult tmp_match = match_ret;
-  // 这里使用p out anchor 的index来做索引
-  auto t_out_anchor = t_out_node->GetOutDataAnchor(p_out_anchor->GetIdx());
-  if (t_out_anchor == nullptr) {
-    return false;
-  }
-  GE_ASSERT_SUCCESS(tmp_match.AppendNodeMatchPair(ToNodeIo(p_out_anchor), ToNodeIo(t_out_anchor)));
-  std::queue<PDataAnchor2TDataAnchor> node_pairs_queue;
-  node_pairs_queue.emplace(p_out_anchor, t_out_anchor);
-  while (!node_pairs_queue.empty()) {
-    const auto &p_anchor_2_t_anchor = node_pairs_queue.front();
-    node_pairs_queue.pop();
-    const auto p_node = p_anchor_2_t_anchor.first->GetOwnerNode();
-    const auto t_node = p_anchor_2_t_anchor.second->GetOwnerNode();
-    // 若pnode已被匹配过，说明pnode为图中汇点，若与当前匹配不一致，说明本次逆序匹配的match与之前的output tensor的逆序匹配match不是同一个
-    GNode matched_node;
-    if (tmp_match.GetMatchedNode(NodeAdapter::Node2GNode(p_node), matched_node) == SUCCESS) {
-      if (NodeAdapter::GNode2Node(matched_node) != t_node) {
-        return false;
-      }
-    }
-
-    if (!IsNodeMatchWith(p_node, t_node)) {
-      GELOGD("[MATCH][MISS] pattern node [%s][%s], target node [%s][%s].", p_node->GetNamePtr(), p_node->GetTypePtr(),
-             t_node->GetNamePtr(), t_node->GetTypePtr());
-      return false;
-    }
-    const NodeIo pnode_out_tensor_anchor = ToNodeIo(p_anchor_2_t_anchor.first);
-    const NodeIo tnode_out_tensor_anchor = ToNodeIo(p_anchor_2_t_anchor.second);
-    GE_ASSERT_SUCCESS(tmp_match.AppendNodeMatchPair(pnode_out_tensor_anchor, tnode_out_tensor_anchor));
-
-    if (IsGraphData(p_node)) {
-      GELOGD("[MATCH] pattern node [%s][%s] is pattern input", p_node->GetNamePtr(), p_node->GetTypePtr());
-      continue;
-    }
-    if (!ElectQualifiedInputsCandidate(p_node, t_node, node_pairs_queue)) {
-      return false;
-    }
-  }
-  match_ret = tmp_match;
-  return true;
-}
 } // namespace
 
 class PatternMatcherImpl {
  public:
   PatternMatcherImpl() = delete;
   explicit PatternMatcherImpl(std::unique_ptr<Pattern> pattern, ComputeGraphPtr target_graph)
-      : pattern_(std::move(pattern)), target_graph_(std::move(target_graph)) {}
+      : config_(PatternMatcherConfigBuilder().Build()), pattern_(std::move(pattern)), target_graph_(std::move(target_graph)) {}
+  PatternMatcherImpl(std::unique_ptr<Pattern> pattern, ComputeGraphPtr target_graph, std::unique_ptr<PatternMatcherConfig> matcher_config)
+      : config_(std::move(matcher_config)),
+        pattern_(std::move(pattern)),
+        target_graph_(std::move(target_graph)) {}
 
   /**
    * init pattern matcher
@@ -278,6 +197,7 @@ class PatternMatcherImpl {
     if (has_inited) {
       return SUCCESS;
     }
+    GE_ASSERT_SUCCESS(InitNodeMatchers());
     auto pattern_graph = pattern_->GetGraph();
     auto pattern_compute_graph = GraphUtilsEx::GetComputeGraph(pattern_graph);
     GE_ASSERT_SUCCESS(ValidatePattern(pattern_compute_graph));
@@ -363,17 +283,145 @@ class PatternMatcherImpl {
   }
 
  private:
+  bool IsNodeMatchWith(const NodePtr &p_node, const NodePtr &t_node) const {
+    return GetNodeMatcher(p_node)->IsMatch(p_node, t_node);
+  }
+  bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor, MatchResult &match_ret) const;
+  std::vector<MatchCoordinate> GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph, const NodePtr &p_output_node,
+                                                        size_t p_output_idx) const;
+  std::vector<MatchCoordinateSeq> GetAllMatchCoordinates(const ComputeGraphPtr &t_graph,
+                                                         const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors);
+  Status InitNodeMatchers();
+  const std::unique_ptr<NodeMatcher> &GetNodeMatcher(const NodePtr &node) const;
   bool has_inited = false;
+  std::unique_ptr<PatternMatcherConfig> config_;
   std::unique_ptr<Pattern> pattern_;
   ComputeGraphPtr target_graph_;
+
+  std::unique_ptr<NodeMatcher> data_matcher_{nullptr};
+  std::unique_ptr<NodeMatcher> const_matcher_{nullptr};
+  std::unique_ptr<NodeMatcher> normal_matcher_{nullptr};
 
   std::vector<OutDataAnchorPtr> pattern_out_anchors_;
   std::vector<MatchCoordinateSeq> idx_2_coordinate_seqs_;
 };
 
+std::vector<MatchCoordinateSeq> PatternMatcherImpl::GetAllMatchCoordinates(
+    const ComputeGraphPtr &t_graph, const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors) {
+  std::vector<MatchCoordinateSeq> t_idx_2_out_nodes;
+  for (size_t i = 0U; i < p_idx_2_out_anchors.size(); ++i) {
+    auto idx_of_output = i;
+    auto &p_out_data_anchor = p_idx_2_out_anchors[i];
+    auto p_out_node = p_out_data_anchor->GetOwnerNode();
+    const auto t_nodes = GetMatchCoordinatesByIdx(t_graph, p_out_node, idx_of_output);  // 可以挪到matchbranch里面做
+    t_idx_2_out_nodes.emplace_back(t_nodes);
+  }
+  return t_idx_2_out_nodes;
+}
+
+std::vector<MatchCoordinate> PatternMatcherImpl::GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph,
+                                                                          const NodePtr &p_output_node,
+                                                                          const size_t p_output_idx) const {
+  OpType2Nodes t_optype_2_nodes;
+  CollectDirectOpTypeToNodes(t_graph, t_optype_2_nodes);
+
+  GE_ASSERT_NOTNULL(p_output_node);
+  // todo add fuzzy node type
+  auto op_type = p_output_node->GetTypePtr();
+  auto iter = t_optype_2_nodes.find(op_type);
+  if (iter == t_optype_2_nodes.cend()) {
+    return {};
+  }
+  std::vector<MatchCoordinate> match_coordinates;
+  for (const auto &node : iter->second) {
+    if (IsNodeMatchWith(p_output_node, node->shared_from_this())) {
+      MatchCoordinate coordinate = {node->shared_from_this(), p_output_idx};
+      match_coordinates.emplace_back(coordinate);
+    }
+  }
+  return match_coordinates;
+}
+
+bool PatternMatcherImpl::MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor,
+                                                MatchResult &match_ret) const {
+  auto p_out_node = p_out_anchor->GetOwnerNode();
+  if(!IsNodeMatchWith(p_out_node, t_out_node)) {
+    GELOGD("[MATCH][MISS] pattern node [%s][%s], target node [%s][%s].", p_out_node->GetNamePtr(),
+           p_out_node->GetTypePtr(), t_out_node->GetNamePtr(), t_out_node->GetTypePtr());
+    return false;
+  }
+  // 本函数为回溯算法中的一次尝试，因此需要将match_ret备份
+  MatchResult tmp_match = match_ret;
+  // 这里使用p out anchor 的index来做索引
+  auto t_out_anchor = t_out_node->GetOutDataAnchor(p_out_anchor->GetIdx());
+  if (t_out_anchor == nullptr) {
+    return false;
+  }
+  GE_ASSERT_SUCCESS(tmp_match.AppendNodeMatchPair(ToNodeIo(p_out_anchor), ToNodeIo(t_out_anchor)));
+  std::queue<PDataAnchor2TDataAnchor> node_pairs_queue;
+  node_pairs_queue.emplace(p_out_anchor, t_out_anchor);
+  while (!node_pairs_queue.empty()) {
+    const auto &p_anchor_2_t_anchor = node_pairs_queue.front();
+    node_pairs_queue.pop();
+    const auto p_node = p_anchor_2_t_anchor.first->GetOwnerNode();
+    const auto t_node = p_anchor_2_t_anchor.second->GetOwnerNode();
+    // 若pnode已被匹配过，说明pnode为图中汇点，若与当前匹配不一致，说明本次逆序匹配的match与之前的output tensor的逆序匹配match不是同一个
+    GNode matched_node;
+    if (tmp_match.GetMatchedNode(NodeAdapter::Node2GNode(p_node), matched_node) == SUCCESS) {
+      if (NodeAdapter::GNode2Node(matched_node) != t_node) {
+        return false;
+      }
+    }
+
+    if (!IsNodeMatchWith(p_node, t_node)) {
+      GELOGD("[MATCH][MISS] pattern node [%s][%s], target node [%s][%s].", p_node->GetNamePtr(), p_node->GetTypePtr(),
+             t_node->GetNamePtr(), t_node->GetTypePtr());
+      return false;
+    }
+    const NodeIo pnode_out_tensor_anchor = ToNodeIo(p_anchor_2_t_anchor.first);
+    const NodeIo tnode_out_tensor_anchor = ToNodeIo(p_anchor_2_t_anchor.second);
+    GE_ASSERT_SUCCESS(tmp_match.AppendNodeMatchPair(pnode_out_tensor_anchor, tnode_out_tensor_anchor));
+
+    if (IsGraphData(p_node)) {
+      GELOGD("[MATCH] pattern node [%s][%s] is pattern input", p_node->GetNamePtr(), p_node->GetTypePtr());
+      continue;
+    }
+    if (!ElectQualifiedInputsCandidate(p_node, t_node, node_pairs_queue)) {
+      return false;
+    }
+  }
+  match_ret = tmp_match;
+  return true;
+}
+
+Status PatternMatcherImpl::InitNodeMatchers() {
+  data_matcher_ = MakeUnique<DataMatcher>();
+  GE_ASSERT_NOTNULL(data_matcher_);
+  const_matcher_ = MakeUnique<ConstantMatcher>(config_->IsEnableConstValueMatch(), false);
+  GE_ASSERT_NOTNULL(const_matcher_);
+  normal_matcher_ = MakeUnique<NormalNodeMatcher>(config_->IsEnableIrAttrMatch());
+  GE_ASSERT_NOTNULL(normal_matcher_);
+  return SUCCESS;
+}
+const std::unique_ptr<NodeMatcher> &PatternMatcherImpl::GetNodeMatcher(const NodePtr &node) const {
+  if (strcmp(node->GetTypePtr(), DATA) == 0) {
+    return data_matcher_;
+  } else if (ConstantUtils::IsRealConst(node->GetOpDesc())) {
+    return const_matcher_;
+  } else {
+    return normal_matcher_;
+  }
+}
+
 PatternMatcher::PatternMatcher(std::unique_ptr<Pattern> pattern, const GraphPtr &target_graph) {
   auto compute_target_graph = GraphUtilsEx::GetComputeGraph(*target_graph);
   impl_ = MakeUnique<PatternMatcherImpl>(std::move(pattern), compute_target_graph);
+}
+
+PatternMatcher::PatternMatcher(std::unique_ptr<Pattern> pattern, const GraphPtr &target_graph,
+                               std::unique_ptr<PatternMatcherConfig> matcher_config) {
+  auto compute_target_graph = GraphUtilsEx::GetComputeGraph(*target_graph);
+  impl_ = MakeUnique<PatternMatcherImpl>(std::move(pattern), compute_target_graph, std::move(matcher_config));
 }
 
 PatternMatcher::~PatternMatcher() = default;

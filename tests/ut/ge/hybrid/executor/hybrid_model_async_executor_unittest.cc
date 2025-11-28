@@ -54,6 +54,11 @@ class Listener : public ModelListener {
     done_();
     return SUCCESS;
   }
+  Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
+                       std::vector<gert::Tensor> &outputs) override {
+    done_();
+    return SUCCESS;
+  }
   std::function<void()> done_;
 };
 
@@ -167,6 +172,7 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_execute_by_runGraph_with_rtv1_with_ge
                             ge::DT_INT32,                              // data type
                             (void *) tensor_data.data()};
   std::vector<gert::Tensor> gert_outputs;
+  ASSERT_EQ(executor.Execute(gert_inputs, gert_outputs), SUCCESS);
 }
 
 TEST_F(UtestHybridModelAsyncExecutor, Test_execute_by_runGraph_with_rtv2) {

@@ -99,22 +99,6 @@ void ShutDownProfiling() {
   GELOGD("Profiling shut down.");
   ge::ProfilingInit::Instance().ShutDownProfiling();
 }
-
-// dfx for RunGraphAsync, log error on error return
-void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<ge::Tensor> &outputs,
-                           ge::RunAsyncCallbackV3 callback) {
-  if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
-    GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret,
-                         session_id, graph_id);
-  }
-  if (callback != nullptr) {
-    std::vector<gert::Tensor> gert_tensors;
-    (void) ge::TensorTransUtils::Tensors2GertTensors(outputs, gert_tensors);
-    callback(ret, gert_tensors);
-  }
-  GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
-}
 }  // namespace
 
 static std::atomic_bool g_ge_initialized{false};
@@ -565,7 +549,7 @@ Status GeSession::RemoveGraph(uint32_t graph_id) {
   return ret;
 }
 
-  static void PrintOutputResult(std::vector<gert::Tensor> &outputs) {
+static void PrintOutputResult(std::vector<gert::Tensor> &outputs) {
   if (outputs.empty() || (outputs[0].GetAddr() == nullptr)) {
     GELOGW("outputs is empty or data is nullptr.");
     return;
@@ -632,21 +616,16 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
 
   GELOGI("GeSession RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu", session_id_,
          graph_id, inputs.size(), outputs.size());
-  std::vector<ge::GeTensor> ge_tensor_inputs;
-  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GertTensors2GeTensors(inputs, ge_tensor_inputs));
-  std::vector<ge::GeTensor> ge_tensor_outputs;
-  // call RunGraph
-  Status ret = inner_session->RunGraph(graph_id, ge_tensor_inputs, ge_tensor_outputs);
+  outputs.clear();
+  Status ret = inner_session->RunGraph(graph_id, inputs, outputs);
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, status, "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          session_id_, graph_id);
-  outputs.clear();
-  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GeTensors2GertTensors(ge_tensor_outputs, outputs));
   // print output
-  if (outputs.size() > 0) {
+  if (outputs.size() > 0U) {
     PrintOutputResult(outputs);
   }
 
@@ -690,20 +669,7 @@ Status GeSession::RegisterCallBackFunc(const char *key, const RunCallback &callb
 
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
-
-  auto callback_func = [callback] (uint32_t graph_id, const std::map<AscendString, ge::Tensor>& params_list) {
-    std::map<AscendString, gert::Tensor> gert_para_map;
-    for (const auto &item : params_list) {
-      gert::Tensor gert_tensor;
-      if (ge::TensorTransUtils::Tensor2GertTensor(item.second, gert_tensor) != SUCCESS) {
-        GELOGE(FAILED, "convert ge::Tensor to gert::Tensor failed");
-        return FAILED;
-      }
-      gert_para_map[item.first] = std::move(gert_tensor);
-    }
-    return callback(graph_id, gert_para_map);
-  };
-  return inner_session->RegisterCallBackFunc(str_key, callback_func);
+  return inner_session->RegisterCallBackFunc(str_key, callback);
 }
 
 Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
@@ -728,7 +694,7 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
 
 // Run Graph Asynchronously
 Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
-                                RunAsyncCallbackV3 callback) {
+                                RunAsyncCallbackV2 callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][GeSession]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
@@ -744,20 +710,12 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
 
   GELOGI(
       "The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
-      " graph_id: %u",
-      graph_id);
+      " graph_id: %u", graph_id);
 
-  const uint64_t session_id = session_id_;
-  auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
-    RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
-  };
-
-  std::vector<ge::Tensor> ge_tensors;
-  GE_ASSERT_SUCCESS(ge::TensorTransUtils::GertTensors2Tensors(inputs, ge_tensors));
-  Status ret = inner_session->RunGraphAsync(graph_id, ge_tensors, callback_wrapper);
+  Status ret = inner_session->RunGraphAsync(graph_id, inputs, callback);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, session_id_, graph_id);
-  GELOGD("RunGraphAsync finished in GeSession, graph_id: %u", graph_id);
+  GELOGD("RunGraphAsync finished in GeSession, graph_id: %u,", graph_id);
   return SUCCESS;
 }
 

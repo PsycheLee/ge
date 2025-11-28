@@ -271,7 +271,7 @@ migrate_user_assets() {
         for src in $path_list
         do
             dst=${src##*$pkg_name/}
-            dst="$common_parse_dir/ge-compiler/$dst"
+            dst="$common_parse_dir/share/info/ge-compiler/$dst"
 
             if [ "$dst" = "$(realpath "$src")" ]; then
                 log "INFO" "file '$src' and '$dst' are the same file, no need copy."
@@ -319,12 +319,11 @@ clear_kernel_cache_dir() {
 }
 
 WHL_INSTALL_DIR_PATH="${common_parse_dir}/python/site-packages"
-WHL_SOFTLINK_INSTALL_DIR_PATH="${common_parse_dir}/ge-compiler/python/site-packages"
 PYTHON_LLM_DATADIST_WHL="${sourcedir}/lib64/llm_datadist_v1-0.0.1-py3-none-any.whl"
 PYTHON_DATAFLOW_WHL="${sourcedir}/lib64/dataflow-0.0.1-py3-none-any.whl"
 
 custom_install() {
-    if [ -z "$common_parse_dir/ge-compiler" ]; then
+    if [ -z "$common_parse_dir/share/info/ge-compiler" ]; then
         log "ERROR" "ERR_NO:0x0001;ERR_DES:ge-compiler directory is empty"
         exit 1
     fi
@@ -334,14 +333,6 @@ custom_install() {
         ge_compiler_install_package "${PYTHON_LLM_DATADIST_WHL}" "${WHL_INSTALL_DIR_PATH}"
         ge_compiler_install_package "${PYTHON_DATAFLOW_WHL}" "${WHL_INSTALL_DIR_PATH}"
         log "INFO" "the ge-compiler extension module installed successfully!"
-
-        mkdir -p "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-        if [ "${pylocal}" = "y" ]; then
-            create_softlink_if_exists "${WHL_INSTALL_DIR_PATH}" "$WHL_SOFTLINK_INSTALL_DIR_PATH" "llm_datadist_v1"
-            create_softlink_if_exists "${WHL_INSTALL_DIR_PATH}" "$WHL_SOFTLINK_INSTALL_DIR_PATH" "llm_datadist_v1-*.dist-info"
-            create_softlink_if_exists "${WHL_INSTALL_DIR_PATH}" "$WHL_SOFTLINK_INSTALL_DIR_PATH" "dataflow"
-            create_softlink_if_exists "${WHL_INSTALL_DIR_PATH}" "$WHL_SOFTLINK_INSTALL_DIR_PATH" "dataflow-*.dist-info"
-        fi
 
         if [ "${pylocal}" = "y" ]; then
             log "INFO" "please make sure PYTHONPATH include ${WHL_INSTALL_DIR_PATH}."

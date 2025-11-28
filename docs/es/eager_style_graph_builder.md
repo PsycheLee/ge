@@ -12,7 +12,8 @@ inc/external/ge/eager_style_graph_builder/
 │   └── esb_funcs.h          # C语言接口函数声明
 └── cpp/
     ├── es_graph_builder.h   # 图构建器类定义
-    └── es_tensor_holder.h   # 张量持有者类定义
+    ├── es_tensor_holder.h   # 张量持有者类定义
+    └── es_tensor_like.h     # 类Tensor类型定义
 ```
 
 ## 核心类关系图
@@ -40,6 +41,7 @@ graph TB
     %% 依赖关系
     EsGraphBuilder -->|"封装"| EsCGraphBuilder
     EsTensorHolder -->|"封装"| EsCTensorHolder
+    EsTensorLike -->|"创建"| EsTensorHolder
     EsGraphBuilder -->|"创建和管理"| EsTensorHolder
     EsCTensorHolder -->|"关联到"| GNode
     EsCTensorHolder -->|"使用"| DataType
@@ -95,7 +97,17 @@ graph TB
 - 与 `ge::GNode` 关联（通过 `GetProducer()`）
 - 支持链式调用模式
 
-### 3. C API 函数
+### 3. EsTensorLike 类
+
+**文件位置**: `cpp/es_tensor_like.h`
+
+**功能**: 类Tensor类型定义，用于将EsTensorHolder、标量和向量转为EsTensorHolder对象
+
+**主要方法**:
+- `ToTensorHolder()`   - 转为EsTensorHolder对象
+- `GetOwnerBuilder()`  - 获取对应Tensor的owner builder
+
+### 4. C API 函数
 
 **文件位置**: `c/esb_funcs.h`
 

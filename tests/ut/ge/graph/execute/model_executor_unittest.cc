@@ -81,6 +81,8 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
   flow_root_compute_graph->SetAllSubgraphs({compute_graph});
 
+  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
+
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
@@ -997,20 +999,26 @@ TEST_F(UtestModelExecutorTest, test_run_thread_2) {
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
     // Callback for execute.
-    std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
+    bool call_flag = false;
+    size_t sleep_time_max = 5U;
+    size_t sleep_time = 0U;
     const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
-      std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
       model_run_cv.notify_one();
+      call_flag = true;
     };
     run_args->callback = callback;
     graph_node->Lock();
     EXPECT_EQ(model_executor.PushRunArgs(run_args), SUCCESS);
     model_executor.StartRunThread();
-    std::unique_lock<std::mutex> lock(run_mutex);
-    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
+    while (!call_flag) {
+      sleep(1);
+      if (++sleep_time >= sleep_time_max) {
+        break;
+      }
+    }
     EXPECT_EQ(run_status, PARAM_INVALID);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
@@ -1171,7 +1179,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread_4) {
     EXPECT_EQ(model_executor.PushRunArgs(run_args), SUCCESS);
     model_executor.StartRunThread();
     sleep(2); // wait for thread
-    ASSERT_NE(listerner_ptr->sem_.Size(), 0);
+    ASSERT_NE(listerner_ptr->sem_.Size() + listerner_ptr->sem_v2_.Size(), 0);
     EXPECT_EQ(ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }

@@ -33,9 +33,9 @@ function get_install_dir
     set -l hetero_arch (get_install_param "Dflow-Executor_Hetero_Arch_Flag" "$install_info")
     if test "$param_mult_ver" = "multi_version"
         if test "$hetero_arch" = "y"
-            echo (realpath $curpath/../../../../../latest)/dflow-executor
+            echo (realpath $curpath/../../../../../latest)
         else
-            echo (realpath $curpath/../../../latest)/dflow-executor
+            echo (realpath $curpath/../../../latest)
         end
     else
         echo (realpath $curpath/..)

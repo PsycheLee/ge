@@ -31,7 +31,7 @@ echo "AIR_CODE_DIR=${AIR_CODE_DIR}"
 usage()
 {
   echo "Usage:"
-  echo "sh build.sh [-h] [-n] [-a] [-k] [-f] [-c] [-p] [-v] [-g] [-o] [-j[n]]"
+  echo "sh build.sh [-h] [-n] [-a] [-k] [-e] [-f] [-c] [-p] [-v] [-g] [-o] [-j[n]]"
   echo ""
   echo "Options:"
   echo "    -h Print usage"
@@ -39,6 +39,7 @@ usage()
   echo "    -f Build ffts ut/st"
   echo "    -a Build aicpu ut/st"
   echo "    -k Build dvpp ut/st"
+  echo "    -e Build hcce ut/st"
   echo "    -c Build ut/st with coverage tag"
   echo "    -u Build and run ut"
   echo "    -s Build and run st"
@@ -58,6 +59,7 @@ checkopts()
   ENABLE_FFTS_LLT="off"
   ENABLE_AICPU_LLT="off"
   ENABLE_DVPP_LLT="off"
+  ENABLE_HCCE_LLT="off"
   ENABLE_LLT_COV="off"
   PLATFORM="all"
   PRODUCT="normal"
@@ -69,7 +71,7 @@ checkopts()
   CMAKE_BUILD_TYPE="Release"
 
   # Process the options
-  while getopts 'dnfakchj:vp:guswo' opt
+  while getopts 'dnfakechj:vp:guswo' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -92,6 +94,13 @@ checkopts()
         ENGINE_DT="on"
         ENABLE_DVPP_LLT="on"
         CMAKE_BUILD_TYPE="GCOV"
+        ;;
+      e)
+        ENGINE_DT="on"
+        ENABLE_HCCE_LLT="on"
+        ENABLE_PKG="on"
+        ENABLE_LLT_PKG="on"
+        CMAKE_BUILD_TYPE="Release"
         ;;
       c)
         ENABLE_LLT_COV="on"
@@ -192,10 +201,83 @@ restore_python_stub_file()
   done
 }
 
+download_mockcpp() 
+{
+    if [ -d "${MOCKCPP_DIR}/mockcpp" ];then
+        rm -rf ${MOCKCPP_DIR}/mockcpp
+        echo "Info: delete ${MOCKCPP_DIR}/mockcpp"
+    fi
+ 
+    if [ -d "${MOCKCPP_BUILD_DIR}" ]; then
+        echo "Info: mockcpp already built, skipping download and compilation."
+        return
+    fi
+ 
+    # 下载mockcpp
+    echo "Info: Downloading mockcpp..."
+ 
+    cd ${MOCKCPP_DIR}
+    git clone https://gitcode.com/cann-src-third-party/mockcpp.git || {
+        echo "ERROR: Failed to download mockcpp."
+        echo "ERROR: Please execute separately [git clone https://gitcode.com/cann-src-third-party/mockcpp.git]"
+        exit 1
+    }
+ 
+    cd ${MOCKCPP_DIR}/mockcpp
+    tar -zxvf mockcpp-2.7.tar.gz
+    cd ${MOCKCPP_DIR}/mockcpp/mockcpp-2.7
+    patch -p1 < ../mockcpp-2.7.patch
+}
+ 
+build_mockcpp() 
+{   
+    MOCKCPP_PYTHON_WRAPPER="${MOCKCPP_BUILD_DIR}/.mockcpp-python"
+    mkdir -p "${MOCKCPP_PYTHON_WRAPPER}"
+    ln -sf "$(which python2)" "${MOCKCPP_PYTHON_WRAPPER}/python"
+
+    export PATH="${MOCKCPP_PYTHON_WRAPPER}:${PATH}"
+    echo "Info: Temporarily using python2 for mockcpp build"
+
+    cd "${MOCKCPP_BUILD_DIR}"
+    echo "Info compiler mockcpp"
+ 
+    cmake "${MOCKCPP_DIR}/mockcpp/mockcpp-2.7" \
+          -DCMAKE_CXX_FLAGS="-D_GLIBCXX_USE_CXX11_ABI=0" \
+          || {
+        echo "ERROR: CMake configure failed"
+        exit 1
+    }
+
+    cmake --build . --target mockcpp ${JOB_NUM} || {
+        echo "ERROR: Build failed"
+        exit 1
+    }
+ 
+    chmod 775 libmockcpp.a
+}
+
 build_air()
 {
   echo "create build directory and build AIR";
+  if [ "X$ENABLE_HCCE_LLT" = "Xon" ];then
+    MOCKCPP_DIR="${BASEPATH}/tests/engines/hccl_engine/third_party"
+    MOCKCPP_BUILD_DIR="${MOCKCPP_DIR}/mockcpp/mockcpp-2.7/build"
+    # mockcpp编译过了之后就不编译了
+    if [ -f "${MOCKCPP_BUILD_DIR}/libmockcpp.a" ];then
+        echo "Info: mockcpp is compiled"
+    else
+        echo "Info: begin compiler mockcpp"
+        mkdir -p ${MOCKCPP_DIR}
+        download_mockcpp
 
+        if [ -d "${MOCKCPP_DIR}/mockcpp/mockcpp-2.7" ]; then
+            mkdir -p ${MOCKCPP_BUILD_DIR}
+            build_mockcpp
+        else
+            echo "ERROR: The compilation directory does not exist."
+        fi
+    fi
+  fi
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   cmake -D BUILD_OPEN_PROJECT=True \
@@ -206,6 +288,7 @@ build_air()
         -D ENABLE_FFTS_LLT=${ENABLE_FFTS_LLT} \
         -D ENABLE_AICPU_LLT=${ENABLE_AICPU_LLT} \
         -D ENABLE_DVPP_LLT=${ENABLE_DVPP_LLT} \
+        -D ENABLE_HCCE_LLT=${ENABLE_HCCE_LLT} \
         -D ENABLE_UT=${ENABLE_UT} \
         -D ENABLE_ST=${ENABLE_ST} \
         -D ENABLE_ST_WHOLE_PROCESS=${ENABLE_ST_WHOLE_PROCESS} \
@@ -217,8 +300,10 @@ build_air()
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
         -D ENABLE_ASAN=${ENABLE_ASAN} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
+        -D ENABLE_PKG=${ENABLE_PKG} \
+        -D ENABLE_LLT_PKG=${ENABLE_LLT_PKG} \
         ..
-  if [ "X$ENABLE_AICPU_LLT" = "Xon" ] || [ "X$ENABLE_FE_LLT" = "Xon" ] || [ "X$ENABLE_FFTS_LLT" = "Xon" ] || [ "X$ENABLE_DVPP_LLT" = "Xon" ];then
+  if [ "X$ENABLE_AICPU_LLT" = "Xon" ] || [ "X$ENABLE_FE_LLT" = "Xon" ] || [ "X$ENABLE_FFTS_LLT" = "Xon" ] || [ "X$ENABLE_DVPP_LLT" = "Xon" ] || [ "X$ENABLE_HCCE_LLT" = "Xon" ];then
     make ${VERBOSE} select_targets -j${THREAD_NUM}
   else
     make ${VERBOSE} select_targets -j${THREAD_NUM} && make install
@@ -475,6 +560,56 @@ run_llt_with_cov()
     fi
   fi
 
+  echo "tt===> ready do hcce ut : $ENABLE_HCCE_LLT : $ENABLE_UT : $ENABLE_LLT_COV, path=${BASEPATH}"
+  if [ "X$ENABLE_HCCE_LLT" = "Xon" ]
+  then
+    if [ "X$ENABLE_UT" = "Xon" ]
+    then
+      echo "---------------- Begin to run hcce ut ----------------"
+      unset ASCEND_OPP_PATH
+      cd "${BASEPATH}/build/tests/engines/hccl_engine/ut/"
+      ./hccl_engine_utest
+      export ASCEND_OPP_PATH=$ASCEND_CUSTOM_PATH/opp
+      echo "---------------- Finish run hcce ut ------------------"
+      if [ "X$ENABLE_LLT_COV" = "Xon" ]
+      then
+        echo "---------------- Begin to generate coverage of hcce ut ----------------"
+        cd "${BASEPATH}"
+        if [ -d "${BASEPATH}/cov_hcce_ut/" ];then
+          rm -rf "${BASEPATH}/cov_hcce_ut/"
+        fi
+        mk_dir "${BASEPATH}/cov_hcce_ut/"
+        lcov -c -d ${BASEPATH}/build/tests/engines/hccl_engine/ut -o ${BASEPATH}/cov_hcce_ut/tmp.info
+        lcov -r ${BASEPATH}/cov_hcce_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/opensdk/*' '*/inc/*' -o ${BASEPATH}/cov_hcce_ut/coverage.info
+        cd "${BASEPATH}/cov_hcce_ut/"
+        genhtml coverage.info
+        echo "---------------- Finish the generating coverage of hcce ut ----------------"
+      fi
+    fi
+ 
+    if [ "X$ENABLE_ST" = "Xon" ]
+    then
+      echo "---------------- Begin to run hcce st ----------------"
+      unset ASCEND_OPP_PATH
+      cd "${BASEPATH}/build/tests/engines/hccl_engine/st/"
+      ./hccl_engine_stest
+      export ASCEND_OPP_PATH=$ASCEND_CUSTOM_PATH/opp
+      echo "---------------- Finish run hcce st ------------------"
+      if [ "X$ENABLE_LLT_COV" = "Xon" ]
+      then
+        cd "${BASEPATH}"
+        if [ -d "${BASEPATH}/cov_hcce_st/" ];then
+          rm -rf "${BASEPATH}/cov_hcce_st/"
+        fi
+        mk_dir "${BASEPATH}/cov_hcce_st/"
+        lcov -c -d ${BASEPATH}/build/tests/engines/hccl_engine/st -o ${BASEPATH}/cov_hcce_st/tmp.info
+        lcov -r ${BASEPATH}/cov_hcce_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/opensdk/*' '*/inc/*' -o ${BASEPATH}/cov_hcce_st/coverage.info
+        cd "${BASEPATH}/cov_hcce_st/"
+        genhtml coverage.info
+      fi
+    fi
+  fi
+
   cd "${BASEPATH}"
 }
 
@@ -492,7 +627,8 @@ generate_package()
 
   COMMON_LIB=("libaicore_utils.so" "libopskernel.so" "libaicpu_engine_common.so" "libfusion_pass.so" "libop_compile_adapter.so")
   OPSKERNEL_LIB=("libfe.so" "libffts.so" "libaicpu_ascend_engine.so"
-                 "libaicpu_tf_engine.so" "libdvpp_engine.so" "librts_engine.so" "libhost_cpu_opskernel_builder.so" "libhost_cpu_engine.so")
+                 "libaicpu_tf_engine.so" "libdvpp_engine.so" "librts_engine.so" "libhost_cpu_opskernel_builder.so" "libhost_cpu_engine.so" 
+                 "libhcom_graph_adaptor.so" "libhcom_opskernel_builder.so" "libhcom_gradtune_opskernel_builder.so" "libhcom_gradient_split_tune.so" "libhcom_executor.so")
   PLUGIN_OPSKERNEL_FE=("fe.ini")
   PLUGIN_OPSKERNEL_FFTS=("ffts.ini")
   PLUGIN_OPSKERNEL_CPU=("init.conf" "ir2tf_op_mapping_lib.json" "aicpu_ops_parallel_rule.json")
@@ -548,7 +684,8 @@ main() {
   mk_dir ${OUTPUT_PATH}
   build_air || { echo "AIR build failed."; exit 1; }
   echo "---------------- AIR build finished ----------------"
-  if [[ "X$ENABLE_FE_LLT" = "Xoff" ]] && [[ "X$ENABLE_AICPU_LLT" = "Xoff" ]] && [[ "X$ENABLE_DVPP_LLT" = "Xoff" ]] && [[ "X$ENABLE_FFTS_LLT" = "Xoff" ]]; then
+
+  if [[ "X$ENABLE_FE_LLT" = "Xoff" ]] && [[ "X$ENABLE_AICPU_LLT" = "Xoff" ]] && [[ "X$ENABLE_DVPP_LLT" = "Xoff" ]] && [[ "X$ENABLE_FFTS_LLT" = "Xoff" ]] && [[ "X$ENABLE_HCCE_LLT" = "Xoff" ]]; then
     generate_package
   else
     echo "....---> beforerun_llt_with_cov"

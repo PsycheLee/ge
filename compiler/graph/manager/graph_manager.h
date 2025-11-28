@@ -94,6 +94,13 @@ class GraphManager {
   /// @return Status result of function
   Status RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
                   uint64_t session_id = INVALID_SESSION_ID);
+  /// @ingroup ge_graph
+  /// @brief run specific graph
+  /// @param [in] graph_id graph id
+  /// @param [in] inputs input data
+  /// @param [out] outputs output data
+  /// @return Status result of function
+  Status RunGraph(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   /// @ingroup ge_graph
   /// @brief run specific graph with specific session id and stream
@@ -157,6 +164,15 @@ class GraphManager {
   /// @return Status result of function
   Status RunGraphAsync(const GraphId &graph_id, const std::vector<Tensor> &inputs,
                        uint64_t session_id, RunAsyncCallback callback);
+
+  /// @ingroup ge_graph
+  /// @brief run graph async on session with specific session id
+  /// @param [in] graph_id graph id
+  /// @param [in] inputs input data
+  /// @param [out] callback: callback while run graph async finish
+  /// @return Status result of function
+  Status RunGraphAsync(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs,
+                       uint64_t session_id, RunAsyncCallbackV2 callback);
   /// @ingroup ge_graph
   /// @brief me register the callback function to get the result of summary or checkpoin
   /// @param [in] key: summary or checkpoint
@@ -167,6 +183,10 @@ class GraphManager {
 
   Status RegisterCallBackFunc(const std::string &key,
                               const std::function<Status(uint32_t, const std::map<AscendString, Tensor> &)> &callback);
+
+  Status RegisterCallBackFunc(const std::string &key,
+                              const std::function<Status(uint32_t,
+                              const std::map<AscendString, gert::Tensor> &)> &callback);
 
   bool GetTrainFlag() const { return options_.train_graph_flag; }
 
@@ -235,6 +255,11 @@ class GraphManager {
   // temporary solution, set rebuild_ctrl from external to share variable change between different graph_manager object
   void SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl);
   Status SetFrozenInputAttrs(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node) const;
+  void UpdateLocalOmgContext(GraphId graph_id);
+  Status StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
+                          GeRootModelPtr &ge_root_model, uint64_t session_id = INVALID_SESSION_ID,
+                          const rtStream_t stream = nullptr);
+  Status TranFrameOp(const GraphNodePtr &graph_node);
  private:
   struct CompilerStages {
     GraphPrepare preparer;
@@ -279,10 +304,6 @@ class GraphManager {
   Status Build(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
                GeRootModelPtr &ge_root_model, uint64_t session_id);
 
-  Status StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
-                          GeRootModelPtr &ge_root_model, uint64_t session_id = INVALID_SESSION_ID,
-                          const rtStream_t stream = nullptr);
-
   Status InnerRunGraph(const GraphNodePtr &graph_node, const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                        std::vector<GeTensor> &outputs);
 
@@ -313,15 +334,20 @@ class GraphManager {
   static bool IsPerfLevelInvalid(int32_t perf_level);
 
   Status SummaryHandle(const GraphId &graph_id, std::vector<GeTensor> &outputs);
+  Status SummaryHandle(const GraphId &graph_id, std::vector<gert::Tensor> &outputs);
 
   Status CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
                           const std::vector<GeTensor> &outputs);
+  Status CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
+                          const std::vector<gert::Tensor> &outputs);
 
   // call the callback function of ME to push summary result data to ME
   Status PushSummaryData2ME(const GraphId &graph_id, const std::map<std::string, Tensor> &summary_data);
+  Status PushSummaryData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &summary_data);
 
   // call the callback function of ME to push save result data to ME
   Status PushSaveData2ME(const GraphId &graph_id, const std::map<std::string, Tensor> &save_data);
+  Status PushSaveData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &save_data);
 
   bool IsCheckpointGraph(ComputeGraphPtr &compute_graph);
 
@@ -374,11 +400,13 @@ class GraphManager {
   bool IsGraphNeedBuild(const GraphNodePtr &graph_node) const;
 
   void PushRunArgs(const std::shared_ptr<RunArgs> &args) const;
-
+  void PushRunArgs(const std::shared_ptr<RunArgsV2> &args) const;
   void PreRunThread();
+  void PreRunThreadV2();
   void StopQueue();
   void ReturnError(RunAsyncCallback callback, Status ret, const std::string &log);
-
+  void ReturnError(RunAsyncCallbackV2 callback, Status ret,
+      const std::string &log);
   void ChangeConstTypeWhenTraining(const ComputeGraphPtr &compute_graph) const;
 
   Status PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
@@ -398,12 +426,12 @@ class GraphManager {
                                           uint64_t session_id);
 
   void AddLocalOmgContext(GraphId graph_id, const OmgContext &omg_context);
-  void UpdateLocalOmgContext(GraphId graph_id);
 
   CompilerStages &GetCompilerStages(GraphId graph_id);
   void RemoveCompilerStages(GraphId graph_id);
 
   Status CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args, GraphNodePtr &graph_node);
+  Status CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &args, GraphNodePtr &graph_node);
 
   Status CheckRepeatAdd(uint32_t graph_id, bool &is_added);
 
@@ -450,7 +478,9 @@ class GraphManager {
 
   std::atomic_bool thread_run_flag_{false};
   BlockingQueue<std::shared_ptr<RunArgs>> prerun_args_q_{};
+  BlockingQueue<std::shared_ptr<RunArgsV2>> prerun_args_v2_q_{};
   std::thread prerun_thread_;
+  std::thread prerun_thread_v2_;
   std::map<GraphId, GraphNodePtr> graph_map_;
   std::vector<GraphId> graph_ids_;
   std::unordered_map<GraphId, std::unordered_set<GraphId>> graph_ids_to_forked_ids_;
@@ -459,6 +489,10 @@ class GraphManager {
   std::map<std::string, std::function<Status(uint32_t, const std::map<std::string, Tensor> &)>> me_callback_map_;
 
   std::map<std::string, std::function<Status(uint32_t, const std::map<AscendString, Tensor> &)>> callback_map_;
+
+  std::map<std::string, std::function<Status(uint32_t, const std::map<std::string, gert::Tensor> &)>> me_callback_map2_;
+
+  std::map<std::string, std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)>> callback_map2_;
 
   bool init_flag_{false};
   GraphManagerOptions options_;

@@ -109,7 +109,10 @@ namespace att {
     }
     void SetCoreNumThreshold(const double &corenum_threshold) { 
       corenum_threshold_ = corenum_threshold;
-    };  
+    };
+    void SetReservedUbSize(const Expr &reserved_ub_size) {
+      reserved_ub_size_ = reserved_ub_size;
+    };
     void SetEnableMulticoreUBTradeoff(const bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
@@ -204,6 +207,7 @@ namespace att {
     ExprUintMap mc_related_ub_args_map_;
     std::vector<Expr> search_args_;
     double ub_threshold_{0.2};
+    Expr reserved_ub_size_{CreateExpr(0)};
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
     bool enable_autofuse_pgo_{false};
