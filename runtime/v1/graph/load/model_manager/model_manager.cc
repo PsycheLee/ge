@@ -27,7 +27,6 @@
 #include "graph/utils/math_util.h"
 #include "graph/ge_global_options.h"
 #include "common/checker.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -796,7 +795,6 @@ Status ModelManager::DeleteModel(const uint32_t id) {
       (void)model_aicpu_kernel_.erase(model_key);
       davinci_model_delay_destruction = it->second;
       (void)model_map_.erase(it);
-      gert::OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
       return SUCCESS;
     }
 
