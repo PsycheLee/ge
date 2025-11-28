@@ -20,6 +20,8 @@
 #include <iostream>
 
 namespace {
+const char *kIrTensorAttrName = "value";
+const char *kIrTensorAttrType = "VT_TENSOR";
 const char *kIrIndexAttrName = "index";
 const char *kIrIntAttrType = "VT_INT";
 const char *kIrOutputNameY = "y";
@@ -53,12 +55,30 @@ private:
   bool dismissed_ ;
 };
 
+template <typename T, ge::DataType DT>
+EsCTensorHolder *EsCreateConst(EsCGraphBuilder *graph, const T *value, const int64_t *dims, int64_t dim_num) {
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(value);
+  auto tensor = ge::es::CreateTensor<T, DT>(value, dims, dim_num);
+  GE_ASSERT_NOTNULL(tensor);
+  auto av = ge::AttrValue();
+  GE_ASSERT_GRAPH_SUCCESS(av.SetAttrValue(*tensor));
+  GE_ASSERT_NOTNULL(graph->GetGraph(), "Graph has been build and reset, cannot create const tensor");
+  auto node = ge::CompliantNodeBuilder(graph->GetGraph())
+                  .OpType("Const")
+                  .Name(graph->GenerateNodeName("Const").GetString())
+                  .IrDefOutputs({{kIrOutputNameY, ge::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
+                  .IrDefAttrs({{kIrTensorAttrName, ge::CompliantNodeBuilder::kEsAttrOptional, kIrTensorAttrType, av}})
+                  .InstanceOutputShape(kIrOutputNameY, tensor->GetTensorDesc().GetShape().GetDims())
+                  .InstanceOutputDataType(kIrOutputNameY, DT)
+                  .Build();
+  return graph->GetTensorHolderFromNode(node, 0);
+}
 
-template <typename T>
-EsCTensor *EsCreateEsCTensorHelper(const void *value, const int64_t *dims, int64_t dim_num, ge::DataType dt,
-                                   C_Format format) {
+template <typename T, ge::DataType DT>
+EsCTensor *EsCreateEsCTensorHelper(const void *value, const int64_t *dims, int64_t dim_num, C_Format format) {
   auto ge_tensor =
-      ge::es::CreateTensor<T>(static_cast<const T *>(value), dims, dim_num, dt, static_cast<ge::Format>(format));
+      ge::es::CreateTensor<T, DT>(static_cast<const T *>(value), dims, dim_num, static_cast<ge::Format>(format));
 
   return static_cast<EsCTensor *>(static_cast<void *>(ge_tensor.release()));
 }
@@ -109,8 +129,8 @@ uint32_t EsSetGraphOutput(EsCTensorHolder *tensor, int64_t output_index) {
   GE_ASSERT_NOTNULL(tensor);
   return static_cast<uint32_t>(tensor->GetOwnerBuilder().SetGraphOutput(tensor, output_index));
 }
-EsCGraph *EsBuildGraphAndReset(EsCGraphBuilder *graph) {
-  return static_cast<EsCGraph *>(static_cast<void *>(graph->BuildGraphAndReset().release()));
+EsCGraph *EsBuildGraph(EsCGraphBuilder *graph) {
+  return static_cast<EsCGraph *>(static_cast<void *>(graph->BuildGraph().release()));
 }
 EsCNode *EsGetProducer(EsCTensorHolder *tensor) {
   GE_ASSERT_NOTNULL(tensor);
@@ -141,27 +161,27 @@ EsCTensor *EsCreateEsCTensor(const void *data, const int64_t *dim, int64_t dim_n
   // 从C_DataType映射到ge::DataType
   switch (data_type) {
     case C_DT_FLOAT:
-      return EsCreateEsCTensorHelper<float>(data, dim, dim_num, ge::DT_FLOAT, format);
+      return EsCreateEsCTensorHelper<float, ge::DT_FLOAT>(data, dim, dim_num, format);
     case C_DT_FLOAT16:  // Use uint16_t for float16 size
-      return EsCreateEsCTensorHelper<uint16_t>(data, dim, dim_num, ge::DT_FLOAT16, format);
+      return EsCreateEsCTensorHelper<uint16_t, ge::DT_FLOAT16>(data, dim, dim_num, format);
     case C_DT_INT8:
-      return EsCreateEsCTensorHelper<int8_t>(data, dim, dim_num, ge::DT_INT8, format);
+      return EsCreateEsCTensorHelper<int8_t, ge::DT_INT8>(data, dim, dim_num, format);
     case C_DT_INT16:
-      return EsCreateEsCTensorHelper<int16_t>(data, dim, dim_num, ge::DT_INT16, format);
+      return EsCreateEsCTensorHelper<int16_t, ge::DT_INT16>(data, dim, dim_num, format);
     case C_DT_INT32:
-      return EsCreateEsCTensorHelper<int32_t>(data, dim, dim_num, ge::DT_INT32, format);
+      return EsCreateEsCTensorHelper<int32_t, ge::DT_INT32>(data, dim, dim_num, format);
     case C_DT_INT64:
-      return EsCreateEsCTensorHelper<int64_t>(data, dim, dim_num, ge::DT_INT64, format);
+      return EsCreateEsCTensorHelper<int64_t, ge::DT_INT64>(data, dim, dim_num, format);
     case C_DT_UINT8:
-      return EsCreateEsCTensorHelper<uint8_t>(data, dim, dim_num, ge::DT_UINT8, format);
+      return EsCreateEsCTensorHelper<uint8_t, ge::DT_UINT8>(data, dim, dim_num, format);
     case C_DT_UINT16:
-      return EsCreateEsCTensorHelper<uint16_t>(data, dim, dim_num, ge::DT_UINT16, format);
+      return EsCreateEsCTensorHelper<uint16_t, ge::DT_UINT16>(data, dim, dim_num, format);
     case C_DT_UINT32:
-      return EsCreateEsCTensorHelper<uint32_t>(data, dim, dim_num, ge::DT_UINT32, format);
+      return EsCreateEsCTensorHelper<uint32_t, ge::DT_UINT32>(data, dim, dim_num, format);
     case C_DT_UINT64:
-      return EsCreateEsCTensorHelper<uint64_t>(data, dim, dim_num, ge::DT_UINT64, format);
+      return EsCreateEsCTensorHelper<uint64_t, ge::DT_UINT64>(data, dim, dim_num, format);
     case C_DT_BOOL:
-      return EsCreateEsCTensorHelper<bool>(data, dim, dim_num, ge::DT_BOOL, format);
+      return EsCreateEsCTensorHelper<bool, ge::DT_BOOL>(data, dim, dim_num, format);
     default:
       REPORT_PREDEFINED_ERR_MSG(
           "E10001", std::vector<const char*>({"parameter", "value", "reason"}),
@@ -197,7 +217,7 @@ EsCTensor *EsCreateEsCTensorFromFile(const char *data_file_path, const int64_t *
 #define ES_CREATE_CONST(type, cpp_type, ge_type)                                                           \
   EsCTensorHolder *EsCreateConst##type(EsCGraphBuilder *graph, const cpp_type *value, const int64_t *dims, \
                                        int64_t dim_num) {                                                  \
-    return ge::es::EsCreateConst<cpp_type>(graph, value, dims, dim_num, ge_type, ge::FORMAT_ND);          \
+    return EsCreateConst<cpp_type, ge_type>(graph, value, dims, dim_num);                                  \
   }
 
 ES_CREATE_CONST(Int64, int64_t, ge::DT_INT64)

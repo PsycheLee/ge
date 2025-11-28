@@ -241,7 +241,7 @@ int main() {
     // 使用生成的 ES API
     auto result = Add(input1, input2);
     
-    auto graph = builder.build_and_reset();
+    auto graph = builder.build();
     return 0;
 }
 ```
@@ -263,7 +263,7 @@ input1 = builder.create_const_float(1.0)
 input2 = builder.create_const_float(2.0)
 
 result = Add(input1, input2)
-graph = builder.build_and_reset()
+graph = builder.build()
 ```
 
 **说明**：

@@ -58,7 +58,7 @@ class TestGraph:
         builder.set_graph_output(const_tensor1, 1)
         builder.set_graph_output(const_tensor2, 2)
 
-        return builder.build_and_reset()
+        return builder.build()
 
     def test_graph_creation(self):
         """测试 Graph 创建"""
@@ -193,7 +193,7 @@ class TestGraph:
         """测试所有权转移"""
         from ge.es.graph_builder import GraphBuilder
         builder = GraphBuilder()
-        graph = builder.build_and_reset()
+        graph = builder.build()
         assert graph.name == "graph"
         assert graph._owner is None
         assert graph._owns_handle is True

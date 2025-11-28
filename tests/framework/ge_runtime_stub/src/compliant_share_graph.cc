@@ -20,7 +20,7 @@ ge::ComputeGraphPtr BuildSoftmaxGraph(const std::vector<int64_t> &shape) {
  std::vector<int64_t> axes = {1};
  auto softmax = EsSoftmaxV2(data0, axes.data(), static_cast<int64_t>(axes.size()), false);
  EsSetGraphOutput(softmax, 0);
- auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -34,7 +34,7 @@ ComputeGraphPtr BuildAddGraph(const std::vector<int64_t> &shape1, const std::vec
  const auto add = EsAdd(data0, data1);
  EsSetGraphOutput(add, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -50,7 +50,7 @@ ComputeGraphPtr BuildAddNGraph(const vector<std::vector<int64_t>> &shapes) {
  auto addn = EsAddN(datas.data(), input_num, input_num);
  EsSetGraphOutput(addn, 0);
 
- auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -66,7 +66,7 @@ ComputeGraphPtr BuildAddFillGraph(const vector<int64_t> &shape1, const vector<in
  const auto fill = EsFill(add, EsCreateScalarInt64(graph.get(), value));
  EsSetGraphOutput(fill, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -87,7 +87,7 @@ ComputeGraphPtr BuildSoftmaxAddNGraph(const vector<int64_t> &shape, const vector
  auto addn = EsAddN(inputs_of_addn.data(), inputs_of_addn.size(), inputs_of_addn.size());
  EsSetGraphOutput(addn, 0);
 
- auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -103,7 +103,7 @@ ComputeGraphPtr BuildSoftmaxAddGraph(const vector<int64_t> &shape1, const vector
  const auto add = EsAdd(softmax, data1);
  EsSetGraphOutput(add, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -127,7 +127,7 @@ ComputeGraphPtr BuildAddReluReluGraph(const vector<int64_t> &shape1, const vecto
   EsSetGraphOutput(abs0, 0);
   EsSetGraphOutput(abs1, 1);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -146,7 +146,7 @@ ComputeGraphPtr BuildGraphWithUnConsistantType(const vector<int64_t> &shape) {
   EsSetGraphOutput(abs1, 0);
   EsSetGraphOutput(abs2, 1);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   auto data0_node = compute_graph->FindNode("input_0");
@@ -203,7 +203,7 @@ ComputeGraphPtr BuildGraphWithUnConsistantTypeWithConstInput(const vector<int64_
   EsSetGraphOutput(abs1, 0);
   EsSetGraphOutput(abs2, 1);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   auto data0_node = compute_graph->FindNode("input_0");
@@ -260,7 +260,7 @@ ComputeGraphPtr BuildAbsAddReluReluGraph(const vector<int64_t> &shape) {
   EsSetGraphOutput(abs1, 0);
   EsSetGraphOutput(abs2, 1);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   auto data0_node = compute_graph->FindNode("input_0");
@@ -361,7 +361,7 @@ ComputeGraphPtr BuildNeedInsertCastGraph(const vector<int64_t> &shape) {
   EsSetGraphOutput(stridedslice2, 2);
   EsSetGraphOutput(stridedslice3, 3);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   auto data0_node = compute_graph->FindNode("input_0");
@@ -441,7 +441,7 @@ ComputeGraphPtr BuildAddReluTransposeGraph(const vector<int64_t> &shape1) {
  const auto add = EsAdd(relu0, relu1);
  EsSetGraphOutput(add, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -460,7 +460,7 @@ ComputeGraphPtr BuildReduceCase1Graph(const vector<int64_t> &shape1, const vecto
 
  EsSetGraphOutput(add0, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -480,7 +480,7 @@ ComputeGraphPtr BuildReduceCase2Graph(const vector<int64_t> &shape1, const vecto
 
  EsSetGraphOutput(abs1, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -498,7 +498,7 @@ ComputeGraphPtr BuildReduceCase3Graph(const vector<int64_t> &shape1, const vecto
 
  EsSetGraphOutput(abs1, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -521,7 +521,7 @@ ComputeGraphPtr BuildAddReluRsqrtMatMulGraph(const vector<int64_t> &shape1, cons
  EsSetGraphOutput(rsqrt0, 0);
  EsSetGraphOutput(matmul0, 1);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -565,7 +565,7 @@ ComputeGraphPtr BuildOnlyOneNodeSkipRealizeGraph(const vector<int64_t> &shape1, 
  EsSetGraphOutput(sig1, 1);
  EsSetGraphOutput(trans0, 2);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -598,7 +598,7 @@ ComputeGraphPtr BuildMatMulSquareMulGraph(const vector<int64_t> &shape1, const v
  const auto mul = EsMul(square, data2);
  EsSetGraphOutput(mul, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -632,7 +632,7 @@ ComputeGraphPtr BuildAddAddGraph(const vector<int64_t> &shape1, const vector<int
 
  EsSetGraphOutput(add1, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -660,7 +660,7 @@ ComputeGraphPtr BuildSquareAbsSquareGraph(const vector<int64_t> &shape1) {
 
  EsSetGraphOutput(square1, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -685,7 +685,7 @@ ComputeGraphPtr BuildAbsCastGraph(const vector<int64_t> &shape1, int32_t dst_typ
 
  EsSetGraphOutput(cast, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -706,7 +706,7 @@ ComputeGraphPtr BuildReluReluConcatGraph(const vector<int64_t> &shape1, const ve
  const auto concat0 = EsConcatV2D(concat_input.data(), 2, 0, 2);
 
  EsSetGraphOutput(concat0, 0);
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -729,7 +729,7 @@ ComputeGraphPtr BuildReluSquareConcatV2Graph(const vector<int64_t> &shape1, cons
  const auto concat0 = EsConcatV2(concat_input.data(), 2, concat_dim_tensor, 2);
 
  EsSetGraphOutput(concat0, 0);
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -774,7 +774,7 @@ ComputeGraphPtr BuildMatMulSquareMulReduceGraph(const vector<int64_t> &shape1, c
  const auto abs = EsAbs(add);
  EsSetGraphOutput(abs, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -816,7 +816,7 @@ ComputeGraphPtr BuildMatMulReduceSquareMulGraph(const vector<int64_t> &shape1, c
  const auto mul = EsMul(square, data3);
  EsSetGraphOutput(mul, 0);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
  GE_ASSERT_NOTNULL(ge_graph);
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }

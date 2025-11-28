@@ -63,7 +63,7 @@ class GraphBuilder:
         >>> input_tensor = builder.create_input(0)
         >>> const_tensor = builder.create_const_float(1.0)
         >>> builder.set_graph_output(input_tensor, 0)
-        >>> graph = builder.build_and_reset()
+        >>> graph = builder.build()
         >>> builder.create_const_float(2.0)  # Would raise error
     """
 
@@ -831,32 +831,19 @@ class GraphBuilder:
         if esb_lib.EsAddControlEdge(raw_dst_tensor, raw_src_array, len(raw_src_tensors)) != 0:
             raise RuntimeError(f"Failed to add control dependency for nodes in graph {self.name}")
 
-    def build_and_reset(self, outputs: Optional[List[TensorHolder]] = None) -> Graph:
+    def build(self) -> Graph:
         """Build the graph.
-           After calling build_and_reset(), the builder enters a built state
+           After calling build(), the builder enters a built state
            and cannot be used to create new tensors. Create a new GraphBuilder
            for building another graph.
-        Args:
-            outputs: Optional list of TensorHolder objects to set as graph outputs.
-                    If provided, automatically sets all outputs before building.
-                    Output indices are assigned sequentially starting from 0.
-                    If None (default), builds the graph with previously set outputs.
         Returns:
             Graph object representing the built graph.
             
         Raises:
-            TypeError: If outputs is not a list of TensorHolder objects.
             RuntimeError: If graph building fails.
         """
-        self._check_usable("build_and_reset")
-        if outputs is not None:
-            if not isinstance(outputs, list):
-                raise TypeError("Outputs must be a list")
-            if not all(isinstance(tensor, TensorHolder) for tensor in outputs):
-                raise TypeError("All outputs must be TensorHolder objects")
-            for i, tensor in enumerate(outputs):
-                self.set_graph_output(tensor, i)
-        graph_ptr = esb_lib.EsBuildGraphAndReset(self._handle)
+        self._check_usable("build")
+        graph_ptr = esb_lib.EsBuildGraph(self._handle)
         if not graph_ptr:
             raise RuntimeError("Failed to build graph")
         self._is_built = True

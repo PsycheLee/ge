@@ -337,7 +337,7 @@ graph TB
 
 **图构建相关**:
 - `__init__(name)` - 初始化图构建器
-- `build_and_reset()` - 构建并返回Graph对象
+- `build()` - 构建并返回Graph对象
 - `name` - 图构建器名称（只读属性）
 
 **输入和常量创建**:
@@ -401,7 +401,7 @@ const_tensor = builder.create_const_float(1.0)
 builder.set_graph_output(input_tensor, 0)
 
 # 构建图
-graph = builder.build_and_reset()
+graph = builder.build()
 ```
 
 ##### 2. TensorHolder 类
@@ -565,5 +565,5 @@ with control_dependency_scope([tensor1]):
 
 - **es模块** - 提供函数式（Eager-Style）的图构建方式
 - **graph模块** - 图基础模块
-- es模块最终通过 `GraphBuilder.build_and_reset()` 方法构建出graph模块的 `Graph` 对象
+- es模块最终通过 `GraphBuilder.build()` 方法构建出graph模块的 `Graph` 对象
 - es模块构建过程中使用graph模块的类型定义（`DataType`、`Format`）

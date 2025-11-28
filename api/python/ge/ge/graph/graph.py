@@ -94,7 +94,7 @@ class Graph:
 
     @classmethod
     def _create_from(cls, handle: ctypes.c_void_p) -> 'Graph':
-        """Create Graph object from C++ pointer.(internal use only by e.g GraphBuilder.build_and_reset(),
+        """Create Graph object from C++ pointer.(internal use only by e.g GraphBuilder.build(),
          do not use this method directly)
 
         Args:

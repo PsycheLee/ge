@@ -53,7 +53,7 @@ class TestIntegration:
         builder.set_graph_output(input_tensor, 0)
 
         # 构建图
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 验证图
         assert isinstance(graph, Graph)
@@ -76,7 +76,7 @@ class TestIntegration:
         builder.set_graph_output(input_tensor, 0)
 
         # 构建图
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 获取图中的所有节点
         nodes = graph.get_all_nodes()
@@ -123,7 +123,7 @@ class TestIntegration:
         builder.set_graph_output(input_tensor, 0)
 
         # 构建图
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 测试 dump 到 ONNX 功能
         import tempfile
@@ -171,7 +171,7 @@ class TestIntegration:
         # 创建图
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 设置图属性
         graph.set_attr("str_attr", "test_string")
@@ -197,7 +197,7 @@ class TestIntegration:
         # 创建图
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 设置图属性
         graph.set_attr("int_list_attr", [1, 2, 3, 4, 5])
@@ -257,7 +257,7 @@ class TestIntegration:
         builder.set_graph_output(input3, 2)
 
         # 构建图
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 验证图
         assert isinstance(graph, Graph)
@@ -315,7 +315,7 @@ class TestIntegration:
         builder.set_graph_output(input_tensor, 0)
 
         # 构建图
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 验证对象存在
         assert input_tensor._handle is not None
@@ -327,7 +327,7 @@ class TestIntegration:
         # 创建简单的图
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 确保图有节点才进行dump测试
         nodes = graph.get_all_nodes()
@@ -348,7 +348,7 @@ class TestIntegration:
     def test_dump_to_stream_error_handling(self, builder):
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
-        graph = builder.build_and_reset()
+        graph = builder.build()
 
         # 1) 非法参数类型：format 不是 DumpFormat
         with pytest.raises(TypeError):
@@ -377,7 +377,7 @@ class TestIntegration:
         # 创建简单的图
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
-        graph = builder.build_and_reset()
+        graph = builder.build()
         
 
         # 测试 dump 到 AIR 功能
@@ -403,7 +403,7 @@ class TestIntegration:
         # 创建简单的图
         input_tensor = builder.create_input(0)
         builder.set_graph_output(input_tensor, 0)
-        graph = builder.build_and_reset()
+        graph = builder.build()
         
 
         # 测试 dump 到 AIR 功能

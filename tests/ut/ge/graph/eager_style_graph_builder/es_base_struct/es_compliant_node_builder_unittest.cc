@@ -104,7 +104,7 @@ class CompliantNodeBuilderLLT : public ::testing::Test {
  protected:
   void SetUp() override {
     // 创建测试用的Graph
-    test_graph_ = test_graph_builder_.BuildAndReset();
+    test_graph_ = test_graph_builder_.Build();
     // 初始化测试数据
     input_defs_ = {{"input1", CompliantNodeBuilder::kEsIrInputRequired, "x"},
                    {"input2", CompliantNodeBuilder::kEsIrInputOptional, "y"},

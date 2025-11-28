@@ -51,7 +51,7 @@ class AddZeroPass : public PatternFusionPass {
     auto a = graph_builder.CreateInput(0);
     auto b = es::Const(graph_builder);
     auto add = es::Add(a, b);
-    pattern_graphs.emplace_back(graph_builder.BuildAndReset({add}));
+    pattern_graphs.emplace_back(graph_builder.Build({add}));
     return pattern_graphs;
   }
 
@@ -88,7 +88,7 @@ class AddZeroPass : public PatternFusionPass {
     auto replacement_graph_builder = es::EsGraphBuilder("replacement");
     auto r_a = replacement_graph_builder.CreateInput(0);
 
-    return replacement_graph_builder.BuildAndReset({r_a});
+    return replacement_graph_builder.Build({r_a});
   }
 
  private:
