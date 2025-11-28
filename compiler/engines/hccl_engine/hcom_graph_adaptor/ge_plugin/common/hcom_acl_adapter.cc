@@ -260,9 +260,11 @@ HcclResult hrtMalloc(void **devPtr, u64 size, bool level2Address)
 #endif
 }
 
-HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset, const void **src, uint64_t count,
+HcclResult hrtMemcpyAddrAsync(void *dst, uint64_t destMax, uint64_t destOffset, const void *src, uint64_t count,
     uint64_t srcOffset, rtStream_t stream)
 {
+#ifndef HCCD
+    // 参数有效性检查
     CHK_PTR_NULL(dst);
     CHK_PTR_NULL(src);
     CHK_PTR_NULL(stream);
@@ -272,18 +274,28 @@ HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset,
         return HCCL_SUCCESS;
     }
 
-    aclError ret = aclrtMemcpyAsyncWithOffset(dst, destMax, destOffset, src, count, srcOffset,
-        ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, stream);
+    aclError ret = aclrtMemcpyAsyncWithOffset(reinterpret_cast<void **>(dst), destMax, destOffset,
+        reinterpret_cast<const void **>(const_cast<void *>(src)), count, srcOffset, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE,
+        stream);
 
     HCCL_DEBUG("Call hrtMemcpyAddrAsync, return value[%d], dstAddr[%p], destMax[%llu], destOffset[%llu], "\
         "srcAddr[%p], count[%llu], srcOffset[%llu]", ret, dst, destMax, destOffset, src, count, srcOffset);
 
-    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[AsyncCopy][Mem] rt memory async copy failed, "\
+    if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+        HCCL_WARNING("hrtMemcpyAddrAsync is not supported.", ret);
+        return HCCL_E_NOT_SUPPORT;
+    }
+
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[AsyncCopy][Mem]errNo[0x%016llx] rt memory async copy failed, "\
         "return[%d], para: dstAddr[%p], destMax[%llu], destOffset[%llu], srcAddr[%p], count[%llu], srcOffset[%llu], "\
         "stream[%p].",\
-        ret, dst, destMax, destOffset, src, count, srcOffset, stream), HCCL_E_RUNTIME);
+        HCCL_ERROR_CODE(HCCL_E_RUNTIME), ret, dst, destMax, destOffset, src, count, srcOffset, stream), HCCL_E_RUNTIME);
 
     return HCCL_SUCCESS;
+#else
+    HCCL_ERROR("[hrtMemcpyAddrAsync]Does not support this interface.");
+    return HCCL_E_NOT_SUPPORT;
+#endif
 }
 
 HcclResult hrtMallocHost(void **hostPtr, u64 size)
