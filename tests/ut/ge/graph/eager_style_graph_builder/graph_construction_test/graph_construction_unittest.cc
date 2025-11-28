@@ -41,7 +41,7 @@ TEST_F(GraphConstructionTest, BasicGraphConstruction) {
   auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build({phony_1i_1o(input_tensor, 1) + input_tensor});
+  auto graph = graph_builder_->BuildAndReset({phony_1i_1o(input_tensor, 1) + input_tensor});
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
@@ -97,7 +97,7 @@ TEST_F(GraphConstructionTest, UpdateFormatGraphConstruction) {
   EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);  // 可选输入
   graph_builder_->SetOutput(input_tensor, 0);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->BuildAndReset();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
@@ -140,7 +140,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)es_subgraph1->SetOutput(sub1_output_tensor0, 0);
   (void)es_subgraph1->SetOutput(sub1_output_tensor1, 1);
   (void)es_subgraph1->SetOutput(sub1_output_tensor2, 2);
-  auto subgraph1 = es_subgraph1->Build();
+  auto subgraph1 = es_subgraph1->BuildAndReset();
   auto es_subgraph2 = std::make_unique<ge::es::EsGraphBuilder>("subgraph2");
   auto sub2_input_tensor0 = es_subgraph2->CreateInput(0);
   auto sub2_output_tensor0 = es::phony_1i_1o(sub2_input_tensor0, 0);
@@ -151,7 +151,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)es_subgraph2->SetOutput(sub2_output_tensor0, 0);
   (void)es_subgraph2->SetOutput(sub2_output_tensor1, 1);
   (void)es_subgraph2->SetOutput(sub2_output_tensor2, 2);
-  auto subgraph2 = es_subgraph2->Build();
+  auto subgraph2 = es_subgraph2->BuildAndReset();
   auto es_subgraph3 = std::make_unique<ge::es::EsGraphBuilder>("subgraph3");
   auto sub3_input_tensor0 = es_subgraph3->CreateInput(0);
   auto sub3_output_tensor0 = es::phony_1i_1o(sub3_input_tensor0, 0);
@@ -162,7 +162,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)es_subgraph3->SetOutput(sub3_output_tensor0, 0);
   (void)es_subgraph3->SetOutput(sub3_output_tensor1, 1);
   (void)es_subgraph3->SetOutput(sub3_output_tensor2, 2);
-  auto subgraph3 = es_subgraph3->Build();
+  auto subgraph3 = es_subgraph3->BuildAndReset();
   std::vector<std::unique_ptr<ge::Graph>> dynamic_subgraphs{};
   dynamic_subgraphs.reserve(3);
   dynamic_subgraphs.emplace_back(subgraph1.release());
@@ -178,7 +178,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
 
 
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->BuildAndReset();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
@@ -223,7 +223,7 @@ TEST_F(GraphConstructionTest, Test_attrs) {
   // 创建一个输入tensor
   auto input_tensor = graph_builder_->CreateInput(0, "input_tensor", ge::DT_INT32, ge::FORMAT_NCHW, {3});
   std::vector<int64_t> data{1, 3, 4};
-  auto tensor = es::CreateTensor<int64_t, ge::DT_INT64>(data.data(), nullptr, 0);
+  auto tensor = es::CreateTensor<int64_t>(data.data(), nullptr, 0, ge::DT_INT64);
   std::vector<std::string> attr_list_strs{"test_str_1", "test_str_2"};
   std::vector<const char *> attr_list_str_in_chars;
   attr_list_str_in_chars.reserve(attr_list_strs.size());
@@ -235,7 +235,7 @@ TEST_F(GraphConstructionTest, Test_attrs) {
 
   (void)graph_builder_->SetOutput(out, 0);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->BuildAndReset();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);

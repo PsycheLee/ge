@@ -28,6 +28,7 @@ target_link_libraries(eager_style_graph_builder_base
         intf_pub
         slog_headers
         unified_dlog
+        air_headers
         error_manager
         mmpa_headers
         graph
@@ -47,6 +48,7 @@ target_link_libraries(eager_style_graph_builder_base_static
         intf_pub
         slog_headers
         unified_dlog
+        air_headers
         error_manager
         mmpa_headers
         graph

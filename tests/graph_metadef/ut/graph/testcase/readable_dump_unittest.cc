@@ -466,31 +466,31 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
   es::EsGraphBuilder es_builder("test_attr_tensor");
   std::vector<float> data1 = {-5.5, -4.4, -3.3, -2.2, -1.1, 0, 1.1, 2.2, 3.3, 4.4, 5.5};
   std::vector<int64_t> dims1 = {11};
-  auto tensor1 = es_builder.CreateTensor<float, ge::DT_FLOAT>(data1, dims1);
+  auto tensor1 = es_builder.CreateTensor<float>(data1, dims1, ge::DT_FLOAT);
   std::vector<int8_t> data2 = {-5, -4, -3, -2, -1, 0};
   std::vector<int64_t> dims2 = {6};
-  auto tensor2 = es_builder.CreateTensor<int8_t, ge::DT_INT8>(data2, dims2);
+  auto tensor2 = es_builder.CreateTensor<int8_t>(data2, dims2, ge::DT_INT8);
   std::vector<int16_t> data3 = {-5, -4, -3, -2, -1};
   std::vector<int64_t> dims3 = {5};
-  auto tensor3 = es_builder.CreateTensor<int16_t, ge::DT_INT16>(data3, dims3);
+  auto tensor3 = es_builder.CreateTensor<int16_t>(data3, dims3, ge::DT_INT16);
   std::vector<int32_t> data4 = {-5, -4, -3, -2};
   std::vector<int64_t> dims4 = {4};
-  auto tensor4 = es_builder.CreateTensor<int32_t, ge::DT_INT32>(data4, dims4);
+  auto tensor4 = es_builder.CreateTensor<int32_t>(data4, dims4, ge::DT_INT32);
   std::vector<int64_t> data5 = {-5, -4, -3};
   std::vector<int64_t> dims5 = {3};
-  auto tensor5 = es_builder.CreateTensor<int64_t, ge::DT_INT64>(data5, dims5);
+  auto tensor5 = es_builder.CreateTensor<int64_t>(data5, dims5, ge::DT_INT64);
   std::vector<uint8_t> data6 = {5, 4};
   std::vector<int64_t> dims6 = {2};
-  auto tensor6 = es_builder.CreateTensor<uint8_t, ge::DT_UINT8>(data6, dims6);
+  auto tensor6 = es_builder.CreateTensor<uint8_t>(data6, dims6, ge::DT_UINT8);
   std::vector<uint16_t> data7 = {5};
   std::vector<int64_t> dims7 = {1};
-  auto tensor7 = es_builder.CreateTensor<uint16_t, ge::DT_UINT16>(data7, dims7);
+  auto tensor7 = es_builder.CreateTensor<uint16_t>(data7, dims7, ge::DT_UINT16);
   std::vector<uint32_t> data8 = {0};
   std::vector<int64_t> dims8 = {};
-  auto tensor8 = es_builder.CreateTensor<uint32_t, ge::DT_UINT32>(data8, dims8);
+  auto tensor8 = es_builder.CreateTensor<uint32_t>(data8, dims8, ge::DT_UINT32);
   std::vector<uint64_t> data9 = {5, 6};
   std::vector<int64_t> dims9 = {2};
-  auto tensor9 = es_builder.CreateTensor<uint64_t, ge::DT_UINT64>(data9, dims9);
+  auto tensor9 = es_builder.CreateTensor<uint64_t>(data9, dims9, ge::DT_UINT64);
   std::vector data10 = {true, false, true, false};
   std::vector<int64_t> dims10 = {4};
   auto tensor10 = es_builder.CreateBoolTensor(data10, dims10);
@@ -502,7 +502,7 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
     fp16_data.push_back(optiling::Float32ToFloat16(val));
   }
   std::vector<int64_t> dims11 = {5};
-  auto tensor11 = es_builder.CreateTensor<uint16_t, ge::DT_FLOAT16>(fp16_data, dims11);
+  auto tensor11 = es_builder.CreateTensor<uint16_t>(fp16_data, dims11, ge::DT_FLOAT16);
 
   auto op = op::phony_attr_tensors("test_attr_tensor")
                 .set_attr_t1(*tensor1)

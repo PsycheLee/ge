@@ -10,7 +10,7 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ES_TENSOR_HOLDER_H_
 #include "graph/types.h"
 #include "graph/gnode.h"
-#include "ge_common/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "esb_funcs.h"
 
 namespace ge {

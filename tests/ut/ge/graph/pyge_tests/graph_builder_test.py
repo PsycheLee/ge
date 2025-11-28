@@ -222,7 +222,7 @@ class TestGraphBuilder:
         builder.set_graph_attr_string("str_attr", "hello")
         builder.set_graph_attr_bool("bool_attr", True)
 
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert graph.get_attr("int_attr") == 42
         assert graph.get_attr("str_attr") == "hello"
         assert graph.get_attr("bool_attr") == True
@@ -328,8 +328,34 @@ class TestGraphBuilder:
         builder.set_graph_output(input_tensor, 0)
 
         # 构建图
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert isinstance(graph, Graph)
+
+    def test_build_and_reset_with_outputs(self, builder):
+        """测试使用 outputs 参数构建图"""
+        # 创建多个输入
+        input_tensor1 = builder.create_input(0)
+        input_tensor2 = builder.create_input(1)
+
+        # 使用 outputs 参数构建图
+        graph = builder.build_and_reset([input_tensor1, input_tensor2])
+        assert isinstance(graph, Graph)
+
+    def test_build_and_reset_with_outputs_invalid_type(self, builder):
+        """测试 outputs 参数类型错误"""
+        input_tensor = builder.create_input(0)
+
+        # outputs 不是 list
+        with pytest.raises(TypeError, match="Outputs must be a list"):
+            builder.build_and_reset(input_tensor)
+
+        # outputs 是 list 但元素不是 TensorHolder
+        with pytest.raises(TypeError, match="All outputs must be TensorHolder objects"):
+            builder.build_and_reset([input_tensor, "invalid"])
+
+        # outputs 是 list 但包含 None
+        with pytest.raises(TypeError, match="All outputs must be TensorHolder objects"):
+            builder.build_and_reset([input_tensor, None])
 
     def test_copy_not_supported(self, builder):
         """测试复制不支持"""
@@ -416,7 +442,7 @@ class TestGraphBuilder:
         builder.set_graph_output(input2, 1)
 
         # 构建图
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert isinstance(graph, Graph)
 
     # ============ 属性作用域测试 ============

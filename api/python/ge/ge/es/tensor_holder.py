@@ -45,7 +45,7 @@ class TensorHolder:
 
 
     Note:
-        # TensorHolder cannot call setter methods after GraphBuilder.build() is called.
+        # TensorHolder cannot call setter methods after GraphBuilder.build_and_reset() is called.
 
     Example:
         >>> builder = GraphBuilder("my_graph")
