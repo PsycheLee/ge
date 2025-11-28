@@ -134,6 +134,6 @@ ComputeGraphPtr EsbGraph::BuildComputeGraph() {
 
   return std::move(graph_);
 }
-std::unique_ptr<Graph> EsbGraph::BuildGraph()  {
+std::unique_ptr<Graph> EsbGraph::BuildGraphAndReset()  {
   return GraphUtilsEx::CreateGraphUniquePtrFromComputeGraph(BuildComputeGraph());
 }

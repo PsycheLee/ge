@@ -61,7 +61,7 @@ class TestGraphConstruction:
         builder.set_graph_output(result_tensor, 0)
 
         # 构建图
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert isinstance(graph, Graph)
         assert graph.name == "test_graph"
 
@@ -156,7 +156,7 @@ class TestGraphConstruction:
         assert isinstance(input_tensor1, TensorHolder)
 
         builder.set_graph_output(input_tensor1, 0)
-        graph = builder.build()
+        graph = builder.build_and_reset()
         graph.set_attr("float_attr", 3.14)
 
         # 验证图包含节点
@@ -326,7 +326,7 @@ class TestGraphConstruction:
         builder.set_graph_output(result, 0)
         builder.set_graph_output(result2, 1)
         builder.set_graph_output(result3, 2)
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert graph is not None
 
         # 打印图, 预期是readable格式

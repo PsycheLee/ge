@@ -17,7 +17,7 @@
 #include "graph/attr_value.h"
 #include "graph/gnode.h"
 #include "graph/operator.h"
-#include "ge_common/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 namespace ge {
 /**

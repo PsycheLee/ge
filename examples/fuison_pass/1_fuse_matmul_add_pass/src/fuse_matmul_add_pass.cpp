@@ -44,7 +44,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto [a1, b1, c1] = graph_builder1.CreateInputs<3>();
     auto matmul1 = es::BatchMatMulV2(a1, b1);
     auto add1 = es::Add(matmul1, c1);
-    pattern_graphs.emplace_back(graph_builder1.Build({add1}));
+    pattern_graphs.emplace_back(graph_builder.BuildAndReset({add1}));
 
     return pattern_graphs;
   }
@@ -55,7 +55,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto alpha_const = replace_graph_builder.CreateScalar(1);
     auto beta_const = replace_graph_builder.CreateScalar(1);
     auto gemm = es::GEMM(r_a, r_b, r_c, alpha_const, beta_const);
-    return replace_graph_builder.Build({gemm});
+    return replace_graph_builder.BuildAndReset({gemm});
   }
 };
 REG_FUSION_PASS(FuseMatMulAndAddPass).Stage(CustomPassStage::kBeforeInferShape);

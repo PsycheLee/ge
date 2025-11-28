@@ -159,7 +159,7 @@ bool EsCGraphBuilder::IsGraphValid() const {
   return true;
 }
 
-std::unique_ptr<ge::Graph> EsCGraphBuilder::BuildGraph() {
+std::unique_ptr<ge::Graph> EsCGraphBuilder::BuildGraphAndReset() {
   GE_ASSERT_NOTNULL(graph_, "Cannot build graph again");
   GE_ASSERT_TRUE(IsGraphValid());
 
