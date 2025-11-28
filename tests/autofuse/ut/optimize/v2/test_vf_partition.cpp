@@ -503,9 +503,10 @@ TEST_F(VfPartition, can_merge) {
   to1.meta_data_ = {true, 4, 2, 4, 4, 1};
   EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
 
+  // 水平融合
   from1.meta_data_ = {true, 4, 2, 2, 2, 1};
   to1.meta_data_ = {true, 4, 2, 4, 4, 1};
-  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+  EXPECT_TRUE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
 
   from1.meta_data_ = {true, 4, 2, 2, 4, 1};
   to1.meta_data_ = {true, 4, 2, 1, 2, 1};
@@ -1378,7 +1379,7 @@ TEST_F(VfPartition, VFWithCycleDetectBug) {
   ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
-  ASSERT_EQ(sub_graphs.size(), 4UL);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
 }
 
 TEST_F(VfPartition, test_vf_cache) {

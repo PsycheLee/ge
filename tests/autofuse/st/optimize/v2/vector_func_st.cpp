@@ -22,7 +22,6 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
-#include "expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "runtime_stub.h"
 
@@ -618,6 +617,187 @@ TEST_F(VectorFuncSt, cycle_bugfix) {
   EXPECT_EQ(asc_graphs.size(), 1UL);
 }
 
+TEST_F(VectorFuncSt, CastHorizontolFusion) {
+  ge::AscGraph graph("cast_graph");
+  auto s0 = ge::Symbol(128);
+  auto s1 = ge::Symbol(64);
+  auto s2 = ge::Symbol(160);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT16;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {One, One, s2};
+  *load0.y.strides = {Zero, Zero, One};
+
+  Cast cast0("cast0");
+  cast0.x = load0.y;
+  cast0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  cast0.y.dtype = ge::DT_FLOAT;
+  *cast0.y.axis = {z0.id, z1.id, z2.id};
+  *cast0.y.repeats = {One, One, s2};
+  *cast0.y.strides = {Zero, Zero, One};
+
+  Broadcast brc0("brc0");
+  brc0.x = cast0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc0.y.dtype = ge::DT_FLOAT;
+  *brc0.y.axis = {z0.id, z1.id, z2.id};
+  *brc0.y.repeats = {s0, s1, s2};
+  *brc0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, One};
+
+  Cast cast1("cast1");
+  cast1.x = load1.y;
+  cast1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.axis = {z0.id, z1.id, z2.id};
+  *cast1.y.repeats = {s0, s1, s2};
+  *cast1.y.strides = {s1 * s2, s2, One};
+
+  Mul mul0("mul0");
+  mul0.x1 = brc0.y;
+  mul0.x2 = cast1.y;
+  mul0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul0.y.dtype = ge::DT_FLOAT;
+  *mul0.y.axis = {z0.id, z1.id, z2.id};
+  *mul0.y.repeats = {s0, s1, s2};
+  *mul0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT16;
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  *load2.y.repeats = {s0, s1, s2};
+  *load2.y.strides = {s1 * s2, s2, One};
+
+  Cast cast2("cast2");
+  cast2.x = load2.y;
+  cast2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  cast2.y.dtype = ge::DT_FLOAT;
+  *cast2.y.axis = {z0.id, z1.id, z2.id};
+  *cast2.y.repeats = {s0, s1, s2};
+  *cast2.y.strides = {s1 * s2, s2, One};
+
+  Sub sub0("sub0");
+  sub0.x1 = mul0.y;
+  sub0.x2 = cast2.y;
+  sub0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  sub0.y.dtype = ge::DT_FLOAT;
+  *sub0.y.axis = {z0.id, z1.id, z2.id};
+  *sub0.y.repeats = {s0, s1, s2};
+  *sub0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data3("data3", graph);
+  data3.y.dtype = ge::DT_FLOAT16;
+  data3.ir_attr.SetIndex(3);
+
+  Load load3("load3");
+  load3.x = data3.y;
+  load3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load3.y.dtype = ge::DT_FLOAT16;
+  *load3.y.axis = {z0.id, z1.id, z2.id};
+  *load3.y.repeats = {One, One, One};
+  *load3.y.strides = {Zero, Zero, Zero};
+
+  Cast cast3("cast3");
+  cast3.x = load3.y;
+  cast3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  cast3.y.dtype = ge::DT_FLOAT;
+  *cast3.y.axis = {z0.id, z1.id, z2.id};
+  *cast3.y.repeats = {One, One, One};
+  *cast3.y.strides = {Zero, Zero, Zero};
+
+  Broadcast brc3("brc3");
+  brc3.x = cast3.y;
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.y.dtype = ge::DT_FLOAT;
+  *brc3.y.axis = {z0.id, z1.id, z2.id};
+  *brc3.y.repeats = {s0, s1, s2};
+  *brc3.y.strides = {s1 * s2, s2, One};
+
+  Add add0("add0");
+  add0.x1 = brc3.y;
+  add0.x2 = sub0.y;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add0.y.dtype = ge::DT_FLOAT;
+  *add0.y.axis = {z0.id, z1.id, z2.id};
+  *add0.y.repeats = {s0, s1, s2};
+  *add0.y.strides = {s1 * s2, s2, One};
+
+  Store store0("store0");
+  store0.x = add0.y;
+  store0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store0.y.dtype = ge::DT_FLOAT;
+  *store0.y.axis = {z0.id, z1.id, z2.id};
+  *store0.y.repeats = {s0, s1, s2};
+  *store0.y.strides = {s1 * s2, s2, One};
+
+  Output out("out");
+  out.x = store0.y;
+  out.y.dtype = ge::DT_FLOAT;
+  out.ir_attr.SetIndex(0);
+
+  Prod prod0("prod0");
+  prod0.x = add0.y;
+  prod0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  prod0.y.dtype = ge::DT_FLOAT;
+  *prod0.y.axis = {z0.id, z1.id, z2.id};
+  *prod0.y.repeats = {s0, s1, One};
+  *prod0.y.strides = {s1, One, Zero};
+
+  Store store1("store1");
+  store1.x = prod0.y;
+  store1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store1.y.dtype = ge::DT_FLOAT;
+  *store1.y.axis = {z0.id, z1.id, z2.id};
+  *store1.y.repeats = {s0, s1, One};
+  *store1.y.strides = {s1, One, Zero};
+
+  Output out1("out1");
+  out1.x = store1.y;
+  out1.y.dtype = ge::DT_FLOAT;
+  out1.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_TRUE(!fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.empty());
+  std::vector<ge::AscGraph> asc_graphs;
+  fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
+      asc_graphs);
+  EXPECT_EQ(asc_graphs.size(), 1UL);
+}
+
 TEST_F(VectorFuncSt, vectorized_not_empty) {
   ge::AscGraph graph("brc_abs");
   auto s0 = ge::Symbol("s0");
@@ -806,5 +986,349 @@ TEST_F(VectorFuncSt, scalar_brc_fusion) {
       EXPECT_EQ(asc_graphs.size(), 1UL);
     }
   }
+}
+
+TEST_F(VectorFuncSt, BrcMultiReuse) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(4);
+  auto s1 = ge::Symbol(28);
+  auto s2 = ge::Symbol(28);
+  auto s3 = ge::Symbol(4);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT16;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load0.y.repeats = {s0, s1, One, One};
+  *load0.y.strides = {s1, One, Zero, Zero};
+
+  Cast cast0("cast0");
+  cast0.x = load0.y;
+  cast0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast0.y.dtype = ge::DT_FLOAT;
+  *cast0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast0.y.repeats = {s0, s1, One, One};
+  *cast0.y.strides = {s1, One, Zero, Zero};
+
+  Abs abs0("abs0");
+  abs0.x = cast0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs0.y.dtype = ge::DT_FLOAT;
+  *abs0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs0.y.repeats = {s0, s1, One, One};
+  *abs0.y.strides = {s1, One, Zero, Zero};
+
+  Broadcast brc0("brc0");
+  brc0.x = abs0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc0.y.dtype = ge::DT_FLOAT;
+  *brc0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc0.y.repeats = {s0, s1, s2, s3};
+  *brc0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load1.y.repeats = {s0, s1, s2, s3};
+  *load1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Cast cast1("cast1");
+  cast1.x = load1.y;
+  cast1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast1.y.repeats = {s0, s1, s2, s3};
+  *cast1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Relu relu0("relu0");
+  relu0.x = cast1.y;
+  relu0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  relu0.y.dtype = ge::DT_FLOAT;
+  *relu0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *relu0.y.repeats = {s0, s1, s2, s3};
+  *relu0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Sub sub0("sub0");
+  sub0.x1 = relu0.y;
+  sub0.x2 = brc0.y;
+  sub0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sub0.y.dtype = ge::DT_FLOAT;
+  *sub0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sub0.y.repeats = {s0, s1, s2, s3};
+  *sub0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add add0("add0");
+  add0.x1 = brc0.y;
+  add0.x2 = relu0.y;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add0.y.dtype = ge::DT_FLOAT;
+  *add0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add0.y.repeats = {s0, s1, s2, s3};
+  *add0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add add1("add1");
+  add1.x1 = add0.y;
+  add1.x2 = sub0.y;
+  add1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add1.y.dtype = ge::DT_FLOAT;
+  *add1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add1.y.repeats = {s0, s1, s2, s3};
+  *add1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Abs abs1("abs1");
+  abs1.x = add1.y;
+  abs1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs1.y.dtype = ge::DT_FLOAT;
+  *abs1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs1.y.repeats = {s0, s1, s2, s3};
+  *abs1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Relu relu1("relu1");
+  relu1.x = abs1.y;
+  relu1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  relu1.y.dtype = ge::DT_FLOAT;
+  *relu1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *relu1.y.repeats = {s0, s1, s2, s3};
+  *relu1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Cast cast2("cast2");
+  cast2.x = relu1.y;
+  cast2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  cast2.y.dtype = ge::DT_FLOAT16;
+  *cast2.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *cast2.y.repeats = {s0, s1, s2, s3};
+  *cast2.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Store store("store");
+  store.x = cast2.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, s2, s3};
+  *store.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Output out("out");
+  out.x = store.y;
+  out.y.dtype = ge::DT_FLOAT;
+  out.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  std::vector<ge::AscGraph> asc_graphs;
+  fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
+      asc_graphs);
+  EXPECT_EQ(asc_graphs.size(), 2UL);
+  auto graph1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
+  std::vector<ge::AscGraph> asc_graphs1;
+  graph1.GetAllSubGraphs(asc_graphs1);
+  ASSERT_EQ(asc_graphs1.size(), 1UL);
+  std::set<std::string> supported_types = {"Data", "Output", "VectorFunc", "Load", "Store"};
+  for (const auto &node : graph1.GetAllNodes()) {
+    EXPECT_TRUE(supported_types.count(node->GetType()) > 0UL);
+  }
+}
+
+TEST_F(VectorFuncSt, CastNotFusion) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(32);
+  auto s1 = ge::Symbol(60);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+
+  Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id};
+  abs0.y.dtype = ge::DT_FLOAT;
+  *abs0.y.axis = {z0.id, z1.id};
+  *abs0.y.repeats = {s0, s1};
+  *abs0.y.strides = {s1, One};
+
+  Add add0("add0");
+  add0.x1 = abs0.y;
+  add0.x2 = load0.y;
+  add0.attr.sched.axis = {z0.id, z1.id};
+  add0.y.dtype = ge::DT_FLOAT;
+  *add0.y.axis = {z0.id, z1.id};
+  *add0.y.repeats = {s0, s1};
+  *add0.y.strides = {s1, One};
+
+  Cast cast0("cast0");
+  cast0.x = add0.y;
+  cast0.attr.sched.axis = {z0.id, z1.id};
+  cast0.y.dtype = ge::DT_INT64;
+  *cast0.y.axis = {z0.id, z1.id};
+  *cast0.y.repeats = {s0, s1};
+  *cast0.y.strides = {s1, One};
+
+  Store store("store");
+  store.x = cast0.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_INT64;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+
+  Output out("out");
+  out.x = store.y;
+  out.y.dtype = ge::DT_INT64;
+  out.ir_attr.SetIndex(0);
+
+  Cast cast1("cast1");
+  cast1.x = abs0.y;
+  cast1.attr.sched.axis = {z0.id, z1.id};
+  cast1.y.dtype = ge::DT_INT64;
+  *cast1.y.axis = {z0.id, z1.id};
+  *cast1.y.repeats = {s0, s1};
+  *cast1.y.strides = {s1, One};
+
+  Store store1("store1");
+  store1.x = cast1.y;
+  store1.attr.sched.axis = {z0.id, z1.id};
+  store1.y.dtype = ge::DT_INT64;
+  *store1.y.axis = {z0.id, z1.id};
+  *store1.y.repeats = {s0, s1};
+  *store1.y.strides = {s1, One};
+
+  Output out1("out1");
+  out1.x = store1.y;
+  out1.y.dtype = ge::DT_INT64;
+  out1.ir_attr.SetIndex(1);
+
+  Scalar scalar("scalar0", graph);
+  scalar.y.dtype = ge::DT_INT64;
+
+  Broadcast brc3("brc3");
+  brc3.x = scalar.y;
+  brc3.attr.sched.axis = {z0.id, z1.id};
+  brc3.y.dtype = ge::DT_INT64;
+  *brc3.y.axis = {z0.id, z1.id};
+  *brc3.y.repeats = {s0, s1};
+  *brc3.y.strides = {s1, One};
+
+  Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {One, s1};
+  *load1.y.strides = {Zero, One};
+
+  Broadcast brc4("brc4");
+  brc4.x = load1.y;
+  brc4.attr.sched.axis = {z0.id, z1.id};
+  brc4.y.dtype = ge::DT_FLOAT;
+  *brc4.y.axis = {z0.id, z1.id};
+  *brc4.y.repeats = {s0, s1};
+  *brc4.y.strides = {s1, One};
+
+  Sign sign0("sign0");
+  sign0.x = brc4.y;
+  sign0.attr.sched.axis = {z0.id, z1.id};
+  sign0.y.dtype = ge::DT_FLOAT;
+  *sign0.y.axis = {z0.id, z1.id};
+  *sign0.y.repeats = {s0, s1};
+  *sign0.y.strides = {s1, One};
+
+  Mul mul0("mul0");
+  mul0.x1 = sign0.y;
+  mul0.x2 = sign0.y;
+  mul0.attr.sched.axis = {z0.id, z1.id};
+  mul0.y.dtype = ge::DT_FLOAT;
+  *mul0.y.axis = {z0.id, z1.id};
+  *mul0.y.repeats = {s0, s1};
+  *mul0.y.strides = {s1, One};
+
+  Abs abs1("Abs1");
+  abs1.x = mul0.y;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  abs1.y.dtype = ge::DT_FLOAT;
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s1};
+  *abs1.y.strides = {s1, One};
+
+  Gt gt0("gt0");
+  gt0.x1 = abs0.y;
+  gt0.x2 = abs1.y;
+  gt0.attr.sched.axis = {z0.id, z1.id};
+  gt0.y.dtype = ge::DT_FLOAT;
+  *gt0.y.axis = {z0.id, z1.id};
+  *gt0.y.repeats = {s0, s1};
+  *gt0.y.strides = {s1, One};
+
+  Where where0("where0");
+  where0.x1 = gt0.y;
+  where0.x2 = cast1.y;
+  where0.x3 = brc3.y;
+  where0.attr.sched.axis = {z0.id, z1.id};
+  where0.y.dtype = ge::DT_INT64;
+  *where0.y.axis = {z0.id, z1.id};
+  *where0.y.repeats = {s0, s1};
+  *where0.y.strides = {s1, One};
+
+  Store store2("store2");
+  store2.x = where0.y;
+  store2.attr.sched.axis = {z0.id, z1.id};
+  store2.y.dtype = ge::DT_INT64;
+  *store2.y.axis = {z0.id, z1.id};
+  *store2.y.repeats = {s0, s1};
+  *store2.y.strides = {s1, One};
+
+  Output out2("out2");
+  out2.x = store2.y;
+  out2.y.dtype = ge::DT_INT64;
+  out2.ir_attr.SetIndex(2);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  std::vector<ge::AscGraph> asc_graphs;
+  fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
+      asc_graphs);
+  EXPECT_EQ(asc_graphs.size(), 2UL);
+  auto graph1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
+  std::vector<ge::AscGraph> asc_graphs1;
+  graph1.GetAllSubGraphs(asc_graphs1);
+  ASSERT_EQ(asc_graphs1.size(), 2UL);
+  size_t cast_num = 0UL;
+  for (const auto &node : graph1.GetAllNodes()) {
+    if (node->GetType() == "Cast") {
+      ++cast_num;
+    }
+  }
+  EXPECT_EQ(cast_num, 2UL);
 }
 }  // namespace optimize
