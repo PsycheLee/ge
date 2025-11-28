@@ -26,6 +26,9 @@ set(GERT_INCLUDING_PATH
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${METADEF_DIR}/pkg_inc
+        ${AIR_CODE_DIR}/inc/graph_metadef/exe_graph/runtime
+        ${AIR_CODE_DIR}/base/metadef/pkg_inc/exe_graph/runtime
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/att/util/log
 )
 
 set(GERT_COMPILE_DEF
