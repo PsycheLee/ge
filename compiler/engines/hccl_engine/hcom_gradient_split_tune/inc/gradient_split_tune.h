@@ -15,34 +15,34 @@
 #include "nlohmann/json.hpp"
 
 struct BPTimeInfo {
-    std::string opName;
-    uint64_t time;
+  std::string opName;
+  uint64_t time;
 };
 
 struct GradientNode {
-    std::string traceNodeName;
-    std::string groupName;
-    std::string dataType;
-    uint64_t gradientSize;
-    uint32_t graphId;
+  std::string traceNodeName;
+  std::string groupName;
+  std::string dataType;
+  uint64_t gradientSize;
+  uint32_t graphId;
 };
 
 struct GradientInfo {
-    std::string opName;
-    std::string groupName;
-    std::string dataType;
-    uint64_t time;
-    uint64_t gradientSize;
-    uint32_t graphId;
-    uint32_t index;
+  std::string opName;
+  std::string groupName;
+  std::string dataType;
+  uint64_t time;
+  uint64_t gradientSize;
+  uint32_t graphId;
+  uint32_t index;
 };
 
 using IndexInfo = struct {
-    int gradientSizeIndex;
-    int dataTypeIndex;
-    int graphIdIndex;
-    int traceNodeNameIndex;
-    int groupNameIndex;
+  int gradientSizeIndex;
+  int dataTypeIndex;
+  int graphIdIndex;
+  int traceNodeNameIndex;
+  int groupNameIndex;
 };
 
 #endif

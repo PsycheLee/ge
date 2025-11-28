@@ -20,95 +20,107 @@
 typedef void *aclrtStream;
 
 class DlHcclOpsFunction {
-public:
-    static DlHcclOpsFunction &get_instance();
-    HcclResult init();
-    void deinit();
+ public:
+  static DlHcclOpsFunction &get_instance();
+  HcclResult init();
+  void deinit();
 
-    HcclResult dlHcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
-        HcclReduceOp op, HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
+                             HcclComm comm, aclrtStream stream);
 
-    HcclResult dlHcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, HcclComm comm,
-        aclrtStream stream);
+  HcclResult dlHcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, HcclComm comm,
+                             aclrtStream stream);
 
-    HcclResult dlHcclReduceScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType,
-        HcclReduceOp op, HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclReduceScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType,
+                                 HcclReduceOp op, HcclComm comm, aclrtStream stream);
 
-    HcclResult dlHcclReduceScatterV(void *sendBuf, const void *sendCounts, const void *sendDispls,
-        void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclReduceScatterV(void *sendBuf, const void *sendCounts, const void *sendDispls, void *recvBuf,
+                                  uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, HcclComm comm,
+                                  aclrtStream stream);
 
-    HcclResult dlHcclAllGather(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType,
-        HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclAllGather(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, HcclComm comm,
+                             aclrtStream stream);
 
-    HcclResult dlHcclAllGatherV(void *sendBuf, uint64_t sendCount, void *recvBuf,
-        const void *recvCounts, const void *recvDispls, HcclDataType dataType, HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclAllGatherV(void *sendBuf, uint64_t sendCount, void *recvBuf, const void *recvCounts,
+                              const void *recvDispls, HcclDataType dataType, HcclComm comm, aclrtStream stream);
 
-    HcclResult dlHcclSend(void* sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank,
-        HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclSend(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, HcclComm comm,
+                        aclrtStream stream);
 
-    HcclResult dlHcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
-        HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclRecv(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, HcclComm comm,
+                        aclrtStream stream);
 
-    HcclResult dlHcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType,
-        const void *recvBuf, HcclDataType recvType, HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType,
+                              const void *recvBuf, HcclDataType recvType, HcclComm comm, aclrtStream stream);
 
-    HcclResult dlHcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType,
-                         const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
-                         HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType,
+                             const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
+                             HcclComm comm, aclrtStream stream);
 
-    HcclResult dlHcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType sendType,
-                               const void *recvBuf, uint64_t recvCount, HcclDataType recvType,
-                               HcclComm comm, aclrtStream stream);
+  HcclResult dlHcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf,
+                            uint64_t recvCount, HcclDataType recvType, HcclComm comm, aclrtStream stream);
 
-    HcclResult dlHcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
-                             HcclReduceOp op, uint32_t root, HcclComm comm, aclrtStream stream);
-private:
-    DlHcclOpsFunction();
-    ~DlHcclOpsFunction();
-    DlHcclOpsFunction(const DlHcclOpsFunction &) = delete;
-    DlHcclOpsFunction &operator=(const DlHcclOpsFunction &) = delete;
+  HcclResult dlHcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
+                          uint32_t root, HcclComm comm, aclrtStream stream);
 
-    void *dll_handle;
-    std::mutex handleMutex_;
+ private:
+  DlHcclOpsFunction();
+  ~DlHcclOpsFunction();
+  DlHcclOpsFunction(const DlHcclOpsFunction &) = delete;
+  DlHcclOpsFunction &operator=(const DlHcclOpsFunction &) = delete;
 
-    std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType,
-        HcclComm comm, aclrtStream stream)> dlHcclAllGatherFunc;
+  void *dll_handle;
+  std::mutex handleMutex_;
 
-    std::function<HcclResult(void *sendBuf, uint64_t sendCount, void *recvBuf, const void *recvCounts, const void *recvDispls,
-        HcclDataType dataType, HcclComm comm, aclrtStream stream)> dlHcclAllGatherVFunc;
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, HcclComm comm,
+                           aclrtStream stream)>
+      dlHcclAllGatherFunc;
 
-    std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
-        HcclReduceOp op, HcclComm comm, aclrtStream stream)> dlHcclAllReduceFunc;
+  std::function<HcclResult(void *sendBuf, uint64_t sendCount, void *recvBuf, const void *recvCounts,
+                           const void *recvDispls, HcclDataType dataType, HcclComm comm, aclrtStream stream)>
+      dlHcclAllGatherVFunc;
 
-    std::function<HcclResult(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, HcclComm comm,
-        aclrtStream stream)> dlHcclBroadcastFunc;
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
+                           HcclComm comm, aclrtStream stream)>
+      dlHcclAllReduceFunc;
 
-    std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType,
-        HcclReduceOp op, HcclComm comm, aclrtStream stream)> dlHcclReduceScatterFunc;
+  std::function<HcclResult(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, HcclComm comm,
+                           aclrtStream stream)>
+      dlHcclBroadcastFunc;
 
-    std::function<HcclResult(void *sendBuf, const void *sendCounts, const void *sendDispls, void *recvBuf,
-        uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, HcclComm comm, aclrtStream stream)> dlHcclReduceScatterVFunc;
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp op,
+                           HcclComm comm, aclrtStream stream)>
+      dlHcclReduceScatterFunc;
 
-    std::function<HcclResult(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType,
-        const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
-        HcclComm comm, aclrtStream stream)> dlHcclAlltoAllVFunc;
+  std::function<HcclResult(void *sendBuf, const void *sendCounts, const void *sendDispls, void *recvBuf,
+                           uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, HcclComm comm,
+                           aclrtStream stream)>
+      dlHcclReduceScatterVFunc;
 
-    std::function<HcclResult(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType,
-        const void *recvBuf, HcclDataType recvType, HcclComm comm, aclrtStream stream)> dlHcclAlltoAllVCFunc;
+  std::function<HcclResult(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType,
+                           const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
+                           HcclComm comm, aclrtStream stream)>
+      dlHcclAlltoAllVFunc;
 
-    std::function<HcclResult(const void *sendBuf, uint64_t sendCount, HcclDataType sendType,
-        const void *recvBuf, uint64_t recvCount, HcclDataType recvType,
-        HcclComm comm, aclrtStream stream)> dlHcclAlltoAllFunc;
+  std::function<HcclResult(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, const void *recvBuf,
+                           HcclDataType recvType, HcclComm comm, aclrtStream stream)>
+      dlHcclAlltoAllVCFunc;
 
-    std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
-        HcclReduceOp op, uint32_t root, HcclComm comm, aclrtStream stream)> dlHcclReduceFunc;
+  std::function<HcclResult(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf,
+                           uint64_t recvCount, HcclDataType recvType, HcclComm comm, aclrtStream stream)>
+      dlHcclAlltoAllFunc;
 
-    std::function<HcclResult(void* sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank,
-        HcclComm comm, aclrtStream stream)> dlHcclSendFunc;
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
+                           uint32_t root, HcclComm comm, aclrtStream stream)>
+      dlHcclReduceFunc;
 
-    std::function<HcclResult(void* recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
-        HcclComm comm, aclrtStream stream)> dlHcclRecvFunc;
+  std::function<HcclResult(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, HcclComm comm,
+                           aclrtStream stream)>
+      dlHcclSendFunc;
+
+  std::function<HcclResult(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, HcclComm comm,
+                           aclrtStream stream)>
+      dlHcclRecvFunc;
 };
 
 #endif
-

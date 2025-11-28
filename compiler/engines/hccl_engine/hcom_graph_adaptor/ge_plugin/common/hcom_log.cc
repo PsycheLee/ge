@@ -7,24 +7,21 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
+
 #include "hcom_log.h"
- 
+
 thread_local bool g_hcclErrToWarn = false;
 
-bool HcclCheckLogLevel(int logType, int moduleId)
-{
-    return (CheckLogLevel(moduleId, logType) == 1);
+bool HcclCheckLogLevel(int logType, int moduleId) {
+  return (CheckLogLevel(moduleId, logType) == 1);
 }
 
-void SetErrToWarnSwitch(bool flag)
-{
-    if (g_hcclErrToWarn != flag) {
-        g_hcclErrToWarn = flag;
-    }
+void SetErrToWarnSwitch(bool flag) {
+  if (g_hcclErrToWarn != flag) {
+    g_hcclErrToWarn = flag;
+  }
 }
 
-bool IsErrorToWarn()
-{
-    return g_hcclErrToWarn;
+bool IsErrorToWarn() {
+  return g_hcclErrToWarn;
 }

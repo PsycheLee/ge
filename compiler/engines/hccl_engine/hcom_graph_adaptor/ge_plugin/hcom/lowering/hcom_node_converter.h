@@ -19,8 +19,8 @@ gert::LowerResult LoweringAlltoAllNode(const ge::NodePtr &node, const gert::Lowe
 gert::LowerResult LoweringRecvNode(const ge::NodePtr &node, const gert::LowerInput &lowerInput);
 
 gert::bg::DevMemValueHolderPtr MakeSureInputAtHost(const ge::NodePtr &node, const gert::LowerInput &lowerInput,
-    u32 index);
+                                                   u32 index);
 std::vector<gert::bg::DevMemValueHolderPtr> MakeSureCommAlltoAllInput(const ge::NodePtr &node,
-    const gert::LowerInput &lower_input);
-} // namespace hccl
-#endif // HCOM_NODE_CONVERTER_H
+                                                                      const gert::LowerInput &lower_input);
+}  // namespace hccl
+#endif  // HCOM_NODE_CONVERTER_H

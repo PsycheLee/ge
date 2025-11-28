@@ -20,6 +20,6 @@ namespace hccl {
 HcclResult GetOffDeviceTypeWithoutDev(DevType &devType);
 bool IsOfflineCompilation();
 HcclResult GetDeterministic(u8 &deterministic);
-}
+}  // namespace hccl
 
 #endif /* OFFLINE_BUILD_CONFIG_PARSE_H */
