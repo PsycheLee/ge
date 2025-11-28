@@ -13,8 +13,8 @@
 #include "graph/utils/tensor_adapter.h"
 
 namespace {
-template <typename T>
-ge::GeTensor CreateGeTensor(const T *value, const int64_t *dims, int64_t dim_num, ge::DataType dt) {
+template <typename T, ge::DataType DT>
+ge::GeTensor CreateGeTensor(const T *value, const int64_t *dims, int64_t dim_num) {
   int64_t shape_size = 1;
   std::vector<int64_t> dims_vec;
   ge::Shape shape;
@@ -24,18 +24,18 @@ ge::GeTensor CreateGeTensor(const T *value, const int64_t *dims, int64_t dim_num
     shape_size = shape.GetShapeSize();
     // Shape::GetShapeSize在scalar时返回0（期望的是1），这里需要特殓处理
   }
-  ge::TensorDesc td{shape, ge::FORMAT_ND, dt};
+  ge::TensorDesc td{shape, ge::FORMAT_ND, DT};
   td.SetOriginShape(shape);
   ge::Tensor tensor{td};
   tensor.SetData(static_cast<const uint8_t *>(static_cast<const void *>(value)), sizeof(T) * shape_size);
   return ge::TensorAdapter::AsGeTensor(tensor);
 }
-template <typename T>
-EsbTensor *EsCreateConst(EsbGraph *graph, const T *value, const int64_t *dims, int64_t dim_num, ge::DataType dt) {
+template <typename T, ge::DataType DT>
+EsbTensor *EsCreateConst(EsbGraph *graph, const T *value, const int64_t *dims, int64_t dim_num) {
   GE_ASSERT_NOTNULL(graph);
   GE_ASSERT_NOTNULL(value);
 
-  auto ge_tensor = CreateGeTensor<T>(value, dims, dim_num, dt);
+  auto ge_tensor = CreateGeTensor<T, DT>(value, dims, dim_num);
   auto c = ge::CompliantOpDescBuilder()
                .OpType("Const")
                .Name(("Const" + std::to_string(graph->NextNodeIndex())).c_str())
@@ -48,15 +48,15 @@ EsbTensor *EsCreateConst(EsbGraph *graph, const T *value, const int64_t *dims, i
   return graph->GetEsbTensorFromNode(ge_graph->AddNode(c), 0);
 }
 
-template <typename T>
+template <typename T, ge::DataType DT>
 EsbTensor *EsCreateVariable(EsbGraph *graph, int32_t index, const T *value, const int64_t *dims, int64_t dim_num,
-                            ge::DataType dt, const char *container, const char *shared_name) {
+                            const char *container, const char *shared_name) {
   (void) container;
   (void) shared_name;
   GE_ASSERT_NOTNULL(graph);
   GE_ASSERT_NOTNULL(value);
 
-  auto ge_tensor = CreateGeTensor<T>(value, dims, dim_num, dt);
+  auto ge_tensor = CreateGeTensor<T, DT>(value, dims, dim_num);
   auto c = ge::CompliantOpDescBuilder()
                .OpType("Variable")
                .Name(("Variable" + std::to_string(index)).c_str())
@@ -93,8 +93,8 @@ int EsSetGraphOutput(EsbTensor *tensor, int output_index) {
   GE_ASSERT_NOTNULL(tensor);
   return static_cast<int>(tensor->GetOwner().SetGraphOutput(tensor, output_index));
 }
-void *EsBuildGraphAndReset(EsbGraph *graph) {
-  return graph->BuildGraphAndReset().release();
+void *EsBuildGraph(EsbGraph *graph) {
+  return graph->BuildGraph().release();
 }
 EsbGraph *EsGetOwnerGraph(EsbTensor *tensor) {
   GE_ASSERT_NOTNULL(tensor);
@@ -102,13 +102,13 @@ EsbGraph *EsGetOwnerGraph(EsbTensor *tensor) {
 }
 
 EsbTensor *EsCreateConstInt64(EsbGraph *graph, const int64_t *value, const int64_t *dims, int64_t dim_num) {
-  return EsCreateConst<int64_t>(graph, value, dims, dim_num, ge::DT_INT64);
+  return EsCreateConst<int64_t, ge::DT_INT64>(graph, value, dims, dim_num);
 }
 EsbTensor *EsCreateConstFloat(EsbGraph *graph, const float *value, const int64_t *dims, int64_t dim_num) {
-  return EsCreateConst<float>(graph, value, dims, dim_num, ge::DT_FLOAT);
+  return EsCreateConst<float, ge::DT_FLOAT>(graph, value, dims, dim_num);
 }
 EsbTensor *EsCreateConstUInt64(EsbGraph *graph, const uint64_t *value, const int64_t *dims, int64_t dim_num) {
-  return EsCreateConst<uint64_t>(graph, value, dims, dim_num, ge::DT_UINT64);
+  return EsCreateConst<uint64_t, ge::DT_UINT64>(graph, value, dims, dim_num);
 }
 EsbTensor *EsCreateVectorInt64(EsbGraph *graph, const int64_t *value, int64_t dim) {
   return EsCreateConstInt64(graph, value, &dim, 1);
@@ -117,35 +117,35 @@ EsbTensor *EsCreateScalarInt64(EsbGraph *graph, int64_t value) {
   return EsCreateConstInt64(graph, &value, nullptr, 0);
 }
 EsbTensor *EsCreateConstInt32(EsbGraph *graph, const int32_t *value, const int64_t *dims, int64_t dim_num) {
-  return EsCreateConst<int32_t>(graph, value, dims, dim_num, ge::DT_INT32);
+  return EsCreateConst<int32_t, ge::DT_INT32>(graph, value, dims, dim_num);
 }
 EsbTensor *EsCreateConstUInt32(EsbGraph *graph, const uint32_t *value, const int64_t *dims, int64_t dim_num) {
-  return EsCreateConst<uint32_t>(graph, value, dims, dim_num, ge::DT_UINT32);
+  return EsCreateConst<uint32_t, ge::DT_UINT32>(graph, value, dims, dim_num);
 }
 EsbTensor *EsCreateScalarInt32(EsbGraph *graph, int32_t value) {
   return EsCreateConstInt32(graph, &value, nullptr, 0);
 }
 
 EsbTensor *EsCreateScalarFloat(EsbGraph *graph, float value) {
-  return EsCreateConst<float>(graph, &value, nullptr, 0, ge::DT_FLOAT);
+  return EsCreateConst<float, ge::DT_FLOAT>(graph, &value, nullptr, 0);
 }
 EsbTensor *EsCreateScalarDouble(EsbGraph *graph, double value) {
-  return EsCreateConst<double>(graph, &value, nullptr, 0, ge::DT_DOUBLE);
+  return EsCreateConst<double, ge::DT_DOUBLE>(graph, &value, nullptr, 0);
 }
 
 EsbTensor *EsCreateVariableInt32(EsbGraph *graph, int32_t index, const int32_t *value, const int64_t *dims,
                                  int64_t dim_num, const char *container, const char *shared_name) {
-  return EsCreateVariable<int32_t>(graph, index, value, dims, dim_num, ge::DT_INT32, container, shared_name);
+  return EsCreateVariable<int32_t, ge::DT_INT32>(graph, index, value, dims, dim_num, container, shared_name);
 }
 
 EsbTensor *EsCreateVariableInt64(EsbGraph *graph, int32_t index, const int64_t *value, const int64_t *dims,
                                  int64_t dim_num, const char *container, const char *shared_name) {
-  return EsCreateVariable<int64_t>(graph, index, value, dims, dim_num, ge::DT_INT64, container, shared_name);
+  return EsCreateVariable<int64_t, ge::DT_INT64>(graph, index, value, dims, dim_num, container, shared_name);
 }
 
 EsbTensor *EsCreateVariableFloat(EsbGraph *graph, int32_t index, const float *value, const int64_t *dims,
                                  int64_t dim_num, const char *container, const char *shared_name) {
-  return EsCreateVariable<float>(graph, index, value, dims, dim_num, ge::DT_FLOAT, container, shared_name);
+  return EsCreateVariable<float, ge::DT_FLOAT>(graph, index, value, dims, dim_num, container, shared_name);
 }
 
 int EsSetShape(EsbTensor *tensor, const int64_t *shape, int64_t dim_num) {

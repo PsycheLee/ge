@@ -142,7 +142,7 @@ EsCNode *EsGetProducer(EsCTensorHolder *tensor);
  * @param graph
  * @return 成功非空，失败为空
  */
-EsCGraph *EsBuildGraphAndReset(EsCGraphBuilder *graph);
+EsCGraph *EsBuildGraph(EsCGraphBuilder *graph);
 
 /**
  * @brief 控制边连接函数

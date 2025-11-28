@@ -34,7 +34,7 @@ class EsbGraph {
   }
   ge::ComputeGraphPtr BuildComputeGraph();
 
-  std::unique_ptr<ge::Graph> BuildGraphAndReset();
+  std::unique_ptr<ge::Graph> BuildGraph();
 
   int64_t NextNodeIndex() {
     return nodes_num_++;

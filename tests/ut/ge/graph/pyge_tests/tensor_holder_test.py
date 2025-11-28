@@ -195,7 +195,7 @@ class TestTensorHolder:
             builder = GraphBuilder("test_graph")
             tensor = builder.create_const_float(1.0)
             assert tensor.name == "Const_0"
-            return tensor, builder.build_and_reset()
+            return tensor, builder.build()
 
         tensor, graph = create_tensor_and_release_builder()
         assert graph is not None

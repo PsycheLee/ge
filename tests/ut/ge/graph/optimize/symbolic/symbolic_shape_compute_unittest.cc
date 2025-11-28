@@ -85,7 +85,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraph) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -138,7 +138,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForGetConstInput) {
   auto reduce_max = EsReduceMax(reduce_sum, const_int64_list, true);
   reduce_max->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT64);
   ASSERT_EQ(EsSetGraphOutput(reduce_max, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, -1, -1, -1}};
@@ -331,7 +331,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForDecomposedGraph) {
   auto neg = EsNeg(squaredD);
 
   ASSERT_EQ(EsSetGraphOutput(neg, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, -1, -1, -1}};
@@ -372,7 +372,7 @@ TEST_F(SymbolicShapeComputeUT, TestGeTensorDesc_Copy_With_Attr) {
   ASSERT_EQ(EsSetSymbolShape(relu, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -424,7 +424,7 @@ TEST_F(SymbolicShapeComputeUT, test_shape_mul) {
   auto shape = EsShape(data0, 3);  // DT_INT32
   auto mul = EsMul(data1, shape);
   ASSERT_EQ(EsSetGraphOutput(mul, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, -1, -1}};
@@ -472,7 +472,7 @@ TEST_F(SymbolicShapeComputeUT, test_shape_reshape) {
   const auto shape_0 = EsShape(data1, 3);
   auto reshape0 = EsReshape(data0, shape_0, 0, -1);
   ASSERT_EQ(EsSetGraphOutput(reshape0, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -557,7 +557,7 @@ TEST_F(SymbolicShapeComputeUT, simple_symbolic_kernel_compute) {
 
   auto reshape = EsReshape(data2, pack1, 0, -1);
   ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -581,7 +581,7 @@ TEST_F(SymbolicShapeComputeUT, test_fill_with_const) {
   auto const1 = EsCreateVectorInt64(graph_, const_data.data(), 3);
   auto fill = EsFill(const1, const0);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
@@ -615,7 +615,7 @@ TEST_F(SymbolicShapeComputeUT, test_fill_with_value_symbols) {
   auto shape1 = EsShape(data0, 3);  // DT_INT32
   auto fill = EsFill(const0, shape1);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -642,7 +642,7 @@ TEST_F(SymbolicShapeComputeUT, test_fill_dim_not_const_value) {
   auto dims = EsShape(data0, 3);
   auto fill = EsFill(dims, data1);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -667,7 +667,7 @@ TEST_F(SymbolicShapeComputeUT, test_fill_node_const_input_failed) {
   ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"(s0 + s1)"}).data(), 1), 0);
   auto fill = EsFill(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -688,7 +688,7 @@ TEST_F(SymbolicShapeComputeUT, test_fill_node_const_input_over_limit) {
   ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"(s0 + s1)"}).data(), 1), 0);
   auto fill = EsFill(const0, data1);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -728,7 +728,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_with_const) {
   auto const1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto tile = EsTile(const0, const1);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -771,7 +771,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_with_value_symbols) {
   auto shape1 = EsShape(data0, 3);  // DT_INT32
   auto tile = EsTile(shape1, const0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -801,7 +801,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_without_symbols_value) {
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "2", "s2"}).data(), 3), 0);
   auto tile = EsTile(data0, const0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -825,7 +825,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_symbols_value_format_invalid) {
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "2", "s2"}).data(), 3), 0);
   auto tile = EsTile(shape1, shape1);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
@@ -844,7 +844,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_create_expression_failed_double_not_sup
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
   auto tile = EsTile(data0, const0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -867,7 +867,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_without_symbols_value_input2) {
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
   auto tile = EsTile(data0, const0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -891,7 +891,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_2nd_input_dims_invalid) {
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
   auto tile = EsTile(const0, data0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -914,7 +914,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_kMultiplesInputIndex_symbols_value_inva
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1"}).data(), 1), 0);
   auto tile = EsTile(const0, data0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -937,7 +937,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_multiples_symbols_over_limit) {
   auto const1 = EsCreateVectorInt64(graph_, const_data.data(), 3);
   auto tile = EsTile(const1, data0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -968,7 +968,7 @@ TEST_F(SymbolicShapeComputeUT, test_tile_GetMultiplesDims_failed) {
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "2", "s2"}).data(), 3), 0);
   auto tile = EsTile(data0, const0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1025,7 +1025,7 @@ TEST_F(SymbolicShapeComputeUT, test_pack_with_symbols_value) {
   input_nodes.emplace_back(fill);
   auto pack = EsPack(input_nodes.data(), 3, -2, 3);
   ASSERT_EQ(EsSetGraphOutput(pack, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1081,7 +1081,7 @@ TEST_F(SymbolicShapeComputeUT, test_pack_with_const) {
   const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data2.data(), const_dim2.data(), const_dim2.size()));
   auto pack = EsPack(const_nodes.data(), 3, 2, 3);
   ASSERT_EQ(EsSetGraphOutput(pack, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1115,7 +1115,7 @@ TEST_F(SymbolicShapeComputeUT, test_pack_with_const_abormal_input) {
   const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data2.data(), const_dim2.data(), const_dim2.size()));
   auto pack = EsPack(const_nodes.data(), 3, 2, 3);
   ASSERT_EQ(EsSetGraphOutput(pack, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1144,7 +1144,7 @@ TEST_F(SymbolicShapeComputeUT, test_pack_without_symbolic_value) {
   const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data2.data(), const_dim2.data(), const_dim2.size()));
   auto pack = EsPack(const_nodes.data(), 3, 2, 3);
   ASSERT_EQ(EsSetGraphOutput(pack, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1177,7 +1177,7 @@ TEST_F(SymbolicShapeComputeUT, test_pack_get_const_value_failed) {
   const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data2.data(), const_dim2.data(), const_dim2.size()));
   auto pack = EsPack(const_nodes.data(), 3, 2, 3);
   ASSERT_EQ(EsSetGraphOutput(pack, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1228,7 +1228,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_symbols_value) {
   auto const_node2 = EsCreateVectorInt64(graph_, const_data2.data(), 1);
   auto strided_slice = EsStridedSlice(shape1, const_node0, const_node1, const_node2, 0, 0, 0, 0, 1);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1260,7 +1260,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_AttrStartInput_symbols_value_in
   auto const_node2 = EsCreateVectorInt64(graph_, const_data2.data(), 1);
   auto strided_slice = EsStridedSlice(shape1, const_node0, const_node1, const_node2, 0, 0, 0, 0, 1);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1293,7 +1293,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_symbols_value_format_invalid) {
   ASSERT_EQ(EsSetSymbolShape(const_node2, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
   auto strided_slice = EsStridedSlice(shape1, shape1, const_node1, const_node2, 0, 0, 0, 0, 1);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1317,7 +1317,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedsliced_with_symbols_value) {
   auto strided_slice = EsStridedSliceD(shape1, begin.data(), begin.size(), end.data(), end.size(), strides.data(),
                                        strides.size(), 0, 0, 0, 0, 1);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1344,7 +1344,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedsliced_without_symbols_value) {
   auto strided_slice = EsStridedSliceD(data0, begin.data(), begin.size(), end.data(), end.size(), strides.data(),
                                        strides.size(), 0, 0, 0, 0, 1);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1376,7 +1376,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_new_axis_mask_when_input_d
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0, 0, 0, 0b10, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1414,7 +1414,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_new_axis_mask_begin_mask_e
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0b101, 0b101, 0, 0b1100, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1474,7 +1474,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_normal) {
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0, 0, 0, 0, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1512,7 +1512,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_need_normalize) {
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0, 0, 0, 0, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1550,7 +1550,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_ellipsis_mask) {
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0, 0, 0b010, 0, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1588,7 +1588,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_ellipsis_mask_with_begin_m
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0b001, 0b110, 0b010, 0, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1626,7 +1626,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_ellipsis_mask_with_new_axi
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0, 0, 0b010, 0b1110, 0);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1663,7 +1663,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_with_ellipsis_mask_with_new_axi
   auto const_node3 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
   auto strided_slice = EsStridedSlice(const_node0, const_node1, const_node2, const_node3, 0, 0, 0b100, 0b1110, 0b10111);
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1707,7 +1707,7 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_with_symbols_value) {
   auto shape1 = EsShape(data0, 3);  // DT_INT32
   auto tile = EsTile(shape1, const_node0);
   ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1756,7 +1756,7 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_get_const_value_failed) {
   std::vector<int64_t> const_dim0 = {};
   auto const_node0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size());
   ASSERT_EQ(EsSetSymbolShape(const_node0, std::vector<const char *>({}).data(), 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1782,7 +1782,7 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_get_const_value_failed) {
 TEST_F(SymbolicShapeComputeUT, test_unpack_GetConstInputDims_failed) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1", "2", "3"}).data(), 3), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1816,7 +1816,7 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_with_const) {
   std::vector<int64_t> const_dim0 = {2, 2, 3};
   auto const_node0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size());
   ASSERT_EQ(EsSetGraphOutput(const_node0, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1866,7 +1866,7 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_with_symbols_value) {
   const auto expandDims = EsExpandDims(data0, const0);
   expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_shape = {Symbol("s0"), Symbol(1), Symbol("s1"), Symbol("s2")};
@@ -1885,7 +1885,7 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_without_symbols_value) {
   const auto expandDims = EsExpandDims(data0, const0);
   expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_shape = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol(1)};
@@ -1904,7 +1904,7 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_with_symbols_value3) {
   const auto expandDims = EsExpandDims(data0, const0);
   expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_shape = {Symbol(1)};
@@ -1923,7 +1923,7 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_with_axis_symbols_error) {
   const auto expandDims = EsExpandDims(data0, const0);
   expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -1951,7 +1951,7 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_host_compute1) {
 
   ASSERT_EQ(EsSetGraphOutput(expand_dims, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto expanddims_node = cg->FindFirstNodeMatchType(EXPANDDIMS);
@@ -1984,7 +1984,7 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_host_compute2) {
 
   ASSERT_EQ(EsSetGraphOutput(expand_dims, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto expanddims_node = cg->FindFirstNodeMatchType(EXPANDDIMS);
@@ -2023,7 +2023,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_with_value_symbols) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(tile, const_node1, false);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2081,7 +2081,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_with_const) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(const_node0, const_node1, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2107,7 +2107,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_without_symbolic_value) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(data0, const_node1, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2130,7 +2130,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_symbolic_value_format_invalid) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(const_node1, shape1, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -2145,7 +2145,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_AxisDims_invalid) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(const_node1, data0, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2168,7 +2168,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_AxisInputIndex_invalid_symbolic_
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(const_node1, data0, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2191,7 +2191,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_get_const_failed) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(data0, const_node1, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2214,7 +2214,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_ConstInputDims_failed) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
   auto reduce_pro = EsReduceProd(data0, const_node1, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2248,7 +2248,7 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_with_const_all_reduce) {
   auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 3);
   auto reduce_pro = EsReduceProd(const_node0, const_node1, false);
   ASSERT_EQ(EsSetGraphOutput(reduce_pro, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2286,7 +2286,7 @@ TEST_F(SymbolicShapeComputeUT, test_pad_with_symbols_value) {
   const auto pad = EsPad(data0, const0);
 
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_shape = {Symbol("s0") + Symbol(3), Symbol("s1") + Symbol(3), Symbol("s2") + Symbol(2)};
@@ -2316,7 +2316,7 @@ TEST_F(SymbolicShapeComputeUT, test_pad_with_symbols_value_but_error_shape) {
   const auto pad = EsPad(data0, const0);
 
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -2335,7 +2335,7 @@ TEST_F(SymbolicShapeComputeUT, test_host_compute_input_size_over_limit) {
   auto shape1 = EsShape(data0, 3);  // DT_INT32
   auto fill = EsFill(data0, shape1);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2357,7 +2357,7 @@ TEST_F(SymbolicShapeComputeUT, test_host_compute_type_not_valid) {
   auto fill = EsFill(data0, shape1);
   fill->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT16);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -2373,7 +2373,7 @@ TEST_F(SymbolicShapeComputeUT, test_host_compute_type_uint32) {
   auto fill = EsFill(data0, shape1);
   fill->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_UINT32);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -2389,7 +2389,7 @@ TEST_F(SymbolicShapeComputeUT, test_host_compute_type_int64_t) {
   auto fill = EsFill(data0, shape1);
   fill->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT64);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -2405,7 +2405,7 @@ TEST_F(SymbolicShapeComputeUT, test_host_compute_type_uint64_t) {
   auto fill = EsFill(data0, shape1);
   fill->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_UINT64);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -2424,7 +2424,7 @@ TEST_F(SymbolicShapeComputeUT, test_unsqueeze_hostcompute) {
   auto unsqueeze = EsUnsqueeze(const0, axes.data(), axes.size());
   ASSERT_EQ(EsSetGraphOutput(unsqueeze, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto unsqueeze_node = cg->FindFirstNodeMatchType(UNSQUEEZE);
@@ -2447,7 +2447,7 @@ TEST_F(SymbolicShapeComputeUT, test_unsqueeze_hostcompute_without_symbolic_value
   auto unsqueeze = EsUnsqueeze(data0, axes.data(), axes.size());
   ASSERT_EQ(EsSetGraphOutput(unsqueeze, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto unsqueeze_node = cg->FindFirstNodeMatchType(UNSQUEEZE);
@@ -2493,7 +2493,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_infershape) {
                      static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101), static_cast<int64_t>(0b0111));
   ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   // 跳过hostcompute
@@ -2548,7 +2548,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForGraphWithNodeNotSupportSymbolInfer) 
   auto neg = EsNeg(squaredD);
 
   ASSERT_EQ(EsSetGraphOutput(neg, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -2606,7 +2606,7 @@ TEST_F(SymbolicShapeComputeUT, test_batchmatmulv2_infershape) {
   auto bmmv2 = EsBatchMatMulV2(data0, data1, nullptr, nullptr, false, false, 0);
   ASSERT_EQ(EsSetGraphOutput(bmmv2, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_shape = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s3"), Symbol("s3")};
@@ -2630,7 +2630,7 @@ void EXPECT_ConcatV2DHostComputeTestCommon(EsbGraph *graph_, const GeShape &data
 
   auto concatv2d = EsConcatV2D(inputs.data(), inputs.size(), concat_dim, inputs.size());
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2698,7 +2698,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute4) {
 
   auto concatv2d = EsConcatV2D(inputs.data(), 1, 0, 1);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2729,7 +2729,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute5) {
 
   auto concatv2d = EsConcatV2D(inputs.data(), 3, 0, 3);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2760,7 +2760,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute6_without_value) {
 
   auto concatv2d = EsConcatV2D(inputs.data(), 2, 1, 1);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2792,7 +2792,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute7_concat_dim_not_valid)
 
   auto concatv2d = EsConcatV2D(inputs.data(), 2, 1, 2);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2815,7 +2815,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_GetConstInputDims_failed_n1) {
 
   auto concatv2d = EsConcatV2D(inputs.data(), 1, 1, 1);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2848,7 +2848,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_GetConstInputDims_failed_n2) {
 
   auto concatv2d = EsConcatV2D(inputs.data(), 2, 1, 1);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2880,7 +2880,7 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_get_symbolic_input_failed) {
   std::vector<EsbTensor *> inputs = {data0};
   auto concatv2d = EsConcatV2D(inputs.data(), 1, 1, 1);
   ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
@@ -2914,7 +2914,7 @@ TEST_F(SymbolicShapeComputeUT, test_squeeze_hostcompute) {
   auto squeeze = EsSqueeze(const0, axis.data(), axis.size());
   ASSERT_EQ(EsSetGraphOutput(squeeze, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_value = {Symbol(1), Symbol(2), Symbol(3), Symbol(4), Symbol(5),
@@ -2940,7 +2940,7 @@ TEST_F(SymbolicShapeComputeUT, test_squeeze_all_hostcompute) {
   auto squeeze = EsSqueeze(const0, axis.data(), axis.size());
   ASSERT_EQ(EsSetGraphOutput(squeeze, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_value = {Symbol(1), Symbol(2), Symbol(3), Symbol(4)};
@@ -2967,7 +2967,7 @@ TEST_F(SymbolicShapeComputeUT, test_squeeze_data_hostcompute) {
   std::vector<int64_t> axis = {};
   auto squeeze = EsSqueeze(concat0, axis.data(), axis.size());
   ASSERT_EQ(EsSetGraphOutput(squeeze, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   DataInfo di = {ge::FORMAT_ND, DT_INT64, {1, -1, -1, -1}};
@@ -3008,7 +3008,7 @@ void SelectTestCommon(EsbGraph *graph_, const vector<int32_t> &cond_value, const
 
   auto select = EsSelect(cond, data0, data1);
   ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
@@ -3311,7 +3311,7 @@ TEST_F(SymbolicShapeComputeUT, test_select_inputs_invalid) {
 
   auto select = EsSelect(condition, data0, data1);
   ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
@@ -3340,7 +3340,7 @@ TEST_F(SymbolicShapeComputeUT, test_select_shape_invalid) {
 
   auto select = EsSelect(cond, data0, data1);
   ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
@@ -3368,7 +3368,7 @@ TEST_F(SymbolicShapeComputeUT, test_select_broadcast_failed1) {
 
   auto select = EsSelect(cond, data0, data1);
   ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
@@ -3398,7 +3398,7 @@ TEST_F(SymbolicShapeComputeUT, test_select_broadcast_failed2) {
 
   auto select = EsSelect(cond, data0, data1);
   ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
@@ -3440,7 +3440,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_const_hostcompute_batch_dim_0_success
 
   auto gather_v2 = EsGatherV2(param_const, indice_const, axis_const, 0, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_value = {
@@ -3488,7 +3488,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_const_hostcompute_batch_dim_1_success
 
   auto gather_v2 = EsGatherV2(param_const, indice_const, axis_const, -2, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -3537,7 +3537,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_const_hostcompute_batch_dim_2_success
 
   auto gather_v2 = EsGatherV2(param_const, indice_const, axis_const, 2, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_symbolic_value = {
@@ -3575,7 +3575,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_symbol_value_hostcompute_batch_dim_0_
 
   auto gather_v2 = EsGatherV2(shape1, indice_const, axis_const, 0, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, -1, 3, -1}};
@@ -3622,7 +3622,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_scalar_param_hostcompute_batch_dim_0_
 
   auto gather_v2 = EsGatherV2(param_const, indice_const, axis_const, 0, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_dim = {Symbol(2), Symbol(3)};
@@ -3655,7 +3655,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_scalar_indices_hostcompute_batch_dim_
 
   auto gather_v2 = EsGatherV2(shape1, indice_const, axis_const, 0, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, -1, 3, -1}};
@@ -3704,7 +3704,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_const_hostcompute_batch_dim_2_equal_t
 
   auto gather_v2 = EsGatherV2(param_const, indice_const, axis_const, 2, false, false);
   ASSERT_EQ(EsSetGraphOutput(gather_v2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   std::vector<Expression> expect_dim = {Symbol(2), Symbol(2), Symbol(2)};
@@ -3728,7 +3728,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphUnkownDimNum) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3781,7 +3781,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphInvalidShapeDynamic) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3826,7 +3826,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphInvalidShapeStatic) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3876,7 +3876,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphInputData0IsEmpty) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3926,7 +3926,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphScalar) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3977,7 +3977,7 @@ TEST_F(SymbolicShapeComputeUT, test_clean_symbolic_value_when_infer_two_times) {
   auto reshape = EsReshape(data0, shape, 0, -1);
   reshape->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -4015,7 +4015,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphShapeNEOriginShape) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);

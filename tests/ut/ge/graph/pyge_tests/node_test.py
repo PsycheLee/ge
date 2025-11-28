@@ -58,7 +58,7 @@ class TestNode:
         builder.set_graph_output(const_tensor, 1)
 
         # 构建图
-        return builder.build_and_reset()
+        return builder.build()
 
     @pytest.fixture
     def node(self, graph):

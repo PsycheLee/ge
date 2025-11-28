@@ -70,7 +70,7 @@ EsbGraph *EsGetOwnerGraph(EsbTensor *tensor);
  * @param graph
  * @return
  */
-void *EsBuildGraphAndReset(EsbGraph *graph);
+void *EsBuildGraph(EsbGraph *graph);
 
 #ifdef __cplusplus
 }

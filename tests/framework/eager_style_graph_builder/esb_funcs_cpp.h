@@ -94,10 +94,7 @@ class Graph {
     return EsSetGraphOutput(tensor.tensor_, index);
   }
   std::unique_ptr<ge::Graph> Build() const {
-        return std::unique_ptr<ge::Graph>(static_cast<ge::Graph *>(EsBuildGraphAndReset(graph_.get())));
-  }
-  std::unique_ptr<ge::Graph> BuildAndReset() const {
-    return Build();
+    return std::unique_ptr<ge::Graph>(static_cast<ge::Graph *>(EsBuildGraph(graph_.get())));
   }
   std::unique_ptr<ge::Graph> Build(const std::vector<Tensor> &outputs) {
     for (size_t i = 0U; i < outputs.size(); ++i) {
