@@ -1148,6 +1148,30 @@ TEST_F(UtestGraphPreproces, IsDynamicDimsNoPositive) {
   EXPECT_EQ(ret, true);
 }
 
+// test autofuse dynamic shape scene
+TEST_F(UtestGraphPreproces, IsDynamicDimsNoPositiveAndAutofuse) {
+  setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  ge::GraphPrepare graph_prepare;
+
+  ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
+  OpDescPtr op_desc = CreateOpDesc("framework_op", FRAMEWORKOP);
+  std::vector<int64_t> shape = {-1,2,2,2};
+
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, CONSTANT));
+  GeTensorDesc tensor_desc(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc, 128);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->SetOutputOffset({0});
+  auto node_ptr = graph->AddNode(op_desc);
+  graph_prepare.options_.input_shape = "2,2,2,2";
+  std::map<std::string, std::string> options;
+  options.insert(std::pair<std::string, std::string>("ge.jit_compile", "1"));
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  const auto ret = graph_prepare.IsDynamicDims(node_ptr);
+  EXPECT_EQ(ret, true);
+  unsetenv("AUTOFUSE_FLAGS");
+}
+
 TEST_F(UtestGraphPreproces, CheckUserInputInitFailed) {
   ge::GraphPrepare graph_prepare;
 

@@ -7200,3 +7200,47 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
   ge::GetThreadLocalContext().SetSessionOption(session_options);
 }
+
+TEST_F(GraphCompilerTest, test_UpdateInputWithHintShape_hint_shape_not_empty_all_inputs_unknown_shape) {
+  GraphManager graph_manager;
+  std::vector<GeShape> hint_shape;
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  std::vector<GeTensor> inputs;
+  GeTensorDesc tensor;
+  tensor.SetShape(GeShape({-1, 1, 3}));
+  tensor.SetOriginShape(GeShape({-1, 1, 3}));
+  inputs.emplace_back(tensor);
+  inputs.emplace_back(tensor);
+  EXPECT_EQ(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
+}
+
+TEST_F(GraphCompilerTest, test_UpdateInputWithHintShape_hint_shape_not_empty_one_input_unknown_shape) {
+  GraphManager graph_manager;
+  std::vector<GeShape> hint_shape;
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  std::vector<GeTensor> inputs;
+  GeTensorDesc tensor;
+  tensor.SetShape(GeShape({-1, 1, 3}));
+  tensor.SetOriginShape(GeShape({-1, 1, 3}));
+  inputs.emplace_back(tensor);
+  GeTensorDesc tensor1;
+  tensor1.SetShape(GeShape({2, 1, 3}));
+  tensor1.SetOriginShape(GeShape({2, 1, 3}));
+  inputs.emplace_back(tensor1);
+  EXPECT_EQ(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
+}
+
+TEST_F(GraphCompilerTest, test_UpdateInputWithHintShape_hint_shape_error) {
+  GraphManager graph_manager;
+  std::vector<GeShape> hint_shape;
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  std::vector<GeTensor> inputs;
+  GeTensorDesc tensor;
+  tensor.SetShape(GeShape({-1, 1, 3}));
+  tensor.SetOriginShape(GeShape({-1, 1, 3}));
+  inputs.emplace_back(tensor);
+  inputs.emplace_back(tensor);
+  EXPECT_NE(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
+}

@@ -53,6 +53,7 @@ DECLARE_string(op_select_implmode);
 DECLARE_string(optypelist_for_implmode);
 DECLARE_string(allow_hf32);
 DECLARE_string(compression_optimize_conf);
+DECLARE_string(input_hint_shape);
 
 // Atc基类，涉及atc入口的可以继承此类
 class AtcTest : public testing::Test {
@@ -99,6 +100,7 @@ class AtcTest : public testing::Test {
     FLAGS_optypelist_for_implmode = "";
     FLAGS_allow_hf32 = "";
     FLAGS_compression_optimize_conf = "";
+    FLAGS_input_hint_shape.clear();
   }
 };
 #endif  // AIR_CXX_TESTS_FRAMEWORK_GE_RUNNING_ENV_INCLUDE_GE_RUNNING_ENV_ATC_UTILS_H_

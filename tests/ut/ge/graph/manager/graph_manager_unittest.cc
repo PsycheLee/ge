@@ -1820,6 +1820,39 @@ TEST_F(UtestGraphManagerTest, test_StartForRunGraph) {
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
+// test autofuse env and input not empty
+TEST_F(UtestGraphManagerTest, test_StartForRunGraph_failed) {
+  setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  GraphManager graph_manager;
+  std::map<std::string, std::string> options = {};
+  StubExecutorFail executor;
+  EXPECT_EQ(graph_manager.Initialize(options), SUCCESS);
+  EXPECT_EQ(graph_manager.Initialize(options), SUCCESS);
+  graph_manager.executor_ = &executor;
+  GraphId graph_id2 = 1;
+  const GraphNodePtr graph_node2 = MakeShared<ge::GraphNode>(graph_id2);
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  ge_root_model->SetModelId(1);
+  graph_node2->SetGeRootModel(ge_root_model);
+  graph_node2->SetBuildFlag(true);
+  graph_node2->SetLoadFlag(false);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node2->SetGraph(graph_ptr);
+  graph_manager.AddGraphNode(graph_id2, graph_node2);
+  std::vector<GeTensor> inputs;
+  for (const auto &node : compute_graph->GetInputNodes()) {
+    const auto &tensor_desc = node->GetOpDesc()->GetOutputDesc(0U);
+    inputs.emplace_back(tensor_desc);
+  }
+  uint64_t session_id = 1;
+  EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, ge_root_model, session_id), FAILED);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+  unsetenv("AUTOFUSE_FLAGS");
+}
+
 TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
   DEF_GRAPH(dynamic_graph) {
     // dic order: data0 data1 data2 data3
@@ -5246,5 +5279,64 @@ TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_is_running) {
   ge_root_model->Initialize(compute_graph);
   bool async = false;
   EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_ALREADY_RUNNING);
+}
+
+TEST_F(UtestGraphManagerTest, test_UpdateInputWithHintShape_hint_shape_empty) {
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<GeShape> hint_shape;
+  std::vector<GeTensor> inputs;
+  EXPECT_EQ(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_UpdateInputWithHintShape_hint_shape_not_empty_all_inputs_unknown_shape) {
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<GeShape> hint_shape;
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  std::vector<GeTensor> inputs;
+  GeTensorDesc tensor;
+  tensor.SetShape(GeShape({-1, 1, 3}));
+  tensor.SetOriginShape(GeShape({-1, 1, 3}));
+  inputs.emplace_back(tensor);
+  inputs.emplace_back(tensor);
+  EXPECT_EQ(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_UpdateInputWithHintShape_hint_shape_not_empty_one_input_unknown_shape) {
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<GeShape> hint_shape;
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  std::vector<GeTensor> inputs;
+  GeTensorDesc tensor;
+  tensor.SetShape(GeShape({-1, 1, 3}));
+  tensor.SetOriginShape(GeShape({-1, 1, 3}));
+  inputs.emplace_back(tensor);
+  GeTensorDesc tensor1;
+  tensor1.SetShape(GeShape({2, 1, 3}));
+  tensor1.SetOriginShape(GeShape({2, 1, 3}));
+  inputs.emplace_back(tensor1);
+  EXPECT_EQ(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_UpdateInputWithHintShape_hint_shape_error) {
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<GeShape> hint_shape;
+  hint_shape.emplace_back(GeShape({2, 1, 3}));
+  std::vector<GeTensor> inputs;
+  GeTensorDesc tensor;
+  tensor.SetShape(GeShape({-1, 1, 3}));
+  tensor.SetOriginShape(GeShape({-1, 1, 3}));
+  inputs.emplace_back(tensor);
+  inputs.emplace_back(tensor);
+  EXPECT_NE(graph_manager.UpdateInputWithHintShape(hint_shape, inputs), SUCCESS);
 }
 } // namespace ge

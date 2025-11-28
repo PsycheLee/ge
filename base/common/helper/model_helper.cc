@@ -778,9 +778,8 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   const auto &root_graph = ge_root_model->GetRootGraph();
   GE_ASSERT_NOTNULL(root_graph);
   auto asc_node = root_graph->FindFirstNodeMatchType("AscBackend");
-  if (asc_node != nullptr) {
-    is_offline_ = true;
-    save_to_file_ = false;
+  bool has_asc_node = (asc_node != nullptr);
+  if (has_asc_node) {
     is_need_compress_ = false;
     GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.", ge_root_model->GetModelId());
   }
@@ -789,7 +788,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   // only save in model index 0
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = ge::MakeShared<OmFileSaveHelper>();
   GE_CHECK_NOTNULL(om_file_save_helper);
-  if (is_offline_) {
+  if (is_offline_ || has_asc_node) {
     GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
         output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
   }
