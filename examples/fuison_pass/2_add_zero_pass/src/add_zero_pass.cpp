@@ -41,18 +41,19 @@ class AddZeroPass : public PatternFusionPass {
   |o>     \     /
   |o>       Add
   |o>--------------------
-  上图为PatternGraphs定义的pattern结构
+  上图为Patterns定义的pattern结构
   通过此处定义的pattern在graph中匹配拓扑
   */
-  std::vector<GraphUniqPtr> PatternGraphs() override {
+  std::vector<PatternUniqPtr> Patterns() override {
     std::cout << "Define pattern for AddZeroPass" << std::endl;
-    std::vector<std::unique_ptr<Graph>> pattern_graphs;
+    std::vector<PatternUniqPtr> patterns;
     auto graph_builder = es::EsGraphBuilder("pattern");
     auto a = graph_builder.CreateInput(0);
     auto b = es::Const(graph_builder);
     auto add = es::Add(a, b);
-    pattern_graphs.emplace_back(graph_builder.Build({add}));
-    return pattern_graphs;
+    auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build({add})));
+    patterns.emplace_back(std::move(pattern));
+    return patterns;
   }
 
   // 判断符合pattern结构的拓扑中，Const是否为0

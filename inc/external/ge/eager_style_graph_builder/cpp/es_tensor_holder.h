@@ -172,6 +172,12 @@ class EsTensorHolder {
   }
 
   /**
+   * @brief 获取输出索引
+   * @return 输出索引
+   */
+  int32_t GetProducerOutIndex() const;
+
+  /**
    * @brief 获取产生该张量的图节点
    * @return 返回图节点指针
    */
