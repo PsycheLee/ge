@@ -14,7 +14,9 @@ file(GLOB_RECURSE PROTO_LIST RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "${METADEF_PROTO_DIR}/om.proto"
         "${METADEF_PROTO_DIR}/insert_op.proto"
         "${METADEF_PROTO_DIR}/var_manager.proto"
-        "${METADEF_PROTO_DIR}/flow_model.proto")
+        "${METADEF_PROTO_DIR}/flow_model.proto"
+        "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+        "${METADEF_PROTO_DIR}/task_mobile.proto")
 
 protobuf_generate(fe_st_whole_process PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 
