@@ -35,13 +35,17 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
     if constexpr (std::is_same<T, float>::value) {
       Sqrt(float_sqrt[0], src[calc_size], max_repeat_calc_size);
+      PipeBarrier<PIPE_V>();
       Div(dst[calc_size], blk_tensor_with_value_1[0], float_sqrt[0],
           ONE_REPEAT_BYTE_SIZE / sizeof(float), max_repeat, div_repeat);
     } else {
       Cast(float_sqrt[0], src[calc_size], RoundMode::CAST_NONE, max_repeat_calc_size);
+      PipeBarrier<PIPE_V>();
       Sqrt(float_sqrt[0], float_sqrt[0], max_repeat_calc_size);
+      PipeBarrier<PIPE_V>();
       Div(float_sqrt[0], blk_tensor_with_value_1[0], float_sqrt[0],
           ONE_REPEAT_BYTE_SIZE / sizeof(float), max_repeat, div_repeat);
+      PipeBarrier<PIPE_V>();
       Cast(dst[calc_size], float_sqrt[0], RoundMode::CAST_NONE, max_repeat_calc_size);
     }
   }
@@ -52,12 +56,16 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
     int repeat = (size - calc_size) / one_repeat_calc_size;
     if constexpr (std::is_same<T, float>::value) {
       Sqrt(float_sqrt[0], src[calc_size], repeat * one_repeat_calc_size);
+      PipeBarrier<PIPE_V>();
       Div(dst[calc_size], blk_tensor_with_value_1[0], float_sqrt[0], ONE_REPEAT_BYTE_SIZE / sizeof(float), repeat, div_repeat);
     } else {
       Cast(float_sqrt[0], src[calc_size], RoundMode::CAST_NONE, repeat * one_repeat_calc_size);
+      PipeBarrier<PIPE_V>();
       Sqrt(float_sqrt[0], float_sqrt[0], repeat * one_repeat_calc_size);
+      PipeBarrier<PIPE_V>();
       Div(float_sqrt[0], blk_tensor_with_value_1[0], float_sqrt[0],
           ONE_REPEAT_BYTE_SIZE / sizeof(float), repeat, div_repeat);
+      PipeBarrier<PIPE_V>();
       Cast(dst[calc_size], float_sqrt[0], RoundMode::CAST_NONE, repeat * one_repeat_calc_size);
     }
     calc_size += repeat * one_repeat_calc_size;
@@ -68,13 +76,17 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
     div_repeat.blockNumber = (size - calc_size + ONE_BLK_SIZE / sizeof(float) - 1) / (ONE_BLK_SIZE / sizeof(float));
     if constexpr (std::is_same<T, float>::value) {
       Sqrt(float_sqrt[0], src[calc_size], size - calc_size);
+      PipeBarrier<PIPE_V>();
       Div(dst[calc_size], blk_tensor_with_value_1[0], float_sqrt[0],
           div_repeat.blockNumber * (ONE_BLK_SIZE / sizeof(float)), 1, div_repeat);
     } else {
       Cast(float_sqrt[0], src[calc_size], RoundMode::CAST_NONE, size - calc_size);
+      PipeBarrier<PIPE_V>();
       Sqrt(float_sqrt[0], float_sqrt[0], size - calc_size);
+      PipeBarrier<PIPE_V>();
       Div(float_sqrt[0], blk_tensor_with_value_1[0], float_sqrt[0],
           div_repeat.blockNumber * (ONE_BLK_SIZE / sizeof(float)), 1,div_repeat);
+      PipeBarrier<PIPE_V>();
       Cast(dst[calc_size], float_sqrt[0], RoundMode::CAST_NONE, size - calc_size);
     }
   }
