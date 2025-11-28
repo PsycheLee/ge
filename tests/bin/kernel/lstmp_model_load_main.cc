@@ -16,7 +16,7 @@
 
 namespace  gert {
 ge::graphStatus lstsmpGraphExec() {
-  rtSetDevice(0);
+  rtSetDevice(0); 
   ge::graphStatus error_code;
   auto model_executor = gert::LoadExecutorFromFile("./lstmp_input_256_nocast.om", error_code);
   GE_CHK_GRAPH_STATUS_RET(model_executor->Load(),"load model executor failed") ;
