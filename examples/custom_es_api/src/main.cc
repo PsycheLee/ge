@@ -1,0 +1,38 @@
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+
+#include "es_Add.h"
+#include "graph/graph.h"
+#include "my_ConcatD.h"
+#include "my_Conv2D.h"
+#include "my_IdentityN.h"
+
+
+using namespace ge;
+using namespace ge::es;
+
+void DumpGraph(ge::Graph &graph, const std::string &prefix) {
+     graph.DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString(prefix.c_str()));
+}
+
+std::unique_ptr<ge::Graph> MakeOwnGraphByEs() {
+  auto graph_builder = std::make_unique<EsGraphBuilder>("MakeOwnGraph");
+  auto input0 = graph_builder->CreateInput(0, "input0", ge::DT_INT64, ge::FORMAT_ND, {2, 3});
+  auto input1 = graph_builder->CreateInput(1, "input1", ge::DT_INT64, ge::FORMAT_ND, {2, 3});
+  auto add = Add(input0, input1);
+  auto conv2d = MyConv2D(add, ge::FORMAT_NHWC, input1, ge::FORMAT_NHWC, nullptr, nullptr, {1}, {1});
+  auto identityN = MyIdentityN({add, conv2d});
+  auto concatD = MyConcatD(identityN, 1);
+  (void)graph_builder->SetOutput(concatD, 0);
+  return graph_builder->Build();
+}
+
+int main() {
+  std::cout << "start main func" << std::endl;
+  std::unique_ptr<ge::Graph> graph = MakeOwnGraphByEs();
+  DumpGraph(*graph, "make_own_graph");
+  std::cout << "dumped graph name is make_own_graph" << std::endl;
+}

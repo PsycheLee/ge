@@ -128,6 +128,17 @@ inline GNode **VecGNodesToArray(std::vector<GNode> nodes, size_t *node_num) {
   return c_nodes;
 }
 
+inline int64_t *VecDimsToArray(std::vector<int64_t> dims, size_t *dims_num) {
+  GE_ASSERT_NOTNULL(dims_num);
+  *dims_num = dims.size();
+  auto c_dims = new (std::nothrow) int64_t[*dims_num];
+  GE_ASSERT_NOTNULL(c_dims);
+  for (size_t i = 0U; i < *dims_num; ++i) {
+    c_dims[i] = dims.at(i);
+  }
+  return c_dims;
+}
+
 inline const char *AscendStringToChar(const AscendString &s) {
   return MallocCopyString(s.GetString());
 }

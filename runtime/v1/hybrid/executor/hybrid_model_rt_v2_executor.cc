@@ -48,7 +48,6 @@ constexpr uint32_t kMaxThreadNum = 16U;
 constexpr uint64_t kMaxStringSize = 1024U;
 const std::string kGuardCheckSoName = "libguard_check.so";
 constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
-constexpr uint64_t kMemAlignSize = 32U;
 const std::string kVectorcoreNum = "ge.vectorcoreNum";
 
 struct VarMgrNodes {
@@ -1274,61 +1273,14 @@ Status HybridModelRtV2Executor::Execute(ExecuteArgs &args) {
   return Execute(input_data, args);
 }
 
-void HybridModelRtV2Executor::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
-  GELOGD("Prepare data for batch memcpy, idx: %zu", idx);
-  output.dsts.emplace_back(input.mem_addr);
-  output.srcs.emplace_back(input.data_buf.data);
-  output.sizes.emplace_back(input.data_buf.length);
-  output.attr_idxs.emplace_back(idx);
-
-  rtMemcpyBatchAttr attr;
-  attr.srcLoc.type = RT_MEMORY_LOC_HOST;
-
-  attr.dstLoc.type = RT_MEMORY_LOC_DEVICE;
-  attr.dstLoc.id = input.device_id;
-  output.attrs.emplace_back(attr);
-
-  output.fallback_copy_infos.push_back({input.mem_addr, input.data_buf.data, input.data_buf.length, input.data_buf.placement, input.data_size});
-  idx++;
-}
-
-Status HybridModelRtV2Executor::TryBatchMemcpy(BatchMemcpyArgs &args) {
-  if (args.dsts.size() == 1) {
-    // input.data_buf.length  uint64_t dst_length
-    auto &data_buf = args.fallback_copy_infos[0];
-    GELOGW("The switch of input_batch_cpy is open but only one h2d input exists, fallback individual memcpy");
-    rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, RT_MEMCPY_HOST_TO_DEVICE);
-    if (single_ret != RT_ERROR_NONE) {
-      GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
-      return RT_FAILED;
-    }
-    return SUCCESS;
-  }
-  size_t fail_idx = -1;
-  rtError_t ret =
-      rtsMemcpyBatch(const_cast<void **>(args.dsts.data()), const_cast<void **>(args.srcs.data()),
-                     const_cast<size_t *>(args.sizes.data()), args.dsts.size(), const_cast<rtMemcpyBatchAttr *>(args.attrs.data()),
-                     const_cast<size_t *>(args.attr_idxs.data()), args.attrs.size(), &fail_idx);
-  if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
-    GELOGW("Batch memcpy not supported, ret=%d, fallback to individual memcpy.", ret);
-    for (const auto &data_buf : args.fallback_copy_infos) {
-      rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, RT_MEMCPY_HOST_TO_DEVICE);
-      if (single_ret != RT_ERROR_NONE) {
-        GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
-        return RT_FAILED;
-      }
-    }
-    GELOGD("Fallback individual memcpy completed successfully for %zu items", args.fallback_copy_infos.size());
-    return SUCCESS;
-  }
-
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "Batch memcpy failed, ret=%d, failed index=%zu", ret, fail_idx);
-    return RT_FAILED;
-  }
-
-  GELOGD("Batch memcpy success for %zu items", args.dsts.size());
-  return SUCCESS;
+void HybridModelRtV2Executor::ResetMemcpyBatchParams() {
+  memcpy_batch_params_.dsts.clear();
+  memcpy_batch_params_.dst_aligned_sizes.clear();
+  memcpy_batch_params_.srcs.clear();
+  memcpy_batch_params_.src_sizes.clear();
+  memcpy_batch_params_.attrs.clear();
+  memcpy_batch_params_.attr_idxs.clear();
+  memcpy_batch_params_.device_id = 0;
 }
 
 Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs &args) {
@@ -1352,7 +1304,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
 
   int32_t cur_device_id = -1;
   if (run_ctx_.enable_input_batch_cpy_) {
-    batch_memcpy_args_.Clear();
+    ResetMemcpyBatchParams();
     GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
   }
   size_t idx = 0;
@@ -1370,35 +1322,31 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
           gert::TensorData(input_data.blobs[i].data, nullptr, input_data.blobs[i].length, gert::kOnDeviceHbm));
     } else {
       MemBlock *mem_block_to_keep = nullptr;
+      memcpy_batch_params_.device_id = cur_device_id;
       if (run_ctx_.enable_input_batch_cpy_) {
-        GE_CHECK_LE(input_data.blobs[i].length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
-        const auto data_size = ((input_data.blobs[i].length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
-        auto mem_block = allocator->Malloc(data_size);
-        GE_ASSERT_NOTNULL(mem_block);
-        GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", data_size);
-        mem_block_to_keep = mem_block;
-        input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
-        if (input_data.blobs[i].length <= 0) {
+        auto ge_tensor_length = input_data.blobs[i].length;
+        size_t data_size = 0U;
+        TensorTransUtils::AllocDeviceMemory(allocator, ge_tensor_length, *input, mem_block_to_keep, data_size);
+        if (ge_tensor_length <= 0) {
           GELOGD("Skip input[%zu] with length %zu, no need to execute rtMemcpy.", i, input_data.blobs[i].length);
           input_mem_block.emplace_back(mem_block_to_keep);
           continue;
         }
-        BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = input_data.blobs[i], .data_size = data_size, .mem_addr = input->GetAddr()};
-        PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+        MemcpyParam memcpy_param {input->GetAddr(), data_size, input_data.blobs[i].data, input_data.blobs[i].length, idx++};
+        TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
       } else {
         GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(allocator, input_data.blobs[i].data,
                                                                        input_data.blobs[i].length, *input, mem_block_to_keep));
         GE_ASSERT_NOTNULL(mem_block_to_keep);
       }
-
       input_mem_block.emplace_back(mem_block_to_keep);
     }
     GELOGI("  Input %zu %s", i, DebugString(*input).c_str());
   }
   GE_ASSERT_SUCCESS(CheckInputIsOnDevice());
 
-  if (run_ctx_.enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
-    GE_ASSERT_SUCCESS(TryBatchMemcpy(batch_memcpy_args_));
+  if (!memcpy_batch_params_.dsts.empty()) {
+    GE_ASSERT_SUCCESS(TensorTransUtils::TryBatchMemcpy(memcpy_batch_params_));
   }
 
   if (!args.outputs.empty()) {
@@ -1502,7 +1450,7 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
 
   int32_t cur_device_id = -1;
   if (run_ctx_.enable_input_batch_cpy_) {
-    batch_memcpy_args_.Clear();
+    ResetMemcpyBatchParams();
     GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
   }
   size_t idx = 0;
@@ -1528,24 +1476,17 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
     } else {
       MemBlock *mem_block_to_keep = nullptr;
       if (run_ctx_.enable_input_batch_cpy_) {
-        const auto arg_input_size = arg_input.GetSize();
-        GE_CHECK_LE(arg_input_size, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
-        const auto data_size =
-            ((arg_input_size + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
-        auto mem_block = allocator->Malloc(data_size);
-        GE_ASSERT_NOTNULL(mem_block);
-        GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", data_size);
-        mem_block_to_keep = mem_block;
-        ref_input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
-        if (arg_input_size == 0) {
+        const auto src_tensor_length = arg_input.GetSize();
+        size_t data_size = 0U;
+        GE_ASSERT_SUCCESS(TensorTransUtils::AllocDeviceMemory(allocator, src_tensor_length, *ref_input, mem_block_to_keep, data_size));
+        if (src_tensor_length == 0) {
           GELOGD("Skip ref_input[%zu] with length %zu, no need to execute rtMemcpy.", i, arg_input.GetSize());
           input_mem_block.emplace_back(mem_block_to_keep);
           continue;
         }
-        DataBuffer data_buffer(const_cast<void *>(arg_input.GetAddr()), arg_input.GetSize());
-        BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = data_buffer,
-                                            .data_size = data_size, .mem_addr = ref_input->GetAddr()};
-        PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+        MemcpyParam memcpy_param {ref_input->GetAddr(), data_size, const_cast<void *>(arg_input.GetAddr()),
+                              src_tensor_length, idx++};
+        TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
       } else {
         GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(allocator, arg_input.GetAddr(),
             arg_input.GetSize(), *ref_input, mem_block_to_keep));
@@ -1558,8 +1499,8 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
   }
   GE_ASSERT_SUCCESS(CheckInputIsOnDevice());
 
-  if (run_ctx_.enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
-    GE_ASSERT_SUCCESS(TryBatchMemcpy(batch_memcpy_args_));
+  if (!memcpy_batch_params_.dsts.empty()) {
+    GE_ASSERT_SUCCESS(TensorTransUtils::TryBatchMemcpy(memcpy_batch_params_));
   }
 
   outputs.clear();

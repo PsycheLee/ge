@@ -28,6 +28,15 @@ class IRMetaData {
         ir_inputs.emplace_back(name, input_type);
       }
     }
+    void RemoveIrInput(const std::string &name) {
+      if (ir_input_names.erase(name) > 0) {
+        ir_inputs.erase(std::remove_if(ir_inputs.begin(), ir_inputs.end(),
+                                       [&name](const std::pair<std::string, IrInputType> &pair) {
+                                         return pair.first == name;
+                                       }),
+                       ir_inputs.end());
+      }
+    }
     std::unordered_set<std::string> ir_input_names;
     std::vector<std::pair<std::string, IrInputType>> ir_inputs;
   };
@@ -49,6 +58,7 @@ class IRMetaData {
   void AppendIrInput(std::string name, IrInputType input_type);
   const std::vector<std::pair<std::string, IrInputType>> &GetIrInputs() const;
   IrInputType GetIrInputType(const std::string &name) const;
+  void RemoveIrInput(const std::string &name);
 
   void AppendIrOutput(std::string name, IrOutputType output_type);
   const std::vector<std::pair<std::string, IrOutputType>> &GetIrOutputs() const;
@@ -65,6 +75,7 @@ class IRMetaData {
 
   void AppendIrAttrName(std::string name);
   const std::vector<std::string> &GetIrAttrNames() const;
+  void RemoveIrAttrName(const std::string &name);
 
   void RegisterSubgraphIrName(const std::string &name, const SubgraphType type);
   const std::map<std::string, SubgraphType> &GetSubgraphIrNames() const;

@@ -24,68 +24,7 @@ namespace ge {
 static constexpr const char *const kIndentZero = "";   // 0个空格
 static constexpr const char *const kIndentTwo = "  ";  // 2个空格
 static constexpr const char *const kNetOutput = "NetOutput";
-static constexpr int32_t kAttrTensorShowNum = 6;
-static constexpr int32_t kAttrTensorShowNumHalf = static_cast<int32_t>(kAttrTensorShowNum / 2);
-// FP16 常量定义
-static constexpr uint16_t kFp16ManMask = 0x03FFU;
-static constexpr int16_t kFp16ExpBias = 15;
-static constexpr int16_t kFp32ExpBias = 127;
-static constexpr uint16_t kFp16ManHideBit = 0x0400U;
 
-// Union for type punning to avoid strict aliasing violation
-union Fp32Bits {
-  uint32_t u;
-  float f;
-};
-
-/**
- * @brief 将 FP16 (uint16_t) 转换为 float
- * @param fp16_val FP16 的位模式 (uint16_t)
- * @return 转换后的 float 值
- * @note 参考 compiler/engines/nn_engine/utils/common/math_util.cc 的实现
- * 当前不能反向依赖，所以自己实现了一份
- */
-inline float Fp16ToFloat(uint16_t fp16_val) {
-  // 提取符号位、指数位、尾数位
-  uint16_t sign = (fp16_val >> 15) & 0x1U;
-  int16_t exp = (fp16_val >> 10) & 0x1FU;
-  uint16_t man = ((fp16_val >> 0) & 0x3FFU) | ((((fp16_val >> 10) & 0x1FU) > 0 ? 1U : 0U) * 0x400U);
-
-  // 处理无穷大和 NaN（exp == 0x1F）
-  if (exp == 0x1F) {
-    Fp32Bits result_bits{};
-    result_bits.u =
-        (static_cast<uint32_t>(sign) << 31) | (0xFFU << 23) | ((static_cast<uint32_t>(man) & kFp16ManMask) << 13);
-    return result_bits.f;
-  }
-
-  // 对于非规格化数，将指数设为1（为规范化做准备）
-  if (exp == 0) {
-    exp = 1;
-  }
-
-  while (man != 0 && (man & kFp16ManHideBit) == 0) {
-    man <<= 1;
-    exp--;
-  }
-
-  auto fp32_sign = static_cast<uint32_t>(sign);
-  uint32_t fp32_exp;
-  uint32_t fp32_man;
-
-  if (man == 0) {
-    fp32_exp = 0;
-    fp32_man = 0;
-  } else {
-    // 转换为 FP32 格式
-    fp32_exp = static_cast<uint32_t>(exp - kFp16ExpBias + kFp32ExpBias);
-    fp32_man = (static_cast<uint32_t>(man) & kFp16ManMask) << 13;
-  }
-
-  Fp32Bits fp32_bits{};
-  fp32_bits.u = (fp32_sign << 31) | (fp32_exp << 23) | (fp32_man & 0x7FFFFFU);
-  return fp32_bits.f;
-}
 class ReadableDump {
  private:
   class OutputHandler;
@@ -231,8 +170,6 @@ class ReadableDump {
    * @param output_handler 节点输出处理器
    */
   static void GenGraphOutput(std::stringstream &graph_output_ss, const Node *net_output, OutputHandler &output_handler);
-
-  static std::string ConvertTensorValue(const Tensor &tensor, DataType value_type, const std::string &sep);
 };
 }  // namespace ge
 

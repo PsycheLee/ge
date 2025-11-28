@@ -21,7 +21,12 @@
 #include "graph/op_desc.h"
 
 namespace fs = std::experimental::filesystem;
-void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix);
+namespace ge {
+namespace es {
+void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix,
+                       const std::string &exclude_ops);
+}  // namespace es
+}  // namespace ge
 namespace {
 auto Normalize = [](const std::string &code) {
   std::string str = code;
@@ -35,7 +40,7 @@ class GenImplLLT : public ::testing::Test {
   void SetUp() override {
     // 创建测试输出目录
     test_output_dir_ = "./test_gen_output/";
-    GenEsImpl(test_output_dir_, ge::es::kEsCodeGenDefaultModelName, ge::es::kEsCodeGenDefaultPrefixGuard);
+    ge::es::GenEsImpl(test_output_dir_, ge::es::kEsCodeGenDefaultModelName, ge::es::kEsCodeGenDefaultPrefixGuard, ge::es::kEsCodeGenDefaultExcludeOps);
   }
 
   void TearDown() override {
@@ -49,14 +54,14 @@ class GenImplLLT : public ::testing::Test {
 
 TEST_F(GenImplLLT, InvalidOutputDir) {
   // 准备测试参数
-  char *argv[] = {"gen_esb", "/not_exist/", "UTEST", "BUILT_IN"};
+  char *argv[] = {"gen_esb", "/not_exist/", "UTEST", "BUILT_IN", ""};
 
-  GenEsImpl(argv[1], argv[2], argv[3]);
+  ge::es::GenEsImpl(argv[1], argv[2], argv[3], argv[4]);
 
   EXPECT_FALSE(fs::exists("/not_exist/"));
   argv[0] = "gen_esb";
   argv[1] = "./test_gen_output";
-  GenEsImpl(argv[1], argv[2], argv[3]);
+  ge::es::GenEsImpl(argv[1], argv[2], argv[3], argv[4]);
   EXPECT_TRUE(fs::exists("./test_gen_output/"));
 }
 

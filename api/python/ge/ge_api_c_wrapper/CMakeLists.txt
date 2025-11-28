@@ -14,4 +14,5 @@ target_link_libraries(graph_wrapper PRIVATE
         -ldl
         air_headers
         ge_runner
+        $<$<CONFIG:Release>:-s>
 )

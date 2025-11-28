@@ -109,6 +109,55 @@ def _flatten_and_infer_shape(value: List['TensorLike']) -> Tuple[List['Number'],
     return _recurse(value)
 
 
+def _unflatten(value: List['Number'], shape: List[int]) -> List['TensorLike']:
+    """
+    Unflatten data
+
+    Args:
+        value: flattened data like [1,2,3,4,5,6]
+        shape: list of shape like [2,3]
+    Returns:
+        List of TensorLike
+
+    Raises:
+        ValueError: If shape is empty
+        ValueError: If shape and value does not match
+    """
+
+    # shape check
+    if not shape:
+        raise ValueError("Shape cannot be empty")
+
+    # length check 
+    total_size = 1
+    for dim in shape:
+        total_size *= dim
+
+    if len(value) != total_size:
+        raise ValueError(
+            f"Length of list {len(value)} does not match shape {total_size}"
+        )
+
+    # recurse
+    def _recurse(flat_values, shape):
+        # last dimension
+        if len(shape) == 1:
+            return flat_values[:shape[0]]
+
+        size = shape[0]
+        step = int(len(flat_values) / size)
+        result = []
+        index = 0
+
+        for _ in range(size):
+            block = flat_values[index:index + step]
+            result.append(_recurse(block, shape[1:]))
+            index += step
+
+        return result
+
+    return _recurse(value, shape)
+
 def _convert_scalar_to_tensor_holder(value: 'Number', owner_builder: 'GraphBuilder') -> 'TensorHolder':
     """
     Convert scalar to TensorHolder object.

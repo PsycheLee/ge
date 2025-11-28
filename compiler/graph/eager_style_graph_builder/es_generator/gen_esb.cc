@@ -12,6 +12,7 @@
 
 #include "ge_ir_collector.h"
 #include "utils.h"
+#include "common/ge_common/string_util.h"
 #include "generator_manager.h"
 #include "py_generator.h"
 #include "c_generator.h"
@@ -63,6 +64,7 @@ std::unique_ptr<GeneratorManager> CreateGenerators(const std::string &module_nam
  */
 void GenAllOps(GeneratorManager &manager,
                std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops,
+               std::vector<std::string> &exclude_ops,
                size_t &supported_num) {
   auto env_opp_path = std::getenv("ASCEND_OPP_PATH");
   std::cout << "ASCEND_OPP_PATH is: " << env_opp_path << std::endl;
@@ -79,7 +81,7 @@ void GenAllOps(GeneratorManager &manager,
   std::sort(all_ops.begin(), all_ops.end(),
             [](const OpDescPtr &a, const OpDescPtr &b) { return a->GetType() < b->GetType(); });
 
-  manager.GenAllOps(all_ops, unsupported_reasons_to_ops, supported_num);
+  manager.GenAllOps(all_ops, unsupported_reasons_to_ops, exclude_ops, supported_num);
 }
 
 /**
@@ -109,11 +111,11 @@ void GenUnsupportedOpsInfo(
  * 生成代码的主要流程
  * @param manager 生成器管理器
  */
-void Gen(GeneratorManager &manager) {
+void Gen(GeneratorManager &manager, std::vector<std::string> &exclude_ops) {
   std::unordered_map<std::string, std::vector<std::string>> unsupported_reasons_to_ops;
   size_t supported_num = 0U;
 
-  GenAllOps(manager, unsupported_reasons_to_ops, supported_num);
+  GenAllOps(manager, unsupported_reasons_to_ops, exclude_ops, supported_num);
 
   std::cout << "Generate done, generated num " << supported_num << ", unsupported: " << std::endl;
 
@@ -219,9 +221,9 @@ void ProcessOutputDirectory(std::string &output_dir) {
  * @param output_dir 输出目录
  * @param manager 生成器管理器
  */
-void ExecuteCodeGeneration(const std::string &output_dir, GeneratorManager &manager) {
+void ExecuteCodeGeneration(const std::string &output_dir, GeneratorManager &manager, std::vector<std::string> &exclude_ops) {
   // 生成所有算子的代码
-  Gen(manager);
+  Gen(manager, exclude_ops);
 
   // 生成每个算子的单独文件
   GeneratePerOpFiles(output_dir, manager);
@@ -246,23 +248,32 @@ void DisplayGenerationParameters(const std::string &module_name, const std::stri
     std::cout << "Header guard prefix: " << h_guard_prefix << std::endl;
   }
 }
-}  // namespace es
-}  // namespace ge
 
-void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix) {
+std::vector<std::string> ParseExcludeGenOps(const std::string &exclude_ops_str) {
+  std::string tmp_str = exclude_ops_str;
+  (void)ge::StringUtils::Trim(tmp_str);
+  std::vector<std::string> exclude_vec = ge::StringUtils::Split(tmp_str, ',');
+  return exclude_vec;
+}
+
+void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix, const std::string &exclude_ops_str) {
   // 1. 处理输出目录路径和创建目录
   std::string processed_output_dir = output_dir;
-  ge::es::ProcessOutputDirectory(processed_output_dir);
+  ProcessOutputDirectory(processed_output_dir);
 
   // 2. 显示生成参数信息
-  ge::es::DisplayGenerationParameters(module_name, h_guard_prefix);
+  DisplayGenerationParameters(module_name, h_guard_prefix);
 
   // 3. 初始化代码生成器
-  auto manager = ge::es::InitializeGenerators(module_name, h_guard_prefix);
+  auto manager = InitializeGenerators(module_name, h_guard_prefix);
 
   // 4. 生成聚合文件头部
-  ge::es::GenerateAggregateHeaders(*manager);
+  GenerateAggregateHeaders(*manager);
+  
+  auto exclude_ops = ParseExcludeGenOps(exclude_ops_str);
 
   // 5. 执行完整的代码生成流程
-  ge::es::ExecuteCodeGeneration(processed_output_dir, *manager);
+  ExecuteCodeGeneration(processed_output_dir, *manager, exclude_ops);
 }
+}  // namespace es
+}  // namespace ge

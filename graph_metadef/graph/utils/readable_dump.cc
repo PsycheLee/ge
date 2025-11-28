@@ -6,6 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+
 #include <cstring>
 #include <stack>
 
@@ -16,98 +17,9 @@
 #include "graph/utils/readable_dump.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/default_attr_utils.h"
+#include "graph/utils/tensor_value_utils.h"
 
 namespace ge {
-namespace {
-template <typename T>
-inline typename std::enable_if<std::is_same<T, bool>::value, std::string>::type TensorElementToString(T value)
-{
-  return value ? "true" : "false";
-}
-
-template <typename T>
-inline typename std::enable_if<!std::is_same<T, bool>::value, std::string>::type TensorElementToString(T value)
-{
-  return std::to_string(value);
-}
-
-/**
- * @brief 通用的 tensor 值转换实现，支持自定义转换函数
- * @tparam T 原始数据类型
- * @tparam ConvertFunc 转换函数类型，将 T 转换为可打印类型
- * @param tensor tensor 对象
- * @param sep 分隔符
- * @param convert_func 转换函数，将 T 类型转换为可打印类型（如 float）
- * @return 转换后的字符串
- */
-template <typename T, typename ConvertFunc>
-std::string ConvertTensorValueImplWithConverter(const Tensor &tensor, const std::string &sep,
-                                                 ConvertFunc convert_func) {
-  const auto shape = tensor.GetTensorDesc().GetShape();
-  const auto data_cnt = shape.GetShapeSize();
-  const auto data_begin = reinterpret_cast<const T *>(tensor.GetData());
-
-  std::stringstream tensor_value_ss;
-
-  if (tensor.GetSize() == 0) {
-    tensor_value_ss << "<empty>";
-    return tensor_value_ss.str();
-  }
-
-  tensor_value_ss << "[";
-  if (data_cnt == 0 || data_cnt == 1) {
-    auto converted_val = convert_func(*data_begin);
-    tensor_value_ss << TensorElementToString(converted_val);
-  } else {
-    int32_t count = 0;
-    std::stringstream first_three_ss;
-    auto first_converted_val = convert_func(*data_begin);
-    first_three_ss << TensorElementToString(first_converted_val);
-    std::stringstream last_three_ss;
-    for (auto data = std::next(data_begin); data != data_begin + data_cnt; ++data) {
-      auto converted_val = convert_func(*data);
-      const std::string data_str = TensorElementToString(converted_val);
-      if (count < kAttrTensorShowNumHalf - 1) {
-        first_three_ss << sep << data_str;
-      } else if (count >= data_cnt - 1 - kAttrTensorShowNumHalf) {
-        last_three_ss << sep << data_str;
-      }
-      ++count;
-    }
-
-    tensor_value_ss << first_three_ss.str();
-    if (count >= kAttrTensorShowNum) {
-      tensor_value_ss << sep << "...";
-    }
-    tensor_value_ss << last_three_ss.str();
-  }
-
-  tensor_value_ss << "]";
-  return tensor_value_ss.str();
-}
-
-/**
- * @brief 标准类型的 tensor 值转换实现（直接使用类型 T）
- */
-template <typename T>
-std::string ConvertTensorValueImpl(const Tensor &tensor, const std::string &sep) {
-  // 使用恒等转换函数
-  auto identity = [](const T &val) -> T { return val; };
-  return ConvertTensorValueImplWithConverter<T>(tensor, sep, identity);
-}
-
-/**
- * @brief 专门处理 FP16 类型的 tensor 值转换
- * @param tensor tensor 对象
- * @param sep 分隔符
- * @return 转换后的字符串
- */
-std::string ConvertTensorValueFp16(const Tensor &tensor, const std::string &sep) {
-  // 使用 FP16 到 float 的转换函数
-  return ConvertTensorValueImplWithConverter<uint16_t>(tensor, sep, Fp16ToFloat);
-}
-}  // namespace
-
 Status ReadableDump::GenReadableDump(std::stringstream &readable_ss, const ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
   const auto graph_name = graph->GetName();
@@ -202,7 +114,7 @@ std::string ReadableDump::GetAttrValueStr(const OpDescPtr &op_desc, const std::s
     auto attr_tensor_value = attr_value.Get<GeTensor>();
     GE_ASSERT_NOTNULL(attr_tensor_value);
     auto attr_tensor_type = attr_tensor_value->GetTensorDesc().GetDataType();
-    return ConvertTensorValue(TensorAdapter::AsTensor(*attr_tensor_value), attr_tensor_type, " ");
+    return TensorValueUtils::ConvertTensorValue(TensorAdapter::AsTensor(*attr_tensor_value), attr_tensor_type, " ", true);
   }
 
   std::string attr_value_str;
@@ -308,36 +220,5 @@ void ReadableDump::GenGraphOutput(std::stringstream &graph_output_ss, const Node
   graph_output_ss << "return (";
   graph_output_ss << GetNodeInputInstance(net_output, output_handler);
   graph_output_ss << ")";
-}
-
-std::string ReadableDump::ConvertTensorValue(const Tensor &tensor, DataType value_type, const std::string &sep) {
-  switch (value_type) {
-    case DT_FLOAT:
-      return ge::ConvertTensorValueImpl<float>(tensor, sep);
-    case DT_INT8:
-      return ge::ConvertTensorValueImpl<int8_t>(tensor, sep);
-    case DT_INT16:
-      return ge::ConvertTensorValueImpl<int16_t>(tensor, sep);
-    case DT_INT32:
-      return ge::ConvertTensorValueImpl<int32_t>(tensor, sep);
-    case DT_INT64:
-      return ge::ConvertTensorValueImpl<int64_t>(tensor, sep);
-    case DT_UINT8:
-      return ge::ConvertTensorValueImpl<uint8_t>(tensor, sep);
-    case DT_UINT16:
-      return ge::ConvertTensorValueImpl<uint16_t>(tensor, sep);
-    case DT_FLOAT16:
-      return ge::ConvertTensorValueFp16(tensor, sep);
-    case DT_UINT32:
-      return ge::ConvertTensorValueImpl<uint32_t>(tensor, sep);
-    case DT_UINT64:
-      return ge::ConvertTensorValueImpl<uint64_t>(tensor, sep);
-    case DT_BOOL:
-      return ge::ConvertTensorValueImpl<bool>(tensor, sep);
-    default:
-      GELOGW("[Create][EsCTensor] unsupported data type %s",
-             ge::TypeUtils::DataTypeToAscendString(static_cast<ge::DataType>(value_type)).GetString());
-      return "<not_supported>";
-  }
 }
 }  // namespace ge
