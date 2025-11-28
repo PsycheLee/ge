@@ -46,6 +46,8 @@ set(GRAPHENGINE_PROTO_LIST
     "${METADEF_PROTO_DIR}/var_manager.proto"
     "${AIR_CODE_DIR}/dflow/proto/dflow.proto"
     "${METADEF_PROTO_DIR}/flow_model.proto"
+    "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+    "${METADEF_PROTO_DIR}/task_mobile.proto"
 )
 
 protobuf_generate(graphengine_protos GRAPHENGINE_PROTO_SRCS GRAPHENGINE_PROTO_HDRS ${GRAPHENGINE_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}" TARGET)

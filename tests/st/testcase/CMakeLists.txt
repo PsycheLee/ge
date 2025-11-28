@@ -34,6 +34,8 @@ set(PROTO_LIST
         "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
         "${METADEF_PROTO_DIR}/var_manager.proto"
         "${METADEF_PROTO_DIR}/attr_group_base.proto"
+        "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
+        "${METADEF_PROTO_DIR}/task_mobile.proto"
         )
 
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
