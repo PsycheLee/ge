@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "model_config.h"
-#include "model_config_rt.h"
 #include "log_inner.h"
 #include "model_desc_internal.h"
 

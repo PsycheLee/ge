@@ -124,6 +124,7 @@ ge_executor_c:
       - runtime/c/
       - inc/framework/executor_c/
     unrelease:
+      - api/acl_c/
       - scripts/build_executor_c.sh
       - tests/test_c
   llt:
