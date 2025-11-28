@@ -22,37 +22,40 @@
 
 namespace hccl {
 using GradientDataInfo = struct GradientDataInfoDef {
-    int64_t dataSize;
-    std::string dataType;
-    uint32_t graphId;
-    std::string groupName;
-    std::string gradientNodeName;
-    std::string traceNodeName;
-    std::string allReduceNodeName;
+  int64_t dataSize;
+  std::string dataType;
+  uint32_t graphId;
+  std::string groupName;
+  std::string gradientNodeName;
+  std::string traceNodeName;
+  std::string allReduceNodeName;
 };
 
 class AutoTuningHcomAllReduceFusion : public HcomAllReduceFusion {
-public:
-    AutoTuningHcomAllReduceFusion();
-    ~AutoTuningHcomAllReduceFusion() override;
-    HcclResult Run(ge::ComputeGraph& graph, std::vector<GradientDataInfo> &recordInfos);
-protected:
-    HcclResult FuseOps(ge::ComputeGraph& graph, FusionSection& fusionSection) override;
-    HcclResult GetGradSplitStrategy(const std::string& modelName, const std::string& sGroup, \
-        const FusionSection& fusionSection, u32& segmentNum, std::vector<u32>& segmentIndex) override;\
-private:
-    HcclResult RecordGradientDataInfo(ge::ComputeGraph& graph, std::vector<GradientDataInfo> &recordInfos);
-    HcclResult GetGroupName(const ge::OpDescPtr &op, std::string &group);
-    HcclResult GetDataTypeName(const ge::DataType dataType, std::string &dataTypeName);
-    HcclResult GetGradientDataInfo(ge::ComputeGraph &graph, ge::NodePtr &nodePtr, GradientDataInfo &gradientNodeInfo);
-    HcclResult AddTraceNode(ge::ComputeGraph &graph, ge::NodePtr &nodePtr, const GradientDataInfo gradientNodeInfo);
-    HcclResult SetGradientInformation(ge::ComputeGraph &graph);
-    HcclResult AddFusionMapInFusionJson(const std::string& fusionHash);
-    HcclResult SetFusionModelInLibrary(std::string& workPath, const std::string& fusionHash);
-    HcclResult GetFusionWorkPath(std::string &fusionPath);
-    HcclResult CreateFusionDir(std::string &dir);
-    bool AutoTuneTargetNode(ge::NodePtr nodePtr);
-    bool isNotFoundHash_;
+ public:
+  AutoTuningHcomAllReduceFusion();
+  ~AutoTuningHcomAllReduceFusion() override;
+  HcclResult Run(ge::ComputeGraph &graph, std::vector<GradientDataInfo> &recordInfos);
+
+ protected:
+  HcclResult FuseOps(ge::ComputeGraph &graph, FusionSection &fusionSection) override;
+  HcclResult GetGradSplitStrategy(const std::string &modelName, const std::string &sGroup,
+                                  const FusionSection &fusionSection, u32 &segmentNum,
+                                  std::vector<u32> &segmentIndex) override;
+
+ private:
+  HcclResult RecordGradientDataInfo(ge::ComputeGraph &graph, std::vector<GradientDataInfo> &recordInfos);
+  HcclResult GetGroupName(const ge::OpDescPtr &op, std::string &group);
+  HcclResult GetDataTypeName(const ge::DataType dataType, std::string &dataTypeName);
+  HcclResult GetGradientDataInfo(ge::ComputeGraph &graph, ge::NodePtr &nodePtr, GradientDataInfo &gradientNodeInfo);
+  HcclResult AddTraceNode(ge::ComputeGraph &graph, ge::NodePtr &nodePtr, const GradientDataInfo gradientNodeInfo);
+  HcclResult SetGradientInformation(ge::ComputeGraph &graph);
+  HcclResult AddFusionMapInFusionJson(const std::string &fusionHash);
+  HcclResult SetFusionModelInLibrary(std::string &workPath, const std::string &fusionHash);
+  HcclResult GetFusionWorkPath(std::string &fusionPath);
+  HcclResult CreateFusionDir(std::string &dir);
+  bool AutoTuneTargetNode(ge::NodePtr nodePtr);
+  bool isNotFoundHash_;
 };
-}
+}  // namespace hccl
 #endif

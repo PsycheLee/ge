@@ -13,12 +13,12 @@
 #include <iostream>
 
 class Layer {
-public:
-    Layer(std::string name, float param_size, float cal_time);
-    ~Layer();
-    std::string mName_;
-    float mParamSize_;
-    float mCalTime_;
+ public:
+  Layer(std::string name, float param_size, float cal_time);
+  ~Layer();
+  std::string mName_;
+  float mParamSize_;
+  float mCalTime_;
 };
 
 #endif

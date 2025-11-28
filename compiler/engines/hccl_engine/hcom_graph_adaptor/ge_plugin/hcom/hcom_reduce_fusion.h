@@ -22,18 +22,19 @@
 namespace hccl {
 
 class HcomReduceFusion : public OpFusionBase {
-public:
-    HcomReduceFusion();
-    ~HcomReduceFusion() override;
-    HcclResult Run(ge::ComputeGraph& graph) override;
-private:
-    HcclResult GetFusionOps(ge::ComputeGraph& graph, FusionInfos& fusionOps);
-    HcclResult GetFusionOpInfo(ge::NodePtr& nodePtr, FusionInfos& fusionOps);
-    HcclResult GetFusionOption(const ge::NodePtr& nodePtr, FusionOption &fusionOption);
-    HcclResult FuseOps(ge::ComputeGraph& graph, FusionSection& fusionSection);
-    HcclResult GenerateFusionLabel(const FusionOption &fusionOption, std::string &fusionLabel);
-    HcclResult GetFusionRootAndLabel(const ge::NodePtr& nodePtr, FusionOption &fusionOption);
-    HcclResult GetFusionOpsSlices(FusionInfos& fusionInfos, FusionInfos& fusionInfosTemp);
+ public:
+  HcomReduceFusion();
+  ~HcomReduceFusion() override;
+  HcclResult Run(ge::ComputeGraph &graph) override;
+
+ private:
+  HcclResult GetFusionOps(ge::ComputeGraph &graph, FusionInfos &fusionOps);
+  HcclResult GetFusionOpInfo(ge::NodePtr &nodePtr, FusionInfos &fusionOps);
+  HcclResult GetFusionOption(const ge::NodePtr &nodePtr, FusionOption &fusionOption);
+  HcclResult FuseOps(ge::ComputeGraph &graph, FusionSection &fusionSection);
+  HcclResult GenerateFusionLabel(const FusionOption &fusionOption, std::string &fusionLabel);
+  HcclResult GetFusionRootAndLabel(const ge::NodePtr &nodePtr, FusionOption &fusionOption);
+  HcclResult GetFusionOpsSlices(FusionInfos &fusionInfos, FusionInfos &fusionInfosTemp);
 };
-}
+}  // namespace hccl
 #endif

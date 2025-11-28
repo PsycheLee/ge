@@ -24,34 +24,32 @@
 namespace hccl {
 // Ge适配的类
 class HCCLOpsKernelBuilder : public ge::OpsKernelBuilder {
-public:
-    HCCLOpsKernelBuilder();
-    ~HCCLOpsKernelBuilder() override;
-    // initialize opsKernelInfoStore
-    ge::Status Initialize(const map<string, string> &options) override;
-    // close opsKernelInfoStore
-    ge::Status Finalize() override;
-    // memory allocation requirement
-    virtual ge::Status CalcOpRunningParam(ge::Node& node) = 0;
-    // generate taskinfo for op
-    virtual ge::Status GenerateTask(const ge::Node &node, ge::RunContext &runContext,
-        std::vector<domi::TaskDef> &taskDefList) = 0;
-protected:
-    virtual HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const
-    {
-        return HCCL_SUCCESS;
-    };
-    virtual HcclResult SetOpMemAttr(ge::Node& node, const std::string &sCollectiveType, const u64 &opMemSize)
-    {
-        return HCCL_SUCCESS;
-    };
-    virtual HcclResult SetOpAtomicInputIndex(ge::Node& node, const std::string &sCollectiveType)
-    {
-        return HCCL_SUCCESS;
-    };
-    HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
-    HcclResult SetOpOutputMemSize(ge::Node& node, const std::string &sCollectiveType);
-    HcclResult CalcHCCLOutputMemSize(const std::string &sCollectiveType, int64_t& memSize);
+ public:
+  HCCLOpsKernelBuilder();
+  ~HCCLOpsKernelBuilder() override;
+  // initialize opsKernelInfoStore
+  ge::Status Initialize(const map<string, string> &options) override;
+  // close opsKernelInfoStore
+  ge::Status Finalize() override;
+  // memory allocation requirement
+  virtual ge::Status CalcOpRunningParam(ge::Node &node) = 0;
+  // generate taskinfo for op
+  virtual ge::Status GenerateTask(const ge::Node &node, ge::RunContext &runContext,
+                                  std::vector<domi::TaskDef> &taskDefList) = 0;
+
+ protected:
+  virtual HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const {
+    return HCCL_SUCCESS;
+  };
+  virtual HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize) {
+    return HCCL_SUCCESS;
+  };
+  virtual HcclResult SetOpAtomicInputIndex(ge::Node &node, const std::string &sCollectiveType) {
+    return HCCL_SUCCESS;
+  };
+  HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
+  HcclResult SetOpOutputMemSize(ge::Node &node, const std::string &sCollectiveType);
+  HcclResult CalcHCCLOutputMemSize(const std::string &sCollectiveType, int64_t &memSize);
 };
-}
-#endif // __OPS_KERNEL_INFO_STORE__BASEH__
+}  // namespace hccl
+#endif  // __OPS_KERNEL_INFO_STORE__BASEH__

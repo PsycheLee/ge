@@ -30,24 +30,23 @@ const std::string HCCL_OPS_LIB_NAME = "ops_kernel_info_hccl";
 const std::string HCOM_ATTR_RANK_SIZE = "rank_size";
 const std::string HCOM_ATTR_SHAPE = "shape";
 
-const std::map<ge::DataType, HcclDataType> HCOM_DATA_TYPE_MAP = {
-    {ge::DT_FLOAT, HCCL_DATA_TYPE_FP32},
-    {ge::DT_FLOAT16, HCCL_DATA_TYPE_FP16},
-    {ge::DT_INT8, HCCL_DATA_TYPE_INT8},
-    {ge::DT_INT32, HCCL_DATA_TYPE_INT32},
-    {ge::DT_INT16, HCCL_DATA_TYPE_INT16},
-    {ge::DT_INT64, HCCL_DATA_TYPE_INT64},
-    {ge::DT_UINT64, HCCL_DATA_TYPE_UINT64},
-    {ge::DT_UINT8, HCCL_DATA_TYPE_UINT8},
-    {ge::DT_UINT16, HCCL_DATA_TYPE_UINT16},
-    {ge::DT_UINT32, HCCL_DATA_TYPE_UINT32},
-    {ge::DT_DOUBLE, HCCL_DATA_TYPE_FP64},
-    {ge::DT_BF16, HCCL_DATA_TYPE_BFP16},
+const std::map<ge::DataType, HcclDataType> HCOM_DATA_TYPE_MAP = {{ge::DT_FLOAT, HCCL_DATA_TYPE_FP32},
+                                                                 {ge::DT_FLOAT16, HCCL_DATA_TYPE_FP16},
+                                                                 {ge::DT_INT8, HCCL_DATA_TYPE_INT8},
+                                                                 {ge::DT_INT32, HCCL_DATA_TYPE_INT32},
+                                                                 {ge::DT_INT16, HCCL_DATA_TYPE_INT16},
+                                                                 {ge::DT_INT64, HCCL_DATA_TYPE_INT64},
+                                                                 {ge::DT_UINT64, HCCL_DATA_TYPE_UINT64},
+                                                                 {ge::DT_UINT8, HCCL_DATA_TYPE_UINT8},
+                                                                 {ge::DT_UINT16, HCCL_DATA_TYPE_UINT16},
+                                                                 {ge::DT_UINT32, HCCL_DATA_TYPE_UINT32},
+                                                                 {ge::DT_DOUBLE, HCCL_DATA_TYPE_FP64},
+                                                                 {ge::DT_BF16, HCCL_DATA_TYPE_BFP16},
 #ifndef OPEN_BUILD_PROJECT
-    {ge::DT_HIFLOAT8, HCCL_DATA_TYPE_HIF8},
-    {ge::DT_FLOAT8_E5M2, HCCL_DATA_TYPE_FP8E5M2},
-    {ge::DT_FLOAT8_E4M3FN, HCCL_DATA_TYPE_FP8E4M3},
-    {ge::DT_FLOAT8_E8M0, HCCL_DATA_TYPE_FP8E8M0}
+                                                                 {ge::DT_HIFLOAT8, HCCL_DATA_TYPE_HIF8},
+                                                                 {ge::DT_FLOAT8_E5M2, HCCL_DATA_TYPE_FP8E5M2},
+                                                                 {ge::DT_FLOAT8_E4M3FN, HCCL_DATA_TYPE_FP8E4M3},
+                                                                 {ge::DT_FLOAT8_E8M0, HCCL_DATA_TYPE_FP8E8M0}
 #endif
 };
 
@@ -59,12 +58,12 @@ const std::map<std::string, HcclReduceOp> HCOM_REDUCE_TYPE_MAP{
 };
 
 enum class CreateDir {
-        HCCL_DIR_NUM_NEG = -1,
-        HCCL_DIR_NUM_ZEO = 0,
-        HCCL_DIR_NUM_ONE = 1,
-        HCCL_DIR_NUM_TWO = 2,
-        HCCL_DIR_NUM_TRE = 3
-    };
+  HCCL_DIR_NUM_NEG = -1,
+  HCCL_DIR_NUM_ZEO = 0,
+  HCCL_DIR_NUM_ONE = 1,
+  HCCL_DIR_NUM_TWO = 2,
+  HCCL_DIR_NUM_TRE = 3
+};
 
 // Ge适配的类
 constexpr u32 AICORE_MIN_CLEAR_ZEOR_SIZE = 32;
@@ -73,56 +72,58 @@ constexpr u32 TASK_MAX_NUM_DEV_TYPE_V71 = 4061;
 constexpr u32 ALLTOALLV_INPUT_VEC_SIZE = 4;
 
 class HcomOpUtils {
-public:
-    HcomOpUtils() = default;
-    ~HcomOpUtils() = default;
-    static HcclResult GetReduction(const ge::OpDescPtr &opDescPtr, HcclReduceOp &reduction);
-    static HcclResult GetRoot(const ge::OpDescPtr &opDescPtr, int32_t &root);
-    static HcclResult GetRankSize(const ge::OpDescPtr &opDescPtr, int32_t &rankSize);
-    static HcclResult GetGroup(const ge::OpDescPtr &opDescPtr, std::string &group);
-    static HcclResult GetDataType(const ge::OpDescPtr &opDescPtr, HcclDataType &dataType);
-    static HcclResult GetDataType(const ge::OpDescPtr &opDescPtr, std::string &dataType);
-    static HcclResult GetSrcRank(const ge::OpDescPtr &opDescPtr, int32_t &srcRank);
-    static HcclResult GetDestRank(const ge::OpDescPtr &opDescPtr, int32_t &destRank);
-    static HcclResult GetSrTag(const ge::OpDescPtr &opDescPtr, int32_t &srTag);
-    static HcclResult TransformDataType(const ge::DataType geDataType, HcclDataType &hcclDataType);
-    static HcclResult GetAllInputsTensorMemSize(const ge::OpDescPtr &opDescPtr, uint64_t &tensorSize);
-    static HcclResult GetAllOutputsTensorMemSize(const ge::OpDescPtr &opDescPtr, uint64_t &tensorSize);
-    static HcclResult GetAllInputsTensorOriginSize(const ge::OpDescPtr &opDescPtr, uint64_t &tensorSize);
-    static HcclResult GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uint64_t &memSize);
-    static HcclResult GetTensorOriginSize(const ge::GeTensorDesc &tensorDesc, uint64_t &size);
-    static HcclResult GetPathFromEnv(char* getTunePath, std::string &fusionPath);
-    static bool HcomOpIsSupportedBool(const std::string &opType);
-    static HcclResult ConversionOpDataType(const ge::OpDescPtr &op, const std::string &opType, HcclDataType &dataType);
-    static HcclResult GetAlltoAllCountMatrix(const ge::OpDescPtr &op, std::vector<int64_t> &sendCountMatrix);
-    static HcclResult GetAlltoAllCountMatrix(ge::Node& node, std::vector<int64_t> &sendCountMatrix);
-    static HcclResult GetAlltoAllCountsDispl(const ge::OpDescPtr &op, std::vector<int64_t> &sendCounts,
-        std::vector<int64_t> &sendDispls, std::vector<int64_t>& recvCounts, std::vector<int64_t>& recvDispls);
-    static HcclResult GetAlltoAllCountsDispl(ge::Node& node, std::vector<int64_t> &sendCounts,
-        std::vector<int64_t> &sendDispls, std::vector<int64_t>& recvCounts, std::vector<int64_t>& recvDispls);
-    static HcclResult GetReduceScatterVCountsDispl(ge::Node& node, std::vector<int64_t> &sendCounts,
-        std::vector<int64_t> &sendDispls, std::vector<int64_t>& recvCount);
-    static HcclResult GetAllGatherVCountsDispl(ge::Node& node, std::vector<int64_t> &sendCount,
-        std::vector<int64_t> &recvCounts, std::vector<int64_t>& recvDispls);
-    static HcclResult GetAlltoAllDataType(const ge::OpDescPtr &op, HcclDataType& sendType, HcclDataType& recvType);
-    static HcclResult GetConstInputAcrossGraph(const ge::GeTensor* &tensor, u32 index, ge::Node& node);
-    static HcclResult GetVectorFromTensor(const ge::GeTensor* tensor, std::vector<int64_t>& vector);
-    static HcclResult GetRankId(const int64_t &hcomComm, const string &sGroup, u32 &rankId);
-    static HcclResult CheckAlltoAllvcRank(const ge::Node &node, const int64_t &hcomComm, const string &sGroup);
-    static HcclResult GetGroupFromOpDesc(const ge::OpDescPtr &op, std::string &sGroup);
-    static HcclResult GetTensorSize(const ge::GeTensorDesc &tensorDesc, int64_t &size);
-    static HcclResult GetAllTensorSize(const ge::OpDescPtr &op, u32 tensorNum, std::vector<int64_t> &tensorSize);
-    static HcclResult GetTaskNumFromCrackSize(const ge::Node &node, u32 tensorNum, u32 &taskNum);
-    static HcclResult GetTensorCleanTaskNum(const ge::Node &node, const std::string &sCollectiveType, u32 &taskNum);
-    static HcclResult GetTensorNum(const ge::Node &node, const std::string &sCollectiveType, u32 &tensorNum);
-    static HcclResult GetAivCoreLimit(const ge::OpDescPtr &op, const std::string &sCollectiveType, u32 &aivCoreLimit);
-    static HcclResult GetCountFromOpDescSuperkernel(const ge::OpDescPtr &op, const std::string &sCollectiveType,
-        HcclDataType dataType, u64 &count, u32 rankSize);
+ public:
+  HcomOpUtils() = default;
+  ~HcomOpUtils() = default;
+  static HcclResult GetReduction(const ge::OpDescPtr &opDescPtr, HcclReduceOp &reduction);
+  static HcclResult GetRoot(const ge::OpDescPtr &opDescPtr, int32_t &root);
+  static HcclResult GetRankSize(const ge::OpDescPtr &opDescPtr, int32_t &rankSize);
+  static HcclResult GetGroup(const ge::OpDescPtr &opDescPtr, std::string &group);
+  static HcclResult GetDataType(const ge::OpDescPtr &opDescPtr, HcclDataType &dataType);
+  static HcclResult GetDataType(const ge::OpDescPtr &opDescPtr, std::string &dataType);
+  static HcclResult GetSrcRank(const ge::OpDescPtr &opDescPtr, int32_t &srcRank);
+  static HcclResult GetDestRank(const ge::OpDescPtr &opDescPtr, int32_t &destRank);
+  static HcclResult GetSrTag(const ge::OpDescPtr &opDescPtr, int32_t &srTag);
+  static HcclResult TransformDataType(const ge::DataType geDataType, HcclDataType &hcclDataType);
+  static HcclResult GetAllInputsTensorMemSize(const ge::OpDescPtr &opDescPtr, uint64_t &tensorSize);
+  static HcclResult GetAllOutputsTensorMemSize(const ge::OpDescPtr &opDescPtr, uint64_t &tensorSize);
+  static HcclResult GetAllInputsTensorOriginSize(const ge::OpDescPtr &opDescPtr, uint64_t &tensorSize);
+  static HcclResult GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uint64_t &memSize);
+  static HcclResult GetTensorOriginSize(const ge::GeTensorDesc &tensorDesc, uint64_t &size);
+  static HcclResult GetPathFromEnv(char *getTunePath, std::string &fusionPath);
+  static bool HcomOpIsSupportedBool(const std::string &opType);
+  static HcclResult ConversionOpDataType(const ge::OpDescPtr &op, const std::string &opType, HcclDataType &dataType);
+  static HcclResult GetAlltoAllCountMatrix(const ge::OpDescPtr &op, std::vector<int64_t> &sendCountMatrix);
+  static HcclResult GetAlltoAllCountMatrix(ge::Node &node, std::vector<int64_t> &sendCountMatrix);
+  static HcclResult GetAlltoAllCountsDispl(const ge::OpDescPtr &op, std::vector<int64_t> &sendCounts,
+                                           std::vector<int64_t> &sendDispls, std::vector<int64_t> &recvCounts,
+                                           std::vector<int64_t> &recvDispls);
+  static HcclResult GetAlltoAllCountsDispl(ge::Node &node, std::vector<int64_t> &sendCounts,
+                                           std::vector<int64_t> &sendDispls, std::vector<int64_t> &recvCounts,
+                                           std::vector<int64_t> &recvDispls);
+  static HcclResult GetReduceScatterVCountsDispl(ge::Node &node, std::vector<int64_t> &sendCounts,
+                                                 std::vector<int64_t> &sendDispls, std::vector<int64_t> &recvCount);
+  static HcclResult GetAllGatherVCountsDispl(ge::Node &node, std::vector<int64_t> &sendCount,
+                                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls);
+  static HcclResult GetAlltoAllDataType(const ge::OpDescPtr &op, HcclDataType &sendType, HcclDataType &recvType);
+  static HcclResult GetConstInputAcrossGraph(const ge::GeTensor *&tensor, u32 index, ge::Node &node);
+  static HcclResult GetVectorFromTensor(const ge::GeTensor *tensor, std::vector<int64_t> &vector);
+  static HcclResult GetRankId(const int64_t &hcomComm, const string &sGroup, u32 &rankId);
+  static HcclResult CheckAlltoAllvcRank(const ge::Node &node, const int64_t &hcomComm, const string &sGroup);
+  static HcclResult GetGroupFromOpDesc(const ge::OpDescPtr &op, std::string &sGroup);
+  static HcclResult GetTensorSize(const ge::GeTensorDesc &tensorDesc, int64_t &size);
+  static HcclResult GetAllTensorSize(const ge::OpDescPtr &op, u32 tensorNum, std::vector<int64_t> &tensorSize);
+  static HcclResult GetTaskNumFromCrackSize(const ge::Node &node, u32 tensorNum, u32 &taskNum);
+  static HcclResult GetTensorCleanTaskNum(const ge::Node &node, const std::string &sCollectiveType, u32 &taskNum);
+  static HcclResult GetTensorNum(const ge::Node &node, const std::string &sCollectiveType, u32 &tensorNum);
+  static HcclResult GetAivCoreLimit(const ge::OpDescPtr &op, const std::string &sCollectiveType, u32 &aivCoreLimit);
+  static HcclResult GetCountFromOpDescSuperkernel(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                                  HcclDataType dataType, u64 &count, u32 rankSize);
 #ifndef HCOM_EXECUTOR
-    static HcclResult CreateFusionConfigVersion(std::string &configVersion);
-    static HcclResult GetFileNameFromPath(std::string &Path, std::string &fusionFile);
+  static HcclResult CreateFusionConfigVersion(std::string &configVersion);
+  static HcclResult GetFileNameFromPath(std::string &Path, std::string &fusionFile);
 #endif
 };
-}
+}  // namespace hccl
 
-#endif // end HCOM__OP_UTILS_H
+#endif  // end HCOM__OP_UTILS_H

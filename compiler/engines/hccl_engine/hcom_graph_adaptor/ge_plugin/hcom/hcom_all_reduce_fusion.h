@@ -22,37 +22,39 @@
 namespace hccl {
 
 class HcomAllReduceFusion : public OpFusionBase {
-public:
-    HcomAllReduceFusion();
-    ~HcomAllReduceFusion() override;
-    HcclResult Run(ge::ComputeGraph& graph) override;
-protected:
-    virtual HcclResult FuseOps(ge::ComputeGraph& graph, FusionSection& fusionSection);
-    virtual HcclResult GetGradSplitStrategy(const std::string& modelName, const std::string& sGroup, \
-        const FusionSection& fusionSection, u32& segmentNum, std::vector<u32>& segmentIndex);
-    HcclResult GetFusionOps(ge::ComputeGraph& graph, FusionInfos& fusionOps);
-    HcclResult GetFusionOpInfo(ge::NodePtr& nodePtr, FusionInfos& fusionOps);
-    HcclResult GetFusionOption(const ge::NodePtr& nodePtr, FusionOption &fusionOption);
-    HcclResult GetFusionStrategy(const ge::ComputeGraph& graph, const FusionSection& fusionSection, \
-        u32& segmentNum, std::vector<u32>& segmentIndex);
-    HcclResult GetNodeUnknownShapeInfo(ge::NodePtr& nodePtr, bool &bUnknownShapeNode);
-    HcclResult AddHcclFusionFlag(ge::OpDescPtr& opDescPtr);
-    HcclResult GenerateFusionLabel(const FusionOption &fusionOption, std::string &fusionLabel);
-    HcclResult GetFusionInformation(const ge::ComputeGraph& graph, std::string &fusionHash);
-    HcclResult CalculateSegmentIndex(std::string& fusionHash, u64 tensorLimit, std::vector<u32>& segmentIndex);
-    HcclResult GetPathFromDefault(std::string &fusionPath);
-    HcclResult GetInformationFromLibrary(std::string &fusionPath, std::string& fusionHash, \
-        u64 tensorLimit, std::vector<u32>& segmentIndex);
-    HcclResult GetInfoFromContentedLibrary(std::string fusionPath, std::string& fusionHash, \
-        u64 tensorLimit, std::vector<u32>& segmentIndex);
-    HcclResult GetFusionOpsSlices(FusionInfos& fusionInfos, FusionInfos& fusionInfosTemp);
+ public:
+  HcomAllReduceFusion();
+  ~HcomAllReduceFusion() override;
+  HcclResult Run(ge::ComputeGraph &graph) override;
 
-private:
-    bool bHasUnknownShapeNodeGraph_;
-    bool unknownShapeOriginalGraph_;
-    std::string fusionHash_;
-    uint32_t modelGraphId;
-    u64 tensorFusionLimit_;
+ protected:
+  virtual HcclResult FuseOps(ge::ComputeGraph &graph, FusionSection &fusionSection);
+  virtual HcclResult GetGradSplitStrategy(const std::string &modelName, const std::string &sGroup,
+                                          const FusionSection &fusionSection, u32 &segmentNum,
+                                          std::vector<u32> &segmentIndex);
+  HcclResult GetFusionOps(ge::ComputeGraph &graph, FusionInfos &fusionOps);
+  HcclResult GetFusionOpInfo(ge::NodePtr &nodePtr, FusionInfos &fusionOps);
+  HcclResult GetFusionOption(const ge::NodePtr &nodePtr, FusionOption &fusionOption);
+  HcclResult GetFusionStrategy(const ge::ComputeGraph &graph, const FusionSection &fusionSection, u32 &segmentNum,
+                               std::vector<u32> &segmentIndex);
+  HcclResult GetNodeUnknownShapeInfo(ge::NodePtr &nodePtr, bool &bUnknownShapeNode);
+  HcclResult AddHcclFusionFlag(ge::OpDescPtr &opDescPtr);
+  HcclResult GenerateFusionLabel(const FusionOption &fusionOption, std::string &fusionLabel);
+  HcclResult GetFusionInformation(const ge::ComputeGraph &graph, std::string &fusionHash);
+  HcclResult CalculateSegmentIndex(std::string &fusionHash, u64 tensorLimit, std::vector<u32> &segmentIndex);
+  HcclResult GetPathFromDefault(std::string &fusionPath);
+  HcclResult GetInformationFromLibrary(std::string &fusionPath, std::string &fusionHash, u64 tensorLimit,
+                                       std::vector<u32> &segmentIndex);
+  HcclResult GetInfoFromContentedLibrary(std::string fusionPath, std::string &fusionHash, u64 tensorLimit,
+                                         std::vector<u32> &segmentIndex);
+  HcclResult GetFusionOpsSlices(FusionInfos &fusionInfos, FusionInfos &fusionInfosTemp);
+
+ private:
+  bool bHasUnknownShapeNodeGraph_;
+  bool unknownShapeOriginalGraph_;
+  std::string fusionHash_;
+  uint32_t modelGraphId;
+  u64 tensorFusionLimit_;
 };
-}
+}  // namespace hccl
 #endif

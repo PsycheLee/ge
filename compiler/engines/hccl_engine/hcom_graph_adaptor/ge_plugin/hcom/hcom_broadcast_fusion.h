@@ -21,18 +21,19 @@
 namespace hccl {
 
 class HcomBroadcastFusion : public OpFusionBase {
-public:
-    HcomBroadcastFusion();
-    ~HcomBroadcastFusion() override;
-    HcclResult Run(ge::ComputeGraph& graph, uint64_t fusionTensorSizeLimit);
-private:
-    HcclResult GetFusionOps(ge::ComputeGraph& graph, FusionInfos& fusionOps);
-    HcclResult GetFusionOpInfo(ge::NodePtr& nodePtr, FusionInfos& fusionOps);
-    HcclResult GetFusionOption(const ge::NodePtr& nodePtr, FusionOption& fusionOption);
-    HcclResult GenerateFusionLabel(const FusionOption& fusionOption, std::string& fusionLabel);
-    HcclResult FuseOps(ge::ComputeGraph& graph, FusionSection& fusionSection);
-    HcclResult GetFusionSegments(const FusionSection& fusionSection, std::vector<uint32_t>& segmentIndex);
-    uint64_t fusionTensorSizeLimit_;
+ public:
+  HcomBroadcastFusion();
+  ~HcomBroadcastFusion() override;
+  HcclResult Run(ge::ComputeGraph &graph, uint64_t fusionTensorSizeLimit);
+
+ private:
+  HcclResult GetFusionOps(ge::ComputeGraph &graph, FusionInfos &fusionOps);
+  HcclResult GetFusionOpInfo(ge::NodePtr &nodePtr, FusionInfos &fusionOps);
+  HcclResult GetFusionOption(const ge::NodePtr &nodePtr, FusionOption &fusionOption);
+  HcclResult GenerateFusionLabel(const FusionOption &fusionOption, std::string &fusionLabel);
+  HcclResult FuseOps(ge::ComputeGraph &graph, FusionSection &fusionSection);
+  HcclResult GetFusionSegments(const FusionSection &fusionSection, std::vector<uint32_t> &segmentIndex);
+  uint64_t fusionTensorSizeLimit_;
 };
-}
+}  // namespace hccl
 #endif

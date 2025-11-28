@@ -24,32 +24,33 @@
 namespace hccl {
 // Ge适配的类
 class HCCLOpsKernelInfoStore : public ge::OpsKernelInfoStore {
-public:
-    HCCLOpsKernelInfoStore();
-    ~HCCLOpsKernelInfoStore() override;
-    // initialize opsKernelInfoStore
-    ge::Status Initialize(const map<string, string> &options) override;
-    // close opsKernelInfoStore
-    ge::Status Finalize() override;
-    // get all opsKernelInfo
-    void GetAllOpsKernelInfo(map<string, ge::OpInfo> &infos) const override;
-    // whether the opsKernelInfoStore is supported based on the operator attribute
-    bool CheckSupported(const ge::OpDescPtr &opDescPtr, std::string& unSupportedReason) const override;
-protected:
-    virtual HcclResult SetCustomKernelInfo(ge::OpInfo &opinfo, std::map<string, ge::OpInfo> &infos) const = 0;
-    virtual HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const = 0;
-    virtual HcclResult GetDataTypeFromTaskInfo(const ge::GETaskInfo &task, HcclDataType &dataType) const = 0;
+ public:
+  HCCLOpsKernelInfoStore();
+  ~HCCLOpsKernelInfoStore() override;
+  // initialize opsKernelInfoStore
+  ge::Status Initialize(const map<string, string> &options) override;
+  // close opsKernelInfoStore
+  ge::Status Finalize() override;
+  // get all opsKernelInfo
+  void GetAllOpsKernelInfo(map<string, ge::OpInfo> &infos) const override;
+  // whether the opsKernelInfoStore is supported based on the operator attribute
+  bool CheckSupported(const ge::OpDescPtr &opDescPtr, std::string &unSupportedReason) const override;
 
-    HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
-    HcclResult GetCollectiveTypeFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, std::string &sCollectiveType);
-    HcclResult GetCountFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, u64 &count);
-    HcclResult GetStreamMainFromTaskInfo(const ge::GETaskInfo &taskDef, rtStream_t &stream);
-    HcclResult GetInputAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, uintptr_t &inputAddr);
-    HcclResult GetOutputAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, uintptr_t &outputAddr);
-    HcclResult GetRootFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, u32 &root);
-    HcclResult GetReduceTypeFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, HcclReduceOp &opType);
-    HcclResult GetGlobalWorkSpaceAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo,
-        std::vector<void *> &globalWorkSpaceAddr);
+ protected:
+  virtual HcclResult SetCustomKernelInfo(ge::OpInfo &opinfo, std::map<string, ge::OpInfo> &infos) const = 0;
+  virtual HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const = 0;
+  virtual HcclResult GetDataTypeFromTaskInfo(const ge::GETaskInfo &task, HcclDataType &dataType) const = 0;
+
+  HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
+  HcclResult GetCollectiveTypeFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, std::string &sCollectiveType);
+  HcclResult GetCountFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, u64 &count);
+  HcclResult GetStreamMainFromTaskInfo(const ge::GETaskInfo &taskDef, rtStream_t &stream);
+  HcclResult GetInputAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, uintptr_t &inputAddr);
+  HcclResult GetOutputAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, uintptr_t &outputAddr);
+  HcclResult GetRootFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, u32 &root);
+  HcclResult GetReduceTypeFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, HcclReduceOp &opType);
+  HcclResult GetGlobalWorkSpaceAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo,
+                                                std::vector<void *> &globalWorkSpaceAddr);
 };
-}
-#endif // OPS_KERNEL_INFO_STORE__BASEH
+}  // namespace hccl
+#endif  // OPS_KERNEL_INFO_STORE__BASEH
