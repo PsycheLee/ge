@@ -803,24 +803,65 @@ inline __aicore__ void CompareExtend(const AscendC::LocalTensor<uint8_t> &dst,  
                                      const uint32_t first_axis, const uint32_t last_axis,
                                      const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
                                      AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  const uint32_t max_stride = 255;
   if constexpr (AscendC::IsSameType<T, int32_t>::value && mode == CMPMODE::GT) {
-    CompareExtendInt32Gt(dst, src0, src1, first_axis, last_axis, input_last_dim_stride, output_last_dim_stride,
-                         tmp_buf);
+    if (input_last_dim_stride * sizeof(int32_t) / ONE_BLK_SIZE <= max_stride &&
+        output_last_dim_stride / ONE_BLK_SIZE <= max_stride) {
+      CompareExtendInt32Gt(dst, src0, src1,
+                           first_axis, last_axis, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+    } else {
+      for (uint32_t i = 0; i < first_axis; ++i) {
+        CompareExtendInt32Gt(dst[i * output_last_dim_stride],
+                             src0[i * input_last_dim_stride / sizeof(int32_t)],
+                             src1[i * input_last_dim_stride / sizeof(int32_t)],
+                             1, 0, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+      }
+    }
   } else if constexpr (AscendC::IsSameType<T, int64_t>::value) {
     if constexpr (mode != CMPMODE::EQ && mode != CMPMODE::NE && mode != CMPMODE::GT && mode != CMPMODE::GE &&
                   mode != CMPMODE::LE) {
       ASSERT(false && "CompareExtend mode only support EQ/NE/GT/GE/LE when DataType is int64.");
     }
     if constexpr (mode == CMPMODE::EQ || mode == CMPMODE::NE) {
-      CompareExtendInt64EqNe<mode>(dst, src0, src1, first_axis, last_axis, input_last_dim_stride,
-                                   output_last_dim_stride, tmp_buf);
+      if (input_last_dim_stride * sizeof(int64_t) / ONE_BLK_SIZE <= max_stride &&
+          output_last_dim_stride / ONE_BLK_SIZE <= max_stride) {
+        CompareExtendInt64EqNe<mode>(dst, src0, src1,
+                                     first_axis, last_axis, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+      } else {
+        for (uint32_t i = 0; i < first_axis; ++i) {
+            CompareExtendInt64EqNe<mode>(dst[i * output_last_dim_stride],
+                                         src0[i * input_last_dim_stride / sizeof(int64_t)],
+                                         src1[i * input_last_dim_stride / sizeof(int64_t)],
+                                         1, 0, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+        }
+      }
     } else if constexpr (mode == CMPMODE::LE || mode == CMPMODE::GT || mode == CMPMODE::GE) {
-      CompareExtendInt64GtGeLe<mode>(dst, src0, src1, first_axis, last_axis, input_last_dim_stride,
-                                      output_last_dim_stride, tmp_buf);
+      if (input_last_dim_stride * sizeof(int64_t) / ONE_BLK_SIZE <= max_stride &&
+          output_last_dim_stride / ONE_BLK_SIZE <= max_stride) {
+        CompareExtendInt64GtGeLe<mode>(dst, src0, src1,
+                                       first_axis, last_axis, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+      } else {
+        for (uint32_t i = 0; i < first_axis; ++i) {
+            CompareExtendInt64GtGeLe<mode>(dst[i * output_last_dim_stride],
+                                           src0[i * input_last_dim_stride / sizeof(int64_t)],
+                                           src1[i * input_last_dim_stride / sizeof(int64_t)],
+                                           1, 0, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+        }
+      }
     }
   } else {
-    CompareNormal<T, mode>(dst, src0, src1, first_axis, last_axis, input_last_dim_stride, output_last_dim_stride,
-                           tmp_buf);
+    if (input_last_dim_stride * sizeof(T) / ONE_BLK_SIZE <= max_stride &&
+        output_last_dim_stride / ONE_BLK_SIZE <= max_stride) {
+      CompareNormal<T, mode>(dst, src0, src1,
+                             first_axis, last_axis, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+    } else {
+      for (uint32_t i = 0; i < first_axis; ++i) {
+        CompareNormal<T, mode>(dst[i * output_last_dim_stride],
+                               src0[i * input_last_dim_stride / sizeof(T)],
+                               src1[i * input_last_dim_stride / sizeof(T)],
+                               1, 0, input_last_dim_stride, output_last_dim_stride, tmp_buf);
+      }
+    }
   }
 }
 #endif  // __ASCENDC_API_COMPARE_V2_H__
