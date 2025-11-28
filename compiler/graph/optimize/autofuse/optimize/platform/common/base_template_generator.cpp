@@ -42,6 +42,12 @@ ge::Status BaseTemplateGenerator::Generate(BaseTemplate &strategy, const ge::Asc
       continue;
     }
 
+    // 生成打分函数
+    const auto score_func = strategy.GetScoreFunc(origin_graph, generated_output.scheduled_graph);
+    if (!score_func.empty()) {
+      generated_output.score_func = score_func;
+    }
+
     GELOGD("Generate template success, %s.", generated_output.scheduled_graph.GetName().c_str());
     generated_cases.push_back(generated_output);
 

@@ -38,6 +38,10 @@ class BaseTemplate {
   virtual bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                                  const ge::AscGraph &new_case) = 0;
 
+  virtual std::string GetScoreFunc(const ge::AscGraph &origin_graph, const ge::AscGraph &base_graph) {
+    return "";
+  }
+
   BaseTemplate(const BaseTemplate &) = delete;
   BaseTemplate &operator=(const BaseTemplate &) = delete;
   BaseTemplate(BaseTemplate &&) = delete;
