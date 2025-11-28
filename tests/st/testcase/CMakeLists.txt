@@ -178,6 +178,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/st/testcase/test_mem_opt_rule.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/test_memory_api.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_kernel_manager.cc"
         )
 
 target_compile_definitions(graph_engine_compile_test PRIVATE

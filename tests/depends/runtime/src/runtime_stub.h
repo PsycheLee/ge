@@ -10,6 +10,7 @@
 #ifndef __INC_LLT_RUNTIME_STUB_H
 #define __INC_LLT_RUNTIME_STUB_H
 
+
 #include <vector>
 #include <memory>
 #include <mutex>
@@ -323,6 +324,34 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
   virtual rtError_t rtGetDevice(int32_t *deviceId);
+
+  virtual rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
+      const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle) {
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtsFuncGetByEntry(const rtBinHandle binHandle, const uint64_t funcEntry,
+      rtFuncHandle *funcHandle) {
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtsRegisterCpuFunc(rtBinHandle binHandle, const char_t * const funcName,
+      const char_t * const kernelName, rtFuncHandle *funcHandle) {
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtsBinaryUnload(const rtBinHandle binHandle) {
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+      rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve) {
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtsGetHardwareSyncAddr(void **addr) {
+    return RT_ERROR_NONE;
+  }
  private:
   static std::mutex mutex_;
   static std::shared_ptr<RuntimeStub> instance_;

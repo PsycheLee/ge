@@ -2017,6 +2017,34 @@ rtError_t rtFusionLaunch(void * const fusionInfo, rtStream_t const stm, rtFusion
   return 0;
 }
 
+rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
+    const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle) {
+  return ge::RuntimeStub::GetInstance()->rtsBinaryLoadFromData(data, length, optionalCfg, handle);
+}
+
+rtError_t rtsFuncGetByEntry(const rtBinHandle binHandle, const uint64_t funcEntry, rtFuncHandle *funcHandle) {
+  return ge::RuntimeStub::GetInstance()->rtsFuncGetByEntry(binHandle, funcEntry, funcHandle);
+}
+
+rtError_t rtsRegisterCpuFunc(rtBinHandle binHandle, const char_t * const funcName, const char_t * const kernelName,
+    rtFuncHandle *funcHandle) {
+  return ge::RuntimeStub::GetInstance()->rtsRegisterCpuFunc(binHandle, funcName, kernelName, funcHandle);
+}
+
+rtError_t rtsBinaryUnload(const rtBinHandle binHandle) {
+  return ge::RuntimeStub::GetInstance()->rtsBinaryUnload(binHandle);
+}
+
+rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+    rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve) {
+  return ge::RuntimeStub::GetInstance()->rtsLaunchKernelWithDevArgs(funcHandle, blockDim,
+      stm, cfg, args, argsSize, reserve);
+}
+
+rtError_t rtsGetHardwareSyncAddr(void **addr) {
+  return ge::RuntimeStub::GetInstance()->rtsGetHardwareSyncAddr(addr);
+}
+
 #ifdef __cplusplus
 }
 #endif
