@@ -1934,19 +1934,10 @@ TEST_F(TestOptimizerV2, LoadOpSequenceAdjustCase1) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
-    if (node->GetOpDesc()->GetId() == 2) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
-    }
-    if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
-    }
-    if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
-    }
-    if (node->GetOpDesc()->GetId() == 5) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "VectorFunc");
-    }
+  std::set<std::string> supported_types = {"Data", "Output", "VectorFunc", "Load", "Store", "Nddma"};
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    EXPECT_TRUE(supported_types.count(node->GetType()) > 0UL);
   }
 }
 

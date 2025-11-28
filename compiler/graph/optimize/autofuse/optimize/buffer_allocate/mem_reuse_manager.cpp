@@ -121,11 +121,12 @@ void MemReuseManager::FindCandidateQueBlockWithSizeCheck(MemoryType mem_type, co
         std::all_of(block.tensor_groups.begin(), block.tensor_groups.end(), [&tensor_group](const TensorGroup *info) {
           if (info->mem_position == ge::Position::kPositionVecIn ||
               info->mem_position == ge::Position::kPositionVecOut) {
-            return (info->merged_life_end < tensor_group.merged_life_start) &&
+            return (info->group_is_reusable) && (info->merged_life_end < tensor_group.merged_life_start) &&
                    (info->merged_loop_axes.size() == 1UL &&
                     info->merged_loop_axes == tensor_group.merged_loop_axes);  // 存在多层循环场景不支持融合
           }
-          return !IsLifetimeOverlap(tensor_group.merged_life_start, tensor_group.merged_life_end,
+          return (info->group_is_reusable) &&
+                 !IsLifetimeOverlap(tensor_group.merged_life_start, tensor_group.merged_life_end,
                                     info->merged_life_start, info->merged_life_end);
         });
     bool is_size_ok = true;
@@ -146,7 +147,8 @@ MemoryBlock *MemReuseManager::SelectBestMemoryBlock(const TensorGroup &tensor_gr
   for (auto &block : memory_blocks) {
     bool is_reuse_ok =
         std::all_of(block.tensor_groups.begin(), block.tensor_groups.end(), [&tensor_group](const TensorGroup *info) {
-          return !IsLifetimeOverlap(tensor_group.merged_life_start, tensor_group.merged_life_end,
+          return (info->group_is_reusable) &&
+                 !IsLifetimeOverlap(tensor_group.merged_life_start, tensor_group.merged_life_end,
                                     info->merged_life_start, info->merged_life_end);
         });
     if (is_reuse_ok) {
