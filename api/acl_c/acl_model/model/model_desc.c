@@ -10,8 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "securec.h"
-#include "acl_base.h"
-#include "acl_mdl.h"
+#include "acl/acl_base.h"
+#include "acl/acl_mdl.h"
 #include "framework/executor_c/ge_executor.h"
 #include "log_inner.h"
 #include "model_desc_internal.h"
