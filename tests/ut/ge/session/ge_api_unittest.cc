@@ -732,31 +732,6 @@ TEST_F(UtestGeApi, Fetch_flow_msg_graph_not_exist) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
-TEST_F(UtestGeApi, ContinuousTensorList_test_not_init) {
-  std::map<std::string, std::string> options;
-  Session session(options);
-  GraphId graph_id = 1;
-  ContinuousTensorList input_list;
-  vector<Tensor> outputs;
-  EXPECT_NE(session.RunGraph(graph_id, input_list, outputs), SUCCESS);
-  EXPECT_EQ(session.RunGraphAsync(graph_id, input_list, nullptr), FAILED);
-}
-
-TEST_F(UtestGeApi, ContinuousTensorList_test) {
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-  GraphId graph_id = 1;
-  ContinuousTensorList input_list;
-  vector<Tensor> outputs;
-  EXPECT_NE(session.RunGraph(graph_id, input_list, outputs), SUCCESS);
-  EXPECT_NE(session.RunGraphAsync(graph_id, input_list, nullptr), SUCCESS); // push to queue
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  EXPECT_NE(session.RunGraph(graph_id, input_list, outputs), SUCCESS);
-  EXPECT_NE(session.RunGraphAsync(graph_id, input_list, nullptr), SUCCESS); // build graph failed
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
 TEST_F(UtestGeApi, InitializeExecutionRuntime_test) {
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());

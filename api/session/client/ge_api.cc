@@ -495,35 +495,6 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
   return ret;
 }
 
-Status Session::RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<Tensor> &outputs) {
-  if (!IsGEInitialize()) {
-    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Run][Graph]construct session failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
-    return FAILED;
-  }
-
-  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", sessionId_);
-
-  GELOGI("Session RunGraph start, session_id: %lu, graph_id: %u, output size %zu",
-         sessionId_, graph_id, outputs.size());
-
-
-  // call RunGraph
-  const Status ret = inner_session->RunGraph(graph_id, inputs, outputs);
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
-                         sessionId_, graph_id);
-
-  // print output
-  if (outputs.size() > 0) {
-    PrintOutputResult(outputs);
-  }
-
-  // return
-  GELOGI("Session RunGraph finished");
-  return ret;
-}
-
 // Run Graph with stream Asynchronously
 Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<Tensor> &inputs,
                                         std::vector<Tensor> &outputs) {
@@ -695,33 +666,6 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   GELOGD("RunGraphAsync finished in Session, graph_id: %u, isEnableSliceSchedule:%u", graph_id, isEnableSliceSchedule);
-  return SUCCESS;
-}
-
-Status Session::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs,
-                              RunAsyncCallback callback) {
-  if (!IsGEInitialize()) {
-    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
-    return FAILED;
-  }
-
-  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph async failed, session_id:%lu.", sessionId_);
-
-  GELOGI("start to run graph async, graph_id: %u", graph_id);
-
-  GELOGI("The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
-      " graph_id: %u", graph_id);
-
-  const uint64_t session_id = sessionId_;
-  auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
-    RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
-  };
-
-  const Status ret = inner_session->RunGraphAsync(graph_id, inputs, callback_wrapper);
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
-                         ret, sessionId_, graph_id);
   return SUCCESS;
 }
 
