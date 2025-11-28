@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/elf_data.h"
+#include "common/preload/elf/elf_data.h"
 #include <functional>
 #include <securec.h>
 #include "graph/ge_error_codes.h"

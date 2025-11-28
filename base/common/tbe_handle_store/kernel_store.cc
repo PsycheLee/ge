@@ -9,7 +9,7 @@
 
 #include <functional>
 #include "base/err_msg.h"
-#include "common/elf_data.h"
+#include "common/preload/elf/elf_data.h"
 #include "graph/utils/math_util.h"
 #include "common/tbe_handle_store/kernel_store.h"
 
