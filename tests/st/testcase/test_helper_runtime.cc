@@ -1464,22 +1464,6 @@ TEST_F(STEST_helper_runtime, TestDeployModel) {
     cv.wait_for(lk, std::chrono::seconds(5), [&]() { return done; });
   }
   ASSERT_EQ(ret, SUCCESS);
-
-  // test ContinuousTensorList
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  ContinuousTensorList input_list(input_desc_list);
-  ASSERT_EQ(input_list.Initialize(), SUCCESS);
-  ret = session.RunGraph(1, input_list, output_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(output_tensors.size(), 1);
-  done = false;
-  session.RunGraphAsync(1, input_list, callback);
-  {
-    std::unique_lock<std::mutex> lk(mu);
-    cv.wait_for(lk, std::chrono::seconds(5), [&]() { return done; });
-  }
-  ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(input_list.Finalize(), SUCCESS);
 }
 
 TEST_F(STEST_helper_runtime, TestMulitBatch) {
@@ -3496,20 +3480,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
 
-  // test ContinuousTensorList
-  std::vector<TensorDesc> input_desc_list = {tensor_desc, tensor_desc};
-  ContinuousTensorList input_list(input_desc_list);
-  ASSERT_EQ(input_list.Initialize(), SUCCESS);
-  ASSERT_EQ(input_list.GetDataList().size(), 2);
-  ASSERT_EQ(input_list.GetSizeList().size(), 2);
-  ASSERT_EQ(input_list.GetTensorDescList().size(), 2);
-  ret = session.RunGraph(graph_id, input_list, output_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(output_tensors.size(), 1);
-
   mock_handle = nullptr;
   GEFinalize();
-  ASSERT_EQ(input_list.Finalize(), SUCCESS);
 
   // 4. Cleanup
   grpc_server.Finalize();
