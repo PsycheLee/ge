@@ -2311,6 +2311,11 @@ bool GraphPrepare::IsDynamicDims(const NodePtr &input_node) const {
         compile_dynamic_mode.c_str(), jit_compile.c_str());
     return true;
   }
+  // adapts to autofuse offline compiled dynamic shape scenes
+  if ((!all_is_positive) && GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") {
+    GELOGI("No need fresh input shape when autofuse dynamic shape scenes, shape: %s", data_shape.ToString().c_str());
+    return true;
+  }
   return false;
 }
 
