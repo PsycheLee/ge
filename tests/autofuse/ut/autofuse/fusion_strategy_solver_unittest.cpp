@@ -4466,15 +4466,15 @@ TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Which_Has
     SetAttrsGroup(node);
   }
   const auto pre_nodes_size = graph->GetAllNodesSize();
-  size_t old_max_compute_nodes_num_in_elementwise_ascgraph =
-      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_compute_nodes_num_in_elementwise_ascgraph;
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_compute_nodes_num_in_elementwise_ascgraph = 0U;
+  size_t old_max_reduce_can_fuse_elementwise_nums =
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_reduce_can_fuse_elementwise_nums;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_reduce_can_fuse_elementwise_nums = 0U;
   FusionStrategySolver fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   const auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size, post_nodes_size);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_compute_nodes_num_in_elementwise_ascgraph =
-      old_max_compute_nodes_num_in_elementwise_ascgraph;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_reduce_can_fuse_elementwise_nums =
+      old_max_reduce_can_fuse_elementwise_nums;
 }
 
 TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Has_More_Than_One_Input) {

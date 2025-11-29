@@ -40,7 +40,7 @@ struct AutofuseInnerAttrs {
   std::vector<std::pair<std::string, int32_t>> origin_output_names_;  // 融合节点与原始ge节点的输出映射关系
   std::vector<std::pair<std::string, int32_t>> origin_input_names_;   // 融合节点与原始ge节点的输入映射关系
   int32_t vector_core_num;  // user set vector vore num scope
-  size_t reduce_fused_elementwise_node_num;  // reduce节点向后融合的elementwise节点数量
+  size_t reduce_fused_elementwise_node_num = 0U;  // reduce节点向后融合的elementwise节点数量
   int64_t split_global_id = -1; // split op 在 lowering 之前的全局编号
   bool is_fuse_from_lowering = false;  // 标识融合节点来自lowering还是can_fuse
 
@@ -187,7 +187,7 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
   }
 
   void SetReduceFusedElementwiseNodeNum(const size_t elementwise_node_num) {
-    inner_attrs_.reduce_fused_elementwise_node_num += elementwise_node_num;
+    inner_attrs_.reduce_fused_elementwise_node_num = elementwise_node_num;
   }
 
   int32_t GetSplitGlobalId() {
