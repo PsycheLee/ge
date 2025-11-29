@@ -51,7 +51,6 @@ set(udf_src_file
 )
 
 SET(udf_inc_path
-    ${ASCEND_PROTOBUF_SHARED_INCLUDE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/
     ${CMAKE_CURRENT_SOURCE_DIR}/inc/external
     ${CMAKE_BINARY_DIR}/proto/udf_exe/proto

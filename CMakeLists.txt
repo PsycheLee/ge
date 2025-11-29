@@ -706,9 +706,6 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             if (DEFINED ENV{TOOLCHAIN_DIR})
                 message(STATUS $ENV{TOOLCHAIN_DIR})
                 set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
-                set(CMAKE_CXX_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++")
-                set(CMAKE_C_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc")
-                set(CMAKE_C_AR "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-ar")
                 set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
                 cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
                 if (NOT DEFINED TOP_DIR)
@@ -724,10 +721,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                         -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
                         -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
                         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
-                        -DOPEN_SOURCE_DIR=${OPEN_SOURCE_DIR}
-                        -DCMAKE_C_AR=${CMAKE_C_AR}
-                        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER_}
-                        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER_}
+                        -DOPEN_SOURCE_DIR=${ASCEND_3RD_LIB_PATH}
                         -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                         -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                         -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
