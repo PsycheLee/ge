@@ -77,8 +77,8 @@ is_same_arch_pkg_installed() {
 
 get_package_upgrade_install_info_hetero() {
     local _outvar="$1"
-    local path_latest="$docker_root$input_install_path/latest"
-    local path_hetero="$docker_root$input_install_path/latest/$arch_scripts_path"
+    local path_latest="$docker_root$input_install_path/cann"
+    local path_hetero="$docker_root$input_install_path/cann/$arch_scripts_path"
     if [ -d "$path_latest" ] && [ -d "$path_hetero" ]; then
         local install_info=$(find "$path_hetero" -type f -name 'ascend_install.info' | grep 'ge-executor/ascend_install.info')
         if [ -n "$install_info" ]; then
@@ -238,7 +238,7 @@ create_acl_empty_headers() {
     if [ -f "$install_dir/share/info/runtime/version.info" ] && \
        [ -f "$install_dir/share/info/runtime/ascend_install.info" ]; then # if runtime package installed
         local acl_headers_dir="$install_dir/$arch_name-linux/include/acl"
-        local acl_headers_dir_latest="$install_dir/../latest/$arch_name-linux/include/acl"
+        local acl_headers_dir_latest="$install_dir/../cann/$arch_name-linux/include/acl"
         [ -d "$acl_headers_dir" ] && chmod u+w "$acl_headers_dir" "$acl_headers_dir_latest" && \
         for header in acl_base_mdl.h acl_mdl.h acl_op.h; do
             gen_acl_header "$acl_headers_dir/$header"
