@@ -159,7 +159,7 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
   const auto &y = outputs[0].get();  // dst_ub
   string dtypename = "";
   y.DtypeName(y.dtype, dtypename);
-  ss << "Gather" << "<" << dtypename << ", ";
+  ss << this->api_name_ << "<" << dtypename << ", ";
   x2.DtypeName(x2.dtype, dtypename);
   ss << dtypename << ", ";
   std::string case_;
@@ -170,20 +170,27 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
   ss << case_ << ", ";
   ss << y.vectorized_axis.size() << ">(";
   std::string offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
-  ss << y << ", ";
+  ss << y <<  ", " << x1 << ", " << x2 << ", ";
   for (int i = y.vectorized_axis.size() - 1; i >= 0; i--) {
     ss << tpipe.tiler.GetAxis(y.vectorized_axis[i]).actual_size;
     if (i != 0) {
       ss << "*";
     }
   }
-  ss << ", " << x1 << ", " << x2 << ", " << offset << ", ";
+  ss << ", " << offset << ", ";
   for (int i = x2.axis_size.size() - 1; i >= 0; i--) {
      ss << tpipe.tiler.Size(x2.axis_size[i]) << " * ";
   }
   ss << "1, ";
   ss << tpipe.tiler.Size(x1.axis_size[this->axis]) << ", " << tpipe.tiler.Size(x1.axis_strides[this->axis]) << ", ";
-
+  ge::Expression param_size = ge::Symbol(1);
+  ss << "tmp_buf, " << "t->tmp_tbuf_size, ";
+  for (int i=0; i< x1.axis_size.size();i++) {
+    ss << tpipe.tiler.Size(x1.axis_size[i]) << " * ";
+    param_size = ge::sym::Mul(param_size, x1.axis_size[i]);
+  }
+  ss << "1, ";
+  ss << x1.axis_size.size() << ", ";
   for (int i = y.vectorized_axis.size() - 1; i >= 0; i--) {
     ss << tpipe.tiler.GetAxis(y.vectorized_axis[i]).actual_size<< ", " << tpipe.tiler.Size(y.vectorized_strides[i]) << ", " << tpipe.tiler.Size(y.axis_strides[y.vectorized_axis_pos[i]]);
     if (i != 0) {
