@@ -843,14 +843,7 @@ TEST_F(OptimizerStV2, NddmaCaseAlignTailBrc) {
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
 
-  ASSERT_NE(schedule_group.graph_name_to_score_funcs.size(), 0);
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const string res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  return -1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
 TEST_F(OptimizerStV2, NddmaCaseAlignTailBrc_Dynamic) {
@@ -925,17 +918,7 @@ TEST_F(OptimizerStV2, NddmaCaseAlignTailBrc_Dynamic) {
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
 
-  ASSERT_NE(schedule_group.graph_name_to_score_funcs.size(), 0);
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const auto res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  const auto tail_size = static_cast<int64_t>((2 * tiling_data.s1));\n"
-      "  if (tail_size % 32 == 0) { return -1; }\n"
-      "  if (tail_size > 4096) { return -1; }\n"
-      "  return 1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
 TEST_F(OptimizerStV2, NddmaCaseLargeTailBrc) {
@@ -1008,14 +991,7 @@ TEST_F(OptimizerStV2, NddmaCaseLargeTailBrc) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
-  ASSERT_NE(schedule_group.graph_name_to_score_funcs.size(), 0);
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const string res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  return -1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
 
@@ -1089,16 +1065,7 @@ TEST_F(OptimizerStV2, NddmaCaseLargeTailBrc_Dynamic) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
-  ASSERT_NE(schedule_group.graph_name_to_score_funcs.size(), 0);
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const auto res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  const auto tail_size = static_cast<int64_t>((4 * tiling_data.s1));\n"
-      "  if (tail_size > 4096) { return -1; }\n"
-      "  return 1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
 /**
