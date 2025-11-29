@@ -1356,13 +1356,13 @@ class AxpyAscIrCodegenImplV2 : public AscIrCodegen {
 
 class MatMulAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::string GetApiCallName() const {
+  std::string GetApiCallName() const override {
     return "MatmulApiCall";
   }
-  virtual std::string GetApiName() const {
+  std::string GetApiName() const override {
     return "MatMul";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"mat_mul_v3_tiling_key_public.h",
             "mat_mul_tiling_key.h",
             "mat_mul_v3_common.h",
@@ -1391,13 +1391,13 @@ class MatMulAscIrCodegenImplV2 : public AscIrCodegen {
 
 class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::string GetApiCallName() const {
+  std::string GetApiCallName() const override {
     return "MatmulApiCall";
   }
-  virtual std::string GetApiName() const {
+  std::string GetApiName() const override {
     return "BatchMatMul";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"mat_mul_v3_common.h",
             "mat_mul_tiling_data.h",
             "batch_mat_mul_v3_tiling_key.h",
