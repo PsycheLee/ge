@@ -482,12 +482,35 @@ void UpdateOpModulePath(const std::string &opsPathNamePrefix, std::string &opMod
     }
 }
 
+void UpdateStaticOpModulePath(const std::string &opsPathNamePrefix, std::string &opModule, size_t pos, bool flag) {
+    std::string opModulePrefixPart = opModule.substr(0, pos);
+    std::string opModuleSuffixPart = opModule.substr(pos + 1, opModule.size() - 1);
+    if (flag) {
+        if (opsPathNamePrefix == "") {
+            opModule = opModulePrefixPart + "/" + opModuleSuffixPart;
+        } else {
+            opModule = opModulePrefixPart + "/" + opsPathNamePrefix + "/" + opModuleSuffixPart;
+        }
+    } else {
+        if (opsPathNamePrefix == "") {
+            opModule = opModulePrefixPart + "." + opModuleSuffixPart;
+        } else {
+            opModule = opModulePrefixPart + "." + opsPathNamePrefix + "." + opModuleSuffixPart;
+        }
+    }
+}
+
 void UpdateOpModuleFromStaicToDynamicAndAddPrefix(const TbeOpInfo &tbeOpInfo, std::string &opModule)
 {
     std::string opsPathNamePrefix = tbeOpInfo.GetOpsPathNamePrefix();
+    // autofuse
+    if (tbeOpInfo.GetOpFileName() == "asc_codegen_compile") {
+        return;
+    }
+
+    size_t posLine = opModule.find_last_of('/');
+    size_t posDot = opModule.find_last_of('.');
     if (tbeOpInfo.IsDynamicImpl() || tbeOpInfo.GetIsUnknownShape()) {
-        size_t posLine = opModule.find_last_of('/');
-        size_t posDot = opModule.find_last_of('.');
         if (posLine != string::npos && posDot != string::npos) {
             if (posLine > posDot) {
                 UpdateOpModulePath(opsPathNamePrefix, opModule, posLine, true);
@@ -501,6 +524,23 @@ void UpdateOpModuleFromStaicToDynamicAndAddPrefix(const TbeOpInfo &tbeOpInfo, st
             }
             if (posDot != string::npos) {
                 UpdateOpModulePath(opsPathNamePrefix, opModule, posDot, false);
+                return;
+            }
+        }
+    } else {
+        if (posLine != string::npos && posDot != string::npos) {
+            if (posLine > posDot) {
+                UpdateStaticOpModulePath(opsPathNamePrefix, opModule, posLine, true);
+            } else {
+                UpdateStaticOpModulePath(opsPathNamePrefix, opModule, posDot, false);
+            }
+        } else {
+            if (posLine != string::npos) {
+                UpdateStaticOpModulePath(opsPathNamePrefix, opModule, posLine, true);
+                return;
+            }
+            if (posDot != string::npos) {
+                UpdateStaticOpModulePath(opsPathNamePrefix, opModule, posDot, false);
                 return;
             }
         }

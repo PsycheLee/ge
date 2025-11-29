@@ -187,22 +187,12 @@ void TeConfigInfo::InitAdkAndOppVersion()
         adkVersionDirPath = lib_path_ + kCompilerPkgRelativePath;
         adkVersion_ = GetVersionFromVersionFile(adkVersionDirPath);
         if (adkVersion_.empty()) {
-            std::map<std::string, std::string> mapArgs = {{"path", adkVersionDirPath},
-                                                          {"arg", "ASCEND_ADK_PATH"},
-                                                          {"result", "unable to get current adk version info"},
-                                                          {"reason", "path does not exist"}};
-            TeErrMessageReport(EM_PATH_INVALID_WARNING, mapArgs);
             TE_WARNLOG("ASCEND_ADK_PATH is invalid, unable to get current adk version info.");
         }
     }
 
     oppVersion_ = GetVersionFromVersionFile(GetEnvOppPath());
     if (oppVersion_.empty()) {
-        std::map<std::string, std::string> mapArgs = {{"path", GetEnvOppPath()},
-                                                      {"arg", "ASCEND_OPP_PATH"},
-                                                      {"result", "unable to get current opp version info"},
-                                                      {"reason", "path does not exist"}};
-        TeErrMessageReport(EM_PATH_INVALID_WARNING, mapArgs);
         TE_WARNLOG("ASCEND_OPP_PATH is invalid, Unable to get current opp version info.");
     }
 
