@@ -11,6 +11,7 @@ cmake_minimum_required(VERSION 3.16)
 project(CANN-GRAPH-ENGINE)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
 # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
 # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
@@ -98,6 +99,17 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_INSTALL_PATH}
         ${ASCEND_INSTALL_PATH}/pkg_inc
     )
+endif()
+
+if (ENABLE_ACL_UT)
+    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/base/metadef)
+
+    include(cmake/intf_pub_linux.cmake)
+    find_package(GTest CONFIG REQUIRED)
+    find_package(securec MODULE REQUIRED)
+    find_package(json MODULE REQUIRED)
+    add_subdirectory(tests/acl_ut)
+    return()
 endif()
 
 if (ENABLE_OPEN_SRC AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
