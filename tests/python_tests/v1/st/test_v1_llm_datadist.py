@@ -456,3 +456,34 @@ class LlmEngineV2St(unittest.TestCase):
         print("generated numpy:", tensor.numpy())
         self.assertEqual(tensor.numpy().dtype, np.float32)
         self.assertEqual(int(tensor.numpy()[0]), 1)
+
+    def test_check_flow_graph_mem_max_size(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        llm_config = LLMConfig()
+        llm_config.device_id = 0
+        llm_config.listen_ip_info = "0.0.0.0:26000"
+        llm_config.ge_options = {"ge.flowGraphMemMaxSize": "-1"}
+        init_options = llm_config.generate_options()
+
+        has_err = False
+        try:
+            llm_engine.init(init_options)
+        except LLMException:
+            has_err = True
+        self.assertEqual(has_err, True)
+            
+    def test_check_flow_graph_mem_max_size2(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        llm_config = LLMConfig()
+        llm_config.device_id = 0
+        llm_config.listen_ip_info = "0.0.0.0:26000"
+        llm_config.ge_options = {"llm.EnableCacheManager": "0"}
+        init_options = llm_config.generate_options()
+        has_err = False
+        try:
+            llm_engine.init(init_options)
+        except LLMException:
+            has_err = True
+        self.assertEqual(has_err, False)
