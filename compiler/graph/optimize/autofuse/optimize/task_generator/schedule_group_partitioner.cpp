@@ -89,7 +89,7 @@ Status ScheduleGroupGraphPartitioner::AddConnectedNodes(const ge::AscNodePtr &ro
         visited.emplace(in_node);
       }
     }
-    for (auto &out_node : node->GetOutDataNodes()) {
+    for (auto &out_node : node->GetOutNodes()) {
       if (visited.find(out_node) == visited.cend()) {
         next_nodes.emplace_back(out_node);
         visited.emplace(out_node);

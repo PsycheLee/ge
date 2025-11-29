@@ -13,7 +13,7 @@
 #include "ge/ge_api_types.h"            // ge对内options
 #include "framework/common/ge_types.h"  // ge对外options
 #include "hccl/hcom.h"
-#include "hccl/hccl_api.h"
+#include "hccl/hccl_rank_graph.h"
 #include "auto_tuning_plugin.h"
 #include "graph/tuning_utils.h"
 #include "hcom/hcom_topo_info.h"
@@ -358,12 +358,12 @@ HcclResult HcomPlugin::HcomSetGroupToTopoInfo(const char *group, uint32_t rankSi
     u32 netLayerNum = 0;
     u32 *netLayer = nullptr;
     
-    ret = CommGetNetLayers(commHandle, &netLayer, &netLayerNum);
+    ret = HcclGetNetLayers(commHandle, &netLayer, &netLayerNum);
     if (ret != HCCL_SUCCESS) return ret;
     for (u32 i=0; i<netLayerNum; i++) {
-        ret = CommGetInstSizeByNetLayer(commHandle, netLayer[i], &gRankSize);
+        ret = HcclGetInstSizeByNetLayer(commHandle, netLayer[i], &gRankSize);
         if (ret != HCCL_SUCCESS) return ret;
-        ret = CommGetInstTopoTypeByNetLayer(commHandle, netLayer[i], &topoType);
+        ret = HcclGetInstTopoTypeByNetLayer(commHandle, netLayer[i], &topoType);
         if (ret != HCCL_SUCCESS) return ret;
         topoInfo.topo_level_descs[netLayer[i]].comm_sets = static_cast<uint32_t>(topoType);
         topoInfo.topo_level_descs[netLayer[i]].rank_size = gRankSize;

@@ -47,6 +47,7 @@ constexpr int fp16_help_rec_one_exponent = 12;
 constexpr int help_min_precision = 50;
 constexpr double pow_base_two = 2.0;
 constexpr size_t kMaxConcatDynInputNum = 32UL;
+constexpr size_t kTileToConcatMaxMultiple = 6UL;
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -264,9 +265,9 @@ graphStatus LowerTile(const NodePtr &node) {
   auto multiple = multiples[dim + new_axis_count];
   auto has_dyn_dim = std::any_of(in_dims.cbegin() + dim, in_dims.cend(),
                                  [](const ge::Expression &dim) -> bool { return (!dim.IsConstExpr()); });
-  GE_WARN_ASSERT(((!has_dyn_dim) || (static_cast<size_t>(multiple) <= kMaxConcatDynInputNum)),
+  GE_WARN_ASSERT(((!has_dyn_dim) || (static_cast<size_t>(multiple) <= kTileToConcatMaxMultiple)),
            "Skip lowering node %s, as too many dynamic inputs: %ld, exceeds max value: %zu", node->GetNamePtr(),
-           multiple, kMaxConcatDynInputNum);
+           multiple, kTileToConcatMaxMultiple);
   vector<InDataAnchorPtr> inputs(multiple, in_anchor);
   loop::StoreConcat(output_anchor, inputs, dim);
   return GRAPH_SUCCESS;
@@ -671,8 +672,8 @@ graphStatus LowerSplit(const NodePtr &node) {
     vector<OutDataAnchorPtr> outputs;
     GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
     if (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput) {
-      GELOGI("Skip lowering node %s, as: split node %s(%s) has output size %zu > %zu",
-             node->GetName().c_str(), node->GetType().c_str(), node->GetAllOutDataAnchorsSize(),
+      GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
+             node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
              loop::StoreSplitOp::kSplitCanFuseMaxOutput);
       return GRAPH_FAILED;
     }
@@ -937,14 +938,6 @@ graphStatus TryLowerMatMulToVector(const NodePtr &node, const MatMulAttr &matmul
 }
 
 graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
-  // 暂时添加环境变量控制是否启用
-  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
-    GELOGI(
-        "Skip lowering node %s, you can enable it by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=matmul\""
-        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=matmul\"",
-        node->GetNamePtr());
-    return GRAPH_FAILED;
-  }
   MatMulAttr matmul_attr;
   matmul_attr.is_batch = is_batch;
   (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x1", matmul_attr.transpose_x1);

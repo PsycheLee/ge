@@ -127,6 +127,22 @@ Status UpdateHintGraphAttr(const ::ascir::ImplGraph &graph) {
   }
   return ge::SUCCESS;
 }
+
+bool HasCastBrc(const ascir::ImplGraph &graph) {
+  for (auto node : graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (!ge::ops::IsOps<ge::ascir_op::Cast>(node)) {
+      continue;
+    }
+    for (const auto &out_node : node->GetOutNodes()) {
+      GE_ASSERT_NOTNULL(out_node);
+      if (ge::ops::IsOps<ge::ascir_op::Broadcast>(out_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace
 
 Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
@@ -207,6 +223,124 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
   return ge::GRAPH_SUCCESS;
 }
 
+Status CubeFusionCaseGenerator::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc,
+                                             ge::AscGraph &new_case) {
+  GE_CHECK_NOTNULL(node_load);
+  GE_CHECK_NOTNULL(node_load->GetOpDesc());
+  GE_CHECK_NOTNULL(node_brc);
+  // 继承自Load节点，把Load节点的offset信息和是否brc缓存信息同步继承过来
+  node_load->GetOpDesc()->SetType("Nddma");
+  node_load->attr.type = "Nddma";
+  node_load->attr.sched = node_brc->attr.sched;
+  node_load->outputs[0].attr = node_brc->outputs[0].attr;
+  GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(new_case, std::dynamic_pointer_cast<ge::AscNode>(node_brc),
+                                              node_load->GetOutDataAnchor(0)));
+  return ge::SUCCESS;
+}
+
+ge::Status CubeFusionCaseGenerator::SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast,
+                                                           const ge::AscNodePtr &node_load, ge::AscGraph &new_case) {
+  // 针对cast输出多引用的场景不做处理
+  if (node_cast->GetOutNodesSize() != 1UL) {
+    GELOGD("Node %s with single output and multiple refs, do not support gen nddma.", node_cast->GetNamePtr());
+    return ge::UNSUPPORTED;
+  }
+  // 判断是否为load-cast-brc场景
+  auto cast_out_anchor = node_cast->GetOutDataAnchor(0);
+  GE_CHECK_NOTNULL(cast_out_anchor);
+  auto next_in_anchor = cast_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_CHECK_NOTNULL(next_in_anchor);
+  const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
+  GE_CHECK_NOTNULL(next_node);
+  if (!ge::ops::IsOps<ge::ascir_op::Broadcast>(next_node)) {
+    GELOGD("The subgraph is not load-cast-brc, do not gen nddma.");
+    return ge::UNSUPPORTED;
+  }
+  node_cast->attr.sched = next_node->attr.sched;
+  node_cast->outputs[0].attr = next_node->outputs[0].attr;
+  next_node->outputs[0].attr.dtype = node_load->outputs[0].attr.dtype;
+  auto load_out_anchor = node_load->GetOutDataAnchor(0);
+  GE_CHECK_NOTNULL(load_out_anchor);
+  auto cast_in_anchor = load_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_CHECK_NOTNULL(cast_in_anchor);
+  auto brc_out_anchor = next_node->GetOutDataAnchor(0);
+  GE_CHECK_NOTNULL(brc_out_anchor);
+  // 将cast-->brc替换为load-->brc
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(cast_out_anchor, next_in_anchor, load_out_anchor));
+  // 将load-->cast替换为brc-->cast
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(load_out_anchor, cast_in_anchor, brc_out_anchor));
+  // 将brc-->others替换为cast-->others
+  for (const auto &peer_in_anchor : brc_out_anchor->GetPeerInDataAnchors()) {
+    GE_CHECK_NOTNULL(peer_in_anchor);
+    // 跳过cast_in_anchor这条边
+    if (peer_in_anchor == cast_in_anchor) {
+      continue;
+    }
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(brc_out_anchor, peer_in_anchor, cast_out_anchor));
+  }
+
+  GE_ASSERT_SUCCESS(GenNddmaNode(node_load, std::dynamic_pointer_cast<ge::AscNode>(next_node), new_case));
+  return ge::SUCCESS;
+}
+
+Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplGraph> &grouped_graphs,
+                                                ScheduleTask &ub_task) {
+  std::vector<::ascir::ImplGraph> tmp_grouped_graphs;
+  for (auto &grouped_graph : grouped_graphs) {
+    ascir::ImplGraph optimize_graph((grouped_graph.GetName() + "_ub").c_str());
+    optimize_graph.CopyFrom(grouped_graph);
+    if (ScheduleUtils::HasComputeType(optimize_graph, ge::ComputeType::kComputeCube)) {
+      tmp_grouped_graphs.emplace_back(optimize_graph);
+      continue;
+    }
+    for (auto node : optimize_graph.GetAllNodes()) {
+      GE_CHECK_NOTNULL(node);
+      if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
+        continue;
+      }
+      if (node->GetOutAllNodes().size() > 1UL) {
+        GELOGD("Node %s with single output and multiple refs, do not support nddma.", node->GetNamePtr());
+        continue;
+      }
+      auto load_out_anchor = node->GetOutDataAnchor(0);
+      GE_CHECK_NOTNULL(load_out_anchor);
+      auto peer_in_anchor = load_out_anchor->GetPeerInDataAnchors().at(0);
+      GE_CHECK_NOTNULL(peer_in_anchor);
+      const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(peer_in_anchor->GetOwnerNode());
+      GE_CHECK_NOTNULL(out_node);
+      if (ge::ops::IsOps<ge::ascir_op::Broadcast>(out_node)) {
+        GE_ASSERT_SUCCESS(GenNddmaNode(node, std::dynamic_pointer_cast<ge::AscNode>(out_node),
+                                       optimize_graph), "Generator nddma node failed.");
+      }
+      if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node)){
+        auto ret = SwapCastBrcAndGenNddma(std::dynamic_pointer_cast<ge::AscNode>(out_node), node,
+                                                 optimize_graph);
+        if (ret == ge::UNSUPPORTED) {
+          if (HasCastBrc(optimize_graph)) {
+            GELOGW("The graph %s not support generating ub task.", grouped_graph.GetName().c_str());
+            return ge::GRAPH_SUCCESS;
+          }
+          break;
+        }
+        if (ret != ge::GRAPH_SUCCESS) {
+          GELOGE(ret, "Swap cast and brc, generator nddma node failed.");
+          return ret;
+        }
+      }
+    }
+    tmp_grouped_graphs.emplace_back(optimize_graph);
+    if (ScheduleUtils::HasComputeType(optimize_graph, ge::ComputeType::kComputeBroadcast)) {
+      GELOGW("The graph %s still contains broadcast nodes and not support generating ub task.",
+             grouped_graph.GetName().c_str());
+      return ge::GRAPH_SUCCESS;
+    }
+  }
+  for (const auto &tmp_graph : tmp_grouped_graphs) {
+    ub_task.grouped_graphs.emplace_back(tmp_graph);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                               const OptimizerOptions &options) {
   std::vector<ascir::ImplGraph> optimize_graphs;
@@ -229,9 +363,10 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
           GE_CHK_STATUS_RET(UpdateHintGraphAttr(grouped_graph), "UpdateHintGraphAttr failed");
         }
       }
-      ScheduleTask task1 = task;
-      task1.cube_type = ascir::CubeTemplateType::kUBFuse;
-      tasks.emplace_back(std::move(task1));
+      ScheduleTask ub_task{graph, {}, score_funcs[i], {},
+                           ReduceTemplateType::kDefault, ascir::CubeTemplateType::kUBFuse};
+      GE_ASSERT_SUCCESS(GeneratorUbTask(task.grouped_graphs, ub_task), "Generator ub task failed.");
+      tasks.emplace_back(std::move(ub_task));
     }
     tasks.emplace_back(std::move(task));
   }

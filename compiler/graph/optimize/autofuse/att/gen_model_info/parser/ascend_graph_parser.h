@@ -95,7 +95,8 @@ private:
   ge::Status GetNodeFromData(const ge::AscNodePtr &ge_node, NodeInfo &node_info);
 
   // 转换node信息到tuning space
-  ge::Status ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs, const ge::AscGraph &graph);
+  ge::Status ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs, const ge::AscGraph &graph,
+                              const bool use_cache_flag);
 
   // 把graph信息解析为tuning space
   ge::Status ConvertToTuningSpace(const ge::AscGraph &graph);

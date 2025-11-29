@@ -3,6 +3,8 @@
     <dir_info value="GeCompilerInc">
         <path value="$(TARGET_ENV)/include/llm_datadist" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/ge" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/ge/fusion" install_mod="555"/>
+        <path value="$(TARGET_ENV)/include/ge/fusion/pass" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/ge/cmake" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/flow_graph" install_mod="555"/>
         <path value="$(TARGET_ENV)/include/acl" install_mod="555"/>
@@ -28,6 +30,7 @@
         <file value="ge_api_error_codes.h"/>
         <file value="ge_error_codes.h"/>
         <file value="ge_ir_build.h"/>
+        <file value="ge_utils.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440">
         <file value="ge_api.h"/>
@@ -59,6 +62,19 @@
     <file_info value="include" copy_type="source" src_path="include/external/llm_datadist" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="llm_error_codes.h"/>
         <file value="llm_engine_types.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/ge/fusion" dst_path="include/ge/fusion" install_path="$(TARGET_ENV)/include/ge/fusion" install_type="devel" install_mod="440">
+        <file value="graph_rewriter.h"/>
+        <file value="match_result.h"/>
+        <file value="pattern.h"/>
+        <file value="pattern_matcher.h"/>
+        <file value="subgraph_boundary.h"/>
+    </file_info>
+    <file_info value="include" copy_type="source" src_path="include/external/ge/fusion/pass" dst_path="include/ge/fusion/pass" install_path="$(TARGET_ENV)/include/ge/fusion/pass" install_type="devel" install_mod="440">
+        <file value="decompose_pass.h"/>
+        <file value="fusion_base_pass.h"/>
+        <file value="fusion_pass_reg.h"/>
+        <file value="pattern_fusion_pass.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/flow_graph" dst_path="include/flow_graph" install_path="$(TARGET_ENV)/include/flow_graph" install_type="devel" install_mod="440">
         <file value="data_flow.h"/>

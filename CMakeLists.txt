@@ -11,6 +11,7 @@ cmake_minimum_required(VERSION 3.16)
 project(CANN-GRAPH-ENGINE)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
 # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
 # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
@@ -98,6 +99,17 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_INSTALL_PATH}
         ${ASCEND_INSTALL_PATH}/pkg_inc
     )
+endif()
+
+if (ENABLE_ACL_UT)
+    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/base/metadef)
+
+    include(cmake/intf_pub_linux.cmake)
+    find_package(GTest CONFIG REQUIRED)
+    find_package(securec MODULE REQUIRED)
+    find_package(json MODULE REQUIRED)
+    add_subdirectory(tests/acl_ut)
+    return()
 endif()
 
 if (ENABLE_OPEN_SRC AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -684,6 +696,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering register_static)
             add_dependencies(ge-executor graph register lowering)
             add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
+            add_dependencies(ge-executor runtime_update_model_param_ascend910B runtime_update_model_param_ascend910_93)
         endif ()
 
         if (ENABLE_DFLOW_COMPILE)
@@ -694,9 +707,6 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             if (DEFINED ENV{TOOLCHAIN_DIR})
                 message(STATUS $ENV{TOOLCHAIN_DIR})
                 set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
-                set(CMAKE_CXX_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++")
-                set(CMAKE_C_COMPILER_ "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-gcc")
-                set(CMAKE_C_AR "${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-ar")
                 set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
                 cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
                 if (NOT DEFINED TOP_DIR)
@@ -712,10 +722,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                         -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
                         -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
                         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
-                        -DOPEN_SOURCE_DIR=${OPEN_SOURCE_DIR}
-                        -DCMAKE_C_AR=${CMAKE_C_AR}
-                        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER_}
-                        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER_}
+                        -DOPEN_SOURCE_DIR=${ASCEND_3RD_LIB_PATH}
                         -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                         -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                         -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}

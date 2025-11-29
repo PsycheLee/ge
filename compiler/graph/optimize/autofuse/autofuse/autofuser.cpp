@@ -9,6 +9,7 @@
 
 
 #include "autofuser.h"
+#include "backend/backend_spec.h"
 #include "ge_common/ge_api_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
@@ -92,6 +93,16 @@ Autofuser::Autofuser(AutofuserOptions &options, CounterPtr counter) {
   counter_ = counter;
 }
 
+void UpdateAutoFuseConfigByChipType() {
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (backend_spec != nullptr) {
+    AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse =
+        backend_spec->max_input_nums_after_fuse;
+    GELOGI("update autofuse config: max_input_nums_after_fuse to %u by chip type",
+           AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse);
+  }
+}
+
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_ASSERT_NOTNULL(graph);
   if (graph->GetParentGraph() != nullptr) {
@@ -99,9 +110,9 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
     return ge::SUCCESS;
   }
 
+  UpdateAutoFuseConfigByChipType();
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = options_.fwk_type;
   GELOGI("Framework type:%d", AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type);
-
   if (options_.fwk_type == AutoFuseFwkType::kTorch) {
     return FuseLite(graph);
   }

@@ -51,6 +51,42 @@ Status BuildGatherAscendGraphND(AscGraph &graph) {
       auto output1 = Output("output1", store1);
     }
   }
+  auto load2_node = graph.FindNode("load2");
+  EXPECT_NE(load2_node, nullptr);
+  load2_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+  att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
+  return ge::SUCCESS;
+}
+
+Status BuildReduceAscendGraphND(AscGraph &graph) {
+  // create default axis
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto reduce_sum = Sum("reduce1", load1);
+      auto store1 = Store("store1", reduce_sum);
+      GE_ASSERT_SUCCESS(
+          att::GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt}, {load1, reduce_sum, store1}, 2));
+      auto output1 = Output("output1", store1);
+    }
+  }
+  auto reduce_sum_node = graph.FindNode("reduce1");
+  EXPECT_NE(reduce_sum_node, nullptr);
+  reduce_sum_node->attr.api.compute_type = ge::ComputeType::kComputeReduce;
+  reduce_sum_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
   att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   return ge::SUCCESS;
 }
@@ -101,6 +137,31 @@ TEST_F(TestAscendGraphParser, test_gather_graph_parse)
   EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), ge::SUCCESS);
   EXPECT_TRUE(tuning_space->reserve_ub.find("simt_dcache") != tuning_space->reserve_ub.cend());
   EXPECT_EQ(tuning_space->reserve_ub.size(), 2);
+  int32_t cache_count = 0;
+  for (const auto &node_info : ascend_graph_parser.tuning_space_->node_infos) {
+    if (node_info.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis) {
+      cache_count++;
+    }
+  }
+  EXPECT_EQ(cache_count, 1);
+}
+
+TEST_F(TestAscendGraphParser, test_reduce_graph_parse)
+{
+  dlog_setlevel(GE, 0, 1);
+  ge::AscGraph graph1("reduce_graph");
+  ASSERT_EQ(ge::ascir::cg::BuildReduceAscendGraphND(graph1), ge::SUCCESS);
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), ge::SUCCESS);
+  int32_t cache_count = 0;
+  for (const auto &node_info : ascend_graph_parser.tuning_space_->node_infos) {
+    if (node_info.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis) {
+      cache_count++;
+    }
+  }
+  EXPECT_EQ(cache_count, 0);
 }
 
 extern AxisPosition ConvertAxisType(const ge::Axis::Type &type);

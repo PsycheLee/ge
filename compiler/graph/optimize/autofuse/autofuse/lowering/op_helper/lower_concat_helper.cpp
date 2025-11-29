@@ -118,6 +118,7 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
     }
   }
   size_t num_aligned = 0;
+  std::set<std::pair<ge::Node *, int32_t>> unique_srcs;
   for (const auto in_anchor : concat_asc_backend_node_->GetAllInDataAnchorsPtr()) {
     if (in_anchor != nullptr) {
       GE_ASSERT_TRUE(static_cast<size_t>(in_anchor->GetIdx()) < input_shapes_.size());
@@ -132,11 +133,13 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
       (void) dim_size.GetConstValue(dim_size_val);
       GE_CHK_BOOL_RET_SPECIAL_STATUS(dim_size_val < 0, ge::SUCCESS,
                                      "input[%zu] contains %ld dim", in_anchor->GetIdx(), dim_size_val);
-      GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor());
-      const auto peer_node = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+      auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(peer_out_anchor);
+      const auto peer_node = peer_out_anchor->GetOwnerNodeBarePtr();
       GE_ASSERT_NOTNULL(peer_node);
       GELOGI("input[%d] connected to %s(%s)", in_anchor->GetIdx(), peer_node->GetNamePtr(), peer_node->GetTypePtr());
-      if (peer_node->GetType() == kAscBackendType) {
+      if ((peer_node->GetType() == kAscBackendType) &&
+          unique_srcs.emplace(peer_node, peer_out_anchor->GetIdx()).second) {
         total_fused_dim_size_ += dim_size_val;
       }
       num_aligned += static_cast<int64_t>(stride * dim_size_val % kAlignment == 0);
@@ -165,10 +168,13 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
        }},
   };
   GE_CHK_BOOL_RET_SPECIAL_STATUS(HasBackwardFusion(), GRAPH_SUCCESS, "has backward fusion, do not lifting");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
-                                 "num_inputs = %zu, do not lifting",
-                                 concat_asc_backend_node_->GetAllInDataAnchorsSize());
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetInDataNodesSize() == 1U, GRAPH_SUCCESS, "single input");
+  if (!IsTile()) {
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
+                                   "num_inputs = %zu, do not lifting",
+                                   concat_asc_backend_node_->GetAllInDataAnchorsSize());
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() == 1U, GRAPH_SUCCESS,
+                                   "single input, do not lifting");
+  }
   GE_ASSERT_SUCCESS(ParseConcatNode());
   // 暂不处理concat_dim后为动态shape的场景
   GE_CHK_BOOL_RET_SPECIAL_STATUS(!output_shape_[concat_dim_].IsConstExpr(),
@@ -228,5 +234,9 @@ bool LowerConcatHelper::HasBackwardFusion() const {
                      [](const ge::NodePtr &peer_node) -> bool {
                        return peer_node->GetType() == kAscBackendType;
                      });
+}
+
+bool LowerConcatHelper::IsTile() const {
+  return (concat_node_->GetInDataNodesSize() > 1UL) && (concat_asc_backend_node_->GetInDataNodesSize() == 1UL);
 }
 }  // namespace ge

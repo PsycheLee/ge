@@ -146,16 +146,14 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_datadist.h
         DESTINATION ${BUILD_COMPONENT}/include/llm_datadist
     )
-    set(EXTERNAL_GE_FILES
-        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
-        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
-        ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
-    )
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_gradient_split_tune.h
                   ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_ops_stores.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
-    install(FILES ${EXTERNAL_GE_FILES}
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_utils.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
@@ -165,16 +163,26 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/graph_rewriter.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/match_result.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern_matcher.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/subgraph_boundary.h
+        DESTINATION ${BUILD_COMPONENT}/include/ge/fusion
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pass/decompose_pass.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pass/fusion_base_pass.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pass/fusion_pass_reg.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pass/pattern_fusion_pass.h
+        DESTINATION ${BUILD_COMPONENT}/include/ge/fusion/pass
+    )
     install(FILES ${CMAKE_SOURCE_DIR}/cmake/FindGenerateEsPackage.cmake
                   ${CMAKE_SOURCE_DIR}/cmake/generate_es_package.cmake
         DESTINATION ${BUILD_COMPONENT}/include/ge/cmake
     )
-    set(EXTERNAL_PARSER_FILES
-        ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/caffe_parser.h
-        ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/onnx_parser.h
-        ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/tensorflow_parser.h
-    )
-    install(FILES ${EXTERNAL_PARSER_FILES}
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/caffe_parser.h
+                  ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/onnx_parser.h
+                  ${CMAKE_SOURCE_DIR}/inc/parser/external/parser/tensorflow_parser.h
         DESTINATION ${BUILD_COMPONENT}/include/parser
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api.h
@@ -273,6 +281,10 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(TARGETS graph register lowering
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_0_ascend910B.o
+                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_0_ascend910_93.o
+            DESTINATION ${BUILD_COMPONENT}/lib64
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
