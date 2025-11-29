@@ -335,7 +335,10 @@ class ModelManager {
   Status SetCallBackFuncForDumpManager();
   Status LoadTaskForDavinciModel(const DumpProperties &dump_properties);
   Status UnloadTaskForDavinciModel(const DumpProperties &dump_properties);
-
+  std::string GetCustTilingDeviceUniqueSoName(const uint32_t model_id, const std::string &so_name);
+  KernelBinPtr GetCustTilingDeviceSoBin(const std::string &unique_so_name);
+  KernelBinPtr GetBuiltinTilingDeviceSoBin(const std::string &so_name);
+  std::string GetBuiltinTilingDeviceSoName(const std::string &so_name);
   Status LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std::string &so_name);
   Status LoadBuiltinAicpuSoAndUpdateSoName(const uint32_t device_id, std::string &so_name);
   Status LaunchBuiltinAicpuSo(const uint32_t device_id);

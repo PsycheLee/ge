@@ -132,6 +132,10 @@ class MatchResultImpl {
     return captured_tensors_.GetCapturedTensor(capture_idx, node_output);
   }
 
+  const Graph &GetPatternGraph() const {
+    return pattern_->GetGraph();
+  }
+
  private:
   struct PatternOutputs {
    public:
@@ -320,6 +324,14 @@ std::unique_ptr<SubgraphBoundary> MatchResult::ToSubgraphBoundary() const {
 Status MatchResult::GetCapturedTensor(size_t captured_idx, NodeIo &node_output) const {
   GE_ASSERT_NOTNULL(impl_);
   return impl_->GetCapturedTensor(captured_idx, node_output);
+}
+
+const Graph &MatchResult::GetPatternGraph() const {
+  if (impl_ == nullptr) {
+    static Graph invalid_graph("invalid_pattern_graph");
+    return invalid_graph;
+  }
+  return impl_->GetPatternGraph();
 }
 
 MatchResult::~MatchResult() = default;

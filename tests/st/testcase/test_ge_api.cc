@@ -40,7 +40,6 @@
 namespace ge {
 namespace {
 static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
-bool test_callback_called_1 = false;
 bool test_callback_called = false;
 }
 class GeApiTest : public testing::Test {
@@ -713,40 +712,6 @@ TEST_F(GeApiTest, AddGraph_for_max_load_option2) {
   delete session_ptr;
 }
 
-TEST_F(GeApiTest, RunGraphAsync_with_ContinuousTensorList) {
-  GertRuntimeStub runtime_stub;
-  const char_t *kKeyLogOnFial = "Run graph async failed";
-  std::map<AscendString, AscendString> options;
-  const auto session_ptr = new Session(options);
-
-  GraphId graph_id = 1;
-  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
-
-  const ContinuousTensorList inputs;
-
-  // invalid graph id
-  // RunGraphAsync submit failed
-  test_callback_called_1 = false;
-  auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
-    EXPECT_NE(status, SUCCESS);
-    test_callback_called_1 = true;
-  };
-
-  // get graph_node fail
-  EXPECT_NE(session_ptr->RunGraphAsync(10000, inputs, callback), SUCCESS);
-  sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called_1, false);
-  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
-  runtime_stub.GetSlogStub().Clear();
-
-  // after RunGraphAsync run failed before, RunGraphAsync submit success
-  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
-  sleep(1);  // wait callback
-  EXPECT_EQ(test_callback_called_1, true);
-  delete session_ptr;
-}
-
 TEST_F(GeApiTest, test_Construct_session_fail_log) {
   GertRuntimeStub runtime_stub;
   const char_t *kKeyLogOnFial = "Construct session failed";  // key log for session construct failed for tool analyze
@@ -1246,13 +1211,6 @@ TEST_F(GeApiTest, test_RunGraph_fail_log) {
   std::vector<Tensor> inputs;
   std::vector<Tensor> outputs;
   Status ret = sess.RunGraph(10000, inputs, outputs);  // invalid graph id
-  EXPECT_NE(ret, SUCCESS);
-  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
-  runtime_stub.Clear();
-
-  // run graph with ContinuousTensorList fail
-  ContinuousTensorList inputs_list;
-  ret = sess.RunGraph(10000, inputs_list, outputs);  // invalid graph id
   EXPECT_NE(ret, SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
   runtime_stub.Clear();

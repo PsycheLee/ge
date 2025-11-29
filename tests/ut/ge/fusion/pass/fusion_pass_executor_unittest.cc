@@ -54,16 +54,17 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape) {
   // define pass
   class TransDataToReluPass : public PatternFusionPass {
    protected:
-    std::vector<std::unique_ptr<Graph>> PatternGraphs() override {
-      std::vector<std::unique_ptr<Graph>> pattern_graphs;
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
       // build pattern graph
       auto pattern_graph = es::Graph("pattern");
       auto esb_graph = pattern_graph.GetEsbGraph();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
       esb_graph->SetGraphOutput(transdata, 0);
-      pattern_graphs.emplace_back(pattern_graph.Build());
-      return pattern_graphs;
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      patterns.emplace_back(std::move(pattern));
+      return patterns;
     }
     bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
       return true;
@@ -121,16 +122,17 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_WithSu
   // define pass
   class TransDataToReluPass : public PatternFusionPass {
    protected:
-    std::vector<std::unique_ptr<Graph>> PatternGraphs() override {
-      std::vector<std::unique_ptr<Graph>> pattern_graphs;
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
       // build pattern graph
       auto pattern_graph = es::Graph("pattern");
       auto esb_graph = pattern_graph.GetEsbGraph();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto shape = EsShape(data, DT_INT64);
       esb_graph->SetGraphOutput(shape, 0);
-      pattern_graphs.emplace_back(pattern_graph.Build());
-      return pattern_graphs;
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      patterns.emplace_back(std::move(pattern));
+      return patterns;
     }
     bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
       return true;
@@ -166,16 +168,17 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_WithSu
   // define pass
   class TransDataToReluPass : public PatternFusionPass {
    protected:
-    std::vector<std::unique_ptr<Graph>> PatternGraphs() override {
-      std::vector<std::unique_ptr<Graph>> pattern_graphs;
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
       // build pattern graph
       auto pattern_graph = es::Graph("pattern");
       auto esb_graph = pattern_graph.GetEsbGraph();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto shape = EsShape(data, DT_INT64);
       esb_graph->SetGraphOutput(shape, 0);
-      pattern_graphs.emplace_back(pattern_graph.Build());
-      return pattern_graphs;
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      patterns.emplace_back(std::move(pattern));
+      return patterns;
     }
     bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
       return true;
@@ -213,16 +216,17 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_FAILED
   // define pass
   class TransDataToReluPass : public PatternFusionPass {
    protected:
-    std::vector<std::unique_ptr<Graph>> PatternGraphs() override {
-      std::vector<std::unique_ptr<Graph>> pattern_graphs;
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
       // build pattern graph
       auto pattern_graph = es::Graph("pattern");
       auto esb_graph = pattern_graph.GetEsbGraph();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
       esb_graph->SetGraphOutput(transdata, 0);
-      pattern_graphs.emplace_back(pattern_graph.Build());
-      return pattern_graphs;
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      patterns.emplace_back(std::move(pattern));
+      return patterns;
     }
     bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
       return true;

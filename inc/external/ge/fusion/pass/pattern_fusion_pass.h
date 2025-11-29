@@ -16,6 +16,7 @@
 namespace ge {
 namespace fusion {
 using GraphUniqPtr = std::unique_ptr<Graph>;
+using PatternUniqPtr = std::unique_ptr<Pattern>;
 class PatternFusionPass : public FusionBasePass {
  public:
   /**
@@ -32,7 +33,7 @@ class PatternFusionPass : public FusionBasePass {
   explicit PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match_config);
   /**
    * 执行pass的主函数
-   * 该函数将获取到PatternGraphs构造的pattern graph，用来构造pattern
+   * 该函数将获取到Patterns构造的pattern graph，用来构造pattern
    * 在目标graph中逐一进行匹配，调用Requires函数对匹配结果做是否可被替换的校验，若为true，则进行进一步的替换
    * 通过调用Replacement获取到替换的目标结构，将match result对应的子图结构替换为replacement子图
    *
@@ -44,23 +45,23 @@ class PatternFusionPass : public FusionBasePass {
 
  protected:
   /**
-   * 定义pattern graph，用于构造pattern
-   * @return 多个graph
+   * 定义一个或多个pattern，用于表达希望匹配的图结构
+   * @return 多个pattern指针
    */
-  virtual std::vector<GraphUniqPtr> PatternGraphs() = 0;
+  virtual std::vector<PatternUniqPtr> Patterns() = 0;
   /**
    * 通过对匹配到的node进行条件判断，符合条件返回true
    * 该函数为匹配节点的过滤器
    *
    * 若子类不重新实现，默认返回true
-   * @param matched_node
+   * @param match_result
    * @return
    */
   virtual bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result);
 
   /**
    * 定义替换结构，入参中传入的match_result可以用于获取输入shape，子类可对replacement进行shape推导或checksupport
-   * @param matched_node
+   * @param match_result
    * @return
    */
   virtual GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) = 0;

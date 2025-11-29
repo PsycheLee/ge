@@ -45,6 +45,7 @@
         <file value="es_c_tensor_holder.h" src_path="include/external/ge/eager_style_graph_builder/cpp"/>
         <file value="es_graph_builder.h" src_path="include/external/ge/eager_style_graph_builder/cpp"/>
         <file value="es_tensor_holder.h" src_path="include/external/ge/eager_style_graph_builder/cpp"/>
+        <file value="es_tensor_like.h" src_path="include/external/ge/eager_style_graph_builder/cpp"/>
         <file value="hcom_ops_stores.h" src_path="include/external/ge/eager_style_graph_builder/cpp"/>
         <file value="hcom_gradient_split_tune.h" src_path="include/external/ge/eager_style_graph_builder/cpp"/>
     </file_info>

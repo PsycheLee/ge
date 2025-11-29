@@ -459,6 +459,8 @@ class GraphManager {
   Status ConstructInputTensors(const ComputeGraphPtr &compute_graph, const std::vector<GeShape> &hint_shape,
                                std::vector<GeTensor> &inputs, bool support_unknown_shape = false) const;
 
+  Status UpdateInputWithHintShape(const std::vector<GeShape> &hint_shape, std::vector<GeTensor> &inputs) const;
+
   Status NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph,
                                 const std::vector<GeTensor> &inputs,
                                 const std::vector<GeTensor> &outputs,
