@@ -144,7 +144,6 @@ class AutoFuseConfig {
     AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
     std::unordered_set<std::string> improve_precision_blacklist;
     size_t max_reduce_can_fuse_elementwise_nums = 3U;  // Reduce可以向后融合elementwise节点的最大个数
-    size_t max_compute_nodes_num_in_elementwise_ascgraph = 3U;  // Reduce向后融合的elementwise节点对应的ascgraph
   };
 
   struct LoweringStrategyConfig {

@@ -938,14 +938,6 @@ graphStatus TryLowerMatMulToVector(const NodePtr &node, const MatMulAttr &matmul
 }
 
 graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
-  // 暂时添加环境变量控制是否启用
-  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
-    GELOGI(
-        "Skip lowering node %s, you can enable it by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=matmul\""
-        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=matmul\"",
-        node->GetNamePtr());
-    return GRAPH_FAILED;
-  }
   MatMulAttr matmul_attr;
   matmul_attr.is_batch = is_batch;
   (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x1", matmul_attr.transpose_x1);
