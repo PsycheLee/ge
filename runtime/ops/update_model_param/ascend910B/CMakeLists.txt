@@ -5,7 +5,7 @@ set_source_files_properties(
     update_model_param.h PROPERTIES LANGUAGE CXX
 )
 
-if(PROJECT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+if(BUILD_PKG_COMPONENT)
     set(CCEC_PATH ${ASCEND_INSTALL_PATH}/tools/ccec_compiler/bin)
     set(TILING_DEPENDS "")
     set(INCLUDE_PATHS
@@ -18,6 +18,15 @@ if(PROJECT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
         -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/basic_api
         -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/simit_api
         -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/micro_api
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/include/
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/impl
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/impl/basic_api
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/impl/simt_api
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/impl/micro_api
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/include/basic_api
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/include/simit_api
+        -I${ASCEND_INSTALL_PATH}/aarch64-linux/asc/include/micro_api
         -I${ASCEND_INSTALL_PATH}/include/
     )
 else()

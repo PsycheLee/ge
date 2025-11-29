@@ -696,6 +696,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-executor ge_common gert graph register hybrid_executor lowering register_static)
             add_dependencies(ge-executor graph register lowering)
             add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
+            add_dependencies(ge-executor runtime_update_model_param_ascend910B runtime_update_model_param_ascend910_93)
         endif ()
 
         if (ENABLE_DFLOW_COMPILE)
