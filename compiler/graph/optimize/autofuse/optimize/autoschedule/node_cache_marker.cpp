@@ -243,8 +243,7 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
  */
 ge::Status NodeCacheMarker::MarkIfNodeNeedsCache() {
   // 若子图里有Transpose节点，则不缓存，否则后续transpose双切分会有精度问题
-  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose) ||
-      ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce)) {
+  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose)) {
     return ge::SUCCESS;
   }
   // Stage1，step1: 倒序查找，先收集所有的Store节点，因为Output只有1个输入且必定是Store

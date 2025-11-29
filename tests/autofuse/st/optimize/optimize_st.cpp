@@ -6296,7 +6296,11 @@ TEST_F(OptimizerSt, NodeCacheMarkerReduce) {
   const auto &impl0 = impl_graphs[0];
   for (const auto &node : impl0.GetAllNodes()) {
     EXPECT_NE(node, nullptr);
-    EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
+    if (node->GetName() == "load1" || node->GetName() == "brc1") {
+      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+    } else {
+      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
+    }
   }
 }
 
