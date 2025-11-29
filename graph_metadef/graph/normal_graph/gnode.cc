@@ -611,7 +611,7 @@ graphStatus GNode::GetInputDesc(const int32_t index, TensorDesc &tensor_desc) co
   }
   const ConstGeTensorDescPtr ge_tensor_desc = op_desc->GetInputDescPtr(static_cast<uint32_t>(index));
   if (ge_tensor_desc == nullptr) {
-    GELOGW("[Get][TensorDesc] of node[%s] failed, input is optional input with no edge and index is [%s]", node_ptr->GetName().c_str(), index);
+    GELOGW("[Get][TensorDesc] of node[%s] failed, input is optional input with no edge and index is [%d]", node_ptr->GetName().c_str(), index);
     return GRAPH_FAILED;
   }
   tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
