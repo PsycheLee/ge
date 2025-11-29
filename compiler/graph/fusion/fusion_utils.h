@@ -24,6 +24,10 @@ class FusionUtils {
                                                const std::unique_ptr<SubgraphBoundary> &subgraph,
                                                const std::string &pass_name);
   static std::string ToString(const std::unique_ptr<Graph> &graph);
+
+  static std::string GetFusionSwitchFileFromOption();
+
+  static std::map<string, bool> ParseFusionSwitch();
 };
 
 struct InnerSubgraphBoundary {
