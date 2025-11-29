@@ -47,6 +47,7 @@ constexpr int fp16_help_rec_one_exponent = 12;
 constexpr int help_min_precision = 50;
 constexpr double pow_base_two = 2.0;
 constexpr size_t kMaxConcatDynInputNum = 32UL;
+constexpr size_t kTileToConcatMaxMultiple = 6UL;
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -264,9 +265,9 @@ graphStatus LowerTile(const NodePtr &node) {
   auto multiple = multiples[dim + new_axis_count];
   auto has_dyn_dim = std::any_of(in_dims.cbegin() + dim, in_dims.cend(),
                                  [](const ge::Expression &dim) -> bool { return (!dim.IsConstExpr()); });
-  GE_WARN_ASSERT(((!has_dyn_dim) || (static_cast<size_t>(multiple) <= kMaxConcatDynInputNum)),
+  GE_WARN_ASSERT(((!has_dyn_dim) || (static_cast<size_t>(multiple) <= kTileToConcatMaxMultiple)),
            "Skip lowering node %s, as too many dynamic inputs: %ld, exceeds max value: %zu", node->GetNamePtr(),
-           multiple, kMaxConcatDynInputNum);
+           multiple, kTileToConcatMaxMultiple);
   vector<InDataAnchorPtr> inputs(multiple, in_anchor);
   loop::StoreConcat(output_anchor, inputs, dim);
   return GRAPH_SUCCESS;

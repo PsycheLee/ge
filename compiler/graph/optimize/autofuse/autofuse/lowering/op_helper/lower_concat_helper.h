@@ -37,6 +37,7 @@ class LowerConcatHelper {
   graphStatus UnfoldFusedAscBackend() const;
   bool CheckGraph() const;
   bool HasBackwardFusion() const;
+  bool IsTile() const;
 
   ComputeGraphPtr graph_;
   NodePtr fused_asc_backend_node_;
