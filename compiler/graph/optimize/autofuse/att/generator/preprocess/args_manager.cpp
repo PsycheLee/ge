@@ -262,9 +262,9 @@ void ArgsManager::ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
 // 对于形如B / max(16, A)的表达式，其最大值为max_B/max(16, min_A), min_A = A_align
 Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &max_value) {
   std::vector<std::pair<Expr, Expr>> replace_vars;
-  replace_vars.emplace_back(std::make_pair(ori_expr, ori_var_max_values_[ori_expr]));
+  replace_vars.emplace_back(ori_expr, ori_var_max_values_[ori_expr]);
   for (const auto &ori_var_align : ori_var_align_values_) {
-    if (vars_infos_[ori_var_align.first].do_search == false) {
+    if (!vars_infos_[ori_var_align.first].do_search) {
       continue;
     }
     if (ori_var_align.first == ori_expr) {
