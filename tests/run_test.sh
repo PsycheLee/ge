@@ -11,6 +11,9 @@
 set -e
 
 BASEPATH=$(cd "$(dirname $0)/.."; pwd)
+OUTPUT_PATH="${BASEPATH}/output"
+BUILD_RELATIVE_PATH="build_ut"
+BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 unset LD_LIBRARY_PATH
@@ -116,6 +119,7 @@ checkopts() {
   ENABLE_ST_WHOLE_PROCESS="off"
   ENABLE_GE_C="off"
   ENABLE_GE_AUTOFUSE="off"
+  ENABLE_ACL_UT="off"
 
   ENABLE_GE_BENCHMARK="off"
 
@@ -124,6 +128,11 @@ checkopts() {
     ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
   else
     ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
+  fi
+
+  if [ -n "$ASCEND_HOME_PATH" ]; then
+    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
+    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
   fi
 
   ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
@@ -142,6 +151,10 @@ checkopts() {
         check_on "$ENABLE_UT" "$ENABLE_ST" "$ENABLE_GE" "$ENABLE_ENGINES" "$2"
         ENABLE_UT="on"
         case "$2" in
+          "acl")
+            ENABLE_ACL_UT="on"
+            shift 2
+            ;;
           "")
             ENABLE_GE="on"
             ENABLE_GE_COMMON="on"
@@ -397,9 +410,103 @@ checkopts() {
   done
 }
 
+mk_dir() {
+  local create_dir="$1"  # the target to make
+  mkdir -pv "${create_dir}"
+  echo "created ${create_dir}"
+}
+
+build_acl() {
+  echo "create build directory and build acl ut";
+  mk_dir "${BUILD_PATH}"
+  cd "${BUILD_PATH}"
+
+  ENABLE_ACL_COV="$(echo ${ENABLE_ACL_COV} | tr 'a-z' 'A-Z')"
+  ENABLE_ACL_UT="$(echo ${ENABLE_ACL_UT} | tr 'a-z' 'A-Z')"
+  ENABLE_C_COV="$(echo ${ENABLE_C_COV} | tr 'a-z' 'A-Z')"
+  ENABLE_C_UT="$(echo ${ENABLE_C_UT} | tr 'a-z' 'A-Z')"
+  CMAKE_ARGS="-DBUILD_OPEN_PROJECT=True \
+              -DENABLE_OPEN_SRC=True \
+              -DASCENDCL_C=${ASCENDCL_C} \
+              -DENABLE_GE_COMPILE=${ENABLE_GE_COMPILE} \
+              -DENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
+              -DENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
+              -DBUILD_METADEF=${BUILD_METADEF} \
+              -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
+              -DCMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+              -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+              -DASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+              -DENABLE_ACL_COV=${ENABLE_ACL_COV} \
+              -DENABLE_ACL_UT=${ENABLE_ACL_UT} \
+              -DENABLE_C_COV=${ENABLE_C_COV} \
+              -DENABLE_C_UT=${ENABLE_C_UT} \
+              -DPLATFORM=${PLATFORM} \
+              -DPRODUCT=${PRODUCT}"
+
+  echo "CMAKE_ARGS=${CMAKE_ARGS}"
+  cmake ${CMAKE_ARGS} ..
+  if [ $? -ne 0 ]; then
+    echo "execute command: cmake ${CMAKE_ARGS} .. failed."
+    return 1
+  fi
+
+  make ${VERBOSE} acl_utest -j${THREAD_NUM}
+  if [ $? -ne 0 ]; then
+    echo "execute command: make ${VERBOSE} -j${THREAD_NUM} failed."
+    return 1
+  fi
+  echo "acl ut build success!"
+}
+
+
+run_ut_acl() {
+  cp ${BUILD_PATH}/tests/acl_ut/ut/acl/acl_utest ${OUTPUT_PATH}
+
+  local report_dir="${OUTPUT_PATH}/report/ut" && mk_dir "${report_dir}"
+  RUN_TEST_CASE="${OUTPUT_PATH}/acl_utest --gtest_output=xml:${report_dir}/acl_utest.xml" && ${RUN_TEST_CASE}
+  if [[ "$?" -ne 0 ]]; then
+    echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+    echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+    exit 1;
+  fi
+  echo "Generated coverage statistics, please wait..."
+  cd ${BASEPATH}
+  rm -rf ${BASEPATH}/cov
+  mkdir ${BASEPATH}/cov
+  lcov -c -d ${BUILD_RELATIVE_PATH}/tests/acl_ut/ut/acl -o cov/tmp.info
+  lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+      '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' \
+      "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
+  cd ${BASEPATH}/cov
+  genhtml coverage.info
+}
+
 main() {
   cd "${BASEPATH}"
   checkopts "$@"
+
+  # build acl ut
+  if [ "X$ENABLE_ACL_UT" = "Xon" ]; then
+    echo "---------------- acl ut build start ----------------"
+    g++ -v
+    mk_dir ${OUTPUT_PATH}
+    build_acl
+    if [[ "$?" -ne 0 ]]; then
+      echo "acl ut build failed.";
+      exit 1;
+    fi
+    echo "---------------- acl ut build finished ----------------"
+
+    rm -f ${OUTPUT_PATH}/libgmock*.so
+    rm -f ${OUTPUT_PATH}/libgtest*.so
+    rm -f ${OUTPUT_PATH}/lib*_stub.so
+
+    chmod -R 750 ${OUTPUT_PATH}
+
+    echo "---------------- acl ut output generated ----------------"
+    run_ut_acl
+    exit 0
+  fi
 
   if [ "X$ENABLE_UT" != "Xon" ] && [ "X$ENABLE_ST" != "Xon" ]; then
     ENABLE_UT="on"
