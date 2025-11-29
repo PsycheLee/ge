@@ -124,8 +124,10 @@ ge::graphStatus HostAddrManager(void *block, TensorOperateType operate_type, voi
     return ge::GRAPH_SUCCESS;
   }
   if (operate_type == kFreeTensor) {
-    if (host_mem->SubCount() == 0) {
-      delete host_mem;
+    if (host_mem->GetCount() > 0U) {
+      if (host_mem->SubCount() == 0U) {
+        delete host_mem;
+      }
     }
     return ge::GRAPH_SUCCESS;
   }
