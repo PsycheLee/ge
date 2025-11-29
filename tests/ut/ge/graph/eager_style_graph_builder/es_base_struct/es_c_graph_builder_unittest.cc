@@ -25,13 +25,13 @@ TEST_F(EsCGraphBuilderLLT, Test_StoreSubgraph) {
   EsGraphBuilder builder("test_graph");
   auto t1 = builder.CreateInput(0, "input0", "Data");
   std::vector<EsTensorHolder> outputs1 = {t1};
-  auto graph = builder.Build(outputs1);
+  auto graph = builder.BuildAndReset(outputs1);
   EXPECT_NE(graph, nullptr);
 
   EsGraphBuilder subgraph_builder("subgraph");
   auto t2 = subgraph_builder.CreateInput(0, "input0", "Data");
   std::vector<EsTensorHolder> outputs2 = {t2};
-  auto subgraph = subgraph_builder.Build(outputs2);
+  auto subgraph = subgraph_builder.BuildAndReset(outputs2);
   EXPECT_NE(subgraph, nullptr);
 
   auto c_builder = builder.GetCGraphBuilder();
@@ -47,7 +47,7 @@ TEST_F(EsCGraphBuilderLLT, Test_StoreAttrTensor) {
   auto t1 = builder.CreateInput(0, "input0", "Data");
   EXPECT_NE(t1.GetProducer(), nullptr);
   std::vector<int64_t> data = {1};
-  auto tensor = CreateTensor<int64_t, ge::DT_INT64>(data.data(), nullptr, 0);
+  auto tensor = CreateTensor<int64_t>(data.data(), nullptr, 0, ge::DT_INT64);
   EXPECT_NE(tensor, nullptr);
   auto es_c_tensor = builder.GetCGraphBuilder()->AddResource(std::move(tensor));
   EXPECT_NE(es_c_tensor, nullptr);
@@ -86,7 +86,7 @@ TEST_F(EsCGraphBuilderLLT, Test_AddGraphInput_failed) {
 TEST_F(EsCGraphBuilderLLT, Test_AddResource) {
   EsGraphBuilder builder("test_graph");
   std::vector<int64_t> data{1, 3, 4};
-  auto tensor = CreateTensor<int64_t, ge::DT_INT64>(data.data(), nullptr, 0);
+  auto tensor = CreateTensor<int64_t>(data.data(), nullptr, 0, ge::DT_INT64);
   auto req_tensor_stored = builder.GetCGraphBuilder()->AddResource(
       std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(tensor.release()))));
   EXPECT_NE(req_tensor_stored, nullptr);

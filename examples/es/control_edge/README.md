@@ -152,7 +152,7 @@ void build_graph_with_control_dep() {
 
   // 5. 设置输出并构建
   builder.SetOutput(tensor_c, 0);
-  auto graph_ptr = builder.Build();
+  auto graph_ptr = builder.BuildAndReset();
 }
 
 ```

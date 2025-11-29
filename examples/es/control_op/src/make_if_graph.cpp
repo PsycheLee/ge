@@ -71,16 +71,16 @@ std::unique_ptr<ge::Graph> MakeIfGraphByEs() {
     // 将 then_result设置为then_graph_builder的输出节点
     (void) then_graph_builder->SetOutput(then_result, 0);
     // 构建 then_branch子图
-    auto then_branch = then_graph_builder->Build();
+    auto then_branch = then_graph_builder->BuildAndReset();
     auto else_graph_builder = std::make_unique<EsGraphBuilder>("else_branch");
     auto else_input = else_graph_builder->CreateInput(0, "else_input", ge::DT_FLOAT, ge::FORMAT_ND, {2});
     auto else_result = else_input * else_graph_builder->CreateScalar(0.0f);
     (void) else_graph_builder->SetOutput(else_result, 0);
-    auto else_branch = else_graph_builder->Build();
+    auto else_branch = else_graph_builder->BuildAndReset();
     std::vector<EsTensorHolder> if_inputs;
     if_inputs.push_back(input);
     auto if_result = If(cond, if_inputs, 1, std::move(then_branch), std::move(else_branch));
-    return graph_builder->Build({if_result[0]});
+    return graph_builder->BuildAndReset({if_result[0]});
 }
 void MakeIfGraphByEsAndDump() {
     std::unique_ptr<ge::Graph> graph = MakeIfGraphByEs();

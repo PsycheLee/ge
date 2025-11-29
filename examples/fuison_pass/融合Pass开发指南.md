@@ -64,7 +64,7 @@ std::vector<PatternUniqPtr> Patterns() override {
   // 此处定义pattern
   // ...
   // 初始化Pattern对象
-  auto graph = pattern_graph.Build({xxx});
+  auto graph = pattern_graph.BuildAndReset({xxx});
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
   patterns.emplace_back(std::move(pattern));
   // 可以继续向patterns中添加多个pattern
@@ -95,7 +95,7 @@ std::vector<PatternUniqPtr> patterns;
 auto graph_builder = es::EsGraphBuilder("pattern");
 auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
-auto graph = pattern_graph.Build({relu});
+auto graph = pattern_graph.BuildAndReset({relu});
 auto pattern = std::make_unique<Pattern>(std::move(*graph));
 patterns.emplace_back(std::move(pattern));
 ```
@@ -130,7 +130,7 @@ std::vector<PatternUniqPtr> patterns;
 auto graph_builder = es::EsGraphBuilder("pattern");
 auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
-auto graph = pattern_graph.Build({relu});
+auto graph = pattern_graph.BuildAndReset({relu});
 auto pattern = std::make_unique<Pattern>(std::move(*graph));
 // 调用CaptureTensor捕获data
 pattern->CaptureTensor({NodeAdapter::Node2GNode(data->GetProducer()), 0})
@@ -162,7 +162,7 @@ pass将在pattern匹配过程中对pattern中节点上携带的IR属性的数量
 
 ```c++
   explicit CustomFusionPass()
-      : PatternFusionPass(PatternMatcherConfigBuilder().EnableConstValueMatch().Build()) {}
+      : PatternFusionPass(PatternMatcherConfigBuilder().EnableConstValueMatch().BuildAndReset()) {}
 ```
 
 ---
@@ -216,7 +216,7 @@ std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_res
   auto replacement_graph_builder = es::EsGraphBuilder("replacement");
   // 此处定义替换结构
   // ...
-  return replacement_graph_builder.Build({r_a});
+  return replacement_graph_builder.BuildAndReset({r_a});
 }
 ```
 

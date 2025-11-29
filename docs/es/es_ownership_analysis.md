@@ -199,7 +199,7 @@ def add(self, other: 'TensorHolder') -> 'TensorHolder':
 
 ---
 
-### 问题 4: build() 后的状态管理
+### 问题 4: build_and_reset() 后的状态管理
 
 #### 场景：Builder 构建后继续使用
 
@@ -208,7 +208,7 @@ builder = GraphBuilder("my_graph")
 tensor1 = builder.create_const_float(1.0)
 builder.set_graph_output(tensor1, 0)
 
-graph = builder.build()  # 构建完成
+graph = builder.build_and_reset()  # 构建完成
 
 # ⚠️ 能否继续使用 builder？
 tensor2 = builder.create_const_float(2.0)  # 不允许
@@ -220,17 +220,17 @@ result = tensor1 + tensor2  # tensor1 的 builder已经为build过的状态
 #### C++ 层的实现
 
 ```cpp
-std::unique_ptr<ge::Graph> BuildGraph() {
+std::unique_ptr<ge::Graph> BuildGraphAndReset() {
     // ...
     return std::move(graph_);  // 图对象被转移！
 }
 ```
 
-**问题**：`build()` 后 `graph_` 变成 nullptr，GraphBuilder 变成"空壳"
+**问题**：`build_and_reset()` 后 `graph_` 变成 nullptr，GraphBuilder 变成"空壳"
 
 #### 影响
 
-- `build()` 后 builder 的状态不明确
+- `build_and_reset()` 后 builder 的状态不明确
 - 继续使用可能导致未定义行为
 - 旧的 tensor 引用的 builder 已经"失效"
 
@@ -241,11 +241,11 @@ class GraphBuilder:
     def __init__(self):
         self._is_built = False
     
-    def build(self):
+    def build_and_reset(self):
         if self._is_built:
             raise RuntimeError("GraphBuilder has already been built")
         
-        graph_ptr = esb_lib.EsBuildGraph(self._handle)
+        graph_ptr = esb_lib.EsBuildGraphAndReset(self._handle)
         self._is_built = True  # 标记为已构建
         return Graph._create_from(graph_ptr)
     
@@ -267,21 +267,21 @@ Python 的 `Graph` 对象与 C++ 的 `ge::Graph*` 在不同使用场景下有**�
 
 #### 两种使用场景的所有权矛盾
 
-**场景1：GraphBuilder.build() 返回**
+**场景1：GraphBuilder.build_and_reset() 返回**
 
 ```python
 builder = GraphBuilder("my_graph")
 x = builder.create_input(0)
 builder.set_graph_output(x, 0)
-graph = builder.build()
+graph = builder.build_and_reset()
 # 此时：Python 的 graph 对象拥有 C++ Graph* 的所有权
 ```
 
 C++ 侧实现：
 ```cpp
-EsCGraph *EsBuildGraph(EsCGraphBuilder *builder) {
+EsCGraph *EsBuildGraphAndReset(EsCGraphBuilder *builder) {
     return static_cast<EsCGraph *>(
-        static_cast<void *>(builder->BuildGraph().release())  // release() 转移所有权
+        static_cast<void *>(builder->BuildGraphAndReset().release())  // release() 转移所有权
     );
 }
 ```
@@ -340,7 +340,7 @@ main_builder = GraphBuilder()
 result = If(..., then_graph=sub_graph, ...)
 # sub_graph 所有权已转移
 
-final_graph = main_builder.build()
+final_graph = main_builder.build_and_reset()
 del main_builder  # 显示del或者脱离作用域main_builder 被 GC
 
 #  sub_graph._handle 指向已释放的内存
@@ -353,7 +353,7 @@ print(sub_graph.name)  # 访问野指针！
 
 | 场景 | Python 应该释放？ | C++ 应该释放？ | 期望行为 |
 |------|-----------------|--------------|---------|
-| build() 返回 | ✅ 是 | ❌ 否 | Python 独自拥有 |
+| build_and_reset() 返回 | ✅ 是 | ❌ 否 | Python 独自拥有 |
 | 作为子图传入 | ❌ 否 | ✅ 是 | C++ 独自拥有 |
 
 但 `Graph` 类的 `__del__()` 无法区分这两种场景！
