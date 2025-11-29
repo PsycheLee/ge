@@ -362,6 +362,7 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
       if (NeedBuildDeviceTensorAsOutput()) {
         gert::Tensor copy_tensor(arg_output.GetShape(), arg_output.GetFormat(), arg_output.GetDataType());
         copy_tensor.MutableTensorData().ShareFrom(arg_output.GetTensorData());
+        copy_tensor.MutableTensorData().SetSize(output_size);
         uer_outputs.emplace_back(std::move(copy_tensor));
       } else {
         // size使用没有padding的
