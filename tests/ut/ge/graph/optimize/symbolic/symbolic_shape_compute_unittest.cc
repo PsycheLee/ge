@@ -985,6 +985,33 @@ TEST_F(SymbolicShapeComputeUT, test_tile_GetMultiplesDims_failed) {
   EXPECT_EQ(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
 }
 
+TEST_F(SymbolicShapeComputeUT, test_tile_check_outputsize_failed) {
+  std::vector<int32_t> const_data0 = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  std::vector<int64_t> const_dim = {2, 3, 2};
+  auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
+
+  std::vector<int64_t> const_data1 = {2, 2048};
+  auto const1 = EsCreateVectorInt64(graph_, const_data1.data(), 2);
+  auto tile = EsTile(const0, const1);
+
+  ASSERT_EQ(EsSetGraphOutput(tile, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto tile_node = cg->FindFirstNodeMatchType(TILE);
+  ASSERT_NE(tile_node, nullptr);
+  auto op_desc = tile_node->GetOpDesc();
+  op_desc->MutableInputDesc(0)->SetShape(GeShape({3,2}));
+  op_desc->MutableInputDesc(1)->SetShape(GeShape({3,2}));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
+}
+
 //
 // ┌────────┐  (0,0)
 // │const_0 │ ————————————
