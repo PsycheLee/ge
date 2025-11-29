@@ -82,7 +82,7 @@ EsCTensorHolder *MyEsConv2D(EsCTensorHolder *x, ge::Format x_format,
               ge::CreateFrom(static_cast<int64_t>(offset_x))
           },
       })
-      .Build();
+      .BuildAndReset();
       
   // 3. 完成图上入参和Node实例的连边
   ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));

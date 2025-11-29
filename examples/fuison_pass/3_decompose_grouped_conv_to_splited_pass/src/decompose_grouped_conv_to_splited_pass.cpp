@@ -99,7 +99,7 @@ class DecomposeGroupedConvToSplitedPass : public DecomposePass {
       convs.emplace_back(r_conv);
     }
     auto res = es::Concat(replacement_graph_builder.CreateScalar(1), convs, groups);
-    auto replace_graph = replacement_graph_builder.Build({res});
+    auto replace_graph = replacement_graph_builder.BuildAndReset({res});
 
     // 当前pass注册在after infershape阶段，需要自行保证替换部分的shape连续
     bool is_support = InferShapeAndCheckSupport(matched_node, *replace_graph);

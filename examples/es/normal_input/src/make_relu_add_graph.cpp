@@ -35,7 +35,7 @@ std::unique_ptr<ge::Graph> MakeReluAddGraphByEs() {
   auto input = graph_builder->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_ND, {2, 3});
   auto result = MakeReluAddGraph(input);
   (void) graph_builder->SetOutput(result, 0);
-  auto graph = graph_builder->Build();
+  auto graph = graph_builder->BuildAndReset();
   return graph;
 }
 void MakeReluAddGraphByEsAndDump() {

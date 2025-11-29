@@ -54,7 +54,7 @@ std::unique_ptr<ge::Graph> MakeAddGraphByEs() {
   auto input2 = graph_builder->CreateInput(1, "data1", ge::DT_INT32, FORMAT_ND, {});
   auto result = MakeAddGraph(input1, input2);
   (void) graph_builder->SetOutput(result, 0);
-  return graph_builder->Build();
+  return graph_builder->BuildAndReset();
 }
 void MakeAddGraphByEsAndDump() {
   std::unique_ptr<ge::Graph> graph = MakeAddGraphByEs();

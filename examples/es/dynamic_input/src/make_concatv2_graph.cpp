@@ -73,7 +73,7 @@ std::unique_ptr<ge::Graph> MakeConcatV2GraphByEs() {
   */
   auto result = MakeConcatV2Graph(tensor1, tensor2, tensor3, concat_dim);
   (void) graph_builder->SetOutput(result, 0);
-  auto graph = graph_builder->Build();
+  auto graph = graph_builder->BuildAndReset();
   return graph;
 }
 int MakeConcatV2GraphByEsAndRun() {
