@@ -212,6 +212,8 @@ Status OpKernelInfoConstructor::InitializeOpKernelInfo(const std::string &engine
 
   op_kernel_info->op_type_ = op_content.op_type_;
   op_kernel_info->ops_path_name_prefix_ = op_content.ops_path_name_prefix_;
+  FE_LOGD("[InitOpInfoLib][InitOpKernel] Set ops_path_name_prefix[%s] of op[%s]",
+          op_kernel_info->ops_path_name_prefix_.c_str(), op_kernel_info->op_type_.c_str());
 
   if (ParseBasicParameter(op_content, op_kernel_info) != SUCCESS) {
     return FAILED;
