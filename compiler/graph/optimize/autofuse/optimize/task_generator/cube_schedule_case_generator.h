@@ -33,6 +33,9 @@ class CubeFusionCaseGenerator : public FusionCaseGenerator {
  private:
   Status GenerateGeneralCase(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
                              std::vector<std::string> &score_functions);
+  static Status GeneratorUbTask(const std::vector<::ascir::ImplGraph> &grouped_graphs, ScheduleTask &ub_task);
+  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc, ge::AscGraph &new_case);
+  static Status SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load, ge::AscGraph &new_case);
 };
 }  // namespace optimize
 
