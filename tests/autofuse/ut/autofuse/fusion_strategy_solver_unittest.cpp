@@ -1860,6 +1860,61 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_reduce) {
 }
 
 /*
+ *  data data
+ *    |   /
+ *  gather
+ *     |
+ *  broadcast
+ *     |
+ *  reduce
+ *     |
+ *  netoutput
+ */
+TEST_F(UtestFusionStrategySolver, Fuse_gather_reduce_broadcast) {
+  PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Gather");
+  auto broadcast = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("Broadcast");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,1}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+    CHAIN(NODE(gather)->EDGE(0, 0)->NODE(broadcast));
+    CHAIN(NODE(broadcast)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_INFO, 0);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+  PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+/*
  *     data
  *     / | \
  *    A  B  C
