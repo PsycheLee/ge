@@ -1091,6 +1091,7 @@ set(PASS_TEST_FILES
     "graph/passes/concat_notask_pass_unittest.cc"
     "graph/passes/auto_fuse_pass_unittest.cc"
     "fusion/pattern_unittest.cc"
+    "fusion/fusion_utils_unittest.cc"
     "fusion/subgraph_boundary_unittest.cc"
     "fusion/graph_rewriter_unittest.cc"
     "fusion/node_matcher/constant_node_matcher_unittest.cc"

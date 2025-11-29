@@ -34,7 +34,9 @@ class FusionPassExecutor {
 
  ~FusionPassExecutor();
 private:
+ Status InitPassesIfNeed(CustomPassStage stage);
  std::vector<std::pair<std::string, FusionBasePass *>> names_to_fusion_passes_;
+ std::map<std::string, bool> pass_name_to_switches_;
 };
 } // namespace fusion
 }  // namespace ge
