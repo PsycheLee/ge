@@ -672,8 +672,8 @@ graphStatus LowerSplit(const NodePtr &node) {
     vector<OutDataAnchorPtr> outputs;
     GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
     if (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput) {
-      GELOGI("Skip lowering node %s, as: split node %s(%s) has output size %zu > %zu",
-             node->GetName().c_str(), node->GetType().c_str(), node->GetAllOutDataAnchorsSize(),
+      GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
+             node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
              loop::StoreSplitOp::kSplitCanFuseMaxOutput);
       return GRAPH_FAILED;
     }
