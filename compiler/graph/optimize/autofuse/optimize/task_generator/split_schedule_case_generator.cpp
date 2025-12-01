@@ -128,8 +128,8 @@ Status SplitFusionCaseGenerator::ConvertSplitToLoads(ascir::HintGraph &owner_gra
   return ge::SUCCESS;
 }
 
-Status SplitFusionCaseGenerator::SplitSplits(ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node,
-                                             size_t split_dim, bool &split) {
+Status SplitFusionCaseGenerator::SplitSplits(const ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node,
+                                             size_t split_dim, const bool &split) {
   GE_CHK_STATUS_RET(Prepare(split_node, split_dim), "Prepare failed");
   std::vector<SplitGroupPartitioner::SplitGroup> groups;
   SplitGroupPartitioner partitioner(split_node, split_dim);

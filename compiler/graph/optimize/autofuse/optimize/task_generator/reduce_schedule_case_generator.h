@@ -39,7 +39,7 @@ public:
                             std::vector<std::string> &score_functions);
   Status GenerateAllLoadCase(ascir::HintGraph &graph,
                             std::vector<ascir::ImplGraph> &graphs,
-                            std::vector<std::string> &score_functions);
+                            const std::vector<std::string> &score_functions);
 
 private:
   Status GeneratorGeneralTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);

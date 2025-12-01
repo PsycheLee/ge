@@ -62,11 +62,11 @@ const PerfParamTable *GetParamPerfTable() {
 }
 }  // namespace
 
-ge::Status VfPerfUtils::GetVfInstructPerf(const std::string &vf_instruct_type, const std::string &data_type, Expr &latency,
+ge::Status VfPerfUtils::GetVfInstructPerf(const std::string &micro_api_type, const std::string &data_type, Expr &latency,
                                         Expr &throughput) {
   const auto param_table = GetParamPerfTable();
   GE_ASSERT_NOTNULL(param_table);
-  const auto &api_perf_table = param_table->GetVfInstructPerfTable(vf_instruct_type);
+  const auto &api_perf_table = param_table->GetVfInstructPerfTable(micro_api_type);
   for (const auto &api_perf : api_perf_table) {
     if (std::count(api_perf.support_data_types.begin(), api_perf.support_data_types.end(), data_type) > 0) {
       latency = CreateExpr(api_perf.latency);
@@ -78,7 +78,7 @@ ge::Status VfPerfUtils::GetVfInstructPerf(const std::string &vf_instruct_type, c
 }
 
 ge::Status VfPerfUtils::AddVfInstructPerf(const std::string &vf_instruct_type, const std::string &data_type,
-                                          Expr &max_latency, Expr &all_vf_instruct_cost, Expr repeat_time) {
+                                          Expr &latency, Expr &throughput, Expr repeat_time) {
   const auto param_table = GetParamPerfTable();
   GE_ASSERT_NOTNULL(param_table);
   const auto &api_perf_table = param_table->GetVfInstructPerfTable(vf_instruct_type);
@@ -88,8 +88,8 @@ ge::Status VfPerfUtils::AddVfInstructPerf(const std::string &vf_instruct_type, c
       GELOGD("Found perf of vf instruct [%s]: latency is {%d}, throughput is {%d}, repeat_time is [%s].",
              vf_instruct_type.c_str(), api_perf.latency, api_perf.throughput,
              ge::SymbolicUtils::ToString(repeat_time).c_str());
-      max_latency = ge::sym::Max(CreateExpr(api_perf.latency), max_latency);
-      all_vf_instruct_cost = all_vf_instruct_cost + CreateExpr(api_perf.throughput) * repeat_time;
+      latency = ge::sym::Max(CreateExpr(api_perf.latency), latency);
+      throughput = throughput + CreateExpr(api_perf.throughput) * repeat_time;
       break;
     }
   }

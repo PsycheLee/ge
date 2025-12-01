@@ -207,7 +207,7 @@ class AutoFuseConfig {
   }
 
   void LoweringEnableConfigUpdate(bool &enableSwitch, const std::string &nodeName,
-                                  const std::unordered_map<std::string, std::string> &all_flags) {
+                                  const std::unordered_map<std::string, std::string> &all_flags) const {
     auto enable_lowering_node_types = all_flags.find("--autofuse_enable_pass");
     if (enable_lowering_node_types != all_flags.end()) {
       std::vector<std::string> autofuse_lowering_node_types = Split(enable_lowering_node_types->second, ',');
@@ -227,7 +227,7 @@ class AutoFuseConfig {
   }
 
   void LoweringRecomputationThresholdConfigUpdate(size_t &recomputation_threshold,
-    const std::unordered_map<std::string, std::string> &all_flags) {
+    const std::unordered_map<std::string, std::string> &all_flags) const {
     constexpr int64_t recomputation_max = 255L;
     auto recomputation_threshold_flag = all_flags.find("--recomputation_threshold");
     if (recomputation_threshold_flag != all_flags.end()) {

@@ -54,7 +54,7 @@ Status SplitGroupPartitioner::Initialize() {
   return ge::SUCCESS;
 }
 
-Status SplitGroupPartitioner::PartitionGroups(std::vector<SplitGroup> &groups) {
+Status SplitGroupPartitioner::PartitionGroups([[maybe_unused]] std::vector<SplitGroup> &groups) {
   GE_ASSERT_SUCCESS(Initialize());
   return ge::SUCCESS;
 }

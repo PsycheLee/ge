@@ -40,7 +40,7 @@ class TilingCodeGenImpl {
   virtual ~TilingCodeGenImpl() = default;
   
   ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res,
-                          const EnableGroupParallels &enable_group_parrallels = {});
+                          const EnableGroupParallels &enable_group_parallels = {});
   ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res,
                            const std::unordered_map<std::string, std::string>& cache_reuse_info = {},
                            VarRelations var_relations = {},
@@ -48,7 +48,7 @@ class TilingCodeGenImpl {
   ge::Status GenTiling(std::map<std::string, std::string> &tiling_res,
                        std::unordered_map<std::string, std::string> cache_reuse_info = {},
                        uint32_t cache_capacity = 0,
-                       const EnableGroupParallels &enable_group_parrallels = {});
+                       const EnableGroupParallels &enable_group_parallels = {});
 
  protected:
   // 用于判断求解器是否有效
