@@ -710,10 +710,12 @@ std::vector<void *> ModelUtils::GetOutputAddrs(const RuntimeParam &model_param, 
 }
 
 std::vector<void *> ModelUtils::GetOutputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
-                                               std::vector<uint64_t> &mem_type) {
+                                               std::vector<uint64_t> &mem_type,
+                                               const bool has_optional_addr) {
   GELOGD("Start GetOutputAddrs: op_name[%s].", op_desc->GetName().c_str());
-  auto v_output_addr = GetOutputDataAddrs(model_param, op_desc, mem_type);
-  if (GetInputOutputDescAddrs(model_param, op_desc, op_desc->GetAllOutputsDescPtr(), v_output_addr) != SUCCESS) {
+  auto v_output_addr = GetOutputDataAddrs(model_param, op_desc, mem_type, has_optional_addr);
+  if (GetInputOutputDescAddrs(
+    model_param, op_desc, op_desc->GetAllOutputsDescPtr(), v_output_addr, has_optional_addr) != SUCCESS) {
     GELOGE(PARAM_INVALID, "[Check] GetInputOutputDescAddrs failed: op_name[%s]", op_desc->GetName().c_str());
     return {};
   }
@@ -731,9 +733,10 @@ std::vector<uint64_t> ModelUtils::GetOutputAddrsValue(const RuntimeParam &model_
 }
 
 std::vector<uint64_t> ModelUtils::GetOutputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
-                                                      std::vector<uint64_t> &mem_type) {
+                                                      std::vector<uint64_t> &mem_type,
+                                                      const bool has_optional_addr) {
   GELOGD("Start GetOutputAddrsValue: op_name[%s].", op_desc->GetName().c_str());
-  return VPtrToValue(GetOutputAddrs(model_param, op_desc, mem_type));
+  return VPtrToValue(GetOutputAddrs(model_param, op_desc, mem_type, has_optional_addr));
 }
 ///
 /// @ingroup ge
@@ -763,7 +766,8 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
 }
 
 std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
-                                                   std::vector<uint64_t> &mem_type) {
+                                                   std::vector<uint64_t> &mem_type,
+                                                   const bool has_optional_addr) {
   std::vector<void *> v_output_data_addr;  // init as:buf_base + op_def_->output(i)
   GE_CHECK_NOTNULL_EXEC(op_desc, return v_output_data_addr);
   GELOGD("Start GetOutputDataAddrs: op_name[%s]", op_desc->GetName().c_str());
@@ -807,7 +811,12 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
     int32_t calc_type = 0;
     (void)AttrUtils::GetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     if (calc_type == static_cast<int32_t>(MemorySizeCalcType::ALWAYS_EMPTY)) {
-      GELOGD("%s is an optional output, the address don't need to be saved.", tensor_desc->GetName().c_str());
+      if (has_optional_addr) {
+        v_output_data_addr.push_back(nullptr);
+        mem_type.push_back(kFixMemType);
+      }
+      GELOGD("%s is an optional output, has option addr:%d.",
+        tensor_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
       continue;
     }
     // var addr
@@ -890,7 +899,8 @@ static Status FillSinkTensorDesc(RuntimeTensorDesc &sink_tensor_desc, const GeTe
 ///
 Status ModelUtils::GetInputOutputDescAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
                                            const OpDesc::Vistor<GeTensorDescPtr> &tensor_desc_visitor,
-                                           std::vector<void *> &v_addrs) {
+                                           std::vector<void *> &v_addrs,
+                                           const bool has_optional_addr) {
   std::vector<int64_t> v_data_mem_type;
   (void) AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_data_mem_type);
   size_t tensor_cnt = 0UL;
@@ -898,7 +908,11 @@ Status ModelUtils::GetInputOutputDescAddrs(const RuntimeParam &model_param, cons
     int32_t calc_type = 0;
     const bool ret = AttrUtils::GetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     if (ret && (calc_type == static_cast<int32_t>(MemorySizeCalcType::ALWAYS_EMPTY))) {
-      GELOGD("%s is an optional output, don't need to get tensor desc addr.", tensor_desc->GetName().c_str());
+      if (has_optional_addr) {
+        tensor_cnt++;
+      }
+      GELOGD("%s is an optional output, has option addr:%d.",
+        tensor_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
       continue;
     }
     int64_t mem_offset;

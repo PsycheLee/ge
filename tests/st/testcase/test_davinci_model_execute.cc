@@ -55,12 +55,19 @@
 #include "hcom/hcom_topo_info.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
+#include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include <hccl/hccl_types.h>
 
 using namespace std;
 using namespace testing;
 using namespace gert;
 
+namespace {
+  HcclResult InitializeHeterogeneousRuntime(const std::string &group, void *tilingData, void *ccuTaskGroup) {
+    return HCCL_SUCCESS;
+  }
+}
 namespace ge {
 void SetGeModelAttrs(const GeModelPtr &ge_model, bool set_sub_mem_infos = false) {
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240));
@@ -5585,6 +5592,9 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
+
   DEF_GRAPH(g1) {
     auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // x1
     auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);  // bias
@@ -5605,6 +5615,7 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
     CHAIN(NODE("mc2", mc2)->EDGE(2, 2)->NODE("Node_Output", NETOUTPUT));
     CHAIN(NODE("mc2", mc2)->EDGE(3, 3)->NODE("Node_Output", NETOUTPUT));
     CHAIN(NODE("mc2", mc2)->EDGE(4, 4)->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("mc2", mc2)->EDGE(5, 5)->NODE("Node_Output", NETOUTPUT));
   };
 
   auto root_graph = ToComputeGraph(g1);
@@ -5621,13 +5632,13 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
 
   const auto &out_node = root_graph->FindNode("Node_Output");
   EXPECT_NE(out_node, nullptr);
-  out_node->GetOpDesc()->SetSrcName({"mc2", "mc2", "mc2", "mc2", "mc2"});
-  out_node->GetOpDesc()->SetSrcIndex({0, 1, 2, 3, 4});
+  out_node->GetOpDesc()->SetSrcName({"mc2", "mc2", "mc2", "mc2", "mc2", "mc2"});
+  out_node->GetOpDesc()->SetSrcIndex({0, 1, 2, 3, 4, 5});
   out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
   GeTensorDesc input_desc(GeShape({1, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
   out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
   out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
-  out_node->GetOpDesc()->SetInputOffset({10000, 11000, 12000, 13000, 14000});
+  out_node->GetOpDesc()->SetInputOffset({10000, 11000, 12000, 13000, 14000, 15000});
   auto mc2_node = root_graph->FindNode("mc2");
   EXPECT_NE(mc2_node, nullptr);
   GeShape shape({4, 4, 4, 4});
@@ -5645,7 +5656,7 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
   AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
 
   op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}, {"k0", 2}, {"k1", 3}, {"a", 4}};
-  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}, {"z0", 2}, {"z1", 3}, {"m", 4}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}, {"z0", 2}, {"z1", 3}, {"m", 4}, {"n", 5}};
 
   // ir的顺序为添加顺序
   op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
@@ -5657,13 +5668,18 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
   op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
   op_desc->AppendIrOutput("z", IrOutputType::kIrOutputDynamic);
   op_desc->AppendIrOutput("m", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("n", IrOutputType::kIrOutputRequired);
 
   op_desc->MutableInputDesc(1) = nullptr;
   AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
   AttrUtils::SetInt(op_desc, RECV_ATTR_NOTIFY_ID, 0);
 
+  auto output_desc_ptr = op_desc->MutableOutputDesc(5);
+  (void)ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
+                              static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY));
+
   op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000});
-  op_desc->SetOutputOffset({10000, 11000, 12000, 13000, 14000});
+  op_desc->SetOutputOffset({10000, 11000, 12000, 13000, 14000, 15000});
   op_desc->SetWorkspace({20000});
   op_desc->SetWorkspaceBytes({512});
   (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
@@ -5699,9 +5715,9 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
   auto &fusion_task = *model_task_def->add_task();
   fusion_task.set_type(static_cast<int32_t>(ge::ModelTaskType::MODEL_TASK_FUSION_KERNEL));
   auto fusion = fusion_task.mutable_fusion_task();
-  fusion->set_args_format("{i0}{i2}{}{i_desc3}{i_instance4}{o0}{o1}{o_desc2}{o_instance4}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}{#123}");
-  fusion->set_op_index(op_desc->GetId());;
-  fusion->set_kfc_args_format_offset(12);;
+  fusion->set_args_format("{i0}{i2}{}{i_desc3}{i_instance4}{o0}{o1}{o_desc2}{o_instance4}{}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}{#123}");
+  fusion->set_op_index(op_desc->GetId());
+  fusion->set_kfc_args_format_offset(12);
 
   // 1.1 AICORE 子任务
   auto* sub1 = fusion->add_fusion_sub_task_info();

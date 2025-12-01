@@ -18,6 +18,7 @@
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "graph/load/model_manager/task_info/fe/super_kernel_task_info.h"
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
+#include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "graph/load/model_manager/task_info/fe/fusion_task_info.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
@@ -46,6 +47,10 @@ namespace {
 const std::string kAttrNameAtomicWspMode = "wspMode";
 const std::string kWspFoldedMode = "folded";
 constexpr uint32_t kUBAlignedLen = 32UL;
+
+HcclResult InitializeHeterogeneousRuntime(const std::string &group, void *tilingData, void *ccuTaskGroup) {
+  return HCCL_SUCCESS;
+}
 }
 class UtestKernelTaskInfo : public testing::Test {
  protected:
@@ -2259,6 +2264,9 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_static_bin_reuse_with_sub_aicore_ccu
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
+
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
@@ -2567,6 +2575,9 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_static_bin_reuse_with_sub_aicore_aic
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
+
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
@@ -2771,6 +2782,9 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_stubfunc_with_sub_aicore_ccu) {
     return ge::GRAPH_SUCCESS;
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
+
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
