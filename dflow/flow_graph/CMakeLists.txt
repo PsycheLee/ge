@@ -38,6 +38,7 @@ if (NOT TARGET flow_graph)
     target_include_directories(flow_graph PRIVATE
             ${CMAKE_CURRENT_LIST_DIR}
             ${AIR_CODE_DIR}/inc/external
+            ${AIR_CODE_DIR}/inc/graph_metadef
             ${AIR_CODE_DIR}/dflow/inc
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/proto/data_flow_protos

@@ -112,6 +112,7 @@ add_library(acl_mdl SHARED
 
 target_include_directories(acl_mdl PRIVATE
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
 
