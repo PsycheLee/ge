@@ -12,6 +12,7 @@
 #include "utils/acl_model_math_utils.h"
 
 namespace {
+    constexpr int32_t TWO = 2;
     constexpr uint32_t TWO_CHANNEL = 2U;
     constexpr uint32_t THREE_CHANNEL = 3U;
     constexpr uint32_t FOUR_CHANNEL = 4U;
@@ -251,12 +252,12 @@ static aclError AippCropSizeCheck(const aclmdlAIPP *const aippParmsSet, const st
     const bool isMatched = (socVersionSet.find(socVersion) != socVersionSet.end());
     if (inputFormat == CCE_YUV420SP_U8) {
         // determine whether it is even
-        if (((cropStartPosW % 2) != 0) || ((cropStartPosH % 2) != 0)) {
+        if (((cropStartPosW % TWO) != 0) || ((cropStartPosH % TWO) != 0)) {
             ACL_LOG_INNER_ERROR("[Check][Params]cropStartPosW[%d], cropStartPosH[%d] must be even for YUV420SP_U8!",
                 cropStartPosW, cropStartPosH);
             return ACL_ERROR_INVALID_PARAM;
         }
-        if (isMatched && (((cropSizeW % 2) != 0) || ((cropSizeH % 2) != 0))) {
+        if (isMatched && (((cropSizeW % TWO) != 0) || ((cropSizeH % TWO) != 0))) {
             ACL_LOG_INNER_ERROR("[Check][Params]cropSizeW[%d] and cropSizeH[%d] must be even for YUV420SP_U8!",
                 cropSizeW, cropSizeH);
             return ACL_ERROR_INVALID_PARAM;
@@ -264,12 +265,12 @@ static aclError AippCropSizeCheck(const aclmdlAIPP *const aippParmsSet, const st
     }
     if ((inputFormat == CCE_YUV422SP_U8) || (inputFormat == CCE_YUYV_U8)) {
         // determine whether it is even
-        if ((cropStartPosW % 2) != 0) {
+        if ((cropStartPosW % TWO) != 0) {
             ACL_LOG_INNER_ERROR("[Check][Params]cropStartPosW[%d] must be even for YUV422SP_U8 and YUYV_U8!",
                 cropStartPosW);
             return ACL_ERROR_INVALID_PARAM;
         }
-        if (isMatched && ((cropSizeW % 2) != 0)) {
+        if (isMatched && ((cropSizeW % TWO) != 0)) {
             ACL_LOG_INNER_ERROR("[Check][Params]cropSizeW[%d] must be even for YUV422SP_U8 and YUYV_U8!", cropSizeW);
             return ACL_ERROR_INVALID_PARAM;
         }

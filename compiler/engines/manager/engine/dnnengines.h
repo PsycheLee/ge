@@ -10,7 +10,6 @@
 #ifndef GE_PLUGIN_ENGINE_DNNENGINES_H_
 #define GE_PLUGIN_ENGINE_DNNENGINES_H_
 
-#include <map>
 #include <memory>
 #include <string>
 

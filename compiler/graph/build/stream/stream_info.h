@@ -15,7 +15,6 @@
 #include <set>
 #include <vector>
 #include "graph/graph.h"
-#include "graph_metadef/graph/node.h"
 
 namespace ge {
 struct StreamNode {

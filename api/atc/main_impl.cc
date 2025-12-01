@@ -1474,7 +1474,6 @@ Status GenerateModel(std::map<std::string, std::string> &options, const std::str
   GE_MAKE_GUARD(release, callback);
   GELOGD("Current input is single graph to generate model.");
   return GenerateModelBySingleGraph(ge_generator, output, options);
-  return SUCCESS;
 }
 
 static void SetEnvForSingleOp(std::map<std::string, std::string> &options) {
@@ -1827,7 +1826,6 @@ Status DisplayModelInfo() {
 Status ConvertPbtxtToJson();
 
 Status ConvertPbtxtToJson() {
-
   if (FLAGS_om.empty()) {
     REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({"om"}));
     GELOGE(FAILED, "[Check][Parameter]Input parameter[--om]'s value is empty!");

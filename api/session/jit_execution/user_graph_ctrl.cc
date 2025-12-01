@@ -208,8 +208,7 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
   for (size_t i = 0U; i < inputs.size(); ++i) {
     GE_ASSERT_SUCCESS(TensorTransUtils::TransTensorToGertTensor(inputs[i], rt_inputs[i]));
   }
-  ExecutionPoint *ep;
-  ep = order_.GetFirstPoint();
+  ExecutionPoint *ep = order_.GetFirstPoint();
   if (ep == nullptr) {
     GELOGI("CompiledGraph is not exist. USER_GRAPH[%u]", user_graph_id_);
     return nullptr;

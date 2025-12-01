@@ -13,7 +13,6 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include <cstring>
 #include <unordered_map>
 #include "generator_interface.h"
 
