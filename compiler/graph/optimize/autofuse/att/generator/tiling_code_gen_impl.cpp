@@ -2894,7 +2894,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
  
  ge::Status TilingCodeGenImpl::GenGetResultSummary(
      const size_t asc_graph_id,
-     const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map) {
+     [[maybe_unused]] const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map) {
    tiling_func_.AddLine("void GetResultSummary(const double best_perf, " + config_.tiling_data_type_name +
                         " &tiling_data) {");
    tiling_func_.AddLine("  if (IsEqual(best_perf, -1)) {");

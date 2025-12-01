@@ -11,7 +11,6 @@
 #define GRAPH_ASCENDC_IR_H
 
 #include <string>
-#include <memory>
 #include "attr_store.h"
 #include "graph/compute_graph.h"
 #include "graph/symbolizer/symbolic.h"

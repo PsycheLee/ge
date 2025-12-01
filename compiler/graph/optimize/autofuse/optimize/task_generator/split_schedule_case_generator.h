@@ -32,7 +32,7 @@ class SplitFusionCaseGenerator : public FusionCaseGenerator {
   static std::vector<ge::AscNodePtr> FindSplitNodes(const ascir::HintGraph &owner_graph);
   static Status ResolveSplitDim(const ge::AscNodePtr &split_node, size_t &split_dim, bool &is_first_dim);
   Status ConvertSplitToLoads(ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node, size_t split_dim);
-  Status SplitSplits(ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node, size_t split_dim, bool &split);
+  Status SplitSplits(const ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node, size_t split_dim, const bool &split);
   Status Prepare(const ge::AscNodePtr &split_node, size_t split_dim);
   Status ReplaceWithLoad(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node,
                          const ge::OutDataAnchorPtr &split_in_anchor);

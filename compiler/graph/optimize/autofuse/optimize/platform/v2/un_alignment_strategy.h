@@ -20,8 +20,8 @@ class UnAlignmentStrategy : public BaseAlignmentStrategy {
   ge::Status BackPropagateAlignment(const ge::AscNodePtr &node, AlignmentType aligned_type) override;
 
  protected:
-  ge::Status LoadAlignmentInferFunc(const ge::AscNodePtr &node);
-  ge::Status StoreAlignmentInferFunc(const ge::AscNodePtr &node);
+  ge::Status LoadAlignmentInferFunc(const ge::AscNodePtr &node) override;
+  ge::Status StoreAlignmentInferFunc(const ge::AscNodePtr &node) override;
   ge::Status ConcatAlignmentInferFunc(const ge::AscNodePtr &node) override;
 
  private:
