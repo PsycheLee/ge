@@ -32,7 +32,7 @@ from tbe.common.context import get_context
 from tbe.tikcpp import OpInfo
 
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
-ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
+ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 timestamp_list = []
 
 
