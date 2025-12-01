@@ -74,7 +74,7 @@ message TaskDef {
 
 message KernelDef {
     KernelContext context = 1;
-
+    bool is_block_task_prefetch = 2;
     string stub_func = 10;
     uint32 block_dim = 11;
     uint32 args_size = 12;
@@ -92,7 +92,7 @@ message KernelDef {
 
 message KernelDefWithHandle {
     KernelContext context = 1;
-
+    bool is_block_task_prefetch = 2;
     uint64 handle = 10;
     string dev_func = 11;
     uint32 block_dim = 12;
