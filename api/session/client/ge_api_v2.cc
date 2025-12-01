@@ -909,6 +909,11 @@ Status GeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buf
 }  // namespace ge
 
 extern "C" {
+std::set<std::string> kSupportedFeatures = {INFERENCE_RULE};
+bool IsIrRepSupport(const char *rep) {
+  return kSupportedFeatures.count(rep) > 0;
+}
+
 ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &outputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &attrs) {

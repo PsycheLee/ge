@@ -289,7 +289,17 @@ class GE_FUNC_VISIBILITY GeSession {
   uint64_t session_id_{0};
 };
 }  // namespace ge
+
+/// Support annotating GE nodes with the inference_rule attribute.
+/// Inference logic for a node’s output shape and dtype
+#define INFERENCE_RULE "_inference_rule"
+
 extern "C" {
+/// GE enhances its compilation capability by extending the IR representation
+/// or by introducing new compiler options. 
+/// Add feature capability query support between APP and GE. 
+bool IsIrRepSupport(const char *rep);
+
 ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &outputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &attrs);
