@@ -39,6 +39,6 @@ graphStatus InferShape4DynamicBroadcast(gert::InferSymbolShapeContext *context) 
   return InferShape4MultiInput(context, static_cast<size_t>(*N));
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(AddN).InferSymbolShape(InferShape4DynamicBroadcast);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(AddN).InferSymbolShape(InferShape4DynamicBroadcast);
 } // namespace
 } // namespace ge

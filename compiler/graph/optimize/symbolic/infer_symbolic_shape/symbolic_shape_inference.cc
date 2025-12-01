@@ -521,18 +521,21 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
       return ge::SUCCESS;
     }
   }
-
-  const auto *const space_registry =
-      gert::DefaultOpImplSpaceRegistryV2::GetInstance()
-          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
-          .get();
-  GE_ASSERT_NOTNULL(space_registry);
-  const auto functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
+  auto functions = gert::OpImplInferSymbolShapeRegistry::GetInstance().GetOpImpl(op_desc->GetType().c_str());
   if (functions == nullptr || functions->infer_symbol_shape == nullptr) {
     return UseStaticShapeIfWeCan(op_desc);
   }
 
-  return DoInferAndUpdate(node, op_desc, functions);
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  GE_ASSERT_NOTNULL(space_registry);
+  auto function_new = const_cast<gert::OpImplKernelRegistry::OpImplFunctionsV2 *>(
+      space_registry->GetOpImpl(op_desc->GetType().c_str()));
+  if (function_new != nullptr) {
+    function_new->infer_symbol_shape = functions->infer_symbol_shape;
+  } else {
+    function_new = const_cast<gert::OpImplKernelRegistry::OpImplFunctionsV2 *>(functions);
+  }
+  return DoInferAndUpdate(node, op_desc, function_new);
 }
 
 graphStatus SymbolicShapeInference::PrintSymbolShapeInfo(const OpDescPtr &op_desc,

@@ -87,6 +87,6 @@ graphStatus InferShape4Transpose(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Transpose).InferSymbolShape(InferShape4Transpose);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Transpose).InferSymbolShape(InferShape4Transpose);
 }  // namespace
 }  // namespace ge

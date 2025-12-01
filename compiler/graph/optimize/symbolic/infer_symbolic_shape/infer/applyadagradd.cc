@@ -31,6 +31,6 @@ graphStatus InferShape4ApplyAdagradD(gert::InferSymbolShapeContext *context) {
 }
 
 
-IMPL_OP_INFER_SYMBOL_SHAPE(ApplyAdagradD).InferSymbolShape(InferShape4ApplyAdagradD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ApplyAdagradD).InferSymbolShape(InferShape4ApplyAdagradD);
 }
 } // namespace ge

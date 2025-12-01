@@ -48,6 +48,6 @@ graphStatus InferShape4SquareSumV1(gert::InferSymbolShapeContext *context) {
   return SymbolicInferUtil::ReduceDimsWithoutKeepDims<int64_t>(input_shape, reduce_axes, axes_size, out_shape);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(SquareSumV1).InferSymbolShape(InferShape4SquareSumV1);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SquareSumV1).InferSymbolShape(InferShape4SquareSumV1);
 }  // namespace
 }  // namespace ge

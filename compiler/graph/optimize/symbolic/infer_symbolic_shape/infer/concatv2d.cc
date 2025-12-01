@@ -140,9 +140,9 @@ graphStatus InferShape4Concat(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_GRAPH_SUCCESS(status);
   return InferShape4ConcatV2Common(context, concat_dim, false, 1U);
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Concat).InferSymbolShape(InferShape4Concat);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConcatD).InferSymbolShape(InferShape4ConcatV2D);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Concat).InferSymbolShape(InferShape4Concat);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConcatD).InferSymbolShape(InferShape4ConcatV2D);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
 }  // namespace
 }  // namespace ge

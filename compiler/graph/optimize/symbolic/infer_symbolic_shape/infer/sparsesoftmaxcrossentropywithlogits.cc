@@ -9,7 +9,6 @@
 
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
@@ -27,6 +26,6 @@ graphStatus InferShapeSparseSoftmaxCrossEntropyWithLogits(gert::InferSymbolShape
   *lback_prop = *features;
   return GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(SparseSoftmaxCrossEntropyWithLogits).InferSymbolShape(InferShapeSparseSoftmaxCrossEntropyWithLogits);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SparseSoftmaxCrossEntropyWithLogits).InferSymbolShape(InferShapeSparseSoftmaxCrossEntropyWithLogits);
 }  // namespace
 }  // namespace ge

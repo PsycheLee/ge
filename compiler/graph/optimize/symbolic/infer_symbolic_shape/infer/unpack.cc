@@ -60,6 +60,6 @@ graphStatus InferShape4Unpack(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Unpack).InferSymbolShape(InferShape4Unpack);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Unpack).InferSymbolShape(InferShape4Unpack);
 }  // namespace
 }  // namespace ge
