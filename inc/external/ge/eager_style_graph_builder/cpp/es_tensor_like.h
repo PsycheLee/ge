@@ -9,10 +9,9 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ES_TENSOR_LIKE_H_
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ES_TENSOR_LIKE_H_
 
+#include <memory>
 #include <vector>
 #include "es_tensor_holder.h"
-#include "es_c_tensor_holder.h"
-#include "esb_funcs.h"
 
 namespace ge {
 namespace es {
@@ -31,28 +30,29 @@ class EsTensorLike {
    * @brief 构造函数，使用张量持有者、标量和多维向量初始化
    * @param tensor 张量持有者、标量和多维向量
    */
-  EsTensorLike(const EsTensorHolder &tensor) : tag_(KTensor), tensor_(tensor) {}
-  EsTensorLike(const nullptr_t) : tag_(KTensor), tensor_(EsTensorHolder(nullptr)) {}
-  EsTensorLike(const int64_t value) : tag_(KInt64) { v_.i64 = value; }
-  EsTensorLike(const float value) : tag_(KFloat) { v_.f = value; }
-  EsTensorLike(const std::vector<int64_t> &values) : tag_(KVecInt64), vec_i64_(values) {}
-  EsTensorLike(const std::vector<float> &values) : tag_(KVecFloat), vec_float_(values) {}
+  EsTensorLike(const EsTensorHolder &tensor);
+  EsTensorLike(const nullptr_t);
+  EsTensorLike(const int64_t value);
+  EsTensorLike(const float value);
+  EsTensorLike(const std::vector<int64_t> &values);
+  EsTensorLike(const std::vector<float> &values);
+
+  /**
+   * @brief 析构函数
+   */
+  ~EsTensorLike();
+
+  EsTensorLike(const EsTensorLike &) = delete;
+  EsTensorLike(EsTensorLike &&) = delete;
+  EsTensorLike &operator=(const EsTensorLike &) = delete;
+  EsTensorLike &operator=(EsTensorLike &&) = delete;
 
   /**
    * @brief 获取当前 TensorLike 对应 Tensor 的 owner builder。
    *
    * @return EsCGraphBuilder指针
    */
-  EsCGraphBuilder *GetOwnerBuilder() const {
-    if (tag_ != KTensor) {
-      return nullptr;
-    }
-    auto esb_tensor = tensor_.GetCTensorHolder();
-    if (esb_tensor == nullptr) {
-      return nullptr;
-    }
-    return &esb_tensor->GetOwnerBuilder();
-  }
+  EsCGraphBuilder *GetOwnerBuilder() const;
 
   /**
    * @brief 将当前 EsTensorLike 转换为 EsTensorHolder
@@ -63,38 +63,11 @@ class EsTensorLike {
    * @param graph 所属的图构建器
    * @return 转换后的EsTensorHolder
    */
-  EsTensorHolder ToTensorHolder(EsCGraphBuilder *graph) const {
-    switch (tag_) {
-      case KTensor:
-        return tensor_;
-      case KInt64:
-        return EsCreateScalarInt64(graph, v_.i64);
-      case KFloat:
-        return EsCreateScalarFloat(graph, v_.f);
-      case KVecInt64:
-        return EsCreateVectorInt64(graph, vec_i64_.data(), static_cast<int64_t>(vec_i64_.size()));
-      case KVecFloat:
-        return EsCreateVectorFloat(graph, vec_float_.data(), static_cast<int64_t>(vec_float_.size()));
-      default:
-        return nullptr;
-    }
-  }
+  EsTensorHolder ToTensorHolder(EsCGraphBuilder *graph) const;
+
  private:
-  enum Tag {
-    KTensor,
-    KInt64,
-    KFloat,
-    KVecInt64,
-    KVecFloat
-  };
-  Tag tag_;
-  EsTensorHolder tensor_{};
-  union {
-    int64_t i64;
-    float f;
-  } v_;
-  std::vector<int64_t> vec_i64_;
-  std::vector<float> vec_float_;
+  class EsTensorLikeImpl;
+  std::unique_ptr<EsTensorLikeImpl> impl_;
 };
 
 /**
