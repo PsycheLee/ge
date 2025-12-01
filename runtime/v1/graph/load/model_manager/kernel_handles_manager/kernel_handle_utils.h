@@ -12,14 +12,34 @@
 
 #include <string>
 #include "rts/rts_kernel.h"
+#include "kernel_handles_manager.h"
 
 namespace ge {
+struct LaunchKernelConfig {
+  uint8_t schedule_mode{0U};
+  uint32_t local_memory_size{0U};
+  uint32_t block_dim_offset{0U};
+  bool is_block_taks_prefetch{false};
+  bool is_data_dump{false};
+  uint16_t time_out{0U};
+};
+
+struct LaunchKernelParam {
+  uint32_t block_dim{0U};
+  void *stream{nullptr};
+  void *args{nullptr};
+  uint32_t args_size{0U};
+  LaunchKernelConfig launch_config;
+  bool is_host_args{false};
+};
+
 class KernelHandleUtils {
  public:
   static rtFuncHandle GetFuncHandle(const rtBinHandle &bin_handle, const std::string &kernel_name);
-  static rtFuncHandle GetFuncHandle(const rtBinHandle &bin_handle,
+  static rtFuncHandle GetCustAicpuFuncHandle(const rtBinHandle &bin_handle,
       const std::string &op_type, const std::string &func_name);
   static rtFuncHandle GetFuncHandle(const rtBinHandle &bin_handle, const uint64_t &tiling_key);
+  static graphStatus LaunchKernel(const rtFuncHandle func_handle, const LaunchKernelParam &launch_param);
 };
 }
 

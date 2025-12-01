@@ -28,7 +28,7 @@ rtFuncHandle KernelHandleUtils::GetFuncHandle(const rtBinHandle &bin_handle, con
   return func_handle;
 }
 
-rtFuncHandle KernelHandleUtils::GetFuncHandle(const rtBinHandle &bin_handle,
+rtFuncHandle KernelHandleUtils::GetCustAicpuFuncHandle(const rtBinHandle &bin_handle,
     const std::string &op_type, const std::string &func_name) {
   GE_ASSERT_NOTNULL(bin_handle);
   rtFuncHandle func_handle;
@@ -37,5 +37,42 @@ rtFuncHandle KernelHandleUtils::GetFuncHandle(const rtBinHandle &bin_handle,
       op_type.c_str(), func_name.c_str());
   GELOGI("Get func from bin handle by op type: %s, func name: %s.", op_type.c_str(), func_name.c_str());
   return func_handle;
+}
+
+graphStatus KernelHandleUtils::LaunchKernel(const rtFuncHandle func_handle, const LaunchKernelParam &launch_param) {
+  rtKernelLaunchCfg_t rt_launch_config;
+  constexpr const size_t max_launch_cfg_num = 8UL;
+  rtLaunchKernelAttr_t attrs[max_launch_cfg_num];
+  size_t actual_cfg_num = 0UL;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_SCHEM_MODE;
+  attrs[actual_cfg_num].value.schemMode = launch_param.launch_config.schedule_mode;
+  actual_cfg_num++;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_BLOCKDIM_OFFSET;
+  attrs[actual_cfg_num].value.blockDimOffset = launch_param.launch_config.block_dim_offset;
+  actual_cfg_num++;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH;
+  attrs[actual_cfg_num].value.isBlockTaskPrefetch =
+      static_cast<uint8_t>(launch_param.launch_config.is_block_taks_prefetch);
+  actual_cfg_num++;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
+  attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_param.launch_config.is_data_dump);
+  actual_cfg_num++;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_LOCAL_MEM_SIZE;
+  attrs[actual_cfg_num].value.localMemorySize = static_cast<uint8_t>(launch_param.launch_config.local_memory_size);
+  actual_cfg_num++;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_TIMEOUT;
+  attrs[actual_cfg_num].value.timeout = launch_param.launch_config.time_out;
+  actual_cfg_num++;
+  rt_launch_config.attrs = &attrs[0];
+  rt_launch_config.numAttrs = actual_cfg_num;
+  GE_ASSERT_NOTNULL(func_handle);
+  if (launch_param.is_host_args) {
+    GE_ASSERT_RT_OK(rtsLaunchKernelWithHostArgs(func_handle, launch_param.block_dim, launch_param.stream,
+        &rt_launch_config, launch_param.args, launch_param.args_size, nullptr, 0));
+  } else {
+    GE_ASSERT_RT_OK(rtsLaunchKernelWithDevArgs(func_handle, launch_param.block_dim, launch_param.stream,
+        &rt_launch_config, launch_param.args, launch_param.args_size, nullptr));
+  }
+  return SUCCESS;
 }
 }
