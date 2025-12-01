@@ -16,9 +16,7 @@
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_utils.h"
-#include "graph/utils/op_desc_utils.h"
 #include "register/shape_inference.h"
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
@@ -392,7 +390,7 @@ graphStatus SplitNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &split
 graphStatus SplitNodeCombine(const ComputeGraphPtr &graph, NodePtr &split_node) {
   uint32_t fusion_out_count_total = 0;
   uint32_t cur_fuse_split_cnt = 0;
-  NodePtr out_owner_node = NULL;
+  NodePtr out_owner_node = nullptr;
   uint32_t split_node_flag = 0;
   uint32_t fuse_flag = 0;
   int64_t original_split_dim = 0;
