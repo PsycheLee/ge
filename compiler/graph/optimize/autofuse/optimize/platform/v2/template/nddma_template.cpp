@@ -308,4 +308,122 @@ bool NddmaTemplate::NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge
   return false;
 }
 
+bool IsValidNode(const ge::AscNodePtr &node) {
+  return ScheduleUtils::IsIOBuffer(node) || ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsElewise(node) ||
+         ScheduleUtils::IsBroadcast(node) || ScheduleUtils::IsLoad(node) || ScheduleUtils::IsStore(node);
+}
+
+bool IsValidDataType(const ge::AscNodePtr &node) {
+  const auto dsize = ge::GetSizeByDataType(node->outputs[0].attr.dtype);
+  const int b8 = 1;
+  const int b16 = 2;
+  return dsize == b8 || dsize == b16;
+}
+
+bool IsTailBroadcastNddmaNode(const ge::AscNodePtr &node) {
+  GE_WARN_ASSERT(!node->outputs().empty());
+  GE_WARN_ASSERT(!node->outputs[0].attr.vectorized_axis.empty());
+  uint32_t vec_last_axis_pos_in_axis = std::find(node->outputs[0].attr.axis.begin(), node->outputs[0].attr.axis.end(),
+                                                 node->outputs[0].attr.vectorized_axis.back()) -
+                                       node->outputs[0].attr.axis.begin();
+  GE_WARN_ASSERT(vec_last_axis_pos_in_axis < static_cast<long>(node->outputs[0].attr.strides.size()));
+  const auto axis_size = node->outputs[0].attr.vectorized_axis.size();
+  // strides是原模板load的输出stride，vectorized_strides是原模板brc的输出vectorized_strides
+  if (node->outputs[0].attr.strides[vec_last_axis_pos_in_axis] == 0 &&
+      node->outputs[0].attr.vectorized_strides[axis_size - 1] == 1) {
+    return true;
+  }
+  return false;
+}
+
+bool IsStaticGraph(const ge::AscGraph &origin_graph){
+  for (const auto var : origin_graph.GetAllSizeVar()) {
+    if (!var->expr.IsConstExpr()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::string GetStaticScoreFunc(const ge::AscNodePtr &nddma_node, std::stringstream &ss){
+  int score = 1;
+  const int low_score = -1;
+  // case1: B8,B16类型时，若尾轴对齐，低分
+  if (IsValidDataType(nddma_node) && ScheduleUtils::IsTailAxisAlignedBy(nddma_node)) {
+    GELOGD("Nddma Node [%s] has B8/B16 data type with aligned tail axis, assigning low score.",
+           nddma_node->GetNamePtr());
+    score = low_score;
+  }
+  // case2: 尾轴brc时，如果尾轴大于4KB，低分
+  const uint32_t large_tail_size = 4096;
+  uint32_t tail_size = 0;
+  if (IsTailBroadcastNddmaNode(nddma_node) && ScheduleUtils::GetTailAxisDataSize(nddma_node, tail_size) &&
+      tail_size > large_tail_size) {
+    GELOGD("Nddma Node [%s] is tail broadcast and with large tail axis, assigning low score.",
+           nddma_node->GetNamePtr());
+    score = low_score;
+  }
+  GELOGD("Nddma Node [%s]: Assigning score [%d].", nddma_node->GetNamePtr(), score);
+  ss << "  return " << score << ";" << std::endl << "}" << std::endl;
+  return ss.str();
+}
+
+std::string GetDynamicScoreFunc(const ge::AscGraph &origin_graph, const ge::AscNodePtr &nddma_node,
+                                std::stringstream &ss) {
+  GELOGD("Start to get score func for dynamic Nddma Graph");
+  std::vector<std::pair<ge::Expression, ge::Expression>> replacements;
+  for (const auto &size_var : origin_graph.GetAllSizeVar()) {
+    if (!size_var->expr.IsConstExpr()) {
+      replacements.emplace_back(size_var->expr,
+                                ge::Symbol((std::string("tiling_data.") + size_var->expr.Str().get()).c_str()));
+    }
+  }
+  const auto &output_attr = nddma_node->outputs[0].attr;
+  const auto dsize = ge::GetSizeByDataType(output_attr.dtype);
+  const auto dim_expr = output_attr.repeats.back();
+  ge::Expression last_dim_size = ge::Symbol(dsize);
+  last_dim_size = last_dim_size * dim_expr;
+  ss << "  const auto tail_size = static_cast<int64_t>(" << last_dim_size.Replace(replacements).Str().get() << ");"
+     << std::endl;
+  // case1
+  if (IsValidDataType(nddma_node)) {
+    GELOGD("Nddma Node [%s] has B8/B16 data type, check alignment.", nddma_node->GetNamePtr());
+    ss << "  if (tail_size % 32 == 0) { return -1; }" << std::endl;
+  }
+  // case 2
+  if (IsTailBroadcastNddmaNode(nddma_node)) {
+    GELOGD("Nddma Node [%s] is tail broadcast, check tail size.", nddma_node->GetNamePtr());
+    ss << "  if (tail_size > 4096) { return -1; }" << std::endl;
+  }
+  ss << "  return 1;" << std::endl << "}" << std::endl;
+  return ss.str();
+}
+
+std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const ge::AscGraph &nddma_graph) {
+  GELOGD("Start to get score func for Nddma Graph [%s]", nddma_graph.GetName().c_str());
+  ge::AscNodePtr nddma_node;
+  uint32_t nddma_node_cnt = 0;
+  // 打分函数仅在 纯elementwise+brc && 单个nddma节点 场景下生效
+  for (const auto &node : nddma_graph.GetAllNodes()) {
+    if (!IsValidNode(node) || nddma_node_cnt > 1) {
+      GELOGD("Graph [%s]: Not elewise + broadcast graph or more than 1 Nddma ndoe, assigning default score.",
+             nddma_graph.GetName().c_str());
+      return "";
+    }
+    if (ScheduleUtils::IsNddma(node)) {
+      nddma_node = node;
+      ++nddma_node_cnt;
+    }
+  }
+  std::stringstream ss;
+  ss << "int32_t CalcScore(const AutofuseTilingData &tiling_data) {" << std::endl;
+  GE_WARN_ASSERT(nddma_node != nullptr);
+
+  // 静态图
+  if (IsStaticGraph(origin_graph)) {
+    return GetStaticScoreFunc(nddma_node, ss);
+  }
+  return GetDynamicScoreFunc(origin_graph, nddma_node, ss);
+}
+
 }  // namespace optimize

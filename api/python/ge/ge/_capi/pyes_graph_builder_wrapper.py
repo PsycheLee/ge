@@ -210,8 +210,8 @@ esb_lib.EsCreateVariable.restype = EsCTensorHolderPtr
 esb_lib.EsCreateVariable.argtypes = [EsCGraphBuilderPtr, c_int32, c_char_p]
 
 # 图构建
-esb_lib.EsBuildGraph.restype = c_void_p
-esb_lib.EsBuildGraph.argtypes = [EsCGraphBuilderPtr]
+esb_lib.EsBuildGraphAndReset.restype = c_void_p
+esb_lib.EsBuildGraphAndReset.argtypes = [EsCGraphBuilderPtr]
 
 # 获取拥有者
 esb_lib.EsGetProducer.restype = c_void_p

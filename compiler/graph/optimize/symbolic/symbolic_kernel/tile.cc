@@ -21,6 +21,7 @@ constexpr size_t kXInputIndex = 0UL;
 constexpr size_t kMultiplesInputIndex = 1UL;
 constexpr size_t kOutputIndex = 0UL;
 constexpr size_t kMaxSupportDim = 8UL;
+constexpr int64_t kMaxOutputSize = 1024L;
 
 graphStatus GetMultiplesDims(const gert::InferSymbolComputeContext *context, std::vector<int64_t> &multiples_dims) {
   std::vector<int64_t> input_dims;
@@ -105,6 +106,16 @@ Status CalcOutputShapeSymbols(const std::vector<int64_t> &x_dims, const std::vec
   }
   return SUCCESS;
 }
+
+bool CheckOutputSize(const std::vector<int64_t> &x_dims, const std::vector<int64_t> &multiples_dims) {
+  int64_t output_size = 1L;
+  for (size_t i = 0U; i < x_dims.size(); i++) {
+    if (ge::MulOverflow(output_size, x_dims[i] * multiples_dims[i], output_size)) {
+      return false;
+    }
+  }
+  return output_size <= kMaxOutputSize;
+}
 }  // namespace
 
 static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
@@ -128,6 +139,11 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   }
   // 对齐multiples_symbols和x_dims的维度
   AlignDimNum(x_dims, multiples_dims);
+  if (!CheckOutputSize(x_dims, multiples_dims)) {
+    GELOGW("SymbolicKernel compute unsupported, reason: check output size failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
   GELOGI("Input x shape dims: %s, multiples dims: %s.", SymbolicInferUtil::VectorToStr(x_dims).c_str(),
          SymbolicInferUtil::VectorToStr(multiples_dims).c_str());
   // 获取value的值

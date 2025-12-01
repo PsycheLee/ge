@@ -87,14 +87,14 @@ class LoadAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Load";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"datacopy.h"};
   }
 };
 
 class BroadcastAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcBroadCastTmpSize(node);
   }
 
@@ -104,7 +104,7 @@ class BroadcastAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Broadcast";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"duplicate.h", "broadcast.h"};
   }
 };
@@ -121,7 +121,7 @@ class NopAscIrCodegenImpl : public AscIrCodegen {
 
 class CastAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcCastTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -130,7 +130,7 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Cast";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"cast.h"};
   }
 };
@@ -171,18 +171,18 @@ class RemovePadAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "RemovePad";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"removepad.h"};
   }
 };
 
 class PadAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcPadTmpSize(node);
   }
 
-  virtual std::string GetApiTilingTypeName() const {
+  std::string GetApiTilingTypeName() const override {
     return "PadTiling";
   }
 
@@ -224,7 +224,7 @@ class SqrtAscIrCodegenImpl : public AscIrCodegen {
 
 class RsqrtAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcRsqrtTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -233,7 +233,7 @@ class RsqrtAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "RsqrtExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"rsqrt.h"};
   }
   bool IsInplaceSupported(const ge::AscNode &rsqrt_node) const override {
@@ -272,7 +272,7 @@ class ReluAscIrCodegenImpl : public AscIrCodegen {
 
 class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcDefaultTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -281,7 +281,7 @@ class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "ReciprocalExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const override {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reciprocal.h"};
   }
   bool IsInplaceSupported(const ge::AscNode &reciprocal_node) const override {
@@ -292,7 +292,7 @@ class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
 
 class SignAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSignTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -301,14 +301,14 @@ class SignAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "SignExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"cast.h", "sign.h"};
   }
 };
 
 class IsnanAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcIsnanTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -317,14 +317,14 @@ class IsnanAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "IsnanExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"isnan.h"};
   }
 };
 
 class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcIsFiniteTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -333,14 +333,14 @@ class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "IsFiniteExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"isfinite.h"};
   }
 };
 
 class LogicalNotAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcLogicalNotTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -349,7 +349,7 @@ class LogicalNotAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "LogicalNot";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"logical_not.h"};
   }
   bool IsInplaceSupported(const ge::AscNode &not_node) const override {
@@ -360,7 +360,7 @@ class LogicalNotAscIrCodegenImpl : public AscIrCodegen {
 
 class MaxAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -369,14 +369,14 @@ class MaxAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Max";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class SumAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -385,14 +385,14 @@ class SumAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Sum";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class MinAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -401,14 +401,14 @@ class MinAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Min";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class MeanAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -417,14 +417,14 @@ class MeanAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Mean";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class ProdAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -433,14 +433,14 @@ class ProdAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Prod";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class AnyAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -449,14 +449,14 @@ class AnyAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Any";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class AllAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -465,14 +465,14 @@ class AllAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "All";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
 };
 
 class GeAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcGeTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -481,7 +481,7 @@ class GeAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "GE";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -491,7 +491,7 @@ class GeAscIrCodegenImpl : public AscIrCodegen {
 
 class EqAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcEqTmpSize(node);
   }
 
@@ -508,14 +508,14 @@ class EqAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "EQ";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
 };
 
 class NeAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcNeTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -524,7 +524,7 @@ class NeAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "NE";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
   bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
@@ -538,7 +538,7 @@ class NeAscIrCodegenImpl : public AscIrCodegen {
 
 class GtAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcGtTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -547,7 +547,7 @@ class GtAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "GT";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -557,7 +557,7 @@ class GtAscIrCodegenImpl : public AscIrCodegen {
 
 class LeAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcLeTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -566,7 +566,7 @@ class LeAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "LE";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -576,7 +576,7 @@ class LeAscIrCodegenImpl : public AscIrCodegen {
 
 class LtAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcLtTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -585,7 +585,7 @@ class LtAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "LT";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -595,7 +595,7 @@ class LtAscIrCodegenImpl : public AscIrCodegen {
 
 class SigmoidAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSigmoidTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -604,7 +604,7 @@ class SigmoidAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "SigmoidExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"sigmoid.h"};
   }
 };
@@ -622,7 +622,7 @@ class Ub2ubAscIrCodegenImpl : public AscIrCodegen {
 /**************************************************************/
 class DivAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcDivTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -631,7 +631,7 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Div";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"scalar_div.h"};
   }
 
@@ -651,7 +651,7 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
 
 class SubAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSubTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -660,7 +660,7 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Sub";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"subs.h"};
   }
 
@@ -732,7 +732,7 @@ class MulAscIrCodegenImpl : public AscIrCodegen {
 
 class TrueDivAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcTrueDivTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -741,7 +741,7 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Div";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"scalar_div.h"};
   }
 
@@ -813,7 +813,7 @@ class MaximumAscIrCodegenImpl : public AscIrCodegen {
 
 class WhereAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcWhereTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -822,7 +822,7 @@ class WhereAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Where";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"duplicate.h", "where.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -833,7 +833,7 @@ class WhereAscIrCodegenImpl : public AscIrCodegen {
 
 class SelectAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSelectTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -842,7 +842,7 @@ class SelectAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Select";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"duplicate.h", "where.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -867,7 +867,7 @@ class LeakyReluAscIrCodegenImpl : public AscIrCodegen {
 /*********************************************************************************/
 class ClipByValueAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcClipByValueTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -876,7 +876,7 @@ class ClipByValueAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "ClipByValue";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"clipbyvalue.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -893,14 +893,14 @@ class StoreAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Store";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"datacopy.h"};
   }
 };
 /*********************************************************************************/
 class ConcatAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcConcatTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -909,14 +909,14 @@ class ConcatAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Concat";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"concat.h"};
   }
 };
 /*********************************************************************************/
 class GatherAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcGatherTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -925,18 +925,18 @@ class GatherAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "GatherExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"gather.h"};
   }
 };
 /*********************************************************************************/
 class TransposeAscIrCodegenImpl : public AscIrCodegen {
  public:
-   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcDefaultTmpSize(node);
   }
 
-  virtual std::string GetApiTilingTypeName() const {
+  std::string GetApiTilingTypeName() const override {
     return "ConfusionTransposeTiling";
   }
   std::string GetApiCallName() const override {
@@ -945,7 +945,7 @@ class TransposeAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Transpose";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"transpose_base_type.h", "transpose.h"};
   }
 };
@@ -953,7 +953,7 @@ class TransposeAscIrCodegenImpl : public AscIrCodegen {
 
 class ErfAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcErfTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -966,7 +966,7 @@ class ErfAscIrCodegenImpl : public AscIrCodegen {
 
 class TanhAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcTanhTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -979,7 +979,7 @@ class TanhAscIrCodegenImpl : public AscIrCodegen {
 
 class GeluAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return GetInputDataSizeTmpBuffer(node);
   }
 
@@ -993,7 +993,7 @@ class GeluAscIrCodegenImpl : public AscIrCodegen {
 /*********************************************************************************/
 class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcLogicalOrTmpSize(node);
   }
 
@@ -1003,7 +1003,7 @@ class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "LogicalOr";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"logical.h"};
   }
   bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
@@ -1021,7 +1021,7 @@ class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
 
 class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcLogicalAndTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -1030,7 +1030,7 @@ class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "LogicalAnd";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"logical.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -1048,7 +1048,7 @@ class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
 
 class BitwiseAndAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcDefaultTmpSize(node);
   }
 
@@ -1058,14 +1058,14 @@ class BitwiseAndAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "BitwiseAndExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"bitwise_and.h"};
   }
 };
 
 class FloorDivAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return GetInputDataSizeTmpBuffer(node);
   }
 
@@ -1075,7 +1075,7 @@ class FloorDivAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "FloorDivExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"floor_div.h"};
   }
 };
@@ -1083,7 +1083,7 @@ class FloorDivAscIrCodegenImpl : public AscIrCodegen {
 
 class PowAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcPowTmpSize(node);
   }
 
@@ -1093,7 +1093,7 @@ class PowAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Pow";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"pow.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
@@ -1104,7 +1104,7 @@ class PowAscIrCodegenImpl : public AscIrCodegen {
 
 class AxpyAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcAxpyTmpSize(node);
   }
   std::string GetApiCallName() const override {
@@ -1113,7 +1113,7 @@ class AxpyAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "AxpyExtend";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"axpy.h"};
   }
   bool IsInplaceSupported(const ge::AscNode &axpy_node) const override {
@@ -1124,13 +1124,13 @@ class AxpyAscIrCodegenImpl : public AscIrCodegen {
 
 class MatMulAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::string GetApiCallName() const {
+  std::string GetApiCallName() const override {
     return "MatmulApiCall";
   }
-  virtual std::string GetApiName() const {
+  std::string GetApiName() const override {
     return "MatMul";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"mat_mul_v3_tiling_key_public.h",
             "mat_mul_tiling_key.h",
             "mat_mul_v3_common.h",
@@ -1159,13 +1159,13 @@ class MatMulAscIrCodegenImpl : public AscIrCodegen {
 
 class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
  public:
-  virtual std::string GetApiCallName() const {
+  std::string GetApiCallName() const override {
     return "MatmulApiCall";
   }
-  virtual std::string GetApiName() const {
+  std::string GetApiName() const override {
     return "BatchMatMul";
   }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+  std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"mat_mul_v3_common.h",
             "mat_mul_tiling_data.h",
             "batch_mat_mul_v3_tiling_key.h",

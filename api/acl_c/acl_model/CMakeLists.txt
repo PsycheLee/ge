@@ -1,11 +1,12 @@
-/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
 cmake_minimum_required(VERSION 3.14)
 if (ENABLE_OPEN_SRC)
     find_package(c_base MODULE REQUIRED)
@@ -13,14 +14,18 @@ if (ENABLE_OPEN_SRC)
 endif()
 
 set(INSTALL_LIBRARY_DIR lib)
-set(SRC_LIST
-    common/acl.c
-    runtime/callback.c
-    runtime/context.c
-    runtime/stream.c
-    runtime/device.c
-    runtime/memory.c
-    runtime/host_func.c
+set(ACL_RUNTIME_SRC_LIST
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/common/acl_rt.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/common/model_config_rt.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/runtime/callback.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/runtime/context.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/runtime/stream.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/runtime/device.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/runtime/memory.c
+    ${TOP_DIR}/runtime/src/acl/aclrt_c/runtime/host_func.c
+)
+
+set(ACL_GE_EXECUTOR_SRC_LIST
     model/model_config.c
     model/model_exec_config.c
     model/model.c
@@ -28,29 +33,30 @@ set(SRC_LIST
     types/tensor_desc_internal.c
 )
 
+set(ACL_SRC_LIST
+    ${ACL_RUNTIME_SRC_LIST}
+    ${ACL_GE_EXECUTOR_SRC_LIST}
+)
+
 if (${TARGET_SYSTEM_NAME} STREQUAL "Linux")
     # Linux start
     set(ASCENDCL_C_COMPILE_TARGET ascendcl_c)
-    add_library(${ASCENDCL_C_COMPILE_TARGET} SHARED ${SRC_LIST})
+    add_library(${ASCENDCL_C_COMPILE_TARGET} SHARED ${ACL_SRC_LIST})
     target_include_directories(${ASCENDCL_C_COMPILE_TARGET} PRIVATE
-    if(NOT ENABLE_OPEN_SRC)
-        ${TOP_DIR}/inc
-        ${TOP_DIR}/inc/external
-    else()
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
-    endif()
-        ${BASE_DIR}/c
-        ${BASE_DIR}/c/common
-        ${BASE_DIR}/c/model
-        ${BASE_DIR}/inc/external
-        ${BASE_DIR}/inc/external/acl
-        ${BASE_DIR}/inc
+        if(NOT ENABLE_OPEN_SRC)
+            ${TOP_DIR}/inc/external
+            ${TOP_DIR}/runtime/src/acl/aclrt_c/common
+        else()
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
+        endif()
+        ${CMAKE_CURRENT_SOURCE_DIR}/model
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../inc
     )
 
     target_compile_options(${ASCENDCL_C_COMPILE_TARGET} PRIVATE
@@ -93,26 +99,22 @@ if (${TARGET_SYSTEM_NAME} STREQUAL "Linux")
 elseif (${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
     # LiteOS start
     set(ASCENDCL_C_COMPILE_TARGET ascendcl_c_static_liteos)
-    add_library(${ASCENDCL_C_COMPILE_TARGET} STATIC ${SRC_LIST})
+    add_library(${ASCENDCL_C_COMPILE_TARGET} STATIC ${ACL_SRC_LIST})
     target_include_directories(${ASCENDCL_C_COMPILE_TARGET} PRIVATE
-    if(NOT ENABLE_OPEN_SRC)
-        ${TOP_DIR}/inc
-        ${TOP_DIR}/inc/external
-    else()
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
-    endif()
-        ${BASE_DIR}/c
-        ${BASE_DIR}/c/common
-        ${BASE_DIR}/c/model
-        ${BASE_DIR}/inc/external
-        ${BASE_DIR}/inc/external/acl
-        ${BASE_DIR}/inc
+        if(NOT ENABLE_OPEN_SRC)
+            ${TOP_DIR}/inc/external
+            ${TOP_DIR}/runtime/src/acl/aclrt_c/common
+        else()
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
+            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
+        endif()
+        ${CMAKE_CURRENT_SOURCE_DIR}/model
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../inc
     )
 
     target_compile_options(${ASCENDCL_C_COMPILE_TARGET} PRIVATE

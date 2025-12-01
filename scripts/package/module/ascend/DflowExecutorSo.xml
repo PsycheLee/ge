@@ -5,6 +5,7 @@
         <path value="$(TARGET_ENV)/lib64/stub"/>
         <path value="$(TARGET_ENV)/lib64/stub/linux"/>
         <path value="$(TARGET_ENV)/lib64/stub/linux/$(ARCH)"/>
+        <path value="$(TARGET_ENV)/lib64/stub/linux/aarch64"/>
         <path value="$(TARGET_ENV)/devlib"/>
         <path value="$(TARGET_ENV)/devlib/linux"/>
         <path value="$(TARGET_ENV)/devlib/linux/$(ARCH)"/>

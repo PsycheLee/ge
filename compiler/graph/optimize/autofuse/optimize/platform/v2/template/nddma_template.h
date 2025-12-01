@@ -20,7 +20,7 @@ class NddmaTemplate : public BaseTemplate {
   explicit NddmaTemplate() = default;
 
   std::string GenName(const std::string &general_case_name) override;
-  static Status GenNddmaNode(const ge::AscNodePtr &node_pre, const ge::AscNodePtr &next_node, ge::AscGraph &new_case,
+  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &next_node, ge::AscGraph &new_case,
                              bool is_need_realignment = false);
   static Status TransposeToNddmaNode(const ge::AscNodePtr &transpose_node, ge::AscGraph& new_case);
   ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
@@ -31,6 +31,7 @@ class NddmaTemplate : public BaseTemplate {
                          const ge::AscGraph &new_case) override;
   static Status ReAlignVectorizedStrides(const ge::AscNodePtr &node);
   static bool IsSecondaryTailAxisAligned(const ge::AscNodePtr &node);
+  std::string GetScoreFunc(const ge::AscGraph &origin_graph, const ge::AscGraph &nddma_graph) override;
   static ge::Status ReorderRepeats(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc);
   NddmaTemplate(const NddmaTemplate &) = delete;
   NddmaTemplate &operator=(const NddmaTemplate &) = delete;

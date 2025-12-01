@@ -12,55 +12,46 @@
 
 namespace hccl {
 using namespace std;
-ExecutorMessage::ExecutorMessage() : isGatherAlltoAll_(false), statusCallback_(nullptr),
-    messageType_(ExecutorMessageType::MSG_OPBASED) {}
+ExecutorMessage::ExecutorMessage()
+    : isGatherAlltoAll_(false), statusCallback_(nullptr), messageType_(ExecutorMessageType::MSG_OPBASED) {}
 ExecutorMessage::~ExecutorMessage() {}
-void ExecutorMessage::SetOperationMessage(const HcomOperation_t& opInfo)
-{
-    hcomOperationInfo_ = opInfo;
-    messageType_ = ExecutorMessageType::MSG_OPBASED;
+void ExecutorMessage::SetOperationMessage(const HcomOperation_t &opInfo) {
+  hcomOperationInfo_ = opInfo;
+  messageType_ = ExecutorMessageType::MSG_OPBASED;
 }
 
-ExecutorMessageType ExecutorMessage::GetMessageType()
-{
-    return messageType_;
+ExecutorMessageType ExecutorMessage::GetMessageType() {
+  return messageType_;
 }
 
-HcomOperation_t ExecutorMessage::GetOperationMessage() const
-{
-    return hcomOperationInfo_;
+HcomOperation_t ExecutorMessage::GetOperationMessage() const {
+  return hcomOperationInfo_;
 }
 
-void ExecutorMessage::SetAlltoAllMessage(const HcomAllToAllVParams& opInfo, bool isGatherAlltoAll)
-{
-    hcomAlltoAllInfo_ = opInfo;
-    isGatherAlltoAll_ = isGatherAlltoAll;
-    messageType_ = ExecutorMessageType::MSG_ALLTOALL;
+void ExecutorMessage::SetAlltoAllMessage(const HcomAllToAllVParams &opInfo, bool isGatherAlltoAll) {
+  hcomAlltoAllInfo_ = opInfo;
+  isGatherAlltoAll_ = isGatherAlltoAll;
+  messageType_ = ExecutorMessageType::MSG_ALLTOALL;
 }
 
-HcomAllToAllVParams ExecutorMessage::GetAlltoAllMessage() const
-{
-    return hcomAlltoAllInfo_;
+HcomAllToAllVParams ExecutorMessage::GetAlltoAllMessage() const {
+  return hcomAlltoAllInfo_;
 }
 
-void ExecutorMessage::SetAlltoAllVCMessage(const HcomAllToAllVCParams& opInfo)
-{
-    hcomAlltoAllVCInfo_ = opInfo;
-    messageType_ = ExecutorMessageType::MSG_ALLTOALLVC;
+void ExecutorMessage::SetAlltoAllVCMessage(const HcomAllToAllVCParams &opInfo) {
+  hcomAlltoAllVCInfo_ = opInfo;
+  messageType_ = ExecutorMessageType::MSG_ALLTOALLVC;
 }
 
-HcomAllToAllVCParams ExecutorMessage::GetAlltoAllVCMessage() const
-{
-    return hcomAlltoAllVCInfo_;
+HcomAllToAllVCParams ExecutorMessage::GetAlltoAllVCMessage() const {
+  return hcomAlltoAllVCInfo_;
 }
 
-void ExecutorMessage::SetStatusCallback(StatusCallback callBack)
-{
-    statusCallback_ = callBack;
+void ExecutorMessage::SetStatusCallback(StatusCallback callBack) {
+  statusCallback_ = callBack;
 }
 
-StatusCallback ExecutorMessage::GetStatusCallback() const
-{
-    return statusCallback_;
+StatusCallback ExecutorMessage::GetStatusCallback() const {
+  return statusCallback_;
 }
-}
+}  // namespace hccl

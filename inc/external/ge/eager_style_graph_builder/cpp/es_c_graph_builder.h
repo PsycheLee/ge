@@ -77,7 +77,7 @@ struct EsCGraphBuilder {
    * @brief 构建并返回图对象
    * @return 构建完成的图对象
    */
-  std::unique_ptr<ge::Graph> BuildGraph();
+  std::unique_ptr<ge::Graph> BuildGraphAndReset();
 
   /**
    * @brief 生成节点名称

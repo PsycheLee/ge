@@ -68,12 +68,13 @@ graph TB
 **主要方法**:
 - `CreateInput()`  - 创建图输入节点
 - `CreateInputs()` - 批量创建图默认格式的输入节点
+- `CreateTensor()` - 按运行时 `DataType` 创建指定形状的张量
 - `CreateVector()` - 创建向量常量
 - `CreateScalar()` - 创建标量常量
 - `CreateVariable()` - 创建变量
 - `SetAttr()` - 设置图属性
 - `SetOutput()` - 设置图输出
-- `Build()` - 构建计算图
+- `BuildAndReset()` - 构建计算图
 
 **关系**:
 - 封装了 `EsCGraphBuilder` C结构体
@@ -119,7 +120,7 @@ graph TB
 - 常量创建: `EsCreateScalar*()`, `EsCreateVector*()`, `EsCreateConst*()`
 - 属性设置: `EsSet*AttrForGraph()`, `EsSet*AttrForTensor()`, `EsSet*AttrForNode()`
 - 输出设置：`EsSetGraphOutput()`
-- 图构建:  `EsBuildGraph()`, 
+- 图构建:  `EsBuildGraphAndReset()`, 
 
 ### 使用示例
 ```c++
@@ -130,7 +131,7 @@ std::unique_ptr<ge::Graph> MakeReluAddGraphByEs() {
   auto input = graph_builder->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_ND, {2, 3});
   auto relu2 = Relu(Relu(input));
   (void) graph_builder->SetOutput(Add(input, relu2), 0);
-  auto graph = graph_builder->Build();
+  auto graph = graph_builder->BuildAndReset();
   return graph;
 }
 }

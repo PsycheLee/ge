@@ -73,6 +73,19 @@ KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
 }
 
 namespace {
+void DropLowerResultIfNeeded(const std::shared_ptr<KernelBoxMeta> &meta, const ge::OutDataAnchorPtr &dst,
+                             const LoopVar &result) {
+  // 暂时添加环境变量控制是否允许lowering成matmul
+  if ((meta->type == FuseType::kCube) && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=matmul\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=matmul\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+}
+
 KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) {
   LOWERING_ASSERT_NOTNULL(dst);
   LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
@@ -120,6 +133,7 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
         result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
+  DropLowerResultIfNeeded(meta, dst, result);
   return lowered->Set(dst, meta);
 }
 }  // namespace
@@ -530,34 +544,31 @@ LoopVar Reshape(const LoopVar &op, const std::vector<Expression> &src_dims, cons
 bool IsInvalidTranspose(const std::vector<ge::Expression> &dims,
                         const std::vector<int64_t> &perm,
                         std::vector<int64_t> &squeeze_axis) {
-  // 1. 根据perm获取调序后的dims
-  std::vector<ge::Expression> dims_new(dims.size());
-  for (size_t i = 0U; i < perm.size() && i < dims.size(); ++i) {
+  GE_ASSERT_TRUE(dims.size() == perm.size(), "dims and perm dimensions are not equal.");
+  // 1.过滤掉参与转置且dim为的轴
+  std::vector<size_t> filtered_input_axis;
+  std::vector<size_t> filtered_output_axis;
+  for (size_t i = 0U; i < perm.size(); ++i) {
+    if (perm[i] == static_cast<int>(i)) {
+      filtered_input_axis.push_back(i);
+      filtered_output_axis.push_back(perm[i]);
+      continue;
+    }
+    if (dims[i] != Symbol(1)){
+      filtered_input_axis.push_back(i);
+    } else {
+      squeeze_axis.push_back(static_cast<int64_t>(i));
+    }
     GE_ASSERT_TRUE(perm[i] < static_cast<int64_t>(dims.size()), "Invalid perm index");
-    dims_new[i] = dims[perm[i]];
-  }
-  // 2. 删除dims与dims_new中值为1的元素，然后比较对应位置是否一样
-  std::vector<ge::Expression> dims_filtered;
-  std::vector<ge::Expression> dims_new_filtered;
-
-  for (size_t i = 0U; i < dims.size(); ++i) {
-    if (!EXPECT_SYMBOL_EQ(dims[i], Symbol(1))) {
-      dims_filtered.push_back(dims[i]);
-    } else if (perm[i] != static_cast<int>(i)) {
-      squeeze_axis.push_back(i);
+    if (dims[perm[i]] != Symbol(1)) {
+      filtered_output_axis.push_back(perm[i]);
     }
   }
-
-  for (const auto& dim : dims_new) {
-    if (!EXPECT_SYMBOL_EQ(dim, Symbol(1))) {
-      dims_new_filtered.push_back(dim);
-    }
-  }
-  GE_ASSERT_TRUE(dims_filtered.size() == dims_new_filtered.size(),
+  // 比较删除交换的dim1轴后输入输出轴序是否相等
+  GE_ASSERT_TRUE(filtered_input_axis.size() == filtered_output_axis.size(),
                  "After filtering out dim1 axes, input and output dimensions are not equal.");
-  // 比较每个位置的维度是否相同
-  for (size_t i = 0U; i < dims_filtered.size(); ++i) {
-    if (!EXPECT_SYMBOL_EQ(dims_filtered[i], dims_new_filtered[i])) {
+  for (size_t i = 0U; i < filtered_input_axis.size(); ++i) {
+    if (filtered_input_axis[i] != filtered_output_axis[i]) {
       return false; // 有效的转置
     }
   }

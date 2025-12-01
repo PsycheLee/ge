@@ -98,6 +98,14 @@ class AicpuArgsHandler {
     return async_timeout_;
   }
 
+  const inline std::vector<rtHostInputInfo_t> &GetKernelOffset() const {
+    return kernel_offset_info_;
+  }
+
+  const inline std::vector<rtHostInputInfo_t> &GetHostInputOffset() const {
+    return host_input_info_;
+  }
+
   ge::graphStatus MallocMem();
 
   void ResetHostInputInfo();

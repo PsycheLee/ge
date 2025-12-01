@@ -19,10 +19,10 @@ bool HcomGetGroupsByOpDesc(const ge::OpDescPtr &opdesc, std::vector<std::string>
 u32 HcomGetTilingVersionByOpDesc(const ge::OpDescPtr &opdesc, std::string &tilingData);
 rtStream_t HcomGetStreamByOpDesc(const ge::OpDescPtr &opdesc);
 void *HcomGetContext(const rtStream_t stream, const void *tilingData, const char *groupName);
-HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, \
-    HcclDataType dataType, u64 &count, u32 rankSize);
+HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, HcclDataType dataType,
+                              u64 &count, u32 rankSize);
 ge::graphStatus HcomCreateComResourceMC2(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts);
 ge::graphStatus HcomCreateComResource(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts);
-}
+}  // namespace hccl
 
 #endif /* HCOM_GRAPH_MC2 */

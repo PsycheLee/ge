@@ -27,139 +27,139 @@ constexpr float PARA_FLOAT_HALF = 0.5;
 constexpr int PARA_INT_TWO = 2;
 
 class Communication {
-public:
-    explicit Communication(int chunkNum = 1);
+ public:
+  explicit Communication(int chunkNum = 1);
 
-    virtual ~Communication();
+  virtual ~Communication();
 
-    bool CheckParams(int gpuNum, std::string algorithm);
+  bool CheckParams(int gpuNum, std::string algorithm);
 
-    virtual float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
+  virtual float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
 
-    virtual float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
+  virtual float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
 
-    virtual float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
+  virtual float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
 
-    virtual float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
+  virtual float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const;
 
-    std::string mName_;
-    int mChunkNum_;
+  std::string mName_;
+  int mChunkNum_;
 };
 
 class Scatter : public Communication {
-public:
-    explicit Scatter(int chunkNum = 1);
-    ~Scatter() override;
+ public:
+  explicit Scatter(int chunkNum = 1);
+  ~Scatter() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Gather : public Communication {
-public:
-    explicit Gather(int chunkNum = 1);
-    ~Gather() override;
+ public:
+  explicit Gather(int chunkNum = 1);
+  ~Gather() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Allgather : public Communication {
-public:
-    explicit Allgather(int chunkNum = 1);
-    ~Allgather() override;
+ public:
+  explicit Allgather(int chunkNum = 1);
+  ~Allgather() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Allreduce : public Communication {
-public:
-    explicit Allreduce(int chunkNum = 1);
-    ~Allreduce() override;
+ public:
+  explicit Allreduce(int chunkNum = 1);
+  ~Allreduce() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
-    float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
-    float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Broadcast : public Communication {
-public:
-    explicit Broadcast(int chunkNum = 1);
-    ~Broadcast() override;
+ public:
+  explicit Broadcast(int chunkNum = 1);
+  ~Broadcast() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Reduce : public Communication {
-public:
-    explicit Reduce(int chunkNum = 1);
-    ~Reduce() override;
+ public:
+  explicit Reduce(int chunkNum = 1);
+  ~Reduce() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferBubbles(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Reducescatter : public Communication {
-public:
-    explicit Reducescatter(int chunkNum = 1);
-    ~Reducescatter() override;
+ public:
+  explicit Reducescatter(int chunkNum = 1);
+  ~Reducescatter() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class Sendrecv : public Communication {
-public:
-    explicit Sendrecv(int chunkNum = 1);
-    ~Sendrecv() override;
+ public:
+  explicit Sendrecv(int chunkNum = 1);
+  ~Sendrecv() override;
 };
 
 class MultirootReduce : public Communication {
-public:
-    explicit MultirootReduce(int chunkNum = 1);
-    ~MultirootReduce() override;
+ public:
+  explicit MultirootReduce(int chunkNum = 1);
+  ~MultirootReduce() override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class MultirootBroadcast : public Communication {
-public:
-    explicit MultirootBroadcast(int chunkNum = 1);
-    ~MultirootBroadcast() override;
+ public:
+  explicit MultirootBroadcast(int chunkNum = 1);
+  ~MultirootBroadcast() override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 class AlltoAll : public Communication {
-public:
-    explicit AlltoAll(int chunkNum = 1);
-    ~AlltoAll() override;
+ public:
+  explicit AlltoAll(int chunkNum = 1);
+  ~AlltoAll() override;
 
-    float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferFrequency(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateXferPercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 
-    float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
+  float CalculateComputePercentage(int gpuNum, std::string algorithm, std::vector<int> &slices) const override;
 };
 
 int GetMinSlices(std::vector<int> &slices);

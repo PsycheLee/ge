@@ -32,12 +32,16 @@ void Cluster::AddOutput(Cluster &output) {
   output.inputs_.insert(this);
 }
 
-void Cluster::MergeFrom(Cluster &from, bool is_forward) {
+void Cluster::MergeFrom(Cluster &from) {
   nodes_.insert(nodes_.cend(), from.nodes_.cbegin(), from.nodes_.cend());
   from.inputs_.erase(this);
   from.outputs_.erase(this);
   inputs_.erase(&from);
   outputs_.erase(&from);
+  meta_data_.ins_num += from.meta_data_.ins_num;
+  meta_data_.max_width = std::max(from.meta_data_.max_width, meta_data_.max_width);
+  meta_data_.from_width = from.meta_data_.from_width;
+
   auto in_clusters = from.inputs_;
   for (const auto &cluster : in_clusters) {
     cluster->RemoveOutput(from);
@@ -48,18 +52,9 @@ void Cluster::MergeFrom(Cluster &from, bool is_forward) {
     cluster->RemoveInput(from);
     cluster->AddInput(*this);
   }
-  meta_data_.ins_num += from.meta_data_.ins_num;
-  meta_data_.max_width = std::max(from.meta_data_.max_width, meta_data_.max_width);
-  meta_data_.from_width = from.meta_data_.from_width;
-  if (is_forward) {
-    auto connected_nodes = Cluster::FindConnectedNodes(from, *this);
-    in_nodes_ = Cluster::CalculateMergedInNodes(from, *this, connected_nodes);
-    out_nodes_ = Cluster::CalculateMergedOutNodes(from, *this, connected_nodes);
-  } else {
-    auto connected_nodes = Cluster::FindConnectedNodes(*this, from);
-    in_nodes_ = Cluster::CalculateMergedInNodes(*this, from, connected_nodes);
-    out_nodes_ = Cluster::CalculateMergedOutNodes(*this, from, connected_nodes);
-  }
+  auto connected_nodes = Cluster::FindConnectedNodes(from, *this);
+  in_nodes_ = Cluster::CalculateMergedInNodes(from, *this, connected_nodes);
+  out_nodes_ = Cluster::CalculateMergedOutNodes(from, *this);
 }
 
 void Cluster::RemoveInput(Cluster &input) {
@@ -103,17 +98,17 @@ std::unordered_set<ge::AscNodePtr> Cluster::CalculateMergedInNodes(
   return merged_in;
 }
 
-std::unordered_set<ge::AscNodePtr> Cluster::CalculateMergedOutNodes(
-    const Cluster &pre, const Cluster &post, const std::unordered_set<ge::AscNodePtr> &connected_nodes) {
+std::unordered_set<ge::AscNodePtr> Cluster::CalculateMergedOutNodes(const Cluster &pre, const Cluster &post) {
   std::unordered_set<ge::AscNodePtr> merged_out;
 
   for (const auto &node : post.out_nodes_) {
     merged_out.insert(node);
   }
-
   for (const auto &node : pre.out_nodes_) {
-    if (connected_nodes.count(node) == 0UL) {
-      merged_out.insert(node);
+    for (auto out_node : node->GetOutDataNodes()) {
+      if (std::find(post.nodes_.begin(), post.nodes_.end(), out_node) == post.nodes_.end()) {
+        merged_out.insert(node);
+      }
     }
   }
 

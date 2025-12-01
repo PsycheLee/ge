@@ -20,6 +20,7 @@
 #include "optimize/platform/v2/graph_pass/continues_broadcast_optimization.h"
 #include "optimize/platform/v2/graph_pass/gather_to_load.h"
 #include "optimize/platform/v2/graph_pass/split_concat_optimization_pass.h"
+#include "optimize/platform/v2/graph_pass/pow_equiv_substitution_pass.h"
 
 namespace optimize {
 class PassRunnerV2 final : public BasePassRunner {
@@ -34,6 +35,7 @@ class PassRunnerV2 final : public BasePassRunner {
     this->RegisterPass<ContinuesBroadcastOptimizationPass>();
     this->RegisterPass<GatherToLoadPass>();
     this->RegisterPass<SplitConcatOptimizationPass>();
+    this->RegisterPass<PowEquivSubstitutionPass>();
   }
 };
 }  // namespace optimize

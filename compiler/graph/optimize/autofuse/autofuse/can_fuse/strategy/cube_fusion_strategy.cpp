@@ -8,27 +8,58 @@
  * ===================================================================================================================*/
 
 #include "cube_fusion_strategy.h"
+#include "backend/backend_spec.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/auto_fuse_config.h"
 
 namespace ge {
+// cube后融合elemenwise有且仅有relu
+bool CubeCanFuseWithOnlyRelu(const NodePtr &node1, const NodePtr &node2) {
+  auto asc_graph = BackendUtils::GetNodeFusedAscGraph(node2);
+  GE_ASSERT_NOTNULL(asc_graph);
+  bool has_relu = false;
+  for (const auto &node : asc_graph->GetAllNodes()) {
+    if (node->GetType() == kReluType) {
+      has_relu = true;
+    } else if ((node->GetType() != kLoadType) && (node->GetType() != kDataType) && (node->GetType() != kOutputType) &&
+               (node->GetType() != kStoreType)) {
+      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Cube just can fuse relu].",
+             node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+      return false;
+    }
+  }
+  if (!has_relu) {  // 存在ascgraph只有data load store output但是没有relu的场景（例如reshape）不支持融合
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Cube just can fuse relu].", node1->GetNamePtr(),
+           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
+  return true;
+}
 
 bool CubeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
+  // 1、cube在部分芯片不支持融合
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  if (!backend_spec->enable_matmul_lowering_to_matmul) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Cube can not fuse in this chip type].",
+           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
   const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
 
-  // 1.cube不能前融合; 
+  // 2.cube不能前融合
   if (attr2->HasFuseType(loop::FuseType::kCube)) {
     GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Cube can not fuse forward].",
            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
-  // 2.cube只能和elementwise垂直融合
+  // 3.cube只能和elementwise垂直融合
   uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
   if (attr1->HasFuseType(loop::FuseType::kCube) && (attr2->GetAllFuseType() == supported_type)) {
     if (BackendUtils::IsVertical(node1, node2)) {
@@ -41,18 +72,11 @@ bool CubeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
         return false;
       }
 
-      // 3.cube只能和relu融合
-      auto asc_graph = BackendUtils::GetNodeFusedAscGraph(node2);
-      GE_ASSERT_NOTNULL(asc_graph);
-      for (const auto &node : asc_graph->GetAllNodes()) {
-        if ((node->GetType() != kLoadType) && (node->GetType() != kDataType) && (node->GetType() != kReluType) &&
-            (node->GetType() != kOutputType) && (node->GetType() != kStoreType)) {
-          GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Cube just can fuse relu].",
-                 node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-          return false;
-        }
+      // 4.cube只能和relu融合
+      if (!CubeCanFuseWithOnlyRelu(node1, node2)) {
+        return false;
       }
-      // 3.cube暂不支持多输出多引用
+      // 5.cube暂不支持多输出多引用
       NodeFuseInfo node_fuse_info;
       GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
       if(node_fuse_info.HasMulReference()) {

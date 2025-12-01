@@ -10,6 +10,7 @@
 #include "user_graph_ctrl.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "ge_context.h"
 
 #define JIT_CTRL_ASSERT(exp, ...)               \
   do {                                          \
@@ -285,11 +286,12 @@ void UserGraphControl::ExecuteUserGraph() {
     executions_.pop();
     GELOGD("Start to commit user graph execution task");
     lock.unlock();
-
+    auto ge_context = ge::GetThreadLocalContext();
     auto fut = jit_exe_thread_pool_.commit(
-        [pool = &jit_executor_pool_, executor = jit_executor, task = std::move(exe_task)]() -> Status {
+        [pool = &jit_executor_pool_, executor = jit_executor, task = std::move(exe_task), ge_context]() -> Status {
           GELOGI("Start to commit user graph execution task in thread");
           GE_MAKE_GUARD(jit_executor_to_idle, ([&pool, &executor]() { pool->BackToIdle(executor); }));
+          ge::GetThreadLocalContext() = ge_context;
           GE_ASSERT_SUCCESS(executor->RunWithCallback(std::move(*task)));
           return SUCCESS;
         });

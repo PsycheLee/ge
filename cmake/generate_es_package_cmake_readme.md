@@ -85,6 +85,7 @@ make my_app
 | `ES_LINKABLE_AND_ALL_TARGET` | ✅ 必需 | 对外暴露的库 target 名称 | `es_math`, `es_nn`, `es_cv` |
 | `OPP_PROTO_TARGET` | ✅ 必需 | 算子原型库的 CMake target 名称 | `opgraph_math`, `opgraph_nn` |
 | `OUTPUT_PATH` | ✅ 必需 | 产物输出的根目录 | `${CMAKE_BINARY_DIR}/output` |
+| `EXCLUDE_OPS` | ☑️ 可选  | 需要排除生成的算子 | `Add,Conv2D` |
 
 **区别**：
 - `add_es_library_and_whl`: 生成库 + wheel 包
@@ -184,8 +185,20 @@ add_es_library(
     OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
 )
 ```
+### 示例 3: 排除部分算子生成
 
-### 示例 3: 多个TARGET
+```cmake
+# 生成 math TARGET
+# 生成产物不会包含 es_Add_c.h; es_Add.h, es_Add.cpp, es_Add.py
+add_es_library(
+    ES_LINKABLE_AND_ALL_TARGET es_math
+    OPP_PROTO_TARGET  opgraph_math
+    OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
+    EXCLUDE_OPS       Add
+)
+```
+
+### 示例 4: 多个TARGET
 
 ```cmake
 # 生成 math TARGET
@@ -210,7 +223,7 @@ target_link_libraries(my_inference_app PRIVATE
 )
 ```
 
-### 示例 4: C++ 代码中使用
+### 示例 5: C++ 代码中使用
 
 ```cpp
 #include "es_math/es_math_ops.h"
@@ -228,7 +241,7 @@ int main() {
     // 使用生成的 ES API
     auto result = Add(input1, input2);
     
-    auto graph = builder.build();
+    auto graph = builder.build_and_reset();
     return 0;
 }
 ```
@@ -241,7 +254,8 @@ pip install output/whl/es_math-1.0.0-py3-none-any.whl
 ```
 
 ```python
-from es_math import Add
+# 通过 entry_point 机制自动加载的插件，使用统一的导入方式
+from ge.es.math import Add
 from ge.es import GraphBuilder
 
 builder = GraphBuilder("my_graph")
@@ -249,13 +263,14 @@ input1 = builder.create_const_float(1.0)
 input2 = builder.create_const_float(2.0)
 
 result = Add(input1, input2)
-graph = builder.build()
+graph = builder.build_and_reset()
 ```
-**计划支持**：后续计划支持更加统一的导入方式, 如：
-```python
-from ge.es.math import Add
-from ge.es import GraphBuilder
-```
+
+**说明**：
+- 插件通过 entry_point 机制自动加载，导入路径为 `ge.es.<module_name>`
+- `module_name` 是从 `ES_LINKABLE_AND_ALL_TARGET` 去掉 `es_` 前缀得到的（如 `es_math` → `math`）
+- 可以使用 `ge.es.list_plugins()` 查看所有已加载的插件名称
+- 可以使用 `ge.es.get_plugin('math')` 检查插件是否存在（返回模块对象或 None）。
 
 ## 命名规则
 

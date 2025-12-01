@@ -29,7 +29,7 @@ namespace bg {
 namespace {
 constexpr size_t kArgSize = 2U;
 constexpr size_t kArgHandleSize = 1U;
-const string kAttrJsonPath = "ops_json_path";
+
 bool NeedDeviceExt(const ge::NodePtr node) {
   int32_t unknown_shape_type_val = 0;
   (void) ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
@@ -284,23 +284,18 @@ std::vector<ValueHolderPtr> GetMemAllocShape(const ge::NodePtr &node,
   return InferStorageShape(node, input_shapes, global_data);
 }
 
-
 std::vector<ValueHolderPtr> BuildCCArgsFunctionHandleImpl(const ge::NodePtr node) {
-  // base args
   std::vector<ValueHolderPtr> inputs;
+
   const ge::OpDescPtr op_desc = node->GetOpDesc();
-  // json_path
-  std::string json_path;
-  (void)ge::AttrUtils::GetStr(op_desc, kAttrJsonPath, json_path);
+  inputs.emplace_back(ValueHolder::CreateConst(op_desc.get(), sizeof(ge::OpDesc), false));
+
   const auto &node_type = node->GetType();
-  GELOGI("Op[%s] get attr ops_json_path is [%s].", node_type.c_str(), json_path.c_str());
-  inputs.emplace_back(ValueHolder::CreateConst(json_path.c_str(), json_path.size() + 1U, true));
-  inputs.emplace_back(ValueHolder::CreateConst(node_type.c_str(), node_type.size() + 1, true));
-  // gen function handle
-  auto function_handle = ValueHolder::CreateSingleDataOutput("BuildCCArgsFunctionHandle", inputs); // function handle
+  inputs.emplace_back(ValueHolder::CreateConst(node_type.c_str(), node_type.size()+1U, true));
+
+  auto function_handle = ValueHolder::CreateSingleDataOutput("BuildCCArgsFunctionHandle", inputs);
   return std::vector<ValueHolderPtr>({function_handle});
 }
-
 
 RtsArgs BuildCCArgsFunctionHandle(const ge::NodePtr node) {
   auto res = FrameSelector::OnInitRoot(
@@ -315,18 +310,15 @@ RtsArgs BuildCCArgsFunctionHandle(const ge::NodePtr node) {
 }
 
 std::vector<ValueHolderPtr> BuildTfArgsFunctionHandleImpl(const ge::NodePtr node) {
-  // base args
   std::vector<ValueHolderPtr> inputs;
+
   const ge::OpDescPtr op_desc = node->GetOpDesc();
-  // json_path
-  std::string json_path;
-  (void)ge::AttrUtils::GetStr(op_desc, kAttrJsonPath, json_path);
+  inputs.emplace_back(ValueHolder::CreateConst(op_desc.get(), sizeof(ge::OpDesc), false));
+
   const auto &node_type = node->GetType();
-  GELOGI("Op[%s] get attr ops_json_path is [%s].", node_type.c_str(), json_path.c_str());
-  inputs.emplace_back(ValueHolder::CreateConst(json_path.c_str(), json_path.size() + 1U, true));
-  inputs.emplace_back(ValueHolder::CreateConst(node_type.c_str(), node_type.size() + 1, true));
-  // gen function handle
-  auto function_handle = ValueHolder::CreateSingleDataOutput("BuildTfArgsFunctionHandle", inputs); // function handle
+  inputs.emplace_back(ValueHolder::CreateConst(node_type.c_str(), node_type.size()+1U, true));
+
+  auto function_handle = ValueHolder::CreateSingleDataOutput("BuildTfArgsFunctionHandle", inputs);
   return std::vector<ValueHolderPtr>({function_handle});
 }
 

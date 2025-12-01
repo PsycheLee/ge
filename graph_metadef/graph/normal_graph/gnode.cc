@@ -603,11 +603,15 @@ graphStatus GNode::GetInputDesc(const int32_t index, TensorDesc &tensor_desc) co
     GELOGE(GRAPH_FAILED, "[Get][OpDesc] of node[%s] failed.", node_ptr->GetName().c_str());
     return GRAPH_FAILED;
   }
-
+  if (static_cast<size_t>(index) >= op_desc->GetAllInputsSize()) {
+    REPORT_INNER_ERR_MSG("E18888", "Get tensor desc of node[%s] failed.", node_ptr->GetName().c_str());
+    GELOGE(GRAPH_FAILED, "[Get][TensorDesc] of node[%s] failed, invalid index is %s and valid range should be [0, %s)",
+           node_ptr->GetName().c_str(), index, op_desc->GetAllInputsSize());
+    return GRAPH_FAILED;
+  }
   const ConstGeTensorDescPtr ge_tensor_desc = op_desc->GetInputDescPtr(static_cast<uint32_t>(index));
   if (ge_tensor_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E18888", "Get tensor desc of node[%s] failed.", node_ptr->GetName().c_str());
-    GELOGE(GRAPH_FAILED, "[Get][TensorDesc] of node[%s] failed.", node_ptr->GetName().c_str());
+    GELOGW("[Get][TensorDesc] of node[%s] failed, input is optional input with no edge and index is [%d]", node_ptr->GetName().c_str(), index);
     return GRAPH_FAILED;
   }
   tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);

@@ -80,6 +80,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_graph.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ge_api.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ge_api_v2.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/hccl_unittest.cc"
     "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_model_helper.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_profiling_init.cc"
@@ -159,6 +160,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/jit_share_graph.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/graph/common/ge_utils_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/fusion/fusion_utils_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher/constant_node_matcher_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher/data_node_matcher_unittest.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher/normal_node_matcher_unittest.cc"
@@ -178,6 +180,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/st/testcase/test_mem_opt_rule.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/test_memory_api.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
+        "${AIR_CODE_DIR}/tests/st/testcase/test_kernel_manager.cc"
         )
 
 target_compile_definitions(graph_engine_compile_test PRIVATE

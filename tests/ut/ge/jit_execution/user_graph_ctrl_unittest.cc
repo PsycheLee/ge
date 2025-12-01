@@ -195,7 +195,10 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
   std::atomic_int32_t callback_times = 0;
   for (size_t i = 0u; i< 10; ++i) {
     auto fut = thread_pool.commit([&user_graph_id, &ctrl, this, &callback_times, &shape_dim]() -> Status {
-      const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+      auto promise_ptr = std::make_shared<std::promise<Status>>();
+      auto future = promise_ptr->get_future();
+
+      const RunAsyncCallback callback = [&, promise_ptr](Status status, std::vector<Tensor> &outputs) {
         EXPECT_EQ(status, SUCCESS);
         EXPECT_EQ(outputs.size(), 1);
         if (outputs.empty()) {
@@ -203,6 +206,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
         }
         EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
         callback_times.fetch_add(1);
+        promise_ptr->set_value(status);
         return SUCCESS;
       };
       TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
@@ -212,6 +216,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
       std::vector<Tensor> outputs;
       auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
       ctrl->RunGraphAsync(task);
+      EXPECT_EQ(future.get(), SUCCESS);
       return SUCCESS;
     });
     EXPECT_TRUE(fut.valid());

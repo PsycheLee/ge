@@ -1448,19 +1448,27 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
              graph_node->GetGraphId());
       return PARAM_INVALID;
     }
+    // 临时方案使用hint shape填充input，后续重构将input和hint shape解耦开，在符号化解析hint shape
+    auto compute_graph_ptr = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+    GE_ASSERT_NOTNULL(compute_graph_ptr);
+    std::vector<GeShape> hint_shape;
+    ParseHintInputShape(hint_shape);
+    std::vector<GeTensor> ge_tensor_inputs;
+    bool is_enable_autofuse = GetAutofuseFlagValue(kAutoFuseEnableOption) == "true";
     // Adapt to offline compile autofuse scenarios
-    if (inputs.empty() && GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") {
-      auto compute_graph_ptr = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
-      GE_ASSERT_NOTNULL(compute_graph_ptr);
-      std::vector<GeShape> hint_shape;
-      ParseHintInputShape(hint_shape);
-      std::vector<GeTensor> inputs_autofuse;
-      GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph_ptr, hint_shape, inputs_autofuse),
+    if (is_enable_autofuse && inputs.empty()) {
+      // static scence & dynamic atc scene
+      GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph_ptr, hint_shape, ge_tensor_inputs),
                         "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
-      ret = PreRun(graph_node, inputs_autofuse, ge_root_model, session_id);
+    } else if (is_enable_autofuse && !inputs.empty()){
+      // dynamic acl scene
+      ge_tensor_inputs = inputs;
+      GE_ASSERT_SUCCESS(UpdateInputWithHintShape(hint_shape, ge_tensor_inputs),
+                        "Update model input tensor desc failed, maybe the input tensor desc is invalid.");
     } else {
-      ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+      ge_tensor_inputs = inputs;
     }
+    ret = PreRun(graph_node, ge_tensor_inputs, ge_root_model, session_id);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
       return ret;
@@ -5073,6 +5081,23 @@ Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph,
   }
 
   GE_ASSERT_SUCCESS(NormalizeInputsOutputs(compute_graph, inputs_temp, outputs_temp, inputs));
+  return SUCCESS;
+}
+
+Status GraphManager::UpdateInputWithHintShape(const std::vector<GeShape> &hint_shape, std::vector<GeTensor> &inputs) const {
+  if (hint_shape.empty()) {
+      return SUCCESS;
+  }
+  for (size_t i = 0; i < inputs.size(); ++i) {
+      auto tensor_desc = inputs[i].GetTensorDesc();
+      GE_ASSERT_TRUE(i < hint_shape.size(), "Option ge.inputHintShape is invalid, hint shape num: %zu is" 
+                     "less than inputs num: %zu", hint_shape.size(), inputs.size());
+      GELOGD("Before update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
+      tensor_desc.SetShape(hint_shape[i]);
+      tensor_desc.SetOriginShape(hint_shape[i]);
+      inputs[i].SetTensorDesc(tensor_desc);
+      GELOGD("After update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
+  }
   return SUCCESS;
 }
 

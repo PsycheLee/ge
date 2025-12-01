@@ -105,7 +105,7 @@ ge::Status CheckExecConditionBroadcast(const TuningSpacePtr tuning_space, const 
   if (node.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis) {
     for (const auto &axes : tuning_space->sub_axes) {
       GE_ASSERT_NOTNULL(axes);
-      if (axes->is_split == false || axes->axis_type != AxisPosition::OUTER) {
+      if (!axes->is_split || axes->axis_type != AxisPosition::OUTER) {
         continue;
       }
       for (const auto parent_axis : axes->parent_axis) {

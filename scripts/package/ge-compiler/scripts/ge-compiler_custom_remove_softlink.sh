@@ -86,15 +86,3 @@ python_dir_chmod_set() {
     fi
     chmod u+w "$dir" > /dev/null 2>&1
 }
-
-WHL_SOFTLINK_INSTALL_DIR_PATH="$install_path/$latest_dir/python/site-packages"
-
-python_dir_chmod_set "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-
-remove_softlink "llm_datadist_v1"
-remove_softlink "llm_datadist_v1-*.dist-info"
-remove_softlink "dataflow"
-remove_softlink "dataflow-*.dist-info"
-
-remove_empty_dir "$WHL_SOFTLINK_INSTALL_DIR_PATH"
-remove_empty_dir "$install_path/$latest_dir/python"

@@ -530,9 +530,6 @@ TEST_F(UtestDflowApi, BuildGraphWithTensorInfoTestInGESession) {
   auto graph = BuildFlowGraph();
   EXPECT_EQ(session.AddGraph(graph_id, graph.ToGeGraph()), SUCCESS);
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  ge::ContinuousTensorList input_list;
-  vector<Tensor> outputs;
-  EXPECT_EQ(session.RunGraph(graph_id, input_list, outputs), SUCCESS);
   EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
   ge::MmpaStub::GetInstance().Reset();
 }

@@ -29,6 +29,9 @@ struct GeFakeLaunchArgs {
     : args_addr_(args_addr), tag_name_(std::move(tag)) {}
   GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
                    const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo, std::unique_ptr<std::string> tag);
+  GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t stm,
+                   const rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
+                   rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum, std::unique_ptr<std::string> tag);
   uint64_t GetDevFun() const {
     return devFunc_;
   }

@@ -38,31 +38,6 @@ struct H2DCopyHelper {
   size_t left_size;
 };
 
-struct BatchMemcpyInput {
-  int32_t device_id;
-  const DataBuffer &data_buf;
-  uint64_t data_size;
-  void *mem_addr;
-};
-
-struct BatchMemcpyArgs {
-  std::vector<void *> dsts;
-  std::vector<void *> srcs;
-  std::vector<size_t> sizes;
-  std::vector<size_t> attr_idxs;
-  std::vector<rtMemcpyBatchAttr> attrs;
-  std::vector<DataCopyInfo> fallback_copy_infos;
-
-  void Clear() {
-    dsts.clear();
-    srcs.clear();
-    sizes.clear();
-    attr_idxs.clear();
-    attrs.clear();
-    fallback_copy_infos.clear();
-  }
-};
-
 struct SharedConstantCopyHelper {
   SharedConstantCopyHelper(const int64_t out_size, const uint8_t *out_addr, const ConstGeTensorPtr &out_weight,
                            const OpDescPtr &out_desc)
@@ -160,11 +135,13 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status Execute(ExecuteArgs &args) override;
   Status Execute(const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs,
     CtrlArgs &ctrl_args) override;
+  void ResetMemcpyBatchParams();
   void Stop() override;
   bool NeedBuildDeviceTensorAsOutput() const override;
   Status BuildDeviceTensor(TensorValue &output_tensor, GeTensorDesc &ge_tensor_desc, const int64_t output_size,
                            std::vector<ge::Tensor> &outputs) const override;
   Status StepDone() const;
+  void StepDoneV2();
   GraphExecutionContext* GetContext() override {
     return &context_;
   }
@@ -183,8 +160,6 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status AllocatorRecycle(const rtStream_t stream) const;
   Status RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const;
   Status RecycleOutputs(std::vector<gert::Tensor> &outputs, const rtStream_t stream) const;
-  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
-  Status TryBatchMemcpy(BatchMemcpyArgs &args);
   Status TryUpdateStreamCoreLimits(const rtStream_t stream);
 
   class RunCtx {
@@ -240,7 +215,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   GEThreadLocalContext ge_context_;
   uint8_t logLevel_ = DLOG_DEBUG;
   GuardCheckInfo guard_check_info_;
-  BatchMemcpyArgs batch_memcpy_args_;
+  MemcpyBatchParam memcpy_batch_params_;
 };
 }  // namespace hybrid
 }  // namespace ge

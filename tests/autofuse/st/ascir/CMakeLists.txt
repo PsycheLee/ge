@@ -31,6 +31,7 @@ add_executable(test_ascir_st
     reg_func_v2/test_reg_func_gelu_v2.cpp
     reg_func_v2/test_reg_func_tanh_v2.cpp
     reg_func_v2/test_reg_func_pow_v2.cpp
+    reg_func_v2/test_reg_func_gather_v2.cpp
 )
 
 target_include_directories(test_ascir_st PRIVATE

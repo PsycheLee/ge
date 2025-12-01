@@ -111,7 +111,7 @@ create_latest_linux_softlink() {
     if [ "$pkg_is_multi_version" = "true" ] && [ "$hetero_arch" = "y" ]; then
         local linux_path="$(realpath $common_parse_dir/..)"
         local arch_path="$(basename $linux_path)"
-        local latest_path="$(realpath $linux_path/../..)/latest"
+        local latest_path="$(realpath $linux_path/../..)/cann"
         if [ -d "$latest_path" ]; then
             if [ ! -e "$latest_path/$arch_path" ] || [ -L "$latest_path/$arch_path" ]; then
                 ln -srfn "$linux_path" "$latest_path"

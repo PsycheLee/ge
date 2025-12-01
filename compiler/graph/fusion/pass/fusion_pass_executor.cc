@@ -17,27 +17,28 @@
 #include "graph/utils/node_utils.h"
 #include "register/custom_pass_helper.h"
 #include "register/custom_pass_context_impl.h"
+#include "graph/fusion/fusion_utils.h"
 namespace ge {
 namespace fusion {
 namespace {
 const size_t kMaxRepassTimes = 10U;
-Status InitPassesIfNeed(std::vector<std::pair<std::string, FusionBasePass *>> &passes, CustomPassStage stage) {
-  if (!passes.empty()) {
-    return SUCCESS;
+const std::string kPassSwitchAll = "ALL";
+bool IsPassEnable(const std::map<std::string, bool> &pass_name_2_switches, const std::string &pass_name) {
+  auto all_iter = pass_name_2_switches.find(kPassSwitchAll);
+  if (all_iter != pass_name_2_switches.end()) {
+    return all_iter->second;
   }
-  auto pass_creators = PassRegistry::GetInstance().GetFusionPassRegDataByStage(stage);
-  for (const auto &pass_reg : pass_creators) {
-    auto pass_creator = pass_reg.GetCreatePassFn();
-    GE_ASSERT_NOTNULL(pass_creator);
-    passes.emplace_back(pass_reg.GetPassName().GetString(), pass_creator());
-    GELOGD("[FusionPass] add pass %s", pass_reg.ToString().GetString());
+
+  const auto iter = pass_name_2_switches.find(pass_name);
+  if (iter == pass_name_2_switches.cend()) {
+    return true;
   }
-  return SUCCESS;
+  return iter->second;
 }
 } // namespace
 
 Status FusionPassExecutor::RunPasses(const ComputeGraphPtr &compute_graph, CustomPassStage stage) {
-  GE_ASSERT_SUCCESS(InitPassesIfNeed(names_to_fusion_passes_, stage));
+  GE_ASSERT_SUCCESS(InitPassesIfNeed(stage));
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
   CustomPassContext context;
   // todo if changed, run it next time
@@ -85,6 +86,30 @@ Status FusionPassExecutor::RunPassesWithLegacyCustom(const ComputeGraphPtr &comp
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, stage),
                     "Run custom pass for graph [%s] failed.", compute_graph->GetName().c_str());
   GE_ASSERT_SUCCESS(RunPasses(compute_graph, stage));
+  return SUCCESS;
+}
+
+Status FusionPassExecutor::InitPassesIfNeed(CustomPassStage stage) {
+  if (!names_to_fusion_passes_.empty()) {
+    return SUCCESS;
+  }
+  if (pass_name_to_switches_.empty()) {
+    pass_name_to_switches_ = FusionUtils::ParseFusionSwitch();
+  }
+  auto pass_creators = PassRegistry::GetInstance().GetFusionPassRegDataByStage(stage);
+  for (const auto &pass_reg : pass_creators) {
+    auto pass_creator = pass_reg.GetCreatePassFn();
+    GE_ASSERT_NOTNULL(pass_creator);
+    const std::string pass_name = pass_reg.GetPassName().GetString();
+    if (!IsPassEnable(pass_name_to_switches_, pass_name)) {
+      GELOGI("[FusionPass][SKIP] Pass [%s] is disabled by fusion switch config file, Option[%s][%s].",
+             pass_reg.ToString().GetString(), FUSION_SWITCH_FILE.c_str(),
+             FusionUtils::GetFusionSwitchFileFromOption().c_str());
+      continue;
+    }
+    names_to_fusion_passes_.emplace_back(pass_name, pass_creator());
+    GELOGD("[FusionPass][ADD] %s", pass_reg.ToString().GetString());
+  }
   return SUCCESS;
 }
 } // namespace fusion

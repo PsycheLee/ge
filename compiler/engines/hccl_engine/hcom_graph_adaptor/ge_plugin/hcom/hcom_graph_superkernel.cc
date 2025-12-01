@@ -20,110 +20,107 @@
 
 namespace hccl {
 /* superkernel temp code start */
-bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outputAddr)
-{
-    bool bRet = false;
-    if (ge::AttrUtils::HasAttr(op, "_skn_hcom_input_addr")) {
-        bRet = ge::AttrUtils::GetInt(op, "_skn_hcom_input_addr", inputAddr);
-        if (!bRet) {
-          return false;
-        }
+bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outputAddr) {
+  bool bRet = false;
+  if (ge::AttrUtils::HasAttr(op, "_skn_hcom_input_addr")) {
+    bRet = ge::AttrUtils::GetInt(op, "_skn_hcom_input_addr", inputAddr);
+    if (!bRet) {
+      return false;
     }
-    if (ge::AttrUtils::HasAttr(op, "_skn_hcom_output_addr")) {
-        bRet = ge::AttrUtils::GetInt(op, "_skn_hcom_output_addr", outputAddr);
-        if (!bRet) {
-          return false;
-        }
+  }
+  if (ge::AttrUtils::HasAttr(op, "_skn_hcom_output_addr")) {
+    bRet = ge::AttrUtils::GetInt(op, "_skn_hcom_output_addr", outputAddr);
+    if (!bRet) {
+      return false;
     }
-    return bRet;
+  }
+  return bRet;
 }
 
-bool GetGraphIdFromDesc(const ge::OpDescPtr &op, int32_t &graphId)
-{
-    bool bRet = false;
-    if (ge::AttrUtils::HasAttr(op, "hcom_graph_id")) {
-        bRet = ge::AttrUtils::GetInt(op, "hcom_graph_id", graphId);
-        if (!bRet) {
-          return false;
-        }
+bool GetGraphIdFromDesc(const ge::OpDescPtr &op, int32_t &graphId) {
+  bool bRet = false;
+  if (ge::AttrUtils::HasAttr(op, "hcom_graph_id")) {
+    bRet = ge::AttrUtils::GetInt(op, "hcom_graph_id", graphId);
+    if (!bRet) {
+      return false;
     }
-    return bRet;
+  }
+  return bRet;
 }
-ge::graphStatus HcomGetSuperKernelHiddenInputs(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts)
-{   
-    HCCL_INFO("[HcomGetSuperKernelHiddenInputs]Hcomm create com resource of op %s.", opdesc->GetName().c_str());
-    
-    HcomOpsKernelInfoStorePtr hcomOpsKernelInfoStoreInfoPtr;
-    hccl::HcomPlugin::Instance().GetOpsKernelInfoPtr(hcomOpsKernelInfoStoreInfoPtr);
-    
-    std::string group;
-    ge::AttrUtils::GetStr(opdesc, "group", group);
-    // 获取clearEnable
-    bool clearEnable = false;
-    int graphId = 0;
-    GetGraphIdFromDesc(opdesc, graphId);
+ge::graphStatus HcomGetSuperKernelHiddenInputs(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts) {
+  HCCL_INFO("[HcomGetSuperKernelHiddenInputs]Hcomm create com resource of op %s.", opdesc->GetName().c_str());
 
-    if (hcomOpsKernelInfoStoreInfoPtr->UpdateGraphIdGroupMap(group, graphId)) {
-        clearEnable = true;
-    }
+  HcomOpsKernelInfoStorePtr hcomOpsKernelInfoStoreInfoPtr;
+  hccl::HcomPlugin::Instance().GetOpsKernelInfoPtr(hcomOpsKernelInfoStoreInfoPtr);
 
-    HcclDataType dataType;
-    std::string sCollectiveType = opdesc->GetType();
-    int64_t comm = 0;
-    char cTag[CCL_OP_TAG_MAX_LEN];
-    CHK_RET(HcomGenerateCclOpTag(sCollectiveType.c_str(), comm, group.c_str(), cTag));
-    
-    // get datatype
-    CHK_RET(HcomOpUtils::ConversionOpDataType(opdesc, sCollectiveType, dataType));
-    // get count
-    u64 count=0;
-    u32 rankSize = 0;
-    CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
-    CHK_RET(HcomOpUtils::GetCountFromOpDescSuperkernel(opdesc, sCollectiveType, dataType, count, rankSize));
-    
-    // get optype
-    auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
-    HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
-    // get algName
-    int64_t input;
-    int64_t output;
-    // get inputPtr, outputPtr
-    GetAddrFromDesc(opdesc, input, output);
-    
-    u32 aivCoreLimit = 0;
-    CHK_RET(HcomOpUtils::GetAivCoreLimit(opdesc, sCollectiveType, aivCoreLimit));
+  std::string group;
+  ge::AttrUtils::GetStr(opdesc, "group", group);
+  // 获取clearEnable
+  bool clearEnable = false;
+  int graphId = 0;
+  GetGraphIdFromDesc(opdesc, graphId);
 
-    // get algRes, commContext, len
-    u64 len;
-    void *context = nullptr;
-    HCCL_INFO("SPK input, %p, output %p", reinterpret_cast<void*>(input), reinterpret_cast<void*>(output));
-    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
-    if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
-        CHK_RET(HcomOpUtils::GetReduction(opdesc, reduction));
-    }
-    CHK_RET(HcomGetAlgExecParam(cTag, group.c_str(), count, reinterpret_cast<void*>(input), reinterpret_cast<void*>(output), opType, clearEnable, 
-        dataType, reduction, &context, &len, aivCoreLimit));
-    HCCL_INFO("SPK context %p", context);
-    contexts.emplace_back(context);
+  if (hcomOpsKernelInfoStoreInfoPtr->UpdateGraphIdGroupMap(group, graphId)) {
+    clearEnable = true;
+  }
 
-    return ge::GRAPH_SUCCESS;
+  HcclDataType dataType;
+  std::string sCollectiveType = opdesc->GetType();
+  int64_t comm = 0;
+  char cTag[CCL_OP_TAG_MAX_LEN];
+  CHK_RET(HcomGenerateCclOpTag(sCollectiveType.c_str(), comm, group.c_str(), cTag));
+
+  // get datatype
+  CHK_RET(HcomOpUtils::ConversionOpDataType(opdesc, sCollectiveType, dataType));
+  // get count
+  u64 count = 0;
+  u32 rankSize = 0;
+  CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
+  CHK_RET(HcomOpUtils::GetCountFromOpDescSuperkernel(opdesc, sCollectiveType, dataType, count, rankSize));
+
+  // get optype
+  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+  HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
+  // get algName
+  int64_t input;
+  int64_t output;
+  // get inputPtr, outputPtr
+  GetAddrFromDesc(opdesc, input, output);
+
+  u32 aivCoreLimit = 0;
+  CHK_RET(HcomOpUtils::GetAivCoreLimit(opdesc, sCollectiveType, aivCoreLimit));
+
+  // get algRes, commContext, len
+  u64 len;
+  void *context = nullptr;
+  HCCL_INFO("SPK input, %p, output %p", reinterpret_cast<void *>(input), reinterpret_cast<void *>(output));
+  HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+    CHK_RET(HcomOpUtils::GetReduction(opdesc, reduction));
+  }
+  CHK_RET(HcomGetAlgExecParam(cTag, group.c_str(), count, reinterpret_cast<void *>(input),
+                              reinterpret_cast<void *>(output), opType, clearEnable, dataType, reduction, &context,
+                              &len, aivCoreLimit));
+  HCCL_INFO("SPK context %p", context);
+  contexts.emplace_back(context);
+
+  return ge::GRAPH_SUCCESS;
 }
 
 REG_HIDDEN_INPUTS_FUNC(ge::HiddenInputsType::HCCLSUPERKERNEL, HcomCreateSuperkernelResource);
-ge::graphStatus HcomCreateSuperkernelResource(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts)
-{
-    HCCL_INFO("[HcomCreateSuperkernelResource]Hcom create com resource of op %s.", opdesc->GetName().c_str());
-    ge::graphStatus gRet = ge::GRAPH_FAILED;
-    std::string sCollectiveType = opdesc->GetType();
-    
-    auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
-    HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
-    if (opType == HcclCMDType::HCCL_CMD_INVALID) {
-        HCCL_WARNING("[HcomCreateSuperkernelResource] Try get superkernel hidden input fail, opType is invalid.");
-    } else {
-        HCCL_INFO("Select HcomGetSuperKernelHiddenInputs.");
-        gRet = HcomGetSuperKernelHiddenInputs(opdesc, contexts);
-    }
-    return gRet;
+ge::graphStatus HcomCreateSuperkernelResource(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts) {
+  HCCL_INFO("[HcomCreateSuperkernelResource]Hcom create com resource of op %s.", opdesc->GetName().c_str());
+  ge::graphStatus gRet = ge::GRAPH_FAILED;
+  std::string sCollectiveType = opdesc->GetType();
+
+  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+  HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
+  if (opType == HcclCMDType::HCCL_CMD_INVALID) {
+    HCCL_WARNING("[HcomCreateSuperkernelResource] Try get superkernel hidden input fail, opType is invalid.");
+  } else {
+    HCCL_INFO("Select HcomGetSuperKernelHiddenInputs.");
+    gRet = HcomGetSuperKernelHiddenInputs(opdesc, contexts);
+  }
+  return gRet;
 }
-}
+}  // namespace hccl

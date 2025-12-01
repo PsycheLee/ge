@@ -18,7 +18,6 @@
 #include "framework/common/ge_types.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_data_flow_api.h"
-#include "ge/ge_continuous_tensor_list_api.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/execute/model_executor.h"
 #include "ge/ge_allocator.h"
@@ -44,8 +43,6 @@ class InnerSession {
 
   Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);
 
-  Status RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<Tensor> &outputs);
-
   Status RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream, const std::vector<Tensor> &inputs,
                                  std::vector<Tensor> &outputs);
 
@@ -61,8 +58,6 @@ class InnerSession {
   Status BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
 
   Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback);
-
-  Status RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs, RunAsyncCallback callback);
 
   Status Finalize();
 

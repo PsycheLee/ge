@@ -127,7 +127,7 @@ new_uninstall() {
         if [ -e "$package_db_info" ]; then
             local linux_path="$(realpath $common_parse_dir/..)"
             local arch_path="$(basename $linux_path)"
-            local latest_path="$(realpath $linux_path/../..)/latest"
+            local latest_path="$(realpath $linux_path/../..)/cann"
             local pkgs="$(cut -d'|' -f2 $package_db_info | sort -u)"
             if [ "$pkgs" = "ge-executor" ]; then
                 if [ -L "$latest_path/$arch_path" ] && [ "$(realpath $linux_path)" = "$(realpath $latest_path/$arch_path)" ]; then

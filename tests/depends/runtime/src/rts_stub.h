@@ -82,4 +82,9 @@ typedef struct {
   rtLoadBinaryOption_t *options;
   size_t numOpt;
 } rtLoadBinaryConfig_t;
+
+typedef struct {
+  uint32_t addrOffset;
+  uint32_t dataOffset;
+} rtPlaceHolderInfo_t;
 #endif // AIR_CXX_RUNTIME_V2_RTS_STUB_H_

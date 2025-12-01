@@ -70,7 +70,7 @@ add_custom_command(
 
         # 执行 tar 命令进行打包
         # WORKING_DIRECTORY 设置为临时目录的父目录，这样 tar 打包的路径就是相对的
-        COMMAND tar -czf ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME} -C ${CMAKE_BINARY_DIR}/package_temp .
+        COMMAND tar -czf ${CMAKE_BINARY_DIR}/${PACKAGE_TAR_FILE_NAME} -C ${CMAKE_BINARY_DIR}/package_temp . --mode=750
 
         # 打包完成后，删除临时目录
         COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/package_temp

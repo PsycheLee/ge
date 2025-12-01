@@ -32,6 +32,7 @@
 #include "register/op_ext_gentask_registry.h"
 #include "register/op_ext_calc_param_registry.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "register/op_impl_space_registry.h"
 #include "framework/common/types.h"
 #include "exe_graph/runtime/exe_res_generation_context.h"
@@ -56,13 +57,13 @@ std::string GetInputDependencyIndexs(const uint64_t dependency_num, vector<int64
 }
 
 Status SetTilingSinkCalcResources(const ge::Node &node, gert::ExeResGenerationContext* context) {
-  const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(
-    node.GetOpDesc()->GetOppImplVersion());
+  const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+    static_cast<gert::OppImplVersionTag>(node.GetOpDesc()->GetOppImplVersion()));
   if (space_registry == nullptr) {
     FE_LOGE("Node[%s] type[%s] get space registry failed", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
-  auto funcs_ptr = space_registry->GetOpImpl(node.GetType());
+  auto funcs_ptr = space_registry->GetOpImpl(node.GetType().c_str());
   if (funcs_ptr == nullptr) {
     FE_LOGE("Node[%s] type[%s] Registry funcs_ptr is nullptr", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;

@@ -32,6 +32,7 @@ class GeneratorManager {
   // 生成所有算子的代码
   void GenAllOps(const std::vector<OpDescPtr> &all_ops,
                  std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops,
+                 std::vector<std::string> &exclude_ops,
                  size_t &supported_num);
 
   // 生成聚合文件头部

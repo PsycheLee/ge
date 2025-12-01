@@ -10,7 +10,7 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ES_TENSOR_HOLDER_H_
 #include "graph/types.h"
 #include "graph/gnode.h"
-#include "ge_common/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "esb_funcs.h"
 
 namespace ge {
@@ -170,6 +170,12 @@ class EsTensorHolder {
   EsCTensorHolder *GetCTensorHolder() const {
     return tensor_holder_;
   }
+
+  /**
+   * @brief 获取输出索引
+   * @return 输出索引
+   */
+  int32_t GetProducerOutIndex() const;
 
   /**
    * @brief 获取产生该张量的图节点

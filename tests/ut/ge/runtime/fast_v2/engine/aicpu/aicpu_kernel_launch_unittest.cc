@@ -262,18 +262,6 @@ TEST_F(AicpuKernelLaunchUT, test_alloc_hostcpu_output_memory) {
   ASSERT_EQ(registry.FindKernelFuncs("AllocHostCpuOutputMemory")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 
-TEST_F(AicpuKernelLaunchUT, test_launch_cust_aicpu_kernel) {
-  auto run_context = BuildKernelRunContext(2, 1);
-  std::string key = "cust_aicpu";
-  const char cust_bin[] = "aicpu_cust_bin";
-  std::vector<char> buffer(cust_bin, cust_bin + strlen(cust_bin));
-  CustAICPUKernelPtr aicpu_kernel_ptr = std::make_shared<ge::OpKernelBin>(key, move(buffer));
-  std::string cust_so_name = "libcust_aicpu_kernels.so";
-  run_context.value_holder[0].Set(aicpu_kernel_ptr.get(), nullptr);
-  run_context.value_holder[1].Set(cust_so_name.data(), nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("LaunchAicpuCustKernel")->run_func(run_context), ge::GRAPH_SUCCESS);
-}
-
 TEST_F(AicpuKernelLaunchUT, test_creat_event) {
   auto tmp_graph = std::make_shared<ge::ComputeGraph>("tmp_graph");
   auto tmp_op_desc = std::make_shared<ge::OpDesc>("tmp_opdesc", "Dequeue");
@@ -353,5 +341,34 @@ TEST_F(AicpuKernelLaunchUT, test_run_new_launch_tf_kernel) {
 
   auto ret = registry.FindKernelFuncs("AicpuLaunchTfKernel")->trace_printer(run_context2);
   EXPECT_FALSE(ret.empty());
+}
+
+TEST_F(AicpuKernelLaunchUT, test_build_cc_function_handle) {
+  std::string node_type = "test_cc_aicpu";
+  auto run_context = BuildKernelRunContext(2, 1);
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>(node_type, node_type);
+  (void)ge::AttrUtils::SetBool(op_desc, "_cust_aicpu_flag", false);
+  (void)ge::AttrUtils::SetStr(op_desc, "ops_json_path", "/test.json");
+  run_context.value_holder[0].Set(op_desc.get(), nullptr);
+  run_context.value_holder[1].Set(const_cast<char *>(node_type.c_str()), nullptr);
+
+  ASSERT_EQ(registry.FindKernelFuncs("BuildCCArgsFunctionHandle")->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(AicpuKernelLaunchUT, test_build_cust_cc_function_handle) {
+  std::string node_type = "test_cc_aicpu";
+  vector<char> buffer(1, 'a');
+  ge::OpKernelBinPtr bin = std::make_shared<ge::OpKernelBin>("op", std::move(buffer));
+  auto run_context = BuildKernelRunContext(2, 1);
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>(node_type, node_type);
+  (void)ge::AttrUtils::SetBool(op_desc, "_cust_aicpu_flag", true);
+  (void)ge::AttrUtils::SetStr(op_desc, "funcName", "RunCpuKernel");
+  (void)ge::AttrUtils::SetStr(op_desc, "kernelSo", "libtest_cust.so");
+  (void)ge::AttrUtils::SetStr(op_desc, "kernelSo", "libtest_cust.so");
+  op_desc->SetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL, bin);
+  run_context.value_holder[0].Set(op_desc.get(), nullptr);
+  run_context.value_holder[1].Set(const_cast<char *>(node_type.c_str()), nullptr);
+
+  ASSERT_EQ(registry.FindKernelFuncs("BuildCCArgsFunctionHandle")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 }  // namespace gert

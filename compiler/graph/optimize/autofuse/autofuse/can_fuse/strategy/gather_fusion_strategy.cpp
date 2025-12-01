@@ -38,17 +38,7 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   GE_CHECK_NOTNULL(backend_spec);
   // 2.gather和reduce融合,需要根据平台信息判断
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kReduction)){
-    if (!backend_spec->gather_spec.enable_reduce_gather_fusion) {
-      GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse with Reduce]",
-        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-        ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanNotFuseWithReduce));
-      return false;
-    }
-    if (!CheckGatherFuseAxis(node1,node2)) {
-      return false;
-    }
-    return true;
+    return CheckGatherReduceFuse(node1, node2, backend_spec->gather_spec.enable_reduce_gather_fusion);
   }
 
   // 3.gather和concat融合,需要根据平台信息判断
@@ -139,6 +129,28 @@ bool GatherFusionStrategy::CheckGatherFuseAxis(const NodePtr &node1, const NodeP
         "size(%zu) not equal to node2 axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(),
         node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNodeAxisSizeNotEqual),
         graph_attr1->axis.size(), graph_attr2->axis.size());
+    return false;
+  }
+  return true;
+}
+
+bool GatherFusionStrategy::CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2, const bool enableGather) {
+  if (!enableGather) {
+    GELOGI(
+      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse with Reduce]",
+      node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+      ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanNotFuseWithReduce));
+    return false;
+  }
+  if (!CheckGatherFuseAxis(node1,node2)) {
+    return false;
+  }
+  if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 is "
+        "Gather, node2 is Reduce and node2 input has view op]",
+        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+        ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNextNodeIsReduceAndInputHasViewOp));
     return false;
   }
   return true;

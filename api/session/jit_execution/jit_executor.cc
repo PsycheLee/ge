@@ -48,15 +48,22 @@ void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs
     tensor.SetData(gert::TensorData());
   }
 }
+
+bool IsEnableBatchCpy(const std::vector<Tensor> &ge_tensors) {
+  std::string input_batch_cpy_str;
+  (void)GetThreadLocalContext().GetOption(configure_option::INPUT_BATCH_CPY, input_batch_cpy_str);
+  GELOGI("Get input_batch_cpy_str=%s, size of ge_tensors=%zu", input_batch_cpy_str.c_str(), ge_tensors.size());
+  return (!input_batch_cpy_str.empty() && input_batch_cpy_str == "1" && ge_tensors.size() > 1);
+}
+
 // todo if host exec option, remember to handle
 Status CopyHostInputsToDevice(UserGraphExecution &execution_task, Allocator *const allocator) {
   auto &external_inputs = execution_task.external_inputs;
   auto &inputs = execution_task.rt_inputs;
   auto &inputs_memblocks = execution_task.inputs_memblocks;
-  for (size_t i = 0U; i < external_inputs.size(); ++i) {
-    GE_ASSERT_SUCCESS(TensorTransUtils::TransHostTensorToDeviceGertTensor(allocator, external_inputs[i], inputs[i],
-                                                                          inputs_memblocks[i]));
-  }
+  bool enable_input_batch_cpy = IsEnableBatchCpy(external_inputs);
+  GE_ASSERT_SUCCESS(TensorTransUtils::TransHostTensorsToDeviceGertTensors(allocator, external_inputs, inputs,
+                    inputs_memblocks, enable_input_batch_cpy));
   return SUCCESS;
 }
 

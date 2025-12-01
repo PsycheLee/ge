@@ -41,18 +41,35 @@ TEST_F(GraphConstructionTest, BasicGraphConstruction) {
   auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build({phony_1i_1o(input_tensor, 1) + input_tensor});
+  auto graph = graph_builder_->BuildAndReset(
+      {phony_opt_attrs(phony_1i_1o(input_tensor, 1), ge::DT_INT64, {ge::DT_INT64, ge::DT_DOUBLE}) + input_tensor});
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
   gert::SummaryChecker checker(compute_graph);
   const std::map<std::string, size_t> &node_types_to_count = {
-      {"Data", 1}, {"Add", 1}, {"phony_1i_1o", 1}, {"NetOutput", 1}};
+      {"Data", 1}, {"Add", 1}, {"phony_1i_1o", 1}, {"phony_opt_attrs", 1}, {"NetOutput", 1}};
   (void)checker.StrictDirectNodeTypes(node_types_to_count);
   STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "NetOutput") {
       EXPECT_EQ(gert::NodeTopoChecker(node).StrictConnectFrom({{"Add"}}), "success");
+    }
+    if (node->GetType() == "phony_1i_1o") {
+      int64_t index_get{-1};
+      ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "index", index_get));
+      ASSERT_EQ(index_get, 1);
+    }
+    if (node->GetType() == "phony_opt_attrs") {
+      ge::DataType opt_data_type = ge::DT_UNDEFINED;
+      // 验证跟默认值一样的属性不会设置到节点上
+      ASSERT_FALSE(ge::AttrUtils::GetDataType(node->GetOpDesc(), "opt_data_type", opt_data_type));
+      ASSERT_EQ(opt_data_type, ge::DT_UNDEFINED);
+      std::vector<ge::DataType> opt_list_data_type = {};
+      // 验证跟默认值不一样的属性正确的设置到了节点上
+      ASSERT_TRUE(ge::AttrUtils::GetListDataType(node->GetOpDesc(), "opt_list_data_type", opt_list_data_type));
+      std::vector<ge::DataType> dtypes_get{ge::DT_INT64, ge::DT_DOUBLE};
+      ASSERT_EQ(opt_list_data_type, dtypes_get);
     }
   }
   auto output_nodes = compute_graph->GetGraphOutNodesInfo();
@@ -67,7 +84,7 @@ TEST_F(GraphConstructionTest, Test_AddWithTensorLike) {
   ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
   // 验证图构建器状态 - 检查是否可以数值构建图
   input_tensor = phony_2opi1i_1o(input_tensor, 3.14f, 1L);
-  auto graph = graph_builder_->Build({Add(input_tensor, 1.0f)});
+  auto graph = graph_builder_->BuildAndReset({Add(input_tensor, 1.0f)});
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
@@ -87,16 +104,17 @@ TEST_F(GraphConstructionTest, UpdateFormatGraphConstruction) {
   EXPECT_EQ(input_tensor.GetProducer()->GetOutputDesc(0, tensor_desc), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_NCHW);
   input_tensor = phony_1i1opi_1o(input_tensor, input_tensor, true);
+  EXPECT_EQ(input_tensor.GetProducer()->GetOutputDesc(5, tensor_desc), ge::GRAPH_FAILED);
 
   EXPECT_EQ(input_tensor.GetProducer()->GetOutputDesc(0, tensor_desc), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);
   EXPECT_EQ(input_tensor.GetProducer()->GetInputDesc(0, tensor_desc), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_NCHW);  // 必选输入
+  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);  // 必选输入
   EXPECT_EQ(input_tensor.GetProducer()->GetInputDesc(1, tensor_desc), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_NCHW);  // 可选输入
+  EXPECT_EQ(tensor_desc.GetFormat(), ge::FORMAT_ND);  // 可选输入
   graph_builder_->SetOutput(input_tensor, 0);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->BuildAndReset();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
@@ -139,7 +157,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)es_subgraph1->SetOutput(sub1_output_tensor0, 0);
   (void)es_subgraph1->SetOutput(sub1_output_tensor1, 1);
   (void)es_subgraph1->SetOutput(sub1_output_tensor2, 2);
-  auto subgraph1 = es_subgraph1->Build();
+  auto subgraph1 = es_subgraph1->BuildAndReset();
   auto es_subgraph2 = std::make_unique<ge::es::EsGraphBuilder>("subgraph2");
   auto sub2_input_tensor0 = es_subgraph2->CreateInput(0);
   auto sub2_output_tensor0 = es::phony_1i_1o(sub2_input_tensor0, 0);
@@ -150,7 +168,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)es_subgraph2->SetOutput(sub2_output_tensor0, 0);
   (void)es_subgraph2->SetOutput(sub2_output_tensor1, 1);
   (void)es_subgraph2->SetOutput(sub2_output_tensor2, 2);
-  auto subgraph2 = es_subgraph2->Build();
+  auto subgraph2 = es_subgraph2->BuildAndReset();
   auto es_subgraph3 = std::make_unique<ge::es::EsGraphBuilder>("subgraph3");
   auto sub3_input_tensor0 = es_subgraph3->CreateInput(0);
   auto sub3_output_tensor0 = es::phony_1i_1o(sub3_input_tensor0, 0);
@@ -161,7 +179,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)es_subgraph3->SetOutput(sub3_output_tensor0, 0);
   (void)es_subgraph3->SetOutput(sub3_output_tensor1, 1);
   (void)es_subgraph3->SetOutput(sub3_output_tensor2, 2);
-  auto subgraph3 = es_subgraph3->Build();
+  auto subgraph3 = es_subgraph3->BuildAndReset();
   std::vector<std::unique_ptr<ge::Graph>> dynamic_subgraphs{};
   dynamic_subgraphs.reserve(3);
   dynamic_subgraphs.emplace_back(subgraph1.release());
@@ -173,11 +191,10 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   (void)graph_builder_->SetOutput(out.at(0), 0);
   (void)graph_builder_->SetOutput(out.at(1), 1);
   (void)graph_builder_->SetOutput(out.at(2), 2);
-  (void)graph_builder_->SetOutput(out.at(2), 3); // 作为图的输出两次
-
+  (void)graph_builder_->SetOutput(out.at(2), 3);  // 作为图的输出两次
 
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->BuildAndReset();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
@@ -193,8 +210,7 @@ TEST_F(GraphConstructionTest, Test_Op_case) {
   EXPECT_EQ(output_nodes[3].second, 2);
 
   gert::SummaryChecker checker(compute_graph);
-  const std::map<std::string, size_t> &node_types_to_count = {
-    {"Data", 4},  {"phony_Case", 1}, {"NetOutput", 1}};
+  const std::map<std::string, size_t> &node_types_to_count = {{"Data", 4}, {"phony_Case", 1}, {"NetOutput", 1}};
   EXPECT_EQ("success", checker.StrictDirectNodeTypes(node_types_to_count));
   STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
   auto compute_subgraph1 = compute_graph->GetSubgraph("subgraph1");
@@ -222,7 +238,7 @@ TEST_F(GraphConstructionTest, Test_attrs) {
   // 创建一个输入tensor
   auto input_tensor = graph_builder_->CreateInput(0, "input_tensor", ge::DT_INT32, ge::FORMAT_NCHW, {3});
   std::vector<int64_t> data{1, 3, 4};
-  auto tensor = es::CreateTensor<int64_t, ge::DT_INT64>(data.data(), nullptr, 0);
+  auto tensor = es::CreateTensor<int64_t>(data.data(), nullptr, 0, ge::DT_INT64);
   std::vector<std::string> attr_list_strs{"test_str_1", "test_str_2"};
   std::vector<const char *> attr_list_str_in_chars;
   attr_list_str_in_chars.reserve(attr_list_strs.size());
@@ -234,7 +250,7 @@ TEST_F(GraphConstructionTest, Test_attrs) {
 
   (void)graph_builder_->SetOutput(out, 0);
   // 验证图构建器状态 - 检查是否可以构建图
-  auto graph = graph_builder_->Build();
+  auto graph = graph_builder_->BuildAndReset();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);

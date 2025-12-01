@@ -27,7 +27,6 @@
 #include "graph/utils/math_util.h"
 #include "graph/ge_global_options.h"
 #include "common/checker.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -796,7 +795,6 @@ Status ModelManager::DeleteModel(const uint32_t id) {
       (void)model_aicpu_kernel_.erase(model_key);
       davinci_model_delay_destruction = it->second;
       (void)model_map_.erase(it);
-      gert::OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
       return SUCCESS;
     }
 
@@ -2142,21 +2140,48 @@ Status ModelManager::GetPlatformInfosSoName(std::string &so_name) {
   return SUCCESS;
 }
 
-Status ModelManager::LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std::string &so_name) {
-  GELOGD("Start to load custom so %s", so_name.c_str());
+std::string ModelManager::GetCustTilingDeviceUniqueSoName(const uint32_t model_id, const std::string &so_name) {
   const auto &query_so_name = ModelUtils::GetOpMasterDeviceCustKey(model_id, so_name);
+  const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
+  return cust_op_master_so_names_to_unique_name_[query_so_name];
+}
+
+KernelBinPtr ModelManager::GetCustTilingDeviceSoBin(const std::string &unique_so_name) {
   OpSoBinPtr op_so_bin = nullptr;
   {
     const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
-    so_name = cust_op_master_so_names_to_unique_name_[query_so_name];
-    op_so_bin = cust_op_master_so_names_to_bin_[so_name];
+    op_so_bin = cust_op_master_so_names_to_bin_[unique_so_name];
   }
-  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s from cust_op_master_so_names_to_bin failed", so_name.c_str());
-  GELOGI("[OpMasterDevice][Custom]The so [%s] will be replaced by [%s].", query_so_name.c_str(), so_name.c_str());
+  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s from cust_op_master_so_names_to_bin failed", unique_so_name.c_str());
   const auto data = reinterpret_cast<char_t *>(op_so_bin->MutableBinData());
   GE_ASSERT_NOTNULL(data);
-  const auto aicpu_kernel =
-      MakeShared<OpKernelBin>(so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+  return MakeShared<OpKernelBin>(unique_so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+}
+
+std::string ModelManager::GetBuiltinTilingDeviceSoName(const std::string &so_name) {
+  const auto &pos = so_name.find_last_of("/");
+  GE_ASSERT_TRUE(pos != std::string::npos);
+  return so_name.substr(pos + 1UL);
+}
+
+KernelBinPtr ModelManager::GetBuiltinTilingDeviceSoBin(const std::string &unique_so_name) {
+  OpSoBinPtr op_so_bin = nullptr;
+  {
+    const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
+    op_so_bin = built_in_op_master_so_names_to_bin_[unique_so_name];
+  }
+  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s of built_in op_master_so failed", unique_so_name.c_str());
+  const auto data = reinterpret_cast<char_t *>(op_so_bin->MutableBinData());
+  GE_ASSERT_NOTNULL(data);
+  return MakeShared<OpKernelBin>(unique_so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+}
+
+Status ModelManager::LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std::string &so_name) {
+  GELOGD("Start to load custom so %s", so_name.c_str());
+  const auto unique_so_name = GetCustTilingDeviceUniqueSoName(model_id, so_name);
+  GELOGI("[OpMasterDevice][Custom]The so [%s] will be replaced by [%s].", so_name.c_str(), unique_so_name.c_str());
+  so_name = unique_so_name;
+  const auto aicpu_kernel = GetCustTilingDeviceSoBin(so_name);
   GE_ASSERT_NOTNULL(aicpu_kernel);
   bool loaded = false;
   return LoadCustAicpuSo(aicpu_kernel, so_name, loaded);
@@ -2164,19 +2189,9 @@ Status ModelManager::LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std
 
 Status ModelManager::LoadBuiltinAicpuSoAndUpdateSoName(const uint32_t device_id, std::string &so_name) {
   GELOGD("Start to load built-in so %s", so_name.c_str());
-  const auto &pos = so_name.find_last_of("/");
-  GE_ASSERT_TRUE(pos != std::string::npos);
-  so_name = so_name.substr(pos + 1UL);
-  OpSoBinPtr op_so_bin = nullptr;
-  {
-    const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
-    op_so_bin = built_in_op_master_so_names_to_bin_[so_name];
-  }
-  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s of built_in op_master_so failed", so_name.c_str());
+  so_name = GetBuiltinTilingDeviceSoName(so_name);
   GELOGI("[OpMasterDevice][BuiltIn]The so name will be replaced by [%s].", so_name.c_str());
-  const auto data = reinterpret_cast<char_t *>(op_so_bin->MutableBinData());
-  const auto aicpu_kernel =
-      MakeShared<OpKernelBin>(so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+  const auto aicpu_kernel = GetBuiltinTilingDeviceSoBin(so_name);
   GE_ASSERT_NOTNULL(aicpu_kernel);
   return LoadBuiltinAicpuSo(aicpu_kernel, device_id, so_name);
 }

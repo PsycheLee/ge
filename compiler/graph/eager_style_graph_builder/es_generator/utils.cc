@@ -55,6 +55,9 @@ bool IsOpSkip(const string &op_type) {
   }
   return false;
 }
+bool IsOpExclude(const string &op_type, vector<std::string> &exlude_ops) {
+  return std::find(exlude_ops.begin(), exlude_ops.end(), op_type) != exlude_ops.end();
+}
 bool IsOpSupport(const OpDescPtr &op, const char **reason) {
   static const std::unordered_set<std::string> unsupported_v1_control_op_names{
     "Switch", "StreamSwitch", "Merge", "StreamMerge", "Enter", "Exit", "LoopCond", "NextIteration"};

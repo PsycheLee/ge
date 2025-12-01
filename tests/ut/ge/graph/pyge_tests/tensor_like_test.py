@@ -23,7 +23,10 @@ try:
     from ge.es.tensor_like import (
         convert_to_tensor_holder,
         resolve_builder,
-        _flatten_and_infer_shape
+        _flatten_and_infer_shape,
+        _parse_str_list,
+        _unflatten,
+        unflatten_tensor_data
     )
 except ImportError as e:
     pytest.skip(f"无法导入 ge 模块: {e}", allow_module_level=True)
@@ -113,6 +116,21 @@ def test_convert_invalid_type_raises_type_error():
     with pytest.raises(TypeError, match="Value must be int/float or nested lists of int|float"):
         convert_to_tensor_holder(["invalid"], builder)
 
+def test_unflatten():
+    """验证去扁平化"""
+    res = _unflatten([1, 2, 3, 4, 5, 6], [2, 3])
+    assert len(res) == 2
+    assert len(res[0]) == 3
+
+def test_unflatten_error():
+    """验证去扁平化错误"""
+    with pytest.raises(ValueError, match="Length of list 5 does not match shape 6"):
+        _unflatten([1, 2, 3, 4, 5], [2, 3])
+
+def test_unflatten_invalid_shape():
+    """验证去扁平化非法Shape"""
+    with pytest.raises(ValueError, match="Shape cannot be empty"):
+        _unflatten([1, 2, 3, 4, 5], None)
 
 def test_resolve_builder_from_args_success():
     """验证能从混合入参中解析出builder"""

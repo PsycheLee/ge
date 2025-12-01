@@ -12,14 +12,19 @@
 #include <vector>
 #include <string>
 #include <utility>
+#include <type_traits>
 #include <unordered_set>
 #include <unordered_map>
+#include <cmath>
+#include <cstring>
+#include <algorithm>
 #include "graph/attr_value.h"
 #include "graph/gnode.h"
 #include "graph/operator.h"
-#include "ge_common/ge_api_types.h"
+#include "ge/ge_api_types.h"
 
 namespace ge {
+namespace es {
 /**
  * @brief 从任意类型创建属性值的辅助函数
  * @tparam T 输入类型
@@ -32,6 +37,62 @@ AttrValue CreateFrom(T &&t) {
   av.SetAttrValue(std::forward<T>(t));
   return av;
 }
+
+/**
+ * @brief 比较两个值是否相等（考虑浮点数精度）
+ * @tparam T 值类型
+ * @param a 第一个值
+ * @param b 第二个值
+ * @return 如果相等返回 true，否则返回 false
+ */
+template <typename T>
+bool ValuesEqual(const T &a, const T &b) {
+  return a == b;
+}
+
+/**
+ * @brief float 类型的特殊比较（使用 epsilon）
+ */
+template <>
+inline bool ValuesEqual<float>(const float &a, const float &b) {
+  return std::fabs(a - b) < 1e-6f;
+}
+
+/**
+ * @brief 比较两个 vector 是否相等（考虑浮点数精度）
+ * @tparam T 元素类型
+ * @param a 第一个 vector
+ * @param b 第二个 vector
+ * @return 如果相等返回 true，否则返回 false
+ */
+template <typename T>
+bool ValuesEqual(const std::vector<T> &a, const std::vector<T> &b) {
+  if (a.size() != b.size()) {
+    return false;
+  }
+
+  return std::equal(a.begin(), a.end(), b.begin(), [](const T &x, const T &y) {
+    return ValuesEqual(x, y);
+  });
+}
+
+
+/**
+ * @brief 如果值不等于默认值，则创建属性值对象
+ * @tparam T 值类型
+ * @param value 实际值
+ * @param default_value 默认值
+ * @return 如果值不等于默认值，返回包含该值的 AttrValue；否则返回空的 AttrValue
+ */
+template <typename T>
+AttrValue CreateFromIfNotEqual(T &&value, std::decay_t<T> default_value) {
+  AttrValue av;
+  if (!ValuesEqual(value, default_value)) {
+    av.SetAttrValue(std::forward<T>(value));
+  }
+  return av;
+}
+}  // namespace es
 
 /**
  * @brief 添加边并使用源节点的输出tensor更新peer tensor的描述信息

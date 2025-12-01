@@ -213,6 +213,13 @@ class RuntimeStubImpl : public ge::RuntimeStub {
                              rtFuncHandle *funcHandle) override;
   rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
                                const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) override;
+  rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                        rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
+                                        rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum) override;
+  rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
+                                  const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle) override;
+  rtError_t rtsRegisterCpuFunc(const rtBinHandle binHandle, const char_t * const funcName,
+                               const char_t * const kernelName, rtFuncHandle *funcHandle) override;
   rtError_t rtsSetStreamResLimit(rtStream_t stm, const rtDevResLimitType_t type, const uint32_t value) override;
   rtError_t rtsUseStreamResInCurrentThread(const rtStream_t stm) override;
  public:

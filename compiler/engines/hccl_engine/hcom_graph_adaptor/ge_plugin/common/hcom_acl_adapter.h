@@ -16,20 +16,20 @@
 #include "hcom_log.h"
 
 enum class HcclRtMemcpyKind {
-    HCCL_RT_MEMCPY_KIND_HOST_TO_HOST = 0, /**< host to host */
-    HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE,   /**< host to device */
-    HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST,   /**< device to host */
-    HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE, /**< device to device */
-    HCCL_RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, /**< Level-2 address copy, device to device */
-    HCCL_RT_MEMCPY_KIND_RESERVED,
+  HCCL_RT_MEMCPY_KIND_HOST_TO_HOST = 0, /**< host to host */
+  HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE,   /**< host to device */
+  HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST,   /**< device to host */
+  HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE, /**< device to device */
+  HCCL_RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, /**< Level-2 address copy, device to device */
+  HCCL_RT_MEMCPY_KIND_RESERVED,
 };
 
 HcclResult hrtGetSocVer(std::string &socName);
 
 HcclResult MemcpyKindTranslate(HcclRtMemcpyKind kind, aclrtMemcpyKind *rtKind);
 
-HcclResult hrtMemAsyncCopy(void *dst, uint64_t destMax, const void *src, uint64_t count,
-    HcclRtMemcpyKind kind, rtStream_t stream);
+HcclResult hrtMemAsyncCopy(void *dst, uint64_t destMax, const void *src, uint64_t count, HcclRtMemcpyKind kind,
+                           rtStream_t stream);
 
 HcclResult hrtMemSyncCopy(void *dst, uint64_t destMax, const void *src, uint64_t count, HcclRtMemcpyKind kind);
 
@@ -43,8 +43,8 @@ HcclResult hrtResetDevice(s32 deviceLogicId);
 
 HcclResult hrtMalloc(void **devPtr, u64 size, bool level2Address = false);
 
-HcclResult hrtMemcpyAddrAsync(void **dst, uint64_t destMax, uint64_t destOffset, const void **src, uint64_t count,
-    uint64_t srcOffset, rtStream_t stream);
+HcclResult hrtMemcpyAddrAsync(void *dst, uint64_t destMax, uint64_t destOffset, const void *src, uint64_t count,
+                              uint64_t srcOffset, rtStream_t stream);
 
 HcclResult hrtMallocHost(void **hostPtr, u64 size);
 
@@ -56,7 +56,7 @@ HcclResult hrtEventCreate(aclrtEvent *event);
 HcclResult hrtEventRecord(aclrtEvent event, aclrtStream stream);
 HcclResult hrtEventQuery(aclrtEvent event);
 HcclResult hrtEventDestroy(aclrtEvent event);
- 
+
 HcclResult hrtStreamCreateWithFlags(aclrtStream *stream, int32_t priority, uint32_t flags);
 
 #endif

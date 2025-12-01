@@ -17,28 +17,28 @@
 #include "v2_ascir_codegen_impl.h"
 #include "v2_ascir_att_impl.h"
 #include "graph/types.h"
-#include "graph/tensor.h"
+
 namespace ge {
 namespace ascir {
 EXPORT_GENERATOR()
 
 // todo:: 暂时先定义一个AscIrAttStubV2用于注册, 后面att根据需要替换成具体的impl子类
 class AscIrAttStubV2 : public ge::ascir::AscIrAtt {
-  virtual void *GetApiPerf() const {
+  void *GetApiPerf() const override {
     return nullptr;
   }
 
-  virtual void *GetMicroApiPerf() const {
+  void *GetMicroApiPerf() const override {
     return nullptr;
   }
-  virtual void *GetAscendCApiPerfTable() const {
+  void *GetAscendCApiPerfTable() const override {
     return nullptr;
   }
 };
 
 const std::vector<std::string> v2_soc_versions{"Ascend910_9591", "Ascend910_950z", "Ascend910_957b", "Ascend910_957d",
                                                "Ascend910_9589", "Ascend910_958a", "Ascend910_958b", "Ascend910_9599",
-                                               "Ascend910_9581", "Ascend910_9579", "Ascend910_957c"};
+                                               "Ascend910_9581", "Ascend910_9579", "Ascend910_957c", "MC62CM12AA"};
 
 REG_ASC_IR(VectorFunc)
     .DynamicInput("x", "T")

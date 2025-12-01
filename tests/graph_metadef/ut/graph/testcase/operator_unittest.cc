@@ -2626,6 +2626,11 @@ TEST_F(UtestOperater, AttrRegister_WithAttrValue_Success) {
 
   // 创建 AttrValue 对象
   AttrValue attr_value;
+  // 空的value 跳过设置
+  op.AttrRegister("test_attr", attr_value);
+  int64_t get_val = 0;
+  EXPECT_NE(op.GetAttr("test_attr", get_val), GRAPH_SUCCESS);
+
   int64_t int_val = 12345;
   EXPECT_EQ(attr_value.SetAttrValue(int_val), GRAPH_SUCCESS);
 
@@ -2633,7 +2638,7 @@ TEST_F(UtestOperater, AttrRegister_WithAttrValue_Success) {
   op.AttrRegister("test_attr", attr_value);
 
   // 验证属性是否设置成功
-  int64_t get_val = 0;
+  get_val = 0;
   EXPECT_EQ(op.GetAttr("test_attr", get_val), GRAPH_SUCCESS);
   EXPECT_EQ(get_val, int_val);
 }

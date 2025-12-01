@@ -156,6 +156,7 @@ void SetOptionNameMap(std::map<std::string, std::string> &options) {
   option_name_map.emplace(ge::OPTION_HOST_ENV_CPU, "--host_env_cpu");
   option_name_map.emplace(ge::QUANT_DUMPABLE, "--quant_dumpable");
   option_name_map.emplace(ge::OO_LEVEL, "--oo_level");
+  option_name_map.emplace(ge::INPUT_HINT_SHAPE, "--input_hint_shape");
   SetRegOptionNameMap(option_name_map);
   options.emplace(ge::OPTION_NAME_MAP, option_name_map.dump());
 }
@@ -171,6 +172,8 @@ DEFINE_string(input_shape, "",
 "or TensorFLow or MindSpore or Onnx. "
 "Format: \"input_name1:n1,c1,h1,w1;input_name2:n2,c2,h2,w2\""
 " or \"input_name1:n1~n2,c1,h1,w1;input_name2:n3~n4,c2,h2,w2\"");
+DEFINE_string(input_hint_shape, "", "Optional; shape hint of input data."
+"Format: \"index1:[n1,c1,h1,w1];index2:[n2,c2,h2,w2]\"");
 DEFINE_string(input_shape_range, "",
 "Deprecated; input_shape_range is deprecated and will be removed in future version. "
 "please use input_shape instead. "
@@ -431,6 +434,10 @@ class GFlagUtils {
         "Use double quotation marks (\") to enclose each argument.\n"
         "                      E.g.: \"input_name1:n1,c1,h1,w1;input_name2:n2,c2,h2,w2\"\n"
         "                            \"input_name1:n1~n2,c1,h1,w1;input_name2:n3~n4,c2,h2,w2\"\n"
+        "  --input_hint_shape  Shape hint of dynamic input. "
+        "Separate multiple nodes with semicolons (;). "
+        "Use double quotation marks (\") to enclose each argument.\n"
+        "                      E.g.: \"index1:[n1,c1,h1,w1];index2:[n2,c2,h2,w2]\"\n"
         "  --input_shape_range "
         "This option is deprecated and will be removed in future version, please use input_shape instead."
         "Shape range of input data. Separate multiple nodes with semicolons (;).\n"
@@ -1742,6 +1749,9 @@ Status GenerateOmModel() {
   options.insert(std::pair<std::string, std::string>(std::string(OPTION_HOST_ENV_CPU), FLAGS_host_env_cpu));
   options.insert(std::pair<std::string, std::string>("ge.is_weight_clip", FLAGS_is_weight_clip));
   options.insert(std::pair<std::string, std::string>(std::string(CLUSTER_CONFIG), FLAGS_cluster_config));
+  if (!FLAGS_input_hint_shape.empty()) {
+    options.insert(std::pair<std::string, std::string>(std::string(INPUT_HINT_SHAPE), FLAGS_input_hint_shape));
+  }
 
   GE_ASSERT_SUCCESS(AppendOptimizationOptions(options), "Add optimization option failed");
 

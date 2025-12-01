@@ -449,11 +449,12 @@ Graph BuildGraphWithAttachedResources() {
  * */
 
 ge::NamedAttrs CreateResourceInfo(const int64_t &group_id = 0, const int64_t &resource_id = -1,
-                                               const int64_t resource_type = -1, const bool required_flag = true) {
+                                               const int64_t resource_type = -1, const bool required_flag = true, bool force_reuse = false) {
   NamedAttrs named_attr;
   EXPECT_TRUE(AttrUtils::SetStr(named_attr, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group_" + std::to_string(group_id)));
   EXPECT_TRUE(AttrUtils::SetStr(named_attr, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "attached_" + std::to_string(resource_id)));
   EXPECT_TRUE(AttrUtils::SetBool(named_attr, ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true));
+  EXPECT_TRUE(AttrUtils::SetBool(named_attr, ATTR_NAME_ATTACHED_RESOURCE_FORCE_REUSE, force_reuse));
   EXPECT_TRUE(AttrUtils::SetInt(named_attr, ATTR_NAME_ATTACHED_RESOURCE_TYPE, resource_type));
   return named_attr;
 }
@@ -552,6 +553,32 @@ Graph BuildGraphWithAttachedResourcesWithOpenSource() {
   };
   return ToGeGraph(g1);
 }
+
+Graph BuildGraphWithDifferentMainStreamWithSameAttachedStream() {
+  std::vector<NamedAttrs> named_attrs_gp_0_stream0 = {CreateResourceInfo(0, 0, -1, true, true)};  // gp0 stream0
+  std::vector<NamedAttrs> named_attrs_gp_0_notify0 = {CreateResourceInfo(0, 0, 1)};  // gp0 notify0
+
+  DEF_GRAPH(g1) {
+    const auto data_0 = OP_CFG(DATA);
+    const auto mc2_0 = OP_CFG(MATMUL)
+                           .Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs_gp_0_stream0)
+                           .Attr(ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, named_attrs_gp_0_notify0)
+                           .Attr(public_attr::USER_STREAM_LABEL, "111");
+    const auto mc2_1 = OP_CFG(MATMUL)
+                           .Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs_gp_0_stream0)
+                           .Attr(ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, named_attrs_gp_0_notify0)
+                           .Attr(public_attr::USER_STREAM_LABEL, "222");
+    CHAIN(NODE("data0", data_0)
+              ->EDGE(0, 0)
+              ->NODE("mc2_0", mc2_0)
+              ->EDGE(0, 0)
+              ->NODE("mc2_1", mc2_1)
+              ->EDGE(0, 0)
+              ->NODE("output0", NETOUTPUT));
+  };
+  return ToGeGraph(g1);
+}
+
 REG_OP(Data)
     .INPUT(data, TensorType::ALL())
     .OUTPUT(out, TensorType::ALL())
@@ -1861,6 +1888,28 @@ TEST_F(STEST_stream_allocator, AttachedResourceAssignWithOpenSource) {
     EXPECT_EQ(output_node->GetInControlNodes().at(2U)->GetType(), RECV);
     EXPECT_EQ(output_node->GetInControlNodes().at(2U)->GetOpDesc()->GetStreamId(),
               output_node->GetOpDesc()->GetStreamId());
+  };
+}
+
+TEST_F(STEST_stream_allocator, DifferentMainStreamAssignSameAttachedStream) {
+  auto graph = BuildGraphWithDifferentMainStreamWithSameAttachedStream();
+  // new session & add graph
+  map<string, string> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto mc2_0 = graph->FindNode("mc2_0");
+    EXPECT_NE(mc2_0, nullptr);
+    auto mc2_1 = graph->FindNode("mc2_1");
+    EXPECT_NE(mc2_1, nullptr);
+    EXPECT_NE(mc2_0->GetOpDesc()->GetStreamId(), mc2_1->GetOpDesc()->GetStreamId());
+    EXPECT_EQ(mc2_0->GetOpDesc()->GetAttachedStreamIds(), mc2_1->GetOpDesc()->GetAttachedStreamIds());
   };
 }
 

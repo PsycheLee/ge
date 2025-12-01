@@ -46,6 +46,7 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   constexpr uint32_t kConcatMaxInputNum = 512;
   constexpr int32_t kConcatAlgGather = 1;
   constexpr uint32_t kMaxLoadNum = 15;
+  constexpr uint32_t kMaxInputNum = 14U;
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgGather;
@@ -54,12 +55,14 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   ret->slice_split_spec.slice_fuse_with_end_dim_1 = true;
   ret->slice_split_spec.enable_split_flatten = true;
   ret->max_load_num = kMaxLoadNum;
+  ret->max_input_nums_after_fuse = kMaxInputNum;
   ret->max_group_num_per_compile_unit = 10;
+  ret->enable_matmul_lowering_to_matmul = true;
   GELOGD(
       "platform_v2, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
-      "enable_gather_concat_fusion = %d, max load_num = %u",
+      "enable_gather_concat_fusion = %d, max load_num = %u, max input num = %u",
       ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
-      ret->gather_spec.enable_gather_concat_fusion, ret->max_load_num);
+      ret->gather_spec.enable_gather_concat_fusion, ret->max_load_num, ret->max_input_nums_after_fuse);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_UNNORMAL);
   ret->set_local_memory_size = 256 * 1024 - 8 * 1024 - 32 * 1024;
   ret->pgo_spec = {false};
@@ -84,4 +87,5 @@ REGISTER_PLATFORM_V2("Ascend910_9599", 9599);
 REGISTER_PLATFORM_V2("Ascend910_9581", 9581);
 REGISTER_PLATFORM_V2("Ascend910_9579", 9579);
 REGISTER_PLATFORM_V2("Ascend910_957c", 957c);
+REGISTER_PLATFORM_V2("MC62CM12AA", mc62cm12a);
 }  // namespace optimize

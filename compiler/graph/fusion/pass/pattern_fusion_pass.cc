@@ -27,14 +27,11 @@ PatternFusionPass::PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match
 Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) {
   (void) pass_context;
   bool is_changed = false;
-  const auto pattern_graphs = PatternGraphs();
-  for (const auto &pattern_graph : pattern_graphs) {
-    auto pattern = MakeUnique<Pattern>(std::move(*pattern_graph));
-    GE_ASSERT_NOTNULL(pattern);
-
+  auto patterns = Patterns();
+  for (auto &pattern_graph : patterns) {
     auto match_config =  std::make_unique<PatternMatcherConfig>(*match_config_);
     GE_ASSERT_NOTNULL(match_config);
-    PatternMatcher matcher(std::move(pattern), graph, std::move(match_config));
+    PatternMatcher matcher(std::move(pattern_graph), graph, std::move(match_config));
     std::unique_ptr<MatchResult> match_result;
     while (match_result = matcher.MatchNext(), match_result != nullptr) {
       if (!MeetRequirements(match_result)) {

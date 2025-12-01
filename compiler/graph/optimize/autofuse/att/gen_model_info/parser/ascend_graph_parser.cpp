@@ -30,6 +30,16 @@
 #include "vector_function_graph_parser.h"
 
 namespace att {
+namespace {
+bool HasComputeType(const ascir::ImplGraph &impl_graph, const ge::ComputeType compute_type) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == compute_type) {
+      return true;
+    }
+  }
+  return false;
+}
+}
 const std::string kInputNamePrefix = "_input_";
 const std::string kOutputNamePrefix = "_output_";
 const Expr kUBAlign = CreateExpr(32);
@@ -739,7 +749,7 @@ ge::Status AscendGraphParser::GetNodeFromData(const ge::AscNodePtr &ge_node, Nod
 }
 
 ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs,
-                                               const ge::AscGraph &graph) {
+                                               const ge::AscGraph &graph, const bool use_cache_flag) {
   static const std::map<ge::ComputeUnit, std::string> kUnitMap = {
     {ge::ComputeUnit::kUnitNone, "UnitNone"}, {ge::ComputeUnit::kUnitMTE1, "UnitMTE1"},
     {ge::ComputeUnit::kUnitMTE2, "UnitMTE2"}, {ge::ComputeUnit::kUnitMTE3, "UnitMTE3"},
@@ -749,7 +759,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
   NodeInfo node_info;
   node_info.name = ge_node->GetName();
   node_info.node_type = ge_node->GetType();
-  node_info.exec_condition = attrs.exec_condition;
+  node_info.exec_condition = use_cache_flag ? attrs.exec_condition : ge::ExecuteCondition::kNoCache;
   if (kUnitMap.find(ge_node->attr.api.unit) == kUnitMap.end()) {
     node_info.node_unit = "UnitInvalid";
   } else {
@@ -786,7 +796,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
   node_info.sub_nodes_infos = vector_function_graph_parser.GetNodesInfos();
   // 解析ge_node, 设置到node_info中的sub_nodes_infos
   tuning_space_->node_infos.push_back(node_info);
-  GELOGD("Parse %s", node_info.DebugString().c_str());
+  GELOGD("Parse %s, use_cache_flag %d", node_info.DebugString().c_str(), use_cache_flag);
   return ge::SUCCESS;
 }
 
@@ -944,6 +954,7 @@ ge::Status AscendGraphParser::CalculateReservedUbSize(const ge::AscGraph &graph)
 }
 
 ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
+  bool use_cache_flag = !HasComputeType(graph, ge::ComputeType::kComputeReduce);
   for (auto &node_order : topo_order_node_) {
     auto &node = node_order.second;
     auto node_iter = graph_sched_info_.find(node);
@@ -951,7 +962,7 @@ ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
       continue;
     }
     const auto &sched_attrs = node_iter->second;
-    GE_ASSERT_SUCCESS(ConvertNodeInfos(node, sched_attrs, graph), "Parse node info failed.");
+    GE_ASSERT_SUCCESS(ConvertNodeInfos(node, sched_attrs, graph, use_cache_flag), "Parse node info failed.");
   }
   GE_ASSERT_SUCCESS(CalculateReservedUbSize(graph), "Calculate reserved ub size failed, graph:%s",
                     graph.GetName().c_str());

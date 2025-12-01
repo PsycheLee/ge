@@ -273,6 +273,14 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
   return ge::SUCCESS;
 }
 
+ge::Status RegisterScoreFuncInScheduleGroup(const autoschedule::AutoScheduleOutput &schedule_output, ScheduleGroup &schedule_group){
+  if (!schedule_output.score_func.empty()) {
+    GELOGD("The score func of template [%s] is [%s].", schedule_output.scheduled_graph.GetName().c_str(),
+           schedule_output.score_func.c_str());
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
                                    std::vector<ascir::ScheduledResult> &scheduled_results_cur) {
   for (size_t i = 0UL; i < scheduled_results_cur.size(); ++i) {
@@ -286,6 +294,7 @@ ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleO
       GE_ASSERT_NOTNULL(cur_owner);
       cur_owner->SetName(result.scheduled_graph.GetName() + "_" + std::to_string(i));
       cur_group.impl_graphs.push_back(std::move(copied_graph));
+      GE_ASSERT_SUCCESS(RegisterScoreFuncInScheduleGroup(result, cur_group));
     }
     cur_result.schedule_groups.emplace_back(std::move(cur_group));
   }
@@ -730,15 +739,45 @@ void Optimizer::RefreshGroupRelation(size_t index, std::map<std::string, ge::Exp
   }
 }
 
-Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task,
-                                std::vector<ascir::ScheduledResult> &scheduled_results) const {
-  size_t index = 0;
-  std::vector<ascir::ScheduledResult> scheduled_results_cur;
+Status ProcessCubeSchedules(std::vector<ascir::ScheduledResult> &scheduled_results_cur, ascir::ImplGraph &grouped_graph) {
+  ascir::Graph optimize_graph(ascgen_utils::GenValidName(grouped_graph.GetName()).c_str());
+  GE_ASSERT_TRUE(optimize_graph.CopyFrom(grouped_graph));
+  ScheduleGroup schedule_group{{optimize_graph}, {}};
+  std::for_each(scheduled_results_cur.begin(), scheduled_results_cur.end(),
+                [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+  return ge::SUCCESS;
+}
+
+Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
+                                 std::vector<ascir::ScheduledResult> &scheduled_results_cur) {
+  ScheduleGroup schedule_group;
+  schedule_group.impl_graphs.reserve(schedule_outputs.size());
+  for (const auto &schedule_output : schedule_outputs) {
+    schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
+    GE_ASSERT_SUCCESS(RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group));
+  }
+  for (auto &res : scheduled_results_cur) {
+    res.schedule_groups.emplace_back(schedule_group);
+  }
+  return ge::SUCCESS;
+}
+
+Status Optimizer::InitializeScheduledResults(std::vector<ascir::ScheduledResult> &scheduled_results_cur,
+                                             ScheduleTask &schedule_task) {
   ::ascir::ScheduledResult schedule_result;
   schedule_result.score_func = schedule_task.score_func.c_str();
   schedule_result.is_reduce_mem_reuse = schedule_task.reduce_type == ReduceTemplateType::kAllLoad;
   schedule_result.cube_type = schedule_task.cube_type;
   scheduled_results_cur.emplace_back(schedule_result);
+  return ge::SUCCESS;
+}
+
+Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task,
+                                std::vector<ascir::ScheduledResult> &scheduled_results) const {
+  size_t index = 0;
+  std::vector<ascir::ScheduledResult> scheduled_results_cur;
+  GE_ASSERT_SUCCESS(InitializeScheduledResults(scheduled_results_cur, schedule_task));
+
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
     if (CanDoReMergeAxis(grouped_graph)) {
@@ -748,11 +787,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoSchedule");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     if (ScheduleUtils::HasComputeType(grouped_graph, ge::ComputeType::kComputeCube)) {
-      ascir::Graph optimize_graph(ascgen_utils::GenValidName(grouped_graph.GetName()).c_str());
-      GE_ASSERT_TRUE(optimize_graph.CopyFrom(grouped_graph));
-      ScheduleGroup schedule_group{{optimize_graph}, {}};
-      std::for_each(scheduled_results_cur.begin(), scheduled_results_cur.end(),
-          [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+      GE_ASSERT_SUCCESS(ProcessCubeSchedules(scheduled_results_cur, grouped_graph));
       continue;
     }
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
@@ -773,20 +808,14 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
           scheduled_results_tmp.emplace_back(d);
           d.schedule_groups.pop_back();
         }
+        GE_ASSERT_SUCCESS(RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group));
       }
       scheduled_results_tmp.swap(scheduled_results_cur);
     } else {
       if (schedule_task.reduce_type == ReduceTemplateType::kRCore) {
         GE_ASSERT_SUCCESS(CopyAndReNameImplGraphs(schedule_outputs, scheduled_results_cur));
       } else {
-        ScheduleGroup schedule_group;
-        schedule_group.impl_graphs.reserve(schedule_outputs.size());
-        for (const auto &schedule_output : schedule_outputs) {
-          schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
-        }
-        for (auto &res : scheduled_results_cur) {
-          res.schedule_groups.emplace_back(schedule_group);
-        }
+        GE_ASSERT_SUCCESS(ProcessNonReduceSchedules(schedule_outputs, scheduled_results_cur));
       }
     }
     index++;

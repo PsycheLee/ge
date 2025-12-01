@@ -52,6 +52,13 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/aicpu_resources.cc
     graph/load/model_manager/model_utils.cc
     graph/load/model_manager/task_info/args_format/args_format_utils.cc
+    graph/load/model_manager/kernel_manager/aicore_kernel_handle.cc
+    graph/load/model_manager/kernel_manager/aicpu_kernel_handle.cc
+    graph/load/model_manager/kernel_manager/cust_aicpu_kernel_handle.cc
+    graph/load/model_manager/kernel_manager/tiling_device_kernel_handle.cc
+    graph/load/model_manager/kernel_manager/kernel_handle.cc
+    graph/load/model_manager/kernel_manager/kernel_handle_utils.cc
+    graph/load/model_manager/kernel_manager/kernel_manager.cc
     graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc
     graph/load/model_manager/task_info/fe/cmo_task_info.cc
     graph/load/model_manager/task_info/rts/cmo_addr_task_info.cc
@@ -74,6 +81,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/fe/fusion_stop_task_info.cc
     graph/load/model_manager/task_info/fe/fusion_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_task_info.cc
+    graph/load/model_manager/task_info/hccl/hccl_util.cc
     graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.cc
     graph/load/model_manager/task_info/fe/kernel_task_info.cc
     graph/load/model_manager/task_info/fe/super_kernel_task_info.cc

@@ -1507,6 +1507,7 @@ const std::string ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST = "_attached_sync_res_in
 // 下面的属性是在ATTR_NAME_ATTACHED_STREAM_INFO_LIST跟ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST的属性内部，为name_attr类型，不要直接打在op_desc上
 const std::string ATTR_NAME_ATTACHED_RESOURCE_NAME = "_attached_resource_name";
 const std::string ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY = "_attached_resource_reuse_key";
+const std::string ATTR_NAME_ATTACHED_RESOURCE_FORCE_REUSE = "_attached_resource_force_reuse";
 const std::string ATTR_NAME_ATTACHED_RESOURCE_DEPEND_VALUE_LIST_INT = "_attached_resource_depend_value_list_int";
 const std::string ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG = "_attached_resource_required_flag";
 const std::string ATTR_NAME_ATTACHED_RESOURCE_ID = "_attached_resource_id";

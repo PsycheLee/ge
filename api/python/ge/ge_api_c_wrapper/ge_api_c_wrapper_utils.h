@@ -128,9 +128,81 @@ inline GNode **VecGNodesToArray(std::vector<GNode> nodes, size_t *node_num) {
   return c_nodes;
 }
 
+inline int64_t *VecDimsToArray(std::vector<int64_t> dims, size_t *dims_num) {
+  GE_ASSERT_NOTNULL(dims_num);
+  *dims_num = dims.size();
+  auto c_dims = new (std::nothrow) int64_t[*dims_num];
+  GE_ASSERT_NOTNULL(c_dims);
+  for (size_t i = 0U; i < *dims_num; ++i) {
+    c_dims[i] = dims.at(i);
+  }
+  return c_dims;
+}
+
 inline const char *AscendStringToChar(const AscendString &s) {
   return MallocCopyString(s.GetString());
 }
 }  // namespace c_wrapper
 }  // namespace ge
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+ge::graphStatus GeApiWrapper_AttrValue_SetBool(void *av, bool value);
+void GeApiWrapper_FreeListString(char **p);
+int64_t *GeApiWrapper_AttrValue_GetListInt(const void *av, int64_t *size);
+float *GeApiWrapper_AttrValue_GetListFloat(const void *av, int64_t *size);
+void GeApiWrapper_FreeString(char *p);
+void GeApiWrapper_FreeListFloat(float *p);
+ge::graphStatus GeApiWrapper_AttrValue_SetListDataType(void *av, const ge::DataType *data, int64_t size);
+void GeApiWrapper_FreeListDataType(ge::DataType *p);
+void GeApiWrapper_AttrValue_Destroy(void *av);
+ge::graphStatus GeApiWrapper_AttrValue_SetListString(void *av, const char *const *data, int64_t size);
+ge::graphStatus GeApiWrapper_AttrValue_GetInt(const void *av, int64_t *value);
+ge::graphStatus GeApiWrapper_AttrValue_SetFloat(void *av, float value);
+ge::graphStatus GeApiWrapper_AttrValue_SetInt(void *av, int64_t value);
+ge::graphStatus GeApiWrapper_AttrValue_GetFloat(const void *av, float *value);
+ge::graphStatus GeApiWrapper_AttrValue_SetString(void *av, const char *value);
+ge::graphStatus GeApiWrapper_AttrValue_SetDataType(void *av, ge::DataType value);
+char **GeApiWrapper_AttrValue_GetListString(const void *av, int64_t *size);
+void GeApiWrapper_FreeListInt(int64_t *p);
+void *GeApiWrapper_AttrValue_Create();
+ge::graphStatus GeApiWrapper_AttrValue_GetBool(const void *av, bool *value);
+bool *GeApiWrapper_AttrValue_GetListBool(const void *av, int64_t *size);
+ge::graphStatus GeApiWrapper_AttrValue_SetListBool(void *av, const bool *data, int64_t size);
+void GeApiWrapper_FreeListBool(bool *p);
+char *GeApiWrapper_AttrValue_GetString(const void *av);
+ge::graphStatus GeApiWrapper_AttrValue_SetListInt(void *av, const int64_t *data, int64_t size);
+ge::graphStatus GeApiWrapper_AttrValue_GetDataType(const void *av, ge::DataType *value);
+int32_t GeApiWrapper_AttrValue_GetValueType(const void *av);
+ge::DataType *GeApiWrapper_AttrValue_GetListDataType(const void *av, int64_t *size);
+ge::graphStatus GeApiWrapper_AttrValue_SetListFloat(void *av, const float *data, int64_t size);
+ge::graphStatus GeApiWrapper_GNode_GetInputAttr(const ge::GNode *node, const char *attr_name, uint32_t input_index,
+                                                void *attr_value);
+ge::GNode **GeApiWrapper_GNode_GetOutControlNodes(const ge::GNode *node, size_t *node_num);
+void GeApiWrapper_GNode_DestroyGNode(const ge::GNode *node);
+ge::graphStatus GeApiWrapper_GNode_GetInDataNodesAndPortIndexes(const ge::GNode *node, int32_t in_index, ge::GNode **in_node,
+                                                                int32_t *index);
+const char *GeApiWrapper_GNode_GetType(const ge::GNode *node);
+ge::GNode **GeApiWrapper_GNode_GetInControlNodes(const ge::GNode *node, size_t *node_num);
+size_t GeApiWrapper_GNode_GetInputsSize(const ge::GNode *node);
+ge::graphStatus GeApiWrapper_GNode_SetAttr(ge::GNode *node, const char *key, const void *attr_value);
+ge::graphStatus GeApiWrapper_GNode_GetOutputAttr(const ge::GNode *node, const char *attr_name, uint32_t output_index,
+                                                 void *attr_value);
+void GeApiWrapper_GNode_FreeGNodeArray(ge::GNode **nodes);
+const char *GeApiWrapper_GNode_GetName(const ge::GNode *node);
+bool GeApiWrapper_GNode_HasAttr(ge::GNode *node, const char *attr_name);
+size_t GeApiWrapper_GNode_GetOutputsSize(const ge::GNode *node);
+ge::graphStatus GeApiWrapper_GNode_GetOutDataNodesAndPortIndexes(const ge::GNode *node, int32_t out_index,
+                                                                 ge::GNode **&out_node, int32_t *&index, int *size);
+ge::graphStatus GeApiWrapper_GNode_SetInputAttr(ge::GNode *node, const char *attr_name, uint32_t input_index,
+                                                const void *attr_value);
+ge::graphStatus GeApiWrapper_GNode_GetAttr(const ge::GNode *node, const char *key, void *attr_value);
+ge::graphStatus GeApiWrapper_GNode_SetOutputAttr(ge::GNode *node, const char *attr_name, uint32_t output_index,
+                                                 const void *attr_value);
+void GeApiWrapper_GNode_FreeIntArray(int32_t *arrs);
+
+#ifdef __cplusplus
+}
+#endif
 #endif  // GE_API_C_WRAPPER_UTILS_H

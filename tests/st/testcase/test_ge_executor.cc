@@ -865,6 +865,12 @@ TEST_F(GeExecutorTest, ge_executor_not_inited) {
   EXPECT_EQ(ge_executor_.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), ACL_ERROR_GE_EXEC_NOT_INIT);
 
   gert::RtSession session(199);
+  session.SetExternalVar(nullptr, 0);
+  void *external_var = &model_id;
+  uint64_t var_size = 99;
+  session.GetExternalVar(external_var, var_size);
+  EXPECT_EQ(external_var, nullptr);
+  EXPECT_EQ(var_size, 0);
   ge::ModelLoadArg load_arg;
   load_arg.dev_ptr = nullptr;
   load_arg.mem_size = 0;

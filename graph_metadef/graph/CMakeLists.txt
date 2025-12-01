@@ -86,6 +86,7 @@ set(GRAPH_BASE_SOURCE_LIST
     "utils/profiler.cc"
     "normal_graph/tensor.cc"
     "utils/readable_dump.cc"
+    "utils/tensor_value_utils.cc"
 )
 
 SET(GRAPH_SOURCE_LIST

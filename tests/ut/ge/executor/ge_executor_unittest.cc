@@ -212,6 +212,12 @@ TEST_F(UtestGeExecutor, load_model_from_data_with_Arg) {
   uint32_t model_id = 0;
   ModelLoadArg arg;
   gert::RtSession session;
+  session.SetExternalVar(nullptr, 0);
+  void *external_var = &model_id;
+  uint64_t var_size = 99;
+  session.GetExternalVar(external_var, var_size);
+  EXPECT_EQ(external_var, nullptr);
+  EXPECT_EQ(var_size, 0);
   arg.rt_session = &session;
   arg.dev_ptr = nullptr;
   arg.mem_size = 0U;

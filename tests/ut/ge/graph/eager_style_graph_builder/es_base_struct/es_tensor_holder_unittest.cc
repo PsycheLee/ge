@@ -232,3 +232,10 @@ TEST_F(EsTensorHolderLLT, AddControlEdge_fail) {
   std::vector<EsTensorHolder> ctrl_ins = {tensor1, tensor2};
   EXPECT_EQ(ge::PARAM_INVALID, tensor_invalid->AddControlEdge(ctrl_ins));
 }
+
+TEST_F(EsTensorHolderLLT, ProducerOutIndex) {
+  auto tensor_invalid = ge::ComGraphMakeUnique<EsTensorHolder>();
+  auto tensor1 = builder->CreateInput(1);
+  auto out_index = tensor1.GetProducerOutIndex();
+  EXPECT_EQ(out_index, 0);
+}

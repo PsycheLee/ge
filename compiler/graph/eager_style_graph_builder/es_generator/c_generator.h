@@ -11,6 +11,7 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_C_GENERATOR_H_
 #include <sstream>
 #include <cstring>
+#include <string>
 #include <unordered_map>
 #include "utils.h"
 #include "graph/op_desc.h"
@@ -321,6 +322,7 @@ class CGenerator : public ICodeGenerator {
     ss << "#include <algorithm>\n";
     ss << "#include <vector>\n";
     ss << "#include <functional>\n";
+    ss << "#include <cmath>\n";
     ss << "\n";
     ss << "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
   }
@@ -431,12 +433,12 @@ class CGenerator : public ICodeGenerator {
   }
 
   static bool IsListListIntType(const IrAttrInfo &attr) {
-    return strcmp(attr.type_info.c_api_type, "const int64_t **");
+    return strcmp(attr.type_info.c_api_type, "const int64_t **") == 0;
   }
 
   static std::string GetAttrDeclaration(const OpDescPtr &op, const IrAttrInfo &attr) {
     if (attr.type_info.is_list_type) {
-      if (IsListListIntType(attr) == 0) {
+      if (IsListListIntType(attr)) {
         return attr.type_info.c_api_type + AttrName(attr.name, op) + ", int64_t " +
                AttrName(attr.name, op) + "_num" + ", const int64_t *" +
                AttrName(attr.name, op) + "_inner_num";
@@ -542,7 +544,7 @@ class CGenerator : public ICodeGenerator {
   }
   static std::string GenAttrValueInit(const OpDescPtr &op, const IrAttrInfo &attr) {
     std::stringstream ss;
-    ss << "ge::CreateFrom(";
+    ss << "ge::es::CreateFrom(";
     if (strcmp(attr.type_info.c_api_type, "int64_t ") == 0) {
       ss << "static_cast<int64_t>(" << AttrName(attr.name, op) << ")";
     } else if (strcmp(attr.type_info.c_api_type, "float ") == 0) {
@@ -571,7 +573,7 @@ class CGenerator : public ICodeGenerator {
       ss << "return static_cast<ge::DataType>(es_type);});" << " ";
       ss << "return ge_type_list;" << " ";
       ss << "}(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << "_num))";
-    } else if (IsListListIntType(attr) == 0) {
+    } else if (IsListListIntType(attr)) {
       ss << "std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) {" << " ";
       ss << "std::vector<std::vector<int64_t>> ret;" << " ";
       ss << "for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]);" << " ";
@@ -589,6 +591,78 @@ class CGenerator : public ICodeGenerator {
     ss << ")";
     return ss.str();
   }
+
+  // 为 ListDataType 生成转换 lambda 表达式
+  static std::string GenListDataTypeConversionLambda(const std::string &param_name) {
+    return "[](const C_DataType *es_type_list, int64_t es_type_list_size) { "
+           "std::vector<ge::DataType> ge_type_list(es_type_list_size); "
+           "std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), "
+           "[](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); "
+           "return ge_type_list; }(" +
+           param_name + ", " + param_name + "_num)";
+  }
+
+  // 为 ListListInt 生成转换 lambda 表达式
+  static std::string GenListListIntConversionLambda(const std::string &param_name) {
+    return "[](const int64_t** data, int64_t size, const int64_t *inner_sizes) { "
+           "std::vector<std::vector<int64_t>> ret; "
+           "for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); "
+           "return ret; } (" +
+           param_name + ", " + param_name + "_num, " + param_name + "_inner_num)";
+  }
+
+  // 为可选属性生成表达式：如果传入值等于默认值，则不设置该属性
+  static std::string GenOptionalAttrValueInit(const OpDescPtr &op, const IrAttrInfo &attr) {
+    const std::string param_name = AttrName(attr.name, op);
+    const std::string default_value_str = GetDefaultValueString(op, attr.name, attr.type_info.av_type);
+    const char *c_api_type = attr.type_info.c_api_type;
+    std::stringstream ss;
+
+    // 标量类型
+    if (strcmp(c_api_type, "int64_t ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(" << param_name << ", static_cast<int64_t>(" << default_value_str << "))";
+    } else if (strcmp(c_api_type, "float ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(" << param_name << ", static_cast<float>(" << default_value_str << "))";
+    } else if (strcmp(c_api_type, "bool ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(" << param_name << ", static_cast<bool>(" << default_value_str << "))";
+    } else if (strcmp(c_api_type, "C_DataType ") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(static_cast<ge::DataType>(" << param_name << "), " << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const char *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(ge::AscendString(" << param_name << "), ge::AscendString(" << default_value_str << "))";
+    }
+    // 简单列表类型
+    else if (strcmp(c_api_type, "const int64_t *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<int64_t>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<int64_t>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const float *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<float>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<float>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const bool *") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<bool>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<bool>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "const char **") == 0) {
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<ge::AscendString>(" << param_name << ", " << param_name << " + "
+         << param_name << "_num), std::vector<ge::AscendString>" << default_value_str << ")";
+    }
+    // 特殊类型
+    else if (strcmp(c_api_type, "const C_DataType *") == 0) {
+      std::string conversion_lambda = GenListDataTypeConversionLambda(param_name);
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<ge::DataType>(" << conversion_lambda
+         << "), std::vector<ge::DataType>" << default_value_str << ")";
+    } else if (IsListListIntType(attr)) {
+      std::string conversion_lambda = GenListListIntConversionLambda(param_name);
+      ss << "ge::es::CreateFromIfNotEqual(std::vector<std::vector<int64_t>>(" << conversion_lambda
+         << "), std::vector<std::vector<int64_t>>" << default_value_str << ")";
+    } else if (strcmp(c_api_type, "EsCTensor *") == 0) {
+      // Tensor 类型无法判等，因此一直设置
+      ss << "ge::es::CreateFrom(*" << GetStoredAttrTensorName(op, attr.name) <<")";
+    } else {
+      throw std::runtime_error(std::string("Unsupported optional attr type for default value comparison: ") +
+                               attr.type_info.av_type + ", " + attr.type_info.c_api_type);
+    }
+    return ss.str();
+  }
+
   static void GenSubgraphCheckAndStore(std::stringstream &css, const std::string& subgraph_name,
                                        const std::string &input_num, const std::string &output_num,
                                        const bool subgraph_compare_output_num = true,
@@ -689,7 +763,11 @@ class CGenerator : public ICodeGenerator {
         css << "              \"" << attr.name << "\"," << std::endl;
         css << "              " << attr.GetRequiredString() << "," << std::endl;
         css << "              \"" << attr.type_info.ir_type << "\"," << std::endl;
-        css << "              " << GenAttrValueInit(op, attr) << std::endl;
+        if (attr.is_required) {
+          css << "              " << GenAttrValueInit(op, attr) << std::endl;
+        } else {
+          css << "              " << GenOptionalAttrValueInit(op, attr) << std::endl;
+        }
         css << "          }," << std::endl;
       }
     }

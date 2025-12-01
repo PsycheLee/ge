@@ -566,41 +566,6 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
   }
 }
 
-Status InnerSession::RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<Tensor> &outputs) {
-  std::vector<GeTensor> ge_inputs;
-  const auto &input_list = inputs.GetTensorList();
-  if (dflow_session_impl_ != nullptr) {
-    GE_CHK_STATUS_RET(dflow_session_impl_->RunGraph(graph_id, input_list, outputs),
-                      "run graph in dflow session failed, graph_id=%u.", graph_id);
-    return SUCCESS;
-  }
-  UpdateThreadContext(graph_id);
-
-  const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
-
-  for (auto &item : input_list) {
-    ge_inputs.push_back(TensorAdapter::AsGeTensor(item));
-  }
-  std::vector<GeTensor> ge_outputs;
-  Status ret = graph_manager_.RunGraph(graph_id, ge_inputs, ge_outputs, session_id_);
-  domi::GetContext().out_nodes_map.clear();
-  domi::GetContext().user_out_nodes.clear();
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Run][Graph]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
-                      "GraphManager RunGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    return ret;
-  }
-  outputs.clear();
-  for (auto &item : ge_outputs) {
-    outputs.push_back(TensorAdapter::AsTensor(item));
-  }
-
-  GELOGI("[InnerSession:%lu] run graph success, graph_id=%u.", session_id_, graph_id);
-  return SUCCESS;
-}
-
 void InnerSession::UpdateThreadContextOptimize(uint32_t graph_id) {
   auto options = graph_manager_.GetGraphOptions(graph_id);
   if (options == nullptr) {
@@ -876,24 +841,6 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
   }
   GELOGI("[InnerSession:%lu] run graph async submit success, graph_id=%u.", session_id_, graph_id);
   return ret;
-}
-
-Status InnerSession::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs,
-                                   RunAsyncCallback callback) {
-  GELOGI("[InnerSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
-  UpdateThreadContext(graph_id);
-  const auto &input_list = inputs.GetTensorList();
-  Status ret = graph_manager_.RunGraphAsync(graph_id, input_list, session_id_, callback);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
-                      "GraphManager RunGraphAsync failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    return ret;
-  }
-  GELOGI("[InnerSession:%lu] run graph async submit success, graph_id=%u.", session_id_, graph_id);
-  return SUCCESS;
 }
 
 const GraphManager &InnerSession::getGraphManagerObj() const { return graph_manager_; }

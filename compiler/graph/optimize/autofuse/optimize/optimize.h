@@ -92,6 +92,8 @@ class Optimizer {
   static bool IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) ;
   void RefreshGroupRelation(size_t index, std::map<std::string, ge::Expression> &var_relations,
                             ScheduleTask &schedule_task, ascir::ScheduledResult &schedule_result) const;
+  static Status InitializeScheduledResults(std::vector<ascir::ScheduledResult> &scheduled_results_cur,
+                                           ScheduleTask &schedule_task);
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
                        std::vector<ascir::ScheduledResult> &scheduled_results) const;
   static void TryEnableGroupParallel(ascir::FusedScheduledResult &fused_scheduled_result);

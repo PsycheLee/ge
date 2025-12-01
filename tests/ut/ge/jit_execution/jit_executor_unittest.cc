@@ -24,10 +24,11 @@
 #include "jit_execution/utils/partitioner/binary_partitioner.h"
 #include "utils/taskdef_builder.h"
 #include "api/aclgrph/option_utils.h"
+#include "error_codes/rt_error_codes.h"
 
 using namespace testing;
 using namespace ge;
-
+bool test_callback_called = false;
 class JitExecutorUT : public testing::Test {
  protected:
   void SetUp() override {
@@ -163,6 +164,115 @@ TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(JitExecutorUT, RunGraphAsyncAutoFuse) {
+  std::map<AscendString, AscendString> options;
+  options["ge.inputBatchCpy"] = "1";
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  const auto session_ptr = new Session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+
+  // invalid graph id
+  // RunGraphAsync submit failed
+  test_callback_called = false;
+  auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
+    EXPECT_NE(status, SUCCESS);
+    test_callback_called = true;
+  };
+
+  std::vector<int64_t> input_data_1(2 * 2, 0);
+  TensorDesc desc_1(Shape({2, 2}));
+  desc_1.SetPlacement(Placement::kPlacementDevice);
+  ge::Tensor input_tensor_1{desc_1};
+  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int64_t));
+  inputs.emplace_back(input_tensor_1);
+
+  std::vector<int64_t> input_data_2(2 * 2, 0);
+  TensorDesc desc_2(Shape({2, 2}));
+  desc_2.SetPlacement(Placement::kPlacementDevice);
+  ge::Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
+  inputs.emplace_back(input_tensor_2);
+
+  dlog_setlevel(0, 0, 0);
+
+  // get graph_node fail
+  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  // after RunGraphAsync run failed before, RunGraphAsync submit success
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called, true);
+  RuntimeStub::UnInstall(nullptr);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
+  RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  RuntimeStub::Install(&rts_stub);
+  delete session_ptr;
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  RTS_STUB_SETUP();
+}
+
+TEST_F(JitExecutorUT, RunGraphAsyncAutoFuseFallback) {
+  std::map<AscendString, AscendString> options;
+  options["ge.inputBatchCpy"] = "1";
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  const auto session_ptr = new Session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+
+  // invalid graph id
+  // RunGraphAsync submit failed
+  test_callback_called = false;
+  auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
+    EXPECT_NE(status, SUCCESS);
+    test_callback_called = true;
+  };
+
+  std::vector<int64_t> input_data_1(2 * 2, 0);
+  TensorDesc desc_1(Shape({2, 2}));
+  desc_1.SetPlacement(Placement::kPlacementDevice);
+  ge::Tensor input_tensor_1{desc_1};
+  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int64_t));
+  inputs.emplace_back(input_tensor_1);
+
+  std::vector<int64_t> input_data_2(2 * 2, 0);
+  TensorDesc desc_2(Shape({2, 2}));
+  desc_2.SetPlacement(Placement::kPlacementDevice);
+  ge::Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
+  inputs.emplace_back(input_tensor_2);
+
+  // get graph_node fail
+  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  // after RunGraphAsync run failed before, RunGraphAsync submit success
+  dlog_setlevel(0, 0, 0);
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called, true);
+  RuntimeStub::UnInstall(nullptr);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+  RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  RuntimeStub::Install(&rts_stub);
+  delete session_ptr;
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  RTS_STUB_SETUP();
 }
 
 /*
@@ -573,6 +683,25 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
 //  auto stream = rts_stub.GetAllRtStreams().at(0);
 //  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
 //  EXPECT_NE(allocator, nullptr); // required 1 allocator
+//
+//  // 4 准备执行接口的入参并触发执行
+//  std::vector<int64_t> output_shape_dim = {100};
+//  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+//  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+//  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+//  Tensor tensor(td);
+//  std::vector<Tensor> inputs{tensor, tensor};
+//  std::vector<Tensor> outputs;
+//  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+//    EXPECT_EQ(status, SUCCESS);
+//    EXPECT_EQ(outputs.size(), 1);
+//    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), output_shape_dim);
+//    return SUCCESS;
+//  };
+//
+//  UserGraphExecution task(inputs, callback);
+//  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+//  EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 //
 //  // 5 清理本用例相关资源
 //  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);

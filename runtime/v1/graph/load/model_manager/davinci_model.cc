@@ -3921,7 +3921,7 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
       enable_input_batch_cpy_ = false;
       GELOGW("The switch of input_batch_cpy is open but only one input exists, not enable batch memcpy");
     } else {
-      ResetBatchMemcpyArgs();
+      ResetMemcpyBatchParams();
       GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
     }
   }
@@ -3970,20 +3970,16 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
 
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     // 目前只有开启了批拷贝开关+H2D场景支持batch memcpy
+    memcpy_batch_params_.device_id = cur_device_id;
     if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
       GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
-      GELOGD("Prepare data for batch memcpy, idx: %zu", idx);
-      BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = data_buf, .data_size = data_size, .mem_addr = mem_addr};
-      PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+      MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
+      TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
     }
   }
 
-  if (enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
-    return TryBatchMemcpy(batch_memcpy_args_);
-  }
-
-  return SUCCESS;
+  return TensorTransUtils::TryBatchMemcpy(memcpy_batch_params_);
 }
 
 Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
@@ -4055,7 +4051,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
   int32_t cur_device_id = -1;
   if (enable_input_batch_cpy_) {
     GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
-    ResetBatchMemcpyArgs();
+    ResetMemcpyBatchParams();
   }
   size_t idx = 0;
 
@@ -4070,85 +4066,27 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
            data_size, data_buf.length);
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     // 目前只有H2D场景支持batch memcpy
+    memcpy_batch_params_.device_id = cur_device_id;
     if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
       GELOGD("Call rtMemcpy for non_merge_copy_indexs");
       GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
-      GELOGD("Prepare data to batch memcpy for non_merge_copy_indexs, idx: %zu", idx);
-      BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = data_buf, .data_size = data_size, .mem_addr = mem_addr};
-      PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+      MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
+      TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
     }
   }
 
-  if (enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
-    return TryBatchMemcpy(batch_memcpy_args_);
-  }
-
-  return SUCCESS;
+  return TensorTransUtils::TryBatchMemcpy(memcpy_batch_params_);
 }
 
-void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) const {
-  output.dsts.emplace_back(input.mem_addr);
-  output.srcs.emplace_back(input.data_buf.data);
-  output.sizes.emplace_back(input.data_buf.length);
-  output.attr_idxs.emplace_back(idx);
-
-  rtMemcpyBatchAttr attr;
-  attr.srcLoc.type = (input.data_buf.placement == kPlaceHostData) ? RT_MEMORY_LOC_HOST : RT_MEMORY_LOC_DEVICE;
-  if (attr.srcLoc.type == RT_MEMORY_LOC_DEVICE) {
-    attr.srcLoc.id = input.device_id;
-  }
-  attr.dstLoc.type = RT_MEMORY_LOC_DEVICE;
-  attr.dstLoc.id = input.device_id;
-  output.attrs.emplace_back(attr);
-
-  output.fallback_copy_infos.push_back({input.mem_addr, input.data_buf.data, input.data_buf.length, input.data_buf.placement, input.data_size});
-  idx++;
-}
-
-Status DavinciModel::TryBatchMemcpy(BatchMemcpyArgs &args) const {
-  if (args.dsts.size() == 1) {
-    GELOGW("The switch of input_batch_cpy is open but only one input remains, not enable batch memcpy");
-    GE_ASSERT_TRUE(args.fallback_copy_infos.size() == 1);
-    const auto data_buf = args.fallback_copy_infos[0];
-    const auto kind = GetRtMemcpyKindByPlacement(data_buf.src_placement, true);
-    return rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, kind);
-  }
-  size_t fail_idx = -1;
-  rtError_t ret =
-      rtsMemcpyBatch(const_cast<void **>(args.dsts.data()), const_cast<void **>(args.srcs.data()),
-                     const_cast<size_t *>(args.sizes.data()), args.dsts.size(), const_cast<rtMemcpyBatchAttr *>(args.attrs.data()),
-                     const_cast<size_t *>(args.attr_idxs.data()), args.attrs.size(), &fail_idx);
-  if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
-    GELOGW("Batch memcpy not supported, ret=%d, fallback to individual memcpy.", ret);
-    for (const auto &data_buf : args.fallback_copy_infos) {
-      const auto kind = GetRtMemcpyKindByPlacement(data_buf.src_placement, true);
-      rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, kind);
-      if (single_ret != RT_ERROR_NONE) {
-        GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
-        return RT_FAILED;
-      }
-    }
-    GELOGI("Fallback individual memcpy completed successfully for %zu items", args.fallback_copy_infos.size());
-    return SUCCESS;
-  }
-
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "Batch memcpy failed, ret=%d, failed index=%zu", ret, fail_idx);
-    return RT_FAILED;
-  }
-
-  GELOGI("Batch memcpy success for %zu items", args.dsts.size());
-  return SUCCESS;
-}
-
-void DavinciModel::ResetBatchMemcpyArgs() {
-  batch_memcpy_args_.dsts.clear();
-  batch_memcpy_args_.srcs.clear();
-  batch_memcpy_args_.sizes.clear();
-  batch_memcpy_args_.attr_idxs.clear();
-  batch_memcpy_args_.attrs.clear();
-  batch_memcpy_args_.fallback_copy_infos.clear();
+void DavinciModel::ResetMemcpyBatchParams() {
+  memcpy_batch_params_.dsts.clear();
+  memcpy_batch_params_.dst_aligned_sizes.clear();
+  memcpy_batch_params_.srcs.clear();
+  memcpy_batch_params_.src_sizes.clear();
+  memcpy_batch_params_.attrs.clear();
+  memcpy_batch_params_.attr_idxs.clear();
+  memcpy_batch_params_.device_id = 0;
 }
 
 void DavinciModel::InitBatchMemcpyH2d() {

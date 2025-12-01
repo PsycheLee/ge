@@ -9,6 +9,7 @@
 #include "graph/tensor.h"
 #include "common/checker.h"
 #include "ge_api_c_wrapper_utils.h"
+#include "graph/utils/tensor_value_utils.h"
 #include <iostream>
 #include <memory>
 
@@ -55,6 +56,26 @@ void GeApiWrapper_Tensor_DestroyEsCTensor(EsCTensor *tensor) {
   delete ts;
 }
 
+
+graphStatus GeApiWrapper_Tensor_GetShape(EsCTensor *tensor, int64_t **dims, size_t *dims_num) {
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  auto dims_vec = ts->GetTensorDesc().GetShape().GetDims();
+  *dims = VecDimsToArray(dims_vec, dims_num);
+  return GRAPH_SUCCESS;
+}
+
+void GeApiWrapper_Tensor_FreeDimsArray(int64_t *dims) {
+  delete[] dims;
+}
+
+const char *GeApiWrapper_Tensor_GetData(EsCTensor *tensor) {
+  GE_ASSERT_NOTNULL(tensor);
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  auto data_type = ts->GetDataType();
+  auto str_val = TensorValueUtils::ConvertTensorValue(*ts, data_type, ",", false);
+  AscendString asc(str_val.c_str());
+  return AscendStringToChar(asc);
+}
 #ifdef __cplusplus
 }
 #endif

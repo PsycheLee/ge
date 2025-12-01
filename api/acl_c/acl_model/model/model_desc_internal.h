@@ -10,8 +10,8 @@
 #ifndef ACL_MODEL_DESC_INTERNAL_H
 #define ACL_MODEL_DESC_INTERNAL_H
 
-#include "acl_base.h"
-#include "acl_mdl.h"
+#include "acl/acl_base.h"
+#include "acl/acl_mdl.h"
 #include "vector.h"
 
 #define ACL_MAX_TENSOR_NAME_LEN 128

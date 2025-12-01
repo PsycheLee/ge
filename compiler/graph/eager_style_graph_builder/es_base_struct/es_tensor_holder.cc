@@ -10,7 +10,6 @@
 #include "es_c_graph_builder.h"
 #include "es_graph_builder.h"
 #include "graph/gnode.h"
-#include "graph/ge_error_codes.h"
 #include "common/checker.h"
 
 #ifdef _MSC_VER
@@ -20,7 +19,7 @@
 #endif
 
 #define DEFINE_WEAK_OP_FUNCTION(op_name)                                                      \
-  WEAK_SYMBOL EsCTensorHolder *Es##op_name(EsCTensorHolder *x1, EsCTensorHolder *x2) {        \
+  WEAK_SYMBOL EsCTensorHolder *Es##op_name(const EsCTensorHolder *x1, const EsCTensorHolder *x2) {        \
     (void)x1;                                                                                 \
     (void)x2;                                                                                 \
     GE_ASSERT(false,                                                                          \
@@ -49,6 +48,11 @@ DEFINE_WEAK_OP_FUNCTION(Div)
 #endif
 
 namespace ge::es {
+int32_t EsTensorHolder::GetProducerOutIndex() const{
+  GE_ASSERT_NOTNULL(tensor_holder_);
+  return tensor_holder_->GetOutIndex();
+}
+
 GNode *EsTensorHolder::GetProducer() {
   GE_ASSERT_NOTNULL(tensor_holder_);
   return &(tensor_holder_->GetProducer());

@@ -22,31 +22,32 @@ using HcomFusionOptimizerPtr = std::shared_ptr<hccl::HcomFusionOptimizer>;
 
 namespace hccl {
 class HcomPlugin {
-public:
-    static HcomPlugin& Instance();
-    ge::Status Initialize(const std::map<string, string>& options);
-    ge::Status Finalize();
-    void GetOpsKernelInfoStores(map<string, OpsKernelInfoStorePtr> &opKernInfos);
-    void GetOpsKernelInfoPtr(HcomOpsKernelInfoStorePtr &opsKernelInfoStoreInfoPtr);
-    void GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graphOptimizers);
-private:
-    HcomPlugin();
-    ~HcomPlugin();
-    ge::Status InitializeHcom(const std::map<string, string>& options, HcomInitConfig *comConfig);
-    ge::Status ProfilingModeParser(const std::map<string, string> &options);
-    HcclResult ConfigHcclDeterministic(const std::map<string, string> &options, HcomInitConfig *comConfig);
-    HcclResult ConfigHcclAlgo(const std::map<string, string> &options, HcomInitConfig *comConfig);
-    HcclResult ConfigHcclExecTimeOut(const std::map<string, string> &options, HcomInitConfig *comConfig);
-    static HcclResult HcomSetGroupToTopoInfo(const char *group, uint32_t rankSize);
-    static void HcomUnsetGroupToTopoInfo(const char *group);
-    int initializeCount_;
-    HcomOpsKernelInfoStorePtr hcomOpsKernelInfoStoreInfoPtr_;
-    HcomGraphOptimizerPtr hcomGraphOptimizerPtr_;
-    HcomFusionOptimizerPtr hcomFusionOptimizerPtr_;
+ public:
+  static HcomPlugin &Instance();
+  ge::Status Initialize(const std::map<string, string> &options);
+  ge::Status Finalize();
+  void GetOpsKernelInfoStores(map<string, OpsKernelInfoStorePtr> &opKernInfos);
+  void GetOpsKernelInfoPtr(HcomOpsKernelInfoStorePtr &opsKernelInfoStoreInfoPtr);
+  void GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graphOptimizers);
+
+ private:
+  HcomPlugin();
+  ~HcomPlugin();
+  ge::Status InitializeHcom(const std::map<string, string> &options, HcomInitConfig *comConfig);
+  ge::Status ProfilingModeParser(const std::map<string, string> &options);
+  HcclResult ConfigHcclDeterministic(const std::map<string, string> &options, HcomInitConfig *comConfig);
+  HcclResult ConfigHcclAlgo(const std::map<string, string> &options, HcomInitConfig *comConfig);
+  HcclResult ConfigHcclExecTimeOut(const std::map<string, string> &options, HcomInitConfig *comConfig);
+  static HcclResult HcomSetGroupToTopoInfo(const char *group, uint32_t rankSize);
+  static void HcomUnsetGroupToTopoInfo(const char *group);
+  int initializeCount_;
+  HcomOpsKernelInfoStorePtr hcomOpsKernelInfoStoreInfoPtr_;
+  HcomGraphOptimizerPtr hcomGraphOptimizerPtr_;
+  HcomFusionOptimizerPtr hcomFusionOptimizerPtr_;
 };
 
 bool GetMasterInfo(const std::map<string, string> &options, std::string &masterIp, std::string &masterPort,
-    std::string &masterDeviceId);
+                   std::string &masterDeviceId);
 bool GetRankInfo(const std::map<string, string> &options, std::string &rankIp, std::string &rankSize);
-}
+}  // namespace hccl
 #endif

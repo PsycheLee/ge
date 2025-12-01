@@ -46,84 +46,84 @@ constexpr uint32_t DEFAULT_SERVER_NUM = 128;
 const float SYNC_COST_FIXED = 0.0001f;
 
 struct TopoInfo {
-    std::string algorithm;
-    int gpuNum;              // 平面内芯片数量
-    std::string topoType;
-    float fixedJitter;       // 通信抖动
-    float syncCostPerPort; // 多端口同步开销
-    float bwPerGpu;         // 芯片出口有效带宽
-    float bwPortPerGpu;    // 芯片出口带宽端口数
-    float costSync;          // 单次同步开销
-    float bwComputation;     // 计算带宽
-    int topoStackNum;       // 平面数量
-    int deviceMemory;        // 单芯片显存大小
+  std::string algorithm;
+  int gpuNum;  // 平面内芯片数量
+  std::string topoType;
+  float fixedJitter;      // 通信抖动
+  float syncCostPerPort;  // 多端口同步开销
+  float bwPerGpu;         // 芯片出口有效带宽
+  float bwPortPerGpu;     // 芯片出口带宽端口数
+  float costSync;         // 单次同步开销
+  float bwComputation;    // 计算带宽
+  int topoStackNum;       // 平面数量
+  int deviceMemory;       // 单芯片显存大小
 };
 
 class Topology {
-public:
-    Topology();
-    explicit Topology(struct TopoInfo &topoInfo);
-    virtual ~Topology();
-    float CalculateJitter() const;
+ public:
+  Topology();
+  explicit Topology(struct TopoInfo &topoInfo);
+  virtual ~Topology();
+  float CalculateJitter() const;
 
-    virtual float CalculateCost(const Communication &op, float size, std::vector<int> &slices, int divisor) const;
+  virtual float CalculateCost(const Communication &op, float size, std::vector<int> &slices, int divisor) const;
 
-    virtual float CalculateStartUpCost(const Communication &op, float size, std::vector<int> &slices,
-       int divisor) const;
+  virtual float CalculateStartUpCost(const Communication &op, float size, std::vector<int> &slices, int divisor) const;
 
-    virtual float CalculateXferCost(const Communication &op, float size, std::vector<int> &slices) const;
+  virtual float CalculateXferCost(const Communication &op, float size, std::vector<int> &slices) const;
 
-    virtual float CalculateComputeCost(const Communication &op, float size, std::vector<int> &slices) const;
+  virtual float CalculateComputeCost(const Communication &op, float size, std::vector<int> &slices) const;
 
-    virtual float CalculateSyncCost(const Communication &op, float size, std::vector<int> &slices) const;
+  virtual float CalculateSyncCost(const Communication &op, float size, std::vector<int> &slices) const;
 
-    virtual float CalculateBubbleCost(const Communication &op, float size, std::vector<int> &slices) const;
+  virtual float CalculateBubbleCost(const Communication &op, float size, std::vector<int> &slices) const;
 
-    virtual float CalculateFixedCost(const Communication &op, float size, std::vector<int> &slices) const;
+  virtual float CalculateFixedCost(const Communication &op, float size, std::vector<int> &slices) const;
 
-    std::string algorithm_;
-    int gpuNum_;
-    float bwComputation_;
-private:
-    float portNum_;
-    float bw_;
-    std::string topoType_;
-    float syncCostPerXfer_;
-    float syncCostPerPort_;
-    float syncCostFixed_;
-    float fixedJitter_;
+  std::string algorithm_;
+  int gpuNum_;
+  float bwComputation_;
+
+ private:
+  float portNum_;
+  float bw_;
+  std::string topoType_;
+  float syncCostPerXfer_;
+  float syncCostPerPort_;
+  float syncCostFixed_;
+  float fixedJitter_;
 };
 
 class Mesh : public Topology {
-public:
-    explicit Mesh(struct TopoInfo &topo_info);
-    ~Mesh() override;
+ public:
+  explicit Mesh(struct TopoInfo &topo_info);
+  ~Mesh() override;
 
-    float CalculateComputeCost(const Communication &op, float size, std::vector<int> &slices) const override;
+  float CalculateComputeCost(const Communication &op, float size, std::vector<int> &slices) const override;
 };
 
 class Ring : public Topology {
-public:
-    explicit Ring(struct TopoInfo &topo_info);
-    ~Ring() override;
+ public:
+  explicit Ring(struct TopoInfo &topo_info);
+  ~Ring() override;
 };
 
 class Torus2D : public Topology {
-public:
-    explicit Torus2D(struct TopoInfo &topo_info);
-    ~Torus2D() override;
+ public:
+  explicit Torus2D(struct TopoInfo &topo_info);
+  ~Torus2D() override;
 };
 
 class Star : public Topology {
-public:
-    explicit Star(struct TopoInfo &topo_info);
-    ~Star() override;
+ public:
+  explicit Star(struct TopoInfo &topo_info);
+  ~Star() override;
 };
 
 class Tree : public Topology {
-public:
-    explicit Tree(struct TopoInfo &topo_info);
-    ~Tree() override;
+ public:
+  explicit Tree(struct TopoInfo &topo_info);
+  ~Tree() override;
 };
 
 #endif
