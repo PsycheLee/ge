@@ -168,6 +168,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern_matcher.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/subgraph_boundary.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern_matcher_config.h
         DESTINATION ${BUILD_COMPONENT}/include/ge/fusion
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pass/decompose_pass.h
@@ -385,6 +386,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
             ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/tensor_data_type.h
             DESTINATION ${BUILD_COMPONENT}/include/flow_func
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/dflow/deployer/monitor_cpu.sh
+            DESTINATION ${BUILD_COMPONENT}/bin
+            RENAME "monitor.sh")
     install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz OPTIONAL
             DESTINATION ${BUILD_COMPONENT}/lib64)
     install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so OPTIONAL

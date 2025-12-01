@@ -24,7 +24,6 @@
 namespace gert {
 namespace bg {
 namespace {
-std::mutex cust_op_mutex;
 const char *const kSmallShapeHostcpu = "SmallShapeHostcpu";
 
 using CustAICPUKernelPtr = std::shared_ptr<ge::OpKernelBin>;
@@ -106,34 +105,12 @@ ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const Val
                                    const ValueHolderPtr &block_dim, const domi::KernelDef &kernel_def,
                                    const ge::OpDescPtr &op_desc, const ValueHolderPtr &ext_info_handler,
                                    const ValueHolderPtr &function_handle) {
-  const uint32_t kernel_type = kernel_def.context().kernel_type();
-  // for cust aicpu task
-  if (static_cast<ge::ccKernelType>(kernel_type) == ge::ccKernelType::CUST_AI_CPU) {
-    const std::lock_guard<std::mutex> lk(cust_op_mutex);
-    bool has_so_loaded = false;
-    const auto &so_name = kernel_def.so_name();
-    AicpuResourceManager::GetInstance().HasLoadedCustAicpuSo(so_name, has_so_loaded);
-    if (!has_so_loaded) {
-      GELOGI("aicpu cc launch kernel in, op name %s, so name %s", op_desc->GetName().c_str(), so_name.c_str());
-      auto launch_cust = FrameSelector::OnInitRoot([&so_name, &op_desc]() -> std::vector<ValueHolderPtr> {
-        auto so_name_holder = bg::ValueHolder::CreateConst(so_name.c_str(), so_name.size() + 1, true);
-        const CustAICPUKernelPtr aicpu_kernel_ptr =
-            op_desc->TryGetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL, CustAICPUKernelPtr());
-        ge::OpKernelBin *aicpu_kernel = aicpu_kernel_ptr.get();
-        GE_ASSERT_NOTNULL(aicpu_kernel);
-        auto aicpu_kernel_holder = bg::ValueHolder::CreateConst(&aicpu_kernel, sizeof(uintptr_t));
-        auto launch_cust_local =
-            bg::ValueHolder::CreateSingleDataOutput("LaunchAicpuCustKernel", {aicpu_kernel_holder, so_name_holder});
-        bg::ValueHolder::CreateVoidGuarder("ClearAicpuCustKernel", launch_cust_local, {});
-        return {launch_cust_local};
-      });
-    }
-  }
-
+  (void)op_desc;
   std::vector<ValueHolderPtr> inputs;
   inputs.emplace_back(args_handler);
   inputs.emplace_back(stream);
   inputs.emplace_back(block_dim);
+  const uint32_t kernel_type = kernel_def.context().kernel_type();
   inputs.emplace_back(ValueHolder::CreateConst(&kernel_type, sizeof(kernel_type)));
   // This is for GE dump log
   inputs.emplace_back(ext_info_handler);

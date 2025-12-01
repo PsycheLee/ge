@@ -43,7 +43,15 @@ class MockRuntime : public RuntimeStub {
   MOCK_METHOD3(rtsFuncGetByName, int32_t(const rtBinHandle binHandle, const char *kernelName,
                                          rtFuncHandle *funcHandle));
   MOCK_METHOD5(rtsLaunchCpuKernel, int32_t(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
-                                           const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo));                                             
+                                           const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo));
+
+  MOCK_METHOD4(rtsBinaryLoadFromData, int32_t(const void * const data, const uint64_t length, const rtLoadBinaryConfig_t * const optionalCfg,
+                                              rtBinHandle *handle));
+  MOCK_METHOD4(rtsRegisterCpuFunc, int32_t(const rtBinHandle binHandle, const char_t * const funcName,
+                                           const char_t * const kernelName, rtFuncHandle *funcHandle));
+  MOCK_METHOD8(rtsLaunchKernelWithHostArgs, int32_t(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                                    rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
+                                                    rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum));
 };
 
 std::shared_ptr<MockRuntime> MockForKernelLaunchWithHostMemInput();

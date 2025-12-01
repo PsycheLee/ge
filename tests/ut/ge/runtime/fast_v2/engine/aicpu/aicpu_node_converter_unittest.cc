@@ -30,6 +30,7 @@
 #include "faker/fake_value.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "aicpu/kernel/aicpu_bin_handler.h"
 
 using namespace ge;
 namespace gert {
@@ -168,6 +169,12 @@ TEST_F(AicpuNodeConverterUT, TestAicpCCInitNode) {
 }
 
 TEST_F(AicpuNodeConverterUT, ConvertAicpuCCNodeWithWorkSpaceInfo) {
+  const std::string so_name = "libcust_add.so";
+  vector<char> buffer(1, 'a');
+  ge::OpKernelBinPtr bin = std::make_shared<ge::OpKernelBin>("op", std::move(buffer));
+  rtBinHandle handle = nullptr;
+  CustBinHandlerManager::Instance().LoadAndGetBinHandle(so_name, bin, handle);
+
   auto graph = ShareGraph::BuildSingleNodeGraph();
   auto add_op_desc = graph->FindNode("add1")->GetOpDesc();
   AttrUtils::SetInt(add_op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 4);
@@ -177,6 +184,7 @@ TEST_F(AicpuNodeConverterUT, ConvertAicpuCCNodeWithWorkSpaceInfo) {
   mem_type.push_back(ge::AicpuWorkSpaceType::CUST_LOG);
   ge::AttrUtils::SetListInt(add_op_desc, ge::TVM_ATTR_NAME_WORKSPACE_TYPE, mem_type);
   ge::AttrUtils::SetBool(add_op_desc, "_cust_aicpu_flag", true);
+  ge::AttrUtils::SetStr(add_op_desc, "kernelSo", "libcust_add.so");
   AiCpuCCTaskDefFaker aicpu_task_def_faker;
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(true)).Build();

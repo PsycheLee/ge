@@ -36,7 +36,7 @@
 #include "kernel/memory/host_mem_allocator.h"
 #include "core/utils/tensor_utils.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "aicpu_json_load_manager.h"
+#include "aicpu_bin_handler.h"
 
 using namespace ge;
 
@@ -215,22 +215,27 @@ ge::graphStatus AicpuLaunchTfKernel(KernelContext *context) {
   GE_ASSERT_NOTNULL(args_handler);
   GE_ASSERT_NOTNULL(function_handler);
   const auto &op_name = args_handler->GetNodeName();
-  JsonLoadManger::SetSuportedNewLaunchFlag();
-  if (!JsonLoadManger::IsSupportedNewLaunch() || *function_handler == nullptr) {
-    GELOGI("launch tf kernel %s with compatiable.", op_name.c_str());
+  if (!OpJsonBinHandler::IsSupportBinHandle() || *function_handler == nullptr) {
+    GELOGI("launch tf kernel %s with compatable.", op_name.c_str());
     const auto &arg_ex = args_handler->GetArgsEx();
     GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rtKernelType_t::KERNEL_TYPE_FWK, op_name.c_str(), 1U, &arg_ex, nullptr,
                                                   stream, RT_KERNEL_DEFAULT));
   } else {
-    GELOGI("launch tf kernel %s with new interface.", op_name.c_str());
-    rtKernelLaunchCfg_t kernel_launch_cfg = {nullptr, 0u};
-    auto launch_kernel_attr = ge::MakeUnique<rtLaunchKernelAttr_t>();
-    GE_ASSERT_NOTNULL(launch_kernel_attr);
-    kernel_launch_cfg.attrs = launch_kernel_attr.get();
-    rtCpuKernelArgs_t args_info = { };
-    args_info.baseArgs = args_handler->GetArgsEx();
-    GE_ASSERT_RT_OK(rtsLaunchCpuKernel(*function_handler, 1U, stream, &kernel_launch_cfg, &args_info));
-  }                                     
+    std::vector<rtPlaceHolderInfo_t> placeHolder_info;
+    for (const auto &kernel_info : args_handler->GetKernelOffset()) {
+      placeHolder_info.emplace_back(rtPlaceHolderInfo_t({kernel_info.addrOffset, kernel_info.dataOffset}));
+    }
+
+    for (const auto &host_Info : args_handler->GetHostInputOffset()) {
+      placeHolder_info.emplace_back(rtPlaceHolderInfo_t({host_Info.addrOffset, host_Info.dataOffset}));
+    }
+    GELOGI("launch tf kernel %s with new interface, place_size=%lu, args_size=%lu",
+      op_name.c_str(), placeHolder_info.size(), args_handler->GetArgsEx().argsSize);
+    rtLaunchKernelAttr_t launch_attr = {};
+    rtKernelLaunchCfg_t cfg = {&launch_attr, 0UL};
+    GE_ASSERT_RT_OK(rtsLaunchKernelWithHostArgs(*function_handler, 1U, stream, &cfg, args_handler->GetArgsEx().args,
+      args_handler->GetArgsEx().argsSize, placeHolder_info.data(), placeHolder_info.size()));
+  }
   return DistributeAsyncWaitTask(stream, op_name, args_handler);
 }
 REGISTER_KERNEL(AicpuLaunchTfKernel).RunFunc(AicpuLaunchTfKernel).TracePrinter(PrintTfLaunchArgs);
@@ -247,56 +252,37 @@ ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
   uint32_t flag = RT_KERNEL_DEFAULT;
   uint32_t rt_kernel_type = static_cast<uint32_t>(rtKernelType_t::KERNEL_TYPE_AICPU);
   const auto &op_name = args_handler->GetNodeName();
-  JsonLoadManger::SetSuportedNewLaunchFlag();
-  if (kernel_type == ccKernelType::CUST_AI_CPU || !JsonLoadManger::IsSupportedNewLaunch()
-      || *function_handler == nullptr) {
+  if ((!OpJsonBinHandler::IsSupportBinHandle()) || (*function_handler == nullptr)) {
     if (kernel_type == ccKernelType::CUST_AI_CPU) {
       flag |= static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU);
       rt_kernel_type = static_cast<uint32_t>(rtKernelType_t::KERNEL_TYPE_AICPU_CUSTOM);
     }
-    GELOGI("launch cc kernel %s with compatiable, kernel_type is %u.", op_name.c_str(), kernel_type);
+    GELOGI("launch cc kernel %s with compatable, kernel_type is %u.", op_name.c_str(), kernel_type);
     const auto &arg_ex = args_handler->GetArgsEx();
     GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type,
                     op_name.c_str(), block_dim, &arg_ex, nullptr, stream, flag));
   } else {
-    GELOGI("launch cc kernel %s with new interface.", op_name.c_str());
-    rtKernelLaunchCfg_t kernel_launch_cfg = {nullptr, 0u};
-    auto launch_kernel_attr = ge::MakeUnique<rtLaunchKernelAttr_t>();
-    GE_ASSERT_NOTNULL(launch_kernel_attr);
-    kernel_launch_cfg.attrs = launch_kernel_attr.get();
-    rtCpuKernelArgs_t args_info = { };
-    args_info.baseArgs = args_handler->GetArgsEx();
-    GE_ASSERT_RT_OK(rtsLaunchCpuKernel(*function_handler, block_dim, stream, &kernel_launch_cfg, &args_info));
-  }  
+    std::vector<rtPlaceHolderInfo_t> placeHolder_info;
+    for (auto &kernel_info : args_handler->GetKernelOffset()) {
+      placeHolder_info.emplace_back(rtPlaceHolderInfo_t({kernel_info.addrOffset, kernel_info.dataOffset}));
+    }
+ 
+    for (auto &host_Info : args_handler->GetHostInputOffset()) {
+      placeHolder_info.emplace_back(rtPlaceHolderInfo_t({host_Info.addrOffset, host_Info.dataOffset}));
+    }
+
+    GELOGI("launch cc kernel %s with new interface, block_dim=%u, place_size=%lu, args_size=%lu",
+      op_name.c_str(), block_dim, placeHolder_info.size(), args_handler->GetArgsEx().argsSize);
+    rtLaunchKernelAttr_t launch_attr = {};
+    rtKernelLaunchCfg_t cfg = {&launch_attr, 0UL};
+    GE_ASSERT_RT_OK(rtsLaunchKernelWithHostArgs(*function_handler, block_dim, stream, &cfg,
+      args_handler->GetArgsEx().args, args_handler->GetArgsEx().argsSize,
+      placeHolder_info.data(), placeHolder_info.size()));
+  }
+
   return DistributeAsyncWaitTask(stream, op_name, args_handler);
 }
 REGISTER_KERNEL(AicpuLaunchCCKernel).RunFunc(AicpuLaunchCCKernel).TracePrinter(PrintCCLaunchArgs);
-
-struct SharedPtrNoDeleter {
-    void operator()(ge::OpKernelBin*) {}
-};
-
-ge::graphStatus LaunchAicpuCustKernel(KernelContext *context) {
-  GE_ASSERT_NOTNULL(context);
-  const auto aicpu_kernel_holder = context->GetInputValue<ge::OpKernelBin*>(0U);
-  GE_ASSERT_NOTNULL(aicpu_kernel_holder);
-  const CustAICPUKernelPtr aicpu_kernel(aicpu_kernel_holder, SharedPtrNoDeleter());
-  GE_ASSERT_NOTNULL(aicpu_kernel);
-  auto so_name = context->GetInputValue<char *>(static_cast<size_t>(1));
-  bool loaded = false;
-  ge::ModelManager::GetInstance().LoadCustAicpuSo(aicpu_kernel, so_name, loaded);
-  GELOGI("launch aicpu cust kernel loaded=%d.", loaded);
-  ge::ModelManager::GetInstance().LaunchCustAicpuSo();
-  return SUCCESS;
-}
-REGISTER_KERNEL(LaunchAicpuCustKernel).RunFunc(LaunchAicpuCustKernel);
-
-ge::graphStatus ClearAicpuCustKernel(KernelContext *context) {
-  GE_ASSERT_NOTNULL(context);
-  ge::ModelManager::GetInstance().ClearAicpuSo();
-  return SUCCESS;
-}
-REGISTER_KERNEL(ClearAicpuCustKernel).RunFunc(ClearAicpuCustKernel);
 
 ge::graphStatus AicpuHostCompute(KernelContext *context) {
   auto args_handler = context->GetInputPointer<AicpuArgsHandler>(0U);

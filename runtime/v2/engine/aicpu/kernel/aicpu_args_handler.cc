@@ -12,6 +12,7 @@
 #include <iomanip>
 #include <cinttypes>
 #include "aicpu_ext_info_handle.h"
+#include "graph/op_kernel_bin.h"
 #include "graph/ge_error_codes.h"
 #include "graph/def_types.h"
 #include "register/kernel_registry.h"
@@ -28,7 +29,7 @@
 #include "core/debug/kernel_tracing.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "graph/types.h"
-#include "aicpu_json_load_manager.h"
+#include "aicpu_bin_handler.h"
 
 using namespace ge;
 
@@ -37,7 +38,7 @@ namespace {
 constexpr size_t kMaxTotalHostLen = 128U;
 
 enum class CommonBinArgsInfo {
- kJsonPath,
+ kOpDesc,
  kNodeType
 };
 
@@ -67,6 +68,11 @@ enum class TfArgsInfo {
   kSessionId,
   kStepId
 };
+
+const std::string kAttrJsonPath = "ops_json_path";
+const std::string kAttrCustAicpuFlag = "_cust_aicpu_flag";
+const std::string kAttrFuncName = "funcName";
+const std::string kAttrSoName = "kernelSo";
 } // namespace
 
 AicpuArgsHandler::~AicpuArgsHandler() {
@@ -359,43 +365,72 @@ ge::graphStatus BuildTfArgs(KernelContext *context) {
 REGISTER_KERNEL(BuildTfArgs).RunFunc(BuildTfArgs).OutputsCreator(CreateOutputsForAicpuArgs);
 
 ge::graphStatus BuildCCArgsFunctionHandle(KernelContext *context) {
-  auto json_path = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kJsonPath));
+  auto op_desc = context->GetInputValue<ge::OpDesc *>(static_cast<size_t>(CommonBinArgsInfo::kOpDesc));
   auto node_type = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kNodeType));
   auto func_handle = context->GetOutputPointer<rtFuncHandle>(0U);
-  GE_ASSERT_NOTNULL(json_path);
+  GE_ASSERT_NOTNULL(op_desc);
   GE_ASSERT_NOTNULL(node_type);
   GE_ASSERT_NOTNULL(func_handle);
-  std::string ops_json_path = json_path;
-  if (ops_json_path == "") {
-    *func_handle = nullptr;
-    GELOGI("Node[%s] attr ops_json_path is empty, can not get function handle.", node_type);
-    return ge::GRAPH_SUCCESS;
+
+  rtBinHandle bin_handle = nullptr;
+  bool custom_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc, kAttrCustAicpuFlag, custom_flag);
+  if (!custom_flag) {
+    std::string json_path;
+    (void)ge::AttrUtils::GetStr(op_desc, kAttrJsonPath, json_path);
+    if (json_path == "") {
+      *func_handle = nullptr;
+      GELOGI("Node[%s] attr ops_json_path is empty, can not get function handle.", node_type);
+      return ge::GRAPH_SUCCESS;
+    }
+    GELOGI("Building aicpu bin handle, node_type=%s, json_path=%s", node_type, json_path.c_str());
+    GE_ASSERT_SUCCESS(AicpuJsonBinHandler::Instance().LoadBinary(json_path));
+    bin_handle = AicpuJsonBinHandler::Instance().GetBinHandle();
+    GE_ASSERT_NOTNULL(bin_handle);
+    GE_ASSERT_SUCCESS(rtsFuncGetByName(bin_handle, node_type, func_handle));
+  } else {
+    std::string func_name;
+    (void)ge::AttrUtils::GetStr(op_desc, kAttrFuncName, func_name);
+    std::string so_name;
+    (void)ge::AttrUtils::GetStr(op_desc, kAttrSoName, so_name);
+    GELOGI("Building custom aicpu bin handle, node_type=%s, so_name=%s, func_name=%s",
+           node_type, so_name.c_str(), func_name.c_str());
+    // Only first cust aicpu op in subgraph has so buffer
+    const std::shared_ptr<ge::OpKernelBin> so_buffer = op_desc->TryGetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL,
+                                                                              std::shared_ptr<ge::OpKernelBin>());
+    if (so_buffer != nullptr) {
+      GE_ASSERT_SUCCESS(CustBinHandlerManager::Instance().LoadAndGetBinHandle(so_name, so_buffer, bin_handle));
+    } else {
+      GE_ASSERT_SUCCESS(CustBinHandlerManager::Instance().GetBinHandle(so_name, bin_handle));
+    }
+    GE_ASSERT_NOTNULL(bin_handle);
+    GE_ASSERT_SUCCESS(rtsRegisterCpuFunc(bin_handle, func_name.c_str(), node_type, func_handle));
   }
-  GE_ASSERT_SUCCESS(JsonLoadManger::LoadAicpuBinaryFromJson(ops_json_path));
-  rtBinHandle aicpu_bin_handle = JsonLoadManger::GetAicpuBinaryHandle();
-  GE_ASSERT_NOTNULL(aicpu_bin_handle);
-  GE_ASSERT_SUCCESS(rtsFuncGetByName(aicpu_bin_handle, node_type, func_handle));
+
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(BuildCCArgsFunctionHandle).RunFunc(BuildCCArgsFunctionHandle);
 
 ge::graphStatus BuildTfArgsFunctionHandle(KernelContext *context) {
-  auto json_path = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kJsonPath));
+  auto op_desc = context->GetInputValue<ge::OpDesc *>(static_cast<size_t>(CommonBinArgsInfo::kOpDesc));
   auto node_type = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kNodeType));
   auto func_handle = context->GetOutputPointer<rtFuncHandle>(0U);
-  GE_ASSERT_NOTNULL(json_path);
+  GE_ASSERT_NOTNULL(op_desc);
   GE_ASSERT_NOTNULL(node_type);
   GE_ASSERT_NOTNULL(func_handle);
-  std::string ops_json_path = json_path;
-  if (ops_json_path == "") {
+
+  std::string json_path;
+  (void)ge::AttrUtils::GetStr(op_desc, kAttrJsonPath, json_path);
+  if (json_path == "") {
     *func_handle = nullptr;
     GELOGI("Node[%s] attr ops_json_path is empty, can not get function handle.", node_type);
     return ge::GRAPH_SUCCESS;
   }
-  GE_ASSERT_SUCCESS(JsonLoadManger::LoadTfBinaryFromJson(ops_json_path));
-  rtBinHandle tf_bin_handle = JsonLoadManger::GetTfBinaryHandle();
-  GE_ASSERT_NOTNULL(tf_bin_handle);
-  GE_ASSERT_SUCCESS(rtsFuncGetByName(tf_bin_handle, node_type, func_handle));
+  GELOGI("Building aicpu tf bin handle, node_type=%s, json_path=%s", node_type, json_path.c_str());
+  GE_ASSERT_SUCCESS(TfJsonBinHandler::Instance().LoadBinary(json_path));
+  rtBinHandle bin_handle = TfJsonBinHandler::Instance().GetBinHandle();
+  GE_ASSERT_NOTNULL(bin_handle);
+  GE_ASSERT_SUCCESS(rtsFuncGetByName(bin_handle, node_type, func_handle));
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(BuildTfArgsFunctionHandle).RunFunc(BuildTfArgsFunctionHandle);
