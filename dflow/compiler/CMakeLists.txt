@@ -71,6 +71,7 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/runtime/v1
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/api/session

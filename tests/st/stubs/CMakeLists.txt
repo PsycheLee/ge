@@ -14,6 +14,7 @@ add_library(st_stubs STATIC ${UTILS_SRCS})
 target_include_directories(st_stubs PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/pkg_inc
 )
