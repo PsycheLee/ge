@@ -688,7 +688,10 @@ Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
 
 Status FlowModelBuilder::GetOrAssignDefaultEngine(const ComputeGraphPtr &compute_graph,
                                                   std::string &process_node_engine_id) {
-  (void) ge::AttrUtils::GetStr(compute_graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, process_node_engine_id);
+  const std::string *engine_id_ptr = ge::AttrUtils::GetStr(compute_graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID);
+  if (engine_id_ptr != nullptr) {
+    process_node_engine_id = *engine_id_ptr;
+  }
   if (!process_node_engine_id.empty()) {
     if (GetContext().GetHostExecFlag()) {
       GE_CHK_BOOL_RET_STATUS(process_node_engine_id == PNE_ID_CPU, PARAM_INVALID, "option[%s] is HOST, but attr[%s] ",
