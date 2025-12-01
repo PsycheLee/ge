@@ -27,8 +27,15 @@ if (DEFINED ENV{ASCEND_HOME_PATH})
     set(ASCEND_HOME_PATH $ENV{ASCEND_HOME_PATH})
     message(STATUS "Read ASCEND_HOME_PATH from ENV: ${ASCEND_HOME_PATH}")
 else ()
-    set(ASCEND_HOME_PATH /usr/local/Ascend/latest)
-    message(STATUS "Deafault ASCEND_HOME_PATH=${ASCEND_HOME_PATH}. You can export ASCEND_HOME_PATH")
+    if (EXISTS "/usr/local/Ascend/cann")
+        set(ASCEND_HOME_PATH "/usr/local/Ascend/cann")
+        message(STATUS "ASCEND_HOME_PATH is not set, use default path: ${ASCEND_HOME_PATH}")
+    elseif (EXISTS "/usr/local/Ascend/latest")
+        set(ASCEND_HOME_PATH "/usr/local/Ascend/latest")
+        message(STATUS "ASCEND_HOME_PATH is not set, use default path: ${ASCEND_HOME_PATH}")
+    else ()
+        message(FATAL_ERROR "ASCEND_HOME_PATH is not set, please export ASCEND_HOME_PATH based on actual installation path.")
+    endif ()
 endif ()
 
 # set dynamic library output path
@@ -72,19 +79,19 @@ target_compile_options(${UDF_TARGET_LIB} PRIVATE
 if ("x${RESOURCE_TYPE}" STREQUAL "xAscend")
     target_link_libraries(${UDF_TARGET_LIB} PRIVATE
             -Wl,--whole-archive
-            ${ASCEND_HOME_PATH}/lib64/stub/linux/aarch64/libflow_func.so
+            ${ASCEND_HOME_PATH}/devlib/linux/aarch64/libflow_func.so
             -Wl,--no-whole-archive
     )
 elseif ("x${RESOURCE_TYPE}" STREQUAL "xAarch")
     target_link_libraries(${UDF_TARGET_LIB} PRIVATE
             -Wl,--whole-archive
-            ${ASCEND_HOME_PATH}/lib64/stub/linux/aarch64/libflow_func.so
+            ${ASCEND_HOME_PATH}/devlib/linux/aarch64/libflow_func.so
             -Wl,--no-whole-archive
     )
 else ()
     target_link_libraries(${UDF_TARGET_LIB} PRIVATE
             -Wl,--whole-archive
-            ${ASCEND_HOME_PATH}/lib64/stub/linux/x86_64/libflow_func.so
+            ${ASCEND_HOME_PATH}/devlib/linux/x86_64/libflow_func.so
             -Wl,--no-whole-archive
     )
 endif ()
