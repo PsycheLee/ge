@@ -85,15 +85,28 @@ typedef struct {
   size_t numOpt;
 } rtLoadBinaryConfig_t;
 
+typedef struct {
+  uint32_t addrOffset;
+  uint32_t dataOffset;
+} rtPlaceHolderInfo_t;
+
 rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
                              const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo);
 
+rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                      rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
+                                      rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum);
 
 rtError_t rtsBinaryLoadFromFile(const char_t * const binPath, const rtLoadBinaryConfig_t * const optionalCfg,
                                 rtBinHandle *handle);
 
+rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
+                                const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle);
 
 rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char_t *kernelName, rtFuncHandle *funcHandle);
+
+rtError_t rtsRegisterCpuFunc(const rtBinHandle binHandle, const char_t * const funcName,
+                             const char_t * const kernelName, rtFuncHandle *funcHandle);
 
 #endif
 #endif // AIR_CXX_RUNTIME_V2_RTS_STUB_H_

@@ -43,6 +43,7 @@
 #include "register/kernel_registry.h"
 #include "common/topo_checker.h"
 #include "engine/aicpu/kernel/aicpu_ext_info_handle.h"
+#include "aicpu/kernel/aicpu_bin_handler.h"
 
 using namespace ge;
 namespace gert {
@@ -65,6 +66,11 @@ TEST_F(AicpuExtInfoSt, test_get_workspace_info) {
 }
 
 TEST_F(AicpuExtInfoSt, Success) {
+  const std::string so_name = "libcust_add.so";
+  vector<char> buffer(1, 'a');
+  ge::OpKernelBinPtr bin = std::make_shared<ge::OpKernelBin>("op", std::move(buffer));
+  rtBinHandle handle = nullptr;
+  CustBinHandlerManager::Instance().LoadAndGetBinHandle(so_name, bin, handle);
 
   auto graph = ShareGraph::BuildSingleNodeGraph();
   auto add_desc = graph->FindNode("add1")->GetOpDesc();
@@ -74,6 +80,7 @@ TEST_F(AicpuExtInfoSt, Success) {
   mem_type.push_back(ge::AicpuWorkSpaceType::CUST_LOG);
   ge::AttrUtils::SetListInt(add_desc, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, mem_type);
   ge::AttrUtils::SetBool(add_desc, "_cust_aicpu_flag", true);
+  ge::AttrUtils::SetStr(add_desc, "kernelSo", so_name);
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
   AiCpuCCTaskDefFaker aicpu_task_def_faker;
