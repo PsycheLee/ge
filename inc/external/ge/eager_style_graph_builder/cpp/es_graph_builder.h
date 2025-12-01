@@ -10,8 +10,12 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ES_GRAPH_H_
 
 #include <memory>
+#include <vector>
 #include "es_tensor_holder.h"
 #include "graph/graph.h"
+#include "graph/attr_value.h"
+#include "compliant_node_builder.h"
+#include "es_c_graph_builder.h"
 
 namespace ge {
 namespace es {
@@ -19,18 +23,19 @@ namespace es {
 /**
  * @brief 创建指定数据类型和张量形状的张量
  * @tparam T 张量数据类型
- * @tparam DT 张量的DataType枚举值
  * @param value 张量数据指针
  * @param dims 张量维度数组指针
  * @param dim_num 张量维度数量
+ * @param dt 张量的数据类型
  * @param format 张量格式，默认为FORMAT_ND
  * @return 返回创建的张量智能指针，失败时返回nullptr
  *
  * 该函数用于创建具有指定数据类型、形状和格式的张量。
  * 如果dims为空，则创建标量张量。
  */
-template <typename T, DataType DT>
-std::unique_ptr<Tensor> CreateTensor(const T *value, const int64_t *dims, int64_t dim_num, Format format = FORMAT_ND) {
+template <typename T>
+std::unique_ptr<Tensor> CreateTensor(const T *value, const int64_t *dims, int64_t dim_num, DataType dt,
+                                     Format format = FORMAT_ND) {
   int64_t shape_size = 1;  // dims为空代表标量，默认值使用1
   std::vector<int64_t> dims_vec;
   Shape shape;
@@ -39,7 +44,7 @@ std::unique_ptr<Tensor> CreateTensor(const T *value, const int64_t *dims, int64_
     shape = Shape{dims_vec};
     shape_size = shape.GetShapeSize();
   }
-  TensorDesc td{shape, format, DT};
+  TensorDesc td{shape, format, dt};
   td.SetOriginShape(shape);
   auto tensor = std::unique_ptr<Tensor>(new (std::nothrow) Tensor(td));
   if (tensor == nullptr) {
@@ -52,19 +57,62 @@ std::unique_ptr<Tensor> CreateTensor(const T *value, const int64_t *dims, int64_
 /**
  * @brief 创建指定数据类型和张量形状的张量
  * @tparam T 张量数据类型
- * @tparam DT 张量的DataType枚举值
  * @param data_file_path binary文件数据地址
  * @param dims 张量维度数组指针
+ * @param dt 张量的数据类型
  * @param format 张量格式，默认为FORMAT_ND
  * @return 返回创建的张量智能指针，失败时返回nullptr
  */
-template <typename T, DataType DT>
-std::unique_ptr<Tensor> CreateTensorFromFile(const char *data_file_path, const std::vector<int64_t> dims,
+template <typename T>
+std::unique_ptr<Tensor> CreateTensorFromFile(const char *data_file_path, const std::vector<int64_t> &dims, DataType dt,
                                              Format format = FORMAT_ND) {
-  auto es_c_tensor = EsCreateEsCTensorFromFile(data_file_path, dims.data(), dims.size(), static_cast<C_DataType>(DT),
+  auto es_c_tensor = EsCreateEsCTensorFromFile(data_file_path, dims.data(), dims.size(), static_cast<C_DataType>(dt),
                                                static_cast<C_Format>(format));
 
   return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(es_c_tensor)));
+}
+
+/**
+ * @brief 创建指定类型的Const算子（原始指针版本）
+ * @tparam T 张量数据类型
+ * @param graph 图构建器指针
+ * @param value 张量数据指针
+ * @param dims 张量维度数组指针
+ * @param dim_num 维度数量
+ * @param dt 张量的数据类型
+ * @param format 张量格式，默认为FORMAT_ND
+ * @return 返回创建的Const的张量持有者算子，失败时返回nullptr
+ *
+ * 该函数用于创建具有指定数据类型和形状的Const算子。
+ * 支持原始指针输入，适用于C风格数组。
+ */
+template <typename T>
+EsCTensorHolder *EsCreateConst(EsCGraphBuilder *graph, const T *value, const int64_t *dims, int64_t dim_num,
+                                ge::DataType dt, ge::Format format = FORMAT_ND) {
+  if (graph == nullptr || value == nullptr) {
+    return nullptr;
+  }
+  auto tensor = ge::es::CreateTensor<T>(value, dims, dim_num, dt, format);
+  if (tensor == nullptr) {
+    return nullptr;
+  }
+  auto av = ge::AttrValue();
+  if (av.SetAttrValue(*tensor) != ge::GRAPH_SUCCESS) {
+    return nullptr;
+  }
+  if (graph->GetGraph() == nullptr) {
+    return nullptr;
+  }
+  auto node = ge::CompliantNodeBuilder(graph->GetGraph())
+                  .OpType("Const")
+                  .Name(graph->GenerateNodeName("Const").GetString())
+                  .IrDefOutputs({{"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
+                  .IrDefAttrs({{"value", ge::CompliantNodeBuilder::kEsAttrOptional, "VT_TENSOR", av}})
+                  .InstanceOutputShape("y", tensor->GetTensorDesc().GetShape().GetDims())
+                  .InstanceOutputDataType("y", dt)
+                  .InstanceOutputFormat("y", format)
+                  .Build();
+  return graph->GetTensorHolderFromNode(node, 0);
 }
 
 /**
@@ -84,17 +132,17 @@ class EsGraphBuilder {
   /**
    * @brief 创建指定数据类型和张量形状的张量
    * @tparam T 张量数据类型
-   * @tparam DT 张量的DataType枚举值
    * @param value 张量数据指针
    * @param dims 张量维度数组指针
+   * @param dt 张量的数据类型
    * @param format 张量格式，默认为FORMAT_ND
    * @return 返回创建的张量智能指针，失败时返回nullptr
    */
-  template <typename T, DataType DT>
-  std::unique_ptr<Tensor> CreateTensor(const std::vector<T> &value, const std::vector<int64_t> &dims,
+  template <typename T>
+  std::unique_ptr<Tensor> CreateTensor(const std::vector<T> &value, const std::vector<int64_t> &dims, DataType dt,
                                        Format format = FORMAT_ND) {
     EsCTensor *ret_esc_tensor = EsCreateEsCTensor(value.data(), dims.data(), static_cast<int64_t>(dims.size()),
-                                                  static_cast<C_DataType>(DT), static_cast<C_Format>(format));
+                                                  static_cast<C_DataType>(dt), static_cast<C_Format>(format));
 
     return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(ret_esc_tensor)));
   }
@@ -255,6 +303,25 @@ class EsGraphBuilder {
   }
 
   /**
+   * @brief 创建指定类型、格式和维度的Const算子（通用模板方法）
+   * @tparam T 张量数据类型
+   * @param value 张量数据向量
+   * @param dims 张量维度向量
+   * @param dt 张量的数据类型
+   * @param format 张量格式，默认为FORMAT_ND
+   * @return 返回创建的Const的张量持有者算子
+   *
+   * 创建具有指定数据类型、格式和形状的Const算子。
+   */
+  template <typename T>
+  EsTensorHolder CreateConst(const std::vector<T> &value, const std::vector<int64_t> &dims, ge::DataType dt,
+                             ge::Format format = FORMAT_ND) {
+    return EsTensorHolder(
+        ge::es::EsCreateConst<T>(graph_builder_.get(), value.data(), dims.data(), static_cast<int64_t>(dims.size()),
+                                 dt, format));
+  }
+
+  /**
    * @brief 创建int64类型的向量常量
    * @param value 向量值
    * @return 返回创建的向量张量持有者
@@ -400,8 +467,9 @@ class EsGraphBuilder {
    *
    * 根据已设置的输入、操作和输出构建最终的计算图。
    */
-  std::unique_ptr<Graph> Build() const {
-    return std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraph(graph_builder_.get()))));
+  std::unique_ptr<Graph> BuildAndReset() const {
+    return std::unique_ptr<Graph>(
+        static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_builder_.get()))));
   }
 
   /**
@@ -411,11 +479,11 @@ class EsGraphBuilder {
    *
    * 自动设置所有输出张量，然后构建计算图。
    */
-  std::unique_ptr<Graph> Build(const std::vector<EsTensorHolder> &outputs) {
+  std::unique_ptr<Graph> BuildAndReset(const std::vector<EsTensorHolder> &outputs) {
     for (size_t i = 0U; i < outputs.size(); ++i) {
       SetOutput(outputs[i], static_cast<int64_t>(i));
     }
-    return Build();
+    return BuildAndReset();
   }
 
   /**

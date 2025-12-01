@@ -35,7 +35,7 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "adapter/tbe_adapter/tbe_info/execution_time_estimator.h"
 #include "framework/common/ge_types.h"
-#include "register/op_impl_registry_base.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "register/op_impl_kernel_registry.h"
 
 namespace fe {
@@ -463,7 +463,7 @@ Status TbeInfoAssembler::SetInputTensorBaseInfo(const ge::OpDescPtr &op_desc,
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(format));
   auto sub_format = static_cast<ge::Format>(ge::GetSubFormat(format));
   std::string dtype_str = "";
-  
+
   FE_CHECK(TransDtypeToString(dtype, dtype_str) != SUCCESS,
            FE_LOGW("Current data type[%u] of input index = %u of op (name [%s], type [%s]) is not found.", dtype,
                   index_in_opdesc, op_name.c_str(), op_type.c_str()), return FAILED);
@@ -1360,9 +1360,13 @@ void TbeInfoAssembler::GenerateTbePrivateAttrValue(const ge::OpDesc &op_desc,
 }
 
 void TbeInfoAssembler::GetPrivateAttrsList(const ge::OpDesc &op_desc,
-                                             std::vector<te::TbeAttrValue> &private_attrs_list) const{
-  gert::OpImplKernelRegistry::PrivateAttrList private_attrs =
-   gert::OpImplRegistry::GetInstance().GetPrivateAttrs(op_desc.GetType().c_str());
+                                             std::vector<te::TbeAttrValue> &private_attrs_list) const {
+  const auto op_impl_func_v2 =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl(op_desc.GetType().c_str());
+  if (op_impl_func_v2 == nullptr) {
+    return;
+  }
+  gert::OpImplKernelRegistry::PrivateAttrList private_attrs = op_impl_func_v2->private_attrs;
   for (auto &private_attr : private_attrs) {
     auto private_attr_name = private_attr.first.GetString();
     if (!private_attr.second.IsEmpty()) {
@@ -1683,7 +1687,7 @@ bool TbeInfoAssembler::SetOutputRealIndexInplaceAttr(const vector<vector<int64_t
     for (size_t i = 0; i < input_it->second.second; i++) {
       input_real_idex.emplace_back(input_it->second.first + i);
     }
-    FE_LOGD("The input ir_index[%lu], trans to real_index is [%s].", 
+    FE_LOGD("The input ir_index[%lu], trans to real_index is [%s].",
             input_ir_indx, StringUtils::IntegerVecToString(input_real_idex).c_str());
     TransIOIrIndxToRealIndex(output_real_idex, input_real_idex, real_output_inplace);
   }
@@ -1988,7 +1992,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
     tbe_op_info.SetUBSpaceSize(static_cast<uint64_t>(ub_fusion_space_size));
     FE_LOGD("Set Node %s's UBSpaceSize %u", op->GetName().c_str(), ub_fusion_space_size);
   }
-  
+
   ToOpStructPtr l1_info;
   FE_MAKE_SHARED(l1_info = std::make_shared<ToOpStruct_t>(), return FAILED);
   ToOpStructPtr l2_info;

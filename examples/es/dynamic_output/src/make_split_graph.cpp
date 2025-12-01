@@ -75,7 +75,7 @@ std::unique_ptr<ge::Graph> MakeSplitGraphByEs() {
   for (size_t i = 0; i < results.size(); ++i) {
     (void) graph_builder->SetOutput(results[i], static_cast<int>(i));
   }
-  return graph_builder->Build();
+  return graph_builder->BuildAndReset();
 }
 
 void MakeSplitGraphByEsAndDump() {

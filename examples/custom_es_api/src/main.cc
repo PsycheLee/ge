@@ -27,7 +27,7 @@ std::unique_ptr<ge::Graph> MakeOwnGraphByEs() {
   auto identityN = MyIdentityN({add, conv2d});
   auto concatD = MyConcatD(identityN, 1);
   (void)graph_builder->SetOutput(concatD, 0);
-  return graph_builder->Build();
+  return graph_builder->BuildAndReset();
 }
 
 int main() {

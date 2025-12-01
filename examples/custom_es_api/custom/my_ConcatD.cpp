@@ -60,7 +60,7 @@ EsCTensorHolder *MyEsConcatD(EsCTensorHolder **x, int64_t x_num, int64_t concat_
           },
       })
       .InstanceDynamicInputNum("x", static_cast<int32_t>(x_num))
-      .Build();
+      .BuildAndReset();
       
   // 3. 完成图上入参和Node实例的连边
   if ((x != nullptr) && (x_num > 0)) {

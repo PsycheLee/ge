@@ -878,7 +878,7 @@ Status HybridModelRtV2Executor::ExecuteOnlineModel(const std::vector<gert::Tenso
   GE_TIMESTAMP_END(Execute, "HybridModelRtV2Executor::Execute");
   iterator_count_++;
   GELOGI("run iterator count is %lu, model_id: %u", iterator_count_, model_->GetModelId());
-  ge::ScopeGuard guarder([this]() { StepDone(); });
+  ge::ScopeGuard guarder([this]() { StepDoneV2(); });
   GE_TIMESTAMP_START(HandleResult);
   execute_status = HandleResult(execute_status, 0U, ctr_args, outputs, listener);
   GE_TIMESTAMP_END(HandleResult, "HybridModelRtV2Executor::HandleResult");
@@ -948,14 +948,17 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
     (void)OnComputeDone(data_id, INTERNAL_ERROR, host_outputs, listener);
     return INTERNAL_ERROR;
   }
-  if (host_outputs.empty() ||
-      (host_outputs.front().GetPlacement() != gert::TensorPlacement::kOnDeviceHbm)) {
-    RecycleOutputs(outputs, stream_);
-  }
+  // OnComputeDone会调用tf（或用户）的回调函数，可能会触发下一个迭代的执行，因此要在OnComputeDone前释放内存，并触发allocator回收。
+  RecycleOutputs(outputs, stream_);
   GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, host_outputs, listener);
 }
 
+/*
+ * 为什么调用StepDone？
+ * StepDone中遍历rt_outputs_，释放内存。
+ * args.outputs中金保留了内存指针，不负责释放内存，因此依赖调用StepDone主动遍历rt_outputs_释放内存。
+ */
 Status HybridModelRtV2Executor::RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const {
   GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
   args.outputs.clear();
@@ -964,10 +967,15 @@ Status HybridModelRtV2Executor::RecycleOutputs(HybridModelExecutor::ExecuteArgs 
   return SUCCESS;
 }
 
+/*
+ * 为什么不调用StepDone？
+ * StepDone中遍历rt_outputs_，释放内存。
+ * rt_outputs_保存gert::Tensor裸指针，指向outputs中的对象。outputs.clear()会触发内存释放，
+ * 因此rt_outputs_中变成了无效指针，在为外部StepDoneV2中会赋值为null。
+ */
 Status HybridModelRtV2Executor::RecycleOutputs(std::vector<gert::Tensor> &outputs, const rtStream_t stream) const {
   GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
   outputs.clear();
-  StepDone();
   GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
   return SUCCESS;
 }
@@ -1559,6 +1567,12 @@ Status HybridModelRtV2Executor::StepDone() const {
     output->MutableTensorData().ShareFrom(kClearedTensorData);
   }
   return ge::SUCCESS;
+}
+
+void HybridModelRtV2Executor::StepDoneV2() {
+  for (auto &ref : rt_outputs_) {
+    ref = nullptr;
+  }
 }
 
 void HybridModelRtV2Executor::Stop() {}

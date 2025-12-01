@@ -15,9 +15,6 @@
  */
 #ifndef ATT_GOLDEN_SOLVER_GEN_H_
 #define ATT_GOLDEN_SOLVER_GEN_H_
-#include <map>
-#include <set>
-#include <vector>
 #include "base/base_types.h"
 #include "code_printer.h"
 #include "util/base_types_printer.h"
@@ -30,7 +27,7 @@ class GoldenSolverGen : public GeneralSolverGen
  public:
   explicit GoldenSolverGen(const std::string &tiling_case_id, const std::string &type_name, bool open_dt = false, bool training = false)
       : GeneralSolverGen(tiling_case_id, type_name, open_dt, training) {}
-  ~GoldenSolverGen() = default;
+  ~GoldenSolverGen() override = default;
   void ForceSearchCodeGen();
   bool RunSolver(bool is_dt = false) override;
 };

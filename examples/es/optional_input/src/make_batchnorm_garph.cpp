@@ -32,7 +32,7 @@ std::unique_ptr<ge::Graph> MakeBatchNormGraphByEs() {
   auto input = graph_builder->CreateInput(0, "input", ge::DT_INT64, ge::FORMAT_ND, {2, 3});
   auto result = MakeBatchNormGraph(input, *graph_builder);
   (void) graph_builder->SetOutput(result, 0);
-  auto graph = graph_builder->Build();
+  auto graph = graph_builder->BuildAndReset();
   return graph;
 }
 }

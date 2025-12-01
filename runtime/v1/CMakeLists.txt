@@ -81,6 +81,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/fe/fusion_stop_task_info.cc
     graph/load/model_manager/task_info/fe/fusion_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_task_info.cc
+    graph/load/model_manager/task_info/hccl/hccl_util.cc
     graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.cc
     graph/load/model_manager/task_info/fe/kernel_task_info.cc
     graph/load/model_manager/task_info/fe/super_kernel_task_info.cc

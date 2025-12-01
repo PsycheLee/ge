@@ -38,7 +38,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto [a0, b0, c0] = graph_builder0.CreateInputs<3>();
     auto matmul0 = es::MatMul(a0, b0);
     auto add0 = es::Add(matmul0, c0);
-    auto graph0 = pattern_graph0.Build({add0});
+    auto graph0 = pattern_graph0.BuildAndReset({add0});
     auto pattern0 = std::make_unique<Pattern>(std::move(*graph0));
     patterns.emplace_back(std::move(pattern0));
 
@@ -46,7 +46,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto [a1, b1, c1] = graph_builder1.CreateInputs<3>();
     auto matmul1 = es::BatchMatMulV2(a1, b1);
     auto add1 = es::Add(matmul1, c1);
-    auto graph1 = pattern_graph1.Build({add1});
+    auto graph1 = pattern_graph1.BuildAndReset({add1});
     auto pattern1 = std::make_unique<Pattern>(std::move(*graph1));
     patterns.emplace_back(std::move(pattern1));
 
@@ -59,7 +59,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto alpha_const = replace_graph_builder.CreateScalar(1);
     auto beta_const = replace_graph_builder.CreateScalar(1);
     auto gemm = es::GEMM(r_a, r_b, r_c, alpha_const, beta_const);
-    return replace_graph_builder.Build({gemm});
+    return replace_graph_builder.BuildAndReset({gemm});
   }
 };
 REG_FUSION_PASS(FuseMatMulAndAddPass).Stage(CustomPassStage::kBeforeInferShape);

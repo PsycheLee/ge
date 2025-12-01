@@ -141,6 +141,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status BuildDeviceTensor(TensorValue &output_tensor, GeTensorDesc &ge_tensor_desc, const int64_t output_size,
                            std::vector<ge::Tensor> &outputs) const override;
   Status StepDone() const;
+  void StepDoneV2();
   GraphExecutionContext* GetContext() override {
     return &context_;
   }

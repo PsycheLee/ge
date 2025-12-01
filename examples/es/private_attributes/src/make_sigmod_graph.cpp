@@ -37,7 +37,7 @@ namespace es_showcase {
     auto input = graph_builder->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_ND, {2, 3});
     auto result = MakeSigmoidAddGraph(input);
     (void) graph_builder->SetOutput(result, 0);
-    return graph_builder->Build();
+    return graph_builder->BuildAndReset();
   }
 
   void MakeSigmoidAddGraphByEsAndDump() {

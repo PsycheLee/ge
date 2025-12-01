@@ -60,7 +60,7 @@ def build_transformer_graph():
     realdiv_result1 = RealDiv(gatherelements_result1, builder.create_scalar_float(1e-20))
     builder.set_graph_output(cast_result3, 0)
     builder.set_graph_output(Cast(realdiv_result1 * builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT), 1)
-    graph = builder.build()
+    graph = builder.build_and_reset()
     return graph
 
 

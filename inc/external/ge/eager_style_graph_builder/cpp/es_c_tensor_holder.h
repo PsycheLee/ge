@@ -10,8 +10,8 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ESC_TENSOR_HOLDER_H_
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ESC_TENSOR_HOLDER_H_
 #include "graph/gnode.h"
-#include "ge_common/ge_api_types.h"
-#include "ge_common/ge_api_error_codes.h"
+#include "ge/ge_api_types.h"
+#include "ge/ge_api_error_codes.h"
 struct EsCGraphBuilder;
 
 struct EsCTensorHolder {

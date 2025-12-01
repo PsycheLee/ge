@@ -63,7 +63,7 @@ std::unique_ptr<ge::Graph> MakeControlEdgeGraphByEs() {
   auto add_result = variable + input1;
   // 为add_result添加控制边依赖（assign_result计算需先执行完成，再执行add_result计算）
   add_result.AddControlEdge({assign_result});
-  return graph_builder->Build({add_result});
+  return graph_builder->BuildAndReset({add_result});
 }
 void MakeControlEdgeGraphByEsAndDump() {
   std::unique_ptr<ge::Graph> graph = MakeControlEdgeGraphByEs();

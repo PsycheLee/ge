@@ -61,7 +61,7 @@ class TestGraphConstruction:
         builder.set_graph_output(result_tensor, 0)
 
         # 构建图
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert isinstance(graph, Graph)
         assert graph.name == "test_graph"
 
@@ -156,7 +156,7 @@ class TestGraphConstruction:
         assert isinstance(input_tensor1, TensorHolder)
 
         builder.set_graph_output(input_tensor1, 0)
-        graph = builder.build()
+        graph = builder.build_and_reset()
         graph.set_attr("float_attr", 3.14)
 
         # 验证图包含节点
@@ -326,7 +326,7 @@ class TestGraphConstruction:
         builder.set_graph_output(result, 0)
         builder.set_graph_output(result2, 1)
         builder.set_graph_output(result3, 2)
-        graph = builder.build()
+        graph = builder.build_and_reset()
         assert graph is not None
 
         # 打印图, 预期是readable格式
@@ -383,12 +383,12 @@ class TestGraphConstruction:
         then_graph_builder = GraphBuilder("then_graph")
         then_graph_const = then_graph_builder.create_const_int64(1)
         then_graph_builder.set_graph_output(then_graph_const, 0)
-        then_graph = then_graph_builder.build()
+        then_graph = then_graph_builder.build_and_reset()
 
         else_graph_builder = GraphBuilder("else_graph")
         else_graph_const = else_graph_builder.create_const_int64(1)
         else_graph_builder.set_graph_output(else_graph_const, 0)
-        else_graph = else_graph_builder.build()
+        else_graph = else_graph_builder.build_and_reset()
 
         phony_res = phony_1i1dyi_1o(input_tensor, [1, 2])
         phony_if_res = phony_If(phony_res, [1, 2], 1, then_graph, else_graph)
@@ -396,7 +396,7 @@ class TestGraphConstruction:
         assert isinstance(add_res, TensorHolder)
 
         builder.set_graph_output(add_res, 0)
-        graph = builder.build()
+        graph = builder.build_and_reset()
 
         # 验证图包含节点
         nodes = graph.get_all_nodes()

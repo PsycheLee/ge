@@ -1962,5 +1962,4 @@ TEST_F(GeApiV2Test, ExternalWeightDirAndModelCache_Failed_SecondSessionNotSetExt
   ReInitGe();
 }
 
-
 }  // namespace ge

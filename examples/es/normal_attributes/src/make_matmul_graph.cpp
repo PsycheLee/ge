@@ -37,7 +37,7 @@ std::unique_ptr<ge::Graph> MakeMatMulGraphByEs() {
   auto input = graph_builder->CreateInput(0, "input", ge::DT_INT64, ge::FORMAT_ND, {2, 3});  
   auto result = MakeMatMulGraph(input,*graph_builder);
   (void) graph_builder->SetOutput(result, 0);
-  return graph_builder->Build();
+  return graph_builder->BuildAndReset();
 }
 void MakeMatMulGraphByEsAndDump() {
   std::unique_ptr<ge::Graph> graph = MakeMatMulGraphByEs();

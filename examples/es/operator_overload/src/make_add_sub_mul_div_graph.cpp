@@ -116,7 +116,7 @@ std::unique_ptr<ge::Graph> MakeAddSubMulDivGraphByEs() {
   auto input2 = graph_builder->CreateInput(1, "input2", ge::DT_FLOAT, ge::FORMAT_ND, {2, 2});
   auto result = MakeAddSubMulDivGraph(input1, input2);
   (void) graph_builder->SetOutput(result, 0);
-  return graph_builder->Build();
+  return graph_builder->BuildAndReset();
 }
 void MakeAddSubMulDivGraphByEsAndDump() {
   std::unique_ptr<ge::Graph> graph = MakeAddSubMulDivGraphByEs();

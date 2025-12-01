@@ -83,7 +83,7 @@ std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
   auto cast_result3 = Cast(indices3, ge::DT_INT64);
   auto gatherelements_result1 = GatherElements(sigmoid_result1, cast_result3, 1);
   auto realdiv_result1 = RealDiv(gatherelements_result1, builder->CreateScalar(1e-6f));
-  return builder->Build({cast_result3, Cast(realdiv_result1 * builder->CreateScalar(2.5f), ge::DT_FLOAT)});
+  return builder->BuildAndReset({cast_result3, Cast(realdiv_result1 * builder->CreateScalar(2.5f), ge::DT_FLOAT)});
 }
 
 void MakeTransformerGraphByEsAndDump() {
