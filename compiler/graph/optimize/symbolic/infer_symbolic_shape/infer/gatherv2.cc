@@ -119,7 +119,7 @@ graphStatus InferShape4Gather(gert::InferSymbolShapeContext *context) {
   return GatherCommonInfer(context, in_shape, indies_shape, gather_info);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(GatherV2).InferSymbolShape(InferShape4GatherV2);
-IMPL_OP_INFER_SYMBOL_SHAPE(Gather).InferSymbolShape(InferShape4Gather);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(GatherV2).InferSymbolShape(InferShape4GatherV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Gather).InferSymbolShape(InferShape4Gather);
 }  // namespace
 }  // namespace ge

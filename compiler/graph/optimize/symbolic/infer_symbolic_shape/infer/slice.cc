@@ -166,7 +166,7 @@ graphStatus InferShape4SliceD(gert::InferSymbolShapeContext *context) {
   return CheckAndInfer4SliceD(in_shape, offsets_list, size_list, out_shape);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Slice).InferSymbolShape(InferShape4Slice);
-IMPL_OP_INFER_SYMBOL_SHAPE(SliceD).InferSymbolShape(InferShape4SliceD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Slice).InferSymbolShape(InferShape4Slice);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SliceD).InferSymbolShape(InferShape4SliceD);
 }  // namespace
 }  // namespace ge

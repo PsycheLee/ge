@@ -112,6 +112,6 @@ graphStatus InferShape4Reshape(gert::InferSymbolShapeContext *context) {
   return ReshapeInferCommon(context, in_shape, out_shape, shape_tensor, dt);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Reshape).InferSymbolShape(InferShape4Reshape);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Reshape).InferSymbolShape(InferShape4Reshape);
 }  // namespace
 }  // namespace ge

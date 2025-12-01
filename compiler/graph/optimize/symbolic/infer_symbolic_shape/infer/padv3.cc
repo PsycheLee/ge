@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "common/checker.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
@@ -60,6 +59,6 @@ graphStatus InferShape4PadV3(gert::InferSymbolShapeContext* context) {
   return PadV3InferShape(context, x_shape, paddings_tensor, y_shape);;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(PadV3).InferSymbolShape(InferShape4PadV3);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(PadV3).InferSymbolShape(InferShape4PadV3);
 }  // namespace
 }  // namespace ge
