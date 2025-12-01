@@ -163,7 +163,7 @@ Status GenErrorInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &s
   return SUCCESS;
 }
 
-Status GenGetErrorMsg(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr) {
+Status GenGetErrorMsg(CodePrinter &printer, const ge::ShapeEnvAttr *shape_env_attr) {
   GE_ASSERT_NOTNULL(shape_env_attr);
   printer.AddLine(k2Space + "std::vector<std::string> err_msgs;");
   auto err_size = shape_env_attr->GetAllSymbolCheckInfos().size() + shape_env_attr->GetAllSymbolAssertInfos().size();
