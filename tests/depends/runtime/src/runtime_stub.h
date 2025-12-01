@@ -307,36 +307,50 @@ class RuntimeStub {
     (void)stm;
     return RT_ERROR_NONE;
   }
+
   virtual rtError_t rtsBinaryLoadFromFile(const char * const binPath, const rtLoadBinaryConfig_t *const optionalCfg,
                                           rtBinHandle *binHandle) {
     rtBinHandle tmp_binHandle = nullptr;
     *binHandle = &tmp_binHandle;
     return RT_ERROR_NONE;
   }
+
+  virtual rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
+                                          const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle) {
+    rtBinHandle tmp_binHandle = nullptr;
+    *handle = &tmp_binHandle;
+    return RT_ERROR_NONE;
+  }
+
   virtual rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
                                      rtFuncHandle *funcHandle) {
     rtFuncHandle tmp_funcHandle = nullptr;
     *funcHandle = &tmp_funcHandle;
     return RT_ERROR_NONE;
   }
+
+  virtual rtError_t rtsRegisterCpuFunc(const rtBinHandle binHandle, const char_t * const funcName,
+                                       const char_t * const kernelName, rtFuncHandle *funcHandle) {
+    rtFuncHandle tmp_funcHandle = nullptr;
+    *funcHandle = &tmp_funcHandle;
+    return RT_ERROR_NONE;
+  }
+
   virtual rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
                                        const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) {
     return RT_ERROR_NONE;
   }
-  virtual rtError_t rtGetDevice(int32_t *deviceId);
 
-  virtual rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
-      const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle) {
+  virtual rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                                rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
+                                                rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum) {
     return RT_ERROR_NONE;
   }
+
+  virtual rtError_t rtGetDevice(int32_t *deviceId);
 
   virtual rtError_t rtsFuncGetByEntry(const rtBinHandle binHandle, const uint64_t funcEntry,
       rtFuncHandle *funcHandle) {
-    return RT_ERROR_NONE;
-  }
-
-  virtual rtError_t rtsRegisterCpuFunc(rtBinHandle binHandle, const char_t * const funcName,
-      const char_t * const kernelName, rtFuncHandle *funcHandle) {
     return RT_ERROR_NONE;
   }
 

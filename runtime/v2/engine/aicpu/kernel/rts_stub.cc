@@ -21,10 +21,36 @@ rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, uint32_t blockDim, r
   return RT_ERROR_NONE;
 }
 
+rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                      rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
+                                      rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum)
+{
+  (void)funcHandle;
+  (void)blockDim;
+  (void)stm;
+  (void)cfg;
+  (void)hostArgs;
+  (void)argsSize;
+  (void)placeHolderArray;
+  (void)placeHolderNum;
+  return RT_ERROR_NONE;
+}
+
 rtError_t rtsBinaryLoadFromFile(const char_t * const binPath, const rtLoadBinaryConfig_t * const optionalCfg,
                                 rtBinHandle *handle)
 {
   (void)binPath;
+  (void)optionalCfg;
+  rtBinHandle *tmp = nullptr;
+  *handle = &tmp;
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
+                                const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle)
+{
+  (void)data;
+  (void)length;
   (void)optionalCfg;
   rtBinHandle *tmp = nullptr;
   *handle = &tmp;
@@ -39,4 +65,15 @@ rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char_t *kernelName
   *funcHandle = &tmp;
   return RT_ERROR_NONE;
 }
- #endif
+
+rtError_t rtsRegisterCpuFunc(const rtBinHandle binHandle, const char_t * const funcName,
+                             const char_t * const kernelName, rtFuncHandle *funcHandle)
+{
+  (void)binHandle;
+  (void)funcName;
+  (void)kernelName;
+  rtFuncHandle *tmp = nullptr;
+  *funcHandle = &tmp;
+  return RT_ERROR_NONE;
+}
+#endif
