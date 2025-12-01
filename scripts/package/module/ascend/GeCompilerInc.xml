@@ -88,7 +88,7 @@
         <file value="onnx_parser.h"/>
         <file value="tensorflow_parser.h"/>
     </file_info>
-    <file_info value="python" copy_type="source" src_path="python/site-packages/autofuse" dst_path="python/site-packages/autofuse" install_path="python/site-packages/autofuse" install_type="devel" install_mod="440">
+    <file_info value="python" copy_type="source" src_path="python/site-packages/autofuse" dst_path="python/site-packages/autofuse" install_path="python/site-packages/autofuse" install_type="devel" install_mod="550">
         <file value="ascbc_kernel_compile.py"/>
         <file value="asc_codegen_compile.py"/>
         <file value="ascendc_compile.py"/>
