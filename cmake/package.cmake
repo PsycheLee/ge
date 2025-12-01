@@ -188,7 +188,6 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_v2.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_continuous_tensor_list_api.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_feature_memory.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_data_flow_api.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_graph_compile_summary.h

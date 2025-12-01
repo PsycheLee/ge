@@ -35,7 +35,6 @@
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440">
         <file value="ge_api.h"/>
         <file value="ge_api_v2.h"/>
-        <file value="ge_continuous_tensor_list_api.h"/>
         <file value="ge_feature_memory.h"/>
         <file value="ge_data_flow_api.h"/>
         <file value="ge_graph_compile_summary.h"/>
