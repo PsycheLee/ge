@@ -168,6 +168,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern_matcher.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/subgraph_boundary.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern_matcher_config.h
         DESTINATION ${BUILD_COMPONENT}/include/ge/fusion
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pass/decompose_pass.h

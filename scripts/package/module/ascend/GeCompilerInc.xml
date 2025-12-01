@@ -69,6 +69,7 @@
         <file value="pattern.h"/>
         <file value="pattern_matcher.h"/>
         <file value="subgraph_boundary.h"/>
+        <file value="pattern_matcher_config.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge/fusion/pass" dst_path="include/ge/fusion/pass" install_path="$(TARGET_ENV)/include/ge/fusion/pass" install_type="devel" install_mod="440">
         <file value="decompose_pass.h"/>
