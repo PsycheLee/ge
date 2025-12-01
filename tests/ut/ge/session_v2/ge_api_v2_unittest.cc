@@ -2213,4 +2213,10 @@ TEST_F(UtestGeApiV2, QueryUnregisteredIr) {
   OutType inputs, outputs, attrs;
   EXPECT_NE(GetRegisteredIrDef("QueryIrTestOpNotRegistered", inputs, outputs, attrs), SUCCESS);
 }
+
+TEST_F(UtestGeApiV2, QuerySameVersionIr) {
+  EXPECT_TRUE(::IsIrRepSupport(INFERENCE_RULE));
+  EXPECT_FALSE(::IsIrRepSupport("future_new_feature_rule"));
+  EXPECT_FALSE(::IsIrRepSupport(""));
+}
 }  // namespace ge
