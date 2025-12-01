@@ -386,6 +386,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
             ${CMAKE_SOURCE_DIR}/dflow/udf/inc/external/flow_func/tensor_data_type.h
             DESTINATION ${BUILD_COMPONENT}/include/flow_func
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/dflow/deployer/monitor_cpu.sh
+            DESTINATION ${BUILD_COMPONENT}/bin
+            RENAME "monitor.sh")
     install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz OPTIONAL
             DESTINATION ${BUILD_COMPONENT}/lib64)
     install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so OPTIONAL
