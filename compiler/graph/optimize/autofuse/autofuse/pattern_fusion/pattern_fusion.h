@@ -10,9 +10,6 @@
 #ifndef AUTOFUSE_PATTERN_FUSION_H_
 #define AUTOFUSE_PATTERN_FUSION_H_
 
-#include <functional>
-#include <memory>
-#include <vector>
 
 #include "graph/node.h"
 
