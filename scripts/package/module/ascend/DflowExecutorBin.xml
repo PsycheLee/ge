@@ -8,5 +8,6 @@
         <file value="npu_executor_main" file_type="executable"/>
         <file value="host_cpu_executor_main" file_type="executable"/>
         <file value="udf_executor" file_type="executable"/>
+        <file value="monitor.sh"/>
     </file_info>
 </block>
