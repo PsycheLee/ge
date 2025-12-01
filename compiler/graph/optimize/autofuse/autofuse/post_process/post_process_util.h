@@ -11,8 +11,6 @@
 #define AUTOFUSE_POST_PROCESS_UTIL_H
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "graph/utils/graph_utils.h"
 #include "utils/autofuse_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -141,7 +139,7 @@ inline Status DumpCacheGraphForExceptionPostProcess(const NodePtr &node, const s
 }
 
 // 后处理异常流程dump正在处理的dump图
-inline Status DumpFusedCacheGraphForExceptionPostProcess(const std::string &fused_graph_name, const std::string &proc_name) {
+inline Status DumpFusedCacheGraphForExceptionPostProcess(const std::string &fused_graph_name) {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
     return SUCCESS;
   }
@@ -195,7 +193,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
         GELOGE(FAILED, "FusedAscBackend node: %s(%s), post process(%s) failed, start to dump cache graphs;",
                node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
         GE_ASSERT_SUCCESS(
-            DumpFusedCacheGraphForExceptionPostProcess((attr->GetFuseComputeGraph())->GetName(), proc_name));
+            DumpFusedCacheGraphForExceptionPostProcess((attr->GetFuseComputeGraph())->GetName()));
         return ret;
       }
     }
