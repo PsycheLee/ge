@@ -2053,13 +2053,6 @@ rtError_t rtsGetHardwareSyncAddr(void **addr) {
   return ge::RuntimeStub::GetInstance()->rtsGetHardwareSyncAddr(addr);
 }
 
-rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim,
-  rtStream_t stm, rtKernelLaunchCfg_t * cfg, void * hostArgs, uint32_t argsSize,
-  rtPlaceHolderInfo_t * placeHolderArray, uint32_t placeHolderNum) {
-  return ge::RuntimeStub::GetInstance()->rtsLaunchKernelWithHostArgs(funcHandle, blockDim,
-      stm, cfg, hostArgs, argsSize, placeHolderArray, placeHolderNum);
-}
-
 #ifdef __cplusplus
 }
 #endif
