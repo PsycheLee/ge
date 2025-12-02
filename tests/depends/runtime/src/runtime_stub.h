@@ -341,12 +341,6 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
-                                                rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
-                                                rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum) {
-    return RT_ERROR_NONE;
-  }
-
   virtual rtError_t rtGetDevice(int32_t *deviceId);
 
   virtual rtError_t rtsFuncGetByEntry(const rtBinHandle binHandle, const uint64_t funcEntry,
