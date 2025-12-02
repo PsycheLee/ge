@@ -337,7 +337,7 @@ custom_install() {
         fi
     fi
     if [ ! -e $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so ]; then
-      log "INFO" "dflow-executor link $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so->$common_parse_dir/devlib/device/libflow_func.so."
+      log "DEBUG" "dflow-executor link $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so->$common_parse_dir/devlib/device/libflow_func.so."
       ln -srfn $common_parse_dir/devlib/device/libflow_func.so $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so
     fi
     return 0
