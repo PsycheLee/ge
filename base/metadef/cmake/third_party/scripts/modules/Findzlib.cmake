@@ -14,30 +14,54 @@ if (zlib_FOUND)
 endif()
 
 find_path(ZLIB_INCLUDE
-    NAMES zlib.h
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+        NAMES zlib.h
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH
+)
+
 find_library(ZLIB_LIBRARY
-    NAMES libz.a
-    PATH_SUFFIXES lib lib64
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+        NAMES libz.a
+        PATH_SUFFIXES lib lib64
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH
+)
+
+find_path(MINIZIP_INCLUDE
+        NAMES minizip/zip.h minizip/unzip.h
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH
+)
+
+find_library(MINIZIP_LIBRARY
+        NAMES libminizip.a
+        PATH_SUFFIXES lib lib64
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH
+)
 
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(zlib
-    FOUND_VAR
+        FOUND_VAR
         zlib_FOUND
-    REQUIRED_VARS
+        REQUIRED_VARS
         ZLIB_INCLUDE
         ZLIB_LIBRARY
-    )
+        MINIZIP_INCLUDE
+        MINIZIP_LIBRARY
+)
 
 if(zlib_FOUND)
     set(ZLIB_INCLUDE_DIR ${ZLIB_INCLUDE})
 
     add_library(zlib_static STATIC IMPORTED)
     set_target_properties(zlib_static PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${ZLIB_INCLUDE}"
-        IMPORTED_LOCATION             "${ZLIB_LIBRARY}"
-        )
+            INTERFACE_INCLUDE_DIRECTORIES "${ZLIB_INCLUDE}"
+            IMPORTED_LOCATION             "${ZLIB_LIBRARY}"
+    )
+
+    add_library(minizip_static STATIC IMPORTED)
+    set_target_properties(minizip_static PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${MINIZIP_INCLUDE}"
+            IMPORTED_LOCATION             "${MINIZIP_LIBRARY}"
+    )
 endif()

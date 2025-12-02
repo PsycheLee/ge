@@ -96,6 +96,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_3RD_LIB_PATH}/pybind11
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
         ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.87.0
+        ${ASCEND_3RD_LIB_PATH}/zlib
         ${ASCEND_INSTALL_PATH}
         ${ASCEND_INSTALL_PATH}/pkg_inc
     )
