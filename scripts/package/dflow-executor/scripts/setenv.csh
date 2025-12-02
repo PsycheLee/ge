@@ -14,15 +14,7 @@ set CURPATH=`dirname ${CURFILE}`
 
 set install_info="$CURPATH/../ascend_install.info"
 set hetero_arch=`grep -i "Dflow-Executor_Hetero_Arch_Flag=" "$install_info" | cut --only-delimited -d"=" -f2`
-if ( "$2" == "multi_version" ) then
-    if ( "$hetero_arch" == "y" ) then
-        set INSTALL_DIR="`realpath ${CURPATH}/../../../../../latest`"
-    else
-        set INSTALL_DIR="`realpath ${CURPATH}/../../../latest`"
-    endif
-else
-    set INSTALL_DIR="`realpath ${CURPATH}/..`"
-endif
+set INSTALL_DIR="`realpath ${CURPATH}/../../../..`"
 
 set lib_path="${INSTALL_DIR}/python/site-packages/"
 if ( -d "${lib_path}" ) then
