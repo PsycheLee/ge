@@ -238,14 +238,11 @@ create_acl_empty_headers() {
     if [ -f "$install_dir/share/info/runtime/version.info" ] && \
        [ -f "$install_dir/share/info/runtime/ascend_install.info" ]; then # if runtime package installed
         local acl_headers_dir="$install_dir/$arch_name-linux/include/acl"
-        local acl_headers_dir_latest="$install_dir/../cann/$arch_name-linux/include/acl"
-        [ -d "$acl_headers_dir" ] && chmod u+w "$acl_headers_dir" "$acl_headers_dir_latest" && \
+        [ -d "$acl_headers_dir" ] && chmod u+w "$acl_headers_dir" && \
         for header in acl_base_mdl.h acl_mdl.h acl_op.h; do
             gen_acl_header "$acl_headers_dir/$header"
-            cd "$acl_headers_dir_latest" && \
-            ln -s "../../../../$pkg_version_dir/$arch_name-linux/include/acl/$header" "$header"
         done
-        chmod u-w "$acl_headers_dir" "$acl_headers_dir_latest"
+        chmod u-w "$acl_headers_dir"
     fi
 }
 
