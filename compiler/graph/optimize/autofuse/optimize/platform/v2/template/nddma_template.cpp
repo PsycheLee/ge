@@ -45,7 +45,7 @@ ge::Status NddmaTemplate::ReAlignVectorizedStrides(const ge::AscNodePtr &node) {
     const int64_t axis_index = std::distance(output_attr.axis.begin(), axis_tensor_iter);
     const auto &repeat = output_attr.repeats.at(axis_index);
     // 对次尾轴做对齐
-    if (vec_axis_id == static_cast<int64_t>(output_vec_axis.size() - 2)) {
+    if (vec_axis_id == static_cast<int64_t>(output_vec_axis.size() - 2)) { // 2 表示次尾轴偏移量
       vectorized_stride = ge::sym::Align(vectorized_stride, kAlignBytes / dtype_size);
       size_product = ge::sym::Mul(repeat, vectorized_stride);
       continue;
