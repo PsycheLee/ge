@@ -331,6 +331,30 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimtContinu
     }
 }
 
+template <typename T1>
+inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, uint32_t dst_p, uint64_t src_p, uint64_t length) {
+  if (length <= 0) {
+    return;
+  }
+  __gm__ T1 *x1_gm = (__gm__ T1*)(src1.GetPhyAddr());
+  __ubuf__ T1 *dst_p1 = (__ubuf__ T1*)(dst.GetPhyAddr());
+  uint32_t padding = 0, current_addr = 0, aligned_addr = 0;
+  if ((dst_p * sizeof(T1)) % 32 != 0) {
+    current_addr = dst_p * sizeof(T1);
+    padding = (32 - (current_addr % 32)) % 32;
+    AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, src_p);
+    dst_p += padding / sizeof(T1);
+    src_p += padding / sizeof(T1);
+    length -= padding / sizeof(T1);
+    if (length > 0) {
+      GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+    }
+  }
+  else {
+    GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+  }
+}
+
 template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE>
 inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
                               uint32_t ub_actual_size,uint64_t offset,
@@ -344,11 +368,9 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
       uint64_t pre_gather_idx_from =  (offset / x1_gather_dim_stride) / x2_tensor_size;
       uint64_t pre_gather_idx_to =  ((offset+ub_actual_size - 1) / x1_gather_dim_stride) / x2_tensor_size;
       if(pre_gather_idx_from == pre_gather_idx_to && index_idx_from < index_idx_to){
-        __gm__ T1 *x1_gm = (__gm__ T1*)(src1.GetPhyAddr());
-        __ubuf__ T1 *dst_p1 = (__ubuf__ T1*)(dst.GetPhyAddr());
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
         uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
-        uint64_t dst_p = 0, padding = 0, current_addr = 0, aligned_addr = 0;
+        uint64_t dst_p = 0;
         int32_t event_id_v_to_mte2 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE2));
         int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
         AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
@@ -357,63 +379,24 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
         T2 index_value = src2.GetValue(index_idx_from);
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride + back_gather_idx_first;
-        GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 1, 1);
+        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, x1_gather_dim_stride - back_gather_idx_first);
         dst_p += (x1_gather_dim_stride - back_gather_idx_first);
         for (int i = index_idx_from + 1; i < index_idx_to; i++) {
           index_value = src2.GetValue(i);
-          if ((dst_p * sizeof(T1)) % 32 != 0) { //判断目标地址是否32B对齐
-            current_addr = dst_p * sizeof(T1);
-            padding = (32 - (current_addr % 32)) % 32;
-            if (padding / sizeof(T1) >= x1_gather_dim_stride) {
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, x1_gather_dim_stride, dst_p, param_offset);
-              dst_p += x1_gather_dim_stride;
-            }
-            else {
-              aligned_addr = current_addr + padding;
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, param_offset);
-              dst_p = aligned_addr / sizeof(T1);
-              param_offset += padding / sizeof(T1);
-              GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride - padding / sizeof(T1), 1, 1);
-              dst_p += x1_gather_dim_stride - padding / sizeof(T1);
-            }
-          }
-          else {
-            param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-            GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride, 1, 1);
-            dst_p += x1_gather_dim_stride;
-          }
+          param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
+          DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, x1_gather_dim_stride);
+          dst_p += x1_gather_dim_stride;
         }
-        padding = 0;
         index_value = src2.GetValue(index_idx_to);
-        if ((dst_p * sizeof(T1)) % 32 != 0) { //判断目标地址是否32B对齐
-            current_addr = dst_p * sizeof(T1);
-            padding = (32 - (current_addr % 32)) % 32;
-            if (padding / sizeof(T1) >= back_gather_idx_last + 1) {
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, back_gather_idx_last + 1, dst_p, param_offset);
-            }
-            else {
-              aligned_addr = current_addr + padding;
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, param_offset);
-              dst_p = aligned_addr / sizeof(T1);
-              param_offset += padding / sizeof(T1);
-              GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, back_gather_idx_last + 1 - padding / sizeof(T1), 1, 1);
-            }
-        }
-        else {
-            param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-            GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride, 1, 1);
-        }
+        param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
+        DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, back_gather_idx_last + 1);
       }
       else if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from == index_idx_to) {
         AscendC::PipeBarrier<PIPE_MTE2>();
         T2 index_value = src2.GetValue(index_idx_from);
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride +back_gather_idx_first;
-        GatherDataCopyPadExtend(dst, src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 1, 1);
+        GatherDataCopyPadExtend(dst, src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 0, 0);
       }
       else {
         GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
@@ -422,7 +405,6 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
                                                       PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
       }
 }
-
 /***********************************************************************************************************************************************************************************/
 
 /**************************************************************************************** 模板3 微指令处理单轴场景 *********************************************************************/
