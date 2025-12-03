@@ -748,7 +748,8 @@ class GFlagUtils {
       GELOGE(FAILED, "[Check][TransferShapeAndRange] Transfer shape to shape range failed!");
       return FAILED;
     }
-
+    GE_ASSERT_SUCCESS(CheckHintShapeConflictWithDynamicParam(FLAGS_input_hint_shape, FLAGS_dynamic_batch_size,
+                      FLAGS_dynamic_image_size, FLAGS_dynamic_dims), "[Check][input hint shape] failed!");
     if (CheckDynamicInputParamValid(FLAGS_dynamic_batch_size, FLAGS_dynamic_image_size,
                                     FLAGS_dynamic_dims, FLAGS_input_shape, FLAGS_input_shape_range,
                                     FLAGS_input_format, is_dynamic_input) != SUCCESS) {

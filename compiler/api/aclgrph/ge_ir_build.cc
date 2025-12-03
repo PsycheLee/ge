@@ -739,6 +739,7 @@ graphStatus Impl::Init(const Graph &graph, const std::map<std::string, std::stri
     return ret;
   }
   std::string input_shape = GetParam(ge::ir_option::INPUT_SHAPE);
+  std::string input_hint_shape = GetParam(ge::ir_option::INPUT_HINT_SHAPE);
   std::string input_format = GetParam(ge::ir_option::INPUT_FORMAT);
   std::string input_shape_range = GetParam(ge::INPUT_SHAPE_RANGE);
   std::string dynamic_batch_size = GetParam(ge::ir_option::DYNAMIC_BATCH_SIZE);
@@ -763,6 +764,13 @@ graphStatus Impl::Init(const Graph &graph, const std::map<std::string, std::stri
                         : options_[ge::ir_option::LOG_LEVEL];
   GE_CHK_BOOL_RET_STATUS_NOLOG(ge::CheckLogParamValidAndSetLogLevel(log) == 0, GRAPH_PARAM_INVALID);
   options_[ge::ir_option::LOG_LEVEL] = log;
+
+  auto ret_status = CheckHintShapeConflictWithDynamicParam(input_hint_shape, dynamic_batch_size,
+                                                           dynamic_image_size, dynamic_dims);
+  if (ret_status != ge::SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][inputHintShape] failed!");
+    return GRAPH_PARAM_INVALID;
+  }
 
   auto status = CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims, input_shape,
                                             input_shape_range, input_format, is_dynamic_input_);
