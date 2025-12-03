@@ -139,15 +139,15 @@ ge::Expression GetTensorSize(const ge::AscTensor &tensor) {
   return tensor_size;
 }
 
-ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &ws_node) {
+ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &workspace_nodes) {
   ge::Expression ws_size = ge::Symbol(0);
-  if (ws_node->inputs().size() > 0) {
-    auto in = ws_node->inputs[0U];
+  if (workspace_nodes->inputs().size() > 0) {
+    auto in = workspace_nodes->inputs[0U];
     int64_t tensor_id = in.attr.mem.tensor_id;
     auto in_size = GetTensorSize(in);
     ws_size = ge::sym::Max(ws_size, in_size);
   }
-  auto out = ws_node->outputs[0U];
+  auto out = workspace_nodes->outputs[0U];
   for (auto &peer_input :  out.anchor.GetPeerInDataAnchors()) {
     auto load_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
     auto out_size = GetTensorSize(load_node->outputs[0U]);
@@ -239,11 +239,11 @@ bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result
   return false;
 }
 
-bool IsSupportBlkTensorInput(const ge::AscNodePtr &node) {
+bool IsSupportBlkTensorInput(const ge::AscNodePtr &next_node) {
   static const std::set<std::string> supported_ops = {
     "Where", "Select", "Eq", "Ne", "Gt", "Lt", "Ge", "Le"
   };
-  return (supported_ops.count(node->GetType()) > 0U);
+  return (supported_ops.count(next_node->GetType()) > 0U);
 }
 
 void MergeBrcAxisRepeats(const std::vector<ge::Expression> &input0_repeats, const std::vector<ge::Expression> &input1_repeats,
@@ -283,8 +283,8 @@ void MergeBrcAxisRepeats(MergeBrcAxisParams &in0, MergeBrcAxisParams &in1) {
   std::vector<size_t> partition = {0};
   for (size_t i = 1UL; i < in0.repeats_no_one.size(); i++) {
     const bool cur_is_same = ExpressEq(in0.repeats_no_one[i], in1.repeats_no_one[i]);
-    const bool i0_can_merge = !(in0.is_axis_brc[i - 1UL] ^ in0.is_axis_brc[i]);
-    const bool i1_can_merge = !(in1.is_axis_brc[i - 1UL] ^ in1.is_axis_brc[i]);
+    const bool i0_can_merge = (in0.is_axis_brc[i - 1UL] == in0.is_axis_brc[i]);
+    const bool i1_can_merge = (in1.is_axis_brc[i - 1UL] == in1.is_axis_brc[i]);
     if (pre_is_same != cur_is_same || !i0_can_merge || !i1_can_merge) {
       partition.push_back(i);
       pre_is_same = cur_is_same;
