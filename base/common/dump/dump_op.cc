@@ -39,10 +39,10 @@ constexpr uint32_t kAiCpuLoadFlag = 1U;
 constexpr ge::char_t const *kDumpModeOutput = "output";
 constexpr ge::char_t const *kDumpModeInput = "input";
 constexpr ge::char_t const *kDumpModeAll = "all";
-constexpr ge::char_t const *kDumpKernelsDumpOp = "DumpDataInfo";
+const std::string kDumpKernelsDumpOp = "DumpDataInfo";
 constexpr uint32_t k16BitsMask = 0x0000FFFFU;  // 16 bits, 1111,1111,1111,1111
 constexpr int32_t k16BitWidth = 16;
-constexpr ge::char_t const *kDumpDataDefaultValue = "stats";
+const std::string kDumpDataDefaultValue = "stats";
 constexpr uint32_t kInputBitsMask = 0x01U;
 constexpr uint32_t kOutputBitsMask = 0x02U;
 }  // namespace
@@ -141,16 +141,16 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
   for (size_t i = 0UL; i < output_descs.size(); ++i) {
     const std::string op_name = op_desc->GetName();
     const std::string op_type = op_desc->GetType();
-    if (dump_properties_.IsOutputInOpNameBlacklist(dump_model_name, op_name, i) ||
-      dump_properties_.IsOutputInOpNameBlacklist(dump_om_name, op_name, i) ||
-      dump_properties_.IsOutputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, i)) {
+    if (dump_properties_.IsOutputInOpNameBlacklist(dump_model_name, op_name, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsOutputInOpNameBlacklist(dump_om_name, op_name, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsOutputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in opname-blacklist, skip to dump this output.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
     }
-    if (dump_properties_.IsOutputInOpTypeBlacklist(dump_model_name, op_type, i) ||
-      dump_properties_.IsOutputInOpTypeBlacklist(dump_om_name, op_type, i) ||
-      dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, i)) {
+    if (dump_properties_.IsOutputInOpTypeBlacklist(dump_model_name, op_type, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsOutputInOpTypeBlacklist(dump_om_name, op_type, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in optype-blacklist, skip to dump this output.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
@@ -201,16 +201,16 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     const std::string op_name = op_desc->GetName();
     const std::string op_type = op_desc->GetType();
     GELOGI("[Dumper] Node name %s, node type %s input_descs idx %zu", op_name.c_str(), op_type.c_str(), i);
-    if (dump_properties_.IsInputInOpNameBlacklist(dump_model_name, op_name, i) ||
-      dump_properties_.IsInputInOpNameBlacklist(dump_om_name, op_name, i) ||
-      dump_properties_.IsInputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, i)) {
+    if (dump_properties_.IsInputInOpNameBlacklist(dump_model_name, op_name, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsInputInOpNameBlacklist(dump_om_name, op_name, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsInputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in opname-blacklist, skip to dump this input.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
     }
-    if (dump_properties_.IsInputInOpTypeBlacklist(dump_model_name, op_type, i) ||
-      dump_properties_.IsInputInOpTypeBlacklist(dump_om_name, op_type, i) ||
-      dump_properties_.IsInputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, i)) {
+    if (dump_properties_.IsInputInOpTypeBlacklist(dump_model_name, op_type, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsInputInOpTypeBlacklist(dump_om_name, op_type, static_cast<uint32_t>(i)) ||
+      dump_properties_.IsInputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in optype-blacklist, skip to dump this input.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
@@ -338,7 +338,7 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
     args_for_launch.isNoNeedH2DCopy = 0U;
   }
   args_for_launch.argsSize = args_size;
-  const rtError_t rt_ret = rtCpuKernelLaunchWithFlag(nullptr, kDumpKernelsDumpOp, 1U,
+  const rtError_t rt_ret = rtCpuKernelLaunchWithFlag(nullptr, kDumpKernelsDumpOp.c_str(), 1U,
                                                      &args_for_launch, nullptr, stream_, RT_KERNEL_DEFAULT);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtCpuKernelLaunch]Failed, ret %d", rt_ret);

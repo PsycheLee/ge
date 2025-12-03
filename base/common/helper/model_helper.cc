@@ -58,12 +58,12 @@ const std::string kAicCntKey = "ai_core_cnt";
 const std::string kVecCoreCntKey = "vector_core_cnt";
 const std::string kEnumNameCubeNum = "cube_num";
 const std::string kEnumNameVectorNum = "vector_num";
-constexpr const char_t* kSoSuffix = ".so";
-constexpr const char_t* kRt2SoSuffix = "rt2.0.so";
-constexpr const char_t* kRtSoSuffix = "rt.so";
-constexpr const char_t* kLegacySoSuffix = "_legacy.so";
-constexpr const char_t* kCompilerVersion = "compiler_version=";
-constexpr const char_t* kOppVersion = "Version=";
+const std::string kSoSuffix = ".so";
+const std::string kRt2SoSuffix = "rt2.0.so";
+const std::string kRtSoSuffix = "rt.so";
+const std::string kLegacySoSuffix = "_legacy.so";
+const std::string kCompilerVersion = "compiler_version=";
+const std::string kOppVersion = "Version=";
 constexpr const char_t* kVersionInfo = "/version.info";
 constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
 constexpr const char_t* kVectorcoreNum = "ge.vectorcoreNum";
@@ -135,7 +135,7 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
       if (item_type_map.find(type) != item_type_map.end()) {
         item = item_type_map[type];
       }
-      REPORT_PREDEFINED_ERR_MSG(
+      (void)REPORT_PREDEFINED_ERR_MSG(
           "E13023", std::vector<const char *>({"size", "item", "maxsize"}),
           std::vector<const char *>({std::to_string(size).c_str(), item.c_str(), std::to_string(UINT32_MAX).c_str()}));
     }
@@ -417,14 +417,14 @@ Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split, bool is
   const bool is_built_in_path = (path.find(kInner) != std::string::npos);
   std::vector<std::string> op_so_list;
   if ((!is_sub_pkg) && is_built_in_path) {
-    const char_t *so_buff = is_split ? kRtSoSuffix : kRt2SoSuffix;
+    const std::string so_buff = is_split ? kRtSoSuffix : kRt2SoSuffix;
     ge::PluginManager::GetFileListWithSuffix(path, so_buff, op_so_list);
   } else {
     ge::PluginManager::GetFileListWithSuffix(path, kSoSuffix, op_so_list);
     // 排序，将"_legacy.so"移到到最后
-    std::stable_partition(op_so_list.begin(), op_so_list.end(), [](const std::string &op_so_name) {
-      return op_so_name.size() < std::strlen(kLegacySoSuffix) ||
-             op_so_name.compare((op_so_name.size() - std::strlen(kLegacySoSuffix)), std::strlen(kLegacySoSuffix), kLegacySoSuffix) != 0;
+    (void)std::stable_partition(op_so_list.begin(), op_so_list.end(), [](const std::string &op_so_name) {
+      return op_so_name.size() < kLegacySoSuffix.size() ||
+             op_so_name.compare((op_so_name.size() - kLegacySoSuffix.size()), kLegacySoSuffix.size(), kLegacySoSuffix) != 0;
     });
   }
 
@@ -767,7 +767,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   std::vector<std::string> model_names{ge_root_model->GetRootGraph()->GetName()};
   for (auto &item : name_to_ge_model) {
     if (item.first != model_names.front()) {
-      model_names.emplace_back(item.first);
+      (void)model_names.emplace_back(item.first);
     }
   }
 
@@ -1039,13 +1039,13 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
 
 Status ModelHelper::GetModelFileHead(const ge::ModelData &model_data, const ModelFileHeader *&file_header) {
   if (model_data.model_data == nullptr) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char*>({"parameter", "value", "reason"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char*>({"parameter", "value", "reason"}),
                        std::vector<const char*>({"om", model_data.om_name.c_str(), "model data can not be nullptr"}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid model. Model data can not be nullptr.");
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   if (model_data.model_len < sizeof(ModelFileHeader)) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                               std::vector<const char *>({"om", model_data.om_name.c_str(), "invalid om file"}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
            "[Check][Param] Invalid model. Model data size %" PRIu64 " must be greater than or equal to %zu.",
@@ -1426,7 +1426,7 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
           }
           return false;
       });
-      all_so_bin.erase(new_end, all_so_bin.end()); // 防止后续缓存落盘时重复保存AutofuseSo
+      (void)all_so_bin.erase(new_end, all_so_bin.end()); // 防止后续缓存落盘时重复保存AutofuseSo
       SaveOpSoInfo(ge_root_model);
       GELOGD("Load so bin store success");
     } else {
@@ -1596,7 +1596,7 @@ Status ModelHelper::InitRuntimeAndGetDevicePlatformInfos(int32_t device_id, cons
       "[Init][PlatformInfo]init runtime platform info failed, SocVersion = %s", soc_version.c_str());
 
   // 获取指定 device 的 platform info
-  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(device_id, platform_infos_device) == 0,
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(static_cast<uint32_t>(device_id), platform_infos_device) == 0,
      "Get runtime platformInfos by device failed, deviceId = %d", device_id);
 
   return SUCCESS;
@@ -1616,7 +1616,7 @@ Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos) const {
 
   GE_CHK_STATUS_RET(SetPlatformInfos(soc_version, platform_info, platform_infos), "Set platform infos failed.");
 
-  GELOGD("Succeed to handle device info, device id: %d, soc_version: %s, virtual_type: %d.", device_id, soc_version,
+  GELOGD("Succeed to handle device info, device id: %d, soc_version: %s, virtual_type: %d.", device_id, static_cast<char_t*>(soc_version),
          virtual_type);
   return SUCCESS;
 }
@@ -1640,10 +1640,10 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   const uint32_t vec_core_cnt_ini = platform_info.soc_info.vector_core_cnt;
 
   fe::PlatFormInfos platformInfos_device;
-  GE_CHK_STATUS_RET(InitRuntimeAndGetDevicePlatformInfos(device_id, soc_version, platformInfos_device) != SUCCESS);
+  GE_CHK_STATUS_RET(InitRuntimeAndGetDevicePlatformInfos(device_id, soc_version, platformInfos_device));
 
   GE_CHK_STATUS_RET(UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
-    virtual_type) != SUCCESS);
+    virtual_type));
 
   GE_CHK_STATUS_RET(UpdatePlatfromInfoWithDevice(platformInfos_device, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
@@ -1864,7 +1864,7 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     std::stringstream reason;
     reason << "The value [" << core_num << "] of [" << ge::GetContext().GetReadableName(AICORE_NUM) << "] in options is invalid."
            << "Current system maximum core count is [" << core_num_ini << "], the value should not be greater than it.";
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                        std::vector<const char *>(
                            {ge::GetContext().GetReadableName(AICORE_NUM).c_str(), std::to_string(core_num).c_str(), reason.str().c_str()}));
     return ge::PARAM_INVALID;
@@ -1981,7 +1981,7 @@ Status ModelHelper::RecordOffsetsRefreshInfo(const ComputeGraphPtr &graph,
       if ((var_node == nullptr) || (var_node == node)) {
         continue;
       }
-      inputs_need_refresh[var_node][node].emplace_back(i, inner_offset);
+      (void)inputs_need_refresh[var_node][node].emplace_back(i, inner_offset);
       GELOGI("Find node:%s input offset:%zu use var:%s offset:%ld", node->GetName().c_str(), i,
              var_node->GetName().c_str(), offset);
     }
@@ -2000,7 +2000,7 @@ Status ModelHelper::RecordOffsetsRefreshInfo(const ComputeGraphPtr &graph,
       if ((var_node == nullptr) || (var_node == node)) {
         continue;
       }
-      outputs_need_refresh[var_node][node].emplace_back(i, inner_offset);
+      (void)outputs_need_refresh[var_node][node].emplace_back(i, inner_offset);
       GELOGI("Find node:%s output offset:%zu use var:%s offset:%ld", node->GetName().c_str(), i,
              var_node->GetName().c_str(), offset);
     }
@@ -2122,7 +2122,7 @@ Status ModelHelper::UpdateSessionGraphId(const ComputeGraphPtr &graph,
     const auto &opdesc = node->GetOpDesc();
     GE_CHECK_NOTNULL(opdesc);
     std::string op_session_graph_id;
-    bool get_success = AttrUtils::GetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, op_session_graph_id);
+    const bool get_success = AttrUtils::GetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, op_session_graph_id);
     // some op save session graph id in opdesc
     if (get_success && (op_session_graph_id != session_graph_id)) {
       GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
