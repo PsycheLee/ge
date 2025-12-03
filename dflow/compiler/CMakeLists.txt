@@ -49,9 +49,7 @@ add_library(dflow_runner SHARED
 
 target_compile_definitions(dflow_runner PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
-    REUSE_MEMORY=1
     google=ascend_private
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(dflow_runner PRIVATE
@@ -96,7 +94,6 @@ target_link_libraries(dflow_runner
         ge_common_base
         runtime
         error_manager
-        $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         unified_dlog
         c_sec
         ascend_protobuf
