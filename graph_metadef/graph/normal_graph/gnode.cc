@@ -603,7 +603,7 @@ graphStatus GNode::GetInputDesc(const int32_t index, TensorDesc &tensor_desc) co
   }
   if (static_cast<size_t>(index) >= op_desc->GetAllInputsSize()) {
     REPORT_INNER_ERR_MSG("E18888", "Get tensor desc of node[%s] failed.", node_ptr->GetName().c_str());
-    GELOGE(GRAPH_FAILED, "[Get][TensorDesc] of node[%s] failed, invalid index is %s and valid range should be [0, %s)",
+    GELOGE(GRAPH_FAILED, "[Get][TensorDesc] of node[%s] failed, invalid index is %d and valid range should be [0, %d)",
            node_ptr->GetName().c_str(), index, op_desc->GetAllInputsSize());
     return GRAPH_FAILED;
   }
