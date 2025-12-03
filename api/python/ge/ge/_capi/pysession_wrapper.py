@@ -28,25 +28,37 @@ c_int = ctypes.c_int
 c_int32 = ctypes.c_int32
 c_uint32 = ctypes.c_uint32
 c_size_t = ctypes.c_size_t
+c_p_to_char_p = ctypes.POINTER(ctypes.c_char_p)
+c_p_to_void_p = ctypes.POINTER(ctypes.c_void_p)
 
 # ============ Session C API ============
 
 session_lib.GeApiWrapper_Session_CreateSession.argtypes = []
 session_lib.GeApiWrapper_Session_CreateSession.restype = c_void_p
 
+session_lib.GeApiWrapper_Session_CreateSessionWithOptions.argtypes = [c_p_to_char_p, c_p_to_char_p, c_int]
+session_lib.GeApiWrapper_Session_CreateSessionWithOptions.restype = c_void_p
+
 session_lib.GeApiWrapper_Session_AddGraph.argtypes = [c_void_p, c_uint32, c_void_p]
 session_lib.GeApiWrapper_Session_AddGraph.restype = c_int
 
-session_lib.GeApiWrapper_Session_RunGraph.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p), c_int, ctypes.POINTER(c_size_t)]
+session_lib.GeApiWrapper_Session_AddGraphWithOptions.argtypes = [
+    c_void_p, c_uint32, c_void_p, c_p_to_char_p, c_p_to_char_p, c_int
+]
+session_lib.GeApiWrapper_Session_AddGraphWithOptions.restype = c_int
+
+session_lib.GeApiWrapper_Session_RunGraph.argtypes = [
+    c_void_p, c_uint32, c_p_to_void_p, c_int, ctypes.POINTER(c_size_t)
+]
 session_lib.GeApiWrapper_Session_RunGraph.restype = ctypes.POINTER(c_void_p)
 
-session_lib.GeApiWrapper_Session_DestroySession.argtypes =  [c_void_p]
+session_lib.GeApiWrapper_Session_DestroySession.argtypes = [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None
 
 
 def get_session_lib():
     """Get the session wrapper library handle.
-    
+
     Returns:
         ctypes.CDLL: The loaded libgraph_wrapper.so library handle.
     """
@@ -55,7 +67,7 @@ def get_session_lib():
 
 def is_session_lib_loaded():
     """Check if session library is loaded.
-    
+
     Returns:
         bool: True if library is loaded successfully.
     """
