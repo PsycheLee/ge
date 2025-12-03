@@ -31,15 +31,7 @@ end
 function get_install_dir
     set -l install_info "$curpath/../ascend_install.info"
     set -l hetero_arch (get_install_param "GE-COMPILER_Hetero_Arch_Flag" "$install_info")
-    if test "$param_mult_ver" = "multi_version"
-        if test "$hetero_arch" = "y"
-            echo (realpath $curpath/../../../../../latest)/ge-compiler
-        else
-            echo (realpath $curpath/../../../latest)/ge-compiler
-        end
-    else
-        echo (realpath $curpath/..)
-    end
+    echo (realpath $curpath/../../../..)
 end
 
 set -l INSTALL_DIR (get_install_dir)

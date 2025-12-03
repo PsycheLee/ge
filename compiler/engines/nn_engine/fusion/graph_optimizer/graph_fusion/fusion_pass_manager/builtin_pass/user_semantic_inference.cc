@@ -44,6 +44,8 @@ namespace fe {
   static const std::string FUSED_OP_TYPE = "GroupedMatmul";
   static const std::string PATTERN_PYPTO = "pypto";
 
+  static const std::set<ge::Format> dataOutputFormatSet = {ge::FORMAT_FRACTAL_NZ, ge::FORMAT_FRACTAL_NZ_C0_8};
+
 vector<FusionPattern *> UserSemanticInferencePass::DefinePatterns() {
   vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("UserSemanticInferencePass");
@@ -77,7 +79,7 @@ Status UserSemanticInferencePass::FusionForPyPTO(const ge::NodePtr &pyptoNode) c
       FE_LOGD("Node[%s]: input %lu peerOutAnchor is nullptr.", pyptoNode->GetNamePtr(), i);
       continue;
     }
-    auto peerNode = peerOutAnchor->GetOwnerNode();
+    auto peerNode = peerOutAnchor->GetOwnerNodeBarePtr();
     if (peerNode == nullptr) {
       FE_LOGD("Node[%s]: input %lu peerNode is nullptr.", pyptoNode->GetNamePtr(), i);
       continue;
@@ -121,13 +123,13 @@ Status UserSemanticInferencePass::Fusion(ge::ComputeGraph& graph, Mapping& mappi
   if (bitcastOutNodes.size() == 1) {
     ge::GeTensorDescPtr bitcastInputTensor = bitcastNode->GetOpDesc()->MutableInputDesc(0);
     ge::GeTensorDescPtr dataOutputTensor = dataOpDesc->MutableOutputDesc(0);
-    if (static_cast<ge::Format>(ge::GetPrimaryFormat(bitcastInputTensor->GetFormat())) != ge::FORMAT_FRACTAL_NZ ||
+    ge::Format dataOutputFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(bitcastInputTensor->GetFormat()));
+    if (dataOutputFormatSet.find(dataOutputFormat) == dataOutputFormatSet.end() ||
         !ge::AttrUtils::HasAttr(dataOpDesc, "_enable_storage_format_spread")) {
-        FE_LOGD("bitcastInput format is not NZ or data node do not with _enable_storage_format_spread attribute.");
+        FE_LOGD("BitcastInput format is not NZ or data node do not with _enable_storage_format_spread attribute.");
         return NOT_CHANGED;
-    } else {
-        FE_LOGD("bitcastInput format is NZ.");
     }
+    FE_LOGD("BitcastInput format is NZ.");
     auto bitcastOutNode = bitcastOutNodes.at(0);
     auto bitcastOutAnchor = bitcastNode->GetOutDataAnchor(0);
     FE_CHECK_NOTNULL(bitcastOutAnchor);
@@ -139,7 +141,7 @@ Status UserSemanticInferencePass::Fusion(ge::ComputeGraph& graph, Mapping& mappi
         auto inTensor = bitcastOutNode->GetOpDesc()->MutableInputDesc(idx);
         auto bitcastOutIdx = bitcastOutAnchor->GetIdx();
         auto bitcastOutTensor = bitcastNode->GetOpDesc()->MutableOutputDesc(bitcastOutIdx);
-        auto newFormat = dataOutputTensor->GetFormat();
+        auto newFormat = bitcastOutTensor->GetFormat();
         auto newShape = bitcastOutTensor->GetShape();
         auto inTensorFormat = inTensor->GetFormat();
         auto inTensorShape = inTensor->GetShape();
@@ -148,21 +150,14 @@ Status UserSemanticInferencePass::Fusion(ge::ComputeGraph& graph, Mapping& mappi
         if (CheckOpSupported(bitcastOutNode)) {
           FE_LOGD("UserSemanticInferencePass effected.");
           return SUCCESS;
-        } else {
-          inTensor->SetFormat(inTensorFormat);
-          inTensor->SetShape(inTensorShape);
-          FE_LOGD("UserSemanticInferencePass matched, but op[%s] checksupport unsuccess.",
-                  bitcastOutNode->GetName().c_str());
-          return NOT_CHANGED;
         }
+        inTensor->SetFormat(inTensorFormat);
+        inTensor->SetShape(inTensorShape);
+        FE_LOGD("Op[%s] checksupport unsuccess.", bitcastOutNode->GetName().c_str());
       }
     }
-  } else {
-    FE_LOGD("UserSemanticInferencePass matched, but not effect.bitcast out node size is [%zu] more than one.",
-            bitcastOutNodes.size());
-    return NOT_CHANGED;
   }
-
+  FE_LOGD("Bitcast out node size is [%zu] more than one.", bitcastOutNodes.size());
   return NOT_CHANGED;
 }
 
