@@ -126,6 +126,10 @@ TEST_F(UtestReadableDump, test_GenDumpReadableTxtFileName) {
   EXPECT_EQ(ge::SUCCESS, GraphUtils::GenDumpReadableTxtFileName(graph, "test_dump_filename", "", real_path_name));
   EXPECT_TRUE(real_path_name.find("ge_readable_") != real_path_name.npos);
   EXPECT_TRUE(real_path_name.find("_graph_0_test_dump_filename.txt") != real_path_name.npos);
+
+  graph->SetAttr(ATTR_SINGLE_OP_SCENE, GeAttrValue::CreateFrom<>(true));
+  EXPECT_EQ(ge::SUCCESS, GraphUtils::GenDumpReadableTxtFileName(graph, "test_dump_filename", "", real_path_name));
+  EXPECT_TRUE(real_path_name.find("_aclop_graph_0_test_dump_filename.txt") != real_path_name.npos);
 }
 
 TEST_F(UtestReadableDump, test_WriteReadableDumpToOStream) {
@@ -293,10 +297,10 @@ TEST_F(UtestReadableDump, test_GenSimple) {
 
   graph.AddControlEdge(node1, node2);
   graph.AddControlEdge(node2, node_netOutput);
-  std::string readable_dump = R"(graph(GenSimple):
-  %Data : [users=1] = Node[type=Data] ()
-  %Const : [users=1] = Node[type=Const] ()
-  %Add : [users=1] = Node[type=Add] (inputs = (%Data, %Const))
+  std::string readable_dump = R"(graph("GenSimple"):
+  %Data : [#users=1] = Node[type=Data] ()
+  %Const : [#users=1] = Node[type=Const] ()
+  %Add : [#users=1] = Node[type=Add] (inputs = (%Data, %Const))
 
   return (%Add)
 )";
@@ -337,11 +341,11 @@ TEST_F(UtestReadableDump, test_OptionalInputsAndControlEdges) {
   GNode netoutput_gnode = NodeAdapter::Node2GNode(netoutput);
   graph.AddControlEdge(const_node, netoutput_gnode);
 
-  std::string readable_dump = R"(graph(graph_OptionalInputsAndControlEdges):
-  %const : [users=1] = Node[type=Const] (attrs = {value: [0.000000]})
-  %data1 : [users=1] = Node[type=Data] (inputs = (%const), attrs = {index: 0})
-  %data2 : [users=1] = Node[type=Data] (inputs = (%const), attrs = {index: 0})
-  %test : [users=1] = Node[type=phony_mul_i] (inputs = (%const, %data1, %data2))
+  std::string readable_dump = R"(graph("graph_OptionalInputsAndControlEdges"):
+  %const : [#users=1] = Node[type=Const] (attrs = {value: [0.000000]})
+  %data1 : [#users=1] = Node[type=Data] (inputs = (%const), attrs = {index: 0})
+  %data2 : [#users=1] = Node[type=Data] (inputs = (%const), attrs = {index: 0})
+  %test : [#users=1] = Node[type=phony_mul_i] (inputs = (%const, %data1, %data2))
 )";
 
   std::stringstream readable_ss;
@@ -396,20 +400,20 @@ TEST_F(UtestReadableDump, test_GenComplex) {
   std::vector<Operator> outputs = {phony1_op, phony_multi_attr_op2, phony_mix_ios_op};
   graph.SetOutputs(outputs);
 
-  std::string readable_dump = R"(graph(graph_complex):
-  %data : [users=1] = Node[type=Data] (attrs = {index: 0})
-  %const : [users=1] = Node[type=Const] (attrs = {value: [0.000000]})
-  %phony1 : [users=1] = Node[type=Phony1] (inputs = (%data), attrs = {N: 1})
-  %phony_multi_attr_node1 : [users=1] = Node[type=phony_multi_attr] (attrs = {li: {10, 10, 10}, f: 0.000000, s: "s", b: true, lf: {0.100000, 0.200000}, lb: {false, true}, opt_data_type: DT_INT64, opt_list_data_type: {DT_FLOAT, DT_DOUBLE}, opt_list_list_int: {{1, 2, 3}, {3, 2, 1}}, opt_tensor: <empty>, opt_list_string: {"test"}})
-  %phony_multi_attr_node2 : [users=3] = Node[type=phony_multi_attr] (inputs = (%data), attrs = {li: {10, 10, 10}, f: 0.000000, s: "s", b: true, lf: {0.100000, 0.200000}, lb: {false, true}, opt_data_type: DT_INT64, opt_list_data_type: {DT_FLOAT, DT_DOUBLE}, opt_list_list_int: {{1, 2, 3}, {3, 2, 1}}, opt_tensor: <empty>, opt_list_string: {"test"}})
-  %ret : [users=2] = get_element[node=%phony_multi_attr_node2](0)
-  %ret_1 : [users=2] = get_element[node=%phony_multi_attr_node2](1)
-  %ret_2 : [users=0] = get_element[node=%phony_multi_attr_node2](2)
-  %phony_mix_ios : [users=4] = Node[type=phony_mix_ios] (inputs = (%data, %phony1, %ret, %ret_1))
-  %ret_3 : [users=1] = get_element[node=%phony_mix_ios](0)
-  %ret_4 : [users=1] = get_element[node=%phony_mix_ios](1)
-  %ret_5 : [users=0] = get_element[node=%phony_mix_ios](2)
-  %ret_6 : [users=0] = get_element[node=%phony_mix_ios](3)
+  std::string readable_dump = R"(graph("graph_complex"):
+  %data : [#users=1] = Node[type=Data] (attrs = {index: 0})
+  %const : [#users=1] = Node[type=Const] (attrs = {value: [0.000000]})
+  %phony1 : [#users=1] = Node[type=Phony1] (inputs = (%data), attrs = {N: 1})
+  %phony_multi_attr_node1 : [#users=1] = Node[type=phony_multi_attr] (attrs = {li: {10, 10, 10}, f: 0.000000, s: "s", b: true, lf: {0.100000, 0.200000}, lb: {false, true}, opt_data_type: DT_INT64, opt_list_data_type: {DT_FLOAT, DT_DOUBLE}, opt_list_list_int: {{1, 2, 3}, {3, 2, 1}}, opt_tensor: <empty>, opt_list_string: {"test"}})
+  %phony_multi_attr_node2 : [#users=3] = Node[type=phony_multi_attr] (inputs = (%data), attrs = {li: {10, 10, 10}, f: 0.000000, s: "s", b: true, lf: {0.100000, 0.200000}, lb: {false, true}, opt_data_type: DT_INT64, opt_list_data_type: {DT_FLOAT, DT_DOUBLE}, opt_list_list_int: {{1, 2, 3}, {3, 2, 1}}, opt_tensor: <empty>, opt_list_string: {"test"}})
+  %ret : [#users=2] = get_element[node=%phony_multi_attr_node2](0)
+  %ret_1 : [#users=2] = get_element[node=%phony_multi_attr_node2](1)
+  %ret_2 : [#users=0] = get_element[node=%phony_multi_attr_node2](2)
+  %phony_mix_ios : [#users=4] = Node[type=phony_mix_ios] (inputs = (%data, %phony1, %ret, %ret_1))
+  %ret_3 : [#users=1] = get_element[node=%phony_mix_ios](0)
+  %ret_4 : [#users=1] = get_element[node=%phony_mix_ios](1)
+  %ret_5 : [#users=0] = get_element[node=%phony_mix_ios](2)
+  %ret_6 : [#users=0] = get_element[node=%phony_mix_ios](3)
 
   return (%phony1, %ret, %ret_1, %ret_3, %ret_4)
 )";
@@ -428,15 +432,21 @@ REG_OP(phony_MemSet)
 
 TEST_F(UtestReadableDump, test_EmptyListAttr) {
   ut::GraphBuilder builder = ut::GraphBuilder("graph_EmptyListAttr");
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 0, 0);
   auto compute_graph = builder.GetGraph();
   auto graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
+  auto data_op = op::Data("data");
+  auto data_node = graph.AddNodeByOp(data_op);
+
   std::vector<ge::DataType> dtype_vec = {DT_FLOAT};
-  auto op = op::phony_MemSet("test").set_attr_sizes({2560}).set_attr_dtypes(dtype_vec);
-  (void) graph.AddNodeByOp(op);
-  std::string readable_dump = R"(graph(graph_EmptyListAttr):
-  %test : [users=0] = Node[type=phony_MemSet] (attrs = {sizes: {2560}, dtypes: {DT_FLOAT}})
+  auto memset_op = op::phony_MemSet("test").set_attr_sizes({2560}).set_attr_dtypes(dtype_vec);
+  auto memset_node = graph.AddNodeByOp(memset_op);
+
+  graph.AddControlEdge(data_node, memset_node);
+
+  std::string readable_dump = R"(graph("graph_EmptyListAttr"):
+  %data : [#users=1] = Node[type=Data] (attrs = {index: 0})
+  %test : [#users=0] = Node[type=phony_MemSet] (attrs = {sizes: {2560}, dtypes: {DT_FLOAT}})
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));
@@ -517,8 +527,8 @@ TEST_F(UtestReadableDump, test_AttrTensorValues) {
                 .set_attr_t10(*tensor10)
                 .set_attr_t11(*tensor11);
   (void) graph.AddNodeByOp(op);
-  std::string readable_dump = R"(graph(graph_EmptyListAttr):
-  %test_attr_tensor : [users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [true false true false], t11: [1.000000 2.000000 3.000000 4.000000 5.000000]})
+  std::string readable_dump = R"(graph("graph_EmptyListAttr"):
+  %test_attr_tensor : [#users=0] = Node[type=phony_attr_tensors] (attrs = {t1: [-5.500000 -4.400000 -3.300000 ... 3.300000 4.400000 5.500000], t2: [-5 -4 -3 -2 -1 0], t3: [-5 -4 -3 -2 -1], t4: [-5 -4 -3 -2], t5: [-5 -4 -3], t6: [5 4], t7: [5], t8: [0], t9: [5 6], t10: [true false true false], t11: [1.000000 2.000000 3.000000 4.000000 5.000000]})
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));
@@ -545,8 +555,36 @@ TEST_F(UtestReadableDump, test_EmptyString) {
   auto op = op::phony_VariableV2("test_empty_string");
   (void) graph.AddNodeByOp(op);
 
-  std::string readable_dump = R"(graph(graph_EmptyListAttr):
-  %test_empty_string : [users=1] = Node[type=phony_VariableV2] (attrs = {index: 0, value: <empty>})
+  std::string readable_dump = R"(graph("graph_EmptyListAttr"):
+  %test_empty_string : [#users=1] = Node[type=phony_VariableV2] (attrs = {index: 0, value: <empty>})
+)";
+  std::stringstream readable_ss;
+  EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));
+  EXPECT_EQ(readable_dump, readable_ss.str());
+}
+
+REG_OP(phony_Squeeze)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .ATTR(axis, ListInt, {})
+    .OP_END_FACTORY_REG(phony_Squeeze)
+
+TEST_F(UtestReadableDump, test_phony_Squeeze_WithInputNoAttr) {
+  ut::GraphBuilder builder = ut::GraphBuilder("graph_WithInputNoAttr");
+  auto compute_graph = builder.GetGraph();
+  auto graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  auto data_op = op::Data("data");
+  auto data_node = graph.AddNodeByOp(data_op);
+
+  auto squeeze_op = op::phony_Squeeze("phony_Squeeze");
+  auto squeeze_node = graph.AddNodeByOp(squeeze_op);
+
+  graph.AddDataEdge(data_node, 0, squeeze_node, 0);
+
+  std::string readable_dump = R"(graph("graph_WithInputNoAttr"):
+  %data : [#users=1] = Node[type=Data] (attrs = {index: 0})
+  %phony_Squeeze : [#users=1] = Node[type=phony_Squeeze] (inputs = (%data))
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));
@@ -565,8 +603,8 @@ TEST_F(UtestReadableDump, test_UnsupportedAttr) {
 
   auto op = op::phony_UnsupportedAttr("test_unsupported_attr");
   (void) graph.AddNodeByOp(op);
-  std::string readable_dump = R"(graph(graph_UnsupportedAttr):
-  %test_unsupported_attr : [users=0] = Node[type=phony_UnsupportedAttr] ()
+  std::string readable_dump = R"(graph("graph_UnsupportedAttr"):
+  %test_unsupported_attr : [#users=0] = Node[type=phony_UnsupportedAttr] ()
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));
@@ -604,8 +642,8 @@ TEST_F(UtestReadableDump, test_EmtpyDefaultValues) {
   EXPECT_EQ("{}", attr_list_int);
   EXPECT_EQ("{{}, {2, 3}, {}}", attr_list_list_int);
 
-  std::string readable_dump = R"(graph(graph_EmtpyDefaultValues):
-  %test_empty_attr : [users=1] = Node[type=phony_attr_empty] (attrs = {f: 0.000000, b: true, opt_data_type: DT_INT64, opt_list_data_type: {DT_FLOAT, DT_DOUBLE}, opt_list_list_int: {{2, 3}}, opt_tensor: <empty>})
+  std::string readable_dump = R"(graph("graph_EmtpyDefaultValues"):
+  %test_empty_attr : [#users=1] = Node[type=phony_attr_empty] (attrs = {f: 0.000000, b: true, opt_data_type: DT_INT64, opt_list_data_type: {DT_FLOAT, DT_DOUBLE}, opt_list_list_int: {{2, 3}}, opt_tensor: <empty>})
 )";
   std::stringstream readable_ss;
   EXPECT_EQ(SUCCESS, ReadableDump::GenReadableDump(readable_ss, compute_graph));

@@ -1236,6 +1236,7 @@ static PyObject *UtilsDumpGraph(PyObject *self_pyobject, PyObject *args) {
     const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(*(graph->graph));
     ge::GraphUtils::DumpGEGraph(compute_graph, compute_graph->GetName(), true);
     ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, compute_graph->GetName(), true);
+    ge::GraphUtils::DumpGEGraphToReadable(compute_graph, compute_graph->GetName(), true);
   } else if (PyObject_IsInstance(graph_object, ge::PtrToPtr<PyTypeObject, PyObject>(&pyascir::FusedGraph::type)) != 0) {
     // 处理 FusedGraph 类型
     auto fused_graph = ge::PtrToPtr<PyObject, pyascir::FusedGraph::Object>(graph_object);
@@ -1244,6 +1245,7 @@ static PyObject *UtilsDumpGraph(PyObject *self_pyobject, PyObject *args) {
     PY_ASSERT_NOTNULL(compute_graph);
     ge::GraphUtils::DumpGEGraph(compute_graph, compute_graph->GetName(), true);
     ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, compute_graph->GetName(), true);
+    ge::GraphUtils::DumpGEGraphToReadable(compute_graph, compute_graph->GetName(), true);
   } else {
     PyErr_Format(PyExc_TypeError, "Argument must be a HintGraph or FusedGraph object, got %s",
                  Py_TYPE(graph_object)->tp_name);
