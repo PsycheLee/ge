@@ -285,7 +285,6 @@ int main() {
   std::cout << "Total inferences: " << total_runs << std::endl;
   std::cout << "Throughput: " << throughput_fps << " FPS" << std::endl;
   std::cout << "Average latency: " << avg_latency_ms << " ms" << std::endl;
-  std::cout << "QPS (Queries Per Second): " << throughput_fps << std::endl;
 
   // 释放资源
   session->RemoveGraph(graph_id);
