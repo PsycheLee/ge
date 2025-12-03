@@ -164,9 +164,9 @@ target_compile_options(aihac_codegen PRIVATE
     -O2
     -fPIC
     -fno-common
-    #-Wfloat-equal
-    #-Werror
-    #-Wextra
+    -Wfloat-equal
+    -Wextra
+    -Wall
 )
 
 target_link_options(aihac_codegen PRIVATE
