@@ -10,6 +10,7 @@
 #include "base_alignment_strategy.h"
 #include "common_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "platform/platform_factory.h"
 
 namespace optimize {
 
@@ -261,6 +262,10 @@ ge::Status BaseAlignmentStrategy::ReduceAlignmentInferFunc(const ge::AscNodePtr 
 }
 
 ge::Status BaseAlignmentStrategy::AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph) {
+  const auto &config = PlatformFactory::GetInstance().GetPlatform()->GetPlatformConfig();
+  if (config.is_support_compat_mode) {
+    return ge::SUCCESS;
+  }
   bool inserted = false;
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
