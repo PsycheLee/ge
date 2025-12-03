@@ -77,25 +77,9 @@ ge::graphStatus GetInputIrIndexByInstanceIndex(const ge::OpDescPtr &op_desc, con
 }
 }  // namespace
 
-DataDependentInterpreter::DataDependentInterpreter(const ge::NodePtr &node,
-                                                   const gert::OpImplSpaceRegistryPtr &space_registry)
-    : node_(node) {
-  if (node_ != nullptr) {
-    op_desc_ = node_->GetOpDesc();
-  }
-  if (space_registry != nullptr) {
-    space_registries_[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
-  }
-  use_registry_v2_ = false;
-}
-DataDependentInterpreter::DataDependentInterpreter(const ge::OpDescPtr &op_desc,
-                                                   const gert::OpImplSpaceRegistryArray &space_registry)
-    : op_desc_(op_desc), space_registries_(space_registry) {
-}
-
 DataDependentInterpreter::DataDependentInterpreter(const ge::OpDescPtr &op_desc,
                                                    const gert::OpImplSpaceRegistryV2Array &space_registry)
-    : op_desc_(op_desc), space_registries_v2_(space_registry), use_registry_v2_(true) {}
+    : op_desc_(op_desc), space_registries_v2_(space_registry) {}
 
 
 ge::graphStatus DataDependentInterpreter::IsDataDependentByImplOp(const int32_t input_index,
@@ -212,13 +196,8 @@ ge::graphStatus DataDependentInterpreter::IsDataDependentByUbGraph(int32_t index
   for (const auto &node_and_anchor : data_node->GetOutDataNodesAndAnchors()) {
     bool node_data_dependent;
     GE_ASSERT_NOTNULL(node_and_anchor.first);
-    if (use_registry_v2_) {
-      GE_ASSERT_SUCCESS(DataDependentInterpreter(node_and_anchor.first->GetOpDesc(), space_registries_v2_)
-                            .IsDataDependentByIr(node_and_anchor.second->GetIdx(), node_data_dependent));
-    } else {
-      GE_ASSERT_SUCCESS(DataDependentInterpreter(node_and_anchor.first->GetOpDesc(), space_registries_)
-                            .IsDataDependentByIr(node_and_anchor.second->GetIdx(), node_data_dependent));
-    }
+    GE_ASSERT_SUCCESS(DataDependentInterpreter(node_and_anchor.first->GetOpDesc(), space_registries_v2_)
+                          .IsDataDependentByIr(node_and_anchor.second->GetIdx(), node_data_dependent));
     if (node_data_dependent) {
       is_data_dependent = true;
       break;
@@ -254,23 +233,13 @@ const OpImplKernelRegistry::OpImplFunctionsV2 *DataDependentInterpreter::GetOpIm
   GE_ASSERT_SUCCESS(ge::OpTypeUtils::GetOriginalType(op_desc_, type), "Failed to get original type from %s(%s).",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   GELOGD("GetOpImplFunctionsV2, node name %s, type %s", op_desc_->GetNamePtr(), type.c_str());
-  if (use_registry_v2_) {
-    GELOGD("GetOpImplFunctionsV2 use space_registry v2");
-    GE_ASSERT_TRUE(space_registries_v2_.size() > static_cast<size_t>(op_desc_->GetOppImplVersion()));
-    auto space_registry_v2 = space_registries_v2_[static_cast<size_t>(op_desc_->GetOppImplVersion())];
-    if (space_registry_v2 == nullptr) {
-      GELOGW("Attention: default registry does not exist. Tiling will be executed failed");
-      return nullptr;
-    }
-    return space_registry_v2->GetOpImpl(type.c_str());
-  }
-  GELOGD("GetOpImplFunctionsV2 use space_registry v1");
-  GE_ASSERT_TRUE(space_registries_.size() > static_cast<size_t>(op_desc_->GetOppImplVersion()));
-  auto space_registry = space_registries_[static_cast<size_t>(op_desc_->GetOppImplVersion())];
-  if (space_registry == nullptr) {
+
+  GE_ASSERT_TRUE(space_registries_v2_.size() > static_cast<size_t>(op_desc_->GetOppImplVersion()));
+  auto space_registry_v2 = space_registries_v2_[static_cast<size_t>(op_desc_->GetOppImplVersion())];
+  if (space_registry_v2 == nullptr) {
     GELOGW("Attention: default registry does not exist. Tiling will be executed failed");
     return nullptr;
   }
-  return space_registry->GetOpImpl(type);
+  return space_registry_v2->GetOpImpl(type.c_str());
 }
 }  // namespace gert

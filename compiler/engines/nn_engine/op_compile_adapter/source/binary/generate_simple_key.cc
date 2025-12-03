@@ -13,6 +13,8 @@
 #include "register/op_impl_space_registry.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 
+#include <registry/op_impl_space_registry_v2.h>
+
 namespace te {
 namespace fusion {
 using namespace ge;
@@ -445,13 +447,13 @@ bool GenerateSimpleKey::GenerateCustomizeSimplifiedKey(std::string &simpleKeystr
         return false;
     }
     int64_t binSrcEnum = binaryInfo_->GetOppBinFlag() ? OPP_LATEST_ENUM : 0;
-    auto registry = gert::DefaultOpImplSpaceRegistry::GetInstance().
-        GetDefaultSpaceRegistry(static_cast<ge::OppImplVersion>(binSrcEnum));
+    auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+        static_cast<gert::OppImplVersionTag>(static_cast<ge::OppImplVersion>(binSrcEnum)));
     if (registry == nullptr) {
         TE_WARNLOG("Cannot find implfuncs registry by parameter %ld, operation type is %s.", binSrcEnum, opType_.c_str());
         return false;
     }
-    auto funcs = registry->GetOpImpl(opType_);
+    auto funcs = registry->GetOpImpl(opType_.c_str());
     if (funcs == nullptr || funcs->gen_simplifiedkey == nullptr) {
         TE_WARNLOG("No implfuncs or gen_simplifiedkey_func from registry, op type is %s.", opType_.c_str());
         return false;

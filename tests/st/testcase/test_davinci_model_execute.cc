@@ -58,6 +58,7 @@
 #include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include <hccl/hccl_types.h>
+#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;
