@@ -31,6 +31,7 @@ target_include_directories(slog_stub PRIVATE
     ${BASE_DIR}/tests/acl_ut/depends
     ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
+    ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/acl
     ${ASCEND_INSTALL_PATH}/include/external
