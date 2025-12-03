@@ -9,7 +9,6 @@
 
 #include "brc_inline_template_v2.h"
 #include <algorithm>
-#include <cstddef>
 #include <numeric>
 #include <sstream>
 #include <string>
