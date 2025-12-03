@@ -1,0 +1,92 @@
+import numpy as np
+
+from ge.es.graph_builder import GraphBuilder, TensorHolder
+from ge.graph import Tensor
+from ge.graph.types import DataType, Format
+from ge.graph import Graph, DumpFormat
+from ge.ge_global import GeApi
+from ge.session import Session
+from ge.es.all import es_ConcatV2
+
+
+def build_concat_graph():
+    builder = GraphBuilder("MakeConcatV2Graph")
+    tensor_holder1 = builder.create_input(
+        index=0,
+        name="tensor1",
+        data_type=DataType.DT_FLOAT,
+        shape=[8, 64, 128]
+    )
+    tensor_holder2 = builder.create_input(
+        index=1,
+        name="tensor2",
+        data_type=DataType.DT_FLOAT,
+        shape=[8, 64, 128]
+    )
+    tensor_holder3 = builder.create_input(
+        index=2,
+        name="tensor3",
+        data_type=DataType.DT_FLOAT,
+        shape=[8, 64, 128]
+    )
+    tensor_holder_list = [tensor_holder1, tensor_holder2, tensor_holder3]
+    concat_tensor_holder = es_ConcatV2.Concat2(tensor_holder_list, 0)
+    builder.set_graph_output(concat_tensor_holder, 0)
+    return builder.build_and_reset()
+
+
+def dump_concat_graph(graph):
+    graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_concat_graph")
+
+
+def run_graph(graph) -> int:
+    config = {
+        "ge.exec.deviceId": "0",
+        "ge.graphRunMode": "0"  # 0: 图模式, 1: 单算子模式
+    }
+    ge_api = GeApi()
+    ret = ge_api.ge_initialize(config)
+    if ret != 0:
+        print(f"GE初始化失败，返回码: {ret}")
+        return ret
+    print("GE环境初始化成功 (Device ID: 0)")
+
+    try:
+        # 2. 创建Session
+        session = Session()
+        # 3. 添加图到Session
+        graph_id = 1
+        ret = session.add_graph(graph_id, graph)
+        if ret != 0:
+            print(f"添加图失败，返回码: {ret}")
+            return ret
+        print(f"图已添加到Session (Graph ID: {graph_id})")
+
+        # 4. 准备输入数据
+        tensor1_data = np.full(8 * 64 * 128, 1.0, dtype=np.float32)
+        tensor2_data = np.full(2 * 64 * 128, 2.0, dtype=np.float32)
+        tensor3_data = np.full(6 * 64 * 128, 3.0, dtype=np.float32)
+        input_tensor = [tensor1_data, tensor2_data, tensor3_data]
+        # 5. 运行图
+        ret = session.run_graph(graph_id, input_tensor)
+        if not ret:
+            print(f"运行图失败，返回码: {ret}")
+            return ret
+        print("图运行成功！")
+        return 0
+
+    except Exception as e:
+        print(f"[Error] 执行过程中出错: {e}")
+        import traceback
+        traceback.print_exc()
+        return -1
+    finally:
+        # 6. 清理GE环境
+        print("[Info] 清理GE环境...")
+        ge_api.ge_finalize()
+        print("[Success] GE环境已清理")
+
+
+graph = build_concat_graph()
+dump_concat_graph(graph)
+run_graph(graph)

@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-#
-# 作用：检测 .dev_env → 生成 build → 在指定目标执行前清理旧产物 → CMake 构建 → 设置 LD_LIBRARY_PATH → 运行指定目标
-#
+
 # 选项：
-#   -t, --target [sample|sample_and_run|sample_and_run_python]  指定要构建和运行的目标（默认: sample）
+#   -t, --target-t, --target [sample_and_run_python] 指定要构建和运行的目标
 #   -h, --help                                    显示帮助信息
 #
 
@@ -57,25 +55,9 @@ fi
 echo "[Info] 目标设置为: ${TARGET}"
 echo "[Info] 测试用例设置为: ${CASE_NAME}"
 
-# ---------- 1. 检查 .dev_env ----------
-if [[ ! -f ".dev_env" ]]; then
-  echo "ERROR: 找不到 .dev_env，请先执行 ./prepare_dev_env.sh 准备编译环境！" >&2
-  exit 1
-fi
 
-# ---------- 2. 解析 .dev_env ----------
-# 仅接受 KEY=VALUE，无空格、无注释
-declare -A DEV_VARS
-while IFS='=' read -r key value; do
-  # 跳过空行及注释
-  [[ -z "${key// /}" || "${key:0:1}" == "#" ]] && continue
-  DEV_VARS["$key"]="$value"
-done < .dev_env
-
-# 必要变量检查
-ASCEND_INSTALL_PATH=${DEV_VARS[ASCEND_INSTALL_PATH]:-}
 if [[ -z "${ASCEND_INSTALL_PATH}" ]]; then
-  echo "ERROR: .dev_env 中缺少 ASCEND_INSTALL_PATH 变量" >&2
+  echo "ERROR 请先设置环境变量 ASCEND_INSTALL_PATH 变量" >&2
   exit 1
 fi
 
