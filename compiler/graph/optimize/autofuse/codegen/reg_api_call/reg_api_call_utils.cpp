@@ -32,17 +32,17 @@ void SetLoopModeParams(const TPipe &tpipe, const DataCopyParams &data_copy_param
   }
 }
 
-// 根据ub上最后一维的对齐信息以及切分轴信息判断，是否使用Compact模式，如果能明确判断出来，stride与repeat相同且不为双切分，则使用compact模式，否则使用normal模式
+// 根据ub上最后一维的对齐信息以及切分轴信息判断，是否使用Compact模式，如果能明确判断出来，stride与repeat相同且ub切分轴是首轴，则使用compact模式，否则使用normal模式
 std::string GetPaddingMode(const TPipe &tpipe, const Tensor &ub_tensor, const DataCopyParams &data_copy_param) {
-  uint8_t tilein_axis_count = 0;
   for (auto axis_pos : ub_tensor.vectorized_axis_pos) {
     ascir::AxisId axis_id = ub_tensor.axis[axis_pos];
     const Axis &axis = tpipe.tiler.GetAxis(axis_id);
-    if (axis.type == ascir::Axis::Type::kAxisTypeTileInner) {
-      tilein_axis_count++;
+    if (axis.type == ascir::Axis::Type::kAxisTypeTileInner && ub_tensor.vectorized_axis[0] != axis_id) {
+      GELOGD("The TileInner axis is not the first axis， use normal mode.");
+      return kNormalPddingMode;
     }
   }
-  if (data_copy_param.repeats.size() <= 1 || tilein_axis_count > 1) {
+  if (data_copy_param.repeats.size() <= 1) {
     return kNormalPddingMode;
   }
   ascir::SizeExpr repeat = data_copy_param.repeats.back();
@@ -151,12 +151,12 @@ void SetNddmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, N
   size_t j = std::min(data_copy_param.repeats.size(), kFiveAxisNum);
   while (j > 0UL) {
     if (j == 1UL) {
-      nddma_param.ss_output_dims << tpipe.tiler.ActualSize(data_copy_param.repeats[i]);
+      nddma_param.ss_output_dims << data_copy_param.repeats_str[i];
       nddma_param.ss_output_stride << tpipe.tiler.Size(data_copy_param.ub_strides[i]);
       nddma_param.ss_input_stride << tpipe.tiler.Size(data_copy_param.gm_strides[i]);
       break;
     }
-    nddma_param.ss_output_dims << tpipe.tiler.ActualSize(data_copy_param.repeats[i]) << ", ";
+    nddma_param.ss_output_dims << data_copy_param.repeats_str[i] << ", ";
     nddma_param.ss_output_stride << tpipe.tiler.Size(data_copy_param.ub_strides[i]) << ", ";
     nddma_param.ss_input_stride << tpipe.tiler.Size(data_copy_param.gm_strides[i]) << ", ";
     i++;
