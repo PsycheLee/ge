@@ -239,7 +239,7 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
     tensor_info.type = Adx::TensorType::INPUT;
     tensor_info.addrType = Adx::AddressType::TRADITIONAL;
     tensor_info.argsOffSet = static_cast<uint32_t>(args_offset);
-    tensor_infos.emplace_back(tensor_info);
+    (void)tensor_infos.emplace_back(tensor_info);
 
     GELOGI("input[%u] addr %p, size %zu, argsOffSet %lu", i, extra_op_info.input_addrs[idx], tensor_size, args_offset);
   }
@@ -278,7 +278,7 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
     tensor_info.type = Adx::TensorType::OUTPUT;
     tensor_info.addrType = Adx::AddressType::TRADITIONAL;
     tensor_info.argsOffSet = static_cast<uint32_t>(args_offset);
-    tensor_infos.emplace_back(tensor_info);
+    (void)tensor_infos.emplace_back(tensor_info);
     GELOGI("output[%u] addr %p, size %ld, argsOffSet %lu", i, extra_op_info.output_addrs[i], tensor_size, args_offset);
   }
   return ge::SUCCESS;
@@ -305,7 +305,7 @@ Status PrepareWorkspaceTensor(const ExtraOpInfo &extra_op_info, std::vector<Adx:
     tensor_info.tensor = &tensor;
     tensor_info.type = Adx::TensorType::WORKSPACE;
     tensor_info.addrType = Adx::AddressType::TRADITIONAL;
-    tensor_infos.emplace_back(tensor_info);
+    (void)tensor_infos.emplace_back(tensor_info);
     GELOGI("workspace[%u] addr %p, size %ld", i, workspace_addr, workspace_size);
   }
   return ge::SUCCESS;
@@ -339,8 +339,8 @@ void ExceptionDumper::SaveDumpOpInfoLocal(const OpDescPtr &op, const ExtraOpInfo
     op_desc_info.output_size.assign(extra_op_info.output_sizes.begin(), extra_op_info.output_sizes.end());
   }
   for (size_t i = 0U; i < extra_op_info.workspace_info.size(); ++i) {
-    op_desc_info.space_addrs.emplace_back(reinterpret_cast<void *>(extra_op_info.workspace_info[i].first));
-    op_desc_info.workspace_bytes.emplace_back(extra_op_info.workspace_info[i].second);
+    (void)op_desc_info.space_addrs.emplace_back(reinterpret_cast<void *>(extra_op_info.workspace_info[i].first));
+    (void)op_desc_info.workspace_bytes.emplace_back(extra_op_info.workspace_info[i].second);
   }
   op_desc_info.is_host_args = extra_op_info.is_host_args;
   op_desc_info.args_before_execute = extra_op_info.args_before_execute;
@@ -363,7 +363,7 @@ void ExceptionDumper::SaveDumpOpInfoLocal(const OpDescPtr &op, const ExtraOpInfo
   const std::lock_guard<std::mutex> lock(mutex_);
   ++op_desc_info_idx_;
   if (op_desc_info_.size() < kMaxOpDescInfoNum) {
-    op_desc_info_.emplace_back(std::move(op_desc_info));
+    (void)op_desc_info_.emplace_back(std::move(op_desc_info));
   } else {
     op_desc_info_[op_desc_info_idx_ % kMaxOpDescInfoNum] = op_desc_info;
   }
@@ -397,8 +397,8 @@ void ExceptionDumper::SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &
   (void)AttrUtils::GetInt(op, ATTR_NAME_IMPLY_TYPE, imply_type);
 
   for (size_t i = 0U; i < extra_op_info.workspace_info.size(); ++i) {
-    workspace_addrs.emplace_back(reinterpret_cast<void *>(extra_op_info.workspace_info[i].first));
-    workspace_sizes.emplace_back(extra_op_info.workspace_info[i].second);
+    (void)workspace_addrs.emplace_back(reinterpret_cast<void *>(extra_op_info.workspace_info[i].first));
+    (void)workspace_sizes.emplace_back(extra_op_info.workspace_info[i].second);
   }
 
   if (context_id == UINT32_MAX) {
@@ -480,15 +480,15 @@ void ExceptionDumper::SaveInputOutputInfo(const bool is_input, const OpDescPtr &
     int64_t tensor_size = 0;
     if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size) == SUCCESS) {
       if (is_input) {
-        op_desc_info.input_format.emplace_back(tensor_desc->GetFormat());
-        op_desc_info.input_shape.emplace_back(tensor_desc->GetShape().GetDims());
-        op_desc_info.input_data_type.emplace_back(tensor_desc->GetDataType());
-        op_desc_info.input_size.emplace_back(tensor_size);
+        (void)op_desc_info.input_format.emplace_back(tensor_desc->GetFormat());
+        (void)op_desc_info.input_shape.emplace_back(tensor_desc->GetShape().GetDims());
+        (void)op_desc_info.input_data_type.emplace_back(tensor_desc->GetDataType());
+        (void)op_desc_info.input_size.emplace_back(tensor_size);
       } else {
-        op_desc_info.output_format.emplace_back(tensor_desc->GetFormat());
-        op_desc_info.output_shape.emplace_back(tensor_desc->GetShape().GetDims());
-        op_desc_info.output_data_type.emplace_back(tensor_desc->GetDataType());
-        op_desc_info.output_size.emplace_back(tensor_size);
+        (void)op_desc_info.output_format.emplace_back(tensor_desc->GetFormat());
+        (void)op_desc_info.output_shape.emplace_back(tensor_desc->GetShape().GetDims());
+        (void)op_desc_info.output_data_type.emplace_back(tensor_desc->GetDataType());
+        (void)op_desc_info.output_size.emplace_back(tensor_size);
       }
       GELOGD("[Save][SaveInputOutputInfo] Save dump op info, index %zu, tensor size %ld, input flag %u.", i,
              tensor_size, static_cast<uint32_t>(is_input));
