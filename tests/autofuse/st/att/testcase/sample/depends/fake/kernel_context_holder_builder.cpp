@@ -19,6 +19,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "node_faker.h"
+#include "register/op_impl_registry_holder_manager.h"
 namespace att {
 namespace {
 void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue>> &private_attrs_) {
