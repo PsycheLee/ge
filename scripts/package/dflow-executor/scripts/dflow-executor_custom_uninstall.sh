@@ -176,7 +176,7 @@ remove_last_license() {
 
 custom_uninstall() {
     if [ -L $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so ]; then
-        log "INFO" "dflow-executor delete link file $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so."
+        log "DEBUG" "dflow-executor delete link file $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so."
         rm -f $common_parse_dir/lib64/stub/linux/aarch64/libflow_func.so
     fi
     if [ -z "$common_parse_dir/share/info/dflow-executor" ]; then
