@@ -41,6 +41,7 @@
 #include "init_ge.h"
 #include "common/ge_common/scope_guard.h"
 #include "common/error_tracking/error_tracking.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;

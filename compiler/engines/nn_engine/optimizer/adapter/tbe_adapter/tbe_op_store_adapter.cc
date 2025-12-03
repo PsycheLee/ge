@@ -2315,12 +2315,12 @@ bool TbeOpStoreAdapter::GetSelectOpFormat(const ge::NodePtr &node, std::string &
            FE_LOGW("Node[%s, %s] res_ptr_holder is null.", node->GetNamePtr(), node->GetTypePtr()),
            return false);
   auto op_check_content = reinterpret_cast<gert::OpCheckContext *>(res_ptr_holder->context_);
-  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-      .GetDefaultSpaceRegistry(node->GetOpDesc()->GetOppImplVersion());
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(node->GetOpDesc()->GetOppImplVersion()));
   FE_CHECK(space_registry == nullptr,
            FE_LOGW("Node[%s, %s] space_registry is null.", node->GetNamePtr(), node->GetTypePtr()),
            return false);
-  auto funcs = space_registry->GetOpCtImpl(node->GetType());
+  auto funcs = space_registry->GetOpImpl(node->GetType().c_str());
   FE_CHECK(funcs == nullptr,
            FE_LOGW("Node[%s, %s] funcs is null.", node->GetNamePtr(), node->GetTypePtr()),
            return false);

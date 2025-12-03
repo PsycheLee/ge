@@ -17,7 +17,6 @@
 #include "exe_graph/runtime/allocator.h"
 #include "exe_graph/runtime/execute_graph_types.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "register/op_impl_space_registry.h"
 #include "exe_graph/lowering/lowering_opt.h"
 #include "common/ge_common/ge_types.h"
 
@@ -84,22 +83,6 @@ class LoweringGlobalData {
 
   void SetModelWeightSize(const size_t require_weight_size);
   size_t GetModelWeightSize() const;
-  const OpImplSpaceRegistryArray &GetSpaceRegistries() {
-    return space_registries_;
-  }
-  const OpImplSpaceRegistryPtr GetSpaceRegistry(ge::OppImplVersion opp_impl_version = ge::OppImplVersion::kOpp) const {
-    if (opp_impl_version >= ge::OppImplVersion::kVersionEnd) {
-      return nullptr;
-    }
-    return space_registries_[static_cast<size_t>(opp_impl_version)];
-  };
-  void SetSpaceRegistries(const gert::OpImplSpaceRegistryArray &space_registries) {
-    space_registries_ = space_registries;
-  }
-  // 兼容air, 随后air合入后删除
-  void SetSpaceRegistry(gert::OpImplSpaceRegistryPtr space_registry) {
-    space_registries_[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
-  }
 
   // TODOO: 先合入metadef，air适配结束，删除metadef中未调用的实现
   const OpImplSpaceRegistryV2Ptr GetSpaceRegistryV2(
@@ -208,7 +191,6 @@ class LoweringGlobalData {
   // todo need delete and change to const_data after const_data is ready
   int64_t model_weight_size_;
   int64_t static_model_ws_size;
-  OpImplSpaceRegistryArray space_registries_;
   OpImplSpaceRegistryV2Array space_registries_v2_;
   LoweringOption lowering_option_;
   // addr为nullptr，但size不为0，表示用户没有设置fixed内存，需要GE默认申请fixed内存

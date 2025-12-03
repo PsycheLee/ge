@@ -264,10 +264,10 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
     FE_TIMECOST_END(CalcTilingSinkRunningParam, "CalcTilingSinkRunningParam");
     return SUCCESS;
   }
-  const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                  .GetDefaultSpaceRegistry(ge::OppImplVersion::kOpp);
+  const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(ge::OppImplVersion::kOpp));
   if (space_registry != nullptr) {
-    auto funcs_ptr = space_registry->GetOpCtImpl(node.GetType());
+    auto funcs_ptr = space_registry->GetOpImpl(node.GetType().c_str());
     if (funcs_ptr != nullptr && funcs_ptr->calc_op_param != nullptr) {
       FE_TIMECOST_START(CalcNewExtOpRunningParam);
       FE_LOGD("Node[%s] type[%s] find new calc param func.", node.GetNamePtr(), node.GetTypePtr());
