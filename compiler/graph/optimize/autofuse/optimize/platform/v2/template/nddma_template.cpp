@@ -202,6 +202,11 @@ bool NddmaTemplate::IsSecondaryTailAxisAligned(const ge::AscNodePtr &node) {
   }
   const auto &penultimate_axis_vectorized_stride =
     node_output_attr.vectorized_strides.at(node_output_attr.vectorized_strides.size() - 2);
+  if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue
+    || ge::SymbolicUtils::StaticCheckEq(tail_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue) {
+    GELOGD("Node [%s] penultimate or tail axis vectorized stride is zero, skip.", node->GetNamePtr());
+    return false;
+  }
   if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride,
     ge::sym::Mul(tail_axis_repeat, tail_axis_vectorized_stride)) != ge::kTrue) {
     GELOGD("Node [%s] tail axis has been aligned.", node->GetNamePtr());
