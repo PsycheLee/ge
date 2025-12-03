@@ -1248,6 +1248,38 @@ TEST_F(AtcCommonSTest, pb_model_generate_om_model_autofuse_dyna_shape_failed) {
   unsetenv("ASCEND_OPP_PATH");
 }
 
+// test input hint shape and input dynamic param failed
+TEST_F(AtcCommonSTest, pb_model_generate_om_model_hint_shape_with_dyna_param_failed) {
+  mmSetEnv("ASCEND_OPP_PATH", (EnvPath().GetAscendInstallPath() + "/opp").c_str(), 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  ReInitGe();
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output="+om_path;
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3", // FrameworkType
+                  "--out_nodes=add_test_1:0",
+                  "--soc_version=Ascend910B2",
+                  "--output_type=FP32",
+                  "--input_shape=Placeholder_1:-1",
+                  "--input_hint_shape=0:[3];1:[3]",
+                  "--dynamic_dims=4;8;16;64",
+                  "--sparsity=1",
+                  "--allow_hf32=true",
+                  "--status_check=0"
+  };
+  DUMP_GRAPH_WHEN("PreRunBegin")
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("ASCEND_OPP_PATH");
+}
+
 // depends on mindspore success
 TEST_F(AtcCommonSTest, om_convert_to_json) {
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");
