@@ -11,7 +11,6 @@
 # Perform monitor for cann/air
 
 current_path=$(dirname "$(readlink -f ${BASH_SOURCE[0]})")
-origin_path=$(pwd)
 DEPLOY_RES_PATH=""
 function get_deploy_res_path() {
   if [[ -n "$RESOURCE_CONFIG_PATH" ]]; then
@@ -75,7 +74,7 @@ function stop() {
   [ -d "$deploy_res_path" ] && rm -rf "$deploy_res_path"/*
   check_proc_exist
   if [[ "$?" -eq 0 ]]; then
-    echo "Process stoped."
+    echo "Process stopped."
     return 0
   fi
   result=1;
@@ -89,7 +88,7 @@ function stop() {
     let cnt++
   done
   if [[ $result -eq 0 ]]; then
-    echo "Process stoped."
+    echo "Process stopped."
     return 0;
   fi
   echo "Retry stop process."
@@ -101,7 +100,7 @@ function stop() {
   sleep 10
   check_proc_exist
   if [[ "$?" -eq 0 ]]; then
-    echo "Process stoped."
+    echo "Process stopped."
     return 0
   fi
   echo "Process stop failed."
@@ -140,14 +139,12 @@ function status() {
   if [[ $proc_deployer_daemon_number -le 0 ]]
   then
     echo "Process deployer_daemon does not exist."
-    cd $origin_path
     return 1
   fi
   proc_deployer_daemon_status=$(ps -efl | grep deployer_daemon | grep -v grep | awk '{print $2}')
   if [[ "$proc_deployer_daemon_status" == "Z" ]] || [[ "$proc_deployer_daemon_status" == "D" ]] || [[ "$proc_deployer_daemon_status" == "T" ]]
   then
     echo "Process deployer_daemon is in abnormal state $proc_deployer_daemon_status."
-    cd $origin_path
     return 1
   fi
   get_client_connection
@@ -163,7 +160,6 @@ function status() {
   fi
 }
 
-cd $current_path
 if [[ -n "$2" ]]
 then
   export RESOURCE_CONFIG_PATH="$2"
@@ -193,5 +189,3 @@ then
 else
   echo "invalid input command."
 fi
-
-cd $origin_path
