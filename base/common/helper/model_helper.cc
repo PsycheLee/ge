@@ -1416,7 +1416,7 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       std::map<std::string, ge::OpSoBinPtr> bin_file_buffer;
       auto all_so_bin = ge_root_model->GetAllSoBin();
       auto new_end = std::remove_if(all_so_bin.begin(), all_so_bin.end(),
-        [&](const OpSoBinPtr& op_so_bin_ptr) {
+        [&bin_file_buffer, &root_graph](const OpSoBinPtr& op_so_bin_ptr) {
           if (op_so_bin_ptr != nullptr && op_so_bin_ptr->GetSoBinType() == SoBinType::kAutofuse) {
             std::string so_path = op_so_bin_ptr->GetVendorName() + "/" + op_so_bin_ptr->GetSoName();
             bin_file_buffer[so_path] = op_so_bin_ptr;

@@ -471,7 +471,7 @@ void DumpManager::RemoveDumpProperties(uint64_t session_id) {
     GELOGI("Remove dump properties set by acl, session id:%lu", session_id);
   }
 
-  if (dump_properties_map_.empty() && Adx::AdumpGetDumpSwitch(Adx::DumpType::OPERATOR)) {
+  if (dump_properties_map_.empty() && (Adx::AdumpGetDumpSwitch(Adx::DumpType::OPERATOR)) != 0) {
     Adx::DumpConfig config;
     config.dumpStatus = "off";
     const auto adx_ret = Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config);
