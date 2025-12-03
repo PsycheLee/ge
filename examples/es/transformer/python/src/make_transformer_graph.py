@@ -1,11 +1,11 @@
 import numpy as np
 
 from ge.es import GraphBuilder
-from ge.graph import Tensor
+from ge.graph import Tensor, DumpFormat
 from ge.graph.types import DataType, Format
 from ge.ge_global import GeApi
 from ge.session import Session
-from es_all import *
+from ge.es.all import *
 
 
 def build_transformer_graph():
@@ -26,7 +26,8 @@ def build_transformer_graph():
         transpose_x2=False
     )
     sigmoid_result1 = Sigmoid(matmul_result1)
-    add_result1 = Reshape(sigmoid_result1, builder.create_vector_int64([-1, 256])) + Cast(Unsqueeze(input3, axes=[0]), dst_type=DataType.DT_FLOAT)
+    add_result1 = Reshape(sigmoid_result1, builder.create_vector_int64([-1, 256])) + Cast(Unsqueeze(input3, axes=[0]),
+                                                                                          dst_type=DataType.DT_FLOAT)
 
     topkv2_result1 = TopKV2(
         add_result1,
@@ -65,7 +66,7 @@ def build_transformer_graph():
 
 
 def build_transformer_graph_and_dump(graph):
-    print(graph)
+    graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_transformer_graph")
 
 
 def run_graph(graph) -> int:
@@ -150,6 +151,7 @@ def run_graph(graph) -> int:
         print("[Info] 清理GE环境...")
         ge_api.ge_finalize()
         print("[Success] GE环境已清理")
+
 
 graph = build_transformer_graph()
 build_transformer_graph_and_dump(graph)

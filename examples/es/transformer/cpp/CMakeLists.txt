@@ -1,29 +1,7 @@
 cmake_minimum_required(VERSION 3.16.1)
 
 project(samples)
-
-if(NOT EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
-    message(FATAL_ERROR "Please run env prepare script ./prepare_dev_env.sh first!")
-endif()
-
-# Read the file into a list of lines
-file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
-
-# Process each line
-foreach(line IN LISTS DEV_ENV_LINES)
-    string(STRIP "${line}" line)
-    if(line MATCHES "^([^=]+)=(.*)$")
-        set(var_name "${CMAKE_MATCH_1}")
-        set(var_value "${CMAKE_MATCH_2}")
-        # Remove any leading/trailing whitespace
-        string(STRIP "${var_name}" var_name)
-        string(STRIP "${var_value}" var_value)
-        # Set the variable
-        set(${var_name} ${var_value})
-    endif()
-endforeach()
-
-set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
+set(ASCEND_INSTALL_PATH $ENV{ASCEND_INSTALL_PATH}/latest)
 set(ASCEND_LIB_DIR ${ASCEND_INSTALL_PATH}/lib64)
 message(STATUS "ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}")
 

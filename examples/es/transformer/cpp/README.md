@@ -4,9 +4,8 @@
 es构图示例，旨在帮助构图开发者快速上手关于transformer的构图方式
 ## 1、使用方法
 ### 1.1、准备cann包
-```
-bash prepare_dev_env.sh
-```
+- 通过安装指导正确安装 CANN 包
+- 设置环境变量 ASCEND_INSTALL_PATH 例如：/usr/local/Ascend(用户指定)
 ### 1.2、编译和执行
 #### 1.2.1、生成 es 接口与构建图进行DUMP
 只需运行下述命令即可完成清理、生成接口、构图和DUMP图：
