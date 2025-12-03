@@ -287,7 +287,7 @@ Status ReducePartitionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph
 
 Status ReducePartitionCaseGenerator::GenerateAllLoadCase(ascir::HintGraph &graph,
                                                          std::vector<ascir::ImplGraph> &graphs,
-                                                         std::vector<std::string> &score_functions) {
+                                                         const std::vector<std::string> &score_functions) {
   if (!HasReduce(graph)) {
     return ge::GRAPH_SUCCESS;
   }

@@ -16,6 +16,7 @@
 #include "graph/load/model_manager/memory_app_type_classifier.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/load/model_manager/model_utils.h"
+#include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "graph/manager/graph_var_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "common/dump/dump_utils.h"
@@ -325,7 +326,7 @@ Status FusionTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
 
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
-  output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
+  output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_, true);
   workspace_addrs_ = ModelUtils::GetWorkspaceDataAddrsValue(rts_param, op_desc_, workspace_mem_types_);
   for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
     task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], true, {0}});
@@ -801,6 +802,8 @@ Status FusionTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
         string hcom_group;
         GE_ASSERT(AttrUtils::GetStr(op_desc_, hcom_group_attr_name, hcom_group),
           "Op %s get hcom group attr name %s", op_desc_->GetName().c_str(), hcom_group_attr_name.c_str());
+        GE_ASSERT_SUCCESS(HcclDllHcomMgr::GetInstance().HcomGetCcuTaskInfoFunc(
+          hcom_group, tiling_data_host_.data(), &(rt_fusion_task_.subTask[index].task)));
         GELOGI("Op %s hcom group attr name %s group %s",
           op_desc_->GetName().c_str(), hcom_group_attr_name.c_str(), hcom_group.c_str());
         rt_fusion_task_.subTaskNum++;

@@ -183,6 +183,7 @@ target_include_directories(model_deployer PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/runtime/v2
@@ -270,6 +271,7 @@ add_executable(deployer_daemon
 
 target_include_directories(deployer_daemon PRIVATE
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/inc/graph_metadef
         ${DEPLOYER_DAEMON_INC_LIST}
         ${METADEF_DIR}/pkg_inc
         )
@@ -379,6 +381,7 @@ add_dependencies(npu_executor_main graphengine_protos deployer_proto)
 
 target_include_directories(npu_executor_main PRIVATE
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/inc/graph_metadef
         ${NPU_EXECUTOR_INC_LIST}
         ${METADEF_DIR}/pkg_inc
         )
@@ -493,6 +496,7 @@ add_dependencies(host_cpu_executor_main graphengine_protos deployer_proto)
 
 target_include_directories(host_cpu_executor_main PRIVATE
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/inc/graph_metadef
         ${HOST_CPU_EXECUTOR_INC_LIST}
         ${METADEF_DIR}/pkg_inc
         )

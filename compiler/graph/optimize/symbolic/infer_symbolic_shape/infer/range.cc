@@ -91,6 +91,6 @@ graphStatus InferShape4Range(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Range).InferSymbolShape(InferShape4Range);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Range).InferSymbolShape(InferShape4Range);
 }  // namespace
 }  // namespace ge

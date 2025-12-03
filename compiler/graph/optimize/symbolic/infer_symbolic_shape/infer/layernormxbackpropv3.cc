@@ -87,8 +87,8 @@ graphStatus InferShape4SoftmaxCrossEntropyWithLogits(gert::InferSymbolShapeConte
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxCrossEntropyWithLogits).InferSymbolShape(InferShape4SoftmaxCrossEntropyWithLogits);
-IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormXBackpropV3).InferSymbolShape(InferShape4LayerNormXBackpropCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormXBackpropV2).InferSymbolShape(InferShape4LayerNormXBackpropCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SoftmaxCrossEntropyWithLogits).InferSymbolShape(InferShape4SoftmaxCrossEntropyWithLogits);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormXBackpropV3).InferSymbolShape(InferShape4LayerNormXBackpropCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormXBackpropV2).InferSymbolShape(InferShape4LayerNormXBackpropCommon);
 }  // namespace
 }  // namespace ge

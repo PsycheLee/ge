@@ -38,6 +38,10 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/v2/pow_v2.cpp
         )
 
+target_compile_options(ascir_builtin_ops PRIVATE
+        -Wextra
+)
+
 target_link_options(ascir_builtin_ops PRIVATE
         -rdynamic
         -Wl,-Bsymbolic

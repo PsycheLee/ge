@@ -36,7 +36,6 @@ set(DFLOW_EXECUTOR_SRC_LIST
     "../executor/data_flow_data_aligner.cc"
     "../executor/data_flow_info_impl.cc"
     "../executor/flow_model_manager.cc"
-    "../executor/continuous_tensor_list_impl.cc"
     "../executor/data_flow_executor_utils.cc"
 )
 
@@ -71,6 +70,7 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/runtime/v1
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/api/session

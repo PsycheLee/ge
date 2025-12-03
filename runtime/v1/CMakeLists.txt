@@ -52,13 +52,12 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/aicpu_resources.cc
     graph/load/model_manager/model_utils.cc
     graph/load/model_manager/task_info/args_format/args_format_utils.cc
-    graph/load/model_manager/kernel_manager/aicore_kernel_handle.cc
-    graph/load/model_manager/kernel_manager/aicpu_kernel_handle.cc
-    graph/load/model_manager/kernel_manager/cust_aicpu_kernel_handle.cc
-    graph/load/model_manager/kernel_manager/tiling_device_kernel_handle.cc
-    graph/load/model_manager/kernel_manager/kernel_handle.cc
-    graph/load/model_manager/kernel_manager/kernel_handle_utils.cc
-    graph/load/model_manager/kernel_manager/kernel_manager.cc
+    graph/load/model_manager/kernel_handles_manager/aicore_kernel_handles_manager.cc
+    graph/load/model_manager/kernel_handles_manager/aicpu_kernel_handles_manager.cc
+    graph/load/model_manager/kernel_handles_manager/cust_aicpu_kernel_handles_manager.cc
+    graph/load/model_manager/kernel_handles_manager/kernel_handles_manager.cc
+    graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.cc
+    graph/load/model_manager/model_kernel_handles_manager.cc
     graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc
     graph/load/model_manager/task_info/fe/cmo_task_info.cc
     graph/load/model_manager/task_info/rts/cmo_addr_task_info.cc
@@ -95,8 +94,6 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/ge/profiler_trace_task_info.cc
     graph/load/model_manager/task_info/rts/stream_active_task_info.cc
     graph/load/model_manager/task_info/rts/stream_switch_task_info.cc
-    graph/load/model_manager/task_info/fe/super_kernel/super_kernel.cc
-    graph/load/model_manager/task_info/fe/super_kernel/super_kernel_factory.cc
     graph/load/model_manager/task_info/task_info.cc
     graph/load/model_manager/task_info/task_info_factory.cc
     graph/load/model_manager/task_info/args_io_addrs_updater.cc
@@ -222,6 +219,7 @@ target_include_directories(ge_executor PRIVATE
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runtime/v2
@@ -281,6 +279,7 @@ target_include_directories(ge_executor_shared PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
@@ -352,6 +351,7 @@ target_include_directories(davinci_executor PRIVATE
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runtime/v2
@@ -441,6 +441,7 @@ target_include_directories(hybrid_executor PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
@@ -535,6 +536,7 @@ target_include_directories(hybrid_executor_stub PRIVATE
     ${AIR_CODE_DIR}/compiler
     ${CMAKE_CURRENT_LIST_DIR}
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos

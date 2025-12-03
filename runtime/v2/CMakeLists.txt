@@ -16,6 +16,7 @@ set(GERT_INCLUDING_PATH
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/v2/engine
         ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/runtime/v1

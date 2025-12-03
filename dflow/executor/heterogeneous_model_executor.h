@@ -17,9 +17,7 @@
 #include "common/context/ome_context.h"
 #include "common/model/ge_root_model.h"
 #include "ge/ge_data_flow_api.h"
-#include "ge/ge_continuous_tensor_list_api.h"
 #include "dflow/base/deploy/exchange_service.h"
-#include "framework/common/runtime_tensor_desc.h"
 #include "graph/ge_tensor.h"
 #include "dflow/base/deploy/model_deployer.h"
 #include "graph/ge_local_context.h"
@@ -61,8 +59,6 @@ class HeterogeneousModelExecutor {
   /// @return SUCCESS success / others failure
   Status Execute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
                  std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
-
-  Status Execute(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<GeTensor> &outputs);
 
   /// @ingroup ge
   /// @brief Execute model async
@@ -148,7 +144,6 @@ class HeterogeneousModelExecutor {
   static Status GetTimeoutFromOption(int32_t &timeout);
   Status EnqueueInputTensors(const std::vector<GeTensor> &inputs);
   Status MbufEnqueueInputTensors(const std::vector<GeTensor> &inputs);
-  Status EnqueueInputTensors(const ContinuousTensorList &inputs);
   Status EnqueueInputTensors(const std::vector<GeTensor> &inputs, const size_t replica_num);
   Status EnqueueInputTensor(const GeTensor &input, const int index,
                             ExchangeService::ControlInfo &control_info);

@@ -33,7 +33,9 @@ std::string PneModel::GetLogicDeviceId() const {
     return logical_device_id;
   }
   if (root_graph_ != nullptr) {
-    if (AttrUtils::GetStr(root_graph_, ATTR_NAME_DEPLOY_DEVICE_ID, logical_device_id)) {
+    const std::string *logic_id_ptr = AttrUtils::GetStr(root_graph_, ATTR_NAME_DEPLOY_DEVICE_ID);
+    if (logic_id_ptr != nullptr) {
+      logical_device_id = *logic_id_ptr;
       GELOGI("Model[%s] has logical device = %s.", root_graph_->GetName().c_str(), logical_device_id.c_str());
     }
   }
@@ -63,7 +65,9 @@ std::string PneModel::GetRedundantLogicDeviceId() const {
     return logical_device_id;
   }
   if (root_graph_ != nullptr) {
-    if (AttrUtils::GetStr(root_graph_, ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID, logical_device_id)) {
+    const std::string *val = AttrUtils::GetStr(root_graph_, ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID);
+    if (val != nullptr) {
+      logical_device_id = *val;
       GELOGI("Model[%s] has redundant logical device = %s.", root_graph_->GetName().c_str(), logical_device_id.c_str());
     }
   }

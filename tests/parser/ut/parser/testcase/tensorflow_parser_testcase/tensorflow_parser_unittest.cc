@@ -39,7 +39,6 @@
 #include "parser/tensorflow/tensorflow_squeeze_parser.h"
 #include "parser/tensorflow/graph_to_function_def.h"
 #include "parser/tensorflow/parser_graph_optimizer.h"
-#include "cce/dnn_base_def.hpp"
 #include "parser/tensorflow/scope/scope_pass_manager.h"
 #include "parser/tensorflow/tensorflow_util.h"
 #include "graph/normal_graph/compute_graph_impl.h"
@@ -74,7 +73,6 @@
 using namespace std;
 using namespace domi::tensorflow;
 using namespace domi;
-using namespace cce;
 using namespace testing;
 using namespace std;
 using namespace google::protobuf;
@@ -351,7 +349,7 @@ namespace {
     domi::tensorflow::AttrValue df_attr_value2;
     df_attr_value2.set_s(TENSORFLOWF_TENSOR_NHWC);
 
-    df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+    df_attr_value.set_i(1);
     (*node_attr_map)[TENSORFLOW_ATTR_DATA_FORMAT] = df_attr_value2;
 
     domi::tensorflow::AttrValue pad_attr_value;
@@ -401,7 +399,7 @@ namespace {
     df_attr_value2.set_s(TENSORFLOWF_TENSOR_NHWC);
     (*node_attr_map)[TENSORFLOW_ATTR_DATA_FORMAT] = df_attr_value2;
     domi::tensorflow::AttrValue df_attr_value;
-    df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+    df_attr_value.set_i(1);
 
     domi::tensorflow::AttrValue pad_attr_value2;
     pad_attr_value2.set_s(TENSORFLOWF_OP_PADDING_SAME);
@@ -1938,7 +1936,7 @@ TEST_F(UtestTensorflowParser, tensorflow_squeeze_test) {
   (*node_attr_map)[ge::SQUEEZE_ATTR_AXIS] = axis_attr_value;
   domi::tensorflow::AttrValue value;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   domi::tensorflow::AttrValue pad_attr_value;
   pad_attr_value.set_i((int64_t)tensorflow::DT_FLOAT);
@@ -2059,7 +2057,7 @@ TEST_F(UtestTensorflowParser, tensorflow_enter_test) {
 
   domi::tensorflow::AttrValue value;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   domi::tensorflow::AttrValue pad_attr_value;
   pad_attr_value.set_i((int64_t)tensorflow::DT_FLOAT);
@@ -2316,7 +2314,7 @@ TEST_F(UtestTensorflowParser, tensorflow_CheckOpShapeDim_test)
 
   domi::tensorflow::AttrValue value;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   domi::tensorflow::AttrValue pad_attr_value;
   pad_attr_value.set_i((int64_t)tensorflow::DT_FLOAT);
@@ -2441,7 +2439,7 @@ TEST_F(UtestTensorflowParser, tensorflow_arg_parser_test)
 
   domi::tensorflow::AttrValue value;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   domi::tensorflow::AttrValue pad_attr_value;
   pad_attr_value.set_i((int64_t)tensorflow::DT_FLOAT);
@@ -2517,7 +2515,7 @@ TEST_F(UtestTensorflowParser, tensorflow_frameworkop_parser_test2)
 
   domi::tensorflow::AttrValue value;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   domi::tensorflow::AttrValue pad_attr_value;
   pad_attr_value.set_i((int64_t)tensorflow::DT_FLOAT);
@@ -2571,7 +2569,7 @@ TEST_F(UtestTensorflowParser, tensorflow_reshape_parser_test)
   df_attr_value2.set_s(TENSORFLOWF_TENSOR_NHWC);
   (*node_attr_map)[TENSORFLOW_ATTR_DATA_FORMAT] = df_attr_value2;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   //����??padding��?D?
   domi::tensorflow::AttrValue pad_attr_value2;
@@ -2622,7 +2620,7 @@ TEST_F(UtestTensorflowParser, tensorflow_DefunToPartitionedCall_parser_test)
 
   domi::tensorflow::AttrValue value;
   domi::tensorflow::AttrValue df_attr_value;
-  df_attr_value.set_i((int64_t)ccTensorFormat_t::CC_TENSOR_NHWC);
+  df_attr_value.set_i(1);
 
   domi::tensorflow::AttrValue pad_attr_value;
   pad_attr_value.set_i((int64_t)tensorflow::DT_FLOAT);

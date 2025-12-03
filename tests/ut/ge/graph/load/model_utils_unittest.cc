@@ -108,7 +108,7 @@ TEST_F(UtestModelUtils, get_var_addr_rdma_hbm) {
 
   int64_t offset = 8;
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  
+
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = RT_MEMORY_RDMA_HBM;
 
@@ -127,7 +127,7 @@ TEST_F(UtestModelUtils, get_var_addr_rdma_hbm_negative_offset) {
 
   int64_t offset = -1;
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  
+
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = RT_MEMORY_RDMA_HBM;
   void *var_addr = nullptr;
@@ -145,7 +145,7 @@ TEST_F(UtestModelUtils, get_var_addr_with_invalid_mem_type) {
 
   int64_t offset = -1;
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  
+
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = INT32_MAX;
   void *var_addr = nullptr;
@@ -352,6 +352,104 @@ TEST_F(UtestModelUtils, GetOutputDataAddrs_tensor_mem_type) {
   EXPECT_EQ(output_data_addr.at(2), static_cast<void *>(&p2p_mem_base_addr + 0x10004000));
   EXPECT_EQ(output_data_addr.at(3), static_cast<void *>(&hbm_mem_base_addr + 0x10008000));
   EXPECT_EQ(output_data_addr.at(4), static_cast<void *>(&hbm_mem_base_addr + 0x1000c000));
+
+  runtime_param.ts_mem_mall->mem_store_size_.clear();
+  runtime_param.ts_mem_mall->mem_store_addr_.clear();
+}
+
+TEST_F(UtestModelUtils, GetOutputDataAddrs_with_optional_output) {
+  RuntimeParam runtime_param;
+  runtime_param.session_id = 0;
+  runtime_param.mem_size = 0x20002000u;
+
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr add_node = CreateNode(*graph, "add", ADD, 1, 5);
+  auto op_desc = add_node->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+
+  const vector<int64_t> v_memory_type{RT_MEMORY_L1, RT_MEMORY_TS, RT_MEMORY_P2P_DDR, RT_MEMORY_HBM, RT_MEMORY_L2};
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
+  op_desc->SetOutputOffset({0x10001000, 0x10002000, 0x10004000, 0x10008000, 0x1000c000});
+
+  {  // RT_MEMORY_L1
+    auto tensor_desc = op_desc->MutableOutputDesc(0);
+    EXPECT_NE(tensor_desc, nullptr);
+    TensorUtils::SetSize(*tensor_desc, 64);
+    TensorUtils::SetDataOffset(*tensor_desc, 0x10001000);
+  }
+
+  uint8_t ts_mem_base_addr = 0;
+  {  // RT_MEMORY_TS
+    auto tensor_desc = op_desc->MutableOutputDesc(1);
+    EXPECT_NE(tensor_desc, nullptr);
+    TensorUtils::SetSize(*tensor_desc, 64);
+    TensorUtils::SetDataOffset(*tensor_desc, 0x10002000);
+
+    TsMemMall &ts_mem_mall = *runtime_param.ts_mem_mall;
+    ts_mem_mall.mem_store_size_[0x10002000] = &ts_mem_base_addr;  // offset is 0
+    ts_mem_mall.mem_store_addr_[&ts_mem_base_addr] = 0x10002000;
+  }
+
+  uint8_t p2p_mem_base_addr = 0;
+  {  // RT_MEMORY_P2P_DDR
+    auto tensor_desc = op_desc->MutableOutputDesc(2);
+    EXPECT_NE(tensor_desc, nullptr);
+    TensorUtils::SetSize(*tensor_desc, 32);
+    TensorUtils::SetDataOffset(*tensor_desc, 0x10004000);
+    AttrUtils::SetInt(tensor_desc, ATTR_NAME_TENSOR_MEM_TYPE, RT_MEMORY_P2P_DDR);
+
+    MemInfo &mem_info = runtime_param.memory_infos[RT_MEMORY_P2P_DDR];
+    mem_info.memory_size = 0x20002000u;
+    mem_info.logic_memory_base = 0u;
+    mem_info.memory_base = &p2p_mem_base_addr;
+    mem_info.memory_type = RT_MEMORY_P2P_DDR;
+  }
+  uint8_t hbm_mem_base_addr = 0;
+  {  // RT_MEMORY_HBM_DDR
+    auto tensor_desc = op_desc->MutableOutputDesc(3);
+    EXPECT_NE(tensor_desc, nullptr);
+    AttrUtils::SetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
+                      static_cast<int32_t>(MemorySizeCalcType::ALWAYS_EMPTY));
+  }
+
+  {  // RT_MEMORY_L2
+    auto tensor_desc = op_desc->MutableOutputDesc(4);
+    EXPECT_NE(tensor_desc, nullptr);
+    TensorUtils::SetSize(*tensor_desc, 32);
+    runtime_param.mem_base = reinterpret_cast<uintptr_t>(&hbm_mem_base_addr);
+  }
+
+  std::vector<uint64_t> mem_type;
+  vector<uint64_t > output_data_addr = ModelUtils::GetOutputAddrsValue(runtime_param, op_desc, mem_type, true);
+  EXPECT_EQ(output_data_addr.size(), 5);
+  EXPECT_EQ(output_data_addr.at(0), 0x10001000);
+  EXPECT_EQ(output_data_addr.at(1), PtrToValue(&ts_mem_base_addr));
+  EXPECT_EQ(output_data_addr.at(2), PtrToValue(&p2p_mem_base_addr) + 0x10004000);
+  EXPECT_EQ(output_data_addr.at(3), 0);
+  EXPECT_EQ(output_data_addr.at(4), PtrToValue(&hbm_mem_base_addr) + 0x1000c000);
+
+  EXPECT_EQ(mem_type.size(), 5);
+  EXPECT_EQ(mem_type.at(3), kFixMemType);
+
+  mem_type.clear();
+  output_data_addr.clear();
+  output_data_addr = ModelUtils::GetOutputAddrsValue(runtime_param, op_desc, mem_type, false);
+  EXPECT_EQ(output_data_addr.size(), 4);
+  EXPECT_EQ(output_data_addr.at(0), 0x10001000);
+  EXPECT_EQ(output_data_addr.at(1), PtrToValue(&ts_mem_base_addr));
+  EXPECT_EQ(output_data_addr.at(2), PtrToValue(&p2p_mem_base_addr) + 0x10004000);
+  EXPECT_EQ(output_data_addr.at(3), PtrToValue(&hbm_mem_base_addr) + 0x1000c000);
+  EXPECT_EQ(mem_type.size(), 4);
+
+  mem_type.clear();
+  output_data_addr.clear();
+  output_data_addr = ModelUtils::GetOutputAddrsValue(runtime_param, op_desc, mem_type);
+  EXPECT_EQ(output_data_addr.size(), 4);
+  EXPECT_EQ(output_data_addr.at(0), 0x10001000);
+  EXPECT_EQ(output_data_addr.at(1), PtrToValue(&ts_mem_base_addr));
+  EXPECT_EQ(output_data_addr.at(2), PtrToValue(&p2p_mem_base_addr) + 0x10004000);
+  EXPECT_EQ(output_data_addr.at(3), PtrToValue(&hbm_mem_base_addr) + 0x1000c000);
+  EXPECT_EQ(mem_type.size(), 4);
 
   runtime_param.ts_mem_mall->mem_store_size_.clear();
   runtime_param.ts_mem_mall->mem_store_addr_.clear();

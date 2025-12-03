@@ -17,6 +17,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "graph/ge_global_options.h"
 #include "framework/common/types.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "common/model/ge_root_model.h"
 #include "rt_error_codes.h"
 #include "graph/ge_context.h"
@@ -36,8 +37,6 @@ constexpr int32_t kRetryInterval = 1000; // 1000 ms
 constexpr int32_t kQueueNeverTimeout = -1;
 constexpr int32_t kQueueDefaultTimeout = 10 * 60 * 1000; // ms
 constexpr int32_t kTimeoutValuePerSecond = 1000;
-constexpr int32_t kWaitUnbuildMaxTimes = 5000;
-constexpr int32_t kWaitUnbuildMilliSeconds = 1;
 // limit max cache dynamic schedule route trans id num.
 constexpr size_t kCacheMaxTransIdNum = 1024;
 constexpr int32_t kDequeueMbufWaitTime = 3000;
@@ -59,15 +58,6 @@ ge::PneModelPtr GetSubmodel(const PneModelPtr &root_model, const std::string &su
   }
   return submodel;
 }
-
-enum class BuffType {
-  kBuffTypeNomal,
-  kBuffTypeMbufData
-};
-
-struct BuffTypeInfo {
-  BuffType type;
-};
 }  // namespace
 
 thread_local uint64_t HeterogeneousModelExecutor::duration_total_ = 0ULL;
@@ -155,7 +145,6 @@ void HeterogeneousModelExecutor::UpdateAbnormalInstanceList(
       }
     }
   }
-  return;
 }
 
 void HeterogeneousModelExecutor::UpdateAbnormalInstanceForTrimmingModel(const uint32_t root_model_id,
@@ -200,7 +189,6 @@ void HeterogeneousModelExecutor::AbnormalStatusCallbackInit() {
     (*abnormal_status_callback_info_).callback_list[root_model_id] = abnormal_status_clear_callback;
     GELOGI("abnormal status callback init success, model_id=%u", root_model_id);
   }
-  return;
 }
 
 Status HeterogeneousModelExecutor::Initialize() {
@@ -542,17 +530,6 @@ Status HeterogeneousModelExecutor::Execute(const std::vector<GeTensor> &inputs, 
   return SUCCESS;
 }
 
-Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
-                                           const ContinuousTensorList &inputs,
-                                           std::vector<GeTensor> &outputs) {
-  GELOGD("Start to execute model, graph_id = %u, model id = %u", graph_id, model_id_);
-  GE_CHK_STATUS_RET(EnqueueInputTensors(inputs), "Failed to enqueue input tensors");
-  GE_CHK_STATUS_RET(DequeueOutputTensors(outputs), "Failed to dequeue output tensors");
-  GE_CHK_STATUS(WaitInputTensorsUnbuild(inputs.GetBuffer()), "Failed to wait input tensors unbuild");
-  GELOGD("Execute model successfully, graph_id = %u, model id = %u", graph_id, model_id_);
-  return SUCCESS;
-}
-
 Status HeterogeneousModelExecutor::GetTimeoutFromOption(int32_t &timeout) {
   std::string option_timeout;
   if ((GetContext().GetOption(OPTION_EXEC_GRAPH_EXEC_TIMEOUT, option_timeout) == GRAPH_SUCCESS) &&
@@ -772,73 +749,6 @@ Status HeterogeneousModelExecutor::EnqueueInputTensors(const std::vector<GeTenso
                                    sizeof(control_value),
                                    control_info),
         "Failed to enqueue control input[%zu], model id = %u, queue id = %u", i, model_id_, queue_attr.queue_id);
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::WaitInputTensorsUnbuild(const void *const inputs_buffer) {
-  if (inputs_buffer == nullptr) {
-    return SUCCESS;
-  }
-  GELOGI("Inputs buffer is need to wait unbuild");
-  BuffTypeInfo buff_info = {};
-  uint32_t len = static_cast<uint32_t>(sizeof(BuffTypeInfo));
-  double dur_us = 0;
-  const auto start = std::chrono::steady_clock::now();
-  for (int32_t i = 0; i < kWaitUnbuildMaxTimes; ++i) {
-    const auto rt_ret = rtBuffGetInfo(RT_BUFF_GET_MBUF_BUILD_INFO, &inputs_buffer, sizeof(void *), &buff_info, &len);
-    GE_CHK_BOOL_RET_STATUS(((rt_ret == ACL_RT_SUCCESS) || (rt_ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT)),
-                           FAILED, "Failed to call rtBuffGetInfo");
-    if (buff_info.type == BuffType::kBuffTypeNomal) {
-      dur_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
-      GELOGI("Inputs buffer is already unbuild, wait time = %lf us", dur_us);
-      return SUCCESS;
-    }
-    std::this_thread::sleep_for(std::chrono::milliseconds(kWaitUnbuildMilliSeconds));
-  }
-  dur_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
-  GELOGE(FAILED, "Inputs buffer is not unbuild, wait time = %lf us", dur_us);
-  return FAILED;
-}
-
-Status HeterogeneousModelExecutor::EnqueueInputTensors(const ContinuousTensorList &inputs) {
-  int32_t timeout = kQueueDefaultTimeout;
-  GE_CHK_STATUS_RET(GetTimeoutFromOption(timeout), "Get graph timeout failed.");
-
-  ExchangeService::ControlInfo control_info{};
-  control_info.timeout = timeout;
-  if (fusion_input_queue_attrs_.size() ==  1U) {
-    control_info.is_shared_input = true;
-    const auto &fusion_queue_attr = fusion_input_queue_attrs_.begin()->first;
-    GE_CHK_STATUS_RET(exchange_service_->Enqueue(fusion_queue_attr.device_id, fusion_queue_attr.queue_id,
-                                                 inputs.GetBuffer(), inputs.GetBufferSize(), control_info),
-                      "Failed to enqueue fusion input, model id = %u, queue id = %u",
-                      model_id_, fusion_queue_attr.queue_id);
-    GELOGD("Enqueue fusion inputs successfully, model id = %u, fusion queue id = %u, size = %" PRIu64,
-           model_id_, fusion_queue_attr.queue_id, inputs.GetBufferSize());
-  } else {
-    std::map<DeployQueueAttr, std::vector<GeTensor>> fusion_inputs;
-    const auto &input_list = inputs.GetTensorList();
-    for (size_t i = 0U; i < input_list.size(); ++i) {
-      auto &item = input_list[i];
-      const auto queue_attr = input_queue_attrs_[i];
-      fusion_inputs[queue_attr].emplace_back(TensorAdapter::AsGeTensor(item));
-    }
-    GE_CHK_STATUS_RET(EnqueueFusionInputs(fusion_inputs, control_info), "Failed to enqueue fusion inputs.");
-    GELOGD("Enqueue fusion inputs successfully, model id = %u, size = %" PRIu64,
-           model_id_, inputs.GetBufferSize());
-  }
-
-  for (size_t i = 0U; i < control_input_queue_attrs_.size(); ++i) {
-    const int32_t control_value = 0;
-    GE_CHK_STATUS_RET(
-        exchange_service_->Enqueue(control_input_queue_attrs_[i].device_id,
-                                   control_input_queue_attrs_[i].queue_id,
-                                   &control_value,
-                                   sizeof(control_value),
-                                   control_info),
-        "Failed to enqueue control input[%zu], model id = %u, queue id = %u",
-        i, model_id_, control_input_queue_attrs_[i].queue_id);
   }
   return SUCCESS;
 }
@@ -1127,7 +1037,6 @@ void HeterogeneousModelExecutor::ProcAfterFindGroupEntry(DeployPlan::DstGroupInf
   queue_status_info_[group_info.routes[group_entry_index].endpoint_index].first.queue_depth++;
   GELOGI("DynamicSched found group_entry_index=%d, dst_uuid=%u, group_num=%u, mul_submodel_id=%u.",
       group_entry_index, dst_uuid, group_info.routes.size(), group_info.model_id);
-  return;
 }
 
 bool HeterogeneousModelExecutor::FindGroupEntryIndexInSingleInstance(DeployPlan::DstGroupInfo &group_info,
@@ -1657,7 +1566,6 @@ void HeterogeneousModelExecutor::Run() {
                         deployed_model_id_);
       GELOGE(ret, "Failed to execute model, model id = %u, deployed model id = %u", model_id_, deployed_model_id_);
     }
-    GE_CHK_STATUS(WaitInputTensorsUnbuild(request->shared_buffer), "Failed to wait input tensors unbuild");
     request->callback(ret, outputs);
   }
   GELOGD("Run thread ended, model id = %u, deployed model id = %u", model_id_, deployed_model_id_);

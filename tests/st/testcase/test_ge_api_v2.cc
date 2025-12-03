@@ -1962,4 +1962,19 @@ TEST_F(GeApiV2Test, ExternalWeightDirAndModelCache_Failed_SecondSessionNotSetExt
   ReInitGe();
 }
 
+TEST(FeatureQueryTest, QuerySupportedIr) {
+  bool existingFeature = IsIrRepSupport("_inference_rule");
+  EXPECT_TRUE(existingFeature);
+}
+
+TEST(FeatureQueryTest, QueryUnsupportedIr) {
+  bool futureNewFeature = IsIrRepSupport("future_new_feature_rule");
+  EXPECT_FALSE(futureNewFeature);
+
+  bool noFeature = IsIrRepSupport("");
+  EXPECT_FALSE(noFeature);
+
+  bool similarErrorFeature = IsIrRepSupport("Inference_Rule"); 
+  EXPECT_FALSE(similarErrorFeature);
+}
 }  // namespace ge

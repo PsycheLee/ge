@@ -124,19 +124,19 @@ Status BinaryApiCall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
   std::vector<ge::Expression> i0_meger_repeates;
   std::vector<ge::Expression> i1_meger_repeates;
 
-  if (input_idx_2_brc_inline[0]) {
+  if (input_idx_2_brc_inline[0] != 0) {
     MergeBrcAxisRepeats(i0_v_repeates, i1_v_repeates, x2.vectorized_strides, i0_meger_repeates, i1_meger_repeates);
   } else {
     MergeBrcAxisRepeats(i1_v_repeates, i0_v_repeates, x1.vectorized_strides, i1_meger_repeates, i0_meger_repeates);
   }
 
-  auto& meger_shape = input_idx_2_brc_inline[0] ? i1_meger_repeates : i0_meger_repeates;
+  auto& meger_shape = (input_idx_2_brc_inline[0] != 0) ? i1_meger_repeates : i0_meger_repeates;
 
   std::string shape = "{" + tpipe.tiler.ActualSize(meger_shape[0]) + ", " +
                       ge::SymbolicUtils::ToString(meger_shape[1]) + "}";
 
   ge::Expression v_strides;
-  auto& x_in = input_idx_2_brc_inline[0] ? x1 : x2;
+  auto& x_in = (input_idx_2_brc_inline[0] != 0) ? x1 : x2;
   for (size_t i = 0UL; i < x_in.vectorized_axis_pos.size(); ++i) {
     const uint32_t axis_ids = x_in.vectorized_axis_pos[i];
     ge::Expression cur_axis_strides = y.vectorized_strides[i];
@@ -158,8 +158,8 @@ Status BinaryApiCall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
     << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
     << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
     << tpipe.tiler.ActualSize(meger_shape[0]) << ", " << tpipe.tiler.ActualSize(meger_shape[1])
-    << ", " << (int)(!input_idx_2_brc_inline[0]) << ", " << (int)(!input_idx_2_brc_inline[1])
-    << ", " << tpipe.tiler.ActualSize(v_strides) << ", " << (int)type_size << ", &"
+    << ", " << static_cast<int>(input_idx_2_brc_inline[0] == 0) << ", " << static_cast<int>(input_idx_2_brc_inline[1]==0)
+    << ", " << tpipe.tiler.ActualSize(v_strides) << ", " << static_cast<int>(type_size) << ", &"
     << GetAscendApiName(this->api_name_) << ", &" << GetAscendApiName(this->api_name_) << ");" << std::endl;
   result = ss.str();
   return ge::SUCCESS;

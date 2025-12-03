@@ -117,6 +117,6 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(BatchMatMulV2).InferSymbolShape(InferShape4BatchMatMulV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BatchMatMulV2).InferSymbolShape(InferShape4BatchMatMulV2);
 }  // namespace
 }  // namespace ge

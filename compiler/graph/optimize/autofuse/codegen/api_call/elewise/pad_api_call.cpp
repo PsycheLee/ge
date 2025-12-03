@@ -69,8 +69,6 @@ Status PadApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
   } else {
     ss << "AscendC::DataCopy(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << blk_align << "(" << axis_size_product.str() << "));" << std::endl;
   }
-  
-
   result = ss.str();
   return ge::SUCCESS;
 }

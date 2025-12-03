@@ -95,18 +95,18 @@ dflow::FlowGraph BuildDataFlow() {
   return flow_graph;
 }
 
-bool CheckResult(std::vector<ge::Tensor> &result, const std::vector<uint32_t> &expect_out) {
+bool CheckResult(std::vector<ge::Tensor> &result, const std::vector<int32_t> &expect_out) {
   if (result.size() != 1) {
     std::cout << "ERROR=======Fetch data size is expected containing 1 element=" << std::endl;
     return false;
   }
-  if (result[0].GetSize() != expect_out.size() * sizeof(uint32_t)) {
+  if (result[0].GetSize() != expect_out.size() * sizeof(int32_t)) {
     std::cout << "ERROR=======Verify data size failed===========" << std::endl;
     std::cout << "Tensor size:" << result[0].GetSize() << std::endl;
-    std::cout << "Expect size:" << expect_out.size() * sizeof(uint32_t) << std::endl;
+    std::cout << "Expect size:" << expect_out.size() * sizeof(int32_t) << std::endl;
     return false;
   }
-  uint32_t *output_data = reinterpret_cast<uint32_t *>(result[0].GetData());
+  int32_t *output_data = reinterpret_cast<int32_t *>(result[0].GetData());
   if (output_data != nullptr) {
     for (size_t k = 0; k < expect_out.size(); ++k) {
       if (expect_out[k] != output_data[k]) {
@@ -155,14 +155,14 @@ int32_t main() {
   // Prepare Inputs
   const int64_t element_num = 3;
   std::vector<int64_t> shape = {element_num};
-  uint32_t input_data[element_num] = {4, 7, 5};
-  ge::Tensor inputTensor;
-  ge::TensorDesc desc(ge::Shape(shape), ge::FORMAT_ND, ge::DT_UINT32);
-  inputTensor.SetTensorDesc(desc);
-  inputTensor.SetData((uint8_t *)input_data, sizeof(uint32_t) * element_num);
+  int32_t input_data[element_num] = {4, 7, 5};
+  ge::Tensor input_tensor;
+  ge::TensorDesc desc(ge::Shape(shape), ge::FORMAT_ND, ge::DT_INT32);
+  input_tensor.SetTensorDesc(desc);
+  input_tensor.SetData((uint8_t *)input_data, sizeof(int32_t) * element_num);
 
   ge::DataFlowInfo data_flow_info;
-  std::vector<ge::Tensor> inputs_data = {inputTensor, inputTensor};
+  std::vector<ge::Tensor> inputs_data = {input_tensor, input_tensor};
 
   // FeedInput
   const size_t loop_num = 4;
@@ -176,7 +176,7 @@ int32_t main() {
   }
 
   // Verify outputs
-  std::vector<uint32_t> expect_out = {16, 28, 20};
+  std::vector<int32_t> expect_out = {16, 28, 20};
   for (size_t i = 0; i < loop_num; ++i) {
     std::vector<ge::Tensor> outputs_data;
     ge_ret = session->FetchDataFlowGraph(0, outputs_data, data_flow_info, kFetchTimeout);
