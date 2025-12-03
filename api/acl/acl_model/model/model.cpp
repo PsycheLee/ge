@@ -320,8 +320,11 @@ static aclError RuntimeV2ModelLoadCommon(ge::ModelData &modelData, uint32_t *con
     ACL_LOG_INFO("call ge interface gert::LoadExecutorFromModelData, weightSize[%zu]", weightSize);
     ge::graphStatus ret = ge::GRAPH_SUCCESS;
     std::unique_ptr<gert::ModelV2Executor> executor;
+    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
+            acl::AclResourceManager::GetInstance().CreateRtSession();
+    ACL_REQUIRES_NOT_NULL(rtSession);
     gert::LoadExecutorArgs args = {
-        .rt_session = rtSessionExternal.get(),
+        .rt_session = rtSession.get(),
         .file_constant_mems = std::move(file_constant_mems)
     };
     executor = gert::LoadExecutorFromModelData(modelData, args, ret);
@@ -333,9 +336,6 @@ static aclError RuntimeV2ModelLoadCommon(ge::ModelData &modelData, uint32_t *con
     ACL_REQUIRES_NOT_NULL(executor);
     // 4. load rt2.0 executor
     ACL_LOG_DEBUG("call ge interface executorV2.Load");
-    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
-            acl::AclResourceManager::GetInstance().CreateRtSession();
-    ACL_REQUIRES_NOT_NULL(rtSession);
     aclrtStream rtStream = nullptr;
     ACL_REQUIRES_CALL_RTS_OK(aclrtCreateStreamImpl(&rtStream), aclrtCreateStreamImpl);
 
