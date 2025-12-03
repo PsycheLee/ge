@@ -16,7 +16,6 @@
 
 #include "common/checker.h"
 #include "graph/compute_graph.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/ascendc_ir/ascir_register.h"
 namespace ge::ascir {
 // c++中的node name可能有/等python中无法作为对象名的非法字符，所以用这个类来根据type生成全局唯一的名字
