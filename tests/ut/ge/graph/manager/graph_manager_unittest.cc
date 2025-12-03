@@ -3426,7 +3426,6 @@ void CreateSummaryCompiledModelWithTwoInputsAndTwoOutputs(GraphNodePtr &graph_no
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(compute_graph);
-  AttrUtils::SetStr(compute_graph, "_split_logic_stream_2_origin_logic_stream", "");
   ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
   ge_root_model->SetModelId(1U);
 
