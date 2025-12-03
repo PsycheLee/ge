@@ -18,7 +18,6 @@
 #include "mmpa/mmpa_api.h"
 #include "framework/common/string_util.h"
 #include "graph/utils/file_utils.h"
-#include "runtime/kernel.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {

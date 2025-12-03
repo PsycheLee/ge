@@ -154,7 +154,7 @@ class DumpProperties {
 
   uint32_t GetOpDebugMode() const { return op_debug_mode_; }
 
-  void SetOpDumpRange(const std::string &model, const std::vector<std::pair<std::string, std::string>> &op_range);
+  void SetOpDumpRange(const std::string &model, const std::vector<std::pair<std::string, std::string>> &op_ranges);
 
   size_t GetDumpOpRangeSize(const std::string &model, const std::string &om_name) const;
 
