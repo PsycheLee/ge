@@ -576,6 +576,10 @@ inline const std::string GenPGOByCoreNumScheduleResultFuncTypeDefine() {
       tiling_data_.AddLine("  ProfilingBatchCallback batch_callback;");
       tiling_data_.AddLine("  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num");
       tiling_data_.AddLine("  bool need_change_solver_run = false;");
+      tiling_data_.AddLine("  size_t pgo_threshold_index = 0;");
+      tiling_data_.AddLine("  constexpr static size_t pgo_threshold_list_size = 5;");
+      tiling_data_.AddLine("  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};");
+      tiling_data_.AddLine("  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};");
       tiling_data_.AddLine("private:");
       tiling_data_.AddLine("  PgoConfig() = default;");
       tiling_data_.AddLine("  ~PgoConfig() = default;");
@@ -2719,28 +2723,42 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     for (auto &asc_graph_map_iter : namespace_map) {
       auto &asc_graph_map = asc_graph_map_iter.second;
       size_t asc_graph_id = asc_graph_map_iter.first;
-      tiling_func_.AddLine("  for (auto ascgraph_tiling_data_" + std::to_string(asc_graph_id) +" : vec"+ std::to_string(asc_graph_id) +") {");
+      tiling_func_.AddLine("    for (auto ascgraph_tiling_data_" + std::to_string(asc_graph_id) + " : vec" +
+                           std::to_string(asc_graph_id) + ") {");
     }
 
-    tiling_func_.AddLine("  AutofuseTilingData tiling_data_tmp;");
-    tiling_func_.AddLine("  tiling_data_tmp = *tiling_data; // 用于初始化部分常量参数");
+    tiling_func_.AddLine("      AutofuseTilingData tiling_data_tmp;");
+    tiling_func_.AddLine("      tiling_data_tmp = *tiling_data; // 用于初始化部分常量参数");
+    tiling_func_.AddLine("      tiling_data_tmp.set_block_dim(0);");
 
-    for (auto &asc_graph_map_iter: namespace_map) {
+    for (auto &asc_graph_map_iter : namespace_map) {
       auto &asc_graph_map = asc_graph_map_iter.second;
       size_t asc_graph_id = asc_graph_map_iter.first;
-      tiling_func_.AddLine("  tiling_data_tmp.set_graph" + std::to_string(asc_graph_id) + "_tiling_key(ascgraph_tiling_data_" + std::to_string(asc_graph_id) +".get_graph"+ std::to_string(asc_graph_id) +"_tiling_key());");
+      tiling_func_.AddLine("      tiling_data_tmp.set_graph" + std::to_string(asc_graph_id) +
+                           "_tiling_key(ascgraph_tiling_data_" + std::to_string(asc_graph_id) + ".get_graph" +
+                           std::to_string(asc_graph_id) + "_tiling_key());");
       for (auto &graph_info_map : asc_graph_map) {
         auto graph_info = graph_info_map.second;
+        size_t impl_graph_id = graph_info_map.first;
         for (auto &group_info : graph_info) {
           auto schedule_result_prefix = group_info.second.second;
-          tiling_func_.AddLine("     tiling_data_tmp."+ schedule_result_prefix + "_tiling_data" + "=" + "ascgraph_tiling_data_" + std::to_string(asc_graph_id) + "."+ schedule_result_prefix + "_tiling_data" +";");
+          tiling_func_.AddLine("      tiling_data_tmp." + schedule_result_prefix + "_tiling_data = ascgraph_tiling_data_"
+                               + std::to_string(asc_graph_id) + "." + schedule_result_prefix + "_tiling_data" + ";");
+          if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
+            tiling_func_.AddLine("      tiling_data_tmp.set_block_dim(std::max(tiling_data_tmp.get_block_dim(), tiling_data_tmp." +
+                                schedule_result_prefix + "_tiling_data.get_block_dim() + tiling_data_tmp." +
+                                schedule_result_prefix + "_tiling_data.get_ub_size()));");
+          } else {
+            tiling_func_.AddLine("      tiling_data_tmp.set_block_dim(std::max(tiling_data_tmp.get_block_dim(), tiling_data_tmp." +
+                                schedule_result_prefix + "_tiling_data.get_block_dim()));");
+          }
         }
       }
     }
 
-    tiling_func_.AddLine("         tiling_data_list.push_back(tiling_data_tmp);");
-    for (auto &asc_graph_map_iter: namespace_map) {
-      tiling_func_.AddLine("  }");
+    tiling_func_.AddLine("      tiling_data_list.push_back(tiling_data_tmp);");
+    for (auto &asc_graph_map_iter : namespace_map) {
+      tiling_func_.AddLine("    }");
     }
     return ge::SUCCESS;
   }
@@ -2748,6 +2766,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
   ge::Status TilingCodeGenImpl::GenPGOByCoreNumSearchTilingKeySingleGroup() {
     for (auto model_info : tiling_model_info_) {
       tiling_func_.AddLine("    tiling_case = " + std::to_string(model_info.tiling_case_id) + ";");
+      tiling_func_.AddLine("    tiling_data->set_block_dim(block_dim_i);");
       tiling_func_.AddLine("    tiling_data->set_tiling_key(tiling_case);");
       tiling_func_.AddLine("    if (GetTiling(*tiling_data, tiling_case)) {");
       tiling_func_.AddLine("      tiling_data_tmp = *tiling_data;");
@@ -2761,8 +2780,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim) {");
     tiling_func_.AddLine("  bool ret = true;");
     tiling_func_.AddLine("  for (uint32_t block_dim_i=1; block_dim_i <= max_block_dim; block_dim_i++) {");
-    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
-    tiling_func_.AddLine( "   tiling_data->set_"+core_num + "(block_dim_i);");
     tiling_func_.AddLine("    int32_t tiling_case;");
     tiling_func_.AddLine("    AutofuseTilingData tiling_data_tmp;");
     if (is_uniq_group_) {
@@ -3122,7 +3139,8 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
 
    tiling_func_.AddLine(func_define);
    uint32_t group_index = 0U;
-   tiling_func_.AddLine("  std::vector<" + config_.tiling_data_type_name +"> tiling_data_list_tmp0 = {tiling_data};");
+   tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tiling_data_tmp = tiling_data;");
+   tiling_func_.AddLine("  std::vector<" + config_.tiling_data_type_name +"> tiling_data_list_tmp0 = {tiling_data_tmp};");
 
    for (const auto &group_info : graph_info) {
      group_index++;
@@ -3149,12 +3167,10 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
      tiling_func_.AddLine("");
    }
    if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
-     std::stringstream ss;
-     ss << "  for (auto &tiling_data : tiling_data_list_tmp" << std::to_string(group_index) << ") {" << std::endl;
-     ss << "    ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << impl_graph_id
-        << "(tiling_data, tiling_data.get_block_dim());" << std::endl;
-     ss << "  }" << std::endl;
-     tiling_func_.AddLine(ss.str());
+     tiling_func_.AddLine("  for (auto &tiling_data : tiling_data_list_tmp" + std::to_string(group_index) + ") {");
+     tiling_func_.AddLine("    ArrangeBlockOffsetsAscGraph" + std::to_string(asc_graph_id) + "Result"
+                              + std::to_string(impl_graph_id) + "(tiling_data, tiling_data.block_dim);");
+     tiling_func_.AddLine("  }");
    }
    tiling_func_.AddLine("  tiling_data_list.insert(tiling_data_list.end(), tiling_data_list_tmp" +
                         std::to_string(group_index) + ".begin(), tiling_data_list_tmp" + std::to_string(group_index) +
@@ -3379,18 +3395,18 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
     tiling_func_.AddLine("  bool ret = true;");
     tiling_func_.AddLine("  for (uint32_t block_dim_i=1; block_dim_i <= max_block_dim; block_dim_i++) {");
     for (const auto &asc_graph_namespace_map : namespace_map) {
-      tiling_func_.AddLine("      std::vector<AutofuseTilingData> vec" + std::to_string(asc_graph_namespace_map.first) +";");
+      tiling_func_.AddLine("    std::vector<AutofuseTilingData> vec" + std::to_string(asc_graph_namespace_map.first) +";");
     }
     auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
     tiling_func_.AddLine( "    tiling_data->set_"+core_num + "(block_dim_i);");
     size_t asc_graph_id = 0UL;
     for (const auto &asc_graph_namespace_map : namespace_map) {
       const std::string &asc_graph_namespace = "AscGraph" + std::to_string(asc_graph_namespace_map.first);
-      tiling_func_.AddLine("      if (!" + asc_graph_namespace +
+      tiling_func_.AddLine("    if (!" + asc_graph_namespace +
                            "::PGOByCoreNumSearchTilingKey(vec"+ std::to_string(asc_graph_namespace_map.first) +", *tiling_data)) {");
-      tiling_func_.AddLine("        OP_LOGE(OP_NAME, \"Failed to get tiling of " + asc_graph_namespace + ".\");");
-      tiling_func_.AddLine("        continue;");
-      tiling_func_.AddLine("      }");
+      tiling_func_.AddLine("      OP_LOGE(OP_NAME, \"Failed to get tiling of " + asc_graph_namespace + ".\");");
+      tiling_func_.AddLine("      continue;");
+      tiling_func_.AddLine("    }");
       asc_graph_id++;
     }
     GenPGOByCoreNumSearchTilingKeyCollectTilingData(namespace_map);
@@ -3456,6 +3472,11 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
     std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
     tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
     tiling_func_.AddLine("    tiling_data.set_" + tiling_key_prefix + "tiling_key(index);");
+    for (const auto &result_id_and_groups : namespace_map) {
+      for (const auto &group_info : result_id_and_groups.second) {
+        tiling_func_.AddLine("    tiling_data." + group_info.second.second + "_tiling_data = {};");
+      }
+    }
     tiling_func_.AddLine("    TilingOption option;");
     tiling_func_.AddLine("    option.tiling_case_id = index;");
     tiling_func_.AddLine("    (void)kScheduleResultFunctionsPGOByCoreNum[index](tiling_data_list, tiling_data);");
@@ -3591,7 +3612,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
       }
       tiling_func_.AddLine(GenPGOByCoreNumScheduleResultFuncTypeDefine());
       tiling_func_.AddLine(GenScheduleResultFuncsDefine(asc_graph_map, "PGOByCoreNum"));
-      tiling_func_.AddLine("  bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData tiling_data) {");
+      tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData tiling_data) {");
       GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate begin code!");
 
       GenPGOByCoreNumGetAllSchedulesResults(asc_graph_id, asc_graph_map);
@@ -3601,7 +3622,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
       GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
       GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
       tiling_func_.AddLine("  return true;");
-      tiling_func_.AddLine("  }");
+      tiling_func_.AddLine("}");
       tiling_func_.AddLine("} // namespace AscGraph" + std::to_string(asc_graph_id));
     }
     GE_ASSERT_SUCCESS(GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(namespace_map));

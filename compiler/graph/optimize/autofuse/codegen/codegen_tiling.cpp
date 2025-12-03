@@ -1449,7 +1449,13 @@ std::string TilingLib::GenProfilingAllTilingData(std::string tiling_data_list_na
   std::stringstream ss;
   ss << "  double out_cost = DBL_MAX;" << std::endl;
   ss << "  *workspaceSize = 0;" << std::endl;
+  ss << "  std::unordered_set<std::string> solver_filter;" << std::endl;
   ss << "  for (const auto &tiling_data_item : " << tiling_data_list_name << ") {" << std::endl;
+  ss << "    const char *ptr = reinterpret_cast<const char*>(&tiling_data_item);" << std::endl;
+  ss << "    std::string key(ptr, ptr + sizeof(AutofuseTilingData));" << std::endl;
+  ss << "    if (!solver_filter.insert(key).second) {" << std::endl;
+  ss << "      continue;" << std::endl;
+  ss << "    }" << std::endl;
   ss << "    *workspaceSize = std::max(GetWorkspaceSize(tiling_data_item), *workspaceSize);" << std::endl;
   ss << "    AutofuseTilingDataPerf tiling_data_perf;" << std::endl;
   ss << "    tiling_data_perf.tiling_data = tiling_data_item;" << std::endl;
@@ -1498,9 +1504,12 @@ std::string TilingLib::GenPgoTilingSearchByCoreNum(const ascir::FusedScheduledRe
   ss << "  tiling_data_axereorder_perf.best_perf = axeorder_cost;" << std::endl;
   ss << "  tiling_data_perf_list.push_back(tiling_data_axereorder_perf);" << std::endl;
   ss << "  PgoConfig::Instance().need_change_solver_run = true;" << std::endl;
-
-  ss << "  if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {" << std::endl;
-  ss << "    return -1;" << std::endl;
+  ss << "  PgoConfig::Instance().pgo_threshold_index = 0;" << std::endl;
+  ss << "  while (PgoConfig::Instance().pgo_threshold_index < PgoConfig::Instance().pgo_threshold_list_size) {" << std::endl;
+  ss << "    if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {" << std::endl;
+  ss << "      return -1;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    PgoConfig::Instance().pgo_threshold_index++;" << std::endl;
   ss << "  }" << std::endl;
   ss << GenProfilingAllTilingData("tiling_data_list", "tiling_data_perf_list", fused_schedule_result, is_inductor_scene);
   ss << "  best_perf = DBL_MAX;" << std::endl;
@@ -2216,6 +2225,7 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
 
   ss << "#include <cfloat>" << std::endl;
   ss << "#include <vector>" << std::endl;
+  ss << "#include <unordered_set>" << std::endl;
   ss << std::endl;
   ss << "typedef long int (*ProfilingCallback)(";
   ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
@@ -2233,6 +2243,10 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
   ss << "  ProfilingBatchCallback batch_callback;" << std::endl;
   ss << "  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num" << std::endl;
   ss << "  bool need_change_solver_run = false;" << std::endl;
+  ss << "  size_t pgo_threshold_index = 0;" << std::endl;
+  ss << "  constexpr static size_t pgo_threshold_list_size = 5;" << std::endl;
+  ss << "  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};" << std::endl;
+  ss << "  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};" << std::endl;
   ss << "private:" << std::endl;
   ss << "  PgoConfig() = default;" << std::endl;
   ss << "  ~PgoConfig() = default;" << std::endl;
