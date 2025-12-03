@@ -933,20 +933,17 @@ TEST_F(LoweringAndCanfuseST, SplitAndEleLoweringCanfuseStaticNoLifting) {
     auto split_outputs = es::SplitD(data0,1,3);
     int index = 0 ;
     split_outputs[0].SetSymbolShape({"64", "32", "16"});
-    auto esb_out0 = split_outputs[0].GetEsbTensor();
-    es_graph_->SetOutput(esb_out0,0);
+    es_graph_->SetOutput(split_outputs[0],0);
 
     split_outputs[1].SetSymbolShape({"64", "32", "16"});
     auto abs0 = es::Abs(split_outputs[1]);
     abs0.SetSymbolShape({"64", "32", "16"});
-    auto abs0_out = abs0.GetEsbTensor();
-    es_graph_->SetOutput(abs0_out,1);
+    es_graph_->SetOutput(abs0,1);
 
     split_outputs[2].SetSymbolShape({"64", "32", "16"});
     auto abs1 = es::Abs(split_outputs[2]);
     abs1.SetSymbolShape({"64", "32", "16"});
-    auto abs1_out = abs1.GetEsbTensor();
-    es_graph_->SetOutput(abs1_out,2);
+    es_graph_->SetOutput(abs1,2);
   }();
 
   auto graph = es_graph_->Build();
@@ -1024,6 +1021,91 @@ TEST_F(LoweringAndCanfuseST, SingleGiantSplitLoweringCanfuseLifting) {
 
       es_graph_->SetOutput(output,index++);
     }
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto split = cg->FindNode("SplitD_0");
+  ASSERT_NE(split, nullptr);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg),GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  dlog_setlevel(0, 4, 1);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  dlog_setlevel(0, 0, 1);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
+}
+
+TEST_F(LoweringAndCanfuseST, SplitSingleOutputDoubleQuotesLoweringCanfuseLifting) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"32", "64", "20"});
+    auto split_outputs = es::SplitD(data0,1,1);
+    int index = 0 ;
+    for (auto output: split_outputs) {
+      output.SetSymbolShape({"32", "64", "20"});
+    }
+    auto abs0 = es::Abs(split_outputs[0]);
+    auto abs1 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"32", "64", "20"});
+    abs1.SetSymbolShape({"32", "64", "20"});
+    es_graph_->SetOutput(abs0,index++);
+    es_graph_->SetOutput(abs1,index++);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto split = cg->FindNode("SplitD_0");
+  ASSERT_NE(split, nullptr);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg),GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  dlog_setlevel(0, 4, 1);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  dlog_setlevel(0, 0, 1);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
+}
+
+TEST_F(LoweringAndCanfuseST, SplitSingleOutputDoubleQuotesLoweringCanfuseLiftingNotFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"32", "64", "20"});
+    auto split_outputs = es::SplitD(data0,1,1);
+    int index = 0 ;
+    for (auto output: split_outputs) {
+      output.SetSymbolShape({"32", "64", "20"});
+    }
+    auto reduce_axis0 = CreateConst(*es_graph_,DT_INT64,{1},std::vector<int64_t>{0});
+    auto reduce0 = es::ReduceAll(split_outputs[0],reduce_axis0);
+    reduce0.SetSymbolShape({"64", "20"});
+    auto reduce1 = es::ReduceAll(split_outputs[0],reduce_axis0);
+    reduce1.SetSymbolShape({"64", "20"});
+    es_graph_->SetOutput(reduce0,index++);
+    es_graph_->SetOutput(reduce1,index++);
   }();
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -1382,9 +1464,9 @@ TEST_F(LoweringAndCanfuseST, GiantSplitLoweringCanfuseLifting) {
   RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"32", "512", "20"});
+    data0.SetSymbolShape({"32", "4096", "20"});
     auto split_dim = CreateConst(*es_graph_,DT_INT64,{1},std::vector<int64_t>{1});
-    auto split0_outputs = es::Split(split_dim,data0,4);
+    auto split0_outputs = es::Split(split_dim,data0,32);
     size_t index = 0U;
     for (auto output: split0_outputs) {
       output.SetSymbolShape({"32", "128", "20"});
