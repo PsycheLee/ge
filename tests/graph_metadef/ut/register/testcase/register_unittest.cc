@@ -288,9 +288,6 @@ extern "C" const char *DoOpTilingForCompile(const char *optype, const char *comp
                                             size_t run_info_len,
                                             uint64_t *elapse,
                                             const char *extra_info);
-
-extern "C" Status TbeLoadSoAndSaveToRegistry(const char *so_path);
-
 bool op_tiling_stub_v2(const Operator &op, const utils::OpCompileInfo &compile_info, utils::OpRunInfo &run_info) {
   return true;
 }
@@ -2625,8 +2622,4 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_bf16_data) {
                                    attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             1);
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
-}
-
-TEST_F(UtestRegister, tbe_load_so_and_save_to_registry) {
-  TbeLoadSoAndSaveToRegistry("");
 }
