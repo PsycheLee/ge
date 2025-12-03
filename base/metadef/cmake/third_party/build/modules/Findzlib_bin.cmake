@@ -46,6 +46,7 @@ ExternalProject_Add(zlib_bin_build
         # minizip 依赖 zlib，因此在 zlib 之后构建
         && ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/contrib/minizip <BINARY_DIR>/minizip
         && cd <BINARY_DIR>/minizip
+        # -DUNZ_MAXFILENAMEINZIP 4096，默认值时256偏短
         && ${CMAKE_C_COMPILER} -fPIC -fexceptions -O2 -c -I<SOURCE_DIR> ioapi.c unzip.c zip.c
         && ${CMAKE_AR} rcs libminizip.a ioapi.o unzip.o zip.o
         && ${CMAKE_COMMAND} -E make_directory ${ZLIB_LIB_DIR}

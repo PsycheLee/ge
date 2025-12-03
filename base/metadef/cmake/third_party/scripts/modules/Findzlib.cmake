@@ -42,12 +42,12 @@ find_library(MINIZIP_LIBRARY
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(zlib
         FOUND_VAR
-        zlib_FOUND
+            zlib_FOUND
         REQUIRED_VARS
-        ZLIB_INCLUDE
-        ZLIB_LIBRARY
-        MINIZIP_INCLUDE
-        MINIZIP_LIBRARY
+            ZLIB_INCLUDE
+            ZLIB_LIBRARY
+            MINIZIP_INCLUDE
+            MINIZIP_LIBRARY
 )
 
 if(zlib_FOUND)
@@ -63,5 +63,6 @@ if(zlib_FOUND)
     set_target_properties(minizip_static PROPERTIES
             INTERFACE_INCLUDE_DIRECTORIES "${MINIZIP_INCLUDE}"
             IMPORTED_LOCATION             "${MINIZIP_LIBRARY}"
+            INTERFACE_LINK_LIBRARIES ${ZLIB_LIBRARY}
     )
 endif()
