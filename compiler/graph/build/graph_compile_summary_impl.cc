@@ -583,7 +583,7 @@ Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectCustomStream
 }
 
 Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosFromKnownGraph(
-    const ComputeGraphPtr graph, std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) const {
+    const ComputeGraphPtr graph, std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) {
   std::map<int64_t, LogicalStreamAllocationInfo> logical_stream_id_to_stream_info;
   std::map<int64_t, std::set<int64_t>> logical_stream_id_to_real_stream_ids;
   std::map<int64_t, std::set<int64_t>> logical_main_stream_id_to_attached_logical_stream_ids;
@@ -707,7 +707,7 @@ Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosF
 }
 
 Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectStreamInfosFromUnKnownGraph(
-    const ComputeGraphPtr graph, std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) const {
+    const ComputeGraphPtr graph, std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) {
   std::map<int64_t, LogicalStreamAllocationInfo> logical_stream_id_to_stream_info;
   std::map<int64_t, std::set<int64_t>> logical_main_stream_id_to_attached_logical_stream_ids;
   for (const auto &node : graph->GetDirectNode()) {

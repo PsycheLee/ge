@@ -97,9 +97,9 @@ class StreamAllocationSummary::StreamAllocationSummaryImpl {
 
  private:
   Status CollectStreamInfosFromKnownGraph(const ComputeGraphPtr graph,
-                                          std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) const;
+                                          std::vector<LogicalStreamAllocationInfo> &logical_stream_infos);
   Status CollectStreamInfosFromUnKnownGraph(const ComputeGraphPtr graph,
-                                            std::vector<LogicalStreamAllocationInfo> &logical_stream_infos) const;
+                                            std::vector<LogicalStreamAllocationInfo> &logical_stream_infos);
   Status CollectCustomStreamInfo(const ComputeGraphPtr graph,
                                  std::map<int64_t, LogicalStreamAllocationInfo> &logical_stream_id_to_stream_info);
 
