@@ -523,11 +523,11 @@ class CGenerator : public ICodeGenerator {
   static const char *IrInputTypeToString(IrInputType type) {
     switch (type) {
       case kIrInputRequired:
-        return "ge::CompliantNodeBuilder::kEsIrInputRequired";
+        return "ge::es::CompliantNodeBuilder::kEsIrInputRequired";
       case kIrInputOptional:
-        return "ge::CompliantNodeBuilder::kEsIrInputOptional";
+        return "ge::es::CompliantNodeBuilder::kEsIrInputOptional";
       case kIrInputDynamic:
-        return "ge::CompliantNodeBuilder::kEsIrInputDynamic";
+        return "ge::es::CompliantNodeBuilder::kEsIrInputDynamic";
       default:
         throw std::invalid_argument("Invalid Ir input type");
     }
@@ -535,9 +535,9 @@ class CGenerator : public ICodeGenerator {
   static const char *IrOutputTypeToString(IrOutputType type) {
     switch (type) {
       case kIrOutputRequired:
-        return "ge::CompliantNodeBuilder::kEsIrOutputRequired";
+        return "ge::es::CompliantNodeBuilder::kEsIrOutputRequired";
       case kIrOutputDynamic:
-        return "ge::CompliantNodeBuilder::kEsIrOutputDynamic";
+        return "ge::es::CompliantNodeBuilder::kEsIrOutputDynamic";
       default:
         throw std::invalid_argument("Invalid Ir output type");
     }
@@ -776,7 +776,7 @@ class CGenerator : public ICodeGenerator {
   }
   static void GenNodeConstruction(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
                                   std::stringstream &css) {
-    css << "  auto node = ge::CompliantNodeBuilder(ge_graph).OpType(\"" << op->GetType() << "\")" << std::endl;
+    css << "  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType(\"" << op->GetType() << "\")" << std::endl;
     css << "      .Name( builder.GenerateNodeName(\"" << op->GetType() << "\").GetString())" << std::endl;
     css << "      .IrDefInputs({" << std::endl;
     for (const auto &in : op->GetIrInputs()) {
@@ -811,7 +811,7 @@ class CGenerator : public ICodeGenerator {
       if (in.second == kIrInputOptional) {
         css << "  if (" << InName(in.first) << " != nullptr) {" << std::endl;
         GenAssertCheck(css,
-                       "AddEdgeAndUpdatePeerDesc(*ge_graph, " + InName(in.first) + "->GetProducer(), " +
+                       "ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, " + InName(in.first) + "->GetProducer(), " +
                            InName(in.first) + "->GetOutIndex(), node, " + input_index.Index() + ")",
                        Es_GRAPH_SUCCESS, kIndentFour);
         css << "  }" << std::endl;
@@ -823,14 +823,14 @@ class CGenerator : public ICodeGenerator {
         css << "      auto " << one_name << " = " << InName(in.first) << "[i];" << std::endl;
         GenAssertCheck(css, one_name, Es_NOTNULL, kIndentSix);
         GenAssertCheck(css,
-                       "AddEdgeAndUpdatePeerDesc(*ge_graph, " + one_name + "->GetProducer(), " + one_name +
+                       "ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, " + one_name + "->GetProducer(), " + one_name +
                            "->GetOutIndex(), node, " + input_index.DynamicIndex(num_name, "i") + ")",
                        Es_GRAPH_SUCCESS, kIndentSix);
         css << "    }" << std::endl;
         css << "  }" << std::endl;
       } else {
         GenAssertCheck(css,
-                       "AddEdgeAndUpdatePeerDesc(*ge_graph, " + InName(in.first) + "->GetProducer(), " +
+                       "ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, " + InName(in.first) + "->GetProducer(), " +
                            InName(in.first) + "->GetOutIndex(), node, " + input_index.Index() + ")",
                        Es_GRAPH_SUCCESS);
       }

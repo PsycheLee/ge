@@ -94,7 +94,7 @@ struct IrAttrInfo {
   const TypeInfo &type_info;
 
   std::string GetRequiredString() const {
-    return is_required ? "ge::CompliantNodeBuilder::kEsAttrRequired" : "ge::CompliantNodeBuilder::kEsAttrOptional";
+    return is_required ? "ge::es::CompliantNodeBuilder::kEsAttrRequired" : "ge::es::CompliantNodeBuilder::kEsAttrOptional";
   }
 };
 std::string GetDefaultValueString(const OpDescPtr &op_desc, const std::string &attr_name, const std::string &av_type);

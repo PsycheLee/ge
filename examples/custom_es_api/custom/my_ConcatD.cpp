@@ -37,24 +37,24 @@ EsCTensorHolder *MyEsConcatD(EsCTensorHolder **x, int64_t x_num, int64_t concat_
   auto ge_graph = builder.GetGraph();
 
   // 2. 根据算子原型构建合法Node实例并设置IR信息到节点上
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("ConcatD")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("ConcatD")
       .Name(builder.GenerateNodeName("ConcatD").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputDynamic, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "concat_dim",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "Int",
               ge::CreateFrom(static_cast<int64_t>(concat_dim))
           },
           {
               "N",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::CreateFrom(static_cast<int64_t>(N))
           },
@@ -67,7 +67,7 @@ EsCTensorHolder *MyEsConcatD(EsCTensorHolder **x, int64_t x_num, int64_t concat_
     for (int64_t i = 0; i < x_num; ++i) {
       auto one_x = x[i];
       ES_ASSERT_NOTNULL(one_x);
-      ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, one_x->GetProducer(), one_x->GetOutIndex(), node, 0 + i));
+      ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, one_x->GetProducer(), one_x->GetOutIndex(), node, 0 + i));
     }
   }
 
