@@ -30,7 +30,6 @@ aclError aclopCastImpl(const aclTensorDesc *srcDesc,
                    aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclOpExecProfType::AclopCast);
-    ACL_STAGES_REG(acl::ACL_STAGE_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dstDesc);
     const aclTensorDesc *inputDesc[CAST_INPUT_NUM] = {srcDesc};
     const aclTensorDesc *outputDesc[CAST_OUTPUT_NUM] = {dstDesc};
@@ -59,7 +58,6 @@ aclError aclopCreateHandleForCastImpl(aclTensorDesc *srcDesc,
                                   aclopHandle **handle)
 {
     ACL_PROFILING_REG(acl::AclOpExecProfType::AclopCreateHandleForCast);
-    ACL_STAGES_REG(acl::ACL_STAGE_CREATE, acl::ACL_STAGE_DEFAULT);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dstDesc);
     const aclTensorDesc *inputDesc[CAST_INPUT_NUM] = {srcDesc};
     const aclTensorDesc *outputDesc[CAST_OUTPUT_NUM] = {dstDesc};

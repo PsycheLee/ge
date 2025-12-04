@@ -49,8 +49,8 @@ aclError CheckInput(const char *opType, const int32_t numInputs, const aclTensor
     if (compileFlag != ACL_COMPILE_SYS && compileFlag != ACL_COMPILE_UNREGISTERED) {
         ACL_LOG_ERROR("[Check][Type]aclopCompile compile type[%d] not support", static_cast<int32_t>(compileFlag));
         acl::AclErrorLogManager::ReportInputError(
-            acl::UNSUPPORTED_FEATURE_MSG, std::vector<std::string>({"feature", "reason"}),
-            std::vector<std::string>({"compile type", "must be equal to ACL_COMPILE_SYS or ACL_COMPILE_UNREGISTERED"}));
+            acl::UNSUPPORTED_FEATURE_MSG, std::vector<const char *>({"feature", "reason"}),
+            std::vector<const char *>({"compile type", "must be equal to ACL_COMPILE_SYS or ACL_COMPILE_UNREGISTERED"}));
         return ACL_ERROR_API_NOT_SUPPORT;
     }
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(opType);
@@ -86,8 +86,8 @@ aclError ConstructAclOp(acl::AclOp &aclOp, const char *opType, const int32_t num
             ACL_LOG_ERROR("[Check][OpPath]opPath cannot be null while compileFlag is %d",
                           static_cast<int32_t>(compileFlag));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-                                                      std::vector<std::string>({"param"}),
-                                                      std::vector<std::string>({"opPath"}));
+                                                      std::vector<const char *>({"param"}),
+                                                      std::vector<const char *>({"opPath"}));
             return ACL_ERROR_INVALID_PARAM;
         }
         aclOp.opPath.assign(opPath);
@@ -142,13 +142,12 @@ aclError aclopCompile(const char *opType, int numInputs, const aclTensorDesc *co
                       aclopCompileType compileFlag, const char *opPath)
 {
     ACL_PROFILING_REG(acl::AclOpCompileProfType::AclopCompile);
-    ACL_STAGES_REG(acl::ACL_STAGE_COMP, acl::ACL_STAGE_DEFAULT);
     ACL_REQUIRES_NON_NEGATIVE(numInputs);
     ACL_REQUIRES_NON_NEGATIVE(numOutputs);
     if (compileFlag != ACL_COMPILE_SYS && compileFlag != ACL_COMPILE_UNREGISTERED) {
         ACL_LOG_ERROR("[Check][CompileFlag]aclopCompileType [%d] not support", static_cast<int32_t>(compileFlag));
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG, std::vector<std::string>({"param", "value",
-            "reason"}), std::vector<std::string>({"compile type", std::to_string(compileFlag), "not in range"}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG, std::vector<const char *>({"param", "value",
+            "reason"}), std::vector<const char *>({"compile type", std::to_string(compileFlag).c_str(), "not in range"}));
         return ACL_ERROR_API_NOT_SUPPORT;
     }
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(opType);
@@ -181,7 +180,7 @@ aclError aclopCompile(const char *opType, int numInputs, const aclTensorDesc *co
         if (opPath == nullptr) {
             ACL_LOG_ERROR("[Check][CompileFlag]opPath cannot be null while compileFlag is %d", compileFlag);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-                std::vector<std::string>({"param"}), std::vector<std::string>({"opPath"}));
+                std::vector<const char *>({"param"}), std::vector<const char *>({"opPath"}));
             return ACL_ERROR_INVALID_PARAM;
         }
         aclOp.opPath = std::string(opPath);
@@ -341,7 +340,6 @@ aclError aclGenGraphAndDumpForOp(const char *opType, int numInputs, const aclTen
                                  const aclGraphDumpOption *graphDumpOpt)
 {
     ACL_PROFILING_REG(acl::AclOpCompileProfType::AclGenGraphAndDumpForOp);
-    ACL_STAGES_REG(acl::ACL_STAGE_COMP_AND_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclGenGraphAndDumpForOp");
     if (graphDumpOpt != nullptr) {
         ACL_LOG_ERROR("[Check][PARAM]graphDumpOpt only support nullptr currently");
