@@ -10,10 +10,11 @@
 
 #include "acl_model_log_inner.h"
 
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 namespace acl {
 bool AclLog::isEnableEvent_ = false;
+constexpr size_t const ACL_LIMIT_PER_MESSAGE = 1024U;
 
 std::string AclGetErrorFormatMessage(const mmErrorMsg errnum)
 {
@@ -66,21 +67,6 @@ mmPid_t AclLog::GetTid()
     return tid;
 }
 
-AclErrorLogManager::AclErrorLogManager(const char_t *const firstStage, const char_t *const secondStage)
-{
-    ErrorManager::GetInstance().SetStage(firstStage, secondStage);
-};
-
-AclErrorLogManager::~AclErrorLogManager()
-{
-    ErrorManager::GetInstance().SetStage("", "");
-};
-
-const std::string AclErrorLogManager::GetStagesHeader()
-{
-    return ErrorManager::GetInstance().GetLogHeader();
-}
-
 std::string AclErrorLogManager::FormatStr(const char_t *const fmt, ...)
 {
     if (fmt == nullptr) {
@@ -100,53 +86,53 @@ std::string AclErrorLogManager::FormatStr(const char_t *const fmt, ...)
     return str;
 }
 
-void AclErrorLogManager::ReportInputError(const std::string &errorCode, const std::vector<std::string> &key,
-    const std::vector<std::string> &val)
+void AclErrorLogManager::ReportInputError(const char *errorCode, const std::vector<const char *> &key,
+    const std::vector<const char *> &val)
 {
-    REPORT_INPUT_ERROR(errorCode, key, val);
+    REPORT_PREDEFINED_ERR_MSG(errorCode, key, val);
 }
 
 void AclErrorLogManager::ReportInnerError(const char_t *const fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    char_t errorMsgStr[LIMIT_PER_MESSAGE] = {};
-    const int32_t ret = vsnprintf_s(errorMsgStr, static_cast<size_t>(LIMIT_PER_MESSAGE),
-        static_cast<size_t>(LIMIT_PER_MESSAGE - 1U), fmt, ap);
+    char_t errorMsgStr[ACL_LIMIT_PER_MESSAGE] = {};
+    const int32_t ret = vsnprintf_s(errorMsgStr, static_cast<size_t>(ACL_LIMIT_PER_MESSAGE),
+        static_cast<size_t>(ACL_LIMIT_PER_MESSAGE - 1U), fmt, ap);
     if (ret == -1) {
         va_end(ap);
         ACL_LOG_ERROR("[Call][Vsnprintf]call vsnprintf failed, ret = %d", ret);
         return;
     }
     va_end(ap);
-    REPORT_INNER_ERROR("EH9999", "%s", errorMsgStr);
+    REPORT_INNER_ERR_MSG("EH9999", "%s", errorMsgStr);
 }
 
 void AclErrorLogManager::ReportCallError(const char_t *const fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    char_t errorMsgStr[LIMIT_PER_MESSAGE] = {};
-    const int32_t ret = vsnprintf_s(errorMsgStr, static_cast<size_t>(LIMIT_PER_MESSAGE),
-        static_cast<size_t>(LIMIT_PER_MESSAGE - 1U), fmt, ap);
+    char_t errorMsgStr[ACL_LIMIT_PER_MESSAGE] = {};
+    const int32_t ret = vsnprintf_s(errorMsgStr, static_cast<size_t>(ACL_LIMIT_PER_MESSAGE),
+        static_cast<size_t>(ACL_LIMIT_PER_MESSAGE - 1U), fmt, ap);
     if (ret == -1) {
         va_end(ap);
         ACL_LOG_ERROR("[Call][Vsnprintf]call vsnprintf failed, ret = %d", ret);
         return;
     }
     va_end(ap);
-    REPORT_CALL_ERROR("EH9999", "%s", errorMsgStr);
+    REPORT_INNER_ERR_MSG("EH9999", "%s", errorMsgStr);
 }
 
 void AclErrorLogManager::ReportInputErrorWithChar(const char_t *const errorCode, const char_t *const argNames[],
     const char_t *const argVals[], const size_t size)
 {
-    std::vector<std::string> argNameArr;
-    std::vector<std::string> argValArr;
+    std::vector<const char *> argNameArr;
+    std::vector<const char *> argValArr;
     for (size_t i = 0U; i < size; ++i) {
         argNameArr.push_back(argNames[i]);
         argValArr.push_back(argVals[i]);
     }
-    REPORT_INPUT_ERROR(errorCode, argNameArr, argValArr);
+    REPORT_PREDEFINED_ERR_MSG(errorCode, argNameArr, argValArr);
 }
 } // namespace acl

@@ -137,9 +137,9 @@ static aclError MakeInputCompileParam(const AclOp &op, CompileParam &param,
         if (!desc->CheckShapeRange()) {
             ACL_LOG_ERROR("[Check][InputShapeRange]Dims of shape is not equal to dims of shape range in input[%d]", i);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"InputShapeRange", "index[" + std::to_string(i) + "]",
-                "the number of shapeRange is not equal to number of dims in input[" + std::to_string(i) + "]."}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"InputShapeRange", ("index[" + std::to_string(i) + "]").c_str(),
+                ("the number of shapeRange is not equal to number of dims in input[" + std::to_string(i) + "].").c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         ge::Format geFormat = ge::FORMAT_RESERVED;
