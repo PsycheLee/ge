@@ -175,7 +175,10 @@ bool ConstantUtils::GetWeightFromFile(const OpDescPtr &op_desc, ConstGeTensorPtr
   int64_t weight_size = 0;
   GE_ASSERT_SUCCESS(TensorUtils::GetTensorSizeInBytes(*output_desc, weight_size), "Failed to get weight size");
   std::string file_path;
-  (void)AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION, file_path);
+  const std::string *location_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION);
+  if (location_ptr != nullptr) {
+    file_path = *location_ptr;
+  }
   int64_t attr_offset = 0;
   (void)AttrUtils::GetInt(op_desc, ATTR_NAME_OFFSET, attr_offset);
   const auto offset = static_cast<size_t>(attr_offset);

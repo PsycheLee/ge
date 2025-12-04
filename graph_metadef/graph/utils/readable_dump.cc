@@ -73,7 +73,7 @@ std::string ReadableDump::GetNodeType(const Node *node) {
 std::string ReadableDump::GetNodeInputInstance(const Node *node, OutputHandler &output_handler) {
   GE_ASSERT_NOTNULL(node);
   std::stringstream input_instance_ss;
-  auto in_data_anchors = node->GetAllInDataAnchors();
+  auto in_data_anchors = node->GetAllInDataAnchorsPtr();
   bool first = true;
   for (uint32_t i = 0; i < node->GetAllInDataAnchorsSize(); i++) {
     if (in_data_anchors.at(i)->GetPeerAnchorsSize() == 0) {
