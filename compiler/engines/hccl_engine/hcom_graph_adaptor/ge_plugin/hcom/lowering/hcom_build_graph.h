@@ -82,6 +82,7 @@ struct HcomReduceOpAttr {
 struct HcomOpAttr {
   HcomOpType opType = HcomOpType::HCOM_RECEIVE;
   HcclDataType dataType = HcclDataType::HCCL_DATA_TYPE_RESERVED;
+  u32 aivCoreLimit = 0;
   char group[GROUP_NAME_MAX_LEN + 1];
   union {
     HcomAllGatherOpAttr allgather;

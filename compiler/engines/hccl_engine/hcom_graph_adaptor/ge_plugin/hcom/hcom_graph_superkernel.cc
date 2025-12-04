@@ -20,7 +20,7 @@
 
 namespace hccl {
 /* superkernel temp code start */
-bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outputAddr) {
+bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outputAddr, int64_t &workSpaceAddr) {
   bool bRet = false;
   if (ge::AttrUtils::HasAttr(op, "_skn_hcom_input_addr")) {
     bRet = ge::AttrUtils::GetInt(op, "_skn_hcom_input_addr", inputAddr);
@@ -33,6 +33,12 @@ bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outpu
     if (!bRet) {
       return false;
     }
+  }
+  if (ge::AttrUtils::HasAttr(op, "_skn_hcom_ws_addr")) {
+      bRet = ge::AttrUtils::GetInt(op, "_skn_hcom_ws_addr", workSpaceAddr);
+      if (!bRet) {
+        return false;
+      }
   }
   return bRet;
 }
@@ -84,8 +90,14 @@ ge::graphStatus HcomGetSuperKernelHiddenInputs(const ge::OpDescPtr &opdesc, std:
   // get algName
   int64_t input;
   int64_t output;
+  int64_t workspace;
   // get inputPtr, outputPtr
-  GetAddrFromDesc(opdesc, input, output);
+  GetAddrFromDesc(opdesc, input, output, workspace);
+  std::vector<rtStream_t> hcclStreamList;
+  if(opdesc->GetWorkspaceBytes().size() != 0) {
+      CHK_RET(SetWorkspaceResource(cTag, group.c_str(), hcclStreamList,
+          reinterpret_cast<void*>(workspace), opdesc->GetWorkspaceBytes()[0]));
+  }
 
   u32 aivCoreLimit = 0;
   CHK_RET(HcomOpUtils::GetAivCoreLimit(opdesc, sCollectiveType, aivCoreLimit));
@@ -116,7 +128,8 @@ ge::graphStatus HcomCreateSuperkernelResource(const ge::OpDescPtr &opdesc, std::
   auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
   HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
   if (opType == HcclCMDType::HCCL_CMD_INVALID) {
-    HCCL_WARNING("[HcomCreateSuperkernelResource] Try get superkernel hidden input fail, opType is invalid.");
+    HCCL_ERROR("[HcomCreateSuperkernelResource]Try get superkernel hidden input fail, opType is invalid, sCollectiveType[%s].",
+            sCollectiveType.c_str());
   } else {
     HCCL_INFO("Select HcomGetSuperKernelHiddenInputs.");
     gRet = HcomGetSuperKernelHiddenInputs(opdesc, contexts);
