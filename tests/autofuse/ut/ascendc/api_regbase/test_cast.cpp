@@ -13,9 +13,9 @@ struct TensorCastInputParam {
   OutT *y{};
   OutT *exp{};
   InT *src0{};
-  uint32_t output_dims[3];
-  uint32_t output_stride[3];
-  uint32_t input_stride[3];
+  uint32_t output_dims[2];
+  uint32_t output_stride[2];
+  uint32_t input_stride[2];
   uint32_t size{0};
 };
 
@@ -61,10 +61,8 @@ class TestApiCast :public testing::Test {
     uint32_t diff_count = 0;
     for (uint32_t i = 0; i < output_stride[0]; i++) {
         for (uint32_t j = 0; j < output_stride[1]; j++) {
-            for (uint32_t k = 0; k < output_stride[2]; k++) {
-                if (y[i * output_stride[0] + j * output_stride[1] + k * output_stride[2]] != exp[i * output_stride[0] + j * output_stride[1] + k * output_stride[2]]) 
+                if (y[i * output_stride[0] + j * output_stride[1]] != exp[i * output_stride[0] + j * output_stride[1]]) 
                     {diff_count++;}
-            }
         }
     }
     return diff_count;
@@ -75,9 +73,9 @@ class TestApiCast :public testing::Test {
                        const uint32_t (&output_stride)[dim],
                        const uint32_t (&input_stride)[dim]) {
     TensorCastInputParam<InT, OutT, dim> param{};
-    static_assert(dim==3, "dim must be 3, if dim < 3, set stride as {0, 0, 1}");
-    param.size = output_dims[0] * output_dims[1] * output_dims[2];
-    for (int i = 0; i < 3; ++i) {
+    static_assert(dim==2, "dim must be 2, if dim < 2, set stride as {0, 1}");
+    param.size = output_dims[0] * output_dims[1];
+    for (int i = 0; i < 2; ++i) {
         param.output_dims[i] = output_dims[i];
     }
     CreateTensorInput(param);
@@ -96,5 +94,5 @@ class TestApiCast :public testing::Test {
 };
 
 TEST_F(TestApiCast, Cast_Test) {
-  CastTest<float, int32_t, 3>({1, 1, 32}, {0, 0, 1}, {0, 0, 1});
+  CastTest<float, int32_t, 2>({1, 32}, {0, 1}, {0, 1});
 }

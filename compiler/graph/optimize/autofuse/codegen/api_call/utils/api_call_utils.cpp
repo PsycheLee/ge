@@ -59,11 +59,13 @@ const Tensor &GetBaseTensor(const std::vector<Tensor> &inputs, const std::vector
   return outputs[0];
 }
 }  // namespace
-static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
-                              const std::vector<ascir::SizeExpr> &merge_gm_strides,
-                              const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param,
-                              bool copy_in, bool continuous_flag = false) {
+static void SetDataCopyParams(const MergeInfo &merge_info, DataCopyParams &param, bool copy_in, bool continuous_flag = false) {
+  auto merge_repeats = merge_info.merge_repeats;
+  auto merge_repeats_str = merge_info.merge_repeats_str;
+  auto merge_gm_strides = merge_info.merge_gm_strides;
+  auto merge_ub_strides = merge_info.merge_ub_strides;
   param.repeats.assign(merge_repeats.begin(), merge_repeats.end());
+  param.repeats_str.assign(merge_repeats_str.begin(), merge_repeats_str.end());
   param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end());
   param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end());
   if (param.repeats.size() == 0 ||
@@ -74,14 +76,18 @@ static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
        ge::SymbolicUtils::StaticCheckEq(merge_ub_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
        ge::SymbolicUtils::StaticCheckEq(merge_ub_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue)) {
     // 对应的场景为:gm上是一唯shape,但gm上stride不为1
+    param.repeats_str.emplace_back("1");
     param.repeats.emplace_back(ge::sym::kSymbolOne);
     param.gm_strides.emplace_back(ge::sym::kSymbolOne);
     param.ub_strides.emplace_back(ge::sym::kSymbolOne);
   }
 }
 
-static void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx,
+static void UpdateCalculatedDmaStatus(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx,
                                       int64_t vec_cur_idx, AxisInfo &axis_info, MergeInfo &merge_info) {
+  std::stringstream ss;
+  GetOneAxisSize(tpipe, ub_tensor, vec_cur_idx, ss);
+  merge_info.merge_repeats_str.emplace_back(ss.str());
   merge_info.merge_repeats.emplace_back(gm_tensor.axis_size[idx]);
   merge_info.merge_gm_strides.emplace_back(gm_tensor.axis_strides[idx]);
   merge_info.merge_ub_strides.emplace_back(ub_tensor.vectorized_strides[vec_cur_idx]);
@@ -104,8 +110,8 @@ void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &oute
   ss << "}" << std::endl;
 }
 
-bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in,
-                        bool continuous_flag) {
+bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor,
+                        DataCopyParams &param, bool copy_in, bool continuous_flag) {
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
   }
@@ -141,16 +147,23 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, gm_tensor.axis_strides[i]) != ge::TriBool::kTrue ||
           ge::SymbolicUtils::StaticCheckEq(cur_vectorized_axis_stride, ub_tensor.vectorized_strides[vec_cur_idx]) !=
               ge::TriBool::kTrue) {
-        UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
+        UpdateCalculatedDmaStatus(tpipe, gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
       }
 
       if (merge_info.merge_repeats.empty()) {
-        UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
+        UpdateCalculatedDmaStatus(tpipe, gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
       }
+      std::string product_str;
+      std::stringstream ss;
+      GetOneAxisSize(tpipe, ub_tensor, vec_cur_idx, ss);
+      product_str = ss.str() + " * " + merge_info.merge_repeats_str.back();
+      merge_info.merge_repeats_str.pop_back();
+      merge_info.merge_repeats_str.push_back(product_str);
+
       ascir::SizeExpr product = gm_tensor.axis_size[i] * merge_info.merge_repeats.back();
       axis_info.prev_repeat = product;
       merge_info.merge_repeats.pop_back();
@@ -158,11 +171,11 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
       vec_cur_idx--;
     }
   }
+  std::reverse(merge_info.merge_repeats_str.begin(), merge_info.merge_repeats_str.end());
   std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
   std::reverse(merge_info.merge_gm_strides.begin(), merge_info.merge_gm_strides.end());
   std::reverse(merge_info.merge_ub_strides.begin(), merge_info.merge_ub_strides.end());
-  SetDataCopyParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param, copy_in,
-                    continuous_flag);
+  SetDataCopyParams(merge_info, param, copy_in, continuous_flag);
   return true;
 }
 

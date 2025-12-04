@@ -11,6 +11,7 @@
 #include <stack>
 #include "ascir_utils.h"
 #include "graph_utils.h"
+#include "autoschedule/alignment_handler.h"
 #include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {
@@ -45,7 +46,7 @@ ge::Status NddmaTemplate::ReAlignVectorizedStrides(const ge::AscNodePtr &node) {
     const int64_t axis_index = std::distance(output_attr.axis.begin(), axis_tensor_iter);
     const auto &repeat = output_attr.repeats.at(axis_index);
     // 对次尾轴做对齐
-    if (vec_axis_id == static_cast<int64_t>(output_vec_axis.size() - 2)) {
+    if (vec_axis_id == static_cast<int64_t>(output_vec_axis.size() - 2)) { // 2 表示次尾轴偏移量
       vectorized_stride = ge::sym::Align(vectorized_stride, kAlignBytes / dtype_size);
       size_product = ge::sym::Mul(repeat, vectorized_stride);
       continue;
@@ -85,56 +86,69 @@ Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_pre, const ge::Asc
   return ge::SUCCESS;
 }
 
+Status NddmaTemplate::UpdateLoadAttr(const ge::AscNodePtr &load_node) {
+  // 将load输出节点的属性更新到load节点，并将load节点修改成nddma
+  auto load_out_anchor = load_node->GetOutDataAnchor(0);
+  GE_CHECK_NOTNULL(load_out_anchor);
+  auto peer_in_anchor = load_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_CHECK_NOTNULL(peer_in_anchor);
+  const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(peer_in_anchor->GetOwnerNode());
+  GE_CHECK_NOTNULL(out_node);
+  load_node->outputs[0].attr.vectorized_strides = out_node->outputs[0].attr.vectorized_strides;
+  load_node->outputs[0].attr.vectorized_axis = out_node->outputs[0].attr.vectorized_axis;
+  load_node->GetOpDesc()->SetType("Nddma");
+  load_node->attr.type = "Nddma";
+  return ge::SUCCESS;
+}
+
 Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node, ge::AscGraph &new_case) {
   const auto &transpose_info = transpose_node->outputs[0].attr;
   std::stack<ge::AscNodePtr> node_stack;
   std::set<ge::AscNodePtr> visited_nodes;
-
+  std::vector<ge::AscNodePtr> load_nodes;
   // 从transpose_node开始向前遍历，由前端保证transpose之上的节点不会有额外向下的分支
   node_stack.push(transpose_node);
   visited_nodes.insert(transpose_node);
-
   while (!node_stack.empty()) {
     auto current_node = node_stack.top();
     node_stack.pop();
-    // 如果当前节点是Load或Nddma节点，则不再向前遍历
+    // 如果当前节点是Load节点，则不再向前遍历，并加入到load_nodes
     if (ge::ops::IsOps<ge::ascir_op::Load>(current_node)) {
-      current_node->GetOpDesc()->SetType("Nddma");
-      current_node->attr.type = "Nddma";
-      current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
-      current_node->outputs[0].attr.vectorized_strides = transpose_info.vectorized_strides;
+      load_nodes.push_back(current_node);
       continue;
     }
-
-    // 更新其他节点的相关属性
-    current_node->attr.sched.axis = transpose_node->attr.sched.axis;
-    current_node->outputs[0].attr.axis = transpose_info.axis;
-    current_node->outputs[0].attr.repeats = transpose_info.repeats;
-    current_node->outputs[0].attr.strides = transpose_info.strides;
-    current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
-    current_node->outputs[0].attr.vectorized_strides = transpose_info.vectorized_strides;
-
+    // 更新非Scalar节点的相关属性
+    if (!ge::ops::IsOps<ge::ascir_op::Scalar>(current_node)) {
+      current_node->attr.sched.axis = transpose_node->attr.sched.axis;
+      current_node->outputs[0].attr.axis = transpose_info.axis;
+      current_node->outputs[0].attr.repeats = transpose_info.repeats;
+      current_node->outputs[0].attr.strides = transpose_info.strides;
+      current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
+    }
     // 获取当前节点的所有输入节点
     for (const auto &in_data_anchor : current_node->GetAllInDataAnchors()) {
       auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
       if (peer_out_anchor == nullptr) {
         continue;
       }
-
       auto input_node = std::dynamic_pointer_cast<ge::AscNode>(peer_out_anchor->GetOwnerNode());
       if (input_node == nullptr || visited_nodes.find(input_node) != visited_nodes.end()) {
         continue;
       }
-
       visited_nodes.insert(input_node);
       node_stack.push(input_node);
     }
   }
-
   // 删除transpose节点，并将Transpsoe前后节点相连
   auto in_node = std::dynamic_pointer_cast<ge::AscNode>(transpose_node->GetInDataNodes().at(0));
   if (in_node != nullptr) {
     GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(new_case, transpose_node, in_node->GetOutDataAnchor(0)));
+  }
+  // 刷新Vectorized信息
+  autoschedule::AlignmentHandler::AlignVectorizedStrides(new_case);
+  // 最后刷新load节点属性，将load节点转成nddma
+  for (const auto &load_node : load_nodes) {
+    UpdateLoadAttr(load_node);
   }
   return ge::SUCCESS;
 }
@@ -202,6 +216,11 @@ bool NddmaTemplate::IsSecondaryTailAxisAligned(const ge::AscNodePtr &node) {
   }
   const auto &penultimate_axis_vectorized_stride =
     node_output_attr.vectorized_strides.at(node_output_attr.vectorized_strides.size() - 2);
+  if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue
+    || ge::SymbolicUtils::StaticCheckEq(tail_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue) {
+    GELOGD("Node [%s] penultimate or tail axis vectorized stride is zero, skip.", node->GetNamePtr());
+    return false;
+  }
   if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride,
     ge::sym::Mul(tail_axis_repeat, tail_axis_vectorized_stride)) != ge::kTrue) {
     GELOGD("Node [%s] tail axis has been aligned.", node->GetNamePtr());

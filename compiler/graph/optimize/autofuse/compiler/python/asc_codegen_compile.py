@@ -482,7 +482,7 @@ def pgo_program_exec(temp_dir, exec_type=0):
                 "LD_PRELOAD": mspti_dir + "/lib64/libmspti.so",
                 **dict(os.environ)
             },
-            timeout=600 # 暂定，设置超时时间为600秒
+            timeout=1800 # 暂定，设置超时时间为1800秒，防止大解集case提前退出
         )
         # pgo目前仍有部分日志通过stderr输出，后续统一整改为slog
         if result.stderr:
@@ -748,7 +748,9 @@ def asc_graph_compile(*args, temp_dir, params):
         if static_compile_flag:
             #PGO需要使用非const tiling编译的kernel进行调优
             pgo_env = get_pgo_env_flag()
-            if pgo_env:
+            # 使能并行编译时，生成的模板较多，此时pgo生成解集超大，暂不放开，避免影响pgo整体调优能力
+            # tensorlist场景pgo暂不支持，待适配后放开
+            if pgo_env and not enable_parallel_compile and not use_list_tensor_desc:
                 asc_pgo_exec(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
             timestamp_set(True, graph_name, "CompileHost")
             static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)

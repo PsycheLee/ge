@@ -9,7 +9,6 @@
  */
 #ifndef __ASCENDC_API_REGBASE_GATHER_H__
 #define __ASCENDC_API_REGBASE_GATHER_H__
-
 constexpr int32_t CASE1 = 0;  // 只有一根轴
 constexpr int32_t CASE2 = 1;  // 对首轴gather
 constexpr int32_t CASE3 = 2;  // 对尾轴gather
@@ -36,6 +35,14 @@ constexpr int32_t CASE4 = 3;   // 对中间轴gather
   uint32_t VECTORIZED_AXIS_STRIDE(n), \
   uint32_t Y_VECTORIZED_AXIS_SIZE_STRIDE(n)
 
+// 宏定义：用于生成单个向量轴的参数声明
+#define DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(n) \
+  const uint32_t &VECTORIZED_AXIS_SIZE_M(n), \
+  const uint32_t &VECTORIZED_AXIS_SIZE_SHIFT(n), \
+  const uint32_t &VECTORIZED_AXIS_SIZE(n), \
+  const uint32_t &VECTORIZED_AXIS_STRIDE(n), \
+  const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(n)
+
 // 宏定义：用于传递单个向量轴的参数
 #define PASS_VECTORIZED_AXIS_PARAMS_SIMT(n) \
   VECTORIZED_AXIS_SIZE_M(n), \
@@ -57,7 +64,7 @@ constexpr int32_t CASE4 = 3;   // 对中间轴gather
 #define DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(n) \
   uint32_t &VECTORIZED_AXIS_SIZE_M(n), \
   uint32_t &VECTORIZED_AXIS_SIZE_SHIFT(n), \
-  uint32_t VECTORIZED_AXIS_SIZE(n)
+  const uint32_t &VECTORIZED_AXIS_SIZE(n)
 
 #define PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(n) \
   VECTORIZED_AXIS_SIZE_M(n), VECTORIZED_AXIS_SIZE_SHIFT(n), VECTORIZED_AXIS_SIZE(n)
@@ -76,36 +83,171 @@ inline __aicore__ void GatherDataCopyPadExtend(const AscendC::LocalTensor<T> &ds
   AscendC::DataCopyPad<T, mode>(dst, src, param, pad_params);
 }
 
-/**************************************************************************************** 模板1 通用SIMT模板 *********************************************************************/
-template <typename INDEX_SIZE_T, uint32_t N, uint32_t VECTORIZED_AXIS_SIZE>
-inline __aicore__ void ComputeDstpAndYOffset(const INDEX_SIZE_T vector_axis_size_m, const INDEX_SIZE_T vector_axis_size_shift, const INDEX_SIZE_T vector_axis_size,
-                                             const INDEX_SIZE_T vector_axis_stride, const INDEX_SIZE_T y_vector_axis_size_stride,
-                                             uint32_t &dst_p, INDEX_SIZE_T &y_offset, INDEX_SIZE_T &v_offset) {
-  if constexpr (VECTORIZED_AXIS_SIZE >= N) {
-    auto tmp = Simt::UintDiv(v_offset, vector_axis_size_m, vector_axis_size_shift);
-    auto tmp1 = (v_offset - tmp * vector_axis_size);
-    y_offset += tmp1 * y_vector_axis_size_stride;
-    dst_p += tmp1 * vector_axis_stride;
-    v_offset = tmp;
+template <uint32_t VECTORIZED_AXIS_SIZE>
+inline __aicore__ void GetMagicShiftForVectiorizedSize(DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(1), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(2),
+                                                      DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(3), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(4),
+                                                      DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(5), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(6),
+                                                      DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(7), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(8)) {
+  if constexpr (VECTORIZED_AXIS_SIZE >= 1) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(1), VECTORIZED_AXIS_SIZE_SHIFT(1), VECTORIZED_AXIS_SIZE(1));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 2) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(2), VECTORIZED_AXIS_SIZE_SHIFT(2), VECTORIZED_AXIS_SIZE(2));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 3) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(3), VECTORIZED_AXIS_SIZE_SHIFT(3), VECTORIZED_AXIS_SIZE(3));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 4) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(4), VECTORIZED_AXIS_SIZE_SHIFT(4), VECTORIZED_AXIS_SIZE(4));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 5) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(5), VECTORIZED_AXIS_SIZE_SHIFT(5), VECTORIZED_AXIS_SIZE(5));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 6) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(6), VECTORIZED_AXIS_SIZE_SHIFT(6), VECTORIZED_AXIS_SIZE(6));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 7) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(7), VECTORIZED_AXIS_SIZE_SHIFT(7), VECTORIZED_AXIS_SIZE(7));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 8) {
+    AscendC::GetUintDivMagicAndShift(VECTORIZED_AXIS_SIZE_M(8), VECTORIZED_AXIS_SIZE_SHIFT(8), VECTORIZED_AXIS_SIZE(8));
   }
 }
 
-template <typename INDEX_SIZE_T, uint32_t VECTORIZED_AXIS_SIZE>
-inline __aicore__ void GetDstpAndYOffset(INDEX_SIZE_T v_offset, uint32_t &dst_p, INDEX_SIZE_T &y_offset,
-                                                      DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(1), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(2), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(3),
-                                                      DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(4), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(5), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(6),
-                                                      DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(7), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(8)) {
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 1, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(1), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 2, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(2), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 3, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(3), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 4, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(4), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 5, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(5), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 6, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(6), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 7, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(7), dst_p, y_offset, v_offset);
-  ComputeDstpAndYOffset<INDEX_SIZE_T, 8, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_PARAMS_SIMT(8), dst_p, y_offset, v_offset);
+template <uint32_t VECTORIZED_AXIS_SIZE>
+inline __aicore__ uint32_t GetYLastAxisIndexInVectorizedAxis(const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(1), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(2),
+                                                            const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(3), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(4),
+                                                            const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(5), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(6),
+                                                            const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(7), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(8)) {
+  for (uint32_t i = 0; i < VECTORIZED_AXIS_SIZE; i++) {
+    switch (i) {
+      case 0: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(1) == 1) return 0; break;
+      case 1: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(2) == 1) return 1; break;
+      case 2: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(3) == 1) return 2; break;
+      case 3: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(4) == 1) return 3; break;
+      case 4: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(5) == 1) return 4; break;
+      case 5: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(6) == 1) return 5; break;
+      case 6: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(7) == 1) return 6; break;
+      case 7: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(8) == 1) return 7; break;
+    }
+  }
+  return 0;
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE>
+template <typename INDEX_SIZE_T, uint32_t VECTORIZED_AXIS_SIZE>
+inline __aicore__ void ComputeDestPositionAndSrcPosition(INDEX_SIZE_T &v_offset, INDEX_SIZE_T &src_positon, INDEX_SIZE_T &dest_position,
+                                                        const uint32_t &vectorized_axis_size_m, const uint32_t &vectorized_axis_size_shift, const uint32_t &vectorized_axis_size,
+                                                        const uint32_t &vectorized_axis_stride, const uint32_t &y_vectorized_axis_size) {
+  INDEX_SIZE_T tmp1 = Simt::UintDiv(v_offset, static_cast<INDEX_SIZE_T>(vectorized_axis_size_m), static_cast<INDEX_SIZE_T>(vectorized_axis_size_shift));
+  INDEX_SIZE_T tmp11 = (v_offset - tmp1 * vectorized_axis_size);
+  dest_position += tmp11 * vectorized_axis_stride;
+  src_positon += tmp11 * y_vectorized_axis_size;
+  v_offset = tmp1;
+}
+
+template <typename INDEX_SIZE_T, uint32_t VECTORIZED_AXIS_SIZE>
+inline __aicore__ void ComputeDestPositionAndSrcPosition(INDEX_SIZE_T v_offset, INDEX_SIZE_T &src_position, INDEX_SIZE_T &dest_position,
+                                                        DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(1), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(2),
+                                                        DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(3), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(4),
+                                                        DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(5), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(6),
+                                                        DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(7), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT_CONST_REF(8)) {
+  if constexpr (VECTORIZED_AXIS_SIZE >= 1) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(1));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 2) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(2));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 3) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(3));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 4) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(4));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 5) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(5));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 6) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(6));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 7) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(7));
+  }
+  if constexpr (VECTORIZED_AXIS_SIZE >= 8) {
+    ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(v_offset, src_position, dest_position, PASS_VECTORIZED_AXIS_PARAMS_SIMT(8));
+  }
+}
+
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
+inline __aicore__ void CopyInCase1(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
+  T2 param_offset = x2_gm[y_offset];
+  if (unlikely(param_offset < 0)) {
+    param_offset += x1_gather_dim_size;
+  }
+  dst[dst_p] = param_offset >= 0 ? x1_gm[param_offset] : 0;
+}
+
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
+inline __aicore__ void CopyInCase2(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
+                                  const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
+  INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
+  T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
+  INDEX_SIZE_T param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
+  if constexpr (SRC_NUMBER == 2) {
+    param_offset = param_offset >> 1;
+    dst_p = dst_p >> 1;
+  } else if constexpr (SRC_NUMBER == 4) {
+    param_offset = param_offset >> 2;
+    dst_p = dst_p >> 2;
+  } else if constexpr (SRC_NUMBER == 8) {
+    param_offset = param_offset >> 3;
+    dst_p = dst_p >> 3;
+  }
+  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+}
+
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
+inline __aicore__ void CopyInCase3(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
+                                  const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size) {
+  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
+  INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
+  T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
+  INDEX_SIZE_T param_offset = tmp * x1_gather_dim_size + index_value;
+  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+}
+
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
+inline __aicore__ void CopyInCase4(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
+                                  const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
+                                  const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
+  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
+  INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
+  INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
+  T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
+  INDEX_SIZE_T param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
+         x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
+  if constexpr (SRC_NUMBER == 2) {
+    param_offset = param_offset >> 1;
+    dst_p = dst_p >> 1;
+  } else if constexpr (SRC_NUMBER == 4) {
+    param_offset = param_offset >> 2;
+    dst_p = dst_p >> 2;
+  } else if constexpr (SRC_NUMBER == 8) {
+    param_offset = param_offset >> 3;
+    dst_p = dst_p >> 3;
+  }
+  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+}
+
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimt(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm,
                                                       uint32_t ub_actual_size, INDEX_SIZE_T offset,
                                                       INDEX_SIZE_T x1_gather_dim_size,
@@ -114,75 +256,31 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimt(__ubuf
                                                       DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(1), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(2), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(3),
                                                       DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(4), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(5), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(6),
                                                       DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(7), DECLARE_VECTORIZED_AXIS_PARAMS_SIMT(8)){
-    for (INDEX_SIZE_T i = static_cast<INDEX_SIZE_T>(Simt::GetThreadIdx()); i < ub_actual_size; i += static_cast<INDEX_SIZE_T>(Simt::GetThreadNum<0>())) {
+    for (INDEX_SIZE_T i = static_cast<INDEX_SIZE_T>(Simt::GetThreadIdx()) * SRC_NUMBER; i < ub_actual_size; i += static_cast<INDEX_SIZE_T>(Simt::GetThreadNum<0>()) * SRC_NUMBER) {
       auto y_offset = offset;
       uint32_t dst_p = 0;
-      GetDstpAndYOffset<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(i, dst_p, y_offset, PASS_VECTORIZED_AXIS_PARAMS_SIMT(1), PASS_VECTORIZED_AXIS_PARAMS_SIMT(2),
-                                                                                PASS_VECTORIZED_AXIS_PARAMS_SIMT(3), PASS_VECTORIZED_AXIS_PARAMS_SIMT(4),
-                                                                                PASS_VECTORIZED_AXIS_PARAMS_SIMT(5), PASS_VECTORIZED_AXIS_PARAMS_SIMT(6),
-                                                                                PASS_VECTORIZED_AXIS_PARAMS_SIMT(7), PASS_VECTORIZED_AXIS_PARAMS_SIMT(8));
+      ComputeDestPositionAndSrcPosition<INDEX_SIZE_T, VECTORIZED_AXIS_SIZE>(i, y_offset, dst_p,
+                                                                            PASS_VECTORIZED_AXIS_PARAMS_SIMT(1), PASS_VECTORIZED_AXIS_PARAMS_SIMT(2),
+                                                                            PASS_VECTORIZED_AXIS_PARAMS_SIMT(3), PASS_VECTORIZED_AXIS_PARAMS_SIMT(4),
+                                                                            PASS_VECTORIZED_AXIS_PARAMS_SIMT(5), PASS_VECTORIZED_AXIS_PARAMS_SIMT(6),
+                                                                            PASS_VECTORIZED_AXIS_PARAMS_SIMT(7), PASS_VECTORIZED_AXIS_PARAMS_SIMT(8));
       if constexpr (CASE == CASE1) {
-        T2 param_offset = x2_gm[y_offset];
-        if (unlikely(param_offset < 0)) {
-          param_offset += x1_gather_dim_size;
-        }
-        dst[dst_p] = param_offset >= 0 ? x1_gm[param_offset] : 0;
+        CopyInCase1<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst, x1_gm, x2_gm, dst_p, x1_gather_dim_size, y_offset);
       }
       if constexpr (CASE == CASE2) {
-        INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
-        T2 index_value = x2_gm[index_idx];
-        if (unlikely(index_value < 0)) {
-          index_value += x1_gather_dim_size;
-        }
-        auto param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
-        dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+        CopyInCase2<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst, x1_gm, x2_gm, dst_p, x1_gather_dim_size, y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride);
       }
       if constexpr (CASE == CASE3) {
-        INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
-        INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
-        T2 index_value = x2_gm[index_idx];
-        if (unlikely(index_value < 0)) {
-          index_value += x1_gather_dim_size;
-        }
-        auto param_offset = tmp * x1_gather_dim_size + index_value;
-        dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+        CopyInCase3<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst, x1_gm, x2_gm, dst_p, x1_gather_dim_size, y_offset, x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size);
       }
       if constexpr (CASE == CASE4) {
-        INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
-        INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
-        INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
-        T2 index_value = x2_gm[index_idx];
-        if (unlikely(index_value < 0)) {
-          index_value += x1_gather_dim_size;
-        }
-        auto param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
-							 x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
-        dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+        CopyInCase4<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst, x1_gm, x2_gm, dst_p, x1_gather_dim_size, y_offset, x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size,
+                                                      x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride);
       }
     }
 }
 
-template <uint32_t N, uint32_t VECTORIZED_AXIS_SIZE>
-inline __aicore__ void ComputeMagicShiftForVectiorizedSize(uint32_t &m, uint32_t &s, const uint32_t number) {
-  if constexpr (VECTORIZED_AXIS_SIZE >= N) {
-    AscendC::GetUintDivMagicAndShift(m, s, number);
-  }
-}
-
-template <uint32_t VECTORIZED_AXIS_SIZE>
-inline __aicore__ void GetMagicShiftForVectiorizedSize( DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(1), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(2), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(3),
-                                                        DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(4), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(5), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(6),
-                                                        DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(7), DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(8)) {
-    ComputeMagicShiftForVectiorizedSize<1, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(1));
-    ComputeMagicShiftForVectiorizedSize<2, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(2));
-    ComputeMagicShiftForVectiorizedSize<3, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(3));
-    ComputeMagicShiftForVectiorizedSize<4, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(4));
-    ComputeMagicShiftForVectiorizedSize<5, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(5));
-    ComputeMagicShiftForVectiorizedSize<6, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(6));
-    ComputeMagicShiftForVectiorizedSize<7, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(7));
-    ComputeMagicShiftForVectiorizedSize<8, VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(8));
-}
-
+/**************************************************************************************** 模板1 通用SIMT模板 *********************************************************************/
 template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE>
 inline __aicore__ void GatherExtendDefault(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
                               uint32_t ub_actual_size,uint64_t offset,
@@ -191,9 +289,6 @@ inline __aicore__ void GatherExtendDefault(AscendC::LocalTensor<T1> &dst, const 
                               DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(3), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(4),
                               DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(5), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(6),
                               DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(7), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(8)) {
-
-  int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
-  int32_t event_id_v_to_mte2 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE2));
   __gm__ T1 *x1_gm = (__gm__ T1*)(src1.GetPhyAddr());
   __gm__ T2 *x2_gm = (__gm__ T2*)(src2.GetPhyAddr());
   __ubuf__ T1 *dst_p = (__ubuf__ T1*)(dst.GetPhyAddr());
@@ -215,7 +310,7 @@ inline __aicore__ void GatherExtendDefault(AscendC::LocalTensor<T1> &dst, const 
                                                         PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(4), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(5), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(6),
                                                         PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(7), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(8));
   int32_t event_id_v_to_mte3 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE3));
-  AscendC::Simt::VF_CALL<GatherSimt<T1, T2, uint32_t, CASE, VECTORIZED_AXIS_SIZE>>(AscendC::Simt::Dim3(THREAD_NUMBER), dst_p, x1_gm, x2_gm, ub_actual_size,
+  AscendC::Simt::VF_CALL<GatherSimt<T1, T2, uint32_t, CASE, VECTORIZED_AXIS_SIZE, 1>>(AscendC::Simt::Dim3(THREAD_NUMBER), dst_p, x1_gm, x2_gm, ub_actual_size,
                 static_cast<uint32_t>(offset), static_cast<uint32_t>(x1_gather_dim_size),
                 static_cast<uint32_t>(x2_tensor_size_m), static_cast<uint32_t>(x2_tensor_size_shift), static_cast<uint32_t>(x2_tensor_size),
                 static_cast<uint32_t>(x1_gather_dim_stride_m), static_cast<uint32_t>(x1_gather_dim_stride_shift), static_cast<uint32_t>(x1_gather_dim_stride),
@@ -226,7 +321,6 @@ inline __aicore__ void GatherExtendDefault(AscendC::LocalTensor<T1> &dst, const 
   AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(event_id_v_to_mte3);
   AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(event_id_v_to_mte3);
 }
-
 /***********************************************************************************************************************************************************************************/
 
 /**************************************************************************************** 模板2 长连续数据搬运模板 *********************************************************************/
@@ -235,6 +329,30 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimtContinu
     for (uint32_t i = Simt::GetThreadIdx(); i < ub_actual_size; i += Simt::GetThreadNum<0>()) {
       dst[i + dst_p] = x1_gm[i + param_offset];
     }
+}
+
+template <typename T1>
+inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, uint32_t dst_p, uint64_t src_p, uint64_t length) {
+  if (length <= 0) {
+    return;
+  }
+  __gm__ T1 *x1_gm = (__gm__ T1*)(src1.GetPhyAddr());
+  __ubuf__ T1 *dst_p1 = (__ubuf__ T1*)(dst.GetPhyAddr());
+  uint32_t padding = 0, current_addr = 0, aligned_addr = 0;
+  if ((dst_p * sizeof(T1)) % 32 != 0) {
+    current_addr = dst_p * sizeof(T1);
+    padding = (32 - (current_addr % 32)) % 32;
+    AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, src_p);
+    dst_p += padding / sizeof(T1);
+    src_p += padding / sizeof(T1);
+    length -= padding / sizeof(T1);
+    if (length > 0) {
+      GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+    }
+  }
+  else {
+    GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+  }
 }
 
 template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE>
@@ -250,11 +368,9 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
       uint64_t pre_gather_idx_from =  (offset / x1_gather_dim_stride) / x2_tensor_size;
       uint64_t pre_gather_idx_to =  ((offset+ub_actual_size - 1) / x1_gather_dim_stride) / x2_tensor_size;
       if(pre_gather_idx_from == pre_gather_idx_to && index_idx_from < index_idx_to){
-        __gm__ T1 *x1_gm = (__gm__ T1*)(src1.GetPhyAddr());
-        __ubuf__ T1 *dst_p1 = (__ubuf__ T1*)(dst.GetPhyAddr());
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
         uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
-        uint64_t dst_p = 0, padding = 0, current_addr = 0, aligned_addr = 0;
+        uint64_t dst_p = 0;
         int32_t event_id_v_to_mte2 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE2));
         int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
         AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
@@ -263,63 +379,24 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
         T2 index_value = src2.GetValue(index_idx_from);
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride + back_gather_idx_first;
-        GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 1, 1);
+        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, x1_gather_dim_stride - back_gather_idx_first);
         dst_p += (x1_gather_dim_stride - back_gather_idx_first);
         for (int i = index_idx_from + 1; i < index_idx_to; i++) {
           index_value = src2.GetValue(i);
-          if ((dst_p * sizeof(T1)) % 32 != 0) { //判断目标地址是否32B对齐
-            current_addr = dst_p * sizeof(T1);
-            padding = (32 - (current_addr % 32)) % 32;
-            if (padding / sizeof(T1) >= x1_gather_dim_stride) {
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, x1_gather_dim_stride, dst_p, param_offset);
-              dst_p += x1_gather_dim_stride;
-            }
-            else {
-              aligned_addr = current_addr + padding;
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, param_offset);
-              dst_p = aligned_addr / sizeof(T1);
-              param_offset += padding / sizeof(T1);
-              GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride - padding / sizeof(T1), 1, 1);
-              dst_p += x1_gather_dim_stride - padding / sizeof(T1);
-            }
-          }
-          else {
-            param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-            GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride, 1, 1);
-            dst_p += x1_gather_dim_stride;
-          }
+          param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
+          DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, x1_gather_dim_stride);
+          dst_p += x1_gather_dim_stride;
         }
-        padding = 0;
         index_value = src2.GetValue(index_idx_to);
-        if ((dst_p * sizeof(T1)) % 32 != 0) { //判断目标地址是否32B对齐
-            current_addr = dst_p * sizeof(T1);
-            padding = (32 - (current_addr % 32)) % 32;
-            if (padding / sizeof(T1) >= back_gather_idx_last + 1) {
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, back_gather_idx_last + 1, dst_p, param_offset);
-            }
-            else {
-              aligned_addr = current_addr + padding;
-              param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-              AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, param_offset);
-              dst_p = aligned_addr / sizeof(T1);
-              param_offset += padding / sizeof(T1);
-              GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, back_gather_idx_last + 1 - padding / sizeof(T1), 1, 1);
-            }
-        }
-        else {
-            param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-            GatherDataCopyPadExtend(dst[dst_p], src1[param_offset], 1, x1_gather_dim_stride, 1, 1);
-        }
+        param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
+        DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, back_gather_idx_last + 1);
       }
       else if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from == index_idx_to) {
         AscendC::PipeBarrier<PIPE_MTE2>();
         T2 index_value = src2.GetValue(index_idx_from);
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride +back_gather_idx_first;
-        GatherDataCopyPadExtend(dst, src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 1, 1);
+        GatherDataCopyPadExtend(dst, src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 0, 0);
       }
       else {
         GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
@@ -328,7 +405,6 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
                                                       PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
       }
 }
-
 /***********************************************************************************************************************************************************************************/
 
 /**************************************************************************************** 模板3 微指令处理单轴场景 *********************************************************************/
@@ -541,7 +617,49 @@ inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uin
       AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
     }
 }
+/***********************************************************************************************************************************************************************************/
 
+/**************************************************************************************** 模板4 小尾轴场景，使用短向量搬运 *********************************************************************/
+template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE>
+inline __aicore__ void GatherExtendShortVector(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
+                              uint32_t ub_actual_size,uint64_t offset,
+                              uint32_t x2_tensor_size, uint32_t x1_gather_dim_size, uint32_t x1_gather_dim_stride,
+                              DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(1), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(2),
+                              DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(3), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(4),
+                              DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(5), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(6),
+                              DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(7), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(8)) {
+  __gm__ int64_t *x1_gm = (__gm__ int64_t*)(src1.GetPhyAddr());
+  __gm__ T2 *x2_gm = (__gm__ T2*)(src2.GetPhyAddr());
+  __ubuf__ int64_t *dst_p = (__ubuf__ int64_t*)(dst.GetPhyAddr());
+  uint32_t x1_gather_dim_stride_m {0}, x1_gather_dim_stride_shift {0}, x2_tensor_size_m {0}, x2_tensor_size_shift {0};
+  if constexpr (CASE == CASE2) {
+      AscendC::GetUintDivMagicAndShift(x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride);
+  }
+  if constexpr (CASE == CASE3) {
+      AscendC::GetUintDivMagicAndShift(x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size);
+  }
+  if constexpr (CASE == CASE4) {
+      AscendC::GetUintDivMagicAndShift(x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride);
+      AscendC::GetUintDivMagicAndShift(x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size);
+  }
+  DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(1); DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(2); DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(3);
+  DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(4); DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(5); DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(6);
+  DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(7); DECLARE_VECTORIZED_AXIS_MAGIC_SHIFT_VARIABLES(8);
+  GetMagicShiftForVectiorizedSize<VECTORIZED_AXIS_SIZE>(PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(1), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(2), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(3),
+                                                        PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(4), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(5), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(6),
+                                                        PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(7), PASS_VECTORIZED_AXIS_MAGIC_SHIFT_PARAMS(8));
+  int32_t event_id_v_to_mte3 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE3));
+  AscendC::Simt::VF_CALL<GatherSimt<int64_t, T2, uint32_t, CASE, VECTORIZED_AXIS_SIZE, sizeof(int64_t) / sizeof(T1)>>(AscendC::Simt::Dim3(THREAD_NUMBER), dst_p, x1_gm, x2_gm, ub_actual_size,
+                static_cast<uint32_t>(offset), static_cast<uint32_t>(x1_gather_dim_size),
+                static_cast<uint32_t>(x2_tensor_size_m), static_cast<uint32_t>(x2_tensor_size_shift), static_cast<uint32_t>(x2_tensor_size),
+                static_cast<uint32_t>(x1_gather_dim_stride_m), static_cast<uint32_t>(x1_gather_dim_stride_shift), static_cast<uint32_t>(x1_gather_dim_stride),
+                PASS_VECTORIZED_AXIS_PARAMS_SIMT(1), PASS_VECTORIZED_AXIS_PARAMS_SIMT(2),
+                PASS_VECTORIZED_AXIS_PARAMS_SIMT(3), PASS_VECTORIZED_AXIS_PARAMS_SIMT(4),
+                PASS_VECTORIZED_AXIS_PARAMS_SIMT(5), PASS_VECTORIZED_AXIS_PARAMS_SIMT(6),
+                PASS_VECTORIZED_AXIS_PARAMS_SIMT(7), PASS_VECTORIZED_AXIS_PARAMS_SIMT(8));
+  AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(event_id_v_to_mte3);
+  AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(event_id_v_to_mte3);
+}
 /***********************************************************************************************************************************************************************************/
 
 template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE>
@@ -553,20 +671,42 @@ inline __aicore__ void GatherExtend(AscendC::LocalTensor<T1> &dst, const AscendC
                               DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(3), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(4),
                               DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(5), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(6),
                               DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(7), DECLARE_VECTORIZED_AXIS_PARAMS_SIMD(8)) {
-  if(VECTORIZED_AXIS_SIZE == 1 && param_size <= 30000 && param_axis_size == 1 && tmp_buf_size > 8192){
-    GatherExtendVReg<T1, T2>(offset, tmp_buf, param_size, dst, src1, src2[offset], ub_actual_size);
+  {
+    bool run_later = (VECTORIZED_AXIS_SIZE == 1 && param_size <= 30000 && param_axis_size == 1 && tmp_buf_size > 8192);
+    if(run_later) {
+      GatherExtendVReg<T1, T2>(offset, tmp_buf, param_size, dst, src1, src2[offset], ub_actual_size);
+      return;
+    }
   }
-  else if(VECTORIZED_AXIS_SIZE == 1 && Y_VECTORIZED_AXIS_SIZE_STRIDE(1) == 1 && x1_gather_dim_stride >= 2048){
-    GatherExtendDataCopy<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
-                                              PASS_VECTORIZED_AXIS_PARAMS_SIMD(1), PASS_VECTORIZED_AXIS_PARAMS_SIMD(2), PASS_VECTORIZED_AXIS_PARAMS_SIMD(3),
-                                              PASS_VECTORIZED_AXIS_PARAMS_SIMD(4), PASS_VECTORIZED_AXIS_PARAMS_SIMD(5), PASS_VECTORIZED_AXIS_PARAMS_SIMD(6),
-                                              PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
-  } else {
-    GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
-                                              PASS_VECTORIZED_AXIS_PARAMS_SIMD(1), PASS_VECTORIZED_AXIS_PARAMS_SIMD(2), PASS_VECTORIZED_AXIS_PARAMS_SIMD(3),
-                                              PASS_VECTORIZED_AXIS_PARAMS_SIMD(4), PASS_VECTORIZED_AXIS_PARAMS_SIMD(5), PASS_VECTORIZED_AXIS_PARAMS_SIMD(6),
-                                              PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
+  {
+    bool run_later = ub_actual_size > THREAD_NUMBER && VECTORIZED_AXIS_SIZE == 1 && Y_VECTORIZED_AXIS_SIZE_STRIDE(1) == 1 && x1_gather_dim_stride >= THREAD_NUMBER;
+    if(run_later) {
+      GatherExtendDataCopy<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
+                                                PASS_VECTORIZED_AXIS_PARAMS_SIMD(1), PASS_VECTORIZED_AXIS_PARAMS_SIMD(2), PASS_VECTORIZED_AXIS_PARAMS_SIMD(3),
+                                                PASS_VECTORIZED_AXIS_PARAMS_SIMD(4), PASS_VECTORIZED_AXIS_PARAMS_SIMD(5), PASS_VECTORIZED_AXIS_PARAMS_SIMD(6),
+                                                PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
+      return;
+    }
   }
+  {
+    bool run_later = sizeof(int64_t) / sizeof(T1) > 1 && Y_VECTORIZED_AXIS_SIZE_STRIDE(1) == 1 &&
+                     x1_gather_dim_stride < THREAD_NUMBER && x1_gather_dim_size > 1 &&
+                     x1_gather_dim_stride % (sizeof(int64_t) / sizeof(T1)) == 0 &&
+                     ub_actual_size % (sizeof(int64_t) / sizeof(T1)) == 0 &&
+                     VECTORIZED_AXIS_SIZE(1) % (sizeof(int64_t) / sizeof(T1)) == 0;
+    if (run_later) {
+      GatherExtendShortVector<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
+                                          PASS_VECTORIZED_AXIS_PARAMS_SIMD(1), PASS_VECTORIZED_AXIS_PARAMS_SIMD(2), PASS_VECTORIZED_AXIS_PARAMS_SIMD(3),
+                                          PASS_VECTORIZED_AXIS_PARAMS_SIMD(4), PASS_VECTORIZED_AXIS_PARAMS_SIMD(5), PASS_VECTORIZED_AXIS_PARAMS_SIMD(6),
+                                          PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
+      return;
+    }
+  }
+  GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
+                                            PASS_VECTORIZED_AXIS_PARAMS_SIMD(1), PASS_VECTORIZED_AXIS_PARAMS_SIMD(2), PASS_VECTORIZED_AXIS_PARAMS_SIMD(3),
+                                            PASS_VECTORIZED_AXIS_PARAMS_SIMD(4), PASS_VECTORIZED_AXIS_PARAMS_SIMD(5), PASS_VECTORIZED_AXIS_PARAMS_SIMD(6),
+                                            PASS_VECTORIZED_AXIS_PARAMS_SIMD(7), PASS_VECTORIZED_AXIS_PARAMS_SIMD(8));
+  return;
 }
 
 #endif  // __ASCENDC_API_GATHER_REGBASE_H__

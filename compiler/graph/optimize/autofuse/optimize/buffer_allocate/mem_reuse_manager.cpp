@@ -273,7 +273,7 @@ void MemReuseManager::SetQueBufIdToTensorAttr(const MemoryBlock &block) {
       }
       tensor_info->output_tensor_attr->mem.alloc_type = ge::AllocType::kAllocTypeQueue;
       tensor_info->output_tensor_attr->que.id = block.id;
-      tensor_info->output_tensor_attr->que.depth = 2;
+      tensor_info->output_tensor_attr->que.depth = 2; // 队列深度为2
       tensor_info->output_tensor_attr->que.buf_num = tensor_info->buf_num;
     }
   }

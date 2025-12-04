@@ -25,7 +25,7 @@ Status ReadableDump::GenReadableDump(std::stringstream &readable_ss, const Compu
   const auto graph_name = graph->GetName();
   OutputHandler output_handler;
   output_handler.GenNodeToOutputsMap(graph);
-  readable_ss << "graph(" + graph_name + "):" << std::endl;
+  readable_ss << "graph(\"" + graph_name + "\"):" << std::endl;
   std::stringstream graph_output_ss("");
   for (const auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
@@ -62,7 +62,7 @@ std::string ReadableDump::GetInstanceName(const std::string &name, const std::st
 
 std::string ReadableDump::GetNodeOutDegree(const Node *node) {
   GE_ASSERT_NOTNULL(node);
-  return "[users=" + std::to_string(node->GetAllOutDataAnchorsPtr().size()) + "]";
+  return "[#users=" + std::to_string(node->GetAllOutDataAnchorsPtr().size()) + "]";
 }
 
 std::string ReadableDump::GetNodeType(const Node *node) {
@@ -177,7 +177,7 @@ void ReadableDump::GenNodeAttrs(std::stringstream &readable_ss, const Node *node
     attr_contents << attr_value_str;
   }
 
-  if (node->GetInNodesSize() != 0) {
+  if (node->GetInDataNodesSize() != 0 && !attr_contents.str().empty()) {
     readable_ss << ", ";
   }
 
@@ -192,7 +192,7 @@ std::string ReadableDump::GetOutputOutDegree(const Node *node, int32_t index) {
   GE_ASSERT_NOTNULL(node);
   GE_ASSERT_TRUE(index >= 0 && index < static_cast<int32_t>(node->GetAllOutDataAnchorsPtr().size()));
   auto output_pair = node->GetAllOutDataAnchorsPtr().at(index);
-  return "[users=" + std::to_string(output_pair->GetPeerInDataNodesSize()) + "]";
+  return "[#users=" + std::to_string(output_pair->GetPeerInDataNodesSize()) + "]";
 }
 
 void ReadableDump::GenMultipleOutputsIfNeeded(std::stringstream &readable_ss, const Node *node,

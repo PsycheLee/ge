@@ -1107,11 +1107,13 @@ class GraphUtils {
 inline void GE_DUMP_BLACK_BOX(const ComputeGraphPtr &compute_graph, const std::string &name) {
  GraphUtils::DumpGEGraph((compute_graph), (name), true);
  GraphUtils::DumpGEGraphToOnnx(*(compute_graph), (name), true);
+ GraphUtils::DumpGEGraphToReadable(compute_graph, name, true);
  uint64_t i = 0U;
  for (const auto &sub_graph_func: (compute_graph)->GetAllSubgraphs()) {
   const auto sub_graph_func_name = std::string(name) + std::string("_sub_graph_") + std::to_string(i++);
   GraphUtils::DumpGEGraph(sub_graph_func, sub_graph_func_name, true);
   GraphUtils::DumpGEGraphToOnnx(*sub_graph_func, sub_graph_func_name, true);
+   GraphUtils::DumpGEGraphToReadable(sub_graph_func, sub_graph_func_name, true);
  }
 }
 

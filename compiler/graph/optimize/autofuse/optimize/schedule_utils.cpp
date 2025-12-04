@@ -403,8 +403,8 @@ static void ReplaceAxisId(const std::unordered_map<int64_t, int64_t> &old_id_to_
 Status ScheduleUtils::GetVectorRepeats(const std::vector<ge::Expression> &repeats, const std::vector<int64_t> &axis,
                                        const std::vector<int64_t> &vector_axis,
                                        std::vector<ge::Expression> &vector_repeats) {
-  GE_ASSERT_EQ(repeats.size(), axis.size());
-  GE_ASSERT_TRUE(vector_axis.size() <= axis.size(), "Vector axis size(%zu) >= axis size(%zu)", vector_axis.size(), axis.size());
+  GE_WARN_ASSERT(repeats.size() == axis.size(), "Repeats size(%zu) != axis size(%zu)", repeats.size(), axis.size());
+  GE_WARN_ASSERT(vector_axis.size() <= axis.size(), "Vector axis size(%zu) >= axis size(%zu)", vector_axis.size(), axis.size());
   if (vector_axis.empty()) {
     return ge::SUCCESS;
   }

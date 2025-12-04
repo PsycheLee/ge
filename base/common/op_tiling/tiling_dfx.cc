@@ -17,7 +17,6 @@
 #include "register/op_tiling/op_tiling_constants.h"
 #include "exe_graph/runtime/tiling_data.h"
 #include "graph/utils/op_desc_utils.h"
-#include "graph/types.h"
 
 namespace optiling {
 

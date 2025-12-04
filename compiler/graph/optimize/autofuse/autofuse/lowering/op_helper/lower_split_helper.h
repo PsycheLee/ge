@@ -33,7 +33,7 @@ class LowerSplitHelper {
   graphStatus InitAndCheck();
   static void FindSplitNodes(const AscGraph &asc_graph, std::vector<AscNodePtr> &split_nodes);
 
-  graphStatus ParseSplitNode();
+  graphStatus ParseSplitNode(bool &found);
   graphStatus ParseSplitCase();
 
   ComputeGraphPtr graph_;

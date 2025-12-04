@@ -2,8 +2,10 @@
 
 ## 功能描述<a name="section5991635456363"></a>
 
-本样例为MatMul+Add融合为GEMM自定义pass样例，使用TF在线推理演示框架如何调用自定义pass完成图优化。
-本样例使用eager style api和融合接口实现
+本样例为MatMul+Add融合为GEMM自定义pass样例，
+提供在线推理与atc工具离线编译模型两种方式演示框架如何调用自定义pass完成图优化。
+本样例使用eager style api和融合接口实现。
+
 
 ## 目录结构<a name="section7668345634665"></a>
 
@@ -31,7 +33,6 @@
 1. 定义类`FuseMatMulAndAddPass`继承`PatternFusionPass`。
 2. 重写基类`PatternFusionPass`中的3个函数：
     - `Patterns`定义匹配模板，用于在整图中获取与该模板相同的拓扑。
-    - `MeetRequirements`对模板匹配到的拓扑进行筛选。
     - `Replacement`定义替换部分。
 3. 注册`FuseMatMulAndAddPass`为自定义融合pass，执行阶段为BeforeInferShape。
 
@@ -65,7 +66,7 @@
    make esb_generated_shared
    ```
    编译完成后，在**build**/gen_es_api目录下生成libesb_generated_shared.so
-   将so拷贝到ASCEND_PATH下lib64目录下。其中x.x.x为安装包版本号(如，8.5.0)，请以环境实际版本替换。
+   将so拷贝到ASCEND_PATH下lib64目录下。
    ```
    cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/x86_64-linux/lib64
    ln -sf ${ASCEND_PATH}/x86_64-linux/lib64/libesb_generated_shared.so ${INSTALL_PATH}/latest/compiler/lib64/libesb_generated_shared.so
@@ -109,8 +110,6 @@
       ```
       atc --model=./model.onnx --framework=5 --soc_version=xxx --output=./model
       ```
-      >
-      更多有关ATC工具请点击[此处](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/83RC1alpha003/devaids/atctool/atlasatc_16_0005.html)
     - 日志中出现如下打印：
        ```
        Define pattern for FuseMatMulAndAddPass

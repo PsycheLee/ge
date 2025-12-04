@@ -40,7 +40,7 @@
       ```
       source ${INSTALL_PATH}/latest/bin/setenv.bash
       ```
-2. 修改代码GE配置，指定[ge.socVersion型号](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/API/ascendgraphapi/atlasgeapi_07_0150.html)，替换"Ascend910B"为实际值。[修改单算子可用AicoreNum](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/API/ascendgraphapi/atlasgeapi_07_0150.html)，替换"24|0"为有效值。
+2. 分别修改recomand.cpp文件125行，recomand_high_perf.cpp文件208行，指定[ge.socVersion型号](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/API/ascendgraphapi/atlasgeapi_07_0150.html)，替换"Ascend910B"为实际值。修改recomand_high_perf.cpp代码205行，[修改单算子可用AicoreNum](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/API/ascendgraphapi/atlasgeapi_07_0150.html)，替换"24|0"为有效值。
 
 3. 执行如下命令，生成可执行文件
    ```

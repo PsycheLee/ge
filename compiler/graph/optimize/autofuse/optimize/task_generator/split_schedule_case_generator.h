@@ -48,20 +48,23 @@ class SplitFusionCaseGenerator : public FusionCaseGenerator {
   ge::Status SetLoadOpAttr(ge::ascir_op::Store &store_op, const ge::ascir_op::Split &split_op,
                            size_t start_index) const;
   ge::Status SplitOutReplaceAxis(ascir::ImplGraph &owner_graph,
-                                  std::vector<ge::AscNodePtr> &nodes,
-                                  const ge::AscNodePtr &split_node,
-                                  const ge::AscNodePtr &load_node_new,
-                                  int32_t out_index);
+                                std::vector<ge::AscNodePtr> &nodes,
+                                const ge::AscNodePtr &load_node_new,
+                                int32_t out_index,
+                                ge::AscNodePtr &broadcast_node);
   ge::Status CollectBackwardNodes(const ge::AscNodePtr &load_node,
-                                  std::vector<ge::AscNodePtr> &nodes);
+                                  std::vector<ge::AscNodePtr> &nodes,
+                                  ge::AscNodePtr &broadcast_node);
   ge::Status SplitDataForConvertLoad(ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node,
                                      const ge::OutDataAnchorPtr &split_out_anchor, ge::AscNodePtr &new_load_node);
+  void IsBroadcastNode(const ge::NodePtr &origin_node, ge::AscNodePtr &broadcast_node, bool &has_broadcast_node);                                     
   std::vector<ge::Expression> offsets_;
   ge::AscNodePtr ori_load_node_;
   ge::AscNodePtr ori_in_data_node_;
   std::map<ge::AscNodePtr, size_t> split_node_to_start_index_;
   ascir::AxisId split_axis_id_ = -1;
   size_t split_dim_ = std::numeric_limits<size_t>::max();
+  ge::AscNodePtr split_node_;
 };
 }  // namespace optimize
 

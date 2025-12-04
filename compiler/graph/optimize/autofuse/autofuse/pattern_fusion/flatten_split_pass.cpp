@@ -480,13 +480,8 @@ graphStatus FlattenSplitPass::Run(const ComputeGraphPtr &graph) {
 }
 
 graphStatus FlattenSplitPass::CanFlatten(const NodePtr &node, const size_t split_dim, const size_t num_outputs) {
-  constexpr size_t kMaxFusedOutputNum = 800;
   constexpr size_t kMaxSingleOpOutputNum = 63;
   constexpr size_t kMaxFreeSymbols = 16; // 过多的symbol会导致TilingData大小膨胀，导致编译失败。在有需求削减前，先限制
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(num_outputs > kMaxFusedOutputNum,
-                                 ge::GRAPH_FAILED,
-                                 "number of outputs(%zu) exceeds max output num(%zu), do not flatten split",
-                                 num_outputs, kMaxFusedOutputNum);
   Expression split_dim_size;
   for (auto anchor: node->GetAllOutDataAnchors()) {
     std::vector<Expression> output_shape;

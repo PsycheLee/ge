@@ -79,7 +79,7 @@ target_compile_options(${UDF_TARGET_LIB} PRIVATE
 if ("x${RESOURCE_TYPE}" STREQUAL "xAscend")
     target_link_libraries(${UDF_TARGET_LIB} PRIVATE
             -Wl,--whole-archive
-            ${ASCEND_HOME_PATH}/devlib/linux/aarch64/libflow_func.so
+            ${ASCEND_HOME_PATH}/devlib/device/libflow_func.so
             -Wl,--no-whole-archive
     )
 elseif ("x${RESOURCE_TYPE}" STREQUAL "xAarch")

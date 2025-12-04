@@ -1490,6 +1490,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   ret = std::system("./tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
   unsetenv("AUTOFUSE_FLAGS");
+  att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
 }
 
 TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {

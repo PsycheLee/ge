@@ -346,12 +346,12 @@ Status TensorTransUtils::TransRtTensorToTensor(const std::vector<gert::Tensor> &
 // gert::Tensor -> GeTensor
 Status TensorTransUtils::GertTensor2GeTensor(const gert::Tensor &gert_tensor, GeTensor &ge_tensor) {
   ge_tensor.SetTensorDesc(GetInnerTensorDescFromGertTensor(gert_tensor));
-  auto output_holder = ge::MakeShared<gert::TensorData>();
-  GE_ASSERT_NOTNULL(output_holder);
-  GE_ASSERT_SUCCESS(output_holder->ShareFrom(gert_tensor.GetTensorData()));
-  const auto deleter = [output_holder](uint8_t *data) {
+  auto tensor_data_holder = ge::MakeShared<gert::TensorData>();
+  GE_ASSERT_NOTNULL(tensor_data_holder);
+  GE_ASSERT_SUCCESS(tensor_data_holder->ShareFrom(gert_tensor.GetTensorData()));
+  const auto deleter = [tensor_data_holder](const uint8_t *data) {
     (void) data;
-    output_holder->Free();
+    tensor_data_holder->Free();
   };
   const uint8_t *const addr = ge::PtrToPtr<void, uint8_t>(gert_tensor.GetAddr());
   GE_ASSERT_GRAPH_SUCCESS(
@@ -376,7 +376,7 @@ Status TensorTransUtils::GertTensor2Tensor(const gert::Tensor &gert_tensor, Tens
   auto output_holder = ge::MakeShared<gert::TensorData>();
   GE_ASSERT_NOTNULL(output_holder);
   GE_ASSERT_SUCCESS(output_holder->ShareFrom(gert_tensor.GetTensorData()));
-  const auto deleter = [output_holder](uint8_t *data) {
+  const auto deleter = [output_holder](const uint8_t *const data) {
     (void) data;
     output_holder->Free();
   };

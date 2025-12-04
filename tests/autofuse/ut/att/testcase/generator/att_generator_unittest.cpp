@@ -442,15 +442,53 @@ namespace optiling {
 )rawliteral";
   EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
 
-  // 第二个函数测试
-  genImpl.tiling_func_.output_.str("");
-  genImpl.config_.gen_tiling_data = false;
-  genImpl.is_uniq_group_ = false;
-  genImpl.GenScheduleGroupTilingTail();
+}
 
-  genImpl.tiling_func_.output_.str("");
-  std::unordered_map<std::string, std::string> cache_reuse_info;
-  genImpl.GenTiling(tiling_res, cache_reuse_info, 0, enable_group_parallels);
+TEST(GeneratorUT, GenScheduleGroupTilingTailPGOSuccess) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  ModelInfo info;
+  ReuseScheduleGroup reuse_schedule_group;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  enable_group_parallels[0][0] = true;
+
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, false);
+  genImpl.config_.enable_autofuse_pgo = true;
+  genImpl.config_.gen_tiling_data = false;
+  genImpl.enable_group_parallels_ = enable_group_parallels;
+  EXPECT_EQ(genImpl.GenScheduleGroupTilingTail(), ge::SUCCESS);
+
+  EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
+}
+
+TEST(GeneratorUT, GenTilingPGOSuccess) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  ModelInfo info;
+  ReuseScheduleGroup reuse_schedule_group;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  enable_group_parallels[0][0] = true;
+
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
+  genImpl.config_.enable_autofuse_pgo = true;
+  genImpl.config_.gen_tiling_data = false;
+  EXPECT_EQ(genImpl.GenTiling(tiling_res, {}, 0, enable_group_parallels), ge::SUCCESS);
+
+  EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
 }
 
 }
