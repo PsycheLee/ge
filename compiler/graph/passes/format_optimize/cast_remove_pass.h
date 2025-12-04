@@ -20,10 +20,9 @@ class CastRemovePass : public BaseNodePass {
 
  private:
   bool CheckPrecisionLoss(const std::vector<NodePtr> &nodes_to_fuse) const;
-  bool HasSameDataType(const OpDescPtr &begin_op_desc, const OpDescPtr &end_op_desc, DataType &type) const;
+  bool HasSameDataType(const NodePtr &begin_node, const NodePtr &end_node, DataType &type) const;
   Status RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to_fuse);
   NodePtr GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &nodes_to_fuse) const;
-  OutDataAnchorPtr GetOutDataAnchor(const NodePtr &node) const;
   bool IsRedundantCastNode(const NodePtr &node) const;
 };
 }  // namespace ge
