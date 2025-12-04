@@ -28,7 +28,6 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "runtime/mem.h"
 #include "api/aclgrph/option_utils.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/profiling_init.h"
@@ -404,7 +403,7 @@ Status InnerGeSession::LoadGraph(const uint32_t graph_id,
     return GE_GRAPH_REPEAT_OPERATION;
   }
 
-  auto &graph_options = const_cast<std::map<std::string, std::string>&>(graph_node->GetOptions());
+  auto &graph_options = graph_node->GetMutableOptions();
   for (const auto &iter : options) {
     GELOGI("Get option key[%s] value[%s].", iter.first.GetString(), iter.second.GetString());
     if (graph_options.find(iter.first.GetString()) == graph_options.end()) {
@@ -489,18 +488,17 @@ Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tenso
     GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
     return check_ret;
   }
-  if (mutex_.try_lock()) {
-    std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
+  if (std::unique_lock<std::mutex> lock{mutex_, std::try_to_lock}) {
     UpdateThreadContext(graph_id);
-    Status ret = graph_manager_.RunGraph(graph_id, inputs, outputs);
+    Status ret_local = graph_manager_.RunGraph(graph_id, inputs, outputs);
     domi::GetContext().out_nodes_map.clear();
     domi::GetContext().user_out_nodes.clear();
     GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraph));
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Run][Graph]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
+    if (ret_local != SUCCESS) {
+      GELOGE(ret_local, "[Run][Graph]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
       REPORT_INNER_ERR_MSG("E19999",
                         "GraphManager RunGraph failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
-      return ret;
+      return ret_local;
     }
     GELOGI("[InnerGeSession:%lu] run graph success, graph_id=%u.", session_id_, graph_id);
     return SUCCESS;
@@ -640,7 +638,7 @@ bool InnerGeSession::IsGraphNeedRebuild(uint32_t graph_id) {
   return graph_manager_.IsGraphNeedRebuild(graph_id);
 }
 
-Status InnerGeSession::AddDumpProperties(const DumpProperties &dump_properties) {
+Status InnerGeSession::AddDumpProperties(const DumpProperties &dump_properties) const {
   if (!is_dump_server_inited_) {
     if ((dump_properties.IsDumpOpen() || dump_properties.IsOpDebugOpen())) {
       GE_IF_BOOL_EXEC(AdxDataDumpServerInit() != kDumpStatus,
@@ -663,7 +661,7 @@ Status InnerGeSession::AddDumpProperties(const DumpProperties &dump_properties) 
   return SUCCESS;
 }
 
-Status InnerGeSession::RemoveDumpProperties() {
+Status InnerGeSession::RemoveDumpProperties() const {
   DumpManager::GetInstance().RemoveDumpProperties(session_id_);
   if (is_dump_server_inited_ && DumpManager::GetInstance().GetDumpPropertiesMap().empty()) {
     GE_IF_BOOL_EXEC(AdxDataDumpServerUnInit() != kDumpStatus,
