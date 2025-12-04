@@ -13,7 +13,7 @@
 #include "proto/task.pb.h"
 #include "graph/node.h"
 #include "graph/op_desc.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "framework/common/taskdown_common.h"
 #include "register/op_tiling_info.h"

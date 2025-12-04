@@ -32,7 +32,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "faker/space_registry_faker.h"
 #include "framework/runtime/subscriber/global_dumper.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "register/hidden_inputs_func_registry.h"
 #include "common/share_graph.h"

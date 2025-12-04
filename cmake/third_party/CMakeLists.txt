@@ -53,8 +53,8 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
     )
 endif()
 
+message(STATUS "[${CMAKE_BUILD_COMPONENT}] third-party process")
 if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
-    message(STATUS "[ge-compiler] third-party process")
     find_package(json MODULE REQUIRED)
     find_package(openssl MODULE REQUIRED)
     find_package(abseil-cpp MODULE REQUIRED)
@@ -71,7 +71,6 @@ if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
             symengine_build
     )
 elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
-    message(STATUS "[ge-executor] third-party process")
     find_package(grpc MODULE REQUIRED)
     find_package(protoc_grpc MODULE REQUIRED)
     # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
@@ -110,7 +109,6 @@ elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
             symengine_build
     )
 else()
-    message(STATUS "[dflow-executor] third-party process")
     find_package(grpc MODULE REQUIRED)
     find_package(protoc_grpc MODULE REQUIRED)
     # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
@@ -152,6 +150,17 @@ else()
             symengine_build
     )
 endif()
+
+if(CMAKE_BUILD_COMPONENT STREQUAL "LLT")
+    find_package(gbenchmark MODULE REQUIRED)
+    find_package(gtest_shared MODULE REQUIRED)
+    set(selected_targets
+        ${selected_targets}
+        benchmark_build
+        gtest_shared_build
+    )
+endif()
+
 
 message(STATUS "[Third part build] Building default targets")
 add_custom_target(select_targets)
