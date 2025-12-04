@@ -11,7 +11,6 @@
 #include "common/config/json_parser.h"
 #include "common/debug/log.h"
 #include "common/config/config_parser.h"
-#include "common/config/rank_table_file_parser.h"
 #include "common/utils/deploy_location.h"
 #include "common/utils/process_utils.h"
 #include "common/checker.h"
@@ -165,9 +164,6 @@ Status Configurations::InitHostInformation() {
     return InitInformation();
   }
 
-  if (IsExistRankTable()) {
-    return InitWorkerInformation();
-  }
   GE_CHK_STATUS_RET_NOLOG(Initialize());
   GE_CHK_STATUS_RET_NOLOG(ParseHostInfo());
   GE_CHK_STATUS_RET_NOLOG(GetWorkingDir(information_.working_dir));
@@ -177,9 +173,6 @@ Status Configurations::InitHostInformation() {
 Status Configurations::InitDeviceInformation() {
   if (IsServer()) {
     return InitInformation();
-  }
-  if (IsExistRankTable()) {
-    return InitWorkerInformation();
   }
   GE_CHK_STATUS_RET_NOLOG(Initialize());
   GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseDeviceConfigFromConfigFile(config_file_, information_.node_config));
@@ -233,12 +226,6 @@ Status Configurations::InitInformation() {
   return SUCCESS;
 }
 
-Status Configurations::InitWorkerInformation() {
-  GE_CHK_STATUS_RET_NOLOG(RankTableFileParser::ParseWorkerInfo(rank_table_file_, information_));
-  GE_CHK_STATUS_RET_NOLOG(GetWorkingDir(information_.working_dir));
-  return SUCCESS;
-}
-
 const NodeConfig &Configurations::GetLocalNode() const {
   return information_.node_config;
 }
@@ -249,10 +236,6 @@ bool Configurations::IsServer() {
   const char_t *env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, env);
   return (env != nullptr) || (!resource_path.empty());
-}
-
-bool Configurations::IsExistRankTable() {
-  return GetContext().GetOption(OPTION_EXEC_RANK_TABLE_FILE, rank_table_file_) == GRAPH_SUCCESS ;
 }
 
 std::vector<std::string> Configurations::GetHeterogeneousEnvs() {

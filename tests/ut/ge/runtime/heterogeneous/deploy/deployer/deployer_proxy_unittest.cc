@@ -230,7 +230,6 @@ TEST_F(DeployerProxyTest, TestLocalDeployer) {
   NodeConfig node_config = {};
   node_config.ipaddr = "192.168.10.120";
   DeviceConfig dev_config = {};
-  dev_config.rank_id = 1;
   node_config.device_list.push_back(dev_config);
   node_config.available_ports = "61000~65535";
   deployer_config.node_config = node_config;
@@ -257,7 +256,6 @@ TEST_F(DeployerProxyTest, TestLocalDeployerGetDevStatWithDeviceOom) {
   NodeConfig node_config = {};
   node_config.ipaddr = "192.168.10.120";
   DeviceConfig dev_config = {};
-  dev_config.rank_id = 1;
   node_config.device_list.push_back(dev_config);
   node_config.available_ports = "61000~65535";
   deployer_config.node_config = node_config;
@@ -276,7 +274,6 @@ TEST_F(DeployerProxyTest, TestLocalDeployerWithParseResponse) {
   NodeConfig node_config = {};
   node_config.ipaddr = "192.168.10.120";
   DeviceConfig dev_config = {};
-  dev_config.rank_id = 1;
   node_config.device_list.push_back(dev_config);
   node_config.available_ports = "61000~65535";
   deployer_config.node_config = node_config;
@@ -317,7 +314,6 @@ TEST_F(DeployerProxyTest, TestRemoteDeployer) {
   NodeConfig remote_node_config;
   DeviceConfig device_config;
   device_config.device_id = 0;
-  device_config.rank_id = 0;
   remote_node_config.device_list.emplace_back(device_config);
   remote_node_config.ipaddr = "127.0.0.1";
   remote_node_config.port = 2509;
@@ -344,7 +340,6 @@ TEST_F(DeployerProxyTest, TestRemoteDeployerWithParseRsponse) {
   NodeConfig remote_node_config;
   DeviceConfig device_config;
   device_config.device_id = 0;
-  device_config.rank_id = 0;
   remote_node_config.device_list.emplace_back(device_config);
   remote_node_config.ipaddr = "127.0.0.1";
   remote_node_config.port = 2509;
@@ -390,7 +385,6 @@ TEST_F(DeployerProxyTest, TestRemoteDeployerLazyConnect) {
   NodeConfig remote_node_config;
   DeviceConfig device_config;
   device_config.device_id = 0;
-  device_config.rank_id = 0;
   remote_node_config.ipaddr = "192.168.1.30";
   remote_node_config.chip_count = 2;
   remote_node_config.lazy_connect = true;
