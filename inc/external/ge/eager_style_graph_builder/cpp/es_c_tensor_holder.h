@@ -18,15 +18,22 @@ struct EsCTensorHolder {
  public:
   /**
    * @brief 构造函数
+   * 需要保证入参有效, 指向合法内存，否则会抛出异常。
+   * 内部构建失败时不捕获异常，直接抛出给用户侧。
    * @param owner 所属的图构建器
    * @param producer 生产者节点
    * @param index 输出索引
    *
    * 注意：调用者需要保证传入的`producer`不为空，`index`合法
    */
-  EsCTensorHolder(EsCGraphBuilder &owner, const ge::GNode &producer, int32_t index)
-      : owner_graph_builder_(owner), producer_(producer), producer_out_index_(index) {}
+  EsCTensorHolder(EsCGraphBuilder &owner, const ge::GNode &producer, int32_t index);
 
+  ~EsCTensorHolder();
+  EsCTensorHolder(EsCTensorHolder &&) noexcept;
+  EsCTensorHolder &operator=(EsCTensorHolder &&) noexcept;
+
+  EsCTensorHolder(const EsCTensorHolder &) = delete;
+  EsCTensorHolder &operator=(const EsCTensorHolder &) = delete;
   /**
    * @brief 设置数据类型
    * @param data_type 数据类型
@@ -103,13 +110,8 @@ struct EsCTensorHolder {
   EsCGraphBuilder &GetOwnerBuilder();
 
  private:
-  ge::TensorDesc GetTd();
-
-  void UpdateTd(const ge::TensorDesc &td);
-
-  EsCGraphBuilder &owner_graph_builder_;
-  ge::GNode producer_;
-  int32_t producer_out_index_;
+  struct EsCTensorHolderImpl;
+  std::unique_ptr<EsCTensorHolderImpl> impl_;
 };
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ESC_TENSOR_HOLDER_H_

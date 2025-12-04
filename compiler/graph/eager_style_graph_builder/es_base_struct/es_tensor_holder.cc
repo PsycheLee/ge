@@ -48,12 +48,12 @@ DEFINE_WEAK_OP_FUNCTION(Div)
 #endif
 
 namespace ge::es {
-int32_t EsTensorHolder::GetProducerOutIndex() const{
+int32_t EsTensorHolder::GetProducerOutIndex() const {
   GE_ASSERT_NOTNULL(tensor_holder_);
   return tensor_holder_->GetOutIndex();
 }
 
-GNode *EsTensorHolder::GetProducer() {
+GNode *EsTensorHolder::GetProducer() const {
   GE_ASSERT_NOTNULL(tensor_holder_);
   return &(tensor_holder_->GetProducer());
 }
