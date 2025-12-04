@@ -796,6 +796,8 @@ Status GraphManager::AddGraph(const GraphId &graph_id, const Graph &graph,
   SetSessionGraphId(compute_graph, graph_id);
 
   AddLocalOmgContext(graph_id, omg_context);
+  // Parse the configuration for the session->addgraph.
+  ParseOption(options, OUTPUT_DATATYPE, options_.output_datatype);
   if (!options_.output_datatype.empty()) {
     GetLocalOmgContext().output_type = options_.output_datatype;
   }
@@ -4017,6 +4019,21 @@ bool GraphManager::IsGraphNeedBuild(const GraphNodePtr &graph_node) const {
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   return !graph_node->GetBuildFlag() || graph_rebuild_state_ctrl_->IsGraphNeedRebuild(graph_node->GetGraphId());
 }
+
+bool GraphManager::GetCompiledFlag(uint32_t graph_id) const {
+  GraphNodePtr graph_node = nullptr;
+  (void)GetGraphNode(graph_id, graph_node);
+  return graph_node == nullptr ? false : graph_node->GetCompiledFlag();
+}
+
+void GraphManager::SetCompiledFlag(uint32_t graph_id, bool flag) {
+  GraphNodePtr graph_node = nullptr;
+  (void)GetGraphNode(graph_id, graph_node);
+  if (graph_node != nullptr) {
+    graph_node->SetCompiledFlag(flag);
+  }
+}
+
 const std::map<std::string, std::string> *GraphManager::GetGraphOptions(uint32_t graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
@@ -5035,6 +5052,27 @@ Status GraphManager::UpdateRefreshableFeatureMemoryBase(uint32_t graph_id, const
   graph_node->SetAppRefreshFeatureMemoryFlag();
   GELOGI("Update graph refreshable feature memory base success, memory:%p, size:%zu, graph_id:%u",
          memory, size, graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const {
+  GELOGI("Register external allocator success, stream:%p, allocator:%p.",
+         stream, allocator.get());
+  ExternalAllocatorManager::SetExternalAllocator(stream, allocator);
+  return SUCCESS;
+}
+
+Status GraphManager::UnregisterExternalAllocator(const void * const stream) const {
+  GELOGI("Unregister external allocator success, stream:%p.", stream);
+  ExternalAllocatorManager::DeleteExternalAllocator(stream);
+  return SUCCESS;
+}
+
+Status GraphManager::GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+  ome_context = graph_node->GetOmeContext();
   return SUCCESS;
 }
 

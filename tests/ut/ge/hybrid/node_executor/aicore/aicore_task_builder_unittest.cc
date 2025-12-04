@@ -14,7 +14,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "hybrid/node_executor/aicore/aicore_task_builder.h"
 #include "hybrid/node_executor/node_executor.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "hybrid/node_executor/aicore/aicore_task_builder.h"
 #include "hybrid/node_executor/aicore/aicore_op_task.h"
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"

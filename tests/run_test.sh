@@ -25,8 +25,9 @@ echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 usage() {
   echo "Usage:"
   echo "sh run_test.sh [-u | --ut] [-s | --st]"
-  echo "               [-c | --cov] [-j<N>] [--pkg] [-h | --help] [-v | --verbose]"
+  echo "               [-c | --cov] [-j<N>] [-h | --help] [-v | --verbose]"
   echo "               [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
+  echo "               [--not_build_cann_3rd_lib] [--cann_3rd_lib_path=<PATH>]"
   echo ""
   echo "    --pkg             Build run package with kernel bin, hcce test only support run with sub packages"
   echo "Options:"
@@ -61,7 +62,6 @@ usage() {
   echo "            =hcce         Build hcce engine st"
   echo "        =executor_c       Build executor_c st"
   echo "        =autofuse         Build autofuse st"
-  echo "    --pkg          Run ut/st with sub packages"
   echo "    -h, --help     Print usage"
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
@@ -71,6 +71,10 @@ usage() {
   echo "        --ascend_install_path=<PATH>"
   echo "                   Set ascend package install path, default /usr/local/Ascend/ascend-toolkit/latest"
   echo "        --ascend_3rd_lib_path=<PATH>"
+  echo "                   Set ascend third_party package install path, default ./output/third_party"
+  echo "        --not_build_cann_3rd_lib"
+  echo "                    Build third_party package"
+  echo "        --cann_3rd_lib_path=<PATH>"
   echo "                   Set ascend third_party package install path, default ./output/third_party"
   echo ""
 }
@@ -138,7 +142,7 @@ checkopts() {
   ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
   BUILD_METADEF="off"
 
-  parsed_args=$(getopt -a -o u::s::cj:hv -l ut::,st::,process_st::,cov,pkg,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
+  parsed_args=$(getopt -a -o u::s::cj:hv -l ut::,st::,process_st::,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path:,not_build_cann_3rd_lib,cann_3rd_lib_path: -- "$@") || {
     usage
     exit 1
   }
@@ -373,10 +377,6 @@ checkopts() {
         COVERAGE="-c"
         shift
         ;;
-      --pkg)
-        ENABLE_PKG="on"
-        shift
-        ;;
       -h | --help)
         usage
         exit 1
@@ -397,6 +397,15 @@ checkopts() {
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
         shift 2
         ;;
+      --not_build_cann_3rd_lib)
+        NOT_BUILD_CANN_3RD_LIB="on"
+        shift
+        ;;
+      --cann_3rd_lib_path)
+        ENABLE_PKG="on"
+        ASCEND_3RD_LIB_PATH="$(realpath $2)"
+        shift 2
+        ;;
       --)
         shift
         break
@@ -408,6 +417,12 @@ checkopts() {
         ;;
     esac
   done
+
+  # build cann 3rd lib
+  if [ "X$NOT_BUILD_CANN_3RD_LIB" != "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+    # TODO: Build cann 3rd liby based on different testing tasks
+    bash ${BASEPATH}/build_pkg_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} "LLT"
+  fi
 }
 
 mk_dir() {

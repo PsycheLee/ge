@@ -13,7 +13,7 @@
 #include <memory>
 #include <unordered_map>
 #include "runtime/rt_model.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "proto/task.pb.h"
 #include "graph/op_desc.h"
 #include "graph/args_format_desc.h"

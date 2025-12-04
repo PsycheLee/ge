@@ -29,6 +29,7 @@ target_link_libraries(gert_op_impl
         PRIVATE
             intf_pub
             metadef_headers
+            slog_headers
             ${AIR_COMMON_LINK_OPTION}
          #   metadef_graph
             c_sec_headers
@@ -67,6 +68,7 @@ target_link_libraries(gert_op_impl2
         PRIVATE
         intf_pub
         metadef_headers
+        slog_headers
         ${AIR_COMMON_LINK_OPTION}
         c_sec_headers
         c_sec
@@ -148,6 +150,7 @@ target_link_libraries(gert_op_impl_static
         PRIVATE
         intf_pub
         metadef_headers
+        slog_headers
         ${AIR_COMMON_LINK_OPTION}
         c_sec_headers
         c_sec

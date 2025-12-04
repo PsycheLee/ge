@@ -96,10 +96,7 @@ prepare_test_env() {
   rm -rf ${PYDFLOW_SRC_PATH}/python/dataflow/flow_func/flowfunc_wrapper.so
 
   export WORKSPACE_BASE_DIR=${BASEPATH}/dflow/pydflow
-  export METADEF_INC_DIR=${ASCEND_INSTALL_PATH}/include
-  export AIR_INC_DIR=${ASCEND_INSTALL_PATH}/include
-  export PARSER_INC_DIR=${ASCEND_INSTALL_PATH}/include
-  export SLOG_INC_DIR=${ASCEND_INSTALL_PATH}/pkg_inc/base
+  export ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
 
   cd ${PYDFLOW_TEST_PATH}/stub
   python3 setup.py build_ext --build-temp=${PYDFLOW_TEST_PATH}/build_stub --build-lib=${PYDFLOW_TEST_PATH}/build_stub
