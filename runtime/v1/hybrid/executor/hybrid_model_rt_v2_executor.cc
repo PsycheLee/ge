@@ -1483,6 +1483,7 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
         arg_input.GetSize(), gert::kOnDeviceHbm));
     } else {
       MemBlock *mem_block_to_keep = nullptr;
+      memcpy_batch_params_.device_id = cur_device_id;
       if (run_ctx_.enable_input_batch_cpy_) {
         const auto src_tensor_length = arg_input.GetSize();
         size_t data_size = 0U;
