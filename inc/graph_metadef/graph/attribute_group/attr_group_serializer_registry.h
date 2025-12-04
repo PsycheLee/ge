@@ -80,7 +80,7 @@ class AttrGroupSerializerRegistry {
 class AttrGroupSerializerRegister {
  public:
   AttrGroupSerializerRegister(const AttrGroupSerializeBuilder builder,
-                              TypeId const obj_type,
+                              const TypeId obj_type,
                               const proto::AttrGroupDef::AttrGroupCase proto_type) noexcept;
   ~AttrGroupSerializerRegister() = default;
 };

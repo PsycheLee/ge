@@ -203,7 +203,6 @@ graphStatus Anchor::Unlink(const AnchorPtr &peer) {
     const auto anchor = an.lock();
     return peer->Equal(anchor);
   });
-
   if (it == impl_->peer_anchors_.end()) {
     GELOGW("[Check][Param] Unlink failed , as this anchor is not connected to peer.");
     return GRAPH_FAILED;

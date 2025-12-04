@@ -18,7 +18,7 @@ constexpr size_t AlignBitSize(size_t bit_size) {
 }
 
 constexpr size_t AlignArraySize(size_t bit_size) {
-  return AlignBitSize(bit_size) >> 6;
+  return AlignBitSize(bit_size) >> 6; // shifting right by 6 bits
 }
 
 void LargeBitmap::ResizeBits(size_t new_size) {
