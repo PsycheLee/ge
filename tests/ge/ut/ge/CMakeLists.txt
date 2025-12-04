@@ -112,6 +112,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/nano_model_save_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/pre_model_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/om_file_helper.cc"
+    "${AIR_CODE_DIR}/base/common/helper/om2/zip_archive.cc"
     "${AIR_CODE_DIR}/base/common/tbe_handle_store/kernel_store.cc"
     "${AIR_CODE_DIR}/base/common/context/local_context.cc"
     "${AIR_CODE_DIR}/base/common/model/ge_model.cc"
@@ -1113,6 +1114,7 @@ set(BASE_COMMON_TEST_FILES
     "common/mobile_model_helper_unittest.cc"
     "common/dump_callback_unittest.cc"
     "common/error_registry_unittest.cc"
+    "common/zip_archive_unittest.cc"
 )
 
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
@@ -1388,6 +1390,7 @@ target_link_libraries(ge_ut_common PRIVATE
     crypto_static
     ascendcl_stub
     data_flow_base
+    minizip_static
 )
 
 target_link_libraries(ge_ut_common PUBLIC
@@ -1755,6 +1758,7 @@ target_link_libraries(ut_libge_common_utest
     gert eager_graph_builder_lib
     gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
+    minizip_static
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
