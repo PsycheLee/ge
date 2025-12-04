@@ -26,7 +26,7 @@ class DumpAscirGraph {
   static std::stringstream &MemAttrStr(std::stringstream &ss, AscTensorAttr *attr);
   static std::stringstream &MemQueueAttrStr(std::stringstream &ss, AscTensorAttr *attr);
   static std::stringstream &MemBufAttrStr(std::stringstream &ss, AscTensorAttr *attr);
-  static std::stringstream &MemOptAttrStr(std::stringstream &ss, AscTensorAttr *attr);
+  static std::stringstream &MemOptAttrStr(std::stringstream &ss, const AscTensorAttr *attr);
   static std::stringstream &NodesStr(std::stringstream &ss, ge::AscNodeVisitor &nodes);
   static std::string ApiTypeToString(ge::ApiType type);
   static std::string ComputUnitToString(ge::ComputeUnit unit);

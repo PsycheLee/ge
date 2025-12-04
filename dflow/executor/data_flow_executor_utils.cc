@@ -14,7 +14,8 @@
 
 namespace ge {
 Status DataFlowExecutorUtils::FillRuntimeTensorDesc(const GeTensorDesc &tensor_desc,
-                                                    RuntimeTensorDesc &runtime_tensor_desc, bool calc_size) {
+                                                    RuntimeTensorDesc &runtime_tensor_desc, 
+                                                    const bool calc_size) {
   const auto &shape = tensor_desc.GetShape();
   // if original shape is not set, it's a scalar
   const auto &original_shape = tensor_desc.IsOriginShapeInitialized() ? tensor_desc.GetOriginShape() : shape;
