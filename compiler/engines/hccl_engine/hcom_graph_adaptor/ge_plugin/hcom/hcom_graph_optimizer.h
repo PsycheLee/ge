@@ -26,10 +26,6 @@ constexpr std::int64_t HCCL_FORMAT_PAIRED_INPUT_OUTPUT = 2;  // 输入输出地�
 
 using GroupParaLabel = std::map<std::string, std::string>;
 
-const std::set<HcclCMDType> HCCL_SUPER_KERNEL_OP_TYPE_MAP = {
-    HcclCMDType::HCCL_CMD_ALLREDUCE, HcclCMDType::HCCL_CMD_ALLGATHER, HcclCMDType::HCCL_CMD_REDUCE_SCATTER,
-    HcclCMDType::HCCL_CMD_ALLTOALL};
-
 class HcomGraphOptimizer : public ge::GraphOptimizer {
  public:
   HcomGraphOptimizer();

@@ -368,7 +368,11 @@ HcclResult HcomPlugin::HcomSetGroupToTopoInfo(const char *group, uint32_t rankSi
         topoInfo.topo_level_descs[netLayer[i]].comm_sets = static_cast<uint32_t>(topoType);
         topoInfo.topo_level_descs[netLayer[i]].rank_size = gRankSize;
     }
-
+    uint64_t localWindowSize;
+    CHK_RET(HcomGetCommCCLBufferSize(group, localWindowSize));
+    topoInfo.local_window_size = localWindowSize;
+    HCCL_RUN_INFO("[Set][GroupTopoInfo]localWindowSize[%lu]", localWindowSize);
+    
     uint32_t retInstance = ge::HcomTopoInfo::Instance().SetGroupTopoInfo(group, topoInfo);
     if (retInstance != ge::GRAPH_SUCCESS) {
         HCCL_ERROR("[Set][GroupTopoInfo]errNo[0x%016llx] SetGroupTopoInfo error, group[%s], rankSize[%u].", retInstance,
