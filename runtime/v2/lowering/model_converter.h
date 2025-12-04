@@ -81,10 +81,10 @@ class VISIBILITY_EXPORT ModelConverter {
  public:
   struct Args {
     Args() = default;
-    Args(const LoweringOption &option, StreamAllocator *const stream_allocator, EventAllocator *const event_allocator,
-         NotifyAllocator *const notify_allocator, const std::vector<ge::FileConstantMem> *const file_constant_mems)
-        : option(option), stream_allocator(stream_allocator), event_allocator(event_allocator),
-          notify_allocator(notify_allocator), file_constant_mems(file_constant_mems){}
+    Args(const LoweringOption &opt, StreamAllocator *const strm_alloc, EventAllocator *const evnt_alloc,
+         NotifyAllocator *const noti_alloc, const std::vector<ge::FileConstantMem> *const file_const_mems)
+        : option(opt), stream_allocator(strm_alloc), event_allocator(evnt_alloc),
+          notify_allocator(noti_alloc), file_constant_mems(file_const_mems){}
     LoweringOption option{};
     StreamAllocator *const stream_allocator = nullptr;
     EventAllocator *const event_allocator = nullptr;
