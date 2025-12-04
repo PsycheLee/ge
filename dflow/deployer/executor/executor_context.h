@@ -106,7 +106,7 @@ class ExecutorContext {
 
   Status SyncSharedVarManager(const deployer::ExecutorRequest &request) const;
 
-  Status LoadVarManager(const deployer::ExecutorRequest &request);
+  Status LoadVarManager(const deployer::ExecutorRequest &request) const;
 
   Status DeployCommGroup(const std::vector<HcomCommGroup> &comm_groups) const;
 

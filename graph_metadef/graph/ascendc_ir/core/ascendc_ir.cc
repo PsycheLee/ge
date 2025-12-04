@@ -1360,7 +1360,7 @@ bool AscOpOutput::HasBindToContainer() const {
 }
 
 // 既有动态输出，也有普通的输出，返回错误
-Status GetAndCheckDynamicOutput(const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs, 
+static Status GetAndCheckDynamicOutput(const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs, 
                                 bool &only_has_one_dynamic_output) {
   bool has_dynamic_output = false;
   bool has_com_output = false;

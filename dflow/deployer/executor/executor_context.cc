@@ -251,7 +251,7 @@ Status ExecutorContext::SyncSharedVarManager(const deployer::ExecutorRequest &re
   return SUCCESS;
 }
 
-Status ExecutorContext::LoadVarManager(const deployer::ExecutorRequest &request) {
+Status ExecutorContext::LoadVarManager(const deployer::ExecutorRequest &request) const {
   auto &message = request.batch_load_model_message();
   const auto &var_manager_info = message.var_manager_info();
   auto session_id = var_manager_info.session_id();
