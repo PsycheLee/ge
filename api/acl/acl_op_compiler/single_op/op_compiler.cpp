@@ -18,7 +18,7 @@
 #include "common/prof_api_reg.h"
 #include "types/acl_op.h"
 #include "utils/array_utils.h"
-#include "acl/acl_rt_impl.h"
+#include "acl/acl_rt.h"
 
 namespace {
 constexpr size_t COMPILE_OPT_SIZE = 256U;
@@ -112,7 +112,7 @@ aclError CopyOptValue(char *value, size_t length, const std::string &str)
 
 aclError QueryPlatformInfoValue(const std::string &label, const std::string &key, std::string &value)
 {
-    const char *socName = aclrtGetSocNameImpl();
+    const char *socName = aclrtGetSocName();
     if (socName == nullptr) {
         return ACL_ERROR_INTERNAL_ERROR;
     }
