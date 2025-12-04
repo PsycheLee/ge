@@ -796,6 +796,8 @@ Status GraphManager::AddGraph(const GraphId &graph_id, const Graph &graph,
   SetSessionGraphId(compute_graph, graph_id);
 
   AddLocalOmgContext(graph_id, omg_context);
+  // Parse the configuration for the session->addgraph.
+  ParseOption(options, OUTPUT_DATATYPE, options_.output_datatype);
   if (!options_.output_datatype.empty()) {
     GetLocalOmgContext().output_type = options_.output_datatype;
   }
