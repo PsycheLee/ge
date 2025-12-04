@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "defalut_reg_func_v2.h"
+#include "default_reg_func_v2.h"
 
 namespace ge {
 namespace ascir {

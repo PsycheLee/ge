@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "ascendc_ir.h"
 #include "../../reg_func/v1/defalut_reg_func.h"
-#include "../../reg_func/v2/defalut_reg_func_v2.h"
+#include "../../reg_func/v2/default_reg_func_v2.h"
 #include "symbolizer/symbolic_utils.h"
 
 namespace ge {
@@ -289,7 +289,7 @@ class RemovePadAscIrCodegenImplV2 : public AscIrCodegen {
 class PadAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcPadTmpSize(node);
+    return CalcVoidTmpSizeV2(node);
   }
   [[nodiscard]] std::string GetApiTilingTypeName() const override {
     return "PadTiling";
@@ -445,7 +445,7 @@ class ReciprocalAscIrCodegenImplV2 : public AscIrCodegen {
 class SignAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcSignTmpSize(node);
+    return CalcVoidTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -733,7 +733,7 @@ class LtAscIrCodegenImplV2 : public AscIrCodegen {
 class SigmoidAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcSigmoidTmpSize(node);
+    return CalcVoidTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -1174,7 +1174,7 @@ class TransposeAscIrCodegenImplV2 : public AscIrCodegen {
 class ErfAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcErfTmpSizeV2(node);
+    return CalcVoidTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -1191,7 +1191,7 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegen {
 class TanhAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcTanhTmpSizeV2(node);
+    return CalcVoidTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -1208,7 +1208,7 @@ class TanhAscIrCodegenImplV2 : public AscIrCodegen {
 class GeluAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcGeluTmpSizeV2(node);
+    return CalcVoidTmpSizeV2(node);
   }
 
   [[nodiscard]] std::string GetApiCallName() const override {
