@@ -76,8 +76,8 @@ class AscBackendTorchFusionDecider : public AscBackendFusionDecider {
  private:
   bool CanFuse(const NodePtr &node1, const NodePtr &node2);
   Status UnifySubgraphAxis(const NodePtr &node1, const NodePtr &node2, const NodeFuseInfo &fuse_info,
-                           AxisMapInfo &map_info);
-  bool CheckFusionStrategy(const NodePtr &node1, const NodePtr &node2);
+                           AxisMapInfo &map_info) const;
+  bool CheckFusionStrategy(const NodePtr &node1, const NodePtr &node2) const;
 };
 }  // namespace ge
 

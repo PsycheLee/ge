@@ -193,7 +193,7 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
         SwapCastBrcAndGenNddma(std::dynamic_pointer_cast<ge::AscNode>(out_node), node, new_case) == ge::SUCCESS) {
       is_nddma_generated_cur = true;
     }
-    is_nddma_generated |= is_nddma_generated_cur;
+    is_nddma_generated = is_nddma_generated || is_nddma_generated_cur;
     if (!is_nddma_generated_cur && IsLoadNeedAlign(node)) {
       GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
     }

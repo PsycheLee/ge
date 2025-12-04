@@ -413,7 +413,7 @@ Status TryMergeSubgraph(const NodePtr &node1, const NodePtr &node2, const NodeFu
 }  // namespace
 
 Status AscBackendTorchFusionDecider::UnifySubgraphAxis(const NodePtr &node1, const NodePtr &node2,
-                                                       const NodeFuseInfo &fuse_info, AxisMapInfo &map_info) {
+                                                       const NodeFuseInfo &fuse_info, AxisMapInfo &map_info) const {
   std::vector<int64_t> node1_axis;
   std::vector<ge::Expression> node1_size;
   std::vector<int64_t> node2_axis;
@@ -461,7 +461,7 @@ Status AscBackendTorchFusionDecider::UnifySubgraphAxis(const NodePtr &node1, con
   return SUCCESS;
 }
 
-bool AscBackendTorchFusionDecider::CheckFusionStrategy(const NodePtr &node1, const NodePtr &node2) {
+bool AscBackendTorchFusionDecider::CheckFusionStrategy(const NodePtr &node1, const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   static std::set<std::string> dumped_nodes;  // 存放已经dump过的node，如果node已经dump过了，就不再重复dump这个node的图
