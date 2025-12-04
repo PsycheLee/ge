@@ -46,7 +46,6 @@
 #include "runtime/v2/core/debug/kernel_tracing.h"
 #include "session/session_manager.h"
 #include "session/session_utils.h"
-#include "plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "common/option_supportion_checker.h"
@@ -865,7 +864,7 @@ Status Session::SetGraphConstMemoryBase(uint32_t graph_id, const void *const mem
   }
 
   const auto inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+  GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 
   const auto ret = inner_session->SetGraphConstMemoryBase(graph_id, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Set][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
@@ -883,7 +882,7 @@ Status Session::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *cons
     return UNSUPPORTED;
   }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+  GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 
   const auto ret = inner_session->UpdateGraphFeatureMemoryBase(graph_id, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Update][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
@@ -906,7 +905,7 @@ Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, Memory
     return UNSUPPORTED;
   }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+  GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 
   const auto ret = inner_session->SetGraphFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Set][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, type:%d,"
@@ -924,7 +923,8 @@ Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const
     return UNSUPPORTED;
   }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+  GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
+
   const auto ret = inner_session->UpdateGraphRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Update][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
                     ret, sessionId_, graph_id, memory, size);

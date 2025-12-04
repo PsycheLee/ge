@@ -25,7 +25,7 @@ struct MemcpyBatchParam {
   std::vector<size_t> src_sizes;
   std::vector<rtMemcpyBatchAttr> attrs;
   std::vector<size_t> attr_idxs;
-  int32_t device_id;
+  int32_t device_id{};
 };
 
 struct MemcpyParam {

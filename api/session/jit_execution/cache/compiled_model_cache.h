@@ -9,7 +9,6 @@
 
 #ifndef COMPILED_MODEL_CACHE_H
 #define COMPILED_MODEL_CACHE_H
-#include <vector>
 #include <mutex>
 #include <fstream>
 #include "api/session/jit_execution/exe_points/execution_order.h"

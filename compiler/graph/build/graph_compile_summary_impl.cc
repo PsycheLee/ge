@@ -11,7 +11,6 @@
 
 #include <memory>
 #include <set>
-#include "attr_utils.h"
 #include "common/checker.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/file_constant_utils.h"
@@ -23,7 +22,6 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/operator_reg.h"
-#include "util/mem_utils.h"
 #include "framework/common/types.h"
 #include "graph/utils/type_utils.h"
 #include "stream/stream_info.h"

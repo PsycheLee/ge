@@ -719,7 +719,7 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
   return SUCCESS;
 }
 
-Status GeExecutor::RecoverAllModel(const int32_t device_id) {
+Status GeExecutor::RecoverAllModel(const int32_t device_id) const {
     return ModelManager::GetInstance().RecoverAllModel(device_id);
 }
 
@@ -1084,7 +1084,7 @@ Status GeExecutor::LoadModelWithQ(uint32_t &model_id,
 }
 
 Status GeExecutor::LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
-                                           const ModelQueueParam &model_queue_param) {
+                                           const ModelQueueParam &model_queue_param) const {
   GELOGI("Load model with queue param begin.");
   if (!is_inited_) {
     REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");

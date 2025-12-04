@@ -504,8 +504,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
   const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
   GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
 
-  if (mutex_.try_lock()) {
-    std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
+  if (std::unique_lock<std::mutex> lock{mutex_, std::try_to_lock}) {
     UpdateThreadContext(graph_id);
 
     // find graph

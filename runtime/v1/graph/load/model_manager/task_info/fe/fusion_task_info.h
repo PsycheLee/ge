@@ -104,7 +104,7 @@ class FusionTaskInfo : public TaskInfo {
   OpDescPtr op_desc_;   // Clear after distribute.
   DavinciModel *davinci_model_{nullptr};
 
-  bool is_all_kernel_;
+  bool is_all_kernel_{false};
   void *args_{nullptr};
   uint32_t args_size_;
   ArgsFormatInfo args_format_info_;
@@ -137,7 +137,7 @@ class FusionTaskInfo : public TaskInfo {
   // dfx
   uint32_t dump_flag_{RT_KERNEL_DEFAULT};
   void *dump_args_{nullptr};
-  bool call_save_dump_;
+  bool call_save_dump_{false};
   std::vector<uint64_t> l0_dump_list_;
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
 };

@@ -2791,7 +2791,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     }
 
     tiling_func_.AddLine("      tiling_data_list.push_back(tiling_data_tmp);");
-    for (size_t i = 0; i < namespace_map.size(); ++i) {
+    for ([[maybe_unused]] size_t i = 0; i < namespace_map.size(); ++i) {
       tiling_func_.AddLine("    }");
     }
     return ge::SUCCESS;

@@ -13,7 +13,6 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include <cstring>
 #include <unordered_map>
 #include "generator_interface.h"
 
@@ -57,7 +56,7 @@ class UtilsGenerator {
     return utils_to_hss;
   }
 
-  void GenPerUtilFiles(const std::string &output_dir, const std::vector<string> &util_names) {
+  void GenPerUtilFiles(const std::string &output_dir, const std::vector<string> &util_names) const {
     // 生成utils相关hpp
     WritePerUtilFiles(output_dir, util_names, GetPerUtilContents(),
                     [this](const std::string &util_name) { return GetPerUtilFileName(util_name); });

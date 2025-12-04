@@ -59,7 +59,7 @@ class StreamGraph {
   std::string DotEdges() const;
   std::string DotActives() const;
   std::string DotTailStr() const;
-  std::string DotId(const StreamNodePtr) const;
+  std::string DotId(const StreamNodePtr node) const;
 
  private:
   std::string name_;
