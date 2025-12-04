@@ -20,7 +20,8 @@
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
-#include "tests/autofuse/ut/att/utils/graph_construct_utils.h"
+#include "graph_construct_utils.h"
+#include "result_checker_utils.h"
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "gen_tiling_impl.h"
 #include "graph/utils/graph_utils.h"
@@ -32,24 +33,6 @@ using namespace ge;
 using HintGraph=AscGraph;
 }
 namespace {
-const std::string kMainHeadString = R"(
-#include <sstream>
-#include <iostream>
-#include <stdio.h>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-#define MY_ASSERT_EQ(x, y)                                                                                    \
-  do {                                                                                                        \
-    const auto &xv = (x);                                                                                     \
-    const auto &yv = (y);                                                                                     \
-    if (xv != yv) {                                                                                           \
-      std::stringstream ss;                                                                                   \
-      ss << "Assert (" << #x << " == " << #y << ") failed, expect " << yv << " actual " << xv;                \
-      printf("%s\n", ss.str().c_str());                                                             \
-      std::exit(1);                                                                                           \
-    }                                                                                                         \
-  } while (false))";
 std::string kRunTilingFuncMain = R"(
 #include <iostream>
 #include "Concat_tiling_data.h"
@@ -77,22 +60,6 @@ int main() {
   return 0;
 }
 )";
-bool IsFileContainsString(const std::string& filename, const std::string &search_sub_string) {
-  std::ifstream file(filename);
-  if (!file.is_open()) {
-    std::cerr << "无法打开文件: " << filename << std::endl;
-    return false;
-  }
-  std::string line;
-  while (std::getline(file, line)) {
-    if (line.find(search_sub_string) != std::string::npos) {
-      file.close();
-      return true;
-    }
-  }
-  file.close();
-  return false;
-}
 }
 using namespace att;
 
@@ -1296,6 +1263,8 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
+#include "Concat_tiling_data.h"
+using namespace optiling;
 void PrintResult(case0TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   MY_ASSERT_EQ(tilingData.get_block_dim(), 1);
@@ -1330,7 +1299,7 @@ int main() {
   return 0;
 }
 )";
-  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret = std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
@@ -1350,6 +1319,8 @@ TEST_F(STestGenConcat, auto_tuning_accuracy_level_0)
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
+#include "Concat_tiling_data.h"
+using namespace optiling;
 void PrintResult(case0TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   MY_ASSERT_EQ(tilingData.get_block_dim() < 64, true);
@@ -1372,7 +1343,7 @@ int main() {
   return 0;
 }
 )";
-  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret = std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
@@ -1392,6 +1363,8 @@ TEST_F(STestGenConcat, auto_tuning_accuracy_level_1)
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
+#include "Concat_tiling_data.h"
+using namespace optiling;
 void PrintResult(case0TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   MY_ASSERT_EQ(tilingData.get_block_dim() == 64, true);
@@ -1414,7 +1387,7 @@ int main() {
   return 0;
 }
 )";
-  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret = std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
@@ -1720,7 +1693,7 @@ int main() {
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "Got static graph"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Got static graph"), true);
 }
 
 TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
@@ -1796,7 +1769,7 @@ int main() {
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "Got dynamic graph"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Got dynamic graph"), true);
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
@@ -1870,7 +1843,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
@@ -1971,7 +1944,7 @@ int main() {
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order)
@@ -1981,7 +1954,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order)
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_force_schedule_result)
@@ -1992,7 +1965,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2004,7 +1977,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_norm
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
 }
 
 // 强制选择tiling case 1
@@ -2016,7 +1989,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2029,7 +2002,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2042,7 +2015,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2055,7 +2028,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2068,7 +2041,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2081,7 +2054,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2094,7 +2067,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_auto
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -2230,8 +2203,8 @@ int main() {
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_graph1_tiling_key = 0"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph1_tiling_key = 0"), true);
 }
 
 TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score) {
@@ -2387,8 +2360,8 @@ int main() {
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_graph1_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph1_tiling_key = 1"), true);
 }
 
 TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
@@ -2474,7 +2447,7 @@ int main() {
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_nd2bt_size = 1024"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_nd2bt_size = 1024"), true);
 }
 
 ge::Status GenTilingImplForGraphS0WithVectorFunc() {
@@ -2533,6 +2506,8 @@ TEST_F(STestGenConcat, test_vector_function_parse)
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
+#include "Concat_tiling_data.h"
+using namespace optiling;
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   MY_ASSERT_EQ(tilingData.get_z0bt_size(), 10);
@@ -2555,7 +2530,7 @@ int main() {
   return 0;
 }
 )";
-  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret =
       std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
@@ -2571,6 +2546,8 @@ TEST_F(STestGenConcat, test_vector_function_parse_with_auto_tuning)
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
+#include "Concat_tiling_data.h"
+using namespace optiling;
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   MY_ASSERT_EQ(tilingData.get_z0bt_size(), 10);
@@ -2593,7 +2570,7 @@ int main() {
   return 0;
 }
 )";
-  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret =
       std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");

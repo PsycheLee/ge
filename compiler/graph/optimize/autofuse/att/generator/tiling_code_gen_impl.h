@@ -68,11 +68,11 @@ class TilingCodeGenImpl {
                                FusedGraphNamespaceMap &namespace_map);
   // 生成sche group的tiling函数初始化部分
   ge::Status GenGetTilingForAllInitLines(bool pgo = false);
-  ge::Status GenGetResultSummary(
-      const size_t asc_graph_id,
-      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  ge::Status GenGetResultSummary(const size_t asc_graph_id);
   // 生成sche group的tiling函数，不支持工具场景
   ge::Status GenGetTilingForScheduleResult();
+  ge::Status GenGetTilingForAllSchedulesResults(const uint32_t asc_graph_id,
+                                                const AscGraphNamepspaceMap &asc_graph_map);
   ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelInvoke(size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_namespace_map);
@@ -81,20 +81,21 @@ class TilingCodeGenImpl {
   ge::Status GenPGOFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenPGOByCoreNumSearchTilingKeyCollectTilingData(FusedGraphNamespaceMap namespace_map);
-  void GenGetScoreFuncs(const size_t asc_graph_id,
-                        const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenGetScoreFuncs(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
   ge::Status GenPGOGetTilingForAll();
-  void GenGetScoreFuncsCalling(
-      const size_t asc_graph_id,
-      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenGetScoreFuncsCalling(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
   // 生成sche group的cache初始化部分
   void GenCacheInit();
   void GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names);
   void GenGetScheduleResultTail(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
-  void GenGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
-                            const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
-                            const std::map<std::string, std::set<std::string>> &hardware_map,
-                            const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation);
+  ge::Status GenGetScheduleResult(
+      const size_t asc_graph_id, const size_t impl_graph_id,
+      const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+      const std::map<std::string, std::set<std::string>> &hardware_map);
+  ge::Status GenUpdatePerf(const size_t asc_graph_id, const size_t impl_graph_id,
+                           const std::vector<std::string> &groups_perf,
+                           const std::vector<std::string> &groups_block_num,
+                           const std::vector<std::string> &assign_max_block_num);
   void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
 
   void ProcessGroupInfo(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
@@ -115,6 +116,8 @@ class TilingCodeGenImpl {
                                         const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation);
   std::string GenLaunchLikeInputOutputDef(bool is_define = true);
   ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
+  bool IsScheduleResultEnableParallel(const size_t asc_graph_id, const size_t impl_graph_id) const;
+  bool GenUpdateCurPerfAndBlockByGroupIfNeeded(const size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_map);
   // -----------------------小shape优化相关---------------------------
   bool HitSmallShapePattern(ArgsManager &args_manager) const;
   // 生成TilingCaseNum获取接口函数
@@ -176,7 +179,7 @@ class TilingCodeGenImpl {
   virtual ge::Status GenGetTilingbyCaseId();
   virtual ge::Status GenPGODefaultTiling();
   virtual ge::Status GenPGOTilingCase(const ModelInfo& model_info);
-  virtual ge::Status GenPGOEvaluatePerf(const std::string& tiling_id_str);
+  virtual ge::Status GenPGOEvaluatePerf();
   virtual ge::Status GenPGOFinalize();
   virtual ge::Status GenPGOGetTilingbyCaseId();
   virtual ge::Status GenerateInputParamsAndTiling();
