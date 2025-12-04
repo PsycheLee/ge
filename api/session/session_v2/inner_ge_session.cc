@@ -44,23 +44,6 @@
 #include <api/gelib/gelib.h>
 
 namespace ge {
-void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
-                                   std::vector<Tensor> &outputs) {
-  // if alloc output memory by external allocator, should copy to user.
-  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if (external_allocator == nullptr) {
-    return;
-  }
-
-  if (outputs.size() == 0U) {
-    outputs.reserve(ge_outputs.size());
-    for (size_t i = 0UL; i < ge_outputs.size(); i++) {
-      outputs.emplace_back(TensorAdapter::AsTensor(ge_outputs[i]));
-      GELOGI("Return outputs memory malloc by external allocator success, mem:%p, size:%u", outputs[i].GetData(),
-             outputs[i].GetSize());
-    }
-  }
-}
 namespace {
 constexpr int32_t kDumpStatus = 0;
 constexpr int32_t kDecimalSystem = 10;
@@ -807,19 +790,12 @@ Status InnerGeSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id
 Status InnerGeSession::RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const {
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
   GE_ASSERT_NOTNULL(allocator, "allocator is nullptr, session_id:%u.", session_id_);
-
-  GELOGI("[InnerGeSession:%lu]Register external allocator success, stream:%p, allocator:%p.",
-         session_id_, stream, allocator.get());
-  ExternalAllocatorManager::SetExternalAllocator(stream, allocator);
-  return SUCCESS;
+  return graph_manager_.RegisterExternalAllocator(stream, allocator);
 }
 
 Status InnerGeSession::UnregisterExternalAllocator(const void * const stream) const {
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
-
-  GELOGI("[InnerGeSession:%lu]Unregister external allocator success, stream:%p.", session_id_, stream);
-  ExternalAllocatorManager::DeleteExternalAllocator(stream);
-  return SUCCESS;
+  return graph_manager_.UnregisterExternalAllocator(stream);
 }
 
 Status InnerGeSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {

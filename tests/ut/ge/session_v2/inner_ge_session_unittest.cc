@@ -607,38 +607,6 @@ TEST_F(UtestInnerGeSession, ExternalAllocator_test) {
   EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(&stream), nullptr);
 }
 
-TEST_F(UtestInnerGeSession, CopyGeOutputsMemToUserOutputs_test) {
-  uint32_t stream = 10;
-  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
-  std::map <string, string> options;
-  uint64_t session_id = 1;
-  InnerGeSession inner_session(session_id, options);
-
-  std::vector<ge::Tensor> outputs;
-  std::vector<ge::GeTensor> ge_outputs;
-
-  const auto deleter = [](uint8_t *device_data) {
-    (void)device_data;
-  };
-
-  ge::GeTensorDesc tensor_desc(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_FLOAT16);
-  ge::GeTensor ge_tensor(tensor_desc);
-  uint8_t *mem1 = (uint8_t *)0x10;
-  size_t size1 = 0x1;
-  ge_tensor.SetData(mem1, size1, deleter);
-  ge_outputs.emplace_back(std::move(ge_tensor));
-
-  CopyGeOutputsMemToUserOutputs(&stream, ge_outputs, outputs);
-  EXPECT_EQ(outputs.size(), 0);
-
-  EXPECT_EQ(inner_session.RegisterExternalAllocator(&stream, external_allocator), SUCCESS);
-  EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(&stream), external_allocator);
-
-  CopyGeOutputsMemToUserOutputs(&stream, ge_outputs, outputs);
-  EXPECT_EQ(outputs.size(), 1);
-  EXPECT_EQ(outputs[0].GetData(), mem1);
-}
-
 TEST_F(UtestInnerGeSession, ForkGraph_OriginGraphNotCompiled_Failed) {
   uint64_t session_id = 1UL;
   std::map<std::string, std::string> options;

@@ -22,6 +22,7 @@
 #include "ge_running_env/dir_env.h"
 #include "common_setup.h"
 #include "jit_execution/utils/partitioner/binary_partitioner.h"
+#include "graph/execute/model_executor.h"
 #include "utils/taskdef_builder.h"
 #include "api/aclgrph/option_utils.h"
 #include "error_codes/rt_error_codes.h"
@@ -48,19 +49,20 @@ class JitExecutorUT : public testing::Test {
 
 TEST_F(JitExecutorUT, CreateJitExecutor_Success) {
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
@@ -76,7 +78,7 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Success) {
   auto allocator_after = ExternalAllocatorManager::GetExternalAllocator(stream);
   EXPECT_EQ(allocator_after, nullptr);
 
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 // to stub rts return fail when create stream
@@ -89,22 +91,23 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
   auto mock_runtime = std::make_shared<MockBrokenRTS>();
   RuntimeStub::Install(mock_runtime.get());
 
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_EQ(jit_executor, nullptr);
 
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
   mock_runtime->Clear();
 }
 
@@ -120,20 +123,21 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
  */
 TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 3 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -163,7 +167,7 @@ TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
 
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(JitExecutorUT, RunGraphAsyncAutoFuse) {
@@ -287,20 +291,21 @@ TEST_F(JitExecutorUT, RunGraphAsyncAutoFuseFallback) {
  */
 TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodesStaticShape();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 3 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -330,7 +335,7 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
 
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 /**
@@ -346,20 +351,21 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
  **/
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::OneReshapeNode();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 2 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -393,7 +399,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
 
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with_host_cpu) {
@@ -435,16 +441,17 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with
                    .InferShape(SingleIOForwardInfer));
 
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::OneReshapeNodeWithHostInput();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   auto add = compute_graph->FindFirstNodeMatchType(ADD);
@@ -452,7 +459,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with
   add->GetOpDesc()->SetOpKernelLibName(kEngineNameHostCpu);
 
   // 2 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -487,25 +494,26 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with
 
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_node) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::OneReshapeNodeTwoRelu();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 2 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -544,26 +552,27 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_
 
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 // 该用例放开需要解决：1、reshape算子原型中默认的attr定义；2、netout节点配置了ATTR_NAME_PARENT_NODE_INDEX属性
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::TwoReshapeNodeTwoRelu();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 2 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -597,25 +606,26 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {
 
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const_node) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::OneConstTwoReshapeNodeTwoRelu();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 2 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -649,7 +659,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
 
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 // 该用例放开需要解决：1、unique算子原型中默认的attr定义；2、unique三类算子执行报错；3、切图前未作infershape
@@ -710,20 +720,21 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
 
 TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contain_add_node) {
   // 1 准备构造jit executor的入参
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphExecutionQueue task_queue;
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::OneAddNode();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(inner_session);
-  CompiledModelCache cmc(user_graph_id, compile_context, inner_session);
+  CompileContext compile_context(graph_manager);
+  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
   std::mutex tmp_mutex;
 
   // 3 构造jit executor
-  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, cmc, tmp_mutex);
+  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
   EXPECT_NE(jit_executor, nullptr);
   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
@@ -760,7 +771,7 @@ TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contai
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task_boardcast)), SUCCESS);
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(JitExecutorUT, test_autofuse_flag_slice_schedule_open) {
