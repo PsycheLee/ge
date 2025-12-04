@@ -418,7 +418,6 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
 
   thread_run_flag_ = true;
-  prerun_thread_ = std::thread(&GraphManager::PreRunThread, this);
   prerun_thread_v2_ = std::thread(&GraphManager::PreRunThreadV2, this);
   return SUCCESS;
 }
@@ -454,9 +453,6 @@ Status GraphManager::Finalize() {
   }
 
   StopQueue();
-  if (prerun_thread_.joinable()) {
-    prerun_thread_.join();
-  }
   if (prerun_thread_v2_.joinable()) {
     prerun_thread_v2_.join();
   }
@@ -1612,12 +1608,6 @@ Status GraphManager::InnerLoadGraph(const GeRootModelPtr &ge_root_model, const G
   return SUCCESS;
 }
 
-Status GraphManager::InnerRunGraph(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
-  GE_CHECK_NOTNULL(executor_);
-  return executor_->RunGraph(graph_node, graph_id, inputs, outputs);
-}
-
 Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph,
                                             const std::vector<GeTensor> &inputs,
                                             const std::vector<GeTensor> &outputs,
@@ -1808,93 +1798,6 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
     return ret;
   }
   return InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-}
-// 接口内部会先编译模型，再执行模型。待删除，请勿新增功能
-Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
-                              std::vector<GeTensor> &outputs, uint64_t session_id) {
-  std::lock_guard<std::mutex> lock(run_mutex_);
-  GELOGI("[RunGraph] start to run graph, graph_id = %u, is_train_graph: %d", graph_id, GetTrainFlag());
-
-  if (inputs.empty()) {
-    GELOGI("[RunGraph] initialize sub graph has no inputs");
-  }
-
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  Status ret = GetGraphNode(graph_id, graph_node);
-  if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
-    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
-    return ret;
-  }
-
-  if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id = %u.", graph_id);
-    return GE_GRAPH_GRAPH_NODE_NULL;
-  }
-
-  if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
-    return GE_GRAPH_ALREADY_RUNNING;
-  }
-
-  UpdateLocalOmgContext(graph_id);
-
-  // set graph's run flag
-  graph_node->SetRunFlag(true);
-  GE_CHECK_NOTNULL(graph_node->GetGraph());
-  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
-
-  GE_IF_BOOL_EXEC(GetTrainFlag(),
-                  GE_IF_BOOL_EXEC(compute_graph_tmp == nullptr,
-                                  REPORT_INNER_ERR_MSG("E19999", "compute_graph is nullptr in graph_node, graph_id:%u, "
-                                                    "check invalid", graph_id);
-                                  GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][ComputeGraph] failed, "
-                                         "compute_graph_tmp is NULL, graph id = %u.", graph_id);
-                                  return GE_GRAPH_GRAPH_NODE_NULL;))
-
-  if (options_.local_fmk_op_flag) {
-    GetCompilerStages(graph_id).optimizer.TranFrameOp(compute_graph_tmp);
-  }
-
-  GeRootModelPtr ge_root_model = nullptr;
-  ret = StartForRunGraph(graph_node, inputs, ge_root_model, session_id);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Call][StartForRunGraph] failed, session_id:%lu", session_id);
-    graph_node->SetRunFlag(false);
-    return ret;
-  }
-
-  // excute graph
-  ret = InnerRunGraph(graph_node, graph_id, inputs, outputs);
-  if (ret != SUCCESS) {
-    return ret;
-  }
-
-  if (GetTrainFlag()) {
-    if (compute_graph_tmp->IsSummaryGraph()) {
-      ret = SummaryHandle(graph_id, outputs);
-      if (ret != SUCCESS) {
-        GELOGE(ret, "[Call][SummaryHandle] failed, graph_id:%u", graph_id);
-      }
-    }
-
-    auto root_model = graph_node->GetGeRootModel();
-    GE_CHECK_NOTNULL(root_model);
-    GELOGI("Start CheckpointHandle.");
-    auto checkPointGraph = root_model->GetRootGraph();
-    if (IsCheckpointGraph(checkPointGraph)) {
-      ret = CheckpointHandle(graph_id, checkPointGraph, outputs);
-      if (ret != SUCCESS) {
-        GELOGE(ret, "[Check][PointHandle] failed, graph_id:%u", graph_id);
-      }
-    }
-  }
-
-  GELOGI("[RunGraph] run graph success, graph_id = %u.", graph_id);
-  return SUCCESS;
 }
 
 // 本接口内不会再编译
@@ -2634,44 +2537,6 @@ Status GraphManager::GetVariable(const std::string &name, Tensor &val) const {
   GE_CHECK_NOTNULL(GetGraphContext());
   return GetGraphContext()->GetVariableTensor(name, *(ge_tensor_ptr.get()));
 }
-// 待删除，勿新增功能
-Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<GeTensor> &outputs) {
-  std::vector<GeTensor> without_summary_outputs;
-  std::set<int32_t> summary_output_index;
-  GELOGI("[GraphManager] SummaryHandle, outputsSize=%zu.", outputs.size());
-  const std::map<uint32_t, std::map<std::string, size_t>> &whole_summary_output_indexes =
-      GetCompilerStages(graph_id).optimizer.GetSummaryOutputIndexes();
-  if (whole_summary_output_indexes.find(graph_id) == whole_summary_output_indexes.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in whole_summary_output_indexes, check invalid", graph_id);
-    GELOGE(FAILED, "[Check][Param] Graph:%u does not exist in whole_summary_output_indexes", graph_id);
-    return FAILED;
-  }
-  const std::map<std::string, size_t> &summary_output_indexes = whole_summary_output_indexes.at(graph_id);
-  GELOGI("[GraphManager] SummaryHandle, summaryOutputIndexesSize=%zu.", summary_output_indexes.size());
-  std::map<std::string, Tensor> summary_results;
-  for (auto iter = summary_output_indexes.begin(); iter != summary_output_indexes.end(); ++iter) {
-    GELOGI("[GraphManager] SummaryHandle, summaryName=%s, outputIndex=%zu.", iter->first.c_str(), iter->second);
-    summary_results.emplace(iter->first, TensorAdapter::AsTensor(outputs.at(iter->second)));
-    summary_output_index.emplace(iter->second);
-  }
-
-  // remove summary data from outputs
-  if (!summary_output_index.empty()) {
-    for (size_t j = 0; j < outputs.size(); ++j) {
-      if (summary_output_index.count(j) == 0) {
-        without_summary_outputs.emplace_back(outputs.at(j));
-      }
-    }
-    outputs.swap(without_summary_outputs);
-    GELOGI("[GraphManager] SummaryHandle, after swap outputsSize=%zu.", outputs.size());
-  }
-
-  if (!summary_results.empty()) {
-    return PushSummaryData2ME(graph_id, summary_results);
-  }
-
-  return SUCCESS;
-}
 
 Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<gert::Tensor> &outputs) {
   std::vector<gert::Tensor> without_summary_outputs;
@@ -2706,71 +2571,6 @@ Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<gert::Te
 
   if (!summary_results.empty()) {
     return PushSummaryData2ME(graph_id, summary_results);
-  }
-
-  return SUCCESS;
-}
-
-// 待删除，勿新增功能
-Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
-                                      const std::vector<GeTensor> &outputs) {
-  GELOGI("[GraphManager] CheckpointHandle, outputsSize=%zu.", outputs.size());
-
-  GE_CHECK_NOTNULL(compute_graph);
-  std::map<std::string, Tensor> save_results;
-  NodePtr netoutput = nullptr;
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    GE_CHECK_NOTNULL(node);
-    if (node->GetType() == kNetOutput) {
-      netoutput = node;
-      break;
-    }
-  }
-  if (netoutput == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "No netoutput node in graph:%u, check invalid", graph_id);
-    GELOGE(FAILED, "[Check][Param] No netoutput node in graph:%u", graph_id);
-    return FAILED;
-  }
-  for (const auto &in : netoutput->GetAllInDataAnchors()) {
-    std::string desc_name;
-    GE_CHECK_NOTNULL(in);
-    auto out_anchor = in->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(out_anchor, "[Get][PeerOutAnchor] Peer anchor of op:%s(%s), in_index:%d is nullptr, graph_id:%u",
-                      netoutput->GetNamePtr(), netoutput->GetTypePtr(), in->GetIdx(), graph_id);
-    ge::NodePtr peer_node = out_anchor->GetOwnerNode();
-    // find the variable node in graph
-    while (peer_node != nullptr && peer_node->GetType() != kVariable) {
-      if (peer_node->GetAllInDataAnchors().size() != 1) {
-        REPORT_INNER_ERR_MSG("E19999", "More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u, "
-                           "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
-        GELOGE(FAILED, "[Check][Param] More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u.",
-               peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
-        return FAILED;
-      }
-      auto peer_node_in = peer_node->GetAllInDataAnchors().at(0);
-      GE_CHECK_NOTNULL(peer_node_in);
-      auto peer_node_out_anchor = peer_node_in->GetPeerOutAnchor();
-      if (peer_node_out_anchor != nullptr) {
-        peer_node = peer_node_out_anchor->GetOwnerNode();
-        GE_CHECK_NOTNULL(peer_node);
-        if (peer_node->GetType() == kVariable) {
-          break;
-        }
-      }
-    }
-    GE_ASSERT_NOTNULL(peer_node, "Peer anchor node of op:%s(%s), in_index:%d is nullptr, graph_id:%u, check invalid",
-                      netoutput->GetNamePtr(), netoutput->GetTypePtr(), in->GetIdx(), graph_id);
-
-    desc_name = peer_node->GetName();
-    GELOGI("[GraphManager] CheckpointHandle, descName=%s.", desc_name.c_str());
-    GE_ASSERT_TRUE(in->GetIdx() < static_cast<int32_t>(outputs.size()),
-                   "[Check][Param] in index:%d of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u",
-                   in->GetIdx(), netoutput->GetName().c_str(), netoutput->GetTypePtr(), outputs.size(), graph_id);
-    save_results.emplace(desc_name, TensorAdapter::AsTensor(outputs.at(in->GetIdx())));
-  }
-
-  if (!save_results.empty()) {
-    return PushSaveData2ME(graph_id, save_results);
   }
 
   return SUCCESS;
@@ -2846,53 +2646,11 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
 
 Status GraphManager::RegisterCallBackFunc(
     const std::string &key,
-    const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
-  GELOGI("[GraphManager] RegisterCallBackFunc, key=%s.", key.c_str());
-  me_callback_map_[key] = callback;
-  return SUCCESS;
-}
-
-// 待删除，勿新增功能
-Status GraphManager::RegisterCallBackFunc(
-    const std::string &key,
-    const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
-  GELOGI("[GraphManager] RegisterCallBackFunc, key=%s.", key.c_str());
-  callback_map_[key] = callback;
-  return SUCCESS;
-}
-
-Status GraphManager::RegisterCallBackFunc(
-    const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(member_mutex_);
   GELOGI("[GraphManager] RegisterCallBackFunc, key=%s.", key.c_str());
   callback_map2_[key] = callback;
   return SUCCESS;
-}
-
-// 待删除，勿新增功能
-Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
-                                        const std::map<std::string, ge::Tensor> &summary_data) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
-  GELOGI("[GraphManager] PushSummaryData2ME, dataSize=%zu.", summary_data.size());
-  const auto itr = me_callback_map_.find(kSummary);
-  if (itr == me_callback_map_.cend()) {
-    const auto iter = callback_map_.find(kSummary);
-    if (iter != callback_map_.cend()) {
-      std::map<AscendString, ge::Tensor> tmp_summary_data;
-      for (auto &data : summary_data) {
-        AscendString tmp(data.first.c_str());
-        tmp_summary_data[tmp] = data.second;
-      }
-      return iter->second(graph_id, tmp_summary_data);
-    }
-    REPORT_INNER_ERR_MSG("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
-    GELOGE(FAILED, "[Check][Param] No summary callback found, graph_id:%u", graph_id);
-    return FAILED;
-  }
-  return itr->second(graph_id, summary_data);
 }
 
 Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
@@ -2915,27 +2673,6 @@ Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
     return FAILED;
   }
   return itr->second(graph_id, summary_data);
-}
-
-// 待删除，勿新增功能
-Status GraphManager::PushSaveData2ME(const GraphId &graph_id, const std::map<std::string, ge::Tensor> &save_data) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
-  GELOGI("[GraphManager] PushSaveData2ME, dataSize=%zu.", save_data.size());
-  const auto itr = me_callback_map_.find(kSave);
-  if (itr == me_callback_map_.cend()) {
-    const auto iter = callback_map_.find(kSave);
-    if (iter != callback_map_.cend()) {
-      std::map<AscendString, ge::Tensor> tmp_save_data;
-      for (auto &data : save_data) {
-        AscendString tmp(data.first.c_str());
-        tmp_save_data[tmp] = data.second;
-      }
-      return iter->second(graph_id, tmp_save_data);
-    }
-    GELOGW("[Check][Param] No checkpoint callback found, graph_id:%u", graph_id);
-    return SUCCESS;
-  }
-  return itr->second(graph_id, save_data);
 }
 
 Status GraphManager::PushSaveData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &save_data) {
@@ -3637,31 +3374,6 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 
   return SUCCESS;
 }
-// 待删除，勿新增功能
-// run graph async on session
-Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge::Tensor> &inputs,
-                                   uint64_t session_id, RunAsyncCallback callback) {
-  GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
-
-  GraphNodePtr graph_node = nullptr;
-  GE_CHK_BOOL_RET_STATUS(GetGraphNode(graph_id, graph_node) == SUCCESS, FAILED,
-                         "[Run][Graph]graph does not exist, graph_id:%u", graph_id);
-
-  std::shared_ptr<RunArgs> args;
-  GE_MAKE_SHARED(args = std::make_shared<RunArgs>(), return FAILED);
-  args->graph_node = graph_node;
-  args->graph_id = graph_id;
-  args->session_id = session_id;
-  args->error_context = error_message::GetErrMgrContext();
-  args->input_tensor = inputs;
-  args->context = GetThreadLocalContext();
-  args->callback = callback;
-  const bool ret = prerun_args_q_.Push(args);
-  GE_CHK_BOOL_RET_STATUS(ret, FAILED, "[Call][Push] failed, graph_id:%u.", graph_id);
-
-  GELOGI("[GraphManager] run graph async submit success, graph_id=%u.", graph_id);
-  return SUCCESS;
-}
 
 // run graph async on session
 Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs,
@@ -3686,39 +3398,6 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge
   GE_CHK_BOOL_RET_STATUS(ret, FAILED, "[Call][Push] failed, graph_id:%u.", graph_id);
 
   GELOGI("[GraphManager] run graph async submit success, graph_id=%u.", graph_id);
-  return SUCCESS;
-}
-
-// 待删除，勿新增功能
-Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args,
-                                              GraphNodePtr &graph_node) {
-  GE_CHECK_NOTNULL(graph_node);
-  if (!IsGraphNeedBuild(graph_node)) {
-    return SUCCESS;
-  }
-  if (graph_node->GetBuildFlag()) {
-    ReturnError(args->callback, PARAM_INVALID,
-                "[Check][Param] The graph " + std::to_string(graph_node->GetGraphId()) +
-                " need to re-build, you should remove it"
-                " from GE first, then AddGraph again and rebuild it.");
-    return PARAM_INVALID;
-  }
-  // check need incre build.
-  std::vector<GeTensor> ge_inputs;
-  ge_inputs.reserve(args->input_tensor.size());
-  for (const auto &item: args->input_tensor) {
-    ge_inputs.emplace_back(TensorAdapter::AsGeTensor(item));
-  }
-  GeRootModelPtr ge_root_model = nullptr;
-  Status ret = PreRun(graph_node, ge_inputs, ge_root_model, args->session_id);
-  if (ret != SUCCESS) {
-    ReturnError(args->callback, ret, "[Call][PreRun] Failed.");
-    return ret;
-  }
-
-  graph_node->SetBuildFlag(true);
-  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
-  graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
   return SUCCESS;
 }
 
@@ -3751,91 +3430,6 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
   return SUCCESS;
-}
-
-// 待删除，勿新增功能
-void GraphManager::PreRunThread() {
-  if (prctl(PR_SET_NAME, ("ge_comp_prerun")) != 0) {
-    GELOGW("Set thread name failed.");
-  }
-
-  std::shared_ptr<RunArgs> args;
-  while (thread_run_flag_) {
-    if (!prerun_args_q_.Pop(args)) {
-      continue;
-    }
-    const auto graph_id = args->graph_id;
-    GraphNodePtr graph_node = args->graph_node;
-
-    GELOGI("[PreRunThread] run graph async start, graph_id:%u.", graph_id);
-    error_message::SetErrMgrContext(args->error_context);
-    GetContext().SetSessionId(args->session_id);
-
-    // more than one graph owns same graph_id
-    uint32_t count = 0;
-    if (GetGraphCount(graph_id, count) != SUCCESS) {
-      ReturnError(args->callback, INTERNAL_ERROR,
-                  "[Get][GraphCount] failed, graph_id=" + std::to_string(graph_id));
-      GELOGE(INTERNAL_ERROR, "[Get][GraphCount] failed, graph id:%u.", graph_id);
-      return;
-    }
-    // Avoid repeatively prerun for graphs owns same graph_id in online inference concurrency
-    if (count > 1 && graph_node->GetBuildFlag()) {
-      GELOGD("Avoid repeatively prerun, graph_id:%u.", graph_id);
-      // In online inference concurrency senario, graph_node is allowed to be locked for 'count' times
-      graph_node->SetSemSize(count);
-      graph_node->Lock();
-      PushRunArgs(args);
-      GELOGI("[PreRunThread] Loop end. Start to run with cached build model.");
-      continue;
-    }
-
-    GetThreadLocalContext() = args->context;
-    UpdateLocalOmgContext(graph_id);
-    // Cannot be put ahead of the repeatively prerun judgement
-    graph_node->Lock();
-
-    if (graph_node->GetRunFlag()) {
-      ReturnError(args->callback, GE_GRAPH_ALREADY_RUNNING,
-                  "[Check][Param] graph already running, graph id=" + std::to_string(graph_id));
-      graph_node->Unlock();
-      return;
-    }
-
-    // set graph's run flag
-    graph_node->SetRunFlag(true);
-
-    if (graph_node->GetGraph() == nullptr) {
-      ReturnError(args->callback, GE_GRAPH_GRAPH_NODE_NULL,
-                  "[Get][Graph] from graph_node is nullptr");
-      graph_node->Unlock();
-      return;
-    }
-    auto ret = TranFrameOp(graph_node);
-    if (ret != SUCCESS) {
-      ReturnError(args->callback, GE_GRAPH_GRAPH_NODE_NULL,
-                  "TranFrameOp failed.");
-      graph_node->Unlock();
-      return;
-    }
-    ret = CheckIncreBuildAndPreRun(args, graph_node);
-    if (ret != SUCCESS) {
-      graph_node->SetRunFlag(false);
-      if (!ge::Analyzer::GetInstance()->IsEnableNetAnalyzeDebug()) {
-        GELOGE(ret, "[Check][IncreBuildAndPreRun] Failed, thread exit..");
-        graph_node->Unlock();
-        return;
-      } else {
-        GELOGE(ret, "[Check][IncreBuildAndPreRun] Failed, keep geop continue!");
-        graph_node->Unlock();
-        continue;
-      }
-    }
-
-    args->context = GetThreadLocalContext();
-    PushRunArgs(args);
-    GELOGI("[PreRunThread] Loop end.");
-  }
 }
 
 void GraphManager::PreRunThreadV2() {
@@ -3928,15 +3522,6 @@ void GraphManager::PreRunThreadV2() {
     GELOGI("[PreRunThread] Loop end.");
   }
 }
-// 待删除，勿新增功能
-void GraphManager::PushRunArgs(const std::shared_ptr<RunArgs> &args) const {
-  if (executor_ == nullptr) {
-    GELOGW("Just compile model, not support execute.");
-    return;
-  }
-
-  (void)executor_->PushRunArgs(args);
-}
 
 void GraphManager::PushRunArgs(const std::shared_ptr<RunArgsV2> &args) const {
   if (executor_ == nullptr) {
@@ -3974,17 +3559,7 @@ Status GraphManager::SetRunContext(const GraphNodePtr &graph_node) {
 
 void GraphManager::StopQueue() {
   thread_run_flag_.store(false);
-  prerun_args_q_.Stop();
   prerun_args_v2_q_.Stop();
-}
-// 待删除，勿新增功能
-void GraphManager::ReturnError(RunAsyncCallback callback, Status ret, const std::string &log) {
-  GELOGE(ret, "%s.", log.c_str());
-  std::vector<ge::Tensor> outputs;
-  if (callback != nullptr) {
-    callback(ret, outputs);
-  }
-  StopQueue();
 }
 void GraphManager::ReturnError(RunAsyncCallbackV2 callback, Status ret,
   const std::string &log) {
