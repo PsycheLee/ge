@@ -49,8 +49,6 @@ find_path(_INCLUDE_DIR
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
-message(STATUS "udf dlog_INCLUDE_DIR=${_INCLUDE_DIR}.")
-
 find_library(alog_SHARED_LIBRARY
     NAMES libascendalog.so
     PATHS ${DEV_FIND_LIB_PATHS}
@@ -58,8 +56,6 @@ find_library(alog_SHARED_LIBRARY
     NO_DEFAULT_PATH
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
-
-message(STATUS "udf alog_SHARED_LIBRARY=${alog_SHARED_LIBRARY}, DEV_FIND_LIB_PATHS=${DEV_FIND_LIB_PATHS}.")
 
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(slog
