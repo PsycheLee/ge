@@ -1363,6 +1363,125 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", false);
 }
 
+TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId0) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  const string input_batch_cpy_str = "1";
+  options_map[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map);
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void*)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[3072]);
+  std::vector<gert::Tensor> inputs(2);
+  inputs[0] = {{{1, 16, 16, 3}, {1, 16, 16, 3}},    // shape
+                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                     gert::kOnHost,                       // placement
+                     ge::DT_FLOAT16,                      // data type
+                     (void *) data_buf.get()};
+
+  inputs[1] = {{{1, 16, 16, 3}, {1, 16, 16, 3}},    // shape
+                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                     gert::kOnHost,                       // placement
+                     ge::DT_FLOAT16,                      // data type
+                     (void *) data_buf.get()};
+
+  std::vector<gert::Tensor> outputs;
+  HybridModelExecutor::CtrlArgs ctrl_args;
+  ret = executor_rt_v2.Execute(inputs, outputs, ctrl_args);
+  EXPECT_EQ(ret, SUCCESS);
+
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
+  EXPECT_EQ(RuntimeStub::GetInstance()->batch_memcpy_device_id, 0);
+
+  RuntimeStub::Reset();
+  std::map<std::string, std::string> options_empty;
+  ge::GetThreadLocalContext().SetSessionOption(options_empty);
+  ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", false);
+
+  RuntimeStub::GetInstance()->cur_device_id = 0;
+  RuntimeStub::GetInstance()->batch_memcpy_device_id = 0;
+}
+
+TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId1) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+  RuntimeStub::GetInstance()->cur_device_id = 1;
+  int32_t cur_rtGetDevice_is_mock_new_way = GetMockRtGetDeviceWay();
+  SetMockRtGetDeviceWay(1);
+
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  // ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+
+  const string input_batch_cpy_str = "1";
+  options_map[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map);
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void*)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[3072]);
+  std::vector<gert::Tensor> inputs(2);
+  inputs[0] = {{{1, 16, 16, 3}, {1, 16, 16, 3}},    // shape
+                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                     gert::kOnHost,                       // placement
+                     ge::DT_FLOAT16,                      // data type
+                     (void *) data_buf.get()};
+
+  inputs[1] = {{{1, 16, 16, 3}, {1, 16, 16, 3}},    // shape
+                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                     gert::kOnHost,                       // placement
+                     ge::DT_FLOAT16,                      // data type
+                     (void *) data_buf.get()};
+
+  std::vector<gert::Tensor> outputs;
+  HybridModelExecutor::CtrlArgs ctrl_args;
+  ret = executor_rt_v2.Execute(inputs, outputs, ctrl_args);
+  EXPECT_EQ(ret, SUCCESS);
+
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
+  EXPECT_EQ(RuntimeStub::GetInstance()->batch_memcpy_device_id, 1);
+
+  RuntimeStub::Reset();
+  // ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", false);
+
+  std::map<std::string, std::string> options_empty;
+  ge::GetThreadLocalContext().SetSessionOption(options_empty);
+  RuntimeStub::GetInstance()->cur_device_id = 0;
+  RuntimeStub::GetInstance()->batch_memcpy_device_id = 0;
+  SetMockRtGetDeviceWay(cur_rtGetDevice_is_mock_new_way);
+}
+
 /*
  * 用例描述: 加载执行动态shape模型，注册外置allocator
 
