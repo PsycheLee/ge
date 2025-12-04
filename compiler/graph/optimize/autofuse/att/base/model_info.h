@@ -212,7 +212,6 @@ struct ModelInfo {
   bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
   std::vector<ge::AscNodePtr> input_nodes; // 获取输入schedule_results[0].input_nodes
   std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
-  bool contains_heavy_op{false}; // 包含重型算子，比如where
   bool enable_group_parallel{false}; // 使能group并行
   std::vector<Expr> sizes{}; // 图原始Sizes信息
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};

@@ -529,25 +529,29 @@ inline std::string GenNaiveMcRelatedVar() {
             }
           }
           int64_t available_core_num = 0L;
+          auto ret = CalRealUsedCoreNum(available_core_num);
           // 减少多核轴，核数应该提高，除非是核数超出上限，此时会导致更多地核内循环，会生成劣化解，退出调节
-          if (CalRealUsedCoreNum(available_core_num) && (available_core_num >= max_core_num)) {
+          if (ret && (available_core_num >= max_core_num)) {
             // 首次出现超出上限，不需要重新调节核内循环或回退解
             if (var_tiling_times > 0L) {
               // 尝试调节多核循环，以满足核数上限
               if (InitMulticoreVars() && MulticoreTilingCore(false) &&
-                  CalRealUsedCoreNum(available_core_num) && (available_core_num <= max_core_num)) {
-                OP_LOGD(OP_NAME, "Multicore tiling calculation success, available_core_num:%ld, max_core_num:%ld",
-                  available_core_num, max_core_num);
+                  CalRealUsedCoreNum(available_core_num) && (available_core_num <= max_core_num) &&
+                  (available_core_num > last_available_core_num)) {
+                OP_LOGD(OP_NAME, "Multicore tiling calculation success, available_core_num:%ld, max_core_num:%ld, "
+                        "last_available_core_num:%ld", available_core_num, max_core_num, last_available_core_num);
               } else {
                 OP_LOGD(OP_NAME, "Restore input tiling vars as current tiling has more core loop may cause"
-                        " performance issue, available_core_num:%ld, max_core_num:%ld, input: %s.", available_core_num,
-                        max_core_num, input_.DebugString().c_str());
+                        " performance issue, available_core_num:%ld, max_core_num:%ld, last_available_core_num:%ld"
+                        "input: %s.", available_core_num, max_core_num, last_available_core_num,
+                        input_.DebugString().c_str());
                 RestoreInputTilingVars(tiling_var, nullptr, nullptr);
               }
             }
             break;
           }
           var_tiling_times++;
+          last_available_core_num = available_core_num;
         } else {
           break;
         }
@@ -560,6 +564,7 @@ inline std::string GenNaiveLocalBufTilingImpl() {
   auto *vars = input_.local_buffer_vars;
   double threshold = input_.corenum_threshold;
   int64_t max_core_num = static_cast<int64_t>(threshold * static_cast<double>(input_.core_num));
+  int64_t last_available_core_num = 0L;
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
     auto upper_bound = var->upper_bound(var->upper_bound_vars);

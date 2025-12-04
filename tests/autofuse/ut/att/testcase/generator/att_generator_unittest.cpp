@@ -300,14 +300,17 @@ TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
   model_infos1[0][0].schedule_group_ident.impl_graph_id = 0;
   model_infos1[0][0].schedule_group_ident.group_id = 0;
   model_infos1[0][0].tiling_case_id = 0;
+  model_infos1[0][0].enable_group_parallel = true;
   model_infos1[0][1].schedule_group_ident.impl_graph_id = 0;
   model_infos1[0][1].schedule_group_ident.group_id = 0;
   model_infos1[0][1].tiling_case_id = 1;
+  model_infos1[0][1].enable_group_parallel = true;
 
   model_infos1[1] = {modelInfo};
   model_infos1[1][0].schedule_group_ident.impl_graph_id = 0;
   model_infos1[1][0].schedule_group_ident.group_id = 1;
   model_infos1[1][0].tiling_case_id = 2;
+  model_infos1[1][0].enable_group_parallel = true;
   for (auto &model_info : model_infos1) {
     EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_info.second), ge::SUCCESS);
   }
@@ -324,13 +327,17 @@ TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, fused_schedule_result, config, tiling_res), ge::SUCCESS);
-  bool flag = false;
+  bool flag_arrange = false;
+  bool flag_parallel = false;
   for (const auto &[key, value] : tiling_res) {
     if (value.find("  ArrangeBlockOffsetsAscGraph0Result0(") != std::string::npos) {
-      flag = true;
+      flag_arrange = true;
+    }
+    if (value.find("UpdateCurPerfAndBlockByGroup(") != std::string::npos) {
+      flag_parallel = true;
     }
   }
-  EXPECT_EQ(flag, true);
+  EXPECT_EQ(flag_arrange && flag_parallel, true);
 }
 
 TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {
