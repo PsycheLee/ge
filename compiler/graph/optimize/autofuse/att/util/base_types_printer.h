@@ -87,7 +87,7 @@ const std::map<SocVersion, std::map<std::string, uint64_t>> kHardwareDefaultSize
 
 class BaseTypeUtils {
  public:
-  static std::string DumpHardware(HardwareDef hardware);
+  static std::string DumpHardware(const HardwareDef hardware);
   static std::string DtypeToStr(ge::DataType dtype);
 }; 
 }  // namespace att
