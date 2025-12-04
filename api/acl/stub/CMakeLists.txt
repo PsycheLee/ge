@@ -120,8 +120,6 @@ add_library(stub_acl_mdl SHARED
 target_include_directories(stub_acl_mdl PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../include/external
     ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-    ${CMAKE_CURRENT_LIST_DIR}/../api/acl/acl_model/inc_other_module/runtime
-    ${CMAKE_CURRENT_LIST_DIR}/../api/acl/acl_model/inc_other_module/runtime/acl
 )
 target_compile_definitions(stub_acl_mdl PRIVATE
     _FORTIFY_SOURCE=2
