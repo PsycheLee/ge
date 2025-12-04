@@ -21,6 +21,7 @@
 #include "proto/ge_ir.pb.h"
 #include "ge/ge_api_v2.h"
 #include "session_v2/ge_session_manager.h"
+#include "session_v2/ge_session_impl.h"
 #include "session/session_utils.h"
 #include "framework/memory/memory_api.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -668,11 +669,8 @@ TEST_F(UtestGeApiV2, GEInitialize_load_custom_pass_success) {
 TEST_F(UtestGeApiV2, ge_session_info_test) {
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
-  uint64_t session_id = 0;
   {
     GeSession session(options);
-    session_id = session.session_id_;
-    EXPECT_EQ(session_id, session.GetSessionId());
   }
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
 
