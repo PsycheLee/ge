@@ -217,6 +217,7 @@ RETURN_STATEMENTS = {
     'std::vector<GeTensorPtr>': '    return {};',
     'std::vector<ge::GeTensorDesc>': '    return {};',
     'std::vector<GNode>': '    return {};',
+    'std::vector<GraphPtr>': '    return {};',
     'std::vector<std::vector<ShapeAndType>>&': '    return {};',
     'std::vector<std::pair<int64_t, int64_t>>': '    return {};',
     'OpsProtoManager* OpsProtoManager::': '    static OpsProtoManager instance;\n    return &instance;',
