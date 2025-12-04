@@ -35,7 +35,7 @@ target_include_directories(acl_op_compiler PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${AIR_CODE_DIR}/inc/framework
-    ${METADEF_DIR}/inc ## TODO: common/util/error_manager/error_manager.h
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
 
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/prof
