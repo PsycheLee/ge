@@ -68,10 +68,6 @@
 #include "exe_graph/runtime/tensor.h"
 namespace ge {
 using RunCallback = std::function<Status(uint32_t graph_id, const std::map<AscendString, gert::Tensor>& params_list)>;
-#if !defined(RunAsyncCallbackV2)
-// 临时代码，依赖一次黄传蓝
-using RunAsyncCallbackV2 = std::function<void(Status, std::vector<gert::Tensor>&)>;
-#endif
 // Initialize GE
 GE_FUNC_VISIBILITY Status GEInitializeV2(const std::map<AscendString, AscendString> &options);
 // Finalize GE, release all resources
