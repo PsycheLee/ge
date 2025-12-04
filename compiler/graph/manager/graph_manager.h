@@ -260,6 +260,11 @@ class GraphManager {
                           GeRootModelPtr &ge_root_model, uint64_t session_id = INVALID_SESSION_ID,
                           const rtStream_t stream = nullptr);
   Status TranFrameOp(const GraphNodePtr &graph_node);
+  Status RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const;
+  Status UnregisterExternalAllocator(const void * const stream) const;
+  Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
+  bool GetCompiledFlag(uint32_t graph_id) const;
+  void SetCompiledFlag(uint32_t graph_id, bool flag);
  private:
   struct CompilerStages {
     GraphPrepare preparer;
