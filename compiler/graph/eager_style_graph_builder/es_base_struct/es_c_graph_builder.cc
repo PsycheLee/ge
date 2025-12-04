@@ -69,6 +69,39 @@ GNode CreateCompliantNetOutput(int32_t output_num, Graph *const graph) {
       .InstanceDynamicOutputNum("y", output_num)
       .Build();
 }
+
+graphStatus EsMoveSubgraphToRoot(Graph &root_graph) {
+  AscendString root_graph_name;
+  GE_ASSERT_GRAPH_SUCCESS(root_graph.GetName(root_graph_name));
+  for (const auto &graph : root_graph.GetAllSubgraphs()) {
+    GE_ASSERT_NOTNULL(graph);
+    AscendString graph_name;
+    GE_ASSERT_GRAPH_SUCCESS(graph->GetName(graph_name));
+    for (const auto &subgraph : graph->GetAllSubgraphs()) {
+      GE_ASSERT_NOTNULL(subgraph);
+      AscendString subgraph_name;
+      GE_ASSERT_GRAPH_SUCCESS(subgraph->GetName(subgraph_name));
+      const char *subgraph_name_cstr = subgraph_name.GetString();
+      if (root_graph.GetSubGraph(subgraph_name_cstr) != nullptr) {
+        REPORT_INNER_ERR_MSG("E18888", "Es move subgraph %s to root graph %s failed: subgraph existed",
+          subgraph_name_cstr, root_graph_name.GetString());
+        GELOGE(GRAPH_FAILED, "[EsRemove][SubgraphToRoot] The subgraph %s existed in root graph %s ",
+          subgraph_name_cstr, root_graph_name.GetString());
+        return GRAPH_FAILED;
+      }
+      GE_ASSERT_GRAPH_SUCCESS(graph->RemoveSubgraph(subgraph_name_cstr));
+      GE_ASSERT_GRAPH_SUCCESS(root_graph.AddSubGraph(*subgraph));
+      GELOGI("Move subgraph %s from graph %s to root graph %s",
+             subgraph_name_cstr, graph_name.GetString(), root_graph_name.GetString());
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus NormalizeEsToGe(Graph &graph) {
+  GE_ASSERT_GRAPH_SUCCESS(EsMoveSubgraphToRoot(graph));
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 }  // namespace ge
 
@@ -141,6 +174,7 @@ struct EsCGraphBuilder::EsCGraphBuilderImpl {
       output_node_and_index.emplace_back(src_node, src_node_output_idx);
     }
     GE_ASSERT_GRAPH_SUCCESS(graph_->SetOutputs(output_node_and_index));
+    GE_ASSERT_GRAPH_SUCCESS(ge::NormalizeEsToGe(*graph_));
     return std::move(graph_);
   }
 
