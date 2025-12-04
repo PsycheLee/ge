@@ -22,9 +22,9 @@
 #undef private
 #undef protected
 
-#include "acl.h"
+#include "acl/acl.h"
 #include "acl_ge_stub.h"
-#include "acl_base.h"
+#include "acl/acl_base.h"
 #include "model_desc_internal.h"
 #include "vector.h"
 #include "mmpa_api.h"
@@ -32,7 +32,7 @@
 using namespace std;
 using namespace testing;
 
-class AclDescTest : public testing::Test {
+class AclMdlDescTest : public testing::Test {
  protected:
   void SetUp(){
     ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
@@ -193,25 +193,25 @@ Status GetModelDescInfoFromMem_Fail_Invoke(const ModelData *modelData,
   return ACL_ERROR_GE_FAILURE;
 }
 
-TEST_F(AclDescTest, aclmdlCreateDesc_mmMallocErr) {
+TEST_F(AclMdlDescTest, aclmdlCreateDesc_mmMallocErr) {
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_EQ(desc, nullptr);
 }
 
-TEST_F(AclDescTest, TestAclMdlDesc_Success) {
+TEST_F(AclMdlDescTest, TestAclMdlDesc_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   aclError ret = aclmdlDestroyDesc(desc);
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, TestAclMdlDesc_Fail) {
+TEST_F(AclMdlDescTest, TestAclMdlDesc_Fail) {
   aclError ret = aclmdlDestroyDesc(nullptr);
   EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDesc_Sussess) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_Sussess) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
 
@@ -235,12 +235,12 @@ TEST_F(AclDescTest, Test_aclmdlGetDesc_Sussess) {
   EXPECT_EQ(acl_ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDesc_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_Fail) {
   aclError ret = aclmdlGetDesc(nullptr, 1);
   EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDesc_GE_GetModelDescInfo_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_GE_GetModelDescInfo_Fail) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
 
@@ -252,7 +252,7 @@ TEST_F(AclDescTest, Test_aclmdlGetDesc_GE_GetModelDescInfo_Fail) {
   EXPECT_EQ(acl_ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDescFromFile_Sussess) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDescFromFile_Sussess) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   const char *path = "/home";
@@ -276,13 +276,13 @@ TEST_F(AclDescTest, Test_aclmdlGetDescFromFile_Sussess) {
   EXPECT_EQ(acl_ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDescFromFile_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDescFromFile_Fail) {
   const char *path = "/home";
   aclError ret = aclmdlGetDescFromFile(nullptr, path);
   EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDescFromMem_Sussess) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDescFromMem_Sussess) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   const int modelValue = 1;
@@ -305,14 +305,14 @@ TEST_F(AclDescTest, Test_aclmdlGetDescFromMem_Sussess) {
   EXPECT_EQ(acl_ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetDescFromMem_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetDescFromMem_Fail) {
   const int modelValue = 1;
   const int *model = &modelValue;
   aclError ret = aclmdlGetDescFromMem(nullptr, &model, 1024);
   EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
-TEST_F(AclDescTest, Test_GE_LoadDataFromFile_Fail) {
+TEST_F(AclMdlDescTest, Test_GE_LoadDataFromFile_Fail) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   const char *path = "/home";
@@ -325,7 +325,7 @@ TEST_F(AclDescTest, Test_GE_LoadDataFromFile_Fail) {
   EXPECT_EQ(acl_ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_GE_GetModelDescInfoFromMem_Fail) {
+TEST_F(AclMdlDescTest, Test_GE_GetModelDescInfoFromMem_Fail) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   const char *path = "/home";
@@ -353,7 +353,7 @@ TEST_F(AclDescTest, Test_GE_GetModelDescInfoFromMem_Fail) {
   EXPECT_EQ(acl_mem_ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetNumInputs_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetNumInputs_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   size_t nums = aclmdlGetNumInputs(desc);
@@ -362,12 +362,12 @@ TEST_F(AclDescTest, Test_aclmdlGetNumInputs_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetNumInputs_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetNumInputs_Fail) {
   size_t ret = aclmdlGetNumInputs(nullptr);
   EXPECT_EQ(ret, 0);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetNumOutputs_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetNumOutputs_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   size_t nums = aclmdlGetNumOutputs(desc);
@@ -376,12 +376,12 @@ TEST_F(AclDescTest, Test_aclmdlGetNumOutputs_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetNumOutputs_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetNumOutputs_Fail) {
   size_t ret = aclmdlGetNumOutputs(nullptr);
   EXPECT_EQ(ret, 0);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputSizeByIndex_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputSizeByIndex_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->inputDesc, sizeof(aclmdlTensorDesc));
@@ -405,7 +405,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputSizeByIndex_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputSizeByIndex_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputSizeByIndex_Fail) {
   //1. modelDesc is NULL
   size_t ret = aclmdlGetInputSizeByIndex(nullptr, 0);
   EXPECT_EQ(ret, 0);
@@ -433,7 +433,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputSizeByIndex_Fail) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputSizeByIndex_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputSizeByIndex_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->outputDesc, sizeof(aclmdlTensorDesc));
@@ -457,12 +457,12 @@ TEST_F(AclDescTest, Test_aclmdlGetOutputSizeByIndex_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputSizeByIndex_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputSizeByIndex_Fail) {
   size_t ret = aclmdlGetOutputSizeByIndex(nullptr, 0);
   EXPECT_EQ(ret, 0);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputNameByIndex_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputNameByIndex_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->inputDesc, sizeof(aclmdlTensorDesc));
@@ -486,12 +486,12 @@ TEST_F(AclDescTest, Test_aclmdlGetInputNameByIndex_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputNameByIndex_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputNameByIndex_Fail) {
   string name = aclmdlGetInputNameByIndex(nullptr, 0);
   EXPECT_EQ(name, "");
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputNameByIndex_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputNameByIndex_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->outputDesc, sizeof(aclmdlTensorDesc));
@@ -515,12 +515,12 @@ TEST_F(AclDescTest, Test_aclmdlGetOutputNameByIndex_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputNameByIndex_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputNameByIndex_Fail) {
   string name = aclmdlGetOutputNameByIndex(nullptr, 0);
   EXPECT_EQ(name, "");
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputFormat_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputFormat_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->inputDesc, sizeof(aclmdlTensorDesc));
@@ -544,12 +544,12 @@ TEST_F(AclDescTest, Test_aclmdlGetInputFormat_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputFormat_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputFormat_Fail) {
   size_t ret = aclmdlGetInputFormat(nullptr, 0);
   EXPECT_EQ(ret, ACL_FORMAT_UNDEFINED);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputFormat_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputFormat_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->outputDesc, sizeof(aclmdlTensorDesc));
@@ -573,12 +573,12 @@ TEST_F(AclDescTest, Test_aclmdlGetOutputFormat_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputFormat_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputFormat_Fail) {
   size_t ret = aclmdlGetOutputFormat(nullptr, 0);
   EXPECT_EQ(ret, ACL_FORMAT_UNDEFINED);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDataType_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDataType_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->inputDesc, sizeof(aclmdlTensorDesc));
@@ -602,12 +602,12 @@ TEST_F(AclDescTest, Test_aclmdlGetInputDataType_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDataType_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDataType_Fail) {
   size_t ret = aclmdlGetInputDataType(nullptr, 0);
   EXPECT_EQ(ret, ACL_DT_UNDEFINED);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputDataType_Success) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputDataType_Success) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
   InitVector(&desc->outputDesc, sizeof(aclmdlTensorDesc));
@@ -631,18 +631,18 @@ TEST_F(AclDescTest, Test_aclmdlGetOutputDataType_Success) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputDataType_Fail) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputDataType_Fail) {
   size_t ret = aclmdlGetOutputDataType(nullptr, 0);
   EXPECT_EQ(ret, ACL_DT_UNDEFINED);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDims_paramNull) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDims_paramNull) {
   aclmdlIODims dims;
   aclError ret = aclmdlGetInputDims(nullptr, 3, &dims);
   EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDims_paramErr) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDims_paramErr) {
   EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetModelDescInfo(_, _))
       .WillOnce(Invoke(GetModelDescInfo_Invoke));
   aclmdlDesc *desc = aclmdlCreateDesc();
@@ -664,7 +664,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputDims_paramErr) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDims_normal) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDims_normal) {
   EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetModelDescInfo(_, _))
       .WillOnce(Invoke(GetModelDescInfo_Invoke));
   aclmdlDesc *desc = aclmdlCreateDesc();
@@ -683,7 +683,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputDims_normal) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputDims) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputDims) {
   EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetModelDescInfo(_, _))
       .WillOnce(Invoke(GetModelDescInfo_Invoke));
   aclmdlDesc *desc = aclmdlCreateDesc();
@@ -705,7 +705,7 @@ TEST_F(AclDescTest, Test_aclmdlGetOutputDims) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_paramNull) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_paramNull) {
   const char *str = aclmdlGetTensorRealName(nullptr, "abc");
   EXPECT_EQ(str, nullptr);
 }
@@ -765,7 +765,7 @@ aclmdlDesc *ModelDescConstruct_For_GetRealTensorName() {
   return mdlDesc;
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDims_normal_ConvertTensorNameLegal) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDims_normal_ConvertTensorNameLegal) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -777,7 +777,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputDims_normal_ConvertTensorNameLegal) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDims_normal_TransConvertTensorNameToLegal) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDims_normal_TransConvertTensorNameToLegal) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -799,7 +799,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputDims_normal_TransConvertTensorNameToLegal
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_GetRealTensorNamesSucc_input) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_GetRealTensorNamesSucc_input) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   aclmdlIODims dims0;
@@ -820,7 +820,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_GetRealTensorNamesSucc_input) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_GetRealTensorNamesSucc_output) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_GetRealTensorNamesSucc_output) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
 
@@ -835,7 +835,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_GetRealTensorNamesSucc_output) 
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_nameInvalidFormat) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_nameInvalidFormat) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -850,7 +850,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealE
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_indexNotDigit) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_indexNotDigit) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();  // mdlDesc include three inputs and one output.
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -862,7 +862,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealE
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_prefixErr) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_prefixErr) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -873,7 +873,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealE
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_indexNotExist) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealErr_indexNotExist) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -885,7 +885,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_abnormal_TransTensorNameToRealE
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_TransTensorNameToRealSucc) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_TransTensorNameToRealSucc) {
   aclmdlDesc *mdlDesc = ModelDescConstruct_For_GetRealTensorName();
   EXPECT_NE(mdlDesc, nullptr);
   mdlDesc->modelId = 0;
@@ -897,7 +897,7 @@ TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_TransTensorNameToRealSucc) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputIndexByName_abnormal) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputIndexByName_abnormal) {
   aclmdlDesc *desc = aclmdlCreateDesc();
   EXPECT_NE(desc, nullptr);
 
@@ -914,7 +914,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputIndexByName_abnormal) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputIndexByName_normal) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputIndexByName_normal) {
   EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetModelDescInfo(_, _))
       .WillOnce(Invoke(GetModelDescInfo_Invoke));
   aclmdlDesc *desc = aclmdlCreateDesc();
@@ -936,7 +936,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputIndexByName_normal) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetOutputIndexByName) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetOutputIndexByName) {
   EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetModelDescInfo(_, _))
       .WillOnce(Invoke(GetModelDescInfo_Invoke));
   aclmdlDesc *desc = aclmdlCreateDesc();
@@ -957,7 +957,7 @@ TEST_F(AclDescTest, Test_aclmdlGetOutputIndexByName) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetInputDims_NumToStr) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetInputDims_NumToStr) {
   aclmdlDesc *mdlDesc = aclmdlCreateDesc();
 
   aclmdlTensorDesc tDesc0;
@@ -980,7 +980,7 @@ TEST_F(AclDescTest, Test_aclmdlGetInputDims_NumToStr) {
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(AclDescTest, Test_aclmdlGetRealTensorName_strncmp_valid_and_invalid_name) {
+TEST_F(AclMdlDescTest, Test_aclmdlGetRealTensorName_strncmp_valid_and_invalid_name) {
   aclmdlDesc *mdlDesc = aclmdlCreateDesc();
 
   aclmdlTensorDesc tDesc1;
