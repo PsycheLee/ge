@@ -51,9 +51,6 @@ TEST_F(UtConfigParser, parse_server_info_success) {
   setenv("SUPPORT_HOST_FLOWGW", "1", 1);
   std::string config_file = PathUtils::Join({data_path, "valid/server/numa_config.json"});
   std::map<std::string, std::string> options;
-  std::string rank_file = PathUtils::Join(
-      {data_path, "valid/server/rank_table_with_numa.json"});
-  options[OPTION_EXEC_RANK_TABLE_FILE] = rank_file;
   const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   ge::GetThreadLocalContext().SetGlobalOption(options);
   auto ret = ge::ConfigParser::ParseServerInfo(config_file, information);

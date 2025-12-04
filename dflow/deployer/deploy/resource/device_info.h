@@ -112,14 +112,6 @@ class DeviceInfo {
     return support_hcom_;
   }
 
-  inline void AddRankId(uint32_t rank_id) {
-    rank_list_.emplace_back(rank_id);
-  }
-
-  inline const std::vector<uint32_t> &GetRankList() const {
-    return rank_list_;
-  }
-
   inline void SetNodeMeshIndex(const std::vector<int32_t> &node_mesh_index) {
     node_mesh_index_.clear();
     for (auto index : node_mesh_index) {
@@ -191,7 +183,6 @@ class DeviceInfo {
   std::string host_ip_;
   std::string device_ip_;
   std::string resource_type_;
-  std::vector<uint32_t> rank_list_;
   std::vector<int32_t> node_mesh_index_;
   int32_t node_port_ = -1;
   bool support_flowgw_ = true;

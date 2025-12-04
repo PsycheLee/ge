@@ -131,12 +131,9 @@ Status LocalDeployer::Initialize() {
     device_info.SetNodeMeshIndex(node_config.node_mesh_index);
     device_info.SetSupportFlowgw(device_config.support_flowgw);
     device_info.SetSuperDeviceId(device_config.super_device_id);
-    if (device_config.rank_id != kInvalidRankId) {
-      device_info.AddRankId(device_config.rank_id);
-    }
+
     node_info_.AddDeviceInfo(device_info);
-    GELOGD("Local deployer add device successfully, device_id = %d, rank_id = %d.",
-           device_config.device_id, device_config.rank_id);
+    GELOGD("Local deployer add device successfully, device_id = %d.", device_config.device_id);
   }
 
   auto context_name = "local_context_" + std::to_string(mmGetPid());
@@ -230,12 +227,8 @@ Status RemoteDeployer::InitNodeInfoByDeviceList() {
     device_info.SetNodeMeshIndex(node_config_.node_mesh_index);
     device_info.SetSupportFlowgw(device_config.support_flowgw);
     device_info.SetSuperDeviceId(device_config.super_device_id);
-    if (device_config.rank_id != kInvalidRankId) {
-      device_info.AddRankId(device_config.rank_id);
-    }
     node_info_.AddDeviceInfo(device_info);
-    GELOGD("Remote deployer add device by device list successfully, device_id = %d, rank_id = %d.",
-           device_config.device_id, device_config.rank_id);
+    GELOGD("Remote deployer add device by device list successfully, device_id = %d.", device_config.device_id);
   }
   return SUCCESS;
 }

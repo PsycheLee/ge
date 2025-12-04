@@ -85,7 +85,6 @@ set(HELPER_COMMON_SRC_LIST
         $<$<STREQUAL:${PRODUCT_SIDE},host>:common/utils/deploy_location_cpu.cc>
         $<$<NOT:$<STREQUAL:${PRODUCT_SIDE},host>>:common/utils/deploy_location_npu.cc>
         common/config/config_parser.cc
-        common/config/rank_table_file_parser.cc
         common/config/numa_config_manager.cc
         common/config/configurations.cc
         common/config/device_debug_config.cc
