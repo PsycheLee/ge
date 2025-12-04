@@ -35,7 +35,7 @@ graphStatus InferShape4BNTrainingUpdate(gert::InferSymbolShapeContext *context) 
 }
 
 
-IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingUpdate).InferSymbolShape(InferShape4BNTrainingUpdate);
-IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingUpdateV3).InferSymbolShape(InferShape4BNTrainingUpdate);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingUpdate).InferSymbolShape(InferShape4BNTrainingUpdate);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingUpdateV3).InferSymbolShape(InferShape4BNTrainingUpdate);
 }
 } // namespace ge

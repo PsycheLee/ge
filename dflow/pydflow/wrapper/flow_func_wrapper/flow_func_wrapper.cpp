@@ -190,27 +190,27 @@ class PyFlowFuncLogger : public FlowFunc::FlowFuncLogger {
   void Debug(const char *fmt, ...) override {
     PYBIND11_OVERRIDE_PURE(void, FlowFunc::FlowFuncLogger, Debug, );
   }
-  void Error(const char *location_message, const char *user_message) {
+  void Error(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Error("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void Warn(const char *location_message, const char *user_message) {
+  void Warn(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Warn("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void Info(const char *location_message, const char *user_message) {
+  void Info(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Info("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void Debug(const char *location_message, const char *user_message) {
+  void Debug(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Debug("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void RunTypeError(const char *location_message, const char *user_message) {
+  void RunTypeError(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::RUN_LOG);
     logger.Error("%s%s[RUN]: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void RunTypeInfo(const char *location_message, const char *user_message) {
+  void RunTypeInfo(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::RUN_LOG);
     logger.Info("%s%s[RUN]: %s", location_message, GetLogExtHeader(), user_message);
   }
@@ -259,6 +259,7 @@ class PyFlowMsg : public FlowFunc::FlowMsg {
   }
 
   void SetRouteLabel(uint32_t route_label) override {
+    (void)route_label;
     PYBIND11_OVERRIDE_PURE(void, FlowFunc::FlowMsg, SetRouteLabel, );
   }
 
@@ -270,6 +271,7 @@ class PyFlowMsg : public FlowFunc::FlowMsg {
 class PyFlowMsgQueue : public FlowFunc::FlowMsgQueue {
  public:
   int32_t Dequeue(std::shared_ptr<FlowFunc::FlowMsg> &flow_msg, int32_t timeout) override {
+    (void)flow_msg;
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::FlowMsgQueue, Dequeue, );
   }
 
@@ -315,30 +317,31 @@ class PyMetaParams : public FlowFunc::MetaParams {
     PYBIND11_OVERRIDE_PURE(char *, FlowFunc::MetaParams, GetName, );
   }
 
-  std::shared_ptr<const FlowFunc::AttrValue> GetAttr(const char *attr_name) const {
+  std::shared_ptr<const FlowFunc::AttrValue> GetAttr(const char *attr_name) const override {
+    (void)attr_name;
     PYBIND11_OVERRIDE_PURE(std::shared_ptr<const FlowFunc::AttrValue>, FlowFunc::MetaParams, GetAttr, );
   }
 
-  size_t GetInputNum() const {
+  size_t GetInputNum() const override {
     PYBIND11_OVERRIDE_PURE(size_t, FlowFunc::MetaParams, GetInputNum, );
   }
 
-  size_t GetOutputNum() const {
+  size_t GetOutputNum() const override {
     PYBIND11_OVERRIDE_PURE(size_t, FlowFunc::MetaParams, GetOutputNum, );
   }
-  const char *GetWorkPath() const {
+  const char *GetWorkPath() const override {
     PYBIND11_OVERRIDE_PURE(char *, FlowFunc::MetaParams, GetWorkPath, );
   }
 
-  int32_t GetRunningDeviceId() const {
+  int32_t GetRunningDeviceId() const override {
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaParams, GetRunningDeviceId, );
   }
 
-  int32_t GetRunningInstanceId() const {
+  int32_t GetRunningInstanceId() const override {
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaParams, GetRunningInstanceId, );
   }
 
-  int32_t GetRunningInstanceNum() const {
+  int32_t GetRunningInstanceNum() const override {
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaParams, GetRunningInstanceNum, );
   }
 };
@@ -347,21 +350,28 @@ class PyMetaRunContext : public FlowFunc::MetaRunContext {
  public:
   std::shared_ptr<FlowFunc::FlowMsg> AllocTensorMsg(const std::vector<int64_t> &shape,
                                                     FlowFunc::TensorDataType data_type) override {
+    (void)data_type;
     PYBIND11_OVERRIDE_PURE(std::shared_ptr<FlowFunc::FlowMsg>, FlowFunc::MetaRunContext, AllocTensorMsg, );
   }
 
   std::shared_ptr<FlowFunc::FlowMsg> AllocTensorMsgWithAlign(const std::vector<int64_t> &shape,
                                                              FlowFunc::TensorDataType data_type,
                                                              uint32_t align) override {
+    (void)data_type;
     PYBIND11_OVERRIDE_PURE(std::shared_ptr<FlowFunc::FlowMsg>, FlowFunc::MetaRunContext, AllocTensorMsg, );
   }
 
   int32_t SetOutput(uint32_t out_idx, std::shared_ptr<FlowFunc::FlowMsg> out_msg) override {
+    (void)out_idx;
+    (void)out_msg;
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaRunContext, SetOutput, );
   }
 
   int32_t SetOutput(uint32_t out_idx, std::shared_ptr<FlowFunc::FlowMsg> out_msg,
                     const FlowFunc::OutOptions &options) override {
+    (void)out_idx;
+    (void)out_msg;
+    (void)options;
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaRunContext, SetOutput, );
   }
 
@@ -371,11 +381,14 @@ class PyMetaRunContext : public FlowFunc::MetaRunContext {
   }
 
   std::shared_ptr<FlowFunc::FlowMsg> AllocEmptyDataMsg(FlowFunc::MsgType msg_type) override {
+    (void)msg_type;
     PYBIND11_OVERRIDE_PURE(std::shared_ptr<FlowFunc::FlowMsg>, FlowFunc::MetaRunContext, AllocEmptyDataMsg, );
   }
 
   int32_t RunFlowModel(const char *model_key, const std::vector<std::shared_ptr<FlowFunc::FlowMsg>> &input_msgs,
                        std::vector<std::shared_ptr<FlowFunc::FlowMsg>> &output_msgs, int32_t timeout) override {
+    (void)model_key;
+    (void)input_msgs;
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaRunContext, RunFlowModel, );
   }
 

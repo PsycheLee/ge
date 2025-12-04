@@ -17,7 +17,6 @@
 #include <thread>
 
 #include "common/checker.h"
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
@@ -44,8 +43,8 @@ namespace loop {
 
 #define SET_MATMUL_ATTRS(OpType, Obj, Attr) \
     GE_WARN_ASSERT(Obj.Src() != nullptr); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetTranspose_x1(static_cast<int64_t>(matmul_attr.transpose_x1)); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetTranspose_x2(static_cast<int64_t>(matmul_attr.transpose_x2)); \
+    GET_IR_ATTR(OpType, (Obj).Src())->SetTranspose_x1(static_cast<int64_t>((Attr).transpose_x1)); \
+    GET_IR_ATTR(OpType, (Obj).Src())->SetTranspose_x2(static_cast<int64_t>((Attr).transpose_x2)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
     GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(static_cast<int64_t>(Attr.enable_hf32)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(0);
@@ -924,7 +923,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   template <typename T>
-  CseVar AscOp(const std::vector<CseVar> &vars) {
+  CseVar AscOp(const std::vector<CseVar> &vars) const {
     auto cse_key = CseKey<T>(vars);
     auto cached_var = LookUp(cse_key);
     if (cached_var.IsValid()) {
@@ -935,7 +934,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   template <typename T, size_t NUM_OUTPUTS, typename... Args>
-  std::vector<CseVar> MultiOutAscOp(Args... args) {
+  std::vector<CseVar> MultiOutAscOp(Args... args) const {
     auto cse_key = CseKey<T>(args...);
     auto cached_pack_var = LookUpMultiOut<NUM_OUTPUTS>(cse_key);
     if (!cached_pack_var.empty()) {

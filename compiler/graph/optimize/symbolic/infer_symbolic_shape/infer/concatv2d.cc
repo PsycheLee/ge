@@ -93,7 +93,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
   return GRAPH_SUCCESS;
 }
 
-graphStatus GetConcatDimValue(gert::InferSymbolShapeContext *context, size_t dim_index, int64_t &concat_dim) {
+graphStatus GetConcatDimValue(const gert::InferSymbolShapeContext *context, size_t dim_index, int64_t &concat_dim) {
   auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
   GE_UNSUPPORTED_IF_NULL(concat_dim_tensor);
   auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
@@ -140,9 +140,9 @@ graphStatus InferShape4Concat(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_GRAPH_SUCCESS(status);
   return InferShape4ConcatV2Common(context, concat_dim, false, 1U);
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Concat).InferSymbolShape(InferShape4Concat);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConcatD).InferSymbolShape(InferShape4ConcatV2D);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Concat).InferSymbolShape(InferShape4Concat);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConcatD).InferSymbolShape(InferShape4ConcatV2D);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
 }  // namespace
 }  // namespace ge

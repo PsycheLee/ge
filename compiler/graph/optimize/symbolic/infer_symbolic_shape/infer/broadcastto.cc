@@ -53,6 +53,6 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(BroadcastTo).InferSymbolShape(InferShape4BroadcastTo);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BroadcastTo).InferSymbolShape(InferShape4BroadcastTo);
 }  // namespace
 }  // namespace ge

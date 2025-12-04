@@ -51,7 +51,8 @@ class AddZeroPass : public PatternFusionPass {
     auto a = graph_builder.CreateInput(0);
     auto b = es::Const(graph_builder);
     auto add = es::Add(a, b);
-    auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset({add})));
+    auto graph = graph_builder.BuildAndReset({add});
+    auto pattern = std::make_unique<Pattern>(std::move(*graph));
     patterns.emplace_back(std::move(pattern));
     return patterns;
   }

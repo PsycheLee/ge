@@ -283,9 +283,9 @@ graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
   }
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Split).InferSymbolShape(InferShape4Split);
-IMPL_OP_INFER_SYMBOL_SHAPE(SplitV).InferSymbolShape(InferShape4SplitV);
-IMPL_OP_INFER_SYMBOL_SHAPE(SplitD).InferSymbolShape(InferShape4SplitD);
-IMPL_OP_INFER_SYMBOL_SHAPE(SplitVD).InferSymbolShape(InferShape4SplitVD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Split).InferSymbolShape(InferShape4Split);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SplitV).InferSymbolShape(InferShape4SplitV);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SplitD).InferSymbolShape(InferShape4SplitD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SplitVD).InferSymbolShape(InferShape4SplitVD);
 }  // namespace
 }  // namespace ge

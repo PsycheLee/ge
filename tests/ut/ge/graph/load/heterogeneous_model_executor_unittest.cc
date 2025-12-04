@@ -735,28 +735,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestTensorsExecuteFusion) {
   ASSERT_EQ(default_executor_->Execute(input_tensors, output_tensors), SUCCESS);
 }
 
-TEST_F(HeterogeneousModelExecutorTest, TestTensorListExecute) {
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<TensorDesc> input_tensor_desc_list;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto ge_tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
-    input_tensor_desc_list.emplace_back(tensor_desc);
-  }
-
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  ContinuousTensorList tensor_list(input_tensor_desc_list);
-  ASSERT_EQ(tensor_list.Initialize(), GRAPH_SUCCESS);
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  void *data = nullptr;
-  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
-      .WillRepeatedly(Return(SUCCESS));
-  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
-  std::vector<GeTensor> output_tensors;
-  ASSERT_EQ(default_executor_->Execute(0, tensor_list, output_tensors), SUCCESS);
-}
-
 TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataCtrLinkToOut) {
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);

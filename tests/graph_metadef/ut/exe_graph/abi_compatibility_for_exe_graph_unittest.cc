@@ -29,6 +29,7 @@ constexpr const size_t kShapeSize = 248U;
 constexpr const size_t kExpandDimsTypeSize = 48U;
 constexpr const size_t kStorageShapeSize = 536U;
 constexpr const size_t kStorageFormatSize = 96U;
+constexpr const size_t kVersionSize = 1U;
 constexpr const size_t kTensorDataSize = 72U;
 constexpr const size_t kTensorSize = 752U;
 constexpr const size_t kCompileTimeTensorDescSize = 144U;
@@ -114,8 +115,8 @@ TEST_F(AbiCompatibilityForExeGraphUT, Tensor_CheckMemLayoutNotChanged) {
   EXPECT_EQ(reinterpret_cast<uintptr_t>(&t.storage_format_) - reinterpret_cast<uintptr_t>(&t.storage_shape_),
             kStorageShapeSize);
   EXPECT_EQ(reinterpret_cast<uintptr_t>(&t.reserved_) - reinterpret_cast<uintptr_t>(&t.storage_format_),
-            kStorageFormatSize);
-  EXPECT_EQ(reinterpret_cast<uintptr_t>(&t.data_type_) - reinterpret_cast<uintptr_t>(&t.reserved_), 4);
+            kStorageFormatSize + kVersionSize);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(&t.data_type_) - reinterpret_cast<uintptr_t>(&t.reserved_), 3);
   EXPECT_EQ(reinterpret_cast<uintptr_t>(&t.tensor_data_) - reinterpret_cast<uintptr_t>(&t.data_type_),
             sizeof(ge::DataType));
   EXPECT_EQ(reinterpret_cast<uintptr_t>(&t.reserved_field_) - reinterpret_cast<uintptr_t>(&t.tensor_data_),

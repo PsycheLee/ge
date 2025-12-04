@@ -133,8 +133,8 @@ Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   std::vector<std::string> transTypeValue = {"TRANSPOSE_ND2ND_ONLY", "TRANSPOSE_ND2ND_102", "TRANSPOSE_ND2ND_0213",
                                              "TRANSPOSE_ND2ND_2103", "TRANSPOSE_ND2ND_021", "TRANSPOSE_ND2ND_210",
                                              "TRANSPOSE_ND2ND_0321", "TRANSPOSE_INVALID"};
-  GE_ASSERT_TRUE((uint8_t)transpose_type < transTypeValue.size());
-  ss << "AutoFuseTransposeType transposeType = AutoFuseTransposeType::" << transTypeValue[(uint8_t)transpose_type]
+  GE_ASSERT_TRUE(static_cast<uint8_t>(transpose_type) < transTypeValue.size());
+  ss << "AutoFuseTransposeType transposeType = AutoFuseTransposeType::" << transTypeValue[static_cast<uint8_t>(transpose_type)]
      << ";" << std::endl;
 
   /* 获取TilingData */

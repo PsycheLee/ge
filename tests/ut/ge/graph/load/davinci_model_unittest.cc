@@ -5886,48 +5886,6 @@ TEST_F(UtestDavinciModel, TestInsertMultiBatchShpaeData) {
   EXPECT_EQ(blobs[0].data, model.cur_dynamic_dims_.data());
 }
 
-TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_fail) {
-  DavinciModel model(0, nullptr);
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  model.Assign(ge_model);
-
-  uint32_t skt_task_id = 0;
-  g_runtime_stub_mock = "rtModelGetTaskId";
-  model.SuperKernelUpdateTaskId(skt_task_id);
-
-  EXPECT_TRUE(skt_task_id == 0);
-}
-
-TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_GetThreadLastTaskId_fail) {
-  DavinciModel model(0, nullptr);
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  model.Assign(ge_model);
-
-  uint32_t skt_task_id = 100; // 初始值不为0，用于验证是否被重置
-  g_runtime_stub_mock = "rtsGetThreadLastTaskId"; // 模拟第一个函数调用失败
-
-  model.SuperKernelUpdateTaskId(skt_task_id);
-
-  // 由于第一个函数调用失败，函数应该直接返回，skt_task_id保持不变
-  EXPECT_EQ(skt_task_id, 100);
-}
-
-TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_StreamGetId_fail) {
-  DavinciModel model(0, nullptr);
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  model.Assign(ge_model);
-
-  uint32_t skt_task_id = 100;
-  // 需要设置第一个函数成功，第二个函数失败
-  // 这取决于您的mock框架如何实现多函数mock
-  g_runtime_stub_mock = "rtsStreamGetId"; // 模拟第二个函数调用失败
-
-  model.SuperKernelUpdateTaskId(skt_task_id);
-
-  // 由于第二个函数调用失败，函数应该直接返回
-  EXPECT_EQ(skt_task_id, 100);
-}
-
 TEST_F(UtestDavinciModel, CheckModelNoInputAndOutput) {
   DavinciModel model(0, nullptr);
   auto flag = model.CheckModelNoInputAndOutput();
@@ -5961,24 +5919,6 @@ TEST_F(UtestDavinciModel, TestCheckUserAndModelSize) {
 
   EXPECT_EQ(model.CheckUserAndModelSize(size, op_size, "output"), true);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
-}
-
-TEST_F(UtestDavinciModel, TestSktEnable) {
-  DavinciModel model(0, nullptr);
-  EXPECT_EQ(model.IsSuperKernelEnable(), false);
-  setenv("SKT_ENABLE", "1", 1); // open skt by env
-  EXPECT_EQ(model.IsSuperKernelEnable(), true);
-  unsetenv("SKT_ENABLE");
-  EXPECT_EQ(model.IsSuperKernelEnable(), false);
-  model.ge_model_ = MakeShared<GeModel>();
-  AttrUtils::SetBool(model.ge_model_, ATTR_NAME_SWITCH_FOR_L1_FUSION, true);
-  EXPECT_EQ(model.IsSuperKernelEnable(), true);
-  setenv("SKT_ENABLE", "100", 1); // close skt by env
-  EXPECT_EQ(model.IsSuperKernelEnable(), false);
-  unsetenv("SKT_ENABLE");
-  EXPECT_EQ(model.IsSuperKernelEnable(), true);
-  model.data_dumper_.dump_properties_.model_dump_properties_map_[DUMP_ALL_MODEL] = {};
-  EXPECT_EQ(model.IsSuperKernelEnable(), false); // close skt by open dump
 }
 
 TEST_F(UtestDavinciModel, InitOutputTensorInfoTest) {

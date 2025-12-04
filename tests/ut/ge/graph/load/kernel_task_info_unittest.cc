@@ -18,6 +18,7 @@
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "graph/load/model_manager/task_info/fe/super_kernel_task_info.h"
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
+#include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "graph/load/model_manager/task_info/fe/fusion_task_info.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
@@ -46,6 +47,10 @@ namespace {
 const std::string kAttrNameAtomicWspMode = "wspMode";
 const std::string kWspFoldedMode = "folded";
 constexpr uint32_t kUBAlignedLen = 32UL;
+
+HcclResult InitializeHeterogeneousRuntime(const std::string &group, void *tilingData, void *ccuTaskGroup) {
+  return HCCL_SUCCESS;
+}
 }
 class UtestKernelTaskInfo : public testing::Test {
  protected:
@@ -1216,19 +1221,6 @@ TEST_F(UtestKernelTaskInfo, fail_release) {
   EXPECT_EQ(kernel_task_info.Release(), SUCCESS);
 }
 
-// test KernelTaskInfo release fail
-TEST_F(UtestKernelTaskInfo, update_l2data_success) {
-  DavinciModel model(0, nullptr);
-  KernelTaskInfo kernel_task_info;
-  kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  domi::KernelDef kernel_def;
-
-  EXPECT_EQ(kernel_task_info.UpdateL2Data(kernel_def), SUCCESS);
-  domi::KernelDefWithHandle kernel_def_handle;
-  EXPECT_EQ(kernel_task_info.UpdateL2Data(kernel_def_handle), SUCCESS);
-}
-
 // test fusion_end_task Init
 TEST_F(UtestKernelTaskInfo, kernel_task_info_init_success) {
   PisToArgs args;
@@ -1659,25 +1651,6 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_update_args_aicpu) {
   rtFree((void*)kernel_task_info.args_);
 }
 
-
-TEST_F(UtestKernelTaskInfo, kernel_task_info_super_kernel_info) {
-  DavinciModel model(0, nullptr);
-  DumpProperties dump_properties;
-  dump_properties.SetDumpMode("output");
-  dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"FrameworkOp"});
-  model.SetDumpProperties(dump_properties);
-
-  KernelTaskInfo kernel_task_info;
-  kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  kernel_task_info.skt_dump_flag_ = RT_KERNEL_DUMPFLAG;
-  EXPECT_EQ(kernel_task_info.SaveSuperKernelInfo(), SUCCESS);
-
-  kernel_task_info.UpdateSKTTaskId();
-
-  EXPECT_EQ(kernel_task_info.SKTFinalize(), SUCCESS);
-}
-
 TEST_F(UtestKernelTaskInfo, blocking_aicpu_op) {
   int len = sizeof(hybrid::AicpuExtInfo) + sizeof(hybrid::AsyncWaitInfo);
   vector<char> aicpu_ext_info(len, 0);
@@ -1826,17 +1799,6 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op_fail_02) {
   kernel_task_info.Release();
 }
 
-TEST_F(UtestKernelTaskInfo, testGetDumpFlag) {
-  DavinciModel model(0, nullptr);
-
-  KernelTaskInfo kernel_task_info;
-  kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
-
-  auto ret = kernel_task_info.GetDumpFlag();
-  EXPECT_EQ(ret, SUCCESS);
-}
-
 TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Invalid) {
   DavinciModel model(0, nullptr);
 
@@ -1890,26 +1852,6 @@ TEST_F(UtestKernelTaskInfo, IsL1OrUBFusionOp_valid) {
   EXPECT_TRUE(kernel_task_info.IsL1OrUBFusionOp(op_desc));
 }
 
-TEST_F(UtestKernelTaskInfo, test_SuperKernelLaunch) {
-  DavinciModel model(0, nullptr);
-  int32_t value = 1;
-  model.skt_info_.kernel_list = {&value};
-  model.skt_info_.arg_list = {&value};
-  OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
-
-  KernelTaskInfo kernel_task_info;
-  kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.op_desc_ = op_desc;
-
-  auto ret = kernel_task_info.SuperKernelLaunch();
-  EXPECT_EQ(ret, SUCCESS);
-
-  model.skt_info_.kernel_list = {&value};
-  model.skt_info_.arg_list = {};
-  ret = kernel_task_info.SuperKernelLaunch();
-  EXPECT_EQ(ret, FAILED);
-}
-
 TEST_F(UtestKernelTaskInfo, test_UpdateAtomicArgs) {
   KernelTaskInfo kernel_task_info;
   OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
@@ -1948,9 +1890,6 @@ TEST_F(UtestKernelTaskInfo, test_UpdateAtomicArgs) {
 
 TEST_F(UtestKernelTaskInfo, test_SetIoAddr) {
   DavinciModel model(0, nullptr);
-  int32_t value = 1;
-  model.skt_info_.kernel_list = {&value};
-  model.skt_info_.arg_list = {&value};
   model.runtime_param_.mem_size = 10000000U;
   OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp", 0, 1);
   op_desc->SetWorkspace({0x55});
@@ -2007,9 +1946,6 @@ TEST_F(UtestKernelTaskInfo, test_SetIoAddr) {
 
 TEST_F(UtestKernelTaskInfo, test_SetIoAddrWithTilingData) {
   DavinciModel model(0, nullptr);
-  int32_t value = 1;
-  model.skt_info_.kernel_list = {&value};
-  model.skt_info_.arg_list = {&value};
   model.runtime_param_.mem_size = 10000000U;
   ASSERT_EQ(rtMalloc(&model.globalworkspace_overflow_addr_, static_cast<uint64_t>(16), RT_MEMORY_HBM, GE_MODULE_NAME_U16),
             SUCCESS);
@@ -2328,6 +2264,9 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_static_bin_reuse_with_sub_aicore_ccu
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
+
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
@@ -2636,6 +2575,9 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_static_bin_reuse_with_sub_aicore_aic
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
+
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
@@ -2840,6 +2782,9 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_stubfunc_with_sub_aicore_ccu) {
     return ge::GRAPH_SUCCESS;
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
+
+  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
+  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();

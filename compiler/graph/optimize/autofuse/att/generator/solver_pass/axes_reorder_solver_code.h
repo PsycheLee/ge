@@ -1175,8 +1175,8 @@ bool AxesReorderSolver::Run(const bool is_trade_off, const bool is_block_loop_au
   return codes;
 }
 
-inline string GetAxesSolverSolverHead() {
-  string general_solver;
+inline std::string GetAxesSolverSolverHead() {
+  std::string general_solver;
   general_solver += GenConstraintType();
   general_solver += GenStructDef();
   general_solver += GenVariable();
@@ -1187,8 +1187,8 @@ inline string GetAxesSolverSolverHead() {
   return general_solver;
 }
 
-inline string GetAxesSolverSolverFunc() {
-  string general_solver;
+inline std::string GetAxesSolverSolverFunc() {
+  std::string general_solver;
   general_solver += GenInitAllVars();
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();

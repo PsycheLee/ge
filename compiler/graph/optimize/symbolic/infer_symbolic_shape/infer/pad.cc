@@ -102,7 +102,7 @@ graphStatus InferShape4PadD(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Pad).InferSymbolShape(InferShape4Pad);
-IMPL_OP_INFER_SYMBOL_SHAPE(PadD).InferSymbolShape(InferShape4PadD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Pad).InferSymbolShape(InferShape4Pad);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(PadD).InferSymbolShape(InferShape4PadD);
 }  // namespace
 }  // namespace ge

@@ -49,6 +49,6 @@ graphStatus InferShape4LayerNorm(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(LayerNorm).InferSymbolShape(InferShape4LayerNorm);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNorm).InferSymbolShape(InferShape4LayerNorm);
 } // namespace
 } // namespace ge

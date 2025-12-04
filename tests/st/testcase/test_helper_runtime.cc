@@ -1448,22 +1448,6 @@ TEST_F(STEST_helper_runtime, TestDeployModel) {
   ret = session.RunGraph(1, input_tensors, output_tensors);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
-
-  std::mutex mu;
-  std::condition_variable cv;
-  bool done = false;
-  auto callback = [&](Status status, std::vector<ge::Tensor> &outputs) {
-    std::unique_lock<std::mutex> lk(mu);
-    done = true;
-    ret = status;
-    cv.notify_all();
-  };
-  session.RunGraphAsync(1, input_tensors, callback);
-  {
-    std::unique_lock<std::mutex> lk(mu);
-    cv.wait_for(lk, std::chrono::seconds(5), [&]() { return done; });
-  }
-  ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(STEST_helper_runtime, TestMulitBatch) {

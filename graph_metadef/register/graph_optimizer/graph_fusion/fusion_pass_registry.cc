@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include "graph/debug/ge_log.h"
+#include "common/ge_common/ge_inner_error_codes.h"
 
 namespace fe {
 class FusionPassRegistry::FusionPassRegistryImpl {

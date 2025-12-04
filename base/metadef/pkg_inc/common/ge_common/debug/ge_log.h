@@ -14,9 +14,16 @@
 #include <cstdint>
 #include <cstring>
 #include <chrono>
-#include "common/ge_common/ge_inner_error_codes.h"
+#include <string>
+#include <sstream>
+
+#include "common/util/error_manager/error_manager.h"
 #include "base/err_msg.h"
 #include "dlog_pub.h"
+#include "common/ge_common/string_util.h"
+#include "common/ge_common/util.h"
+#include "ge_common/ge_api_error_codes.h"
+
 #ifdef __GNUC__
 #include <unistd.h>
 #include <sys/syscall.h>
@@ -34,17 +41,16 @@ extern "C" {
 // trace status of log
 enum TraceStatus { TRACE_INIT = 0, TRACE_RUNNING, TRACE_WAITING, TRACE_STOP };
 
-class GE_FUNC_VISIBILITY GeLog {
- public:
-  static uint64_t GetTid() {
+class GE_FUNC_VISIBILITY GeLog{public: static uint64_t GetTid(){
 #ifdef __GNUC__
     const uint64_t tid = static_cast<uint64_t>(syscall(__NR_gettid));
 #else
     const uint64_t tid = static_cast<uint64_t>(GetCurrentThreadId());
 #endif
-    return tid;
-  }
-};
+return tid;
+}
+}
+;
 
 inline bool IsLogEnable(const int32_t module_name, const int32_t log_level) {
   const int32_t enable = CheckLogLevel(module_name, log_level);
@@ -135,4 +141,213 @@ inline bool IsLogPrintStdout() {
 #ifdef __cplusplus
 }
 #endif
+
+#if !defined(__ANDROID__) && !defined(ANDROID)
+#define DOMI_LOGE(fmt, ...) GE_LOG_ERROR(GE_MODULE_NAME, (ge::FAILED), fmt, ##__VA_ARGS__)
+#else
+#include <android/log.h>
+#if defined(BUILD_VERSION_PERF)
+#define DOMI_LOGE(fmt, ...)
+#else
+// The Android system has strict log control. Do not modify the log.
+#define DOMI_LOGE(fmt, ...)                                                                                            \
+  __android_log_print(ANDROID_LOG_ERROR, "NPU_FMK", "%s %s(%d)::" #fmt, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#endif
+#endif
+
+// ge marco
+#define GE_LOGI_IF(condition, ...)                                                                                     \
+  if ((condition)) {                                                                                                   \
+    GELOGI(__VA_ARGS__);                                                                                               \
+  }
+
+#define GE_LOGW_IF(condition, ...)                                                                                     \
+  if ((condition)) {                                                                                                   \
+    GELOGW(__VA_ARGS__);                                                                                               \
+  }
+
+#define GE_LOGE_IF(condition, ...)                                                                                     \
+  if ((condition)) {                                                                                                   \
+    GELOGE((ge::FAILED), __VA_ARGS__);                                                                                 \
+  }
+
+// If expr is not SUCCESS, print the log and return the same value
+#define GE_CHK_STATUS_RET(expr, ...)                                                                                   \
+  do {                                                                                                                 \
+    const ge::Status _chk_status = (expr);                                                                             \
+    if (_chk_status != ge::SUCCESS) {                                                                                  \
+      GELOGE((ge::FAILED), __VA_ARGS__);                                                                               \
+      return _chk_status;                                                                                              \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not SUCCESS, print the log and do not execute return
+#define GE_CHK_STATUS(expr, ...)                                                                                       \
+  do {                                                                                                                 \
+    const ge::Status _chk_status = (expr);                                                                             \
+    if (_chk_status != ge::SUCCESS) {                                                                                  \
+      GELOGE(_chk_status, __VA_ARGS__);                                                                                \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not SUCCESS, return the same value
+#define GE_CHK_STATUS_RET_NOLOG(expr)                                                                                  \
+  do {                                                                                                                 \
+    const ge::Status _chk_status = (expr);                                                                             \
+    if (_chk_status != ge::SUCCESS) {                                                                                  \
+      return _chk_status;                                                                                              \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not GRAPH_SUCCESS, print the log and return FAILED
+#define GE_CHK_GRAPH_STATUS_RET(expr, ...)                                                                             \
+  do {                                                                                                                 \
+    if ((expr) != ge::GRAPH_SUCCESS) {                                                                                 \
+      REPORT_INNER_ERR_MSG("E19999", "Operator graph failed");                                                         \
+      GELOGE(ge::FAILED, __VA_ARGS__);                                                                                 \
+      return (ge::FAILED);                                                                                             \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not SUCCESS, print the log and execute a custom statement
+#define GE_CHK_STATUS_EXEC(expr, exec_expr, ...)                                                                       \
+  do {                                                                                                                 \
+    const ge::Status _chk_status = (expr);                                                                             \
+    GE_CHK_BOOL_EXEC(_chk_status == SUCCESS, exec_expr, __VA_ARGS__);                                                  \
+  } while (false)
+
+// If expr is not true, print the log and return the specified status
+#define GE_CHK_BOOL_RET_STATUS(expr, _status, ...)                                                                     \
+  do {                                                                                                                 \
+    const bool b = (expr);                                                                                             \
+    if (!b) {                                                                                                          \
+      REPORT_INNER_ERR_MSG("E19999", __VA_ARGS__);                                                                     \
+      GELOGE((_status), __VA_ARGS__);                                                                                  \
+      return (_status);                                                                                                \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is true, print info log and return the specified status
+#define GE_CHK_BOOL_RET_SPECIAL_STATUS(expr, _status, ...)                                                             \
+  do {                                                                                                                 \
+    const bool b = (expr);                                                                                             \
+    if (b) {                                                                                                           \
+      GELOGI(__VA_ARGS__);                                                                                             \
+      return (_status);                                                                                                \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not true, print the log and return the specified status
+#define GE_CHK_BOOL_RET_STATUS_NOLOG(expr, _status, ...)                                                               \
+  do {                                                                                                                 \
+    const bool b = (expr);                                                                                             \
+    if (!b) {                                                                                                          \
+      return (_status);                                                                                                \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not true, print the log and execute a custom statement
+#define GE_CHK_BOOL_EXEC(expr, exec_expr, ...)                                                                         \
+  {                                                                                                                    \
+    const bool b = (expr);                                                                                             \
+    if (!b) {                                                                                                          \
+      GELOGE(ge::FAILED, __VA_ARGS__);                                                                                 \
+      exec_expr;                                                                                                       \
+    }                                                                                                                  \
+  }
+
+// -----------------runtime related macro definitions-------------------------------
+// If expr is not RT_ERROR_NONE, print the log
+#define GE_CHK_RT(expr)                                                                                                \
+  do {                                                                                                                 \
+    const rtError_t _rt_err = (expr);                                                                                  \
+    if (_rt_err != RT_ERROR_NONE) {                                                                                    \
+      GELOGE(ge::RT_FAILED, "Call rt api failed, ret: 0x%X", _rt_err);                                                 \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is not RT_ERROR_NONE, print the log and execute the exec_expr expression
+#define GE_CHK_RT_EXEC(expr, exec_expr)                                                                                \
+  {                                                                                                                    \
+    const rtError_t _rt_ret = (expr);                                                                                  \
+    if (_rt_ret != RT_ERROR_NONE) {                                                                                    \
+      GELOGE(ge::RT_FAILED, "Call rt api failed, ret: 0x%X", _rt_ret);                                                 \
+      exec_expr;                                                                                                       \
+    }                                                                                                                  \
+  }
+
+// If expr is not RT_ERROR_NONE, print the log and return
+#define GE_CHK_RT_RET(expr)                                                                                            \
+  do {                                                                                                                 \
+    const rtError_t _rt_ret = (expr);                                                                                  \
+    if (_rt_ret != RT_ERROR_NONE) {                                                                                    \
+      REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<uint32_t>(_rt_ret));                \
+      GELOGE(ge::RT_FAILED, "Call rt api failed, ret: 0x%X", static_cast<uint32_t>(_rt_ret));                          \
+      return RT_ERROR_TO_GE_STATUS(_rt_ret);                                                                           \
+    }                                                                                                                  \
+  } while (false)
+
+// If expr is true, execute exec_expr without printing logs
+#define GE_IF_BOOL_EXEC(expr, exec_expr)                                                                               \
+  {                                                                                                                    \
+    if (expr) {                                                                                                        \
+      exec_expr;                                                                                                       \
+    }                                                                                                                  \
+  }
+
+// If make_shared is abnormal, print the log and execute the statement
+#define GE_MAKE_SHARED(exec_expr0, exec_expr1)                                                                         \
+  try {                                                                                                                \
+    exec_expr0;                                                                                                        \
+  } catch (const std::bad_alloc &) {                                                                                   \
+    GELOGE(ge::FAILED, "Make shared failed");                                                                          \
+    exec_expr1;                                                                                                        \
+  }
+
+#define GE_ERRORLOG_AND_ERRORMSG(_status, errormsg)                                                                    \
+  do {                                                                                                                 \
+    GELOGE((_status), "[Check][InnerData]%s", (errormsg));                                                             \
+    REPORT_INNER_ERR_MSG("E19999", "%s", (errormsg));                                                                  \
+  } while (false)
+
+#define GE_WARNINGLOG_AND_ERRORMSG(errormsg)                                                                           \
+  do {                                                                                                                 \
+    GELOGW("%s", (errormsg));                                                                                          \
+    REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),                                       \
+                              std::vector<const char_t *>({(errormsg)}));                                              \
+  } while (false)
+
+#define GE_CHK_LOG_AND_ERRORMSG(expr, _status, errormsg)                                                               \
+  do {                                                                                                                 \
+    const bool b = (expr);                                                                                             \
+    if (!b) {                                                                                                          \
+      GELOGE((_status), "%s", (errormsg));                                                                             \
+      REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),                                     \
+                                std::vector<const char_t *>({(errormsg)}));                                            \
+      return (_status);                                                                                                \
+    }                                                                                                                  \
+  } while (false)
+
+namespace ge {
+template<typename T>
+GE_FUNC_VISIBILITY std::string FmtToStr(const T &t) {
+  std::string fmt;
+  std::stringstream st;
+  st << "[" << t << "]";
+  fmt = st.str();
+  return fmt;
+}
+}  // namespace ge
+
+#define GE_LOGE(fmt, ...) GE_LOG_ERROR(GE_MODULE_NAME, ge::FAILED, fmt, ##__VA_ARGS__)
+
+// Only check error log
+#define GE_CHK_BOOL_ONLY_LOG(expr, ...)                                                                                \
+  do {                                                                                                                 \
+    const bool b = (expr);                                                                                             \
+    if (!b) {                                                                                                          \
+      GELOGI(__VA_ARGS__);                                                                                             \
+    }                                                                                                                  \
+  } while (false)
+
 #endif  // INC_COMMON_GE_COMMON_DEBUG_GE_LOG_H_

@@ -12,7 +12,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
@@ -27,43 +26,43 @@ graphStatus InferShape4ElementWise(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Abs).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxV2).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Relu).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Elu).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(HcomAllReduce).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(SigmoidGrad).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(IsNan).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Sign).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Exp).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Cast).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(LogicalNot).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Neg).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Sqrt).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Rsqrt).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(ZerosLike).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Sigmoid).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(BiasAdd).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Square).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Erf).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Reciprocal).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(LeakyRelu).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Tanh).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(RsqrtGrad).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Muls).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Identity).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(TensorMove).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Log).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Log1p).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxGradExt).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(IsFinite).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(StopGradient).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(ApplyGradientDescent).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(AssignAdd).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingReduceGrad).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Gelu).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(FusedMulAddN).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Softplus).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(BNInferenceD).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Abs).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SoftmaxV2).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Relu).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Elu).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(HcomAllReduce).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SigmoidGrad).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(IsNan).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Sign).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Exp).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Cast).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LogicalNot).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Neg).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Sqrt).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Rsqrt).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ZerosLike).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Sigmoid).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BiasAdd).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Square).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Erf).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Reciprocal).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LeakyRelu).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Tanh).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(RsqrtGrad).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Muls).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Identity).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(TensorMove).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Log).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Log1p).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SoftmaxGradExt).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(IsFinite).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StopGradient).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ApplyGradientDescent).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(AssignAdd).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingReduceGrad).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Gelu).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FusedMulAddN).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Softplus).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNInferenceD).InferSymbolShape(InferShape4ElementWise);
 } // namespace
 } // namespace ge

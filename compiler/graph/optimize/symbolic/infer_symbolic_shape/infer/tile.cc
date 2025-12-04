@@ -96,7 +96,7 @@ graphStatus InferShape4TileD(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Tile).InferSymbolShape(InferShape4Tile);
-IMPL_OP_INFER_SYMBOL_SHAPE(TileD).InferSymbolShape(InferShape4TileD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Tile).InferSymbolShape(InferShape4Tile);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(TileD).InferSymbolShape(InferShape4TileD);
 }  // namespace
 }  // namespace ge

@@ -205,7 +205,7 @@ ge::Status TilingCodeGenerator::GenTilingHead(const std::string &op_type,
                                           const TilingModelInfo &all_model_infos,
                                           const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res,
-                                          const EnableGroupParallels &enable_group_parallels) {
+                                          [[maybe_unused]] const EnableGroupParallels &enable_group_parallels) {
   GELOGI("Start to gen tiling head.");
   TilingCodeGenImplPtr impl =
       CreateTilingCodeGenImpl(op_type, config, all_model_infos, {}, IsUniqueGroups(all_model_infos));
@@ -217,7 +217,7 @@ ge::Status TilingCodeGenerator::GenTilingHead(const std::string &op_type,
 
 ge::Status TilingCodeGenerator::GenTilingBody(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
                                               const bool is_uniq_group, uint32_t cache_capacity,
-                                              const EnableGroupParallels &enable_group_parallels) {
+                                              [[maybe_unused]] const EnableGroupParallels &enable_group_parallels) {
   GELOGI("Start to gen tiling body.");
   TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(params.op_type, params.config, params.all_model_infos, {}, is_uniq_group);
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(params.config.type));

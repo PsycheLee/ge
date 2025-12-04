@@ -18,6 +18,7 @@
 #include "runtime/base.h"
 #include "framework/common/debug/ge_log.h"
 #include "runtime/mem.h"
+#include "common/ge_common/ge_inner_error_codes.h"
 
 namespace ge {
 class TsMemMall {

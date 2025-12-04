@@ -228,6 +228,7 @@ target_include_directories(graph PRIVATE
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${ASCEND_INSTALL_PATH}/include/graph
+    ${ASCEND_INSTALL_PATH}/include
 )
 
 target_link_options(graph PRIVATE
@@ -386,6 +387,8 @@ target_include_directories(atc_stub_graph PRIVATE
     ${METADEF_DIR}
     ${GE_METADEF_DIR}
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
+    ${ASCEND_INSTALL_PATH}/include
 )
 
 target_compile_options(atc_stub_graph PRIVATE
@@ -399,6 +402,7 @@ target_link_libraries(atc_stub_graph
     PRIVATE
         intf_pub
         mmpa_headers
+        c_sec
         slog_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
@@ -451,6 +455,7 @@ target_link_libraries(fwk_stub_graph
     PRIVATE
         intf_pub
         static_mmpa
+        c_sec
         -Wl,--no-as-needed
         slog
         json

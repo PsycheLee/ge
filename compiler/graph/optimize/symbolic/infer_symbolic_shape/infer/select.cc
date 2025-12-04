@@ -57,6 +57,6 @@ graphStatus InferShape4Select(gert::InferSymbolShapeContext *context) {
   *out_shape = *in_shape1;
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Select).InferSymbolShape(InferShape4Select);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Select).InferSymbolShape(InferShape4Select);
 }  // namespace
 }  // namespace ge

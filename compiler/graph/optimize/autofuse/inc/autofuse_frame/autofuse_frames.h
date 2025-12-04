@@ -17,8 +17,6 @@
 #ifndef __INC_AUTOFUSE_FRAME_AUTOFUSE_FRAME_H__
 #define __INC_AUTOFUSE_FRAME_AUTOFUSE_FRAME_H__
 
-#include <vector>
-
 namespace ge {
 extern "C" {
 class Counter;

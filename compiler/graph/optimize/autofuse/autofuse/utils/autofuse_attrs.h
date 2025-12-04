@@ -13,7 +13,6 @@
 #include <memory>
 #include <vector>
 
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "lowering/asc_lowerer/loop_common.h"
 #include "can_fuse/backend/fusion_decider.h"
 #include "autoschedule/axis_group.h"
@@ -57,6 +56,7 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
  public:
   AutoFuseAttrs() = default;
   AutoFuseAttrs(const AutoFuseAttrs &other) : fuse_type_(other.fuse_type_), asc_graph_(other.asc_graph_) {}
+  AutoFuseAttrs& operator=(const AutoFuseAttrs &other) = delete;
   [[nodiscard]] const std::shared_ptr<AscGraph> &GetAscGraph() const {
     return asc_graph_;
   }

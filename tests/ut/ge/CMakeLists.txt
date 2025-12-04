@@ -60,6 +60,7 @@ include_directories(${AIR_CODE_DIR}/runtime/v1)
 include_directories(${AIR_CODE_DIR}/api/session)
 include_directories(${AIR_CODE_DIR}/dflow/compiler/session)
 include_directories(${AIR_CODE_DIR}/inc)
+include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/inc/framework)
 include_directories(${AIR_CODE_DIR}/runtime/v2)
@@ -448,13 +449,12 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/zero_copy_offset.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/tbe_kernel_handle.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_format/args_format_utils.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/aicore_kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/aicpu_kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/cust_aicpu_kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/tiling_device_kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/kernel_handle.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/kernel_manager.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_manager/kernel_handle_utils.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/aicore_kernel_handles_manager.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/aicpu_kernel_handles_manager.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/cust_aicpu_kernel_handles_manager.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/kernel_handles_manager.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/model_kernel_handles_manager.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/cmo_addr_task_info.cc"
@@ -491,8 +491,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/ge/profiler_trace_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/stream_active_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/stream_switch_task_info.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/super_kernel/super_kernel.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/super_kernel/super_kernel_factory.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/task_info_factory.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_io_addrs_updater.cc"
@@ -506,7 +504,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc"
     "${AIR_CODE_DIR}/dflow/executor/flow_model_manager.cc"
-    "${AIR_CODE_DIR}/dflow/executor/continuous_tensor_list_impl.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
@@ -935,7 +932,6 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/memory_block_manager_unittest.cc"
     "graph/load/kernel_handle_unittest.cc"
     "graph/load/tbe_handle_store_unittest.cc"
-    "graph/load/super_kernel_factory_unittest.cc"
     "graph/load/task_info_unittest.cc"
     "graph/load/hccl_task_info_unittest.cc"
     "graph/load/kernel_ex_task_info_unittest.cc"
@@ -963,7 +959,6 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "hybrid/hybrid_davinci_model_unittest.cc"
     "graph/load/model_utils_unittest.cc"
     "graph/load/profiler_trace_task_info_unittest.cc"
-    "graph/load/super_kernel_unittest.cc"
     "graph/load/graph_loader_unittest.cc"
     "graph/load/stream_switch_task_info_unittest.cc"
     "graph/load/scattered_collection_unittest.cc"

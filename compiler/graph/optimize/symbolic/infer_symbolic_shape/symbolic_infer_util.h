@@ -12,7 +12,7 @@
 #include "ge_common/ge_api_types.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
-#include "base/registry/op_impl_register_v2_impl.h"
+#include "op_impl_infer_symbol_shape.h"
 
 namespace ge {
 const Expression kSymbolZero{Symbol(0)};

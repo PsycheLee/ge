@@ -23,7 +23,6 @@
 #include "exe_graph/runtime/symbolic_tensor.h"
 #include "register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include <common_error_codes.h>
@@ -41,10 +40,7 @@ std::vector<void *> GetVoidPtr(const std::vector<std::unique_ptr<T>> &outputs_ho
 }
 
 std::pair<gert::OpImplKernelRegistry::InferSymbolShapeKernelFunc, uint64_t> GetInferFunc(const std::string &op_type) {
-  const auto *const space_registry =
-      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(gert::OppImplVersionTag::kOpp).get();
-  GE_ASSERT_NOTNULL(space_registry);
-  const auto &functions = space_registry->GetOpImpl(op_type.c_str());
+  const auto &functions = gert::OpImplInferSymbolShapeRegistry::GetInstance().GetOpImpl(op_type.c_str());
   return std::make_pair(functions->infer_symbol_shape, functions->inputs_dependency);
 }
 

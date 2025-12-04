@@ -13,7 +13,6 @@
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 
 namespace ge {
 namespace {
@@ -30,34 +29,34 @@ graphStatus InferShape4BroadcastCommon(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Add).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Pow).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(AddV2).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Mul).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Less).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Sub).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(RealDiv).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Equal).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(NotEqual).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Greater).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Maximum).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Minimum).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(LogicalAnd).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(LogicalOr).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Div).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(LessEqual).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(SquaredDifference).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(GreaterEqual).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(DivNoNan).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(LeakyReluGrad).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReluGrad).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ConfusionSoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(BitwiseAnd).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(FloorDiv).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(FloorMod).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(EluGrad).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(TanhGrad).InferSymbolShape(InferShape4BroadcastCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(Axpy).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Add).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Pow).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(AddV2).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Mul).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Less).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Sub).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(RealDiv).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Equal).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(NotEqual).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Greater).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Maximum).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Minimum).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LogicalAnd).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LogicalOr).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Div).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LessEqual).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SquaredDifference).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(GreaterEqual).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(DivNoNan).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LeakyReluGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReluGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ConfusionSoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BitwiseAnd).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FloorDiv).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FloorMod).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(EluGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(TanhGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Axpy).InferSymbolShape(InferShape4BroadcastCommon);
 }  // namespace
 }  // namespace ge

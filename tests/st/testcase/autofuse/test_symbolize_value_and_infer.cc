@@ -36,7 +36,7 @@
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "base/registry/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/op_impl_infer_symbol_shape.h"
 #include "graph/operator_reg.h"
 
 #include <graph/manager/graph_manager.h>
@@ -138,7 +138,7 @@ graphStatus TestRepeatInferSymbolShapeFunc(gert::InferSymbolShapeContext *contex
   output->MutableDim(0) = expr;
   return ge::SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Repeat).InferSymbolShape(TestRepeatInferSymbolShapeFunc);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Repeat).InferSymbolShape(TestRepeatInferSymbolShapeFunc);
 }  // namespace
 TEST_F(SymbolizeValueST, test_symbolize_value_and_repeat_infer) {
   // dlog_setlevel(0, 0, 0);

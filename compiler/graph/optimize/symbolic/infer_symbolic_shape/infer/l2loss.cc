@@ -21,6 +21,6 @@ graphStatus InferShape4L2Loss(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(L2Loss).InferSymbolShape(InferShape4L2Loss);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(L2Loss).InferSymbolShape(InferShape4L2Loss);
 }  // namespace
 }  // namespace ge

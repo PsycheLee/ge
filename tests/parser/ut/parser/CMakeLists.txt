@@ -166,6 +166,7 @@ include_directories(${GE_METADEF_INC_DIR})
 include_directories(${GE_METADEF_INC_DIR}/external)
 include_directories(${GE_METADEF_INC_DIR}/register)
 include_directories(${GE_METADEF_INC_DIR}/graph/utils)
+include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 
 ############ libut_parser_register.a ############
 add_library(ut_parser_register STATIC
@@ -275,6 +276,7 @@ include_directories(${AIR_CODE_DIR}/parser/parser)
 include_directories(${AIR_CODE_DIR}/parser/onnx)
 include_directories(${AIR_CODE_DIR}/tests/parser)
 include_directories(${AIR_CODE_DIR}/inc/parser)
+include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/inc/register)

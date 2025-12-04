@@ -275,6 +275,17 @@ TEST_F(UtestGeApiV2, run_graph_with_stream) {
   ASSERT_NE(ret, SUCCESS);
 }
 
+TEST_F(UtestGeApiV2, run_graph_with_stream_not_find_graph_node) {
+  GEInitializeV2({});
+  vector<gert::Tensor> inputs;
+  vector<gert::Tensor> outputs;
+  std::map<AscendString, AscendString> options;
+  GeSession session(options);
+  auto ret = session.RunGraphWithStreamAsync(10, nullptr, inputs, outputs);
+  ASSERT_NE(ret, SUCCESS);
+  GEFinalizeV2();
+}
+
 TEST_F(UtestGeApiV2, build_graph_success) {
   vector<Tensor> inputs;
   std::map<AscendString, AscendString> options;
@@ -437,7 +448,7 @@ TEST_F(UtestGeApiV2, ge_session_test) {
   vector<gert::Tensor> outputs;
   EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
   EXPECT_EQ(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), FAILED);
-  EXPECT_NE(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
+  EXPECT_EQ(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
 
   RunCallback session_callback = nullptr;
   EXPECT_EQ(session.RegisterCallBackFunc("1", session_callback), SUCCESS);
@@ -2212,5 +2223,11 @@ TEST_F(UtestGeApiV2, QueryUnregisteredIr) {
   using OutType = std::vector<std::pair<AscendString, AscendString>>;
   OutType inputs, outputs, attrs;
   EXPECT_NE(GetRegisteredIrDef("QueryIrTestOpNotRegistered", inputs, outputs, attrs), SUCCESS);
+}
+
+TEST_F(UtestGeApiV2, QuerySameVersionIr) {
+  EXPECT_TRUE(::IsIrRepSupport(INFERENCE_RULE));
+  EXPECT_FALSE(::IsIrRepSupport("future_new_feature_rule"));
+  EXPECT_FALSE(::IsIrRepSupport(""));
 }
 }  // namespace ge
