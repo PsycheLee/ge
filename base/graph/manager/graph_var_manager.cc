@@ -118,7 +118,7 @@ Status VarResource::GetFileConstantReuseAddr(const OpDescPtr &op_desc,
     return FAILED;
   }
 
-  const auto reuse_key = file_constant_var_map_.find(file_name);
+  const auto reuse_key = file_constant_var_map_.find(file_name + ":" + std::to_string(fileconstant_info.weight_offset));
   if (reuse_key == file_constant_var_map_.cend()) {
     // no reusable find.
     return FAILED;
@@ -196,8 +196,9 @@ Status VarResource::GetReuseAddr(const OpDescPtr &op_desc, uint8_t **const dev_p
 void VarResource::CheckAndCacheFileConstantVar(const OpDescPtr &op_desc, const std::string &var_key) {
   if ((op_desc != nullptr) && (op_desc->GetType() == FILECONSTANT)) {
     const auto file_constant_info = FileConstantUtils::GetFileConstantInfo(op_desc);
-    if (file_constant_var_map_.find(file_constant_info.weight_path) == file_constant_var_map_.end()) {
-      file_constant_var_map_[file_constant_info.weight_path] = var_key;
+    const auto key = file_constant_info.weight_path + ":" + std::to_string(file_constant_info.weight_offset);
+    if (file_constant_var_map_.find(key) == file_constant_var_map_.end()) {
+      file_constant_var_map_[key] = var_key;
     }
   }
 }

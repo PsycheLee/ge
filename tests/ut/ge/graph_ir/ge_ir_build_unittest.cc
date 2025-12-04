@@ -655,6 +655,17 @@ TEST(UtestIrCommon, check_param_failed) {
   ret = CheckLogParamValidAndSetLogLevel(param_invalid);
 }
 
+TEST(UtestIrCommon, check_external_weight_param_succ) {
+  Status ret = CheckExternalWeightParamValid("0");
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = CheckExternalWeightParamValid("1");
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = CheckExternalWeightParamValid("2");
+  EXPECT_EQ(ret, SUCCESS);
+}
+
 TEST(UtestIrBuild, aclgrphConvertToWeightRefreshableGraphs) {
   Graph graph = BuildIrConstGraph1();
   EXPECT_EQ(graph.GetAllNodes().size(), 5);
