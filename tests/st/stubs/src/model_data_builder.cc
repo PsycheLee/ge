@@ -16,7 +16,7 @@
 #include "framework/executor/ge_executor.h"
 #include "proto/task.pb.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "graph/utils/graph_utils.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "common/opskernel/ops_kernel_info_types.h"

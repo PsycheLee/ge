@@ -20,7 +20,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 
 namespace ge {

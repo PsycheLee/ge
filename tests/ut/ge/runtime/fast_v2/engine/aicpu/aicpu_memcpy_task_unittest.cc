@@ -12,7 +12,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "faker/aicpu_ext_info_faker.h"
 #include "register/kernel_registry_impl.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "graph/op_desc.h"
 #include "graph/def_types.h"
 #include "graph/compute_graph.h"

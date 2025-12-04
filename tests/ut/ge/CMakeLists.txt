@@ -898,6 +898,7 @@ set(COMMON_TEST_FILES
     "graph/utils/buffer_pool_graph_builder.cc"
     "test.cc"
     "graph/bin_cache/node_compile_cache_module_unittest.cc"
+    "${AIR_CODE_DIR}/tests/graph_metadef/depends/faker/plugin_manager_stub.cc"
 )
 
 set(HETEROGENEOUS_MODEL_TEST_FILES
