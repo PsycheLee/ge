@@ -13,6 +13,7 @@
 #include <unordered_set>
 #include "graph/range_vistor.h"
 #include "graph/ge_tensor.h"
+#include "graph/opp_impl_version.h"
 namespace ge {
 using std::map;
 using std::pair;

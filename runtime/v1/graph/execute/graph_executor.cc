@@ -159,7 +159,7 @@ Status GraphExecutor::SyncExecuteModel(const uint32_t model_id, const std::vecto
 }
 
 Status GraphExecutor::ExecuteGraph(const GraphId graph_id, const GeRootModelPtr &ge_root_model,
-                                   const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor) {
+                                   const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor) const {
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
   Status ret = SUCCESS;
@@ -204,7 +204,7 @@ Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, con
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args) {
+Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args) const {
   GraphId graph_id = args->graph_id;
   GELOGI("[GraphExecutor] Start to async execute graph, graph_id=%u", graph_id);
   GE_CHECK_NOTNULL(ge_root_model);

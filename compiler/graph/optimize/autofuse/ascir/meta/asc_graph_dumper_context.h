@@ -10,6 +10,7 @@
 #define _ASC_GRAPH_DUMPER_CONTEXT_H_
 #include <vector>
 #include <string>
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 namespace ascir {
 class AscGraphDumperContext {
  public:

@@ -15,6 +15,7 @@
 #include <set>
 #include <vector>
 #include "graph/graph.h"
+#include "graph_metadef/graph/node.h"
 
 namespace ge {
 struct StreamNode {
@@ -58,7 +59,7 @@ class StreamGraph {
   std::string DotEdges() const;
   std::string DotActives() const;
   std::string DotTailStr() const;
-  std::string DotId(const StreamNodePtr) const;
+  std::string DotId(const StreamNodePtr node) const;
 
  private:
   std::string name_;

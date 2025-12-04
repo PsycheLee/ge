@@ -30,6 +30,7 @@
 
 #include "common/ge_common/debug/ge_log.h"
 #include "external/ge_common/ge_api_types.h"
+#include "utils/node_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
