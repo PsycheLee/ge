@@ -35,7 +35,7 @@ class AdumpOpInfoBuilder {
     return *this;
   }
 
-  AdumpOpInfoBuilder &TersorInfo(std::vector<Adx::TensorInfo> &infos) {
+  AdumpOpInfoBuilder &TersorInfo(std::vector<Adx::TensorInfoV2> &infos) {
     for (auto &iter : infos) {
       info_.tensorInfos.emplace_back(iter);
     }
@@ -58,12 +58,12 @@ class AdumpOpInfoBuilder {
     return *this;
   }
 
-  const Adx::OperatorInfo &Build() const {
+  const Adx::OperatorInfoV2 &Build() const {
     return info_;
   }
 
  private:
-  Adx::OperatorInfo info_{};
+  Adx::OperatorInfoV2 info_{};
 };
 }  // namespace ge
 #endif
