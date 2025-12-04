@@ -252,7 +252,6 @@ ge::Status SplitFusionCaseGenerator::CollectBackwardNodes(const ge::AscNodePtr &
                                                           ge::AscNodePtr &broadcast_node) {
   std::set<ge::Node *> visited_nodes{load_node.get()};
   std::queue<ge::NodePtr> next_nodes;
-  bool broadcast_flag = false;
   bool has_broadcast_node = false;
   for (const auto &out_data_node : load_node->GetOutDataNodes()) {
     if (visited_nodes.emplace(out_data_node.get()).second) {
