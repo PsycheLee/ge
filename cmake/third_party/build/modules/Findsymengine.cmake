@@ -59,5 +59,7 @@ else()
             INSTALL_COMMAND $(MAKE) install
             EXCLUDE_FROM_ALL TRUE
             )
-    add_dependencies(symengine_build boost_build)
+    if(NOT BOOST_FOUND)
+        add_dependencies(symengine_build boost_build)
+    endif()
 endif()
