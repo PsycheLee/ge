@@ -3888,16 +3888,16 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
 
   std::string external_weight = std::to_string(0);
   (void)GetContext().GetOption(EXTERNAL_WEIGHT, external_weight);
-  const std::set<std::string> valid_options = {"", "0", "1"};
-  GE_ASSERT_TRUE(valid_options.count(external_weight) > 0U, "Invalid option value: %s = %s, only support empty, 0 or 1",
+  const std::set<std::string> valid_options = {"", "0", "1", "2"};
+  GE_ASSERT_TRUE(valid_options.count(external_weight) > 0U, "Invalid option value: %s = %s, only support empty, 0, 1 or 2",
                  EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
   GELOGI("Get option value success, %s = %s", EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
-  if (external_weight == "1") {
+  if (external_weight == kExternalWeightEnabled || external_weight == kExternalWeightCombined) {
     GE_TRACE_START(ComputeHashForConstNodes);
     GE_CHK_STATUS_RET(ComputeHashForConstNodes(compute_graph), "Failed to compute hash for const nodes");
     GE_COMPILE_TRACE_TIMESTAMP_END(ComputeHashForConstNodes, "GraphManager::ComputeHashForConstNodes");
     GE_TRACE_START(ConvertConstToFileConst);
-    GE_CHK_STATUS_RET(FileConstantUtils::ConvertConstToFileConst(compute_graph),
+    GE_CHK_STATUS_RET(FileConstantUtils::ConvertConstToFileConst(compute_graph, external_weight == kExternalWeightCombined),
                       "Failed to convert const to fileconstant.");
     GE_COMPILE_TRACE_TIMESTAMP_END(ConvertConstToFileConst, "FileConstantUtils::ConvertConstToFileConst");
   }

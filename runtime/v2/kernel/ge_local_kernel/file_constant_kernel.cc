@@ -62,7 +62,7 @@ ge::graphStatus CopyWeightFromFileAsync(const void *const curr_dev_ptr, const Fi
   std::string compress_nodes;
   compress_nodes.reserve(static_cast<size_t>(kBlockSize));
 
-  while ((!ifs.eof()) && (used_memory <= file_constant_info.file_length)) {
+  while ((!ifs.eof()) && (used_memory < file_constant_info.file_length)) {
     (void)ifs.read(&compress_nodes[0U], kBlockSize);
     auto copy_len_once = static_cast<size_t>(ifs.gcount());
     if ((file_constant_info.file_length - used_memory) < copy_len_once) {

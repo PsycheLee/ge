@@ -435,7 +435,7 @@ ge::Status GraphVarVisitor::LoadFileConstantToAddr(const ge::OpDescPtr &op_desc,
                     "Failed to get file path.");
   const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(session_id_);
   GE_ASSERT_NOTNULL(external_weight_manager);
-  if (!external_weight_manager->CheckAndSetWeightLoaded(file_path, device_id_)) {
+  if (!external_weight_manager->CheckAndSetWeightLoaded(file_path + ":" + std::to_string(offset), device_id_)) {
     int64_t weight_size = 0;
     GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetTensorSizeInBytes(var_instance.desc, weight_size),
                             "Failed to get file constant size by tensor desc.");
@@ -508,7 +508,7 @@ Status GraphVarVisitor::LoadFileConstantToDevice(const ExternalWeightManagerPtr 
 
   for (auto &helper : node_infos) {
     // different graphs' nodes may use same files
-    if (manager->CheckAndSetWeightLoaded(helper.file_path, device_id)) {
+    if (manager->CheckAndSetWeightLoaded(helper.file_path + ":" + std::to_string(helper.offset), device_id)) {
       GELOGD("File constant [%s], file path [%s] weight size [%ld] has been loaded to addr [%p], no need to reload.",
              helper.node_name.c_str(), helper.file_path.c_str(), helper.file_length, helper.dev_addr);
       continue;
