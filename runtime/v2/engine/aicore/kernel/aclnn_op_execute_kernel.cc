@@ -96,7 +96,7 @@ static void *GetFwkDataByIndex(KernelContext *context, size_t index) {
 ge::graphStatus ExecuteOpPrepare(KernelContext *context) {
   auto *op_prepare_context = reinterpret_cast<OpExecutePrepareContext *>(context);
   auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
-      GetFwkDataByIndex(context, static_cast<size_t>(OpExecutePrepareInputExtendIndex::kFwkData)));
+      GetFwkDataByIndex(context, static_cast<size_t>(1)));
   GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
   const auto op_execute_prepare_func =
       reinterpret_cast<OpImplRegisterV2::OpExecPrepareFunc>(aclnn_op_fwk_data->op_execute_prepare_func);
@@ -108,7 +108,7 @@ ge::graphStatus ExecuteOpPrepare(KernelContext *context) {
 ge::graphStatus ExecuteOpLaunch(KernelContext *context) {
   auto *op_launch_context = reinterpret_cast<OpExecuteLaunchContext *>(context);
   auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
-      GetFwkDataByIndex(context, static_cast<size_t>(OpExecuteLaunchInputIndex::kFwkData)));
+      GetFwkDataByIndex(context, static_cast<size_t>(4)));
   GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
   const auto op_execute_launch_func =
       reinterpret_cast<OpImplRegisterV2::OpExecLaunchFunc>(aclnn_op_fwk_data->op_execute_launch_func);
