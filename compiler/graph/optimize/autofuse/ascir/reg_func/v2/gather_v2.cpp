@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "ascendc_ir.h"
 #include "graph/symbolizer/symbolic_utils.h"
 

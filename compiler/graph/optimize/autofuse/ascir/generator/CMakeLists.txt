@@ -41,6 +41,7 @@ add_library(ascir_builtin_ops SHARED
 
 target_compile_options(ascir_builtin_ops PRIVATE
         -Wextra
+        -Wfloat-equal
 )
 
 target_link_options(ascir_builtin_ops PRIVATE

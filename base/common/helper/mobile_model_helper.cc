@@ -27,7 +27,6 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/omg/omg_inner_types.h"
 #include "mmpa/mmpa_api.h"
-#include "external/graph/types.h"
 #include "common/proto_util.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/file_utils.h"
@@ -247,8 +246,8 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
             int group_index;
             int arg_index;
 
-            KernelArgInfoWithShapeInfo(std::string type, std::string format, int group_index, int arg_index)
-                : type(type), format(format), group_index(group_index), arg_index(arg_index) {}
+            KernelArgInfoWithShapeInfo(std::string type_info, std::string format_info, int group_index_info, int arg_index_info)
+                : type(type_info), format(format_info), group_index(group_index_info), arg_index(arg_index_info) {}
 
             std::string ToString() const
             {

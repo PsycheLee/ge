@@ -372,6 +372,10 @@ add_library(codegen SHARED
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
 
+target_compile_options(codegen PRIVATE 
+    -Wfloat-equal -Wextra
+)
+
 target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}
     ${CODEGEN_DIR}/api_call

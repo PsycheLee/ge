@@ -114,7 +114,7 @@ class DecomposeLargeConstPass {
     const auto dtype_size = ge::GetSizeByDataType(value->GetTensorDesc().GetDataType());
     const auto num_elements = new_const_shape.IsScalar() ? 1 : new_const_shape.GetShapeSize();
     new_const_tensor->SetData(buffer, dtype_size * num_elements);
-    const auto op_desc = OpDescUtils::CreateConstOp(new_const_tensor);
+    const auto op_desc = OpDescUtils::CreateConstOpZeroCopy(new_const_tensor);
     GE_ASSERT_NOTNULL(op_desc);
     const auto new_const_node = graph->AddNode(op_desc);
     return new_const_node;
@@ -128,7 +128,7 @@ class DecomposeLargeConstPass {
     tensor_desc.Update(multiple_tensor_shape, FORMAT_ND, DT_INT64);
     tensor_desc.SetOriginShape(multiple_tensor_shape);
     multiple_tensor->SetData(PtrToPtr<int64_t, uint8_t>(multiples.data()), multiples.size() * sizeof(int64_t));
-    const auto op_desc = OpDescUtils::CreateConstOp(multiple_tensor);
+    const auto op_desc = OpDescUtils::CreateConstOpZeroCopy(multiple_tensor);
     GE_ASSERT_NOTNULL(op_desc);
     auto multiple_node = graph->AddNode(op_desc);
     return multiple_node;
