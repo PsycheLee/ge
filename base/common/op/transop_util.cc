@@ -25,12 +25,8 @@ TransOpUtil::TransOpUtil() {
                         {UNSQUEEZEV2, 0}, {EXPANDDIMS, 0}, {SQUEEZEV3, 0},  {UNSQUEEZEV3, 0}};
 
   for (size_t i = 0U; i < static_cast<size_t>(DataType::DT_MAX); ++i) {
-    if (i == DT_BOOL) {
-      continue;
-    }
     (void)precision_loss_table_.Add(i, DT_BOOL, true);
   }
-
   // floating point to int cause precisoin loss
   for (auto f_type : {DT_FLOAT, DT_FLOAT16, DT_DOUBLE, DT_BF16}) {
     for (auto i_type : {DT_INT32, DT_INT64}) {
