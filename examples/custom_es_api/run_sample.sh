@@ -14,6 +14,12 @@ if [ -z "${ASCEND_INSTALL_PATH}" ]; then
     echo "ASCEND_INSTALL_PATH does not exist"
     exit 1
 fi
+
+if [[ "${ASCEND_INSTALL_PATH}" != */latest ]]; then
+  echo "ERROR 环境变量请设置至 /latest 层级 当前值为： ${ASCEND_INSTALL_PATH}" >&2
+  exit 1
+fi
+
 echo "ASCEND_INSTALL_PATH is ${ASCEND_INSTALL_PATH}"
 
 echo "Start sourcing setenv.bash"
