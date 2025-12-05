@@ -20,6 +20,7 @@
 #include "exe_points/execution_order.h"
 #include "cache/compiled_model_cache.h"
 #include "compile_context.h"
+#include "api/session/session/inner_session.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
 
@@ -37,7 +38,6 @@ struct UserGraphExecution {
   std::vector<MemBlock *> inputs_memblocks;
   RunAsyncCallback callback{nullptr};
   void *stream{nullptr};
-  uint64_t session_id;
   const std::vector<gert::Tensor> *external_rt_inputs{nullptr};
   std::vector<gert::Tensor> *rt_outputs{nullptr};
   std::map<AscendString, AscendString> load_options;
@@ -56,7 +56,7 @@ std::vector<std::pair<K, V>> SortMapByValue(const std::map<K, V> &input_map, boo
 
 class JitExecutor {
  public:
-  static std::unique_ptr<JitExecutor> Create(GraphManager &graph_manager, UserGraphExecutionQueue &task_queue,
+  static std::unique_ptr<JitExecutor> Create(InnerSession &inner_session, UserGraphExecutionQueue &task_queue,
                                              ExecutionOrder &order, CompileContext &compile_context,
                                              CompiledModelCache &cmc, std::mutex &mutex);
 
@@ -66,17 +66,17 @@ class JitExecutor {
 
   bool IsUserGraphNeedRebuild();
 
-  Status CompileGraph(UserGraphExecution &task, uint64_t session_id);
+  Status CompileGraph(UserGraphExecution &task);
 
   Status LoadGraph(UserGraphExecution &task);
 
   Status Execute(UserGraphExecution &&task);
  private:
-  JitExecutor(GraphManager &graph_manager, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
+  JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, CompiledModelCache &cmc, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
-      rtStream_t stream, const std::map<AscendString, AscendString> &load_options, uint64_t session_id);
-  Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep, uint64_t session_id);
+                        rtStream_t stream, const std::map<AscendString, AscendString> &load_options);
+  Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
   Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, rtStream_t const stream,
                                      const std::vector<gert::Tensor> &inputs,
                                      std::vector<gert::Tensor> &outputs, ExecutionPoint *ep,
@@ -88,7 +88,7 @@ class JitExecutor {
   Status MallocOutputsForStatic(uint32_t guarded_ep_instance_id, const GuardedExecutionPoint *gep,
                                 std::vector<gert::Tensor> &outputs);
  private:
-  GraphManager &graph_manager_;
+  InnerSession &inner_session_;
   UserGraphExecutionQueue &task_queue_;
   ExecutionOrder &order_;
   CompileContext &compile_context_;

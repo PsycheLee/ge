@@ -13,7 +13,6 @@
 #undef private
 #include "ge_graph_dsl/graph_dsl.h"
 #include "common/share_graph.h"
-#include "common/memory/tensor_trans_utils.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "eager_style_graph_builder/esb_graph.h"
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
@@ -101,11 +100,9 @@ class UserHybridGraphManagerlUT : public testing::Test {
 
 TEST_F(UserHybridGraphManagerlUT, AddGraph_RemoveGraph_Success) {
   uint64_t session_id = 0;
-  ModelExecutor model_executor;
-  model_executor.Initialize({}, session_id);
-  GraphManager graph_manager;
-  graph_manager.Initialize({}, &model_executor);
-  UserGraphsManager user_graph_manager(graph_manager);
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
   UserHybridGraphManager user_hybrid_graph_manager(user_graph_manager);
 
   uint32_t user_graph_id = 0u;
@@ -122,16 +119,13 @@ TEST_F(UserHybridGraphManagerlUT, AddGraph_RemoveGraph_Success) {
 
   EXPECT_EQ(user_hybrid_graph_manager.Finalize(), SUCCESS);
   EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
-  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
 TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicGear) {
   uint64_t session_id = 0;
-  ModelExecutor model_executor;
-  model_executor.Initialize({}, session_id);
-  GraphManager graph_manager;
-  graph_manager.Initialize({}, &model_executor);
-  UserGraphsManager user_graph_manager(graph_manager);
+  InnerSession inner_session(session_id, {});
+  UserGraphsManager user_graph_manager(inner_session);
   UserHybridGraphManager user_hybrid_graph_manager(user_graph_manager);
 
   const uint32_t graph_id = 0;
@@ -149,16 +143,17 @@ TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicGear) {
   EXPECT_TRUE(user_hybrid_graph_manager.TryGetDynamicGraphId(graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id));
   user_hybrid_graph_manager.SetDynamicGearInfo(dynamic_gear_graph_id, dynamic_dims_info);
 
-  std::vector<gert::Tensor> inputs;
+  std::vector<ge::Tensor> inputs;
   uint32_t selected_graph_id = 0U;
   ASSERT_NE(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
                                                          inputs, selected_graph_id), SUCCESS);
-  inputs.resize(3);
+  inputs.emplace_back(Tensor());
+  inputs.emplace_back(Tensor());
+  inputs.emplace_back(Tensor());
   ASSERT_NE(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
                                                          inputs, selected_graph_id), SUCCESS);
 
   inputs.clear();
-  std::vector<ge::Tensor> ge_inputs;
   std::vector<int64_t> shape_1{4,3,4,224};
   Shape input_shape_1(shape_1);
   ge::TensorDesc tensor_desc_1(input_shape_1);
@@ -171,25 +166,19 @@ TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicGear) {
   Shape input_shape_3(shape_3);
   ge::TensorDesc tensor_desc_3(input_shape_3);
 
-  ge_inputs.emplace_back(Tensor(tensor_desc_1));
-  ge_inputs.emplace_back(Tensor(tensor_desc_2));
-  ge_inputs.emplace_back(Tensor(tensor_desc_3));
-  std::vector<gert::Tensor> gert_tensors;
-  TensorTransUtils::Tensors2GertTensors(ge_inputs, gert_tensors);
+  inputs.emplace_back(Tensor(tensor_desc_1));
+  inputs.emplace_back(Tensor(tensor_desc_2));
+  inputs.emplace_back(Tensor(tensor_desc_3));
 
   ASSERT_EQ(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
-                                                         gert_tensors, selected_graph_id), SUCCESS);
+                                                         inputs, selected_graph_id), SUCCESS);
   ASSERT_TRUE(selected_graph_id == dynamic_gear_graph_id);
-  graph_manager.Finalize();
 }
 
 TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicShape) {
   uint64_t session_id = 0;
-  ModelExecutor model_executor;
-  model_executor.Initialize({}, session_id);
-  GraphManager graph_manager;
-  graph_manager.Initialize({}, &model_executor);
-  UserGraphsManager user_graph_manager(graph_manager);
+  InnerSession inner_session(session_id, {});
+  UserGraphsManager user_graph_manager(inner_session);
   UserHybridGraphManager user_hybrid_graph_manager(user_graph_manager);
 
   const uint32_t graph_id = 0;
@@ -224,13 +213,10 @@ TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicShape) {
   inputs.emplace_back(Tensor(tensor_desc_2));
   inputs.emplace_back(Tensor(tensor_desc_3));
 
-  std::vector<gert::Tensor> gert_inputs;
-  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
   uint32_t selected_graph_id = 0U;
   ASSERT_EQ(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
-                                                         gert_inputs, selected_graph_id), SUCCESS);
+                                                         inputs, selected_graph_id), SUCCESS);
   ASSERT_TRUE(selected_graph_id == dynamic_shape_graph_id);
-  graph_manager.Finalize();
 }
 
 TEST_F(UserHybridGraphManagerlUT, RunGraphAsyncTest) {

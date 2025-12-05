@@ -128,9 +128,14 @@ void SetSessionDeviceId() {
   }
 }
 
-// GeSession的接口不需要这个检查，后续移动至ge_api.cc中
-Status CheckCompiledFlag(const GraphManager &InnerSession, uint32_t graph_id, bool expect_flag) {
-  if (InnerSession.GetCompiledFlag(graph_id) != expect_flag) {
+Status CheckCompiledFlag(const GraphManager &graph_manager, uint32_t graph_id, bool expect_flag) {
+  GraphNodePtr graph_node = nullptr;
+  const auto ret = graph_manager.GetGraphNode(graph_id, graph_node);
+  const auto check_ret = (ret == SUCCESS) && (graph_node != nullptr);
+  GE_CHK_BOOL_RET_STATUS(check_ret, GE_GRAPH_GRAPH_NOT_EXIST,
+      "Graph:%u does not exist in graph_map, check invalid", graph_id);
+
+  if (graph_node->GetCompiledFlag() != expect_flag) {
     const auto error_code = expect_flag ? GE_GRAPH_NOT_BUILT : UNSUPPORTED;
     const auto error_msg = expect_flag ?
         "Graph needs to be compiled first, graph_id=" + std::to_string(graph_id) :
@@ -139,6 +144,16 @@ Status CheckCompiledFlag(const GraphManager &InnerSession, uint32_t graph_id, bo
     REPORT_INNER_ERR_MSG("E19999", "%s", error_msg.c_str());
     return error_code;
   }
+  return SUCCESS;
+}
+
+Status SetCompiledFlag(const GraphManager &graph_manager, uint32_t graph_id, bool flag) {
+  GraphNodePtr graph_node = nullptr;
+  const auto ret = graph_manager.GetGraphNode(graph_id, graph_node);
+  const auto check_ret = (ret == SUCCESS) && (graph_node != nullptr);
+  GE_CHK_BOOL_RET_STATUS(check_ret, GE_GRAPH_GRAPH_NOT_EXIST,
+      "Graph:%u does not exist in graph_map, check invalid", graph_id);
+  graph_node->SetCompiledFlag(flag);
   return SUCCESS;
 }
 
@@ -182,14 +197,6 @@ Status InnerSession::Initialize() {
   if (is_initialized_) {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
-  }
-  user_graphs_manager_ = MakeShared<UserGraphsManager>(graph_manager_);
-  if (user_graphs_manager_ == nullptr) {
-    return MEMALLOC_FAILED;
-  }
-  user_hybrid_graph_manager_ = MakeShared<UserHybridGraphManager>(*user_graphs_manager_);
-  if (user_hybrid_graph_manager_ == nullptr) {
-    return MEMALLOC_FAILED;
   }
   GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options_));
 
@@ -276,12 +283,6 @@ Status InnerSession::Finalize() {
   if (dflow_session_impl_ != nullptr) {
     // must call before rtDeviceReset.
     GE_CHK_STATUS_RET(dflow_session_impl_->Finalize(), "[Finalize][DflowSession] failed.");
-  }
-  if (user_hybrid_graph_manager_ != nullptr) {
-    user_hybrid_graph_manager_->Finalize();
-  }
-  if (user_graphs_manager_ != nullptr) {
-    user_graphs_manager_->Finalize();
   }
   Status ret = InnerFinalize();
   if (ret != SUCCESS) {
@@ -398,8 +399,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
     GELOGI("Add graph to dflow session success, graph_id=%u");
     return SUCCESS;
   }
-  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
-  Status ret = user_hybrid_graph_manager_->AddGraph(graph_id, graph, options);
+  Status ret = graph_manager_.AddGraph(graph_id, graph, options, domi::GetContext());
   if (ret != SUCCESS) {
     GELOGE(ret, "[Add][Graph] failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "GraphManager AddGraph failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
@@ -414,7 +414,11 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
 }
 
 Status InnerSession::GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const {
-  return graph_manager_.GetOmeContextByGraphId(graph_id, ome_context);
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(graph_manager_.GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+  ome_context = graph_node->GetOmeContext();
+  return SUCCESS;
 }
 
 Status InnerSession::LoadGraph(const uint32_t graph_id,
@@ -450,9 +454,10 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
     }
   }
 
+  GeRootModelPtr ge_root_model = graph_node->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(graph_options);
-  GE_ASSERT_NOTNULL(user_graphs_manager_);
-  const auto ret = user_graphs_manager_->LoadGraph(graph_id, options, stream);
+  const auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
     for (const auto &iter : options) {
@@ -597,9 +602,8 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
   }
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
-  GE_ASSERT_NOTNULL(user_graphs_manager_);
   std::lock_guard<std::mutex> lock(build_run_mutex_);
-  const Status res = user_graphs_manager_->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs, session_id_);
+  const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
@@ -667,8 +671,7 @@ Status InnerSession::RemoveGraph(uint32_t graph_id) {
   GELOGD("Remove device id %u", device_id);
   (void)ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
   UpdateThreadContext(graph_id);
-  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
-  const Status ret = user_hybrid_graph_manager_->RemoveGraph(graph_id);
+  const Status ret = graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Remove][Graph] failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
@@ -792,9 +795,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
     const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, false);
     GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Check compiled flag failed, graph_id=%u", graph_id);
     UpdateThreadContext(graph_id);
-    GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
     GeRootModelPtr ge_root_model = nullptr;
-    ret = user_hybrid_graph_manager_->BuildGraph(graph_id, ge_inputs, session_id_);
+    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
   }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
@@ -829,8 +831,7 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
 
   std::vector<gert::Tensor> gert_tensors;
   GE_ASSERT_SUCCESS(ge::TensorTransUtils::Tensors2GertTensors(inputs, gert_tensors));
-  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
-  Status ret = user_hybrid_graph_manager_->RunGraphAsync(graph_id, gert_tensors, session_id_, callback_wrapper);
+  Status ret = graph_manager_.RunGraphAsync(graph_id, gert_tensors, session_id_, callback_wrapper);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
@@ -872,8 +873,7 @@ void InnerSession::UpdateThreadContext(uint32_t graph_id) {
 
 bool InnerSession::IsGraphNeedRebuild(uint32_t graph_id) {
   UpdateThreadContext(graph_id);
-  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
-  return user_hybrid_graph_manager_->IsGraphNeedRebuild(graph_id);
+  return graph_manager_.IsGraphNeedRebuild(graph_id);
 }
 
 Status InnerSession::GetAllVariables(std::map<std::string, GeTensorDesc> &all_variables) {
@@ -984,16 +984,16 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
   return dflow_session_impl_->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
 }
 
+
 Status InnerSession::CompileGraph(uint32_t graph_id) {
   if (dflow_session_impl_ != nullptr) {
     GE_CHK_STATUS_RET(dflow_session_impl_->CompileGraph(graph_id, {}), "Dflow compile graph failed, graph_id=%u.",
                       graph_id);
   } else {
     UpdateThreadContext(graph_id);
-    GE_ASSERT_NOTNULL(user_graphs_manager_);
-    const auto ret = user_graphs_manager_->CompileGraph(graph_id, session_id_);
+    const auto ret = graph_manager_.CompileGraph(graph_id, session_id_);
     GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
-    user_graphs_manager_->SetCompiledFlag(graph_id, true);
+    GE_ASSERT_SUCCESS(SetCompiledFlag(graph_manager_, graph_id, true));
   }
   GELOGI("[InnerSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
   return SUCCESS;
@@ -1003,8 +1003,8 @@ Status InnerSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   UpdateThreadContext(graph_id);
   const auto check_ret = CheckCompiledFlag(graph_manager_, graph_id, true);
   GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
-  GE_ASSERT_NOTNULL(user_graphs_manager_);
-  return user_graphs_manager_->GetCompiledGraphSummary(graph_id, summary);
+
+  return graph_manager_.GetCompiledGraphSummary(graph_id, summary);
 }
 
 Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
@@ -1073,12 +1073,18 @@ Status InnerSession::RegisterExternalAllocator(const void *const stream, Allocat
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
   GE_ASSERT_NOTNULL(allocator, "allocator is nullptr, session_id:%u.", session_id_);
 
-  return graph_manager_.RegisterExternalAllocator(stream, allocator);
+  GELOGI("[InnerSession:%lu]Register external allocator success, stream:%p, allocator:%p.",
+         session_id_, stream, allocator.get());
+  ExternalAllocatorManager::SetExternalAllocator(stream, allocator);
+  return SUCCESS;
 }
 
 Status InnerSession::UnregisterExternalAllocator(const void * const stream) const {
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
-  return graph_manager_.UnregisterExternalAllocator(stream);
+
+  GELOGI("[InnerSession:%lu]Unregister external allocator success, stream:%p.", session_id_, stream);
+  ExternalAllocatorManager::DeleteExternalAllocator(stream);
+  return SUCCESS;
 }
 
 Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const {
@@ -1133,11 +1139,6 @@ Status InnerSession::CheckPaRemappedResult(const uint64_t va, const uint64_t len
 Status InnerSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {
   return graph_manager_.ForkGraph(origin_graph_id, forked_graph_id);
 }
-
-bool InnerSession::GetCompiledFlag(uint32_t user_graph_id) const {
-  return user_hybrid_graph_manager_ != nullptr ? user_hybrid_graph_manager_->GetCompiledFlag(user_graph_id) : false;
-}
-
 Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
   GELOGI("[InnerSession:%lu] CompileGraph on session, graph_id=%u.", session_id_, graph_id);
   UpdateThreadContext(graph_id);
@@ -1151,7 +1152,7 @@ Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &i
   GeRootModelPtr ge_root_model = nullptr;
   const Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, ge_root_model, session_id_, true);
   GE_ASSERT_SUCCESS(ret, "[CompileGraph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-  user_graphs_manager_->SetCompiledFlag(graph_id, true);
+  GE_ASSERT_SUCCESS(SetCompiledFlag(graph_manager_, graph_id, true));
   GELOGI("[InnerSession:%lu] CompileGraph success, graph_id=%u.", session_id_, graph_id);
   return ret;
 }

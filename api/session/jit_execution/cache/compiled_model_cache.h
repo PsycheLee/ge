@@ -15,6 +15,7 @@
 #include "api/session/jit_execution/compile_context.h"
 #include "api/session/jit_execution/utils/compiled_model_cache_util.h"
 #include "api/session/jit_execution/utils/execution_order_util.h"
+#include "api/session/session/inner_session.h"
 
 namespace ge {
 
@@ -26,7 +27,7 @@ class CompiledModelCache {
  public:
   CompiledModelCache() = delete;
 
-  CompiledModelCache(uint32_t user_graph_id, CompileContext &context, GraphManager &graph_manager);
+  CompiledModelCache(uint32_t user_graph_id, CompileContext &context, InnerSession &inner_session);
 
   CompiledModelCache(const CompiledModelCache &) = delete;
 
@@ -50,7 +51,7 @@ class CompiledModelCache {
 
   CompileContext &compile_context_;
 
-  GraphManager &graph_manager_;
+  InnerSession &inner_session_;
 
   std::string user_graph_key_;
 

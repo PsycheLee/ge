@@ -47,13 +47,13 @@ class JitExecutorPool {
 class UserGraphControl {
  public:
   UserGraphControl(uint32_t user_graph_id, const ComputeGraphPtr &graph, CompileContext &compile_context,
-                   GraphManager &graph_manager)
+                   InnerSession &inner_session)
       : user_graph_id_(user_graph_id),
         order_(UserGraph({user_graph_id, graph})),
         compile_context_(compile_context),
-        graph_manager_(graph_manager),
+        inner_session_(inner_session),
         jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true),
-        cmc_(user_graph_id_, compile_context_, graph_manager_) {
+        cmc_(user_graph_id_, compile_context_, inner_session_) {
     auto ge_context = ge::GetThreadLocalContext();
     user_graph_exe_thread_ = std::thread(
       [this, ge_context]() mutable {
@@ -72,13 +72,11 @@ class UserGraphControl {
   Status AddGraphInstance();
   void RunGraphAsync(std::unique_ptr<UserGraphExecution> &task);
   Status ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> task);
-  Status CompileGraph(uint64_t session_id);
+  Status CompileGraph();
   CompiledGraphSummaryPtr GetCompiledGraphSummary();
   Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
-  bool GetCompiledFlag(uint32_t user_graph_id) const;
-  void SetCompiledFlag(uint32_t user_graph_id, bool flag);
   std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:
@@ -90,7 +88,7 @@ class UserGraphControl {
   uint32_t user_graph_id_;
   ExecutionOrder order_;
   CompileContext &compile_context_;
-  GraphManager &graph_manager_;
+  InnerSession &inner_session_;
   std::mutex compile_mutex_;
 
   std::mutex add_execution_mutex_;
