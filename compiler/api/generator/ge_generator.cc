@@ -38,7 +38,7 @@
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/opsproto_manager.h"
-#include "register/opp_so_manager.h"
+#include "base/registry/opp_package_utils.h"
 #include "register/op_lib_register_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -475,7 +475,7 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
   std::map<std::string, std::string> option_tmp;
   option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   (void)manager->Initialize(option_tmp);
-  OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
   ret = impl_->graph_manager_.Initialize(options);

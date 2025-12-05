@@ -34,7 +34,7 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "graph/model_serialize.h"
 #include "graph/opsproto_manager.h"
-#include "register/opp_so_manager.h"
+#include "base/registry/opp_package_utils.h"
 #include "register/op_lib_register_impl.h"
 #include "graph/utils/type_utils.h"
 #include "api/gelib/gelib.h"
@@ -235,7 +235,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
   ge::GetContext().Init();
