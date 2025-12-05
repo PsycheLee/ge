@@ -179,6 +179,8 @@ CustomPassContext::CustomPassContext() {
   }
 }
 
+CustomPassContext::~CustomPassContext() = default;
+
 void CustomPassContext::SetErrorMessage(const AscendString &error_message) {
   if (impl_ != nullptr) {
     impl_->SetErrorMessage(error_message);
@@ -190,6 +192,11 @@ AscendString CustomPassContext::GetErrorMessage() const {
     return impl_->GetErrorMessage();
   }
   return "";
+}
+
+graphStatus CustomPassContext::GetOptionValue(const AscendString &option_key, AscendString &option_value) const {
+  GE_ASSERT_NOTNULL(impl_);
+  return impl_->GetOptionValue(option_key, option_value);
 }
 
 StreamPassContext::StreamPassContext(int64_t current_max_stream_id) {
