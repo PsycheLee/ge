@@ -13,7 +13,7 @@
 
 #include <map>
 #include "acl/acl_base.h"
-#include "acl/acl_rt.h"
+#include "acl/acl_rt_impl.h"
 #include "runtime/mem_base.h"
 #include "log_inner.h"
 
@@ -59,8 +59,8 @@ namespace acl {
     int32_t UpdateOpSystemRunCfg(void *cfgAddr, uint32_t cfgLen);
 
     aclError HandleDefaultDeviceAndStackSize(const char_t *const configPath);
-    void HandleReleaseSourceByStream(aclrtStream stream, aclrtStreamState state, void *args);
-    void HandleReleaseSourceByDevice(int32_t deviceId, aclrtDeviceState state, void *args);
+    void HandleReleaseSourceByStream(aclrtStream stream, bool isCreate);
+    void HandleReleaseSourceByDevice(uint32_t devId, bool isReset);
 
     ACL_FUNC_VISIBILITY aclError GetAlignedAndPaddingSize(const size_t size, const bool isPadding, size_t &alignedSize);
 
