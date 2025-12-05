@@ -19,7 +19,7 @@
 namespace ge {
 class LowerSplitHelper {
  public:
-  explicit LowerSplitHelper(NodePtr fused_asc_backend_node);
+  explicit LowerSplitHelper(NodePtr asc_backend_node);
   graphStatus NeedLifting(bool &need_lifting);
  private:
   enum class SplitCase : int32_t {

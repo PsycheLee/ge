@@ -28,8 +28,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 using namespace gather_base;
-Status GatherRegApiCall::GetGatherCase(const Tensor &x1, const Tensor &x2, const Tensor &y,
-                                       std::string &result) const {
+Status GatherRegApiCall::GetGatherCase(const Tensor &x1, std::string &result) const {
   std::stringstream ss;
   const string single_axis = "0";
   const string begin_axis = "1";
@@ -163,7 +162,7 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
   x2.DtypeName(x2.dtype, dtypename);
   ss << dtypename << ", ";
   std::string case_;
-  if (GetGatherCase(x1, x2, y, case_) == ge::FAILED) {
+  if (GetGatherCase(x1, case_) == ge::FAILED) {
     GELOGE(ge::FAILED, "gather_dim status need add");
     return ge::FAILED;
   }
