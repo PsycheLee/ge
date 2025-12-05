@@ -142,7 +142,12 @@ class DecomposeLargeConstPass {
     GE_ASSERT_NOTNULL(new_const_node);
     GELOGD("value node %s added, shape = [%s]", new_const_node->GetNamePtr(),
            new_const_node->GetOpDesc()->GetOutputDesc(0).GetShape().ToString().c_str());
-
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyInCtrlEdges(node, new_const_node));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyOutCtrlEdges(node, new_const_node));
+    bool is_from_constant_folding = false;
+    const std::string kAttrName = "_is_from_constant_folding";
+    (void)AttrUtils::GetBool(node->GetOpDesc(), kAttrName, is_from_constant_folding);
+    (void)AttrUtils::SetBool(new_const_node->GetOpDesc(), kAttrName, is_from_constant_folding);
     const auto multiple_node = AddShapeNode(graph, tile_multiples);
     GE_ASSERT_NOTNULL(multiple_node);
     GELOGD("multiple node %s added, shape = [%s], value = %s", multiple_node->GetNamePtr(),
@@ -214,7 +219,9 @@ Status DecomposeLargeConstPass::TryDecompose(const NodePtr &node, bool &decompos
   const auto &op_desc = node->GetOpDesc();
   const auto &shape = op_desc->GetOutputDesc(0).GetShape();
   const auto dtype_size = ge::GetSizeByDataType(op_desc->GetOutputDesc(0).GetDataType());
-  GE_WARN_ASSERT(dtype_size > 0);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(dtype_size <= 0, SUCCESS, "skip process node: %s, dtype %s is not supported",
+                                 node->GetName().c_str(),
+                                 TypeUtils::DataTypeToSerialString(op_desc->GetOutputDesc(0).GetDataType()).c_str());
   const auto need_decompose = ((shape.GetShapeSize() * dtype_size) >= kLargeConstThreshold);
   GELOGD("const node: %s, element_num = %ld, dtype_size = %d, need decompose = %d", node->GetNamePtr(),
          shape.GetShapeSize(), dtype_size, need_decompose);

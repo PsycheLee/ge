@@ -49,8 +49,8 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   Status ConvertConcatToStores(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node);
   Status SplitConcats(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, bool &split);
   Status Prepare(const ge::AscNodePtr &concat_node, size_t concat_dim);
-  Status ReplaceWithStore(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &concat_node,
-                          const ge::InDataAnchorPtr &concat_in_anchor, const ge::Axis &replace_axis);
+  Status ReplaceWithStore(const ge::AscNodePtr &concat_node, const ge::InDataAnchorPtr &concat_in_anchor,
+                          const ge::Axis &replace_axis);
   Status ConvertSingleInput(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, size_t in_index,
                             size_t group_idx, ConcatDimAxisMap &repeat_to_axis_id);
   Status PropagateAxisChanges(ge::Node *start_node, const std::vector<ascir::AxisId> &new_axis_ids) const;
@@ -66,9 +66,10 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                     size_t start,
                                     size_t end);
   static Status CollectBackwardNodes(const ge::NodePtr &concat_node, std::vector<ge::AscNodePtr> &nodes);
-  Status CloneNonConcatNodes(::ascir::ImplGraph &owner_graph, const std::vector<ge::AscNodePtr> &nodes,
-                             const ge::Axis &new_axis, size_t index, std::vector<ge::InDataAnchorPtr> &in_anchors,
-                             const std::vector<ascir::AxisId> &new_axis_ids);
+  Status CloneNonConcatNodes(const ge::Axis &new_axis, size_t index,
+                             std::vector<ge::InDataAnchorPtr> &in_anchors,
+                             const std::vector<ascir::AxisId> &new_axis_ids,
+                             std::unordered_map<std::string, ge::NodePtr> &name_to_new_node);
   static ge::Status ReplaceAxis(const ge::AscNodePtr &node, size_t axis_index, const ge::Axis &to_axis,
                                 const std::vector<ascir::AxisId> &new_axis_ids);
   static ge::Status UpdateRepeatAndStrides(const ge::AscNodePtr &node, size_t axis_index,
@@ -79,6 +80,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   static Status MarkNoMergeFirstAxis(std::vector<ascir::ImplGraph> &graphs);
   bool KeepOriginGraph(const ge::AscNodePtr &concat_node) const;
   static bool IsSmallBlock(const ge::AscNodePtr &concat_node, size_t concat_dim);
+  static Status ReconnectIfShareSameAncestor(const std::unordered_map<std::string, ge::NodePtr> &name_to_node, const ge::InDataAnchorPtr &in_anchor);
 
   std::vector<ge::AscNodePtr> post_concat_nodes_;
   std::map<std::string, std::vector<int32_t>> out_node_name_to_indices_;
