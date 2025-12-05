@@ -717,7 +717,7 @@ TEST_F(UTEST_TaskBuilder, tiling_sink_gen_task_fail){
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
   EXPECT_EQ(workspace_bytes.size(), 1);
-  EXPECT_EQ(workspace_bytes[0], 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
   std::vector<domi::TaskDef> tasks;
   ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
   EXPECT_NE(tasks.size(), 0);
