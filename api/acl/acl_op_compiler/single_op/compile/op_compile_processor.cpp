@@ -96,7 +96,6 @@ aclError OpCompileProcessor::OpCompile(AclOp &aclOp)
     ACL_REQUIRES_TRUE(isInit_, ACL_ERROR_FAILURE, "[Init][Env]init env failed!");
     ACL_REQUIRES_OK(SetJitCompileDefaultValue());
     return AclOpResourceManager::GetInstance().GetOpModel(aclOp);
-    return ACL_SUCCESS;
 }
 
 aclError OpCompileProcessor::OpCompileAndDump(AclOp &aclOp, const char_t *const graphDumpPath,
