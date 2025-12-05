@@ -4336,6 +4336,7 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
 
   GraphUtils::DumpGEGraph(compute_graph, "Build", is_always_dump);
   GraphUtils::DumpGEGraphToOnnx(*compute_graph, "Build");
+  GraphUtils::DumpGEGraphToReadable(compute_graph, "Build");
   GE_ASSERT_SUCCESS(VerifyCommNodesOrderAfterBuild(compute_graph));
   return SetRunContext(graph_node);
 }
