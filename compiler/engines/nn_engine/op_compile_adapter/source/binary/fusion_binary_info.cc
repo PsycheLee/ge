@@ -137,10 +137,10 @@ void BinaryInfoBase::InsertBinaryInfoIntoMap(const std::string opType, const Sim
     if (simpleKeyMode == SimpleKeyModeType::SIMPLE_MODE) {
         dynParamMode = DynamicParamModeEnum::FOLDED_WITH_DESC;
     }
-    simpleKeyModeMap_.emplace(opType, simpleKeyMode);
-    optionalInputMode_.emplace(opType, inputMode);
-    simpleKeyMap_.emplace(opType, simpleKeyInfoMap);
-    opDynParamMode_.emplace(opType, dynParamMode);
+    simpleKeyModeMap_[opType] = simpleKeyMode;
+    optionalInputMode_[opType] = inputMode;
+    simpleKeyMap_[opType] = simpleKeyInfoMap;
+    opDynParamMode_[opType] = dynParamMode;
     return;
 }
 
@@ -303,7 +303,7 @@ bool BinaryInfoBase::GenerateSimpleKeyList(const std::string &opType, const nloh
         }
         for (auto simplifiedKey : simplifiedKeyList) {
             if (simpleKeyInfoMap.find(simplifiedKey) == simpleKeyInfoMap.end()) {
-                simpleKeyInfoMap.emplace(simplifiedKey, jsonPath);
+                simpleKeyInfoMap[simplifiedKey] = jsonPath;
             } else {
                 TE_WARNLOG("SimplifiedKey: [%s] already exists; it should be unique. jsonPath: [%s]",
                     simplifiedKey.dump().c_str(), jsonPath.c_str());
@@ -326,8 +326,8 @@ bool BinaryInfoBase::GenerateDtypeFormatMode(const std::string &opType, const nl
     GenerateInOutPutMode(opType, INPUTS, binaryInfoParams, inputMode);
     GenerateInOutPutMode(opType, OUTPUTS, binaryInfoParams, outputMode);
 
-    inputMode_.emplace(opType, inputMode);
-    outputMode_.emplace(opType, outputMode);
+    inputMode_[opType] = inputMode;
+    outputMode_[opType] = outputMode;
     return true;
 }
 
