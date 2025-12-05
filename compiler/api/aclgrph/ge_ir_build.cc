@@ -29,7 +29,7 @@
 #include "graph/ge_global_options.h"
 #include "graph/ge_tensor.h"
 #include "graph/opsproto_manager.h"
-#include "register/opp_so_manager.h"
+#include "base/registry/opp_package_utils.h"
 #include "register/op_lib_register_impl.h"
 #include "graph/passes/control_flow_and_stream/data_pass.h"
 #include "graph/passes/feature/net_output_pass.h"
@@ -280,7 +280,7 @@ static void LoadOpsProto() {
   std::map<std::string, std::string> option_tmp;
   option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   (void)manager->Initialize(option_tmp);
-  OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
 }
 
 static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {
