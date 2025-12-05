@@ -23,9 +23,6 @@
 #include "ge/ge_allocator.h"
 
 #include "dflow/compiler/session/dflow_session_impl.h"
-#include "jit_execution/user_graphs_manager.h"
-#include "user_hybrid_graph_manager.h"
-
 namespace ge {
 class InnerSession {
  public:
@@ -137,7 +134,7 @@ class InnerSession {
   void UpdateThreadContext(uint32_t graph_id);
   void UpdateGlobalSessionContext() const;
   Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
-  bool GetCompiledFlag(uint32_t user_graph_id) const;
+
  private:
   Status InnerInitialize();
   Status InnerFinalize();
@@ -158,8 +155,6 @@ class InnerSession {
   Status InitializeVarManager();
   static bool is_dump_server_inited_;
   std::shared_ptr<DFlowSessionImpl> dflow_session_impl_;
-  UserGraphsManagerPtr user_graphs_manager_{nullptr};
-  UserHybridGraphManagerPtr user_hybrid_graph_manager_{nullptr};
 };
 
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
