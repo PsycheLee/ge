@@ -57,6 +57,7 @@ target_compile_options(formats PRIVATE
 target_include_directories(formats PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/base
     ${CMAKE_BINARY_DIR}

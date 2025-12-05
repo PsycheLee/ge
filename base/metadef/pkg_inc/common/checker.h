@@ -14,7 +14,7 @@
 #include <mutex>
 #include "graph/ge_error_codes.h"
 #include "common/ge_common/debug/ge_log.h"
-#include "hyper_status.h"
+#include "common/hyper_status.h"
 
 struct ErrorResult {
   operator bool() const {
