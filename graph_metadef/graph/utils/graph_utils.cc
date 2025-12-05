@@ -5220,7 +5220,11 @@ GraphUtils::GenDumpReadableTxtFileName(const ComputeGraphPtr &compute_graph, con
   GELOGD("Start to dump readable graph txt: %" PRId64, file_index);
 
   std::stringstream stream_file_name;
-  stream_file_name << "graph_" << compute_graph->GetGraphID() << "_" << suffix;  // add graphId, like graph_x_xxxx
+  std::string single_op = "";
+  if (IsSingleOpScene(compute_graph)) {
+    single_op = "aclop_";
+  }
+  stream_file_name << single_op << "graph_" << compute_graph->GetGraphID() << "_" << suffix;  // add graphId, like graph_x_xxxx
   auto const ret = GetDumpRealPath(file_index, stream_file_name.str(), user_graph_name, real_path_name, "ge_readable_");
   if (ret != GRAPH_SUCCESS) {
     GELOGW("[Get][RealPath]realpath invalid.");
