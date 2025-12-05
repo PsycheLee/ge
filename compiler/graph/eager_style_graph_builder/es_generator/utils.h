@@ -11,13 +11,11 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_GENERATOR_UTILS_H_
 #include <sstream>
 #include <chrono>
-#include <cstring>
 #include <fstream>
 #include <vector>
 #include "graph/op_desc.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "es_codegen_default_value.h"
 
 namespace ge {
 namespace es {

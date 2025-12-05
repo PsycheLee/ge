@@ -17,6 +17,7 @@
 #include "py_generator.h"
 #include "c_generator.h"
 #include "cpp_generator.h"
+#include "es_codegen_default_value.h"
 
 namespace fs = std::experimental::filesystem;
 namespace ge {
