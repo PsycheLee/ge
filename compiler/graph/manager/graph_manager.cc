@@ -1708,7 +1708,8 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
 }
 
 Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
-                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+                                                 const std::vector<gert::Tensor> &inputs,
+                                                 std::vector<gert::Tensor> &outputs) {
   std::lock_guard<std::mutex> lock(run_mutex_);
 
   if (inputs.empty()) {

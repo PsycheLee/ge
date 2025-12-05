@@ -41,6 +41,44 @@ namespace ge {
 namespace {
 static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
 bool test_callback_called = false;
+
+/**
+ *      data  data
+ *        \   /
+ *         add
+ *          |
+ *       netoutput
+ */
+ge::Graph BuildDynamicAddGraph() {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
+  std::vector<int64_t> shape{-1, -1, 3, 4};
+  auto data_1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_1");
+  auto data_2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_2");
+  auto add_1 = OP_CFG(ADD)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(2)
+      .OutCnt(1)
+      .Build("add_1");
+
+  auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
+    CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(add_1));
+    ADD_OUTPUT(netoutput, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  return graph;
+}
 }
 class GeApiTest : public testing::Test {
  protected:
@@ -1289,7 +1327,6 @@ TEST_F(GeApiTest, pa_remapped_test_001) {
   ConstructInputOutputTensor(inputs, outputs, 2);
   TensorDesc output_desc(Shape({1, 2, 3, 4}));
   runtime_stub.Clear();
-
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   const auto model_id = GetModelIdByGraphId(graph_id, session);
@@ -1535,6 +1572,47 @@ TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterInferShape_Success) {
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyStageLog1) >= 0);
   EXPECT_EQ(graph.GetAllNodes().size(), 4UL);
   runtime_stub.GetSlogStub().Clear();
+}
+
+/* 用例描述: 动态图带变量，在线执行，不提前申请输出内存
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. Session编译，加载，执行，卸载，析构
+*
+* 预期结果：
+* 1. 不申请输出内存，执行成功
+*/
+TEST_F(GeApiTest, DynamicMode_RunGraphWithStreamAsync_NotAllocOutputs) {
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个ge_global_step的变量
+    Session session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+
+    rtStream_t stream = nullptr;
+    rtStreamCreate(&stream, 0);
+
+    ret = session.LoadGraph(graph_id, {}, stream);
+    EXPECT_EQ(ret, SUCCESS);
+    std::vector<ge::Tensor> inputs;
+    std::vector<ge::Tensor> outputs;
+    ConstructInputOutputTensor(inputs, outputs, 0);
+    inputs[0].SetPlacement(ge::Placement::kPlacementDevice);
+    inputs[1].SetPlacement(ge::Placement::kPlacementDevice);
+    outputs.clear();
+    ret = session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+    EXPECT_EQ(ret, SUCCESS);
+    rtStreamDestroy(stream);
+    ret = session.RemoveGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ReInitGe();
 }
 
 TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterBuiltInFusion_Success) {

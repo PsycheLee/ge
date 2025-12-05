@@ -1357,6 +1357,12 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
     EXPECT_EQ(output_tensors[i].MutableTensorDesc().GetOriginShape().GetDims(), shape);
     EXPECT_EQ(output_tensors[i].MutableTensorDesc().GetShape().GetDims(), shape);
   }
+
+  std::vector<GeTensor> outputs;
+  ret = executor_rt_v2.ExecuteWithStreamAsync(input_tensors, outputs, stream);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_FALSE(outputs.empty());
+
   RuntimeStub::Reset();
   std::map<std::string, std::string> options_empty;
   ge::GetThreadLocalContext().SetSessionOption(options_empty);
@@ -1432,6 +1438,12 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
                               (void *) data_buf.get()};
     ret = executor_rt_v2.ExecuteWithStreamAsync(input_tensor, output_tensor, stream);
     EXPECT_EQ(ret, SUCCESS);
+
+    std::vector<gert::Tensor> outputs;
+    ret = executor_rt_v2.ExecuteWithStreamAsync(input_tensor, outputs, stream);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(outputs.empty());
+
     executor_rt_v2.run_ctx_.host_exec_flag_ = true;
     input_tensor[0] = {{{1, 1, 1, 128}, {1, 1, 1, 128}},                // shape
                               {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
