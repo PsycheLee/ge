@@ -314,11 +314,11 @@ struct ModelParam {
                  fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(nullptr),
                  external_var_addr_(nullptr), external_var_size_(0) {}
   ModelParam(const int32_t pri, const uintptr_t m_base, const size_t m_len, const uintptr_t w_base, const size_t w_len,
-             const std::vector<FileConstantMem> *const file_constant_mems = nullptr,
-             void* external_var_addr= nullptr, uint64_t external_var_size = 0)
+             const std::vector<FileConstantMem> *const f_constant_mems = nullptr,
+             void* extern_var_addr= nullptr, uint64_t extern_var_size = 0)
       : priority(pri), mem_base(m_base), mem_size(m_len), weight_base(w_base), weight_size(w_len), fixed_mem_base(0U),
-        fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(file_constant_mems),
-        external_var_addr_(external_var_addr), external_var_size_(external_var_size) {}
+        fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(f_constant_mems),
+        external_var_addr_(extern_var_addr), external_var_size_(extern_var_size) {}
   virtual ~ModelParam() = default;
 
   int32_t priority;

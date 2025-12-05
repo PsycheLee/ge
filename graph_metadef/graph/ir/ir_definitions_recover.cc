@@ -392,7 +392,7 @@ graphStatus RecoverIrUtils::RecoverIrInputAndOutput(const OpDescPtr &desc, IrDef
   return ge::GRAPH_SUCCESS;
 }
 
-graphStatus RecoverNodeIrDefinitions(const ge::NodePtr &node, std::string &op_type, IrDefinition &ir_def) {
+static graphStatus RecoverNodeIrDefinitions(const ge::NodePtr &node, std::string &op_type, IrDefinition &ir_def) {
   return RecoverIrUtils::RecoverOpDescIrDefinition(node->GetOpDesc(), op_type, ir_def);
 }
 graphStatus RecoverIrUtils::RecoverOpDescIrDefinition(const ge::OpDescPtr &desc, const std::string &op_type) {
