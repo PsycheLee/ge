@@ -248,8 +248,8 @@ Status HybridDavinciModel::ExecuteWithStreamAsync(const std::vector<GeTensor> &i
 }
 
 Status HybridDavinciModel::ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
-                                                                 std::vector<gert::Tensor> &outputs,
-                                                                 const rtStream_t stream) {
+                                                  std::vector<gert::Tensor> &outputs,
+                                                  const rtStream_t stream) {
   GE_CHECK_NOTNULL(impl_);
   return impl_->ExecuteWithStreamAsync(inputs, outputs, stream);
 }
