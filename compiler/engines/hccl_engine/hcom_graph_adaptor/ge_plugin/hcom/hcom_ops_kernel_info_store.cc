@@ -2980,6 +2980,7 @@ ge::Status HcomOpsKernelInfoStore::Finalize() {
     CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("free workSpace mem failed"), ge::INTERNAL_ERROR);
     workSpaceMemInfo_.erase(iter++);
   }
+  crackMemPtr_.reset();
   return HCCL_SUCCESS;
 }
 
