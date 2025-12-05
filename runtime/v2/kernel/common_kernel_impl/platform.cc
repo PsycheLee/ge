@@ -44,7 +44,7 @@ ge::graphStatus BuildPlatformOutputs(const ge::FastNode *node, KernelContext *co
 
 REGISTER_KERNEL(GetPlatformInfo).RunFunc(GetPlatformInfo).OutputsCreator(BuildPlatformOutputs);
 
-void UpdateCoreCount(std::map<std::string, std::string>& res, const std::string& key_ini,
+static void UpdateCoreCount(std::map<std::string, std::string>& res, const std::string& key_ini,
                      const int32_t core_num_holder) {
   auto it = res.find(key_ini);
   if (it != res.end()) {

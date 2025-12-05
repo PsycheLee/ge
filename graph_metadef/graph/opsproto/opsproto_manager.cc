@@ -99,7 +99,7 @@ static std::vector<std::string> SplitStr(const std::string &str, const char_t de
   return elems;
 }
 
-void GetOpsProtoSoFileList(const std::string &path, std::vector<std::string> &file_list) {
+static void GetOpsProtoSoFileList(const std::string &path, std::vector<std::string> &file_list) {
   // Support multi lib directory with ":" as delimiter
   const std::vector<std::string> v_path = SplitStr(path, ':');
 
