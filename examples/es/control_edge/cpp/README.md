@@ -1,14 +1,17 @@
 # esb_sample_control_edge
 
 ## 简介
-es构图示例，旨在帮助构图开发者快速上手关于控制边场景的构图方式
+es构图示例，旨在帮助构图开发者快速理解控制边的概念和使用控制边进行构图
 ## 1、使用方法
 
 ### 1.1、准备cann包
-- 通过安装指导正确安装 CANN 包
-- 设置环境变量 ASCEND_INSTALL_PATH 例如：/usr/local/Ascend(用户指定)
+- 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
+- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+```
+source /usr/local/Ascend/latest/bin/setenv.bash
+```
 ### 1.2、编译和执行
-#### 1.2.1、生成 es 接口与构建图进行DUMP
+
 只需运行下述命令即可完成清理、生成接口、构图和DUMP图：
 ```bash
 $ bash run_sample.sh
@@ -18,12 +21,12 @@ $ bash run_sample.sh
 [Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
-**1.2.2、输出文件说明**
+#### 输出文件说明
 
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
 
-#### 1.2.3、构建图并执行
+#### 构建图并执行
 
 除了基本的图构建和dump功能外，esb_sample还支持构建图并实际执行计算。
 
@@ -39,13 +42,13 @@ $ bash run_sample.sh -t sample_and_run
 ```bash
 [Success] sample_and_run 执行成功，pbtxt和data输出dump 已生成在当前目录
 ```
-### 1.3、 日志打印
+### 1.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
 ```bash
 export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
 export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
 ```
-### 1.4、 图编译流程中DUMP图
+### 1.4、图编译流程中DUMP图
 可执行程序执行过程中，如果需要DUMP图来辅助定位图编译流程，可以在bash run_sample.sh之前设置如下环境变量来DUMP图到执行路径下
 ```bash
 export DUMP_GE_GRAPH=2 
@@ -78,7 +81,7 @@ cpp/
 
 ### 4.1、概述
 
-控制依赖（Control Dependency）用于在计算图中指定节点的执行顺序，即使这些节点之间没有数据依赖。本文档展示如何在 C、C++ 和 Python 三个层面表达控制依赖关系。
+控制依赖（Control Dependency）用于在计算图中指定节点的执行顺序，即使这些节点之间没有数据依赖。本文档展示如何在 C 和 C++ 层面表达控制依赖关系。
 
 ### 4.2、场景说明
 

@@ -64,9 +64,11 @@ fi
 echo "[Info] 目标设置为: ${TARGET}"
 echo "[Info] 测试用例设置为: ${CASE_NAME}"
 
-
-if [[ -z "${ASCEND_INSTALL_PATH}" ]]; then
-  echo "ERROR 请先设置环境变量 ASCEND_INSTALL_PATH 变量" >&2
+set +u
+if [[ -z "${ASCEND_HOME_PATH}" ]]; then
+  echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
+  echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
+  echo -e "ERROR 或者手动配置: export ASCEND_HOME_PATH=/usr/local/Ascend/latest" >&2
   exit 1
 fi
 
@@ -91,7 +93,7 @@ esac
 echo "[Info] 检测到系统架构: ${ARCH}"
 echo "[Info] 使用 ASCEND 架构: ${ASCEND_ARCH}"
 
-ASCEND_LIB_DIR="${ASCEND_INSTALL_PATH}/latest/lib64"
+ASCEND_LIB_DIR="${ASCEND_HOME_PATH}/lib64"
 echo "[Info] ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}"
 
 # 预先设置 LD_LIBRARY_PATH，保证 gen_esb 能加载

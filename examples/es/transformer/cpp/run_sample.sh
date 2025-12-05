@@ -22,7 +22,7 @@ usage() {
 Usage: $0 [OPTIONS]
 
 选项:
-  -t, --target TARGET   指定要构建和运行的目标 (sample 或 sample_and_run 或 sample_and_run_python)
+  -t, --target TARGET   指定要构建和运行的目标 (sample 或 sample_and_run)
   -h, --help            显示此帮助信息
 
 默认行为:
@@ -64,11 +64,14 @@ fi
 echo "[Info] 目标设置为: ${TARGET}"
 echo "[Info] 测试用例设置为: ${CASE_NAME}"
 
-
-if [[ -z "${ASCEND_INSTALL_PATH}" ]]; then
-  echo "ERROR 请先设置环境变量 ASCEND_INSTALL_PATH 变量" >&2
+set +u
+if [[ -z "${ASCEND_HOME_PATH}" ]]; then
+  echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
+  echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
+  echo -e "ERROR 或者手动配置: export ASCEND_HOME_PATH=/usr/local/Ascend/latest" >&2
   exit 1
 fi
+
 
 # ---------- 自动获取系统架构 ----------
 ARCH=$(uname -m)
@@ -91,7 +94,7 @@ esac
 echo "[Info] 检测到系统架构: ${ARCH}"
 echo "[Info] 使用 ASCEND 架构: ${ASCEND_ARCH}"
 
-ASCEND_LIB_DIR="${ASCEND_INSTALL_PATH}/latest/lib64"
+ASCEND_LIB_DIR="${ASCEND_HOME_PATH}/lib64"
 echo "[Info] ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}"
 
 # 预先设置 LD_LIBRARY_PATH，保证 gen_esb 能加载
@@ -128,10 +131,10 @@ case "${TARGET}" in
   sample_and_run)
     echo "[Info] 开始准备并编译目标: sample_and_run"
     bash "$0" -t sample
-    echo "[Info] 设置NPU设备下的环境变量 ${ASCEND_INSTALL_PATH}/latest/${ASCEND_ARCH}/bin/setenv.bash"
+    echo "[Info] 设置NPU设备下的环境变量 ${ASCEND_HOME_PATH}/${ASCEND_ARCH}/bin/setenv.bash"
     echo "[Info] 检查环境变量和文件"
-    if [ -z "${ASCEND_INSTALL_PATH:-}" ]; then
-      echo "[Error] ASCEND_INSTALL_PATH 未设置"
+    if [ -z "${ASCEND_HOME_PATH:-}" ]; then
+      echo "[Error] ASCEND_HOME_PATH 未设置"
       exit 1
     fi
 
@@ -140,7 +143,7 @@ case "${TARGET}" in
       exit 1
     fi
 
-    SETENV_FILE="${ASCEND_INSTALL_PATH}/latest/${ASCEND_ARCH}/bin/setenv.bash"
+    SETENV_FILE="${ASCEND_HOME_PATH}/${ASCEND_ARCH}/bin/setenv.bash"
     if [ ! -f "$SETENV_FILE" ]; then
       echo "[Error] setenv.bash 不存在: $SETENV_FILE"
       exit 1
