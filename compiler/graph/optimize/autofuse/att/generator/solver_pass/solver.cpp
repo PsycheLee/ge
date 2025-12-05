@@ -33,7 +33,7 @@ std::string GetSolverHead(SolverType type, bool open_dt) {
   return "";
 }
 
-std::string GetSolverFunc(SolverType type, bool open_dt) {
+std::string GetSolverFunc(SolverType type) {
   if (type == SolverType::L0_TILE) {
     return L0_SOLVER_CODE_FUNC;
   }

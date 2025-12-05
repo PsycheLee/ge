@@ -145,8 +145,8 @@ bool HasCastBrc(const ascir::ImplGraph &graph) {
 }
 }  // namespace
 
-Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
-                                                    std::vector<std::string> &score_functions) {
+Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, 
+                                                    std::vector<ascir::ImplGraph> &graphs) const {
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);
 
@@ -348,7 +348,7 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
   if (!ScheduleUtils::HasComputeType(optimize_graph, ge::ComputeType::kComputeCube)) {
     return ge::GRAPH_SUCCESS;
   }
-  GE_CHK_STATUS_RET(GenerateGeneralCase(optimize_graph, optimize_graphs, score_funcs), "GenerateScheduleCases failed");
+  GE_CHK_STATUS_RET(GenerateGeneralCase(optimize_graph, optimize_graphs), "GenerateScheduleCases failed");
   score_funcs.resize(optimize_graphs.size());
   for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
     const auto &graph = optimize_graphs[i];

@@ -22,7 +22,7 @@
 
 namespace att {
 std::string GetSolverHead(SolverType type, bool open_dt);
-std::string GetSolverFunc(SolverType type, bool open_dt);
+std::string GetSolverFunc(SolverType type);
 std::string GetAxesReorderSolverHead();
 std::string GetAxesReorderSolverFunc();
 }
