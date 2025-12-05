@@ -90,7 +90,11 @@ std::vector<bg::DevMemValueHolderPtr> FileConstantConverter(const ge::NodePtr &n
     GE_ASSERT_TRUE(init_outputs.size() == 1U);
     return init_outputs;
   };
-  auto file_const_holders = lower_input.global_data->GetOrCreateUniqueValueHolder(file_name, builder);
+
+  int64_t offset_attr = 0;
+  (void)ge::AttrUtils::GetInt(node->GetOpDesc(), "offset", offset_attr);
+
+  auto file_const_holders = lower_input.global_data->GetOrCreateUniqueValueHolder(file_name + ":" + std::to_string(offset_attr), builder);
   std::vector<bg::DevMemValueHolderPtr> return_holder;
   for (const auto &addr : file_const_holders) {
     return_holder.emplace_back(std::dynamic_pointer_cast<bg::DevMemValueHolder>(addr));

@@ -174,13 +174,13 @@ AscirRegister &AscirRegister::Attr<ge::Expression>(ge::AscendString &&name) {
   return Attr(name.GetString(), "ge::Expression", "ge::Expression");
 }
 
-AscirRegister &AscirRegister::Comment(const string &comment) {
-  ir_def_.SetComment(comment);
+AscirRegister &AscirRegister::ComputeType(ge::ComputeType compute_type) {
+  ir_def_.SetComputeType(compute_type);
   return *this;
 }
 
-AscirRegister &AscirRegister::ComputeType(ge::ComputeType compute_type) {
-  ir_def_.SetComputeType(compute_type);
+AscirRegister &AscirRegister::Comment(const string &comment) {
+  ir_def_.SetComment(comment);
   return *this;
 }
 }  // namespace ascir

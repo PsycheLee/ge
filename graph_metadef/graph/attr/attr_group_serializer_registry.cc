@@ -57,7 +57,7 @@ AttrGroupDeserializer AttrGroupSerializerRegistry::GetDeserializer(const proto::
 }
 
 AttrGroupSerializerRegister::AttrGroupSerializerRegister(const AttrGroupSerializeBuilder builder,
-                                                         TypeId const obj_type,
+                                                         const TypeId obj_type,
                                                          const proto::AttrGroupDef::AttrGroupCase proto_type) noexcept {
   if (builder == nullptr) {
     GELOGE(FAILED, "SerializerBuilder is nullptr.");

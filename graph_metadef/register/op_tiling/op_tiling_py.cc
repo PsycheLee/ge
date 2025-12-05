@@ -169,11 +169,11 @@ bool ParseValueNullDesc(const nlohmann::json &value_null_desc, std::vector<T> &d
   std::string null_desc = value_null_desc.get<std::string>();
   if (std::numeric_limits<T>::has_infinity && std::numeric_limits<T>::has_quiet_NaN) {
     if (null_desc == "inf") {
-      data.emplace_back(std::numeric_limits<T>::infinity());
+      (void)data.emplace_back(std::numeric_limits<T>::infinity());
     } else if (null_desc == "-inf") {
-      data.emplace_back(-std::numeric_limits<T>::infinity());
+      (void)data.emplace_back(-std::numeric_limits<T>::infinity());
     } else if (null_desc == "nan") {
-      data.emplace_back(std::numeric_limits<T>::quiet_NaN());
+      (void)data.emplace_back(std::numeric_limits<T>::quiet_NaN());
     } else {
       GELOGE(ge::GRAPH_PARAM_INVALID, "value_null desc: %s is not supported", null_desc.c_str());
       return false;
@@ -190,7 +190,7 @@ bool ParseAndSetFloatAttr(ge::OpDescPtr &op_desc, const nlohmann::json &attr, co
   std::vector<float> data;
   const auto value_null_desc = attr.find("value_null_desc");
   if (value_null_desc == attr.end()) {
-    data.emplace_back(value.get<float>());
+    (void)data.emplace_back(value.get<float>());
   } else {
     if (value.is_null()) {
       GE_ASSERT_TRUE(ParseValueNullDesc(value_null_desc.value(), data));
@@ -224,7 +224,7 @@ bool ParseAndSetFloatListAttr(ge::OpDescPtr &op_desc, const nlohmann::json &attr
       if (value.at(i).is_null()) {
         GE_ASSERT_TRUE(ParseValueNullDesc(value_null_desc->at(i), data));
       } else {
-        data.emplace_back(value.at(i).get<float>());
+        (void)data.emplace_back(value.at(i).get<float>());
       }
     }
   }
@@ -248,9 +248,9 @@ bool ParseAndSetListListAttr(ge::OpDescPtr &op_desc, const nlohmann::json &attr,
   for (const auto &vec_int32 : attr_value_int32) {
     for (const auto &item : vec_int32) {
       int64_t tmp = static_cast<int64_t>(item);
-      temp_int64_vec.emplace_back(tmp);
+      (void)temp_int64_vec.emplace_back(tmp);
     }
-    attr_value_int64.emplace_back(temp_int64_vec);
+    (void)attr_value_int64.emplace_back(temp_int64_vec);
     temp_int64_vec.clear();
   }
   op_desc->AppendIrAttrName(attr_name);
@@ -281,7 +281,7 @@ bool GetConstData(const nlohmann::json &json_array, const size_t total_size,
       if (const_value.at(i).is_null()) {
         GE_ASSERT_TRUE(ParseValueNullDesc(const_value_null_desc->at(i), value));
       } else {
-        value.emplace_back(const_value.at(i).get<T>());
+        (void)value.emplace_back(const_value.at(i).get<T>());
       }
     }
   }
@@ -299,7 +299,7 @@ bool GetConstDataWithFloat16(const nlohmann::json &json_array, const size_t tota
   std::vector<uint16_t> const_data_vec;
   for (size_t i = 0UL; i < const_value.size(); ++i) {
     uint16_t const_data_uint16 = Float32ToFloat16(const_value[i]);
-    const_data_vec.emplace_back(const_data_uint16);
+    (void)const_data_vec.emplace_back(const_data_uint16);
   }
   auto tensor = reinterpret_cast<gert::Tensor *>(tensor_holder.get());
   if (memcpy_s(tensor->GetData<uint8_t>(), total_size - sizeof(gert::Tensor), const_data_vec.data(),
@@ -316,7 +316,7 @@ bool GetConstDataWithBF16(const nlohmann::json &json_array, const size_t total_s
   std::vector<uint16_t> const_data_vec;
   for (size_t i = 0UL; i < const_value.size(); ++i) {
     uint16_t const_data_uint16 = Float32ToBfloat16(const_value[i]);
-    const_data_vec.emplace_back(const_data_uint16);
+    (void)const_data_vec.emplace_back(const_data_uint16);
   }
   auto tensor = reinterpret_cast<gert::Tensor *>(tensor_holder.get());
   GE_CHK_BOOL_RET_STATUS((memcpy_s(tensor->GetData<uint8_t>(), total_size - sizeof(gert::Tensor), const_data_vec.data(),
@@ -389,7 +389,7 @@ void ParseStorageShape(const nlohmann::json &json, gert::StorageShape &storage_s
     }
     storage_shape.MutableOriginShape() = shape;
   }
-  storage_shapes.emplace_back(storage_shape);
+  (void)storage_shapes.emplace_back(storage_shape);
 }
 
 void ParseStorageFormat(const nlohmann::json &json, ge::GeTensorDesc &tensor_desc) {
@@ -398,7 +398,7 @@ void ParseStorageFormat(const nlohmann::json &json, ge::GeTensorDesc &tensor_des
     (void)std::transform(format_str.begin(), format_str.end(), format_str.begin(), ::toupper);
     ge::Format ge_format = ge::TypeUtils::SerialStringToFormat(format_str);
     if (json.contains("sub_format")) {
-      int32_t sub_format = json["sub_format"].get<std::int32_t>();
+      const int32_t sub_format = json["sub_format"].get<std::int32_t>();
       GELOGD("Sub format: %d, Primary format: %d", sub_format, static_cast<int32_t>(ge_format));
       ge_format = static_cast<ge::Format>(ge::GetFormatFromSub(static_cast<int32_t>(ge_format), sub_format));
     }
@@ -436,7 +436,7 @@ ge::graphStatus ParseConstValue(const nlohmann::json &input, const gert::Storage
     tensor->SetDataType(tensor_desc.GetDataType());
     tensor->SetStorageFormat(tensor_desc.GetFormat());
     tensor->SetOriginFormat(tensor_desc.GetOriginFormat());
-    index_to_tensor.emplace_back(index, std::move(tensor_holder));
+    (void)index_to_tensor.emplace_back(index, std::move(tensor_holder));
   } else {
     auto tensor_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(gert::Tensor)]);
     GE_ASSERT_NOTNULL(tensor_holder);
@@ -444,7 +444,7 @@ ge::graphStatus ParseConstValue(const nlohmann::json &input, const gert::Storage
                                            gert::kOnHost, tensor_desc.GetDataType(), nullptr);
     reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableStorageShape() = storage_shape.GetStorageShape();
     reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
-    index_to_tensor.emplace_back(index, std::move(tensor_holder));
+    (void)index_to_tensor.emplace_back(index, std::move(tensor_holder));
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -803,9 +803,9 @@ void ParseAndSetAttrListListValue(ge::Operator &op, const nlohmann::json &attr, 
   for (const auto &vec_int32 : attr_value_int32) {
     for (const auto &item : vec_int32) {
       int64_t tmp = static_cast<int64_t>(item);
-      temp_int64_vec.emplace_back(tmp);
+      (void)temp_int64_vec.emplace_back(tmp);
     }
-    attr_value_int64.emplace_back(temp_int64_vec);
+    (void)attr_value_int64.emplace_back(temp_int64_vec);
     temp_int64_vec.clear();
   }
 
@@ -853,7 +853,7 @@ void ParseShapeDesc(const nlohmann::json &shape, std::vector<TeOpTensor> &tensor
   if (shape.contains("dtype")) {
     tensor.dtype = shape["dtype"].get<std::string>();
   }
-  tensors.emplace_back(tensor);
+  (void)tensors.emplace_back(tensor);
 }
 
 void ParseShapeDescList(const nlohmann::json &shape_list, std::vector<TeOpTensorArg> &op_args) {
@@ -870,7 +870,7 @@ void ParseShapeDescList(const nlohmann::json &shape_list, std::vector<TeOpTensor
       tensor_arg.arg_type = TensorArgType::TA_SINGLE;
       ParseShapeDesc(elem, tensor_arg.tensor);
     }
-    op_args.emplace_back(tensor_arg);
+    (void)op_args.emplace_back(tensor_arg);
   }
 }
 
@@ -911,7 +911,7 @@ void ParseShapeDescV2(const nlohmann::json &shape, ge::OpDescPtr &op_desc, const
   }
 }
 
-void ParseAndSetAttr(const nlohmann::json &attr, ge::Operator &op) {
+void ParseAndSetOperatorAttr(const nlohmann::json &attr, ge::Operator &op) {
   if (!attr.contains("name") || !attr.contains("dtype") || !attr.contains("value")) {
     REPORT_INNER_ERR_MSG("E19999", "cur attr does not contain name or dtype or value.");
     return;
@@ -956,7 +956,7 @@ void ParseShapeDescListV2(const nlohmann::json &shape_list, ge::OpDescPtr &op_de
 
 void ParseAndSetAttrsList(const nlohmann::json &attrs_list, ge::Operator &op) {
   for (const auto &attr : attrs_list) {
-    ParseAndSetAttr(attr, op);
+    ParseAndSetOperatorAttr(attr, op);
   }
 }
 
@@ -980,7 +980,7 @@ void CopyConstDataWithFloat16(const nlohmann::json &json_array, std::vector<uint
   for (size_t i = 0; i < size; ++i) {
     const float const_data = *(const_data_ptr + i);
     uint16_t const_data_uint16 = optiling::Float32ToFloat16(const_data);
-    const_data_vec.emplace_back(const_data_uint16);
+    (void)const_data_vec.emplace_back(const_data_uint16);
   }
   uint8_t *pv_begin = reinterpret_cast<uint8_t *>(const_data_vec.data());
   uint8_t *pv_end = pv_begin + (const_data_vec.size() * sizeof(uint16_t));
@@ -1165,7 +1165,7 @@ std::string DumpByteBuffer(const ByteBuffer &buf) {
   return output;
 }
 
-bool DumpRunInfo(const OpRunInfo &run_info, char *run_info_json, const size_t &run_info_len) {
+bool DumpRunInfo(const OpRunInfo &run_info, char *run_info_json, size_t &run_info_len) {
   if (run_info_json == nullptr) {
     GE_LOGE("run_info buffer is null");
     return false;
@@ -1879,7 +1879,7 @@ extern "C" int OpTilingForCompile(const char *optype, const char *compile_info, 
     return 0;
   }
 
-  if (strcmp(optype, OP_TYPE_AUTO_TILING.c_str()) == 0) {
+  if (optype == OP_TYPE_AUTO_TILING) {
     GELOGI("The tiling function is automatically enabled for tiling on rt2.");
     return TbeOptilingPyInterfaceNew(optype, compile_info, inputs, outputs, run_info_json, run_info_len, elapse, attrs,
                                      extra_info);
@@ -1905,7 +1905,7 @@ extern "C" const char *DoOpTilingForCompile(const char *optype,
     return error_string.data();
   }
 
-  if (strcmp(optype, OP_TYPE_AUTO_TILING.c_str()) == 0) {
+  if (optype == OP_TYPE_AUTO_TILING) {
     GELOGI("The tiling function is automatically enabled for tiling on rt2.");
     if (TbeOptilingPyInterfaceNew(optype, compile_info, inputs, outputs, run_info_json, run_info_len, elapse, attrs,
                                   extra_info) == 0) {
@@ -1934,7 +1934,7 @@ extern "C" int TbeOpTilingPyInterface(const char *optype, const char *compile_in
     return 0;
   }
 
-  if (strcmp(optype, OP_TYPE_AUTO_TILING.c_str()) == 0) {
+  if (optype == OP_TYPE_AUTO_TILING) {
     GELOGI("The tiling function is automatically enabled for tiling on rt2.");
     return TbeOptilingPyInterfaceNew(optype, compile_info, inputs, outputs, run_info_json, run_info_len, elapse, attrs,
                                      nullptr);

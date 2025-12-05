@@ -510,6 +510,66 @@ TEST_F(UtestGraph, get_all_graph_nodes) {
   EXPECT_EQ(nodes_empty.size(), 0);
 }
 
+TEST_F(UtestGraph, get_all_subgraphs) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto subgraphs = graph.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 1);
+
+  Graph graph2("empty");
+  auto subgraphs_empty = graph2.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs_empty.size(), 0);
+}
+
+TEST_F(UtestGraph, get_subgraph) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto subgraph = graph.GetSubGraph("subgraph");
+  EXPECT_NE(subgraph, nullptr);
+
+  auto subgraph1 = graph.GetSubGraph("subgraph1");
+  EXPECT_EQ(subgraph1, nullptr);
+}
+
+static ComputeGraphPtr BuildSubComputeGraph1() {
+  ut::GraphBuilder builder = ut::GraphBuilder("subgraph1");
+  auto data = builder.AddNode("sub_Data", "sub_Data", 0, 1);
+  auto netoutput = builder.AddNode("sub_Netoutput", "sub_NetOutput", 1, 0);
+  builder.AddDataEdge(data, 0, netoutput, 0);
+  return builder.GetGraph();
+}
+
+TEST_F(UtestGraph, add_subgraph) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto subgraphs = graph.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 1);
+
+  ComputeGraphPtr sub_compute_graph = BuildSubComputeGraph1();
+  sub_compute_graph->SetParentGraph(compute_graph);
+  sub_compute_graph->SetParentNode(compute_graph->GetSubgraph("subgraph")->GetParentNode());
+  Graph subgraph = GraphUtilsEx::CreateGraphFromComputeGraph(sub_compute_graph);
+
+  EXPECT_EQ(graph.AddSubGraph(subgraph), GRAPH_SUCCESS);
+  subgraphs = graph.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 2);
+
+  EXPECT_EQ(graph.AddSubGraph(subgraph), GRAPH_FAILED);
+  subgraphs = graph.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 2);
+}
+
+TEST_F(UtestGraph, remove_subgraph) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto subgraphs = graph.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 1);
+
+  EXPECT_EQ(graph.RemoveSubgraph("subgraph"), GRAPH_SUCCESS);
+  subgraphs = graph.GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 0);
+}
+
 TEST_F(UtestGraph, SetOutputs_ops) {
   Operator op1 = Operator("add");
   Operator op2 = Operator("op2");

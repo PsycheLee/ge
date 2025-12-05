@@ -15,7 +15,7 @@
 #include "faker/ge_model_builder.h"
 #include "stub/gert_runtime_stub.h"
 #include "lowering/model_converter.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "depends/profiler/src/profiling_test_util.h"
 #include "faker/global_data_faker.h"
 #include "lowering/graph_converter.h"

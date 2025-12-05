@@ -17,6 +17,7 @@
 #include "compliant_node_builder.h"
 
 using namespace ge;
+using namespace ge::es;
 using namespace testing;
 namespace {
 auto Normalize = [](const std::string &code) {
@@ -302,9 +303,7 @@ TEST_F(CompliantNodeBuilderLLT, BuildComplete) {
       .InstanceDynamicOutputNum("output2", 3)
       .InstanceOutputShape("output1", shape_)
       .InstanceOutputDataType("output1", DT_INT64)
-      .InstanceOutputFormat("output1", FORMAT_NCHW)
-      .InstanceSubgraphs("subgraph1", {"inst1"})
-      .InstanceSubgraphs("subgraph2", {"inst2", "inst3"});
+      .InstanceOutputFormat("output1", FORMAT_NCHW);
 
   auto node = builder.Build();
   OpDescChecker checker(node);

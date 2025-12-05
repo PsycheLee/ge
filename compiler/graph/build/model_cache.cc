@@ -44,7 +44,7 @@ constexpr int32_t kIndentationLen = 4;
 constexpr const char *kFinalWeightDirName = "/weight/";
 constexpr const char *kLockFileName = ".lock";
 constexpr const char *kSuspendGraphOriginalName = "_suspend_graph_original_name";
-const std::unordered_set<std::string> kDataUnChangedNodeType = {RESHAPE, REFORMAT, SQUEEZEV2, UNSQUEEZEV2};
+std::unordered_set<std::string> kDataUnChangedNodeType;
 constexpr size_t kMaxUpdateCacheThreadPoolSize = 8U;
 
 Status TryLockFile(const std::string &lock_file, int32_t &fd) {
@@ -226,6 +226,10 @@ Status ModelCache::RenewVarDesc(uint64_t session_id, const VarDescCache &update_
 Status ModelCache::RenewVarDesc(uint64_t session_id,
                                 const std::string &var_name,
                                 const VarTransRoad &fusion_road) const {
+  if (kDataUnChangedNodeType.empty()) {
+    kDataUnChangedNodeType = {RESHAPE, REFORMAT, SQUEEZEV2, UNSQUEEZEV2};
+  }
+
   // renew var desc if the trans_road is all reshape or reformat
   for (const auto &road : fusion_road) {
     if (kDataUnChangedNodeType.count(road.node_type) == 0) {
@@ -682,10 +686,10 @@ bool ModelCache::CheckFileExist(const std::string &file_path) {
   return mmAccess(file_path.c_str()) == EN_OK;
 }
 
-Status ModelCache::GetRealFileName(std::string &file_name) const {
-  file_name = file_name.substr(file_name.rfind("/") + 1UL, file_name.length());
-  GE_ASSERT_TRUE(!file_name.empty());
-  GELOGD("Get real file name[%s].", file_name.c_str());
+Status ModelCache::GetRealFileName(std::string &cache_file_name) const {
+  cache_file_name = cache_file_name.substr(cache_file_name.rfind("/") + 1UL, cache_file_name.length());
+  GE_ASSERT_TRUE(!cache_file_name.empty());
+  GELOGD("Get real file name[%s].", cache_file_name.c_str());
   return SUCCESS;
 }
 

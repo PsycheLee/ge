@@ -961,7 +961,6 @@ Status TensorFlowModelParser::CheckOpType(const domi::tensorflow::NodeDef *node_
  * @return ge::DataType
  */
 ge::DataType TensorFlowModelParser::ConvertToGeDataType(const uint32_t type) {
-
   ge::DataType data_type = domi::TensorAssign::ConvertTensorflowDataType(type);
   return data_type;
 }

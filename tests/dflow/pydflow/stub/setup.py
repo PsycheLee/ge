@@ -17,11 +17,8 @@ from setuptools import setup
 from setuptools import find_packages
 from pybind11.setup_helpers import Pybind11Extension, build_ext
 
-metadef_include_dir = os.getenv("METADEF_INC_DIR")
-air_include_dir = os.getenv("AIR_INC_DIR")
-parser_include_dir = os.getenv("PARSER_INC_DIR")
-slog_include_dir = os.getenv("SLOG_INC_DIR")
 workspace_base_dir = os.getenv("WORKSPACE_BASE_DIR")
+ascend_install_path = os.getenv("ASCEND_INSTALL_PATH")
 
 ext_modules = [
     Pybind11Extension(
@@ -30,10 +27,12 @@ ext_modules = [
         include_dirs=[
             "./",
             workspace_base_dir + "/wrapper",
-            metadef_include_dir,
-            air_include_dir + "/external",
-            parser_include_dir,
-            slog_include_dir,
+            workspace_base_dir + "/../../inc/external",
+            workspace_base_dir + "/../../inc/graph_metadef/external",
+            workspace_base_dir + "/../../inc/parser/external",
+            ascend_install_path + "/include",
+            ascend_install_path + "/include/external",
+            ascend_install_path + "/pkg_inc/base"
         ],
     ),
     Pybind11Extension(
@@ -42,7 +41,7 @@ ext_modules = [
         include_dirs=[
             "./",
             workspace_base_dir + "/wrapper",
-            metadef_include_dir,
+            workspace_base_dir + "/../../inc/graph_metadef/external"
         ],
     ),
     Pybind11Extension(
@@ -55,8 +54,8 @@ ext_modules = [
         include_dirs=[
             "./",
             workspace_base_dir + "/wrapper",
-            metadef_include_dir,
-            slog_include_dir,
+            workspace_base_dir + "/../../inc/graph_metadef/external",
+            ascend_install_path + "/pkg_inc/base"
         ],
     ),
 ]

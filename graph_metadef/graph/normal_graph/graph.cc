@@ -558,6 +558,48 @@ std::vector<GNode> Graph::GetAllNodes() const {
   return graph_nodes;
 }
 
+std::vector<GraphPtr> Graph::GetAllSubgraphs() const {
+  GE_ASSERT(IsValid(), "[Check][Param] current graph is invalid.");
+  std::vector<GraphPtr> subgraphs;
+  auto sub_compute_graphs = impl_->GetComputeGraph()->GetAllSubgraphs();
+  subgraphs.reserve(sub_compute_graphs.size());
+  for (const auto &sub_compute_graph : sub_compute_graphs) {
+    auto subgraph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(sub_compute_graph);
+    subgraphs.emplace_back(subgraph);
+  }
+  return subgraphs;
+}
+
+GraphPtr Graph::GetSubGraph(const char *name) const {
+  GE_ASSERT(IsValid(), "[Check][Param] current graph is invalid.");
+  auto sub_compute_graph =  impl_->GetComputeGraph()->GetSubgraph(name);
+  if (sub_compute_graph != nullptr) {
+    return GraphUtilsEx::CreateGraphPtrFromComputeGraph(sub_compute_graph);
+  }
+  return nullptr;
+}
+
+graphStatus Graph::AddSubGraph(const Graph &subgraph) {
+  GE_ASSERT(IsValid(), "[Check][Param] current graph is invalid.");
+  GE_ASSERT(subgraph.IsValid(), "[Check][Param] subgraph is invalid.");
+  auto compute_graph = impl_->GetComputeGraph();
+  auto sub_compute_graph = GraphUtilsEx::GetComputeGraph(subgraph);
+  if (compute_graph->AddSubgraph(sub_compute_graph) != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E18888", "graph:%s add subgraph:%s failed", compute_graph->GetName().c_str(),
+                         sub_compute_graph->GetName().c_str());
+    GELOGE(GRAPH_FAILED, "[Add][Subgraph] %s to graph:%s failed.",
+           sub_compute_graph->GetName().c_str(), compute_graph->GetName().c_str());
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Graph::RemoveSubgraph(const char *name) {
+  GE_ASSERT(IsValid(), "[Check][Param] current graph is invalid.");
+  impl_->GetComputeGraph()->RemoveSubgraph(name);
+  return GRAPH_SUCCESS;
+}
+
 std::vector<GNode> Graph::GetDirectNode() const {
   std::vector<GNode> graph_nodes;
   if (impl_ == nullptr) {

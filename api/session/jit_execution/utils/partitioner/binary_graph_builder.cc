@@ -20,7 +20,7 @@
 
 namespace ge {
 
-ComputeGraphPtr BinaryGraphBuilder::BuildGraph(const std::vector<NodePtr> &nodes, const std::string &name) {
+ComputeGraphPtr BinaryGraphBuilder::BuildGraph(const std::vector<NodePtr> &nodes, const std::string &name) const {
   if (nodes.empty()) {
     GELOGE(ge::FAILED, "nodes is empty, no need to build graph:%s", name.c_str());
     return nullptr;
@@ -81,7 +81,7 @@ Status BinaryGraphBuilder::GetIOMapping(BinaryGraphIOLinkage &io_link) {
   return GRAPH_SUCCESS;
 }
 
-Status BinaryGraphBuilder::GetIONodeMapping(BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::GetIONodeMapping(BinaryGraphIOLinkage &io_link) const {
   for (const auto &node : io_link.infered_nodes) {
     std::list<std::pair<std::string, uint32_t>> peer_data;
     for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
@@ -173,7 +173,7 @@ bool BinaryGraphBuilder::CheckPeerNodeIsValid(const std::list<std::pair<std::str
   return true;
 }
 
-Status BinaryGraphBuilder::ReplaceInputNode(BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::ReplaceInputNode(BinaryGraphIOLinkage &io_link) const {
   auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netout_node);
   auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
@@ -268,7 +268,7 @@ Status BinaryGraphBuilder::RemoveOutputNode(const BinaryGraphIOLinkage &io_link,
   return GRAPH_SUCCESS;
 }
 
-Status BinaryGraphBuilder::MergeSameInputNode(BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::MergeSameInputNode(BinaryGraphIOLinkage &io_link) const {
   std::unordered_map<int64_t, std::vector<int64_t>> out_2_in_map;
   (void)std::for_each(io_link.out_idx_2_in_idxs.begin(), io_link.out_idx_2_in_idxs.end(),
                       [&out_2_in_map](const std::pair<int64_t, int64_t> &idx_pair) {

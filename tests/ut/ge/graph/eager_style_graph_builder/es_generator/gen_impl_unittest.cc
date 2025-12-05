@@ -344,21 +344,21 @@ EsCTensorHolder *EsAdd(EsCTensorHolder *x1, EsCTensorHolder *x2) {
   auto &builder = x1->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("Add")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("Add")
       .Name( builder.GenerateNodeName("Add").GetString())
       .IrDefInputs({
-          {"x1", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"x2", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x1", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x2", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
       })
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x1->GetProducer(), x1->GetOutIndex(), node, 0));
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x2->GetProducer(), x2->GetOutIndex(), node, 1));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x1->GetProducer(), x1->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x2->GetProducer(), x2->GetOutIndex(), node, 1));
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }
 #ifdef __cplusplus
@@ -519,25 +519,25 @@ EsCTensorHolder *Esphony_1i_1o(EsCTensorHolder *x, int64_t index) {
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o")
       .Name( builder.GenerateNodeName("phony_1i_1o").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "index",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::es::CreateFromIfNotEqual(index, static_cast<int64_t>(0))
           },
       })
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }
 #ifdef __cplusplus
@@ -690,19 +690,19 @@ EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_1o")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_1o").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"dx", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"dx", ge::es::CompliantNodeBuilder::kEsIrInputDynamic, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "index",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
               ge::es::CreateFromIfNotEqual(std::vector<int64_t>(index, index + index_num), std::vector<int64_t>{10, 10, 10})
           },
@@ -710,12 +710,12 @@ EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int
       .InstanceDynamicInputNum("dx", static_cast<int32_t>(dx_num))
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   if ((dx != nullptr) && (dx_num > 0)) {
     for (int64_t i = 0; i < dx_num; ++i) {
       auto one_dx = dx[i];
       ES_ASSERT_NOTNULL(one_dx);
-      ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
+      ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
     }
   }
   return builder.GetTensorHolderFromNode(std::move(node), 0);
@@ -875,34 +875,34 @@ EsCTensorHolder *Esphony_1i1opi_1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1opi_1o")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i1opi_1o")
       .Name( builder.GenerateNodeName("phony_1i1opi_1o").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"dx", ge::CompliantNodeBuilder::kEsIrInputOptional, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"dx", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "dt",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Type",
               ge::es::CreateFromIfNotEqual(static_cast<ge::DataType>(dt), ge::DT_FLOAT)
           },
           {
               "flag",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "Bool",
               ge::es::CreateFrom(static_cast<bool>(flag))
           },
       })
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   if (dx != nullptr) {
-    ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, dx->GetProducer(), dx->GetOutIndex(), node, 1));
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, dx->GetProducer(), dx->GetOutIndex(), node, 1));
   }
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }
@@ -1070,20 +1070,20 @@ Esphony_1i_2oOutput Esphony_1i_2o(EsCTensorHolder *x) {
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i_2o")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_2o")
       .Name( builder.GenerateNodeName("phony_1i_2o").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y1", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"y2", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y1", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y2", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
       })
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   return Esphony_1i_2oOutput{
       builder.GetTensorHolderFromNode(node, 0),
       builder.GetTensorHolderFromNode(node, 1),
@@ -1374,21 +1374,21 @@ Esphony_1i_1o1dyoOutput Esphony_1i_1o1dyo(EsCTensorHolder *x, int64_t dy_num) {
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o1dyo")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o1dyo")
       .Name( builder.GenerateNodeName("phony_1i_1o1dyo").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"dy", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"dy", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .IrDefAttrs({
       })
       .InstanceDynamicOutputNum("dy", static_cast<int32_t>(dy_num))
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   auto dy_holders = builder.CreateDynamicTensorHolderFromNode(node, 1, dy_num);
   return Esphony_1i_1o1dyoOutput{
       builder.GetTensorHolderFromNode(node, 0),
@@ -1570,22 +1570,22 @@ Esphony_1i_2o1dyoOutput Esphony_1i_2o1dyo(EsCTensorHolder *x, int64_t dy_num) {
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i_2o1dyo")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_2o1dyo")
       .Name( builder.GenerateNodeName("phony_1i_2o1dyo").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y1", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"y2", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"dy", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"y1", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y2", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"dy", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .IrDefAttrs({
       })
       .InstanceDynamicOutputNum("dy", static_cast<int32_t>(dy_num))
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   auto dy_holders = builder.CreateDynamicTensorHolderFromNode(node, 2, dy_num);
   return Esphony_1i_2o1dyoOutput{
       builder.GetTensorHolderFromNode(node, 0),
@@ -1935,30 +1935,30 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   ES_ASSERT_NOTNULL(value_stored);
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_2o2dyo1o")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_2o2dyo1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_2o2dyo1o").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"dx", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"dx", ge::es::CompliantNodeBuilder::kEsIrInputDynamic, ""},
       })
       .IrDefOutputs({
-          {"y1", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"y2", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"dy1", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
-          {"dy2", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
-          {"y3", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
-          {"dy3", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"y1", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y2", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"dy1", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"dy2", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"y3", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"dy3", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .IrDefAttrs({
           {
               "index",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
               ge::es::CreateFromIfNotEqual(std::vector<int64_t>(index, index + index_num), std::vector<int64_t>{10, 10, 10})
           },
           {
               "value",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
               ge::es::CreateFrom(*value_stored)
           },
@@ -1969,12 +1969,12 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
       .InstanceDynamicOutputNum("dy3", static_cast<int32_t>(dy3_num))
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   if ((dx != nullptr) && (dx_num > 0)) {
     for (int64_t i = 0; i < dx_num; ++i) {
       auto one_dx = dx[i];
       ES_ASSERT_NOTNULL(one_dx);
-      ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
+      ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
     }
   }
   auto dy1_holders = builder.CreateDynamicTensorHolderFromNode(node, 2, dy1_num);
@@ -2183,7 +2183,7 @@ EsCTensorHolder *Esphony_multi_attr(EsCGraphBuilder *owner_graph_builder, const 
   auto &builder = *owner_graph_builder;
   auto ge_graph = builder.GetGraph();
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_multi_attr")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_multi_attr")
       .Name( builder.GenerateNodeName("phony_multi_attr").GetString())
       .IrDefInputs({
       })
@@ -2192,37 +2192,37 @@ EsCTensorHolder *Esphony_multi_attr(EsCGraphBuilder *owner_graph_builder, const 
       .IrDefAttrs({
           {
               "li",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
               ge::es::CreateFromIfNotEqual(std::vector<int64_t>(li, li + li_num), std::vector<int64_t>{10, 10, 10})
           },
           {
               "f",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Float",
               ge::es::CreateFromIfNotEqual(f, static_cast<float>(0.000000))
           },
           {
               "s",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "String",
               ge::es::CreateFromIfNotEqual(ge::AscendString(s), ge::AscendString("s"))
           },
           {
               "b",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Bool",
               ge::es::CreateFromIfNotEqual(b, static_cast<bool>(true))
           },
           {
               "lf",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListFloat",
               ge::es::CreateFromIfNotEqual(std::vector<float>(lf, lf + lf_num), std::vector<float>{0.100000, 0.200000})
           },
           {
               "lb",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListBool",
               ge::es::CreateFromIfNotEqual(std::vector<bool>(lb, lb + lb_num), std::vector<bool>{false, true})
           },
@@ -2391,49 +2391,49 @@ EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type,
 
   auto req_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(req_tensor))));
   ES_ASSERT_NOTNULL(req_tensor_stored);
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_req_attrs")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_req_attrs")
       .Name( builder.GenerateNodeName("phony_req_attrs").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "req_data_type",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "Type",
               ge::es::CreateFrom(static_cast<ge::DataType>(req_data_type))
           },
           {
               "req_list_data_type",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListType",
               ge::es::CreateFrom(std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(req_list_data_type, req_list_data_type_num)))
           },
           {
               "req_list_list_int",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListListInt",
               ge::es::CreateFrom(std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (req_list_list_int, req_list_list_int_num, req_list_list_int_inner_num)))
           },
           {
               "req_tensor",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "Tensor",
               ge::es::CreateFrom(*req_tensor_stored)
           },
           {
               "req_list_string",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListString",
               ge::es::CreateFrom(std::vector<ge::AscendString>(req_list_string, req_list_string + req_list_string_num))
           },
       })
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }
 #ifdef __cplusplus
@@ -2599,49 +2599,49 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
 
   auto opt_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(opt_tensor))));
   ES_ASSERT_NOTNULL(opt_tensor_stored);
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_opt_attrs")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_opt_attrs")
       .Name( builder.GenerateNodeName("phony_opt_attrs").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "opt_data_type",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Type",
               ge::es::CreateFromIfNotEqual(static_cast<ge::DataType>(opt_data_type), ge::DT_INT64)
           },
           {
               "opt_list_data_type",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListType",
               ge::es::CreateFromIfNotEqual(std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) { std::vector<ge::DataType> ge_type_list(es_type_list_size); std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) { return static_cast<ge::DataType>(es_type);}); return ge_type_list; }(opt_list_data_type, opt_list_data_type_num)), std::vector<ge::DataType>{ge::DT_FLOAT, ge::DT_DOUBLE})
           },
           {
               "opt_list_list_int",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListListInt",
               ge::es::CreateFromIfNotEqual(std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) { std::vector<std::vector<int64_t>> ret; for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]); return ret; } (opt_list_list_int, opt_list_list_int_num, opt_list_list_int_inner_num)), std::vector<std::vector<int64_t>>{{1, 2, 3}, {3, 2, 1}})
           },
           {
               "opt_tensor",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
               ge::es::CreateFrom(*opt_tensor_stored)
           },
           {
               "opt_list_string",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListString",
               ge::es::CreateFromIfNotEqual(std::vector<ge::AscendString>(opt_list_string, opt_list_string + opt_list_string_num), std::vector<ge::AscendString>{"test", "test"})
           },
       })
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }
 #ifdef __cplusplus
@@ -3253,18 +3253,18 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
   ES_ASSERT_TRUE(net_output_num_of_body == 1);
   auto body_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("While")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("While")
       .Name( builder.GenerateNodeName("While").GetString())
       .IrDefInputs({
-          {"input", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
+          {"input", ge::es::CompliantNodeBuilder::kEsIrInputDynamic, ""},
       })
       .IrDefOutputs({
-          {"output", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"output", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .IrDefAttrs({
           {
               "parallel_iterations",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::es::CreateFromIfNotEqual(parallel_iterations, static_cast<int64_t>(10))
           },
@@ -3277,7 +3277,7 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
     for (int64_t i = 0; i < input_num; ++i) {
       auto one_input = input[i];
       ES_ASSERT_NOTNULL(one_input);
-      ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, one_input->GetProducer(), one_input->GetOutIndex(), node, 0 + i));
+      ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, one_input->GetProducer(), one_input->GetOutIndex(), node, 0 + i));
     }
   }
 
@@ -3524,14 +3524,14 @@ Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, Es
     dynamic_branches.emplace_back(*builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph)));
   }
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_mix_subgraphs")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_mix_subgraphs")
       .Name( builder.GenerateNodeName("phony_mix_subgraphs").GetString())
       .IrDefInputs({
-          {"opt_input", ge::CompliantNodeBuilder::kEsIrInputOptional, ""},
-          {"input", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
+          {"opt_input", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
+          {"input", ge::es::CompliantNodeBuilder::kEsIrInputDynamic, ""},
       })
       .IrDefOutputs({
-          {"output", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"output", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .IrDefAttrs({
       })
@@ -3540,13 +3540,13 @@ Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, Es
       .Build();
 
   if (opt_input != nullptr) {
-    ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, opt_input->GetProducer(), opt_input->GetOutIndex(), node, 0));
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, opt_input->GetProducer(), opt_input->GetOutIndex(), node, 0));
   }
   if ((input != nullptr) && (input_num > 0)) {
     for (int64_t i = 0; i < input_num; ++i) {
       auto one_input = input[i];
       ES_ASSERT_NOTNULL(one_input);
-      ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, one_input->GetProducer(), one_input->GetOutIndex(), node, 1 + i));
+      ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, one_input->GetProducer(), one_input->GetOutIndex(), node, 1 + i));
     }
   }
 
@@ -3749,38 +3749,38 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   ES_ASSERT_NOTNULL(value_stored);
 
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_dup_name")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_dup_name")
       .Name( builder.GenerateNodeName("phony_dup_name").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"dx", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"dx", ge::es::CompliantNodeBuilder::kEsIrInputDynamic, ""},
       })
       .IrDefOutputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
-          {"dx", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"dx", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .IrDefAttrs({
           {
               "index",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::es::CreateFromIfNotEqual(index, static_cast<int64_t>(0))
           },
           {
               "value",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Tensor",
               ge::es::CreateFrom(*value_stored)
           },
           {
               "x",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::es::CreateFromIfNotEqual(attr_x, static_cast<int64_t>(1))
           },
           {
               "dx",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::es::CreateFromIfNotEqual(attr_dx, static_cast<int64_t>(2))
           },
@@ -3790,12 +3790,12 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
       .InstanceDynamicOutputNum("dx", static_cast<int32_t>(ref_dx_num))
       .Build();
 
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
   if ((dx != nullptr) && (dx_num > 0)) {
     for (int64_t i = 0; i < dx_num; ++i) {
       auto one_dx = dx[i];
       ES_ASSERT_NOTNULL(one_dx);
-      ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
+      ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
     }
   }
   auto ref_x_holders = builder.CreateDynamicTensorHolderFromNode(node, 0, ref_x_num);

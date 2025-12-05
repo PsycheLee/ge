@@ -403,7 +403,7 @@ Status NodeStreamUpdatePass::Run(ComputeGraphPtr graph, const std::vector<Subgra
 }
 
 Status UpdateForParallelGroupPass::UpdateStreamIdFromPreNode(
-    const NodePtr &cur_node, const std::unordered_map<ge::NodePtr, ge::NodePtr> &total_pld_to_end) {
+    const NodePtr &cur_node, const std::unordered_map<ge::NodePtr, ge::NodePtr> &total_pld_to_end) const {
   // 在给hcom分配新的流之前，考虑是否可以复用前面的流。
   //   要求：
   //      (1) 当前算子仅有一个输入

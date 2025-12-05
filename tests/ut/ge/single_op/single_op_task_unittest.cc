@@ -19,7 +19,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "single_op/single_op_model.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "single_op/task/tbe_task_builder.h"
 #include "single_op/task/op_task.h"
 #include "single_op/task/tbe_task_builder.h"

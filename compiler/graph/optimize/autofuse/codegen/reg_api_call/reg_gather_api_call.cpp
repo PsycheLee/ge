@@ -92,7 +92,7 @@ std::string GenerateNonLastAxisGatherSimt(const std::vector<ascir::AxisId> &curr
     auto gather_dim_size = tpipe.tiler.Size(x1.axis_size[gather_axis]);
     auto inner_size = CalGatherInnerSize(x1.axis, gather_axis, tpipe);
     auto outer_size = CalGatherOuterSize(x1.axis, gather_axis, tpipe);
-    auto gather_size = CalGatherSize(x2.axis, gather_axis, tpipe);
+    auto gather_size = CalGatherSize(x2.axis, tpipe);
     ss << "auto y_index_base =  " << outer_axis_offset << " * " << inner_size << " + " << outer_axis << " * " << tpipe.tiler.Size(axis0.size) << ";"
        << std::endl;
     ss << "GatherSimtNonTailExtend(" << y << "[0], " << x1 << ", " << x2 << ", y_index_base, " << gather_size << ", " << outer_size << ", " << inner_size << ", " << gather_dim_size << ", "<<axis0.actual_size<<");"

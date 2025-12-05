@@ -62,13 +62,13 @@ TEST_F(EsCGraphBuilderLLT, Test_CreateDynamicTensorHolderFromNode) {
   auto t1 = builder.CreateInput(0, "input0", "Data");
   std::vector<EsTensorHolder> outputs1 = {t1};
   auto c_builder = builder.GetCGraphBuilder();
-  auto node = ge::CompliantNodeBuilder(c_builder->GetGraph()).OpType("test_node")
+  auto node = ge::es::CompliantNodeBuilder(c_builder->GetGraph()).OpType("test_node")
       .Name( c_builder->GenerateNodeName("test_node").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic, ""},
       })
       .InstanceDynamicOutputNum("y", static_cast<int32_t>(3))
       .Build();

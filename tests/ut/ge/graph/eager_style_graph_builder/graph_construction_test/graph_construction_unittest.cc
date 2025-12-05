@@ -287,4 +287,114 @@ TEST_F(GraphConstructionTest, Test_optional_input_not_connected) {
     }
   }
 }
+
+std::unique_ptr<Graph> BuildWhileGraph(std::unique_ptr<es::EsGraphBuilder> while_graph_builder) {
+  auto while_cond_input = while_graph_builder->CreateInput(0);
+  auto while_cond_output = es::phony_1i_1o(while_cond_input, 0);
+  (void)es::EsGraphBuilder::SetOutput(while_cond_output, 0);
+  return while_graph_builder->BuildAndReset();
+}
+
+std::unique_ptr<Graph> BuildWhile01CondGraph() {
+  auto while_cond_builder = std::make_unique<es::EsGraphBuilder>("while_01_cond");
+  return BuildWhileGraph(std::move(while_cond_builder));
+}
+
+std::unique_ptr<Graph> BuildWhile01BodyGraph() {
+  auto while_body_builder = std::make_unique<es::EsGraphBuilder>("while_01_body");
+  return BuildWhileGraph(std::move(while_body_builder));
+}
+
+std::unique_ptr<Graph> BuildWhile02CondGraph() {
+  auto while_cond_builder = std::make_unique<es::EsGraphBuilder>("while_02_cond");
+  return BuildWhileGraph(std::move(while_cond_builder));
+}
+
+std::unique_ptr<Graph> BuildWhile02BodyGraph() {
+  auto while_body_builder = std::make_unique<es::EsGraphBuilder>("while_02_body");
+  return BuildWhileGraph(std::move(while_body_builder));
+}
+
+std::unique_ptr<Graph> BuildIfThenBranchGraph() {
+  auto then_builder = std::make_unique<es::EsGraphBuilder>("then_branch");
+  auto then_input = then_builder->CreateInput(0);
+  std::vector then_while_input{then_input};
+  auto then_while_output = es::While(then_while_input, 1, BuildWhile01CondGraph(), BuildWhile01BodyGraph(), 10);
+  (void)es::EsGraphBuilder::SetOutput(then_while_output.at(0), 0);
+  return then_builder->BuildAndReset();
+}
+
+std::unique_ptr<Graph> BuildIfElseBranchGraph() {
+  auto else_builder = std::make_unique<es::EsGraphBuilder>("else_branch");
+  auto else_input = else_builder->CreateInput(0);
+  std::vector else_while_input{else_input};
+  auto else_while_output = es::While(else_while_input, 1, BuildWhile02CondGraph(), BuildWhile02BodyGraph(), 10);
+  (void)es::EsGraphBuilder::SetOutput(else_while_output.at(0), 0);
+  return else_builder->BuildAndReset();
+}
+
+TEST_F(GraphConstructionTest, NestedSubgraphConstruction) {
+  auto cond_tensor = graph_builder_->CreateInput(0, "cond", ge::DT_BOOL, ge::FORMAT_ND, {});
+  auto input_tensor = graph_builder_->CreateInput(1, "input", ge::DT_FLOAT, ge::FORMAT_ND, {1});
+  std::vector input_vec{input_tensor};
+  auto if_output = phony_If(cond_tensor, input_vec, 1, BuildIfThenBranchGraph(), BuildIfElseBranchGraph());
+  (void)es::EsGraphBuilder::SetOutput(if_output.at(0), 0);
+  auto graph = graph_builder_->BuildAndReset();
+  EXPECT_NE(graph, nullptr);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+
+  // 验证节点类型和数量
+  gert::SummaryChecker checker(compute_graph);
+  const std::map<std::string, size_t> &node_types_to_count = {
+    {"Data", 2}, {"phony_If", 1}, {"NetOutput", 1}};
+  EXPECT_EQ("success", checker.StrictDirectNodeTypes(node_types_to_count));
+  STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
+  EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 6);
+
+  // 验证 if 子图存在
+  auto then_subgraph = compute_graph->GetSubgraph("then_branch");
+  EXPECT_NE(then_subgraph, nullptr);
+  EXPECT_NE(then_subgraph->GetParentGraph(), nullptr);
+  EXPECT_NE(then_subgraph->GetParentNode(), nullptr);
+  auto else_subgraph = compute_graph->GetSubgraph("else_branch");
+  EXPECT_NE(else_subgraph, nullptr);
+  EXPECT_NE(else_subgraph->GetParentGraph(), nullptr);
+  EXPECT_NE(else_subgraph->GetParentNode(), nullptr);
+
+  // 验证 While 子图存在
+  // 验证 then_subgraph 中的 While 子图
+  auto while_01_cond_subgraph1 = then_subgraph->GetSubgraph("while_01_cond");
+  EXPECT_NE(while_01_cond_subgraph1, nullptr);
+  auto while_01_cond_subgraph2 = compute_graph->GetSubgraph("while_01_cond");
+  EXPECT_NE(while_01_cond_subgraph2, nullptr);
+  EXPECT_EQ(while_01_cond_subgraph1, while_01_cond_subgraph2);
+  EXPECT_NE(while_01_cond_subgraph1->GetParentGraph(), nullptr);
+  EXPECT_NE(while_01_cond_subgraph1->GetParentNode(), nullptr);
+
+  auto while_01_body_subgraph1 = then_subgraph->GetSubgraph("while_01_body");
+  EXPECT_NE(while_01_body_subgraph1, nullptr);
+  auto while_01_body_subgraph2 = compute_graph->GetSubgraph("while_01_body");
+  EXPECT_NE(while_01_body_subgraph2, nullptr);
+  EXPECT_EQ(while_01_body_subgraph1, while_01_body_subgraph2);
+  EXPECT_NE(while_01_body_subgraph1->GetParentGraph(), nullptr);
+  EXPECT_NE(while_01_body_subgraph1->GetParentNode(), nullptr);
+
+  // 验证 else_subgraph 中的 While 子图
+  auto while_02_cond_subgraph1 = then_subgraph->GetSubgraph("while_02_cond");
+  EXPECT_NE(while_02_cond_subgraph1, nullptr);
+  auto while_02_cond_subgraph2 = compute_graph->GetSubgraph("while_02_cond");
+  EXPECT_NE(while_02_cond_subgraph2, nullptr);
+  EXPECT_EQ(while_02_cond_subgraph1, while_02_cond_subgraph2);
+  EXPECT_NE(while_02_cond_subgraph1->GetParentGraph(), nullptr);
+  EXPECT_NE(while_02_cond_subgraph1->GetParentNode(), nullptr);
+
+  auto while_02_body_subgraph1 = then_subgraph->GetSubgraph("while_02_body");
+  EXPECT_NE(while_02_body_subgraph1, nullptr);
+  auto while_02_body_subgraph2 = compute_graph->GetSubgraph("while_02_body");
+  EXPECT_NE(while_02_body_subgraph2, nullptr);
+  EXPECT_EQ(while_02_body_subgraph1, while_02_body_subgraph2);
+  EXPECT_NE(while_02_body_subgraph1->GetParentGraph(), nullptr);
+  EXPECT_NE(while_02_body_subgraph1->GetParentNode(), nullptr);
+}
 }  // namespace ge

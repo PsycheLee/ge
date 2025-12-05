@@ -53,15 +53,13 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                           const ge::InDataAnchorPtr &concat_in_anchor, const ge::Axis &replace_axis);
   Status ConvertSingleInput(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, size_t in_index,
                             size_t group_idx, ConcatDimAxisMap &repeat_to_axis_id);
-  Status PropagateAxisChanges(ge::Node *start_node, const std::vector<ascir::AxisId> &new_axis_ids);
+  Status PropagateAxisChanges(ge::Node *start_node, const std::vector<ascir::AxisId> &new_axis_ids) const;
   Status ReplaceWithConcat(::ascir::ImplGraph &owner_graph,
                            const ge::AscNodePtr &concat_node,
                            size_t start,
                            size_t end);
   static Status RemoveUnusedNodes(const ge::AscNodePtr &concat_node, const std::vector<ge::AscNodePtr> &nodes = {});
-  static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,
-                                               size_t concat_dim,
-                                               bool is_first_dim_concat);
+  static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph);
   static ge::Status SetConcatOpAttr(ge::ascir_op::Concat &concat_op,
                                     const ge::AscNodePtr &concat_node,
                                     size_t concat_dim,

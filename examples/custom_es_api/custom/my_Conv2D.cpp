@@ -33,51 +33,51 @@ EsCTensorHolder *MyEsConv2D(EsCTensorHolder *x, ge::Format x_format,
   auto ge_graph = builder.GetGraph();
 
   // 2. 根据算子原型构建合法Node实例并设置IR信息到节点上
-  auto node = ge::CompliantNodeBuilder(ge_graph).OpType("Conv2D")
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("Conv2D")
       .Name( builder.GenerateNodeName("Conv2D").GetString())
       .IrDefInputs({
-          {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"filter", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
-          {"bias", ge::CompliantNodeBuilder::kEsIrInputOptional, ""},
-          {"offset_w", ge::CompliantNodeBuilder::kEsIrInputOptional, ""},
+          {"x", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"filter", ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""},
+          {"bias", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
+          {"offset_w", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
       })
       .IrDefOutputs({
-          {"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
       })
       .IrDefAttrs({
           {
               "strides",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListInt",
               ge::CreateFrom(std::vector<int64_t>(strides, strides + strides_num))
           },
           {
               "pads",
-              ge::CompliantNodeBuilder::kEsAttrRequired,
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListInt",
               ge::CreateFrom(std::vector<int64_t>(pads, pads + pads_num))
           },
           {
               "dilations",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
               ge::CreateFrom(std::vector<int64_t>(dilations, dilations + dilations_num))
           },
           {
               "groups",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::CreateFrom(static_cast<int64_t>(groups))
           },
           {
               "data_format",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "String",
               ge::CreateFrom(ge::AscendString(data_format))
           },
           {
               "offset_x",
-              ge::CompliantNodeBuilder::kEsAttrOptional,
+              ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
               ge::CreateFrom(static_cast<int64_t>(offset_x))
           },
@@ -85,14 +85,14 @@ EsCTensorHolder *MyEsConv2D(EsCTensorHolder *x, ge::Format x_format,
       .BuildAndReset();
       
   // 3. 完成图上入参和Node实例的连边
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
-  ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, filter->GetProducer(), filter->GetOutIndex(), node, 1));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
+  ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, filter->GetProducer(), filter->GetOutIndex(), node, 1));
   if (bias != nullptr) {
-    ES_ASSERT_GRAPH_SUCCESS(AddEdgeAndUpdatePeerDesc(*ge_graph, bias->GetProducer(), bias->GetOutIndex(), node, 2));
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, bias->GetProducer(), bias->GetOutIndex(), node, 2));
   }
   if (offset_w != nullptr) {
     ES_ASSERT_GRAPH_SUCCESS(
-        AddEdgeAndUpdatePeerDesc(*ge_graph, offset_w->GetProducer(), offset_w->GetOutIndex(), node, 3));
+        ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, offset_w->GetProducer(), offset_w->GetOutIndex(), node, 3));
   }
   // 新增自定义逻辑
   ge::TensorDesc td;

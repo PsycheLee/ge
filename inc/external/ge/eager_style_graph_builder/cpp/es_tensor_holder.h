@@ -181,7 +181,7 @@ class EsTensorHolder {
    * @brief 获取产生该张量的图节点
    * @return 返回图节点指针
    */
-  GNode *GetProducer();
+  GNode *GetProducer() const;
 
   /**
    * @brief 控制边连接函数

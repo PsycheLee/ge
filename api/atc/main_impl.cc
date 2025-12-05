@@ -356,6 +356,7 @@ DEFINE_string(external_weight, "0",
 "For converting const to file constant, and saving weight to file. "
 "0: save weight in om. "
 "1: save weight in file. "
+"2: save all weights in one file. "
 "Default is 0.");
 
 DEFINE_string(deterministic, "0",
@@ -491,7 +492,7 @@ class GFlagUtils {
         "  --is_output_adjust_hw_layout   Net output node datatype is fp16 and format is NC1HWC0, used with out_nodes. "
         "true: enable; false(default): disable. E.g.: \"true,true,false,true\"\n"
         "  --external_weight        Convert const to file constant, and save weight in file.\n"
-        "                           0 (default): save weight in om.  1: save weight in file.\n"
+        "                           0 (default): save weight in om.  1: save weight in file.  2: save all weights in one file.\n"
         + oo_help_info[static_cast<size_t>(OoCategory::kFeature)] +
         "\n[Model Tuning]\n"
         "  --disable_reuse_memory    The switch of reuse memory. Default value is : 0. "
@@ -1474,7 +1475,6 @@ Status GenerateModel(std::map<std::string, std::string> &options, const std::str
   GE_MAKE_GUARD(release, callback);
   GELOGD("Current input is single graph to generate model.");
   return GenerateModelBySingleGraph(ge_generator, output, options);
-  return SUCCESS;
 }
 
 static void SetEnvForSingleOp(std::map<std::string, std::string> &options) {
@@ -1827,7 +1827,6 @@ Status DisplayModelInfo() {
 Status ConvertPbtxtToJson();
 
 Status ConvertPbtxtToJson() {
-
   if (FLAGS_om.empty()) {
     REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({"om"}));
     GELOGE(FAILED, "[Check][Parameter]Input parameter[--om]'s value is empty!");

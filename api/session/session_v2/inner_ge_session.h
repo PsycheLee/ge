@@ -58,9 +58,9 @@ class InnerGeSession {
 
   bool IsGraphNeedRebuild(uint32_t graph_id);
 
-  Status AddDumpProperties(const DumpProperties &dump_properties);
+  Status AddDumpProperties(const DumpProperties &dump_properties) const;
 
-  Status RemoveDumpProperties();
+  Status RemoveDumpProperties() const;
 
   static void SetRtSocVersion();
 
