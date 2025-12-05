@@ -506,7 +506,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc"
     "${AIR_CODE_DIR}/dflow/executor/flow_model_manager.cc"
-    "${AIR_CODE_DIR}/dflow/executor/continuous_tensor_list_impl.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES

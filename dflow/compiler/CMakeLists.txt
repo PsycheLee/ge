@@ -36,7 +36,6 @@ set(DFLOW_EXECUTOR_SRC_LIST
     "../executor/data_flow_data_aligner.cc"
     "../executor/data_flow_info_impl.cc"
     "../executor/flow_model_manager.cc"
-    "../executor/continuous_tensor_list_impl.cc"
     "../executor/data_flow_executor_utils.cc"
 )
 
