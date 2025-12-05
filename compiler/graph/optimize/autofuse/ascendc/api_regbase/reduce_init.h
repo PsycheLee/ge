@@ -47,34 +47,50 @@ inline __aicore__ T GetPaddingValue() {
 }
 
 template <typename T>
-__aicore__ inline void ReduceInitImpl(__local_mem__ T* dstUb, uint32_t repeat_times, uint32_t repeat_timesTail,
-                                      uint32_t sreg, uint32_t sreg_tail, uint32_t sreg_one_blk, uint32_t strideElement,
-                                      T padValue, uint32_t currentOffset, uint32_t baseOffset) {
+__aicore__ inline void ReduceInitAlignImpl(__local_mem__ T* dstUb, uint32_t repeatTimesAlign, uint32_t pad_length_total,
+                                      uint32_t inner_r_offset, uint32_t stride_element, uint32_t tail_pad_count, uint32_t tail_ctrl,
+                                      T padValue, uint32_t dim_a, uint32_t dim_r) {
     MicroAPI::MaskReg fullMask = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
-    uint32_t sreg_down = (sreg * sizeof(T) / 32) * 32 / sizeof(T);
-    uint32_t sreg_new = sreg - sreg_down;
-    MicroAPI::MaskReg preg = AscendC::MicroAPI::UpdateMask<T>(sreg_new);
-    MicroAPI::MaskReg preg_one_block = AscendC::MicroAPI::UpdateMask<T>(sreg_one_blk);
-    MicroAPI::MaskReg preg_pad;
-    MicroAPI::MaskNot(preg_pad, preg, fullMask);
-    MicroAPI::RegTensor<T> srcVreg;
-    MicroAPI::UnalignReg ureg;
-
-
-    for (uint32_t i = 0; i < static_cast<uint32_t>(repeat_times); ++i) {
-        MicroAPI::DataCopy<T>(srcVreg, dstUb + baseOffset + i * strideElement);
-        MicroAPI::Duplicate<T, AscendC::MicroAPI::MaskMergeMode::MERGING>(srcVreg, padValue, preg_pad);
-        MicroAPI::DataCopy<T>(dstUb + baseOffset + i * strideElement, srcVreg, preg_one_block);
-    }
-
-    MicroAPI::RegTensor<T> dstReg;
+    // align
     MicroAPI::MaskReg mask;
-    MicroAPI::Duplicate(dstReg, padValue, fullMask);
-    constexpr uint32_t repeatStrideTail = static_cast<uint32_t>(VECTOR_REG_WIDTH / sizeof(T));
-    for (uint32_t i = 0; i < static_cast<uint32_t>(repeat_timesTail); ++i) {
-        mask = AscendC::MicroAPI::UpdateMask<T>(sreg_tail);
-        MicroAPI::DataCopy(dstUb + currentOffset + i * repeatStrideTail, dstReg, mask);
+    MicroAPI::RegTensor<T> padReg;
+    MicroAPI::Duplicate<T, AscendC::MicroAPI::MaskMergeMode::MERGING>(padReg, padValue, fullMask);
+
+    for (uint32_t j = 0; j < static_cast<uint32_t>(dim_a); ++j) {
+        for (uint32_t i = 0; i < static_cast<uint32_t>(repeatTimesAlign); ++i) {
+            MicroAPI::DataCopy<T>(dstUb + inner_r_offset + i * stride_element + j * dim_r, padReg, fullMask);
+        }
     }
+
+    mask = AscendC::MicroAPI::UpdateMask<T>(tail_pad_count);
+    for (uint32_t i = 0; i < static_cast<uint32_t>(tail_ctrl); ++i) {
+        for (uint32_t j = 0; j < static_cast<uint32_t>(dim_a); ++j) {
+            MicroAPI::DataCopy<T>(dstUb + inner_r_offset + repeatTimesAlign * stride_element + j * dim_r, padReg, mask);
+        }
+    }
+}
+
+template <typename T>
+__aicore__ inline void ReduceInitUnalignImpl(__local_mem__ T* dstUb, uint32_t repeatTimesAlign, uint32_t pad_length_total,
+                                      uint32_t inner_r_offset, uint32_t stride_element, uint32_t tail_pad_count, uint32_t tail_ctrl,
+                                      T padValue, uint32_t dim_a, uint32_t dim_r, uint32_t sreg, uint32_t baseOffset, 
+                                      uint32_t inner_r_repeat_times, uint32_t inner_r_up) {
+    MicroAPI::MaskReg fullMask = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
+    MicroAPI::RegTensor<T> srcVreg;
+    MicroAPI::MaskReg preg_pad;
+    MicroAPI::MaskReg preg = AscendC::MicroAPI::UpdateMask<T>(sreg);
+    MicroAPI::MaskNot(preg_pad, preg, fullMask);
+    uint32_t copy_out_num = inner_r_up - baseOffset;
+    MicroAPI::MaskReg preg_out = AscendC::MicroAPI::UpdateMask<T>(copy_out_num);
+
+    for (uint32_t j = 0; j < static_cast<uint32_t>(dim_a); ++j) {
+        for (uint32_t i = 0; i < static_cast<uint32_t>(inner_r_repeat_times); ++i) {
+            MicroAPI::DataCopy<T>(srcVreg, dstUb + baseOffset + i * inner_r_up + j * dim_r);
+            MicroAPI::Duplicate<T, AscendC::MicroAPI::MaskMergeMode::MERGING>(srcVreg, padValue, preg_pad);
+            MicroAPI::DataCopy<T>(dstUb + baseOffset + i * inner_r_up + j * dim_r, srcVreg, preg_out);
+        }
+    } 
+    ReduceInitAlignImpl<T>(dstUb, repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
 }
 
 template <typename T, int32_t ReduceType, bool isTailLast>
@@ -83,17 +99,28 @@ __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_
     static_assert(SupportType<T, half, float, uint8_t, int8_t, uint16_t, int16_t, uint32_t, int32_t, uint64_t, int64_t>());
     __local_mem__ T* dstUb = (__local_mem__ T*)dstTensor.GetPhyAddr();
     T padValue = GetPaddingValue<T, ReduceType>();
+    bool is_inner_r_align = (inner_r * sizeof(T) % AscendC::ONE_BLK_SIZE == 0);
+    // unalign 
     uint32_t baseOffset = (inner_r * sizeof(T) / AscendC::ONE_BLK_SIZE) * AscendC::ONE_BLK_SIZE;
     baseOffset = baseOffset / sizeof(T);
-    uint32_t repeatStride = AlignUp(inner_r * sizeof(T), AscendC::ONE_BLK_SIZE);
-    uint32_t strideElement = repeatStride / sizeof(T);
-    uint32_t repeat_times = (dim_a - 1 ) * dim_r / strideElement + dim_r_current / strideElement;
-    uint32_t sreg = inner_r;
-    uint32_t sreg_tail = dim_r - dim_r_current;
-    constexpr uint32_t repeatStrideTail = static_cast<uint32_t>(VECTOR_REG_WIDTH / sizeof(T));
-    uint32_t repeatTimesTail = static_cast<uint16_t>(CeilDivision(sreg_tail, repeatStrideTail));
-    uint32_t currentOffset = (dim_a - 1) * dim_r + dim_r_current;
-    uint32_t sreg_one_blk = (inner_r * sizeof(T) % 32 == 0) ? 0 : AscendC::ONE_BLK_SIZE / sizeof(T);
-    VF_CALL<ReduceInitImpl<T>>(dstUb, repeat_times, repeatTimesTail, sreg, sreg_tail, sreg_one_blk, strideElement, padValue, currentOffset, baseOffset);
+    uint32_t sreg = inner_r - baseOffset;
+    uint32_t inner_r_up = (inner_r * sizeof(T) + AscendC::ONE_BLK_SIZE - 1) / AscendC::ONE_BLK_SIZE * AscendC::ONE_BLK_SIZE / sizeof(T);
+    uint32_t inner_r_repeat_times = dim_r_current / inner_r_up;
+
+    // align
+    uint32_t pad_length_tail = dim_r -dim_r_current;
+    uint32_t pad_length_head = dim_r_current % inner_r_up;
+    uint32_t pad_length_total = pad_length_tail + pad_length_head;
+    uint32_t repeatTimesAlign = pad_length_total * sizeof(T) / VECTOR_REG_WIDTH;
+    uint32_t inner_r_offset = dim_r_current / inner_r_up * inner_r_up;
+    uint32_t stride_element = VECTOR_REG_WIDTH / sizeof(T);
+    uint32_t tail_pad_count = pad_length_total % stride_element;
+    uint32_t tail_ctrl = (tail_pad_count == 0) ? 0 : 1;
+
+    if (is_inner_r_align) {
+        VF_CALL<ReduceInitAlignImpl<T>>(dstUb, repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
+    } else {
+        VF_CALL<ReduceInitUnalignImpl<T>>(dstUb, repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r, sreg, baseOffset, inner_r_repeat_times, inner_r_up);
+    }
 }
 #endif
