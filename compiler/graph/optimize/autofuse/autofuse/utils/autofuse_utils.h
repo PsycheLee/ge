@@ -144,7 +144,7 @@ class AutofuseUtils {
 
   static Status GetNodeOutputIndex(const NodePtr &node, std::vector<uint32_t> &node_output_index);
 
-  static Status RenameInputAndOutputForGraph(ComputeGraphPtr &compute_graph, const NodePtr &node);
+  static Status RenameInputAndOutputForGraph(ComputeGraphPtr &graph, const NodePtr &node);
 };
 }  // namespace ge
 

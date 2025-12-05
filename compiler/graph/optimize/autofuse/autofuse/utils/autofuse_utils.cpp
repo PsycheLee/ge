@@ -18,7 +18,6 @@
 #include "utils/node_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "graph/detail/model_serialize_imp.h"
-#include "attribute_group/attr_group_symbolic_desc.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/file_utils.h"

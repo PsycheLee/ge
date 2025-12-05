@@ -40,15 +40,15 @@ class TilingData {
                                             const ascir::NodeView& node);
   void ConstTilingDataFieldPopBack();
 
-  std::string GenGenTilingDataFieldConstDefFunc();
-  std::string GenGenTilingDataFieldConstValueFunc();
+  std::string GenGenTilingDataFieldConstDefFunc() const;
+  std::string GenGenTilingDataFieldConstValueFunc() const;
 
    std::string GenTingDataField(std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFunc(const std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFuncSimple(const std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstValueFuncSimple(const std::string field_name);
 
-   std::string GenStringReplaceFunc();
+   std::string GenStringReplaceFunc() const;
    std::string GenConstGenResultReplace();
 
    std::string GenTilingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);
