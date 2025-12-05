@@ -9,21 +9,6 @@
 
 #ifndef COMMON_GRAPH_DEBUG_GE_LOG_H_
 #define COMMON_GRAPH_DEBUG_GE_LOG_H_
-
-#include "graph/ge_error_codes.h"
 #include "common/ge_common/debug/ge_log.h"
-#include "common/ge_common/debug/log.h"
-
-#define GE_LOGE(fmt, ...) GE_LOG_ERROR(GE_MODULE_NAME, ge::FAILED, fmt, ##__VA_ARGS__)
-
-// Only check error log
-#define GE_CHK_BOOL_ONLY_LOG(expr, ...) \
-  do {                                  \
-    const bool b = (expr);              \
-    if (!b) {                           \
-      GELOGI(__VA_ARGS__);              \
-    }                                   \
-  } while (false)
-
 #endif  // COMMON_GRAPH_DEBUG_GE_LOG_H_
 

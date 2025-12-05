@@ -222,6 +222,7 @@ target_include_directories(ge_executor PRIVATE
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runtime/v2
@@ -281,6 +282,7 @@ target_include_directories(ge_executor_shared PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
@@ -352,6 +354,7 @@ target_include_directories(davinci_executor PRIVATE
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runtime/v2
@@ -441,6 +444,7 @@ target_include_directories(hybrid_executor PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
@@ -535,6 +539,7 @@ target_include_directories(hybrid_executor_stub PRIVATE
     ${AIR_CODE_DIR}/compiler
     ${CMAKE_CURRENT_LIST_DIR}
     ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos

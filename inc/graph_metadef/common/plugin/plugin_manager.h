@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "common/ge_common/ge_inner_error_codes.h"
+
 #include "common/ge_common/debug/ge_log.h"
 #include "mmpa/mmpa_api.h"
 

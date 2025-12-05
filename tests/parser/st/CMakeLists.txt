@@ -164,6 +164,7 @@ include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/pkg_inc)
 include_directories(${METADEF_DIR}/inc/register)
+include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 
 ############ libst_parser_register.a ############
 add_library(st_parser_register STATIC
@@ -272,6 +273,7 @@ include_directories(${AIR_CODE_DIR}/parser/parser)
 include_directories(${AIR_CODE_DIR}/parser/onnx)
 include_directories(${AIR_CODE_DIR}/tests/parser)
 include_directories(${AIR_CODE_DIR}/inc/parser)
+include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/inc/register)
