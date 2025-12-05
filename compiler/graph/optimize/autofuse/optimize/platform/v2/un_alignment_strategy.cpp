@@ -54,14 +54,28 @@ ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &nod
     // 符合该条件的load节点会转为nddma，不必对齐
     GELOGD("Node[%s] is discontinuous loading, input tensor needs to be fixed not aligned.", node->GetNamePtr());
     tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
-  } else if (ge::ops::IsOps<ge::ascir_op::Load>(node) && HasMoreThanOneDiscontinuousAxis(output_attr)) {
-    // vectorized_axis 在gm上非连续,需要尾轴对齐搬运
-    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be aligned.", node->GetNamePtr());
-    tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
-  } else {
+    return ge::SUCCESS;
+  }
+  if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
     GELOGD("Node[%s] is continuous loading, input tensor does not needs to be aligned.", node->GetNamePtr());
     // vectorized_axis连续则可以连续搬运
     tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+    return ge::SUCCESS;
+  }
+
+  if (!HasMoreThanOneDiscontinuousAxis(output_attr)) {
+    // 走compat模式搬运
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+  } else if (IsNeedDiscontinuousAligned(output_attr)) {
+    // vectorized_axis在尾轴非连续,且不能走compat模式,需要转nddma
+    node->GetOpDesc()->SetType("Nddma");
+    node->attr.type = "Nddma";
+    GELOGD("Node[%s] is tail axis discontinuous loading, need to use nddma.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+  } else {
+    // vectorized_axis 在gm上非连续,需要尾轴对齐搬运
+    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
   }
   return ge::SUCCESS;
 }

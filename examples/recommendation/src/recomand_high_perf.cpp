@@ -82,7 +82,6 @@ void run_inference(ge::Session *session, uint32_t graph_id, std::atomic<int> &co
     std::cerr << "add graph failed, status=" << addStatus << std::endl;
     return;
   }
-  std::cout << "add graph successfully!" << std::endl;
 
   aclError aclRet = aclrtSetDevice(0);
   if (aclRet != ACL_ERROR_NONE) {
@@ -142,7 +141,6 @@ void run_inference(ge::Session *session, uint32_t graph_id, std::atomic<int> &co
     return;
   }
   exec_outputs[0] = std::move(tensor);
-  std::cerr << "mock tensor data successful" << std::endl;
 
   // 创建ACL Stream
   aclrtStream stream = nullptr;
@@ -170,7 +168,6 @@ void run_inference(ge::Session *session, uint32_t graph_id, std::atomic<int> &co
   }
   session->RemoveGraph(graph_id);
   aclrtDestroyStream(stream);
-  std::cout << "Thread inference run end!" << std::endl;
 }
 
 
@@ -246,7 +243,6 @@ int main() {
       aclFinalize();
       return FAILED;
     }
-    std::cout << "Graph Parsed successfully!" << std::endl;
     graphs.push_back(std::move(graph));
   }
 

@@ -1708,7 +1708,8 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
 }
 
 Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
-                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+                                                 const std::vector<gert::Tensor> &inputs,
+                                                 std::vector<gert::Tensor> &outputs) {
   std::lock_guard<std::mutex> lock(run_mutex_);
 
   if (inputs.empty()) {
@@ -4335,6 +4336,7 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
 
   GraphUtils::DumpGEGraph(compute_graph, "Build", is_always_dump);
   GraphUtils::DumpGEGraphToOnnx(*compute_graph, "Build");
+  GraphUtils::DumpGEGraphToReadable(compute_graph, "Build");
   GE_ASSERT_SUCCESS(VerifyCommNodesOrderAfterBuild(compute_graph));
   return SetRunContext(graph_node);
 }

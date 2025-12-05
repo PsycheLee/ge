@@ -67,8 +67,8 @@ aclError CheckDataBufferArry(const int32_t size, const aclDataBuffer *const *con
             const std::string errMsg = acl::AclErrorLogManager::FormatStr("data of element at index[%d]"
                 "while size is larger than 0", idx);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"data", "nullptr", errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"data", "nullptr", errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
     }

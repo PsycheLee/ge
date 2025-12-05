@@ -579,6 +579,19 @@ Status CheckInputShapeValueValid(const std::string &input_shape_value) {
   return SUCCESS;
 }
 
+Status CheckHintShapeConflictWithDynamicParam(std::string &hint_shape, std::string &dynamic_batch_size,
+                                              std::string &dynamic_image_size, std::string &dynamic_dims) {
+  bool is_enable_dynamic_param = !dynamic_batch_size.empty() || !dynamic_image_size.empty() || !dynamic_dims.empty();
+  if (!hint_shape.empty() && is_enable_dynamic_param) {
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                std::vector<const char *>({"--input_hint_shape", hint_shape.c_str(),
+                                "input_hint_shape cannot be used with dynamic_batch_size, dynamic_image_size or dynamic_dims."}));
+      GELOGE(PARAM_INVALID, "input_hint_shape cannot be used with dynamic_batch_size, dynamic_image_size or dynamic_dims.");
+      return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
 Status ParserShapeRangeByIndex(std::string &input_shape, std::string &input_shape_range) {
   input_shape_range.clear();
   std::vector<std::string> temp_input_shape_vec = StringUtils::Split(input_shape, ';');

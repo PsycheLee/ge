@@ -28,9 +28,7 @@ add_dependencies(data_flow_base data_flow_base_proto)
 
 target_compile_definitions(data_flow_base PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
-    REUSE_MEMORY=1
     google=ascend_private
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(data_flow_base PRIVATE

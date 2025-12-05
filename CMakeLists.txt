@@ -137,8 +137,10 @@ if (ENABLE_GE_C_LLT)
     set(GE_C_DT TRUE)
 endif ()
 
-cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM BUILD_METADEF ENABLE_GE_DT)
-cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT ENABLE_HCCE_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
+cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM
+        BUILD_METADEF ENABLE_GE_DT ENABLE_RT2_UT ENABLE_PYTHON_UT ENABLE_PARSER_UT ENABLE_DFLOW_UT)
+cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT
+        ENABLE_HCCE_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
 
 set(CMAKE_VERBOSE_MAKEFILE True)
 
@@ -338,40 +340,51 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
         add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
     elseif(ENABLE_DFLOW_ST)
         add_dependencies(select_targets graphtuner_executor st_built_in_flow_func st_flow_func_executor)
-    elseif(ENABLE_GE_UT AND NOT ENABLE_RT2_UT)
-        add_dependencies(select_targets ut_libgraph
-                ut_libge_multiparts_utest
-                ut_libge_symbol_infer_utest
-                ut_libge_others_utest
-                ut_libge_distinct_load_utest
-                ut_libge_kernel_utest
-                ut_libge_label_maker_utest
-                ut_libge_common_utest
-                ut_jit_execution
-                ut_eager_style_builder
-                graphtuner_executor
-                ut_sc_check)
-    elseif(ENABLE_RT2_UT)
-        add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir ut_expression
-                                        ut_libge_distinct_load_utest
-                                        ut_libge_kernel_utest
-                                        ut_libgraph
-                                        ut_libge_helper_utest
-                                        ut_flow_graph
-                                        ut_llm_engine_utest
-                                        ut_fast_runtime2_test)
-    elseif(ENABLE_PYTHON_UT)
-        add_dependencies(select_targets ut_libgraph
-                                        llm_wrapper
-                                        install_ge_py_for_tests)
-    elseif(ENABLE_PARSER_UT)
-        add_dependencies(select_targets ut_libgraph ut_parser ut_graph)
-    elseif(ENABLE_DFLOW_UT)
-        add_dependencies(select_targets ut_libgraph ut_built_in_flow_func ut_flow_func_executor)
-    elseif(ENABLE_GE_DT)
+
+    elseif (ENABLE_GE_UT OR ENABLE_RT2_UT OR ENABLE_PYTHON_UT OR ENABLE_PARSER_UT OR ENABLE_DFLOW_UT)
+        if (ENABLE_GE_UT)
+            add_dependencies(select_targets ut_libgraph
+                    ut_libge_multiparts_utest
+                    ut_libge_symbol_infer_utest
+                    ut_libge_others_utest
+                    ut_libge_distinct_load_utest
+                    ut_libge_kernel_utest
+                    ut_libge_label_maker_utest
+                    ut_libge_common_utest
+                    ut_jit_execution
+                    ut_eager_style_builder
+                    graphtuner_executor
+                    ut_sc_check)
+        endif ()
+
+        if (ENABLE_RT2_UT)
+            add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir ut_expression
+                    ut_libge_distinct_load_utest
+                    ut_libge_kernel_utest
+                    ut_libgraph
+                    ut_libge_helper_utest
+                    ut_flow_graph
+                    ut_llm_engine_utest
+                    ut_fast_runtime2_test)
+        endif ()
+
+        if (ENABLE_PYTHON_UT)
+            add_dependencies(select_targets ut_libgraph
+                    llm_wrapper
+                    install_ge_py_for_tests)
+        endif ()
+
+        if (ENABLE_PARSER_UT)
+            add_dependencies(select_targets ut_libgraph ut_parser ut_graph)
+        endif ()
+
+        if (ENABLE_DFLOW_UT)
+            add_dependencies(select_targets ut_libgraph ut_built_in_flow_func ut_flow_func_executor)
+        endif ()
+    elseif (ENABLE_GE_DT)
         add_dependencies(select_targets ge_manual_test)
     elseif(ENABLE_GE_C_LLT)
-        add_dependencies(select_targets ut_ge_executor_c_utest ut_ge_executor_c_liteos_utest ut_dbg_liteos_static_utest)
+        add_dependencies(select_targets ut_ge_executor_c_utest ut_ge_executor_c_liteos_utest ut_dbg_liteos_static_utest ut_ascendcl_c_utest)
     endif ()
 else ()
     # build air run package

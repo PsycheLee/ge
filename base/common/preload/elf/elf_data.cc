@@ -35,37 +35,37 @@ enum class ElfDataFormat : int32_t {
 };
 
 struct Elf64ExternalShdr {
-  uint8_t sh_name[k4ByteSize];
-  uint8_t sh_type[k4ByteSize];
-  uint8_t sh_flags[k8ByteSize];
-  uint8_t sh_addr[k8ByteSize];
-  uint8_t sh_offset[k8ByteSize];
-  uint8_t sh_size[k8ByteSize];
-  uint8_t sh_link[k4ByteSize];
-  uint8_t sh_info[k4ByteSize];
-  uint8_t sh_addralign[k8ByteSize];
-  uint8_t sh_entsize[k8ByteSize];
+  std::array<uint8_t, k4ByteSize> sh_name;
+  std::array<uint8_t, k4ByteSize> sh_type;
+  std::array<uint8_t, k8ByteSize> sh_flags;
+  std::array<uint8_t, k8ByteSize> sh_addr;
+  std::array<uint8_t, k8ByteSize> sh_offset;
+  std::array<uint8_t, k8ByteSize> sh_size;
+  std::array<uint8_t, k4ByteSize> sh_link;
+  std::array<uint8_t, k4ByteSize> sh_info;
+  std::array<uint8_t, k8ByteSize> sh_addralign;
+  std::array<uint8_t, k8ByteSize> sh_entsize;
 };
 
 struct Elf64ExternalEhdr {
-  uint8_t e_ident[k16ByteSize];
-  uint8_t e_type[k2ByteSize];
-  uint8_t e_machine[k2ByteSize];
-  uint8_t e_version[k4ByteSize];
-  uint8_t e_entry[k8ByteSize];
-  uint8_t e_phoff[k8ByteSize];
-  uint8_t e_shoff[k8ByteSize];
-  uint8_t e_flags[k4ByteSize];
-  uint8_t e_ehsize[k2ByteSize];
-  uint8_t e_phentsize[k2ByteSize];
-  uint8_t e_phnum[k2ByteSize];
-  uint8_t e_shentsize[k2ByteSize];
-  uint8_t e_shnum[k2ByteSize];
-  uint8_t e_shstrndx[k2ByteSize];
+  std::array<uint8_t, k16ByteSize> e_ident;
+  std::array<uint8_t, k2ByteSize> e_type;
+  std::array<uint8_t, k2ByteSize> e_machine;
+  std::array<uint8_t, k4ByteSize> e_version;
+  std::array<uint8_t, k8ByteSize> e_entry;
+  std::array<uint8_t, k8ByteSize> e_phoff;
+  std::array<uint8_t, k8ByteSize> e_shoff;
+  std::array<uint8_t, k4ByteSize> e_flags;
+  std::array<uint8_t, k2ByteSize> e_ehsize;
+  std::array<uint8_t, k2ByteSize> e_phentsize;
+  std::array<uint8_t, k2ByteSize> e_phnum;
+  std::array<uint8_t, k2ByteSize> e_shentsize;
+  std::array<uint8_t, k2ByteSize> e_shnum;
+  std::array<uint8_t, k2ByteSize> e_shstrndx;
 };
 
 struct ElfInternalEhdr {
-  uint8_t e_ident[k16ByteSize];
+  std::array<uint8_t, k16ByteSize> e_ident;
   uint64_t e_entry;
   uint64_t e_phoff;
   uint64_t e_shoff;
@@ -143,36 +143,36 @@ GetByteFunc SwitchGetByteFunc(const int32_t elf_format) {
 }
 
 Status GetFileHeader(ElfData &elf_data) {
-  GE_ASSERT_TRUE(memcpy_s(elf_data.elf_header.e_ident, k16ByteSize, elf_data.obj_ptr, k16ByteSize) == EOK);
+  GE_ASSERT_TRUE(memcpy_s(elf_data.elf_header.e_ident.data(), k16ByteSize, elf_data.obj_ptr, k16ByteSize) == EOK);
   elf_data.obj_ptr += k16ByteSize;
   auto get_byte_func = SwitchGetByteFunc(static_cast<int32_t>(elf_data.elf_header.e_ident[kElfDataIdx]));
   GE_ASSERT_TRUE(static_cast<int32_t>(elf_data.elf_header.e_ident[kElfClassIdx]) == kElfClass64, "Elf can not be 32 bit.");
   size_t offset = 0UL;
-  elf_data.elf_header.e_type = static_cast<uint16_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_type = static_cast<uint16_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_machine = static_cast<uint16_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_machine = static_cast<uint16_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_version = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k4ByteSize);
+  elf_data.elf_header.e_version = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k4ByteSize));
   offset += k4ByteSize;
-  elf_data.elf_header.e_entry = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k8ByteSize);
+  elf_data.elf_header.e_entry = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k8ByteSize));
   offset += k8ByteSize;
-  elf_data.elf_header.e_phoff = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k8ByteSize);
+  elf_data.elf_header.e_phoff = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k8ByteSize));
   offset += k8ByteSize;
-  elf_data.elf_header.e_shoff = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k8ByteSize);
+  elf_data.elf_header.e_shoff = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k8ByteSize));
   offset += k8ByteSize;
-  elf_data.elf_header.e_flags = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k4ByteSize);
+  elf_data.elf_header.e_flags = get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k4ByteSize));
   offset += k4ByteSize;
-  elf_data.elf_header.e_ehsize = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_ehsize = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_phentsize = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_phentsize = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_phnum = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_phnum = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_shentsize = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_shentsize = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_shnum = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_shnum = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
-  elf_data.elf_header.e_shstrndx = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), k2ByteSize));
+  elf_data.elf_header.e_shstrndx = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(&elf_data.obj_ptr[offset]), static_cast<int32_t>(k2ByteSize)));
   offset += k2ByteSize;
   elf_data.obj_ptr += offset;
   return GRAPH_SUCCESS;
@@ -195,16 +195,16 @@ Status Get64BitSectionHeaders(ElfData &elf_data) {
     GE_ASSERT_TRUE(obj_offset <= elf_data.obj_size,
         "Section %u is out of obj, num:%u, e_shoff:%lu, obj size: %lu, Elf64ExternalShdr size: %zu.",
         i, sh_num, elf_data.elf_header.e_shoff, elf_data.obj_size, sizeof(Elf64ExternalShdr));
-    elf_data.section_headers[i].sh_name = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_name), k4ByteSize));
-    elf_data.section_headers[i].sh_type = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_type), k4ByteSize));
-    elf_data.section_headers[i].sh_flags = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_flags), k8ByteSize);
-    elf_data.section_headers[i].sh_addr = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_addr), k8ByteSize);
-    elf_data.section_headers[i].sh_size = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_size), k8ByteSize);
-    elf_data.section_headers[i].sh_entsize = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_entsize), k8ByteSize);
-    elf_data.section_headers[i].sh_link = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_link), k8ByteSize));
-    elf_data.section_headers[i].sh_info = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_info), k8ByteSize));
-    elf_data.section_headers[i].sh_offset = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_offset), k8ByteSize);
-    elf_data.section_headers[i].sh_addralign = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_addralign), k8ByteSize);
+    elf_data.section_headers[i].sh_name = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_name.data()), static_cast<int32_t>(k4ByteSize)));
+    elf_data.section_headers[i].sh_type = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_type.data()), static_cast<int32_t>(k4ByteSize)));
+    elf_data.section_headers[i].sh_flags = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_flags.data()), static_cast<int32_t>(k8ByteSize));
+    elf_data.section_headers[i].sh_addr = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_addr.data()), static_cast<int32_t>(k8ByteSize));
+    elf_data.section_headers[i].sh_size = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_size.data()), static_cast<int32_t>(k8ByteSize));
+    elf_data.section_headers[i].sh_entsize = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_entsize.data()), static_cast<int32_t>(k8ByteSize));
+    elf_data.section_headers[i].sh_link = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_link.data()), static_cast<int32_t>(k8ByteSize)));
+    elf_data.section_headers[i].sh_info = static_cast<uint32_t>(get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_info.data()), static_cast<int32_t>(k8ByteSize)));
+    elf_data.section_headers[i].sh_offset = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_offset.data()), static_cast<int32_t>(k8ByteSize));
+    elf_data.section_headers[i].sh_addralign = get_byte_func(static_cast<const uint8_t *>(shdrs[i].sh_addralign.data()), static_cast<int32_t>(k8ByteSize));
     GE_ASSERT_TRUE(elf_data.section_headers[i].sh_link <= sh_num, "Section %u sh_link value:%lu invalid, which should in range [0, %u].",
         i, elf_data.section_headers[i].sh_link, sh_num);
   }

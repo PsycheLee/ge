@@ -162,7 +162,6 @@ aclError aclblasGemmEx(aclTransType transA,
     int ldc, aclDataType dataTypeC, aclComputeType type, aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclCblasProfType::AclblasGemmEx);
-    ACL_STAGES_REG(acl::ACL_STAGE_BLAS, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclblasGemmEx");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(alpha);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(beta);
@@ -173,8 +172,8 @@ aclError aclblasGemmEx(aclTransType transA,
         ACL_LOG_ERROR("[Check][Params]mnk must > 0. m = %d, n = %d, k = %d", m, n, k);
         const std::string values = acl::AclErrorLogManager::FormatStr("m = %d, n = %d, k = %d", m, n, k);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"m, n, k", values, "mnk must > 0"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"m, n, k", values.c_str(), "mnk must > 0"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -185,8 +184,8 @@ aclError aclblasGemmEx(aclTransType transA,
         ACL_LOG_ERROR("[Check][Params]transA or transB is error. "
             "only support ACL_TRANS_N, ACL_TRANS_T and ACL_TRANS_NZ");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"transA or transB", "",
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"transA or transB", "",
             "only support ACL_TRANS_N, ACL_TRANS_T and ACL_TRANS_NZ"}));
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -194,8 +193,8 @@ aclError aclblasGemmEx(aclTransType transA,
     if ((transC != ACL_TRANS_N) && (transC != ACL_TRANS_NZ)) {
         ACL_LOG_ERROR("[Check][Trans]transC is error, only support ACL_TRANS_N and ACL_TRANS_NZ");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"transC", "", "only support ACL_TRANS_N and ACL_TRANS_NZ"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"transC", "", "only support ACL_TRANS_N and ACL_TRANS_NZ"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -203,16 +202,16 @@ aclError aclblasGemmEx(aclTransType transA,
         ACL_LOG_ERROR("[Check][Params]lda, ldb(incx) or ldc(incy) is error, only support -1.");
         const std::string values = acl::AclErrorLogManager::FormatStr("lda = %d, ldb = %d, ldc = %d", lda, ldb, ldc);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"lda, ldb, ldc", values, "only support -1"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"lda, ldb, ldc", values.c_str(), "only support -1"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
     if (type != ACL_COMPUTE_HIGH_PRECISION) {
         ACL_LOG_ERROR("[Check][Type]precision type is error, only support ACL_COMPUTE_HIGH_PRECISION");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"type", "", "only support ACL_COMPUTE_HIGH_PRECISION"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"type", "", "only support ACL_COMPUTE_HIGH_PRECISION"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -227,7 +226,6 @@ aclError aclblasCreateHandleForGemmEx(aclTransType transA,
     aclComputeType type, aclopHandle **handle)
 {
     ACL_PROFILING_REG(acl::AclCblasProfType::AclblasCreateHandleForGemmEx);
-    ACL_STAGES_REG(acl::ACL_STAGE_CREATE, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclblasCreateHandleForGemmEx");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     if ((m <= 0) || (n <= 0) || (k <= 0)) {
@@ -235,8 +233,8 @@ aclError aclblasCreateHandleForGemmEx(aclTransType transA,
             m, n, k);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("m = %d, n = %d, k = %d", m, n, k);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"m, n, k", errMsg, "mnk must > 0"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"m, n, k", errMsg.c_str(), "mnk must > 0"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -247,8 +245,8 @@ aclError aclblasCreateHandleForGemmEx(aclTransType transA,
         ACL_LOG_ERROR("[Check][Params]transA, transB is error. "
             "only support ACL_TRANS_N, ACL_TRANS_T and ACL_TRANS_NZ");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"transA or transB", "",
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"transA or transB", "",
             "only support ACL_TRANS_N, ACL_TRANS_T and ACL_TRANS_NZ"}));
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -256,16 +254,16 @@ aclError aclblasCreateHandleForGemmEx(aclTransType transA,
     if ((transC != ACL_TRANS_N) && (transC != ACL_TRANS_NZ)) {
         ACL_LOG_ERROR("[Check][transC]transC is error, only support ACL_TRANS_N and ACL_TRANS_NZ");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"transC", "", "only support ACL_TRANS_N and ACL_TRANS_NZ"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"transC", "", "only support ACL_TRANS_N and ACL_TRANS_NZ"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
     if (type != ACL_COMPUTE_HIGH_PRECISION) {
         ACL_LOG_ERROR("[Check][Type]precision type is error, only support ACL_COMPUTE_HIGH_PRECISION");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"type", "", "only support ACL_COMPUTE_HIGH_PRECISION"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"type", "", "only support ACL_COMPUTE_HIGH_PRECISION"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -284,7 +282,6 @@ aclError aclblasCreateHandleForHgemm(aclTransType transA,
                                      aclopHandle **handle)
 {
     ACL_PROFILING_REG(acl::AclCblasProfType::AclblasCreateHandleForHgemm);
-    ACL_STAGES_REG(acl::ACL_STAGE_CREATE, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclblasCreateHandleForHgemm");
 
     return aclblasCreateHandleForGemmEx(transA, transB, transC,
@@ -301,7 +298,6 @@ aclError aclblasHgemm(aclTransType transA,
     aclFloat16 *matrixC, int ldc, aclComputeType type, aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclCblasProfType::AclblasHgemm);
-    ACL_STAGES_REG(acl::ACL_STAGE_BLAS, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclblasHgemm");
     return aclblasGemmEx(transA, transB, transC,
                          m, n, k,
@@ -318,7 +314,6 @@ aclError aclblasS8gemm(aclTransType transA,
     int ldc, aclComputeType type, aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclCblasProfType::AclblasS8gemm);
-    ACL_STAGES_REG(acl::ACL_STAGE_BLAS, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclblasS8gemm");
     return aclblasGemmEx(transA, transB, transC,
                          m, n, k,
@@ -338,7 +333,6 @@ aclError aclblasCreateHandleForS8gemm(aclTransType transA,
                                       aclopHandle **handle)
 {
     ACL_PROFILING_REG(acl::AclCblasProfType::AclblasCreateHandleForS8gemm);
-    ACL_STAGES_REG(acl::ACL_STAGE_CREATE, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclblasCreateHandleForS8gemm");
     return aclblasCreateHandleForGemmEx(transA, transB, transC, m, n, k, ACL_INT8, ACL_INT8, ACL_INT32, type, handle);
 }

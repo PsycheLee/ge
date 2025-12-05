@@ -97,11 +97,14 @@ std::vector<std::vector<int64_t>> MergeContinuousPairs(const std::vector<std::pa
 
 std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph &owner_graph) {
   std::vector<bool> is_zero_stride_axis;
+  bool include_reduce = false;
   for (const auto &node : owner_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
-    if (!ScheduleUtils::IsBuffer(node)) {
+    if (!ScheduleUtils::IsBuffer(node) && is_zero_stride_axis.empty()) {
       is_zero_stride_axis.resize(node->attr.sched.axis.size(), true);
-      break;
+    }
+    if (ScheduleUtils::IsReduce(node)) {
+      include_reduce = true;
     }
   }
 
@@ -111,8 +114,11 @@ std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph 
       continue;
     }
 
+    // 当前节点包含_keep_first_axis属性且为true，或者图上包含reduce节点时，需要保留首轴
     bool keep_first_axis = false;
     (void) ge::AttrUtils::GetBool(node->GetOpDesc(), "_keep_first_axis", keep_first_axis);
+    keep_first_axis = keep_first_axis || include_reduce;
+
     const auto &loop_axes = node->attr.sched.axis;
     for (size_t loop_idx = 0UL; loop_idx < loop_axes.size(); ++loop_idx) {
       bool has_non_zero_stride = false;

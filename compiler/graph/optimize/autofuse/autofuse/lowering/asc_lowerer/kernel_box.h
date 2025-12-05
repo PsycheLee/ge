@@ -222,6 +222,10 @@ class KernelBox {
     return (meta_ != nullptr) && (meta_->type == FuseType::kCube);
   }
 
+  bool IsSlice() const {
+    return (meta_ != nullptr) && (meta_->type == FuseType::kSliceSplit);
+}
+
   bool IsSupport() const {
     return meta_ != nullptr && meta_->is_support;
   }

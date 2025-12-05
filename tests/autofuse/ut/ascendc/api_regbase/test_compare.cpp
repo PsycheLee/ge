@@ -250,7 +250,7 @@ protected:
         std::mt19937 eng1(3);                                  // Seed the generator
         std::uniform_int_distribution distr1(0, input_range);  // Define the range
         bool src1IsBlkTensor = false;
-        if (param.size * sizeof(I) == ONE_BLK_SIZE) {
+        if ((dim == 2) && (param.size * sizeof(I) == ONE_BLK_SIZE)) {
             src1IsBlkTensor = true;
             //应用场景：外部调用者会把一个标量scalar广播为一个blk大小的tensor作为src1传入compare接口
         }

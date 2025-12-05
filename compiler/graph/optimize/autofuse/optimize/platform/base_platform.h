@@ -18,6 +18,7 @@
 namespace optimize {
 struct PlatformConfig {
   size_t max_que_num = 4U;
+  bool is_support_compat_mode = false;
 };
 
 class BasePlatform {

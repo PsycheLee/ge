@@ -284,6 +284,129 @@ class SplitScheduleCaseGeneratorTest : public ::testing::Test {
     EXPECT_EQ(cg0->GetAllNodesSize(), 9UL);
     EXPECT_EQ(cg1->GetAllNodesSize(), 12UL);
   }
+  TEST_F(SplitScheduleCaseGeneratorTest, split_to_load_axis_connect_broadcast) {
+    // dlog_setlevel(0, 0, 1);
+    // setenv("DUMP_GE_GRAPH", "1", 1);
+    // setenv("DUMP_GRAPH_LEVEL", "1", 1);
+    // setenv("DUMP_GRAPH_PATH", "./", 1);
+    ge::AscGraph graph("split_to_load_axis_connect_broadcast");
+    auto s0 = ge::Symbol("s0");
+    auto s1 = ge::Symbol("s1");
+    auto s1_1 = ge::Symbol("s1_1");
+    auto s1_2 = ge::Symbol("s1_2");
+    auto s1_3 = ge::Symbol("s1_3");
+    auto s2_brc = ge::Symbol("s2_brc");    
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+    auto z1_1 = graph.CreateAxis("z1_1", s1_1);
+    auto z1_2 = graph.CreateAxis("z1_2", s1_2);
+    auto z1_3 = graph.CreateAxis("z1_3", s1_3);
+    auto z2_brc = graph.CreateAxis("z2_brc", s2_brc);    
+
+    Data data0("data0", graph);
+    data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+    data0.ir_attr.SetIndex(0);
+
+    Load load1("load");
+    load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load1.y.dtype = ge::DT_FLOAT16;
+    load1.x = data0.y;
+    load1.attr.sched.axis = {z0.id, z1.id};
+    load1.y.dtype = ge::DT_FLOAT16;
+    *load1.y.axis = {z0.id, z1.id};
+    load1.y.dtype = ge::DT_FLOAT16;
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, ge::sym::kSymbolOne};
+
+    Split split("split");
+    split.InstanceOutputy(3U);  // 需要先指定输出个数
+    split.attr.api.compute_type = ge::ComputeType::kComputeSplit;
+
+    split.x = {load1.y};
+    split.attr.sched.axis = {z0.id, z1.id};
+    split.y[0].dtype = ge::DT_FLOAT16;
+    *split.y[0].axis = {z0.id, z1_1.id};
+    split.y[0].dtype = ge::DT_FLOAT16;
+    *split.y[0].repeats = {s0, s1_1};
+    *split.y[0].strides = {s1_1, ge::sym::kSymbolOne};
+
+    split.y[1].dtype = ge::DT_FLOAT16;
+    *split.y[1].axis = {z0.id, z1_2.id};
+    split.y[1].dtype = ge::DT_FLOAT16;
+    *split.y[1].repeats = {s0, s1_2};
+    *split.y[1].strides = {s1_2, ge::sym::kSymbolOne};
+
+    split.y[2].dtype = ge::DT_FLOAT16;
+    *split.y[2].axis = {z0.id, z1_3.id};
+    split.y[2].dtype = ge::DT_FLOAT16;
+    *split.y[2].repeats = {s0, s1_3};
+    *split.y[2].strides = {s1_3, ge::sym::kSymbolOne};
+
+    Store store1("store1");
+    store1.y.dtype = ge::DT_FLOAT16;
+    store1.x = split.y[0];
+    store1.attr.sched.axis = {z0.id, z1_1.id};
+    store1.y.dtype = ge::DT_FLOAT16;
+    *store1.y.axis = {z0.id, z1_1.id};
+    store1.y.dtype = ge::DT_FLOAT16;
+    *store1.y.repeats = {s0, s1_1};
+    *store1.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+    Store store2("store2");
+    store2.y.dtype = ge::DT_FLOAT16;
+    store2.x = split.y[1];
+    store2.attr.sched.axis = {z0.id, z1_2.id};
+    store2.y.dtype = ge::DT_FLOAT16;
+    *store2.y.axis = {z0.id, z1_2.id};
+    store2.y.dtype = ge::DT_FLOAT16;
+    *store2.y.repeats = {s0, s1_2};
+    *store2.y.strides = {s1_2, ge::sym::kSymbolOne};
+
+    Broadcast broadcat1("broadcat1");
+    broadcat1.y.dtype = ge::DT_FLOAT16;
+    broadcat1.x = split.y[2];
+    broadcat1.attr.sched.axis = {z0.id, z2_brc.id};
+    broadcat1.y.dtype = ge::DT_FLOAT16;
+    *broadcat1.y.axis = {z0.id, z2_brc.id};
+    broadcat1.y.dtype = ge::DT_FLOAT16;
+    *broadcat1.y.repeats = {s0, s2_brc};
+    *broadcat1.y.strides = {s2_brc, ge::sym::kSymbolOne};   
+
+    Store store3("store3");
+    store3.y.dtype = ge::DT_FLOAT16;
+    store3.x = broadcat1.y;
+    store3.attr.sched.axis = {z0.id, z2_brc.id};
+    store3.y.dtype = ge::DT_FLOAT16;
+    *store3.y.axis = {z0.id, z2_brc.id};
+    store3.y.dtype = ge::DT_FLOAT16;
+    *store3.y.repeats = {s0, s2_brc};
+    *store3.y.strides = {s2_brc, ge::sym::kSymbolOne};
+
+    Output out1("out1");
+    out1.x = store1.y;
+    out1.ir_attr.SetIndex(0);
+
+    Output out2("out2");
+    out2.x = store2.y;
+    out2.ir_attr.SetIndex(1);
+
+    Output out3("out3");
+    out3.x = store3.y;
+    out3.ir_attr.SetIndex(2);
+
+    ::ascir::utils::DumpImplGraphs({graph}, "split_to_load_axis_connect_broadcast");
+    optimize::SplitFusionCaseGenerator generator;
+    std::vector<AscGraph> generated_graphs;
+    std::vector<std::string> score_functions;
+    EXPECT_EQ(generator.Generate(graph, generated_graphs, score_functions), ge::SUCCESS);
+    ASSERT_EQ(generated_graphs.size(), 2UL);
+
+    auto cg0 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[0]);
+    auto cg1 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[1]);
+    EXPECT_EQ(cg0->GetAllNodesSize(), 10UL);
+    EXPECT_EQ(cg1->GetAllNodesSize(), 13UL);
+  }
 
   // ok
   TEST_F(SplitScheduleCaseGeneratorTest, split_data_first_dim) {

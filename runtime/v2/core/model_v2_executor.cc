@@ -218,9 +218,11 @@ ge::graphStatus ModelV2Executor::UnLoad() {
 
   if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
     gert::RtVarManagerPool::Instance().RemoveRtVarManager(load_session_id_);
+    // 在线场景不会设置load_session_id_
+    ge::VarManagerPool::Instance().RemoveVarManager(load_session_id_);
   }
 
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
+  // todo:OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
   return ge::GRAPH_SUCCESS;
 }
 

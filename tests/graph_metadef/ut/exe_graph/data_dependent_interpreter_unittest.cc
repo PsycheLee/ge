@@ -288,17 +288,14 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrue_V2V1True) {
   ASSERT_NE(node, nullptr);
   node->GetOpDesc()->SetOpInferDepends({"x", "z"});
 
-  auto space_registry = SpaceRegistryFaker().Build();
-  OpImplSpaceRegistryArray space_registries;
+  auto space_registry = SpaceRegistryFaker().BuildV2();
+  OpImplSpaceRegistryV2Array space_registries;
   space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
   ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(2, ret), ge::GRAPH_SUCCESS);
-  ASSERT_TRUE(ret);
-
-  ASSERT_EQ(DataDependentInterpreter(node, space_registry).IsDataDependent(2, ret), ge::GRAPH_SUCCESS); // 兼容
   ASSERT_TRUE(ret);
 }
 
@@ -346,8 +343,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDepend_ReturnTrue_V2V1False_
 TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDepend_ReturnTrue_V2V1False) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT_error").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
-  auto space_registry = SpaceRegistryFaker().Build();
-  OpImplSpaceRegistryArray space_registries;
+  auto space_registry = SpaceRegistryFaker().BuildV2();
+  OpImplSpaceRegistryV2Array space_registries;
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsTilingInputDataDependent(1, ret), ge::GRAPH_SUCCESS);
   ASSERT_FALSE(ret);
@@ -368,8 +365,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDepend_ReturnTrue_V2V1False)
 TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDepend_ReturnTrue_V2V1) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT3").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsTilingInputDataDependent(1UL, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
@@ -384,8 +381,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDepend_ReturnTrue_V2V1) {
 TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDependPlacement_ReturnTrue_V2V1False) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT1").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
-  auto space_registry = SpaceRegistryFaker().Build();
-  OpImplSpaceRegistryArray space_registries;
+  auto space_registry = SpaceRegistryFaker().BuildV2();
+  OpImplSpaceRegistryV2Array space_registries;
   space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsSupportTilingDependPlacement(0, ret), ge::GRAPH_SUCCESS);
@@ -410,8 +407,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDependPlacement_ReturnTrue_V
 TEST_F(DataDependentInterpreterUT, SimpleNode_TilingDependPlacement_ReturnTrue_V2V1) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT3").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsSupportTilingDependPlacement(0, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
@@ -428,8 +425,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnFalse_V2V1False) {
   ASSERT_NE(node, nullptr);
   node->GetOpDesc()->SetOpInferDepends({"x", "z"});
   bool ret = true;
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(1, ret), ge::GRAPH_SUCCESS);
   ASSERT_FALSE(ret);
 }
@@ -438,8 +435,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrueAndLogWarning_V2FalseV1T
   ASSERT_NE(node, nullptr);
   node->GetOpDesc()->SetOpInferDepends({"y"});
   bool ret = false;
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(1, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
 }
@@ -447,8 +444,8 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_ReturnTrue_V2TrueV1False) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT02").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
 
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
@@ -460,8 +457,8 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnTrue_V2V1UbGraphTrue) {
   auto node = FakeUbNode02();
   ASSERT_NE(node, nullptr);
 
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
@@ -473,8 +470,8 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnFalse_V2V1UbGraphFalse) {
   auto node = FakeUbNode02();
   ASSERT_NE(node, nullptr);
 
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = true;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(1, ret), ge::GRAPH_SUCCESS);
   ASSERT_FALSE(ret);
@@ -483,8 +480,8 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnTrueAndLogWarning_V2V1TrueU
   auto node = FakeUbNode1();
   ASSERT_NE(node, nullptr);
 
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = true;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(1, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
@@ -493,8 +490,9 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_ReturnTrue_V2V1FalseUbGraphTrue) 
   auto node = FakeUbNode02TypeFoo();
   ASSERT_NE(node, nullptr);
 
-  auto space_registry = SpaceRegistryFaker().Build();
-  DataDependentInterpreter ddi(node, space_registry);
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
+  DataDependentInterpreter ddi(node->GetOpDesc(), space_registries);
 
   bool ret = true;
   ASSERT_EQ(ddi.IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
@@ -507,16 +505,16 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_Failed_InvalidDataInUbGraph) {
   auto node = FakeUbNode02DataDoesNotHasIndex();
   ASSERT_NE(node, nullptr);
   bool ret;
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   ASSERT_NE(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
 }
 TEST_F(DataDependentInterpreterUT, UbGraphNode_Failed_DataIndexMissmatch) {
   auto node = FakeUbNode02OnlyHasTwoData();
   ASSERT_NE(node, nullptr);
   bool ret;
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   ASSERT_NE(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(2, ret), ge::GRAPH_SUCCESS);
 }
 TEST_F(DataDependentInterpreterUT, SimpleNode_With_EmptyRegistry) {
@@ -525,7 +523,7 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_With_EmptyRegistry) {
   node->GetOpDesc()->SetOpInferDepends({"x", "z"});
 
   bool ret = false;
-  ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), OpImplSpaceRegistryArray()).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), OpImplSpaceRegistryV2Array()).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);
 }
 TEST_F(DataDependentInterpreterUT, OnlyV1Node_ReturnTrueAndLogWarning_V1True) {
@@ -533,8 +531,8 @@ TEST_F(DataDependentInterpreterUT, OnlyV1Node_ReturnTrueAndLogWarning_V1True) {
   ASSERT_NE(node, nullptr);
   node->GetOpDesc()->SetOpInferDepends({"x", "z"});
 
-  OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().Build();
+  OpImplSpaceRegistryV2Array space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = SpaceRegistryFaker().BuildV2();
   bool ret = false;
   ASSERT_EQ(DataDependentInterpreter(node->GetOpDesc(), space_registries).IsDataDependent(0, ret), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(ret);

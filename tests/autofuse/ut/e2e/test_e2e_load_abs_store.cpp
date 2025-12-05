@@ -205,6 +205,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 
 #include <cfloat>
 #include <vector>
+#include <unordered_set>
 
 typedef long int (*ProfilingCallback)(void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
 typedef long int (*ProfilingBatchCallback)(void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
@@ -218,6 +219,10 @@ public:
   ProfilingBatchCallback batch_callback;
   int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
   bool need_change_solver_run = false;
+  size_t pgo_threshold_index = 0;
+  constexpr static size_t pgo_threshold_list_size = 5;
+  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};
+  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};
 private:
   PgoConfig() = default;
   ~PgoConfig() = default;
@@ -1297,6 +1302,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_LambdaWithPGO)
 
 #include <cfloat>
 #include <vector>
+#include <unordered_set>
 
 typedef long int (*ProfilingCallback)(void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
 typedef long int (*ProfilingBatchCallback)(void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
@@ -1310,6 +1316,10 @@ public:
   ProfilingBatchCallback batch_callback;
   int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
   bool need_change_solver_run = false;
+  size_t pgo_threshold_index = 0;
+  constexpr static size_t pgo_threshold_list_size = 5;
+  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};
+  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};
 private:
   PgoConfig() = default;
   ~PgoConfig() = default;
@@ -1518,12 +1528,22 @@ extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file
   tiling_data_axereorder_perf.best_perf = axeorder_cost;
   tiling_data_perf_list.push_back(tiling_data_axereorder_perf);
   PgoConfig::Instance().need_change_solver_run = true;
-  if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {
-    return -1;
+  PgoConfig::Instance().pgo_threshold_index = 0;
+  while (PgoConfig::Instance().pgo_threshold_index < PgoConfig::Instance().pgo_threshold_list_size) {
+    if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {
+      return -1;
+    }
+    PgoConfig::Instance().pgo_threshold_index++;
   }
   double out_cost = DBL_MAX;
   *workspaceSize = 0;
+  std::unordered_set<std::string> solver_filter;
   for (const auto &tiling_data_item : tiling_data_list) {
+    const char *ptr = reinterpret_cast<const char*>(&tiling_data_item);
+    std::string key(ptr, ptr + sizeof(AutofuseTilingData));
+    if (!solver_filter.insert(key).second) {
+      continue;
+    }
     *workspaceSize = std::max(GetWorkspaceSize(tiling_data_item), *workspaceSize);
     AutofuseTilingDataPerf tiling_data_perf;
     tiling_data_perf.tiling_data = tiling_data_item;

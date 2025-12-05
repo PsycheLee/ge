@@ -18,8 +18,10 @@ set(BOOST_CONFIG_BINARY "${CMAKE_THIRD_PARTY_LIB_DIR}/boost/tools/boost_install/
 
 if(EXISTS ${BOOST_CONFIG})
   message(STATUS "[boost] ${BOOST_CONFIG} found.")
+  set(BOOST_FOUND true)
 else()
   message(STATUS "[boost] ${BOOST_CONFIG} not found.")
+  set(BOOST_FOUND false)
   if(EXISTS ${BOOST_CONFIG_BINARY})
     message(STATUS "[boost] ${BOOST_CONFIG_BINARY} found.")
     ExternalProject_Add(boost_build

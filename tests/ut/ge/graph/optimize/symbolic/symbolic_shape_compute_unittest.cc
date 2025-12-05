@@ -599,6 +599,38 @@ TEST_F(SymbolicShapeComputeUT, test_fill_with_const) {
 
 //
 // ┌────────┐  (0,0)   ┌──────────┐  (0,0)   ┌─────────────┐
+// │const_0 │ ───────> │   fill   │ ───────> │ Node_Output │
+// └────────┘          └──────────┘          └─────────────┘
+//                        ∧
+//                        │ (0,1)
+//                        │
+// ┌────────┐  (0,0)      |
+// │const_1 │ ————————————
+// └────────┘
+TEST_F(SymbolicShapeComputeUT, test_fill_output_size_exceed) {
+  auto const0 = EsCreateScalarInt64(graph_, 2);
+  std::vector<int64_t> const_data = {2, 4, 1024};
+  auto const1 = EsCreateVectorInt64(graph_, const_data.data(), 3);
+  auto fill = EsFill(const1, const0);
+  ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto fill_node = cg->FindFirstNodeMatchType(FILL);
+  ASSERT_NE(fill_node, nullptr);
+  auto op_desc = fill_node->GetOpDesc();
+  op_desc->MutableInputDesc(0)->SetShape(GeShape({3}));
+  op_desc->MutableInputDesc(1)->SetShape(GeShape());
+  std::vector<Expression> expect_dims = {Symbol(2), Symbol(4), Symbol(1024)};
+  std::vector<Expression> expect_symbolic_value(16, Symbol(2));
+  ExpectNodeInfo expect_node(FILL, expect_dims, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+//
+// ┌────────┐  (0,0)   ┌──────────┐  (0,0)   ┌─────────────┐
 // │const_0 │ ───────> │ fill     │ ───────> │ Node_Output │
 // └────────┘          └──────────┘          └─────────────┘
 //                       ∧

@@ -21,7 +21,6 @@
 #include "common/model/ge_root_model.h"
 #include "rt_error_codes.h"
 #include "graph/ge_context.h"
-#include "graph/execute/graph_executor.h"
 #include "graph/utils/op_type_utils.h"
 #include "proto/task.pb.h"
 #include "data_flow_info_utils.h"

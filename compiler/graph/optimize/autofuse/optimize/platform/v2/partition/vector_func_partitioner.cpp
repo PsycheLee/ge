@@ -746,7 +746,7 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
       vf_node->attr.api = {ge::ApiType::kAPITypeCompute, ge::ComputeType::kComputeElewise,
                            ge::ComputeUnit::kUnitVector};
     } else {
-      is_all_input_same_cache &= (vf_node->attr.sched.exec_condition == pre_node->attr.sched.exec_condition);
+      is_all_input_same_cache = is_all_input_same_cache && (vf_node->attr.sched.exec_condition == pre_node->attr.sched.exec_condition);
     }
     vf_node->outputs[parent_out_idx].attr = pre_node->outputs[out_anchor->GetIdx()].attr;
     for (const auto &in_anchor : iter.second) {

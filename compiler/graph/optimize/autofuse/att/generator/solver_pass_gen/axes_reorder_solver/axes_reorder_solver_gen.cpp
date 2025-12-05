@@ -948,8 +948,9 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   // 仅显式指定为0时为剪枝算法，默认为控核
   if (enable_autofuse_pgo_) {
     codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
-    codes += "      input.ub_threshold = 0;\n";
-    codes += "      input.corenum_threshold = 1;\n";
+    codes += "      input.ub_threshold = PgoConfig::Instance().pgo_ub_threshold_list[PgoConfig::Instance().pgo_threshold_index];\n";
+    codes += "      input.corenum_threshold = PgoConfig::Instance().pgo_corenum_threshold_list[PgoConfig::Instance().pgo_threshold_index];\n";
+    codes += "      " + class_name + " solver(input);\n";
     codes += "      if (!solver.Run(true, false, " + std::string(high_perf_val) + ")) { \n";
     codes += "        return false;\n";
     codes += "      }\n";

@@ -119,6 +119,7 @@ HcclResult GenerateHcomOpArg(const ge::NodePtr &node, struct HcomOpAttr &opAttr)
   opAttr.opType = iter->second;
   auto opDesc = node->GetOpDesc();
   CHK_RET(HcomOpUtils::GetDataType(opDesc, opAttr.dataType));
+  CHK_RET(HcomOpUtils::GetAivCoreLimit(opDesc, opDesc->GetType(), opAttr.aivCoreLimit));
 
   std::string sGroup;
   CHK_RET(HcomOpUtils::GetGroup(opDesc, sGroup));
