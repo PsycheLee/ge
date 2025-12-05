@@ -11,7 +11,7 @@
 #include "es_graph_builder.h"
 
 using namespace ge::es;
-class EsTensorLikeLLT : public ::testing::Test {
+class EsTensorLikeUT : public ::testing::Test {
  protected:
   void SetUp() override {
     builder = new EsGraphBuilder("tensor_like_test");
@@ -26,75 +26,75 @@ class EsTensorLikeLLT : public ::testing::Test {
   EsTensorHolder tensor{nullptr};
 };
 
-TEST_F(EsTensorLikeLLT, Constructor_FromTensorHolder) {
+TEST_F(EsTensorLikeUT, Constructor_FromTensorHolder) {
   EsTensorLike tensor_like(tensor);
   auto *owner_builder = tensor_like.GetOwnerBuilder();
   EXPECT_NE(owner_builder, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, Constructor_FromNullptr) {
+TEST_F(EsTensorLikeUT, Constructor_FromNullptr) {
   EsTensorLike tensor_like(nullptr);
   auto *owner_builder = tensor_like.GetOwnerBuilder();
   EXPECT_EQ(owner_builder, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, Constructor_FromInt64) {
+TEST_F(EsTensorLikeUT, Constructor_FromInt64) {
   EsTensorLike tensor_like(int64_t(42));
   EsCGraphBuilder *owner_builder = tensor_like.GetOwnerBuilder();
   EXPECT_EQ(owner_builder, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, Constructor_FromFloat) {
+TEST_F(EsTensorLikeUT, Constructor_FromFloat) {
   EsTensorLike tensor_like(3.14f);
   EsCGraphBuilder *owner_builder = tensor_like.GetOwnerBuilder();
   EXPECT_EQ(owner_builder, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, Constructor_FromVectorInt64) {
+TEST_F(EsTensorLikeUT, Constructor_FromVectorInt64) {
   std::vector<int64_t> vec = {1, 2, 3, 4};
   EsTensorLike tensor_like(vec);
   EsCGraphBuilder *owner_builder = tensor_like.GetOwnerBuilder();
   EXPECT_EQ(owner_builder, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, Constructor_FromVectorFloat) {
+TEST_F(EsTensorLikeUT, Constructor_FromVectorFloat) {
   std::vector<float> vec = {1.1f, 2.2f, 3.3f};
   EsTensorLike tensor_like(vec);
   EsCGraphBuilder *owner_builder = tensor_like.GetOwnerBuilder();
   EXPECT_EQ(owner_builder, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, GetCTensorHolder_FromTensor) {
+TEST_F(EsTensorLikeUT, GetCTensorHolder_FromTensor) {
   EsTensorLike tensor_like(tensor);
   auto result = tensor_like.ToTensorHolder(c_builder);
   EXPECT_EQ(result.GetCTensorHolder(), tensor.GetCTensorHolder());
 }
 
-TEST_F(EsTensorLikeLLT, GetCTensorHolder_FromInt64) {
+TEST_F(EsTensorLikeUT, GetCTensorHolder_FromInt64) {
   EsTensorLike tensor_like(int64_t(42));
   auto result = tensor_like.ToTensorHolder(c_builder);
   EXPECT_NE(result.GetCTensorHolder(), nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, GetCTensorHolder_FromFloat) {
+TEST_F(EsTensorLikeUT, GetCTensorHolder_FromFloat) {
   EsTensorLike tensor_like(3.14f);
   auto result = tensor_like.ToTensorHolder(c_builder);
   EXPECT_NE(result.GetCTensorHolder(), nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, GetCTensorHolder_FromVectorInt64) {
+TEST_F(EsTensorLikeUT, GetCTensorHolder_FromVectorInt64) {
   EsTensorLike tensor_like(std::vector<int64_t>{1, 2, 3, 4, 5});
   auto result = tensor_like.ToTensorHolder(c_builder);
   EXPECT_NE(result.GetCTensorHolder(), nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, GetCTensorHolder_FromVectorFloat) {
+TEST_F(EsTensorLikeUT, GetCTensorHolder_FromVectorFloat) {
   EsTensorLike tensor_like(std::vector<float>{1.1f, 2.2f, 3.3f});
   auto result = tensor_like.ToTensorHolder(c_builder);
   EXPECT_NE(result.GetCTensorHolder(), nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, ResolveBuilder_WithTensor) {
+TEST_F(EsTensorLikeUT, ResolveBuilder_WithTensor) {
   auto *owner_builder = ResolveBuilder(tensor, 3.14f);
   EXPECT_NE(owner_builder, nullptr);
   EXPECT_EQ(owner_builder, c_builder);
@@ -104,7 +104,7 @@ TEST_F(EsTensorLikeLLT, ResolveBuilder_WithTensor) {
   EXPECT_EQ(owner_builder1, c_builder);
 }
 
-TEST_F(EsTensorLikeLLT, ResolveBuilder_NoTensor) {
+TEST_F(EsTensorLikeUT, ResolveBuilder_NoTensor) {
   auto *owner_builder = ResolveBuilder(3.14f);
   EXPECT_EQ(owner_builder, nullptr);
 
@@ -112,7 +112,7 @@ TEST_F(EsTensorLikeLLT, ResolveBuilder_NoTensor) {
   EXPECT_EQ(owner_builder1, nullptr);
 }
 
-TEST_F(EsTensorLikeLLT, ResolveBuilder_WithVector) {
+TEST_F(EsTensorLikeUT, ResolveBuilder_WithVector) {
   auto input_tensor1 = builder->CreateInput(1, "input1", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   auto input_tensor2 = builder->CreateInput(2, "input2", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   auto input_tensor3 = builder->CreateInput(3, "input3", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
