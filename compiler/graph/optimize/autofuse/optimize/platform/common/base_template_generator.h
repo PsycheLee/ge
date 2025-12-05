@@ -30,7 +30,7 @@ class BaseTemplateGenerator {
                                        std::vector<autoschedule::AutoScheduleOutput> &tiling_cases);
 
   virtual std::vector<autoschedule::AutoScheduleOutput> GetBasedCasesByGenMode(
-      GenerationMode mode, const std::vector<autoschedule::AutoScheduleOutput> &tiling_cases,
+      const GenerationMode mode, const std::vector<autoschedule::AutoScheduleOutput> &tiling_cases,
       const std::vector<autoschedule::AutoScheduleOutput> &generated_cases);
 
   BaseTemplateGenerator(const BaseTemplateGenerator &) = delete;
