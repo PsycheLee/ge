@@ -49,7 +49,7 @@ class BaseAlignmentStrategy {
 
   // 只允许load出现尾轴非连续
   ge::Status AlignVectorizedStrides(ascir::ImplGraph &impl_graph);
-  static ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr, AlignmentType align_type);
+  static ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr, const AlignmentType align_type);
 
  protected:
   virtual AlignmentType GetDefaultAlignmentType() = 0;

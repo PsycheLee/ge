@@ -17,7 +17,6 @@
 #include <vector>
 #include <list>
 #include <deque>
-#include "detail/attributes_holder.h"
 #include "graph/ge_attr_value.h"
 #include "graph/anchor.h"
 #include "graph/node.h"

@@ -29,7 +29,7 @@ class VfCall final : public ApiCall {
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 
   Status ParseAttr(const ascir::NodeView &node) override;
-  Status ParseSubGraph(const ascir::NodeView &node, const ascir::ImplGraph &graph);
+  Status ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGraph &graph);
 
  private:
   Status ParseInputOutputInfo(const TPipe &tpipe) const;

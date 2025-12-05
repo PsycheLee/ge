@@ -36,7 +36,7 @@ std::vector<ge::AscNodePtr> TransposeFusionCaseGenerator::FindTransposeNodes(con
   return transpose_nodes;
 }
 
-Status TransposeFusionCaseGenerator::TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node) {
+Status TransposeFusionCaseGenerator::TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node) const {
   const auto &transpose_in_data_nodes = transpose_node->GetInDataNodes();
   GE_ASSERT_TRUE(transpose_in_data_nodes.size() == 1UL, "%zu nodes links to transpose node:%s",
                  transpose_in_data_nodes.size(), transpose_node->GetNamePtr());
