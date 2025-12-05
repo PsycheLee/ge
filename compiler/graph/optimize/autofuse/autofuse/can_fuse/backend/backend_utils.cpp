@@ -239,7 +239,7 @@ Status BackendUtils::FusedBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph
 
   // 计算将load轴变为graph轴所需的最小交换次数，并记录每次交换的axis id
   int64_t swap_count = 0;
-  GE_ASSERT_SUCCESS(MinSwapCount(load_axis, graph_axis, swap_count, transpose_info));
+  GE_ASSERT_SUCCESS(MinSwapCount(graph_axis, load_axis, swap_count, transpose_info));
   GELOGD("Fused back stepping view op transpose axis id: %s.",
          AutofuseUtils::VectorPairToStr(attr_info.transpose_info).c_str());
   return SUCCESS;
@@ -275,7 +275,9 @@ Status BackendUtils::FusedBackSteppingViewOpBroadcast(TensorAttrInfo &temp_graph
 // 循环分解检测法 计算将 in_axis 变为 out_axis 所需的最小交换次数，并记录每次交换的axis id
 Status BackendUtils::MinSwapCount(const std::vector<int64_t> &in_axis, const std::vector<int64_t> &out_axis,
                                   int64_t &swap_count, std::vector<std::pair<int64_t, int64_t>> &swaps) {
-  GE_ASSERT_TRUE(in_axis.size() == out_axis.size());
+  if (in_axis.size() != out_axis.size()) {
+    return SUCCESS;
+  }
   // 检查 in_axis 和 out_axis 的元素集合是否一致,顺序不必一致
   std::unordered_set<int> in_set(in_axis.begin(), in_axis.end());
   std::unordered_set<int> out_set(out_axis.begin(), out_axis.end());
