@@ -76,7 +76,7 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
     ss << "tmp_reduce_shape, true);" << std::endl;
 
     if (this->api_name_== "Mean") {
-      ReduceMeanCodeGen(dtype_name, tpipe, x, y, ss);
+      ReduceMeanCodeGen(dtype_name, tpipe, y, ss);
     }
   } else {
     ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;

@@ -104,7 +104,7 @@ class Parser {
   void Consume() {
     ++pos_;
   }
-  std::vector<std::string> Tokenize(const std::string &s);
+  std::vector<std::string> Tokenize(const std::string &s) const;
   ASTPtr ParseFunction(const std::string &func);
   ASTPtr ParsePrimary();
   ASTPtr ParseTerm();

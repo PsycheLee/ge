@@ -257,7 +257,7 @@ ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<Tenso
 }
 
 ge::Status PipePerfExpr::ConvertToPerfInfo(const std::vector<NodeInfo> &node_infos,
-                                           std::vector<NodePerfInfo> &node_perf_infos) {
+                                           std::vector<NodePerfInfo> &node_perf_infos) const {
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
   std::map<Expr, TenaryOp, ExprCmp> tenary_ops;  // 当前暂不使用
