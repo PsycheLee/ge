@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-#
-# 作用：检测 .dev_env → 生成 build → 在指定目标执行前清理旧产物 → CMake 构建 → 设置 LD_LIBRARY_PATH → 运行指定目标
-#
+
 # 选项：
-#   -t, --target [sample|sample_and_run|sample_and_run_python]  指定要构建和运行的目标（默认: sample）
+#   -t, --target [sample_and_run_python]  指定要构建和运行的目标（默认: sample）
 #   -h, --help                                    显示帮助信息
 #
 
@@ -57,25 +55,9 @@ fi
 echo "[Info] 目标设置为: ${TARGET}"
 echo "[Info] 测试用例设置为: ${CASE_NAME}"
 
-# ---------- 1. 检查 .dev_env ----------
-if [[ ! -f ".dev_env" ]]; then
-  echo "ERROR: 找不到 .dev_env，请先执行 ./prepare_dev_env.sh 准备编译环境！" >&2
-  exit 1
-fi
 
-# ---------- 2. 解析 .dev_env ----------
-# 仅接受 KEY=VALUE，无空格、无注释
-declare -A DEV_VARS
-while IFS='=' read -r key value; do
-  # 跳过空行及注释
-  [[ -z "${key// /}" || "${key:0:1}" == "#" ]] && continue
-  DEV_VARS["$key"]="$value"
-done < .dev_env
-
-# 必要变量检查
-ASCEND_INSTALL_PATH=${DEV_VARS[ASCEND_INSTALL_PATH]:-}
 if [[ -z "${ASCEND_INSTALL_PATH}" ]]; then
-  echo "ERROR: .dev_env 中缺少 ASCEND_INSTALL_PATH 变量" >&2
+  echo "ERROR 请先设置环境变量 ASCEND_INSTALL_PATH 变量" >&2
   exit 1
 fi
 
@@ -103,36 +85,33 @@ echo "[Info] 使用 ASCEND 架构: ${ASCEND_ARCH}"
 ASCEND_LIB_DIR="${ASCEND_INSTALL_PATH}/latest/lib64"
 echo "[Info] ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}"
 
-# 预先设置 LD_LIBRARY_PATH，保证 gen_esb 能加载
 export LD_LIBRARY_PATH="${ASCEND_LIB_DIR}:${LD_LIBRARY_PATH:-}"
-echo "[Info] 预先设置 LD_LIBRARY_PATH=${LD_LIBRARY_PATH} 以支持 gen_esb 运行"
-
-# ---------- 3. 生成 build 目录 ----------
+# ----------  生成 build 目录 ----------
 BUILD_DIR="build"
 if [[ ! -d "${BUILD_DIR}" ]]; then
   echo "[Info] 创建构建目录 ${BUILD_DIR}"
   mkdir -p "${BUILD_DIR}"
 fi
 
-# ---------- 5. 设置 LD_LIBRARY_PATH ----------
+# ----------  设置 LD_LIBRARY_PATH ----------
 export LD_LIBRARY_PATH="${ASCEND_LIB_DIR}:${LD_LIBRARY_PATH:-}"
 echo "[Info] LD_LIBRARY_PATH 已设置为: ${LD_LIBRARY_PATH}"
-# ---------- 6. 运行 python 图构建代码 ----------
+# ----------  运行 python 图构建代码 ----------
 
-run_python_graphs(){
+dump_and_run_python_graph(){
   echo "[Info] 开始运行 Python 图构建代码"
   ASCEND_PYTHON_PATH="${ASCEND_INSTALL_PATH}/latest/compiler/python/site-packages"
   SHOWCASE_DIR="src"
-  GENERATED_DIR="build/es_all_build/python_package"
+  INSTALL_LIB_DIR="build/whl_package"
   PYTHONPATH_PATHS=""
   if [[ -d "${ASCEND_PYTHON_PATH}" ]]; then
       PYTHONPATH_PATHS="${ASCEND_PYTHON_PATH}"
   else
       echo "[Warning] 未找到 Ascend Python 模块路径：${ASCEND_PYTHON_PATH}"
   fi
-  if [[ -d "${GENERATED_DIR}" ]]; then
-      PYTHONPATH_PATHS="${PYTHONPATH_PATHS:+$PYTHONPATH_PATHS:}${GENERATED_DIR}"
-      echo "[Info] PYTHONPATH = ${PYTHONPATH}"
+  if [[ -d "${INSTALL_LIB_DIR}" ]]; then
+      PYTHONPATH_PATHS="${PYTHONPATH_PATHS:+$PYTHONPATH_PATHS:}"$PWD/${INSTALL_LIB_DIR}
+      echo "[Info] PYTHONPATH_PATHS = ${PYTHONPATH_PATHS}"
   fi
   if [[ -n "${PYTHONPATH_PATHS}" ]]; then
       export PYTHONPATH="${PYTHONPATH_PATHS}:${PYTHONPATH:-}"
@@ -174,9 +153,11 @@ case "${TARGET}" in
     echo "[Info] 开始准备并编译"
     mkdir -p "${BUILD_DIR}"
     cmake -S . -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
-    cmake --build "${BUILD_DIR}" -j"$(nproc)"
+    make -C "${BUILD_DIR}" build_es_all
     echo "[Info] 开始准备并编译目标: sample_and_run_python"
-    run_python_graphs
+    pip install --force-reinstall --target ./${BUILD_DIR}/whl_package  "./${BUILD_DIR}/output/whl/es_all-1.0.0-py3-none-any.whl"
+    export LD_LIBRARY_PATH="$PWD/${BUILD_DIR}/output/lib64:$LD_LIBRARY_PATH"
+    dump_and_run_python_graph
     echo "[Success] sample_and_run_python 执行成功，pbtxt和data输出dump 已生成在当前目录"
     ;;
   *)

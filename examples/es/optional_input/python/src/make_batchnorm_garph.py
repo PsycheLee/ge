@@ -1,0 +1,32 @@
+import numpy as np
+
+from ge.es.graph_builder import GraphBuilder, TensorHolder
+from ge.graph import Tensor
+from ge.graph.types import DataType, Format
+from ge.graph import Graph, DumpFormat
+from ge.ge_global import GeApi
+from ge.session import Session
+from ge.es.all import es_BatchNorm
+
+
+def build_batch_norm_graph():
+    builder = GraphBuilder("MakeBatchNormGarph")
+    input_tensor_holder1 = builder.create_input(
+        index=0,
+        name="input",
+        data_type=DataType.DT_FLOAT,
+        shape=[2, 3]
+    )
+    scale = builder.create_vector_int64([3, 1])
+    offset = builder.create_vector_int64([3, 0])
+    batchNorm_tensor_holder = es_BatchNorm.BatchNorm(input_tensor_holder1, scale, offset)
+    builder.set_graph_output(batchNorm_tensor_holder.y, 0)
+    return builder.build_and_reset()
+
+
+def dump_batch_norm_graph(graph):
+    graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_batch_norm_graph")
+
+
+graph = build_batch_norm_graph()
+dump_batch_norm_graph(graph)

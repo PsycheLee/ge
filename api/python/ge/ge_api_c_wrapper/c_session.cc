@@ -29,10 +29,37 @@ Session *GeApiWrapper_Session_CreateSession() {
   return session;
 }
 
+Session *GeApiWrapper_Session_CreateSessionWithOptions(char **keys, char **values, int size) {
+  GE_ASSERT_NOTNULL(keys);
+  GE_ASSERT_NOTNULL(values);
+  std::map<AscendString, AscendString> options;
+  for (int i = 0; i < size; i++) {
+    GE_ASSERT_NOTNULL(keys[i]);
+    GE_ASSERT_NOTNULL(values[i]);
+    options.emplace(keys[i], values[i]);
+  }
+  auto *session = new (std::nothrow) ge::Session(options);
+  return session;
+}
+
 Status GeApiWrapper_Session_AddGraph(Session *session, uint32_t graph_id, Graph *graph) {
   GE_ASSERT_NOTNULL(session);
   GE_ASSERT_NOTNULL(graph);
   return session->AddGraph(graph_id, *graph);
+}
+
+Status GeApiWrapper_Session_AddGraphWithOptions(Session *session, uint32_t graph_id, Graph *graph, char **keys, char **values, int size) {
+  GE_ASSERT_NOTNULL(session);
+  GE_ASSERT_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(keys);
+  GE_ASSERT_NOTNULL(values);
+  std::map<AscendString, AscendString> options;
+  for (int i = 0; i < size; i++) {
+    GE_ASSERT_NOTNULL(keys[i]);
+    GE_ASSERT_NOTNULL(values[i]);
+    options.emplace(keys[i], values[i]);
+  }
+  return session->AddGraph(graph_id, *graph, options);
 }
 
 Tensor** GeApiWrapper_Session_RunGraph(Session *session, uint32_t graph_id, void **inputs, int input_count, size_t *tensor_num) {
