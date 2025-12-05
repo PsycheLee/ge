@@ -9,7 +9,7 @@
 */
 
 #include "op_kernel_registry.h"
-#include "runtime/kernel.h"
+#include "runtime/rt.h"
 #include "framework/common/util.h"
 #include "utils/acl_op_executor_file_utils.h"
 #include "common/acl_op_executor_log_inner.h"

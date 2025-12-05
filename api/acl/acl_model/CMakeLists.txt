@@ -55,6 +55,7 @@ target_compile_options(acl_mdl_impl PRIVATE
 target_compile_definitions(acl_mdl_impl PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     FUNC_VISIBILITY
+    LOG_CPP
     google=ascend_private
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
@@ -129,6 +130,7 @@ target_compile_options(acl_mdl PRIVATE
 target_compile_definitions(acl_mdl PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     FUNC_VISIBILITY
+    LOG_CPP
     google=ascend_private
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>

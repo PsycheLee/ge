@@ -8,7 +8,7 @@
 * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-#include "acl/acl_rt.h"
+#include "acl/acl_rt_impl.h"
 #include "common/acl_op_compiler_common_inner.h"
 
 namespace acl {
@@ -38,10 +38,12 @@ aclError AclOpCompilerFinalizeCallbackFunc(void *userData)
 }
 __attribute__((constructor)) aclError RegAclOpCompilerFinalizeCallback()
 {
-    return aclFinalizeCallbackRegister(ACL_REG_TYPE_ACL_OP_COMPILER, AclOpCompilerFinalizeCallbackFunc, nullptr);
+    return aclFinalizeCallbackRegisterImpl(ACL_REG_TYPE_ACL_OP_COMPILER,
+                                           AclOpCompilerFinalizeCallbackFunc, nullptr);
 }
 __attribute__((destructor)) aclError UnRegAclOpCompilerFinalizeCallback()
 {
-    return aclFinalizeCallbackUnRegister(ACL_REG_TYPE_ACL_OP_COMPILER, AclOpCompilerFinalizeCallbackFunc);
+    return aclFinalizeCallbackUnRegisterImpl(ACL_REG_TYPE_ACL_OP_COMPILER,
+                                             AclOpCompilerFinalizeCallbackFunc);
 }
 }
