@@ -1,0 +1,37 @@
+import numpy as np
+
+from ge.es.graph_builder import GraphBuilder, TensorHolder
+from ge.graph import Tensor
+from ge.graph.types import DataType, Format
+from ge.graph import Graph, DumpFormat
+from ge.ge_global import GeApi
+from ge.session import Session
+from ge.es.all import es_MatMul
+
+
+def build_matmul_graph():
+    builder = GraphBuilder("MakeMatMulGraph")
+    input_tensor_holder1 = builder.create_input(
+        index=0,
+        name="input",
+        data_type=DataType.DT_INT64,
+        shape=[2, 3]
+    )
+    input_tensor_holder2 = builder.create_input(
+        index=1,
+        name="input",
+        data_type=DataType.DT_INT64,
+        shape=[2, 3]
+    )
+    matmul_tensor_holder = es_MatMul.MatMul(input_tensor_holder1, input_tensor_holder2, None, transpose_x1=True,
+                                            transpose_x2=False)
+    builder.set_graph_output(matmul_tensor_holder, 0)
+    return builder.build_and_reset()
+
+
+def dump_matmul_graph(graph):
+    graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_matmul_graph")
+
+
+graph = build_matmul_graph()
+dump_matmul_graph(graph)

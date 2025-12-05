@@ -46,6 +46,16 @@ class TestSession:
         with pytest.raises(RuntimeError, match="Session does not support deepcopy"):
             session.__deepcopy__({})
 
+    def test_session_with_option(self):
+        option = {"ge.exec.enableDump":"0"}
+        session = Session(option)
+        assert session is not None
+
+    def test_session_with_option_invalid(self):
+        option = {"ge.exec.deviceId"}
+        with pytest.raises(TypeError, match="option must be a dictionary"):
+            Session(option)
+
     def test_ge_initialize_invalid(self):
         """测试初始化无效入参"""
         options = {1, "ge.graphRunMode"}
@@ -58,7 +68,15 @@ class TestSession:
         graph = Graph("test_graph")
         graph_id = "test";
         with pytest.raises(TypeError, match="Graph_id must be an integer"):
-            session.add_graph(graph_id,graph)
+            session.add_graph(graph_id, graph)
+
+    def test_add_graph_invalid_option(self):
+        session = Session();
+        graph = Graph("test_graph")
+        graph_id = 0;
+        option = {"ge.exec.deviceId"}
+        with pytest.raises(TypeError, match="options must be a dictionary"):
+            session.add_graph(graph_id, graph, option)
 
     def test_add_graph_invalid_graph(self):
         session = Session();
@@ -74,6 +92,16 @@ class TestSession:
         session = Session();
         with pytest.raises(RuntimeError, match="Failed to add graph, graph_id is 2"):
             session.add_graph(graph_id, graph)
+
+    def test_add_graph_with_option_invalid(self):
+        ge_api = GeApi()
+        ge_api.ge_finalize()
+        graph = Graph("test_graph")
+        graph_id = 2;
+        option = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
+        session = Session();
+        with pytest.raises(RuntimeError, match="Failed to add graph, graph_id is 2"):
+            session.add_graph(graph_id, graph, option)
 
     def test_run_graph_invaild_graph_id(self):
         session = Session();
@@ -115,8 +143,3 @@ class TestSession:
         config = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
         ret = ge_api.ge_initialize(config)
         assert ret == 0
-
-
-
-
-
