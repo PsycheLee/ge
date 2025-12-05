@@ -73,8 +73,11 @@ Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options)
     } else {
       GELOGE(PARAM_INVALID, "[CheckReuse][MemoryOption]option %s=%s is invalid",
              OPTION_EXEC_DISABLE_REUSED_MEMORY, iter->second.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CheckReuseMemoryOption failed because option %s=%s is invalid.",
-                         OPTION_EXEC_DISABLE_REUSED_MEMORY, iter->second.c_str());
+      const auto readable_name = ge::GetContext().GetReadableName(OPTION_EXEC_DISABLE_REUSED_MEMORY);
+      std::string reason = readable_name + " only support 0 or 1";
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({readable_name.c_str(), iter->second.c_str(), reason.c_str()}));
       return FAILED;
     }
   }
@@ -84,11 +87,11 @@ Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options)
 Status CheckAutoTuneMode(const std::map<std::string, std::string> &options) {
   auto option_key = options.find("ge.autoTuneMode");
   if (option_key != options.end() && !option_key->second.empty()) {
-    REPORT_INNER_ERR_MSG(
-        "E19999",
-        "Check parameter's options[%s] unsupport, The Auto Tune function has been discarded. Please use the "
-        "AOE tool for tuning.",
-        option_key->first.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName("ge.autoTuneMode");
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), option_key->second.c_str(),
+                                   "The Auto Tune function has been discarded. Please use the AOE tool for tuning."}));
     GELOGE(
         FAILED,
         "[Check][Param]Options[%s] unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "
@@ -369,11 +372,11 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
 
   auto iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
-    REPORT_INNER_ERR_MSG(
-        "E19999",
-        "Check parameter's options[%s] unsupport, The Auto Tune function has been discarded. Please use the "
-        "AOE tool for tuning.",
-        iter->first.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName("ge.autoTuneMode");
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), iter->second.c_str(),
+                                   "The Auto Tune function has been discarded. Please use the AOE tool for tuning."}));
     GELOGE(
         FAILED,
         "[Check][Param]Options[%s] unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "

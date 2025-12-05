@@ -2557,8 +2557,10 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
 
   auto it_stream_repeat = option.find(engine_name);
   if (it_stream_repeat != option.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Option:%s, param engine_name:%s is repeated, check invalid",
-                       ge::GetContext().GetReadableName(key).c_str(), engine_name.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName(key);
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), engine_name.c_str(), "param engine_name is repeated."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine:%s of %s is repeated", engine_name.c_str(), key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
@@ -2567,8 +2569,10 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
 
 Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std::string &key, int32_t &num) {
   if (parallel_num.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Option:%s, param parallel num:%s is empty, check invalid",
-                       ge::GetContext().GetReadableName(key).c_str(), parallel_num.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName(key);
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), "parallel num", "param parallel num is empty."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num of %s is empty", key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }

@@ -56,15 +56,19 @@ bool JsonParser::CheckFilePath(const std::string &file_path) {
     GELOGE(FAILED,
            "[Check][File]Cannot get config file status,which path is %s, maybe does not exist, return %d, errcode %d",
            trusted_path, ret, mmGetErrorCode());
-    REPORT_INNER_ERR_MSG("E19999", "Cannot get config file status, which path is %s, "
-                      "maybe does not exist, return %d, errcode %d", trusted_path, ret, mmGetErrorCode());
+    char_t err_buf[kMaxErrorStringLen + 1U] = {};
+    const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStringLen);
+    std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({trusted_path, reason.c_str()}));
     return false;
   }
   if ((stat.st_mode & S_IFMT) != S_IFREG) {
     GELOGE(FAILED, "[Check][File]Config file is not a common file,which path is %s, mode is %u", trusted_path,
            stat.st_mode);
-    REPORT_INNER_ERR_MSG("E19999", "Config file is not a common file,which path is %s, mode is %u",
-                      trusted_path, stat.st_mode);
+    REPORT_PREDEFINED_ERR_MSG("E13006", std::vector<const char *>({"file", "current_type", "expect_type"}),
+                              std::vector<const char *>({trusted_path, std::to_string(stat.st_mode).c_str(),
+                                                         std::to_string(S_IFREG).c_str()}));
     return false;
   }
   return true;
@@ -272,7 +276,9 @@ Status JsonParser::ParseHostInfo(const nlohmann::json &json_host, DeployerConfig
     GELOGI("Finish parsing the configuration file");
   } catch (std::exception &e) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, " [Check][Format]The format of the configuration file is wrong, %s", e.what());
-    REPORT_INNER_ERR_MSG("E19999", "The format of the configuration file is wrong,%s", e.what());
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10032", std::vector<const char *>({"file_name", "reason", "optional_info"}),
+        std::vector<const char *>({"", "The format of the configuration file is wrong", e.what()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -299,7 +305,8 @@ Status JsonParser::ParseHostInfoFromResConfig(const char_t *res_config, Deployer
     json_host = nlohmann::json::parse(res_config);
   } catch (const nlohmann::json::exception &e) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid json resource config, exception:%s", e.what());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid json resource config, exception:%s", e.what());
+    REPORT_PREDEFINED_ERR_MSG("E10032", std::vector<const char *>({"file_name", "reason", "optional_info"}),
+                              std::vector<const char *>({res_config, "Invalid json resource config", e.what()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   GE_CHK_STATUS_RET_NOLOG(ParseHostInfo(json_host, deployer_config));
@@ -349,7 +356,9 @@ Status JsonParser::ParseDeviceConfigFromConfigFile(const std::string &file_path,
     GELOGI("Finish parsing the configuration file");
   } catch (std::exception &e) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "The format of the configuration file is wrong, %s", e.what());
-    REPORT_INNER_ERR_MSG("E19999", "The format of the configuration file is wrong%s", e.what());
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10032", std::vector<const char *>({"file_name", "reason", "optional_info"}),
+        std::vector<const char *>({file_path.c_str(), "The format of the configuration file is wrong", e.what()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
