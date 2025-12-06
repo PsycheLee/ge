@@ -517,6 +517,7 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/api/session/session/inner_session.cc"
     "${AIR_CODE_DIR}/api/session/session/user_hybrid_graph_manager.cc"
     "${AIR_CODE_DIR}/api/session/session_v2/inner_ge_session.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/api/session/session/session_manager.cc"
     "${AIR_CODE_DIR}/api/session/session_v2/ge_session_manager.cc"
