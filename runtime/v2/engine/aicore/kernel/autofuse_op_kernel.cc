@@ -53,8 +53,8 @@ ge::graphStatus SymbolTilingParseKernel(KernelContext *context) {
 ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   auto so_path = context->GetInputValue<char *>(0);
   GE_ASSERT_NOTNULL(so_path);
-  auto so_handle = context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kAutofuseSo));
-  GE_ASSERT_NOTNULL(so_handle);
+  auto so_handle_av = context->GetOutput(static_cast<size_t>(GetAutofuseFuncsOutput::kAutofuseSo));
+  GE_ASSERT_NOTNULL(so_handle_av);
   auto tiling_func_handle =
       context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kTilingFunc));
   GE_ASSERT_NOTNULL(tiling_func_handle);
@@ -76,7 +76,9 @@ ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   KLOGI("Get so path: %s", real_path);
   auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
   GE_ASSERT_NOTNULL(handle);
-  *so_handle = handle;
+  so_handle_av->Set(handle, [](void* h) {
+    (void)mmDlclose(h);
+  });
 
   auto tiling_func = mmDlsym(handle, "TilingFunc");
   GE_ASSERT_NOTNULL(tiling_func);
