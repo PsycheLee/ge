@@ -159,7 +159,7 @@ std::string CalGatherInnerSize(const std::vector<ascir::AxisId> &param_axis, asc
   return ss.str();
 }
 
-std::string CalGatherSize(const std::vector<ascir::AxisId> &param_axis, ascir::AxisId gather_axis_id, const TPipe &tpipe) {
+std::string CalGatherSize(const std::vector<ascir::AxisId> &param_axis, const TPipe &tpipe) {
   stringstream ss;
   for (size_t i = 0; i < param_axis.size(); i++) {
     ss << tpipe.tiler.GetAxis(param_axis[i]).axis_size << " * ";

@@ -14,7 +14,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/runtime_inference_context.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "hybrid/executor/subgraph_context.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
 #include "depends/runtime/src/runtime_stub.h"

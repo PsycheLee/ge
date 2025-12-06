@@ -81,7 +81,7 @@ std::string ConvertNumpyDataTypeToGeDataType(const py::dtype &np_data_dtype, ge:
     ge_data_type = it->second;
     return "";
   }
-  return "Unsupported data type:" + np_data_dtype.char_();
+  return std::string("Unsupported data type:") + np_data_dtype.char_();
 }
 
 bool IsStringDataType(const std::string &data_type) {
@@ -143,6 +143,8 @@ class PyFlowMsg : public ge::FlowMsg {
   }
 
   ge::Status GetRawData(void *&data_ptr, uint64_t &data_size) const override {
+    (void)data_ptr;
+    (void)data_size;
     PYBIND11_OVERRIDE_PURE(ge::Status, ge::FlowMsg, GetRawData, );
   }
 
@@ -187,6 +189,9 @@ class PyFlowMsg : public ge::FlowMsg {
   }
 
   ge::Status GetUserData(void *data, size_t size, size_t offset = 0U) const override {
+    (void)data;
+    (void)size;
+    (void)offset;
     PYBIND11_OVERRIDE_PURE(ge::Status, FlowMsg, GetUserData, );
   }
 

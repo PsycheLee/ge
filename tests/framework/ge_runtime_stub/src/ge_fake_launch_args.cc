@@ -9,7 +9,7 @@
 
 #include <cstring>
 #include <iostream>
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "op_mapping.pb.h"
 #include "securec.h"
 #include "stub/ge_fake_launch_args.h"

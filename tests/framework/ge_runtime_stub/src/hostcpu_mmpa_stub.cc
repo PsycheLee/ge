@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "stub/hostcpu_mmpa_stub.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 
 namespace gert {
 namespace {

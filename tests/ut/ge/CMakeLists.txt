@@ -514,6 +514,7 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/api/session/session/inner_session.cc"
     "${AIR_CODE_DIR}/api/session/session/user_hybrid_graph_manager.cc"
     "${AIR_CODE_DIR}/api/session/session_v2/inner_ge_session.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/api/session/session/session_manager.cc"
     "${AIR_CODE_DIR}/api/session/session_v2/ge_session_manager.cc"
@@ -809,7 +810,6 @@ set(SINGLE_OP_SRC_FILES
 set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/base/utils/data_flow_utils.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/config_parser.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/common/config/rank_table_file_parser.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/numa_config_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/configurations.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/device_debug_config.cc"
@@ -898,6 +898,7 @@ set(COMMON_TEST_FILES
     "graph/utils/buffer_pool_graph_builder.cc"
     "test.cc"
     "graph/bin_cache/node_compile_cache_module_unittest.cc"
+    "${AIR_CODE_DIR}/tests/graph_metadef/depends/faker/plugin_manager_stub.cc"
 )
 
 set(HETEROGENEOUS_MODEL_TEST_FILES
@@ -1371,7 +1372,6 @@ SET(DFLOW_SESSION_TEST_FILES
 
 SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/common/config/config_parser_unittest.cc
-        runtime/heterogeneous/common/config/rank_table_file_unittest.cc
         runtime/heterogeneous/common/config/configurations_unittest.cc
         runtime/heterogeneous/common/config/numa_config_manager_unittest.cpp
         runtime/heterogeneous/common/config/device_debug_config_unittest.cc

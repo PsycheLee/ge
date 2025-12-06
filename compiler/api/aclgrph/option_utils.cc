@@ -108,6 +108,10 @@ const std::vector<int64_t> kDummyShape = {-3};
 
 const std::unordered_set<std::string> kSupportedPrintMode = {"enable", "disable"};
 
+constexpr const char *kExternalWeightDisabled = "0";           // 禁用外置权重
+constexpr const char *kExternalWeightEnabled = "1";            // 启用外置权重，每个权重单独导出
+constexpr const char *kExternalWeightCombined = "2";           // 启用外置权重，所有权重合并导出到同一文件
+
 vector<std::string> SplitInputShape(const std::string &input_shape) {
   std::vector<std::string> shape_pair_vec;
   size_t pos = input_shape.rfind(":");
@@ -1046,11 +1050,12 @@ Status CheckEnableSingleStreamParamValid(const std::string &enable_single_stream
 }
 
 Status CheckExternalWeightParamValid(const std::string &enable_external_weight) {
-  if ((enable_external_weight != "") && (enable_external_weight != "0") && (enable_external_weight != "1")) {
+  if ((enable_external_weight != "") && (enable_external_weight != kExternalWeightDisabled) &&
+      (enable_external_weight != kExternalWeightEnabled) && (enable_external_weight != kExternalWeightCombined)) {
     REPORT_PREDEFINED_ERR_MSG(
         "E10006", std::vector<const char *>({"parameter", "value"}),
         std::vector<const char *>({"external_weight", enable_external_weight.c_str()}));
-    GELOGE(ge::PARAM_INVALID, "[Check][Param:--external_weight] value:%s must be 1 or 0.",
+    GELOGE(ge::PARAM_INVALID, "[Check][Param:--external_weight] value:%s must be 0, 1 or 2.",
            enable_external_weight.c_str());
     return ge::PARAM_INVALID;
   }

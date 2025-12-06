@@ -19,8 +19,6 @@ find_path(hccl_INCLUDE_DIR
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
-message(STATUS "udf hccl_INCLUDE_DIR=${hccl_INCLUDE_DIR}, CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}.")
-
 if (hccl_INCLUDE_DIR)
     include(CMakePrintHelpers)
     message(STATUS "Variables in hccl module:")

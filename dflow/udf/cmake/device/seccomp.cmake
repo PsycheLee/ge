@@ -22,7 +22,8 @@ else()
     include(ExternalProject)
     ExternalProject_Add(external_seccomp
             URL               ${REQ_URL}
-            DOWNLOAD_DIR      download/seccomp
+            TLS_VERIFY        OFF
+            DOWNLOAD_DIR      ${CMAKE_BINARY_DIR}/downloads
             PREFIX            third_party
             CONFIGURE_COMMAND cd <SOURCE_DIR> && ./autogen.sh && ./configure --prefix=<INSTALL_DIR>
             INSTALL_COMMAND   ""

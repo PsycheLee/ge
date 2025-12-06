@@ -53,7 +53,6 @@ private:
   bool dismissed_ ;
 };
 
-
 template <typename T>
 EsCTensor *EsCreateEsCTensorHelper(const void *value, const int64_t *dims, int64_t dim_num, ge::DataType dt,
                                    C_Format format) {
@@ -245,12 +244,12 @@ EsCTensorHolder *EsCreateVariable(EsCGraphBuilder *graph, int32_t index, const c
   auto index_value = static_cast<int64_t>(index);
   (void) av_index.SetAttrValue(index_value);
   GE_ASSERT_NOTNULL(graph->GetGraph(), "Graph has been build and reset, cannot create variable");
-  auto node = ge::CompliantNodeBuilder(graph->GetGraph())
+  auto node = ge::es::CompliantNodeBuilder(graph->GetGraph())
                   .OpType("Variable")
                   .Name(name)
-                  .IrDefInputs({{kIrInputNameX, ge::CompliantNodeBuilder::kEsIrInputRequired, ""}})
-                  .IrDefOutputs({{kIrOutputNameY, ge::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
-                  .IrDefAttrs({{kIrIndexAttrName, ge::CompliantNodeBuilder::kEsAttrOptional, kIrIntAttrType, av_index}})
+                  .IrDefInputs({{kIrInputNameX, ge::es::CompliantNodeBuilder::kEsIrInputRequired, ""}})
+                  .IrDefOutputs({{kIrOutputNameY, ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
+                  .IrDefAttrs({{kIrIndexAttrName, ge::es::CompliantNodeBuilder::kEsAttrOptional, kIrIntAttrType, av_index}})
                   .Build();
 
   return graph->GetTensorHolderFromNode(node, 0);

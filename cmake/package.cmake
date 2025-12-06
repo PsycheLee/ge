@@ -282,8 +282,8 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_0_ascend910B.o
-                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_0_ascend910_93.o
+    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_ascend910B.o
+                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_ascend910_93.o
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
@@ -322,9 +322,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
-        DESTINATION ${BUILD_COMPONENT}/include/register
-    )
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_executor.h
         DESTINATION ${BUILD_COMPONENT}/include/graph
     )
@@ -345,9 +342,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_registry.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_tiling_attr_utils.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/register/kernel_registry.h
     )
     install(FILES ${EXTERNAL_REGISTER_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/register

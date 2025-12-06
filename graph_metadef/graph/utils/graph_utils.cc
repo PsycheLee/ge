@@ -1880,7 +1880,7 @@ graphStatus ReplaceControlAnchors(const NodePtr &new_node, const NodePtr &old_no
     }
     const auto ret = GraphUtils::AddEdge(peer_out_anchor, new_in_control_anchor);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E18888", "Add edge from %s to %s failed, ret:%d",
+      REPORT_INNER_ERR_MSG("E18888", "Add edge from %s to %s failed, ret:%u",
                            peer_out_anchor->GetOwnerNode()->GetName().c_str(),
                            new_in_control_anchor->GetOwnerNode()->GetName().c_str(), ret);
       GELOGE(GRAPH_FAILED, "[Add][Edge] from %s to %s failed, ret:%d",
@@ -1905,7 +1905,7 @@ graphStatus ReplaceControlAnchors(const NodePtr &new_node, const NodePtr &old_no
     }
     const auto ret = GraphUtils::AddEdge(new_out_control_anchor, peer_in_anchor);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E18888", "AddEdge from %s to %s failed, ret:%d",
+      REPORT_INNER_ERR_MSG("E18888", "AddEdge from %s to %s failed, ret:%u",
                            new_out_control_anchor->GetOwnerNode()->GetName().c_str(),
                            peer_in_anchor->GetOwnerNode()->GetName().c_str(), ret);
       GELOGE(GRAPH_FAILED, "[Add][Edge] from %s to %s failed, ret:%d",
@@ -2989,7 +2989,7 @@ graphStatus GraphUtils::CopyTensorAttrs(const OpDescPtr &dst_desc, const NodePtr
   for (uint32_t i = 0U; i < src_node->GetAllOutDataAnchorsSize(); ++i) {
     const auto output_desc = dst_desc->MutableOutputDesc(i);
     if (output_desc == nullptr) {
-      REPORT_INNER_ERR_MSG("E18888", "Param dst node:%s not valid, output_desc[%d] is nullptr",
+      REPORT_INNER_ERR_MSG("E18888", "Param dst node:%s not valid, output_desc[%u] is nullptr",
                            dst_desc->GetName().c_str(), i);
       GELOGE(GRAPH_FAILED, "[Check][Param] Param dst node:%s not valid", dst_desc->GetName().c_str());
       return GRAPH_FAILED;

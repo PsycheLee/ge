@@ -16,7 +16,7 @@
 #include "graph/manager/graph_mem_allocator.h"
 
 #include "graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.h"
-#include "cce/aicpu_engine_struct.h"
+#include "aicpu_engine_struct.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "graph/load/model_manager/model_utils.h"

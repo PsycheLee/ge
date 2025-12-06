@@ -118,7 +118,7 @@ Status VarResource::GetFileConstantReuseAddr(const OpDescPtr &op_desc,
     return FAILED;
   }
 
-  const auto reuse_key = file_constant_var_map_.find(file_name);
+  const auto reuse_key = file_constant_var_map_.find(file_name + ":" + std::to_string(fileconstant_info.weight_offset));
   if (reuse_key == file_constant_var_map_.cend()) {
     // no reusable find.
     return FAILED;
@@ -196,8 +196,9 @@ Status VarResource::GetReuseAddr(const OpDescPtr &op_desc, uint8_t **const dev_p
 void VarResource::CheckAndCacheFileConstantVar(const OpDescPtr &op_desc, const std::string &var_key) {
   if ((op_desc != nullptr) && (op_desc->GetType() == FILECONSTANT)) {
     const auto file_constant_info = FileConstantUtils::GetFileConstantInfo(op_desc);
-    if (file_constant_var_map_.find(file_constant_info.weight_path) == file_constant_var_map_.end()) {
-      file_constant_var_map_[file_constant_info.weight_path] = var_key;
+    const auto key = file_constant_info.weight_path + ":" + std::to_string(file_constant_info.weight_offset);
+    if (file_constant_var_map_.find(key) == file_constant_var_map_.end()) {
+      file_constant_var_map_[key] = var_key;
     }
   }
 }
@@ -890,6 +891,11 @@ ge::Status VarManager::GetVarAddr(const std::string &var_name, const ge::GeTenso
   return GetVarAddr(var_name, tensor_desc, dev_ptr, memory_type);
 }
 
+void VarManager::SetExternalVar(void *external_var_addr, uint64_t external_var_size) {
+  external_var_addr_ = external_var_addr;
+  external_var_size_ = external_var_size;
+}
+
 int64_t VarManager::GetVarMemSize(const rtMemType_t memory_type) const {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   std::shared_ptr<MemResource> mem_resource = nullptr;
@@ -1357,6 +1363,21 @@ uint8_t *VarManager::GetVarMemoryAddr(const std::string &graph_name,
 
   if (memory_type == RT_MEMORY_RDMA_HBM) {
     return const_cast<uint8_t *>(logic_addr);
+  }
+
+  if ((external_var_addr_ != nullptr) && (memory_type == RT_MEMORY_HBM)) {
+    const uint64_t inner_var_size = static_cast<uint64_t>(GetVarMemSize(RT_MEMORY_HBM));
+    GE_ASSERT_TRUE(external_var_size_ >= inner_var_size, "external var size %ld can not be smaller than %ld",
+                   external_var_size_, inner_var_size);
+    GE_ASSERT_TRUE(PtrToValue(logic_addr) >= var_mem_logic_base_, "logic offset %lu can not be smaller than logic base %lu",
+                   PtrToValue(logic_addr), var_mem_logic_base_);
+    const uint64_t real_offset = PtrToValue(logic_addr) - var_mem_logic_base_;
+    GE_ASSERT_TRUE(real_offset < external_var_size_, "real offset %lu should be smaller than external var size %lu",
+                   real_offset, external_var_size_);
+    uint8_t *ret_p = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(external_var_addr_) + real_offset));
+    GELOGI("external var scene, real_offset is %lu, logic offset %lu, base %lu, ret_p %p",
+           real_offset, PtrToValue(logic_addr), var_mem_logic_base_, ret_p);
+    return ret_p;
   }
 
   return GetAutoMallocVarAddr(graph_name, logic_addr, memory_type, device_id);

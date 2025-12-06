@@ -21,7 +21,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "framework/common/types.h"
 #include "lowering/model_converter.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "depends/profiler/src/profiling_test_util.h"
 #include "faker/global_data_faker.h"
 #include "lowering/graph_converter.h"
@@ -539,7 +539,7 @@ class BuiltinSubscribersST : public bg::BgTest {
                                       reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
               ge::GRAPH_SUCCESS);
 
-    Adx::OperatorInfo info;
+    Adx::OperatorInfoV2 info;
     EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 1, 0, info));  // deviceId 0, streamId 1, taskId 0
 
     //  check turn off dumper
@@ -1324,7 +1324,7 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Workspace_Ok) {
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
 
-  Adx::OperatorInfo info;
+  Adx::OperatorInfoV2 info;
   EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 0, 0, info));  // deviceId 0, streamId 0, taskId 0
 
   //  check turn off dumper
@@ -1357,7 +1357,7 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Host_Ok) {
   reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
   ge::GRAPH_SUCCESS);
 
-  Adx::OperatorInfo info;
+  Adx::OperatorInfoV2 info;
   EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 0, 0, info));  // deviceId 0, streamId 0, taskId 0
   ge::diagnoseSwitch::DisableDumper();
   rtStreamDestroy(stream);

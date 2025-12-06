@@ -90,7 +90,7 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
       GroupEnd(i);
       GroupStart(static_cast<int64_t>(i), new_group_type, size);
     } else {
-      UpdateStatus(i, size);
+      UpdateStatus(size);
     }
   }
   if (index_start_ != -1) {
@@ -141,7 +141,7 @@ bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, uint32_t new_gro
   return false;
 }
 
-void ConcatGroupPartitioner::UpdateStatus(size_t index, int64_t size) {
+void ConcatGroupPartitioner::UpdateStatus(int64_t size) {
   cur_size_ += size;
   if ((group_type_ == kGroupTypeSmallTailAndAligned) && (cur_size_ >= GetSizeLimitByGroupType(kGroupTypeSmallTail))) {
     GELOGD("size(%ld) >= size limit(%ld), concat type from [AlignAndSmallTail] to [Aligned]",
@@ -224,7 +224,7 @@ uint32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
   if (is_concat_scalar_) {
     return (size <= (kVectorBlockSize / dtype_size_)) ? kGroupTypeScalar : kGroupTypeNone;
   }
-  if (use_default_group_ > 0) {
+  if (use_default_group_) {
     return kGroupTypeDefault;
   }
   bool aligned = ((size * dtype_size_) % kAlignment) == 0;

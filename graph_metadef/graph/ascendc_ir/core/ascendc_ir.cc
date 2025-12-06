@@ -951,8 +951,8 @@ bool AscGraph::CopyFrom(const ge::AscGraph &graph) {
   return true;
 }
 
-bool AscGraph::CopyAttrFrom(const AscGraph &src_asc_graph) {
-  GE_ASSERT_TRUE(AscGraphImpl::DoCopyAscGraphAttr(src_asc_graph, *this));
+bool AscGraph::CopyAttrFrom(const AscGraph &src_graph) {
+  GE_ASSERT_TRUE(AscGraphImpl::DoCopyAscGraphAttr(src_graph, *this));
   return true;
 }
 
@@ -1360,7 +1360,7 @@ bool AscOpOutput::HasBindToContainer() const {
 }
 
 // 既有动态输出，也有普通的输出，返回错误
-Status GetAndCheckDynamicOutput(const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs, 
+static Status GetAndCheckDynamicOutput(const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs, 
                                 bool &only_has_one_dynamic_output) {
   bool has_dynamic_output = false;
   bool has_com_output = false;

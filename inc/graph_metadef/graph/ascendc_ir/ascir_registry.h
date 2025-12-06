@@ -256,12 +256,12 @@ class AscIrDef {
   void AddSocImplV2(const std::vector<std::string> &soc_versions, const AscIrImplV2 &impl) const;
   void AppendSocImpl(const AscIrDef &ir_def) const;
   size_t GetSocImplSize() const;
-  void SetComputeType(ComputeType compute_type) const;
-  ge::ComputeType GetComputeType() const;
   CodeGenerator infer_data_type_generator{nullptr};
   CodeGenerator infer_view_generator{nullptr};
   std::unique_ptr<AscIrAtt> GetAscIrAttImpl(const std::string &soc_version);
   std::unique_ptr<AscIrCodegen> GetAscIrCodegenImpl(const std::string &soc_version);
+  void SetComputeType(ComputeType compute_type) const;
+  ge::ComputeType GetComputeType() const;
 
  private:
   friend class AscirRegister;

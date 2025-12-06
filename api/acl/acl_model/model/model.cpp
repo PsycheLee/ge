@@ -467,7 +467,9 @@ static aclError IsSupportRuntimeV2WithModelPath(const char *filePath, bool &isSu
         ACL_REQUIRES_LE(currentOffset, modelSize);
         for (size_t i = 0; i < partitionTable->num; ++i) {
           ACL_LOG_INFO("get %zu om offset %zu, size %zu", i, currentOffset, partitionTable->partition[i].mem_size);
-          offsetAndSize.emplace_back(currentOffset, partitionTable->partition[i].mem_size);
+          if (partitionTable->partition[i].type == ge::BUNDLE_MODEL_INFO) {
+            offsetAndSize.emplace_back(currentOffset, partitionTable->partition[i].mem_size);
+          }
           ACL_REQUIRES_OK(acl::CheckSizeTAddOverflow(currentOffset,
                                                      partitionTable->partition[i].mem_size, currentOffset));
           ACL_REQUIRES_LE(currentOffset, modelSize);

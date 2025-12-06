@@ -20,7 +20,6 @@
 #include "common/utils/deploy_location.h"
 #include "deploy/resource/device_info.h"
 #include "graph/ge_context.h"
-#include "rank_table_file_parser.h"
 
 namespace ge {
 namespace {
@@ -200,21 +199,10 @@ static void from_json(const nlohmann::json &j, DeviceConfig &device_config) {
   AssignRequiredField(device_config.device_id, kConfigItemId, j);
   AssignRequiredField(device_config.phy_device_id, kConfigDeviceId, j);
   device_config.hcom_device_id = device_config.device_id;
-  std::string rank_table_file;
-  if (GetContext().GetOption(OPTION_EXEC_RANK_TABLE_FILE, rank_table_file) == GRAPH_SUCCESS) {
-    std::map<std::string, int32_t> ip_to_rank;
-    if (RankTableFileParser::ParseRankInfo(rank_table_file, ip_to_rank) == SUCCESS) {
-      const auto it = ip_to_rank.find(device_config.ipaddr);
-      if (it != ip_to_rank.end()) {
-        device_config.rank_id = it->second;
-      }
-    }
-  }
-  GELOGI("Get device config success, ipaddr = %s, device_id = %d, phy_device_id = %d, rank_id = %d",
+  GELOGI("Get device config success, ipaddr = %s, device_id = %d, phy_device_id = %d",
          device_config.ipaddr.c_str(),
          device_config.device_id,
-         device_config.phy_device_id,
-         device_config.rank_id);
+         device_config.phy_device_id);
 }
 
 void ConfigParser::InitNetWorkInfo(DeployerConfig &deployer_config) {

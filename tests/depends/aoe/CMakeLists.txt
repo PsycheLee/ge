@@ -11,7 +11,7 @@ file(GLOB_RECURSE SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "src/*.cc"
 )
 
-include_directories(${AIR_CODE_DIR}/inc)
+include_directories(${AIR_CODE_DIR}/inc ${AIR_CODE_DIR}/inc/external)
 
 add_library(mdat SHARED
     ${SRC_FILES}

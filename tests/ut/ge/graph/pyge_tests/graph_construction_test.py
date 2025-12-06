@@ -21,7 +21,7 @@ try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
     from ge.graph import Graph, Tensor, DumpFormat
     from ge.graph.types import DataType, Format
-    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If
+    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If, While
 except Exception as e:
     import traceback
 
@@ -410,3 +410,61 @@ class TestGraphConstruction:
         assert "phony_If" in node_types
         assert "Add" in node_types
         assert "NetOutput" in node_types
+
+    def test_nested_subgraph_construction(self, builder):
+        input_tensor = builder.create_input(0)
+        if_output = phony_If(input_tensor, [1, 2], 1, build_if_then_branch_graph(), build_if_else_branch_graph())
+        builder.set_graph_output(if_output[0], 0)
+        graph = builder.build_and_reset()
+
+        assert graph is not None
+        nodes = graph.get_all_nodes()
+        assert len(nodes) > 0
+        # 验证包含预期的节点类型
+        node_types = [node.type for node in nodes]
+        assert "Data" in node_types
+        assert "phony_If" in node_types
+        assert "NetOutput" in node_types
+
+
+def build_while_graph(while_graph_builder: GraphBuilder):
+    while_cond_input = while_graph_builder.create_input(0)
+    while_cond_output = phony_1i_1o(while_cond_input)
+    while_graph_builder.set_graph_output(while_cond_output, 0)
+    return while_graph_builder.build_and_reset()
+
+
+def build_while01_cond_graph():
+    while_cond_builder = GraphBuilder("while_01_cond")
+    return build_while_graph(while_cond_builder)
+
+
+def build_while01_body_graph():
+    while_cond_builder = GraphBuilder("while_01_body")
+    return build_while_graph(while_cond_builder)
+
+
+def build_while02_cond_graph():
+    while_cond_builder = GraphBuilder("while_02_cond")
+    return build_while_graph(while_cond_builder)
+
+
+def build_while02_body_graph():
+    while_cond_builder = GraphBuilder("while_02_body")
+    return build_while_graph(while_cond_builder)
+
+
+def build_if_then_branch_graph():
+    then_builder = GraphBuilder("then_branch")
+    then_input = then_builder.create_input(0)
+    then_while_output = While([then_input], 1, build_while01_cond_graph(), build_while01_body_graph())
+    then_builder.set_graph_output(then_while_output[0], 0)
+    return then_builder.build_and_reset()
+
+
+def build_if_else_branch_graph():
+    else_builder = GraphBuilder("else_branch")
+    else_input = else_builder.create_input(0)
+    else_while_output = While([else_input], 1, build_while02_cond_graph(), build_while02_body_graph())
+    else_builder.set_graph_output(else_while_output[0], 0)
+    return else_builder.build_and_reset()

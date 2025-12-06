@@ -25,6 +25,7 @@
 
 namespace ge {
 namespace es {
+
 /**
  * @brief 从任意类型创建属性值的辅助函数
  * @tparam T 输入类型
@@ -76,7 +77,6 @@ bool ValuesEqual(const std::vector<T> &a, const std::vector<T> &b) {
   });
 }
 
-
 /**
  * @brief 如果值不等于默认值，则创建属性值对象
  * @tparam T 值类型
@@ -92,10 +92,10 @@ AttrValue CreateFromIfNotEqual(T &&value, std::decay_t<T> default_value) {
   }
   return av;
 }
-}  // namespace es
 
 /**
  * @brief 添加边并使用源节点的输出tensor更新peer tensor的描述信息
+ * 当前仅处理可选输入. 连边同时会把输入的TensorDesc变成有效信息
  * @param graph src_node和dst_node所属的图对象
  * @param src_node 源节点
  * @param src_port_index 源端口索引
@@ -103,8 +103,8 @@ AttrValue CreateFromIfNotEqual(T &&value, std::decay_t<T> default_value) {
  * @param dst_port_index 目标端口索引
  * @return 成功返回GRAPH_SUCCESS，失败返回其他
  */
-graphStatus AddEdgeAndUpdatePeerDesc(Graph &graph, GNode &src_node, int32_t src_port_index, GNode &dst_node,
-                                     int32_t dst_port_index);
+ge::graphStatus AddEdgeAndUpdatePeerDesc(Graph &graph, GNode &src_node, int32_t src_port_index, GNode &dst_node,
+                                         int32_t dst_port_index);
 
 /**
  * @brief 合规节点构建器类，用于构建符合IR规范的图节点
@@ -142,15 +142,6 @@ class CompliantNodeBuilder {
   enum IrAttrType {
     kEsAttrRequired,  ///< 必需属性
     kEsAttrOptional   ///< 可选属性
-  };
-
-  /**
-   * @brief 子图类型枚举
-   */
-  enum SubgraphType {
-    kEsSubgraphStatic,   ///< 静态子图
-    kEsSubgraphDynamic,  ///< 动态子图
-    kEsSubgraphEnd
   };
 
   /**
@@ -203,10 +194,18 @@ class CompliantNodeBuilder {
  public:
   /**
    * @brief 构造函数
+   * 需要保证入参有效, 指向合法内存，否则会抛出异常。
+   * 内部构建失败时不捕获异常，直接抛出给用户侧。
    * @param graph 所属的图对象
    */
-  explicit CompliantNodeBuilder(ge::Graph *graph) : owner_graph_(graph) {}
+  explicit CompliantNodeBuilder(ge::Graph *graph);
 
+  ~CompliantNodeBuilder();
+  CompliantNodeBuilder(CompliantNodeBuilder &&) noexcept;
+  CompliantNodeBuilder &operator=(CompliantNodeBuilder &&) noexcept;
+
+  CompliantNodeBuilder(const CompliantNodeBuilder &) = delete;
+  CompliantNodeBuilder &operator=(const CompliantNodeBuilder &) = delete;
   /**
    * @brief 设置操作符类型
    * @param type 操作符类型字符串
@@ -315,40 +314,16 @@ class CompliantNodeBuilder {
   CompliantNodeBuilder &InstanceOutputStorageFormat(const char_t *name, ge::Format format);
 
   /**
-   * @brief 设置子图实例
-   * @param name 子图名称
-   * @param sub_graphs 子图向量
-   * @return 当前构建器对象的引用，支持链式调用
-   */
-  CompliantNodeBuilder &InstanceSubgraphs(const char_t *name, const std::vector<std::string> &sub_graphs);
-
-  /**
    * @brief 构建并返回图节点
    * @return 构建完成的图节点对象
    */
   ge::GNode Build() const;
 
  private:
-  void RegisterInputs(AnyTypeOperator &op) const;
-  void RegisterOutputs(AnyTypeOperator &op) const;
-  Status UpdateOutputDescs(AnyTypeOperator &op) const;
-  Status RegisterAttrs(AnyTypeOperator &op) const;
-
-  ge::Graph *owner_graph_{nullptr};
-
-  // IR定义相关成员
-  std::string type_;
-  std::vector<IrInputDef> ir_def_inputs_;
-  std::vector<IrOutputDef> ir_def_outputs_;
-  std::vector<IrAttrDef> ir_def_attrs_;
-
-  // 实例信息相关成员
-  std::string name_;
-  std::unordered_map<std::string, int32_t> dynamic_input_ir_names_to_inst_num_;
-  std::unordered_map<std::string, int32_t> dynamic_output_ir_names_to_inst_num_;
-  std::unordered_map<std::string, TensorDesc> output_names_to_td_;
-  std::unordered_map<std::string, std::vector<std::string>> ir_names_to_subgraphs_;
+  class CompliantNodeBuilderImpl;
+  std::unique_ptr<CompliantNodeBuilderImpl> impl_;
 };
+}  // namespace es
 }  // namespace ge
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_COMPLIANT_NODE_BUILDER_H_

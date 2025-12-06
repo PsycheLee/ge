@@ -26,6 +26,7 @@ extern "C" {
 // is_mock_new_way is 1 means new way, 0 old way(default);
 // for some old ge testcases
 void SetMockRtGetDeviceWay(int32_t is_mock_new_way);
+int32_t GetMockRtGetDeviceWay();
 #ifdef __cplusplus
 }
 #endif
@@ -375,6 +376,8 @@ class RuntimeStub {
   std::vector<rtStream_t> model_bind_streams_;
   std::vector<rtStream_t> model_unbind_streams_;
   size_t input_mem_copy_batch_count_{0UL};
+  int32_t cur_device_id = 0;
+  int32_t batch_memcpy_device_id = 0;
 };
 
 class EnvGuard {
