@@ -722,17 +722,7 @@ ge::ComputeGraphPtr CreateGraphNoOutput() {
   return builder.GetGraph();
 }
 
-ge::Status callbackFunc1(uint32_t a, const std::map<std::string, ge::Tensor> b)
-{
-  return SUCCESS;
-}
-
 ge::Status callbackFuncGertTensor1(uint32_t a, const std::map<AscendString, gert::Tensor> &b)
-{
-  return SUCCESS;
-}
-
-ge::Status callbackFunc2(uint32_t a, const std::map<AscendString, ge::Tensor> b)
 {
   return SUCCESS;
 }
@@ -1270,20 +1260,6 @@ TEST_F(UtestGraphManagerTest, test_get_graph_options) {
   EXPECT_NO_THROW(graph_manager.GetGraphOptions(graph_id));
 }
 
-TEST_F(UtestGraphManagerTest, test_push_savedate2me) {
-  GraphId graph_id = 1;
-  GraphManager graph_manager;
-  Tensor te;
-  std::map<std::string, Tensor> save_data = {{"data1", te},};
-  const std::string summary = "Save";
-  const std::map<std::string, ge::Tensor> b;
-  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
-  graph_manager.RegisterCallBackFunc(summary, callbackFunc2);
-  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
-  graph_manager.RegisterCallBackFunc(summary, callbackFunc1);
-  EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
-}
-
 TEST_F(UtestGraphManagerTest, test_push_savedate2me_GertTensor) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -1292,24 +1268,8 @@ TEST_F(UtestGraphManagerTest, test_push_savedate2me_GertTensor) {
   save_data["data1"] = std::move(te);
   const std::string summary = "Save";
   EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
-  graph_manager.RegisterCallBackFunc(summary, callbackFunc2);
   EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
-  graph_manager.RegisterCallBackFunc(summary, callbackFunc1);
   EXPECT_EQ(graph_manager.PushSaveData2ME(graph_id, save_data), SUCCESS);
-}
-
-TEST_F(UtestGraphManagerTest, test_push_summarydate2me) {
-  GraphId graph_id = 1;
-  GraphManager graph_manager;
-  Tensor te;
-  std::map<std::string, Tensor> summary_data = {{"data1", te},};
-  const std::string summary = "Summary";
-  const std::map<std::string, ge::Tensor> b;
-  EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), FAILED);
-  graph_manager.RegisterCallBackFunc(summary, callbackFunc2);
-  EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
-  graph_manager.RegisterCallBackFunc(summary, callbackFunc1);
-  EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
 }
 
 TEST_F(UtestGraphManagerTest, test_push_summarydate2me_gert_tensor) {
@@ -1336,24 +1296,6 @@ TEST_F(UtestGraphManagerTest, test_push_summarydate2me_gert_tensor) {
     summary_data["data1"] = std::move(te);
     EXPECT_EQ(graph_manager.PushSummaryData2ME(graph_id, summary_data), SUCCESS);
   }
-}
-
-TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
-  GraphId graph_id = 1;
-  GraphManager graph_manager;
-  graph_manager.options_.train_graph_flag = true;
-  auto compute_graph1 = CreateGraphWithVariableOutput();
-  Graph graph1 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
-  std::vector<GeTensor> outputs;
-  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph1, outputs), PARAM_INVALID);
-  auto compute_graph2 = CreateGraphNoOutput();
-  Graph graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph2);
-  outputs.clear();
-  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph2, outputs), FAILED);
-  auto compute_graph3 = CreateGraphWithVariableOutput1();
-  Graph graph3 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph3);
-  outputs.clear();
-  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph3, outputs), PARAM_INVALID);
 }
 
 TEST_F(UtestGraphManagerTest, test_checkpoint_handle_GertTensor) {
@@ -1383,7 +1325,7 @@ TEST_F(UtestGraphManagerTest, test_summary_handle) {
   std::map<std::string, std::string> options;
   OmgContext context;
   graph_manager.AddGraph(graph_id, graph, options, context);
-  std::vector<GeTensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(graph_manager.SummaryHandle(graph_id, outputs), FAILED);
 }
 
@@ -1485,28 +1427,26 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread) {
   graph_manager.thread_run_flag_ = true;
 
   GraphId graph_id = 1;
-  std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
   error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
-  RunAsyncCallback callback;
+  RunAsyncCallbackV2 callback;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
   arg->graph_id = graph_id;
   arg->session_id = session_id;
   arg->error_context = error_context;
   arg->context = context;
   arg->callback = callback;
-  arg->input_tensor = input_tensor;
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   arg->graph_node = graph_node;
-  bool ret = graph_manager.prerun_args_q_.Push(arg);
+  bool ret = graph_manager.prerun_args_v2_q_.Push(arg);
   EXPECT_EQ(ret, true);
 
   graph_manager.AddGraphNode(graph_id, graph_node);
-  graph_manager.PreRunThread();
+  graph_manager.PreRunThreadV2();
   // end with failed
 }
 
@@ -1521,14 +1461,13 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread_2) {
   graph_manager.IncreaseGraphCount(graph_id);
   graph_manager.IncreaseGraphCount(graph_id);
   graph_node_1->SetBuildFlag(true);
-  std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
   error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
-  RunAsyncCallback callback;
+  RunAsyncCallbackV2 callback;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgs> arg1;
-  arg1 = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg1;
+  arg1 = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg1 != nullptr);
   arg1->graph_node = graph_node_1;
   arg1->graph_id = graph_id;
@@ -1536,14 +1475,13 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread_2) {
   arg1->error_context = error_context;
   arg1->context = context;
   arg1->callback = callback;
-  arg1->input_tensor = input_tensor;
-  bool ret = graph_manager.prerun_args_q_.Push(arg1);
+  bool ret = graph_manager.prerun_args_v2_q_.Push(arg1);
   EXPECT_EQ(ret, true);
   graph_id = 2;
   GraphNodePtr graph_node_2 = MakeShared<ge::GraphNode>(graph_id);
   graph_manager.AddGraphNode(graph_id, graph_node_2);
-  std::shared_ptr<RunArgs> arg2;
-  arg2 = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg2;
+  arg2 = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg2 != nullptr);
   arg2->graph_node = graph_node_2;
   arg2->graph_id = graph_id;
@@ -1551,10 +1489,9 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread_2) {
   arg2->error_context = error_context;
   arg2->context = context;
   arg2->callback = callback;
-  arg2->input_tensor = input_tensor;
-  ret = graph_manager.prerun_args_q_.Push(arg2);
+  ret = graph_manager.prerun_args_v2_q_.Push(arg2);
   EXPECT_EQ(ret, true);
-  graph_manager.PreRunThread();
+  graph_manager.PreRunThreadV2();
   // end with failed
 }
 
@@ -1963,17 +1900,6 @@ TEST_F(UtestGraphManagerTest, test_InnerRunGraphWithStream) {
   EXPECT_EQ(graph_manager.InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs), SUCCESS);
 }
 
-TEST_F(UtestGraphManagerTest, test_InnerRunGraph) {
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphId graph_id = 1;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
-  EXPECT_EQ(graph_manager.InnerRunGraph(graph_node, graph_id, inputs, outputs), SUCCESS);
-}
-
 TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync1) {
   GraphManager graph_manager;
   StubExecutor executor;
@@ -1981,11 +1907,10 @@ TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync1) {
   GraphId graph_id = 1;
   GraphNodePtr graph_node = nullptr;
   graph_manager.AddGraphNode(graph_id, graph_node);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
+  const std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
   rtStream_t stream = nullptr;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs),
+  EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs),
             GE_GRAPH_GRAPH_NODE_NULL);
 }
 
@@ -2028,11 +1953,10 @@ TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync2) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetRunFlag(true);
   graph_manager.AddGraphNode(graph_id, graph_node);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
+  const std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
   rtStream_t stream = nullptr;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs),
+  EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs),
             GE_GRAPH_ALREADY_RUNNING);
 }
 
@@ -2101,11 +2025,10 @@ TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
   graph_node->SetLoadFlag(true);
   graph_node->SetGeRootModel(ge_root_model);
   graph_manager.AddGraphNode(graph_id, graph_node);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
+  const std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
   rtStream_t stream = (void*)0x01;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs), SUCCESS);
+  EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
 }
 
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync) {
@@ -2130,7 +2053,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync) {
   auto shared_model = MakeShared<DavinciModel>(0, nullptr);
   uint32_t davinci_model_id = 0U;
   ModelManager::GetInstance().InsertModel(davinci_model_id, shared_model);
-  //EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs), SUCCESS);
+  //EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
   const std::vector<gert::Tensor> gert_inputs;
   std::vector<gert::Tensor> gert_outputs;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream,
@@ -2157,49 +2080,11 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsyncHybridModel) {
 
   rtStream_t stream = (void*)0x01;
   ModelManager::GetInstance().hybrid_model_map_[0] = std::make_shared<hybrid::HybridDavinciModel>();
-  //EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs), SUCCESS);
+  //EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
   const std::vector<gert::Tensor> gert_inputs;
   std::vector<gert::Tensor> gert_outputs;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream,
             gert_inputs, gert_outputs), SUCCESS);
-}
-
-TEST_F(UtestGraphManagerTest, test_RunGraph1) {
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphId graph_id = 1;
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.RunGraph(graph_id, inputs, outputs, session_id), GE_GRAPH_GRAPH_NOT_EXIST);
-}
-
-TEST_F(UtestGraphManagerTest, test_RunGraph2) {
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphId graph_id = 1;
-  GraphNodePtr graph_node = nullptr;
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.RunGraph(graph_id, inputs, outputs, session_id), GE_GRAPH_GRAPH_NODE_NULL);
-}
-
-TEST_F(UtestGraphManagerTest, test_RunGraph3) {
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphId graph_id = 1;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->SetRunFlag(true);
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.RunGraph(graph_id, inputs, outputs, session_id), GE_GRAPH_ALREADY_RUNNING);
 }
 
 TEST_F(UtestGraphManagerTest, test_GenerateInfershapeGraph1) {
@@ -2471,8 +2356,8 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
@@ -2508,10 +2393,10 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_2) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
-  arg->callback = [](Status, std::vector<ge::Tensor> &) {};
+  arg->callback = [](Status, std::vector<gert::Tensor> &) {};
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
   graph_node->Lock();
@@ -2531,10 +2416,10 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_3) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
-  arg->callback = [](Status, std::vector<ge::Tensor> &) {};
+  arg->callback = [](Status, std::vector<gert::Tensor> &) {};
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(false);
   graph_node->Lock();
@@ -2581,8 +2466,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_1) {
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  std::shared_ptr<RunArgs> args;
-  args = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> args;
+  args = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(args != nullptr);
   error_message::ErrorManagerContext error_ctx{1};
   Status st = 0;
@@ -2590,7 +2475,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_1) {
   args->session_id = 1;
   args->error_context = error_ctx;
   args->context = GetThreadLocalContext();
-  args->callback = [&st](Status st_return, std::vector<ge::Tensor> &) { st = st_return; };
+  args->callback = [&st](Status st_return, std::vector<gert::Tensor> &) { st = st_return; };
   // create graph
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
@@ -2608,8 +2493,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_1) {
   graph_node->SetRunFlag(false);
   args->graph_node = graph_node;
   // function return.
-  graph_manager.prerun_args_q_.Push(args);
-  auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
+  graph_manager.prerun_args_v2_q_.Push(args);
+  auto t1 = std::thread(&GraphManager::PreRunThreadV2, &graph_manager);
   if (t1.joinable()) {
     t1.join();
   }
@@ -2623,8 +2508,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_2) {
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  std::shared_ptr<RunArgs> args;
-  args = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> args;
+  args = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(args != nullptr);
   error_message::ErrorManagerContext error_ctx{1};
   Status st;
@@ -2632,7 +2517,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_2) {
   args->session_id = 1;
   args->error_context = error_ctx;
   args->context = GetThreadLocalContext();
-  args->callback = [&st, &graph_manager](Status st_return, std::vector<ge::Tensor> &) { st = st_return;
+  args->callback = [&st, &graph_manager](Status st_return, std::vector<gert::Tensor> &) { st = st_return;
       graph_manager.thread_run_flag_ = false;};
   // create graph
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
@@ -2653,8 +2538,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_2) {
   // function continue
   int ret = setenv("ENABLE_NETWORK_ANALYSIS_DEBUG", "1", 1);
   EXPECT_EQ(ret, 0);
-  graph_manager.prerun_args_q_.Push(args);
-  auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
+  graph_manager.prerun_args_v2_q_.Push(args);
+  auto t1 = std::thread(&GraphManager::PreRunThreadV2, &graph_manager);
   if (t1.joinable()) {
     t1.join();
   }
@@ -2667,19 +2552,17 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_3) {
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
 
   GraphId graph_id = 1;
-  std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
   error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
   arg->graph_id = graph_id;
   arg->session_id = session_id;
   arg->error_context = error_context;
   arg->context = context;
-  arg->input_tensor = input_tensor;
   // create graph
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
@@ -2696,16 +2579,16 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_3) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
       model_run_cv.notify_one();
     };
     arg->callback = callback;
-    bool ret = graph_manager.prerun_args_q_.Push(arg);
+    bool ret = graph_manager.prerun_args_v2_q_.Push(arg);
     EXPECT_EQ(ret, true);
     graph_node->SetRunFlag(true);
-    auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
+    auto t1 = std::thread(&GraphManager::PreRunThreadV2, &graph_manager);
     std::unique_lock<std::mutex> lock(run_mutex);
     EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
     EXPECT_EQ(run_status, GE_GRAPH_ALREADY_RUNNING);
@@ -2723,17 +2606,17 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_3) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
       model_run_cv.notify_one();
     };
     arg->callback = callback;
-    bool ret = graph_manager.prerun_args_q_.Push(arg);
+    bool ret = graph_manager.prerun_args_v2_q_.Push(arg);
     EXPECT_EQ(ret, true);
     graph_node->SetRunFlag(false);
     graph_node->SetGraph(nullptr);
-    auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
+    auto t1 = std::thread(&GraphManager::PreRunThreadV2, &graph_manager);
     std::unique_lock<std::mutex> lock(run_mutex);
     EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
     EXPECT_EQ(run_status, GE_GRAPH_GRAPH_NODE_NULL);
@@ -2750,19 +2633,17 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_success_1) {
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
 
   GraphId graph_id = 1;
-  std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
   error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
+  std::shared_ptr<RunArgsV2> arg;
+  arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
   arg->graph_id = graph_id;
   arg->session_id = session_id;
   arg->error_context = error_context;
   arg->context = context;
-  arg->input_tensor = input_tensor;
   // create graph
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
@@ -2778,18 +2659,18 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_success_1) {
     ASSERT_EQ(executor.Initialize({}, session_id), SUCCESS);
     graph_manager.executor_ = &executor;
     // Callback for execute.
-    const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     };
     arg->callback = callback;
-    bool ret = graph_manager.prerun_args_q_.Push(arg);
+    bool ret = graph_manager.prerun_args_v2_q_.Push(arg);
     EXPECT_EQ(ret, true);
     graph_node->SetRunFlag(false);
     graph_node->SetCompiledFlag(false);
     graph_node->SetBuildFlag(true);
-    auto t1 = std::thread(&GraphManager::PreRunThread, &graph_manager);
+    auto t1 = std::thread(&GraphManager::PreRunThreadV2, &graph_manager);
     sleep(1);  // wait
-    EXPECT_NE(executor.run_args_q_.Size(), 0);
-    graph_manager.prerun_args_q_.Stop();
+    EXPECT_NE(executor.run_args_v2_q_.Size(), 0);
+    graph_manager.prerun_args_v2_q_.Stop();
     graph_manager.thread_run_flag_ = false;
     t1.join();
     ASSERT_EQ(executor.Finalize(), SUCCESS);
@@ -3450,8 +3331,8 @@ TEST_F(UtestGraphManagerTest, RunGraphWithStreamAsync_external_allocator_invalid
   GraphManager graph_manager;
   auto compute_graph = CreateGraphWithIsolatedConst();
 
-  std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs(1);
   GeModelPtr ge_model;
   GraphNodePtr graph_node;
   GraphId graph_id = 1;
@@ -3465,12 +3346,9 @@ TEST_F(UtestGraphManagerTest, RunGraphWithStreamAsync_external_allocator_invalid
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
   graph_node->SetGraph(graph_ptr);
-  GeTensor te;
-  outputs.push_back(te);
-  uint64_t session_id = 1;
   void* stream = (void *)0x10;
   ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
-  EXPECT_NE(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs), SUCCESS);
+  EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
 }
 
 TEST_F(UtestGraphManagerTest, SetFixedFeatureMemoryBase_Twice_Failed) {
@@ -4733,7 +4611,6 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_unexpect_output
   graph_manager.executor_ = &executor;
   OmgContext omg_context;
   uint32_t graph_id = 0U;
-  SessionId session_id = 0U;
 
   // init ge and graph_manager
   InitGeLib();
@@ -4744,12 +4621,11 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_unexpect_output
   auto ret_add_graph = graph_manager.AddGraph(graph_id, *graph, {{SOC_VERSION, "Ascend910"}}, omg_context);
   EXPECT_EQ(ret_add_graph, SUCCESS);
 
-  GeTensor te;
-  const std::vector<GeTensor> inputs = {te, te};
-  std::vector<GeTensor> outputs = {te, te}; // expect 1, got 2
+  const std::vector<gert::Tensor> inputs((2));
+  std::vector<gert::Tensor> outputs(2); // expect 1, got 2
 
   rtStream_t stream = nullptr;
-  EXPECT_NE(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs),
+  EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs),
             SUCCESS);
 
   graph_manager.Finalize();
