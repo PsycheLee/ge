@@ -9,9 +9,20 @@
 
 #include "pass_registry.h"
 #include "common/ge_common/debug/ge_log.h"
+#include "graph/option/optimization_option_info.h"
+#include "optimization_option_registry.h"
 
 namespace ge {
 namespace fusion {
+namespace {
+void RegisterPassOption(const std::string &pass_name) {
+  const uint64_t level_bits = ge::OoInfoUtils::GenOptLevelBits({OoLevel::kO3});
+  GELOGD("Fusion name [%s] registered with compile level %lu.", pass_name.c_str(), level_bits);
+  ge::OoInfo opt{pass_name, ge::OoHierarchy::kH1, level_bits};
+  ge::OptionRegistry::GetInstance().Register(opt);
+  ge::PassOptionRegistry::GetInstance().Register(pass_name, {{ge::OoHierarchy::kH1, opt.name}});
+}
+} // namespace
 PassRegistry::PassRegistry() = default;
 PassRegistry::~PassRegistry() = default;
 
@@ -27,6 +38,7 @@ void PassRegistry::RegisterFusionPass(FusionPassRegistrationData &reg_data) {
     GELOGI("Fusion Pass has already registered, detail:[%s]", iter->second.ToString().GetString());
   } else {
     name_2_fusion_pass_regs_.emplace(pass_name, reg_data);
+    RegisterPassOption(pass_name);
     GELOGI("Fusion Pass registered success, detail:[%s]", reg_data.ToString().GetString());
   }
 }
