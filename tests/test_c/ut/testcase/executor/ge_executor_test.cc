@@ -77,6 +77,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseUnGeInitialize) {
   InputData inputData;
   OutputData outputData;
   ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
   GePartitionSize parSize;
   EXPECT_EQ(LoadDataFromFile(test_smap.c_str(), &model_data), ACL_ERROR_GE_EXEC_NOT_INIT);
   EXPECT_EQ(GetMemAndWeightSize(test_smap.c_str(), &mem_size, &weight_size), ACL_ERROR_GE_EXEC_NOT_INIT);
@@ -84,7 +85,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseUnGeInitialize) {
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_EXEC_NOT_INIT);
   EXPECT_EQ(ExecModel(model_id, &execDesc, false, &inputData, &outputData), ACL_ERROR_GE_EXEC_NOT_INIT);
   EXPECT_EQ(UnloadModel(model_id), ACL_ERROR_GE_EXEC_NOT_INIT);
-  EXPECT_NE(model_data.modelData, nullptr);
+  EXPECT_EQ(model_data.modelData, nullptr);
 }
 
 TEST_F(UtestGEExecutorTest, GeExecutorCaseInvalidOm) {

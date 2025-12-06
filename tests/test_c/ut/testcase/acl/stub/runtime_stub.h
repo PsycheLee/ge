@@ -14,8 +14,8 @@
 #include "runtime/base.h"
 #include "runtime/mem.h"
 #include "runtime/rt.h"
-#include "acl_base.h"
-#include "acl_rt.h"
+#include "acl/acl_base.h"
+#include "acl/acl_rt.h"
 
 class RuntimeStubMock {
 public:

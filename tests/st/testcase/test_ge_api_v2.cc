@@ -1453,6 +1453,156 @@ TEST_F(GeApiV2Test, RunGraph_Failed_NotAdded) {
   ReInitGe();
 }
 
+/* 用例描述: 动态图带变量，在线执行，不提前申请输出内存
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. GeSession编译，加载，执行，卸载，析构
+*
+* 预期结果：
+* 1. 不申请输出内存，执行成功
+*/
+TEST_F(GeApiV2Test, DynamicMode_RunGraphWithStreamAsync_NotAllocOutputs) {
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个ge_global_step的变量
+    GeSession session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+
+    rtStream_t stream = nullptr;
+    rtStreamCreate(&stream, 0);
+
+    ret = session.LoadGraph(graph_id, {}, stream);
+    EXPECT_EQ(ret, SUCCESS);
+    std::vector<gert::Tensor> inputs(2);
+    std::vector<gert::Tensor> outputs;
+    TensorCheckUtils::ConstructGertTensor(inputs[0]);
+    TensorCheckUtils::ConstructGertTensor(inputs[1]);
+    ret = session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+    EXPECT_EQ(ret, SUCCESS);
+    rtStreamDestroy(stream);
+
+    ret = session.RemoveGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ReInitGe();
+}
+
+/* 用例描述: 带流异步执行，忽略编译和加载步骤，执行成功
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. GeSession AddGraph, RunGraphWithStreamAsync
+*
+* 预期结果：
+* 1. 执行成功
+*/
+TEST_F(GeApiV2Test, RunGraphWithStreamAsync_WithoutCompileAndLoad) {
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个ge_global_step的变量
+    GeSession session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+
+    rtStream_t stream = nullptr;
+    rtStreamCreate(&stream, 0);
+    std::vector<gert::Tensor> inputs(2);
+    std::vector<gert::Tensor> outputs;
+    TensorCheckUtils::ConstructGertTensor(inputs[0]);
+    TensorCheckUtils::ConstructGertTensor(inputs[1]);
+    auto ret = session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+    EXPECT_EQ(ret, SUCCESS);
+    rtStreamDestroy(stream);
+
+    ret = session.RemoveGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ReInitGe();
+}
+
+/* 用例描述: 带流异步执行，省略加载步骤，执行成功
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. GeSession AddGraph, CompileGraph, RunGraphWithStreamAsync
+*
+* 预期结果：
+* 1. 执行成功
+*/
+TEST_F(GeApiV2Test, RunGraphWithStreamAsync_WithoutCompile) {
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个ge_global_step的变量
+    GeSession session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+
+    rtStream_t stream = nullptr;
+    rtStreamCreate(&stream, 0);
+
+    auto ret = session.LoadGraph(graph_id, {}, stream);
+    EXPECT_EQ(ret, SUCCESS);
+
+    std::vector<gert::Tensor> inputs(2);
+    std::vector<gert::Tensor> outputs;
+    TensorCheckUtils::ConstructGertTensor(inputs[0]);
+    TensorCheckUtils::ConstructGertTensor(inputs[1]);
+    ret = session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+    EXPECT_EQ(ret, SUCCESS);
+    rtStreamDestroy(stream);
+
+    ret = session.RemoveGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ReInitGe();
+}
+
+/* 用例描述: 带流异步执行，省略编译步骤，执行成功
+* 预置条件：
+* 1. 构造动态shape图
+*
+* 测试步骤：
+* 1. GeSession AddGraph, CompileGraph, RunGraphWithStreamAsync
+*
+* 预期结果：
+* 1. 执行成功
+*/
+TEST_F(GeApiV2Test, RunGraphWithStreamAsync_WithoutLoad) {
+  {
+    std::map<AscendString, AscendString> options;
+    options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1"); //会添加一个ge_global_step的变量
+    GeSession session(options);
+    auto graph = BuildDynamicAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+    rtStream_t stream = nullptr;
+    rtStreamCreate(&stream, 0);
+    std::vector<gert::Tensor> inputs(2);
+    std::vector<gert::Tensor> outputs;
+    TensorCheckUtils::ConstructGertTensor(inputs[0]);
+    TensorCheckUtils::ConstructGertTensor(inputs[1]);
+    ret = session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+    EXPECT_EQ(ret, SUCCESS);
+    rtStreamDestroy(stream);
+
+    ret = session.RemoveGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  ReInitGe();
+}
+
 /* 用例描述: 开启外置权重，测试在线图编译获得离线模型，然后做离线模型加载执行。
 * 预置条件：
 * 1. 构造带有权重图

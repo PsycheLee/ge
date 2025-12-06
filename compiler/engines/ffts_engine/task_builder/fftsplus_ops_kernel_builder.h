@@ -194,6 +194,7 @@ class FFTSPlusOpsKernelBuilder : public ge::OpsKernelBuilder {
   FFTSPlusTaskBuilderPtr ffts_plus_task_builder_ptr_{nullptr};
   std::string lib_path_;
   bool init_flag_{false};
+  bool skip_schecule_policy_pass_{false};
 };
 }  // namespace ffts
 #endif  // FFTS_ENGIINE_TASK_BUILDER_FFTSPLUS_OPS_KERNEL_BUILDER_H_

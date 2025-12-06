@@ -63,13 +63,10 @@ private:
 
 class AclErrorLogManager {
 public:
-    AclErrorLogManager(const char_t *const firstStage, const char_t *const secondStage);
-    virtual ~AclErrorLogManager();
-    static const std::string GetStagesHeader();
     static std::string FormatStr(const char_t *const fmt, ...);
 #if !defined(ENABLE_DVPP_INTERFACE) || defined(RUN_TEST)
-    static void ReportInputError(const std::string &errorCode, const std::vector<std::string> &key = {},
-        const std::vector<std::string> &val = {});
+    static void ReportInputError(const char *errorCode, const std::vector<const char *> &key = {},
+        const std::vector<const char *> &val = {});
 #else
 #endif
     static void ReportInnerError(const char_t *const fmt, ...);
@@ -113,20 +110,20 @@ public:
 #define ACL_LOG_ERROR(fmt, ...)                                                                     \
     do {                                                                                            \
             constexpr const char_t *const funcName = __FUNCTION__;                                            \
-            printf("ERROR %d %s:%s:%d: %s" fmt "\n", acl::AclLog::GetTid(), acl::format_cast(funcName), \
-                __FILE__, __LINE__, acl::AclErrorLogManager::GetStagesHeader().c_str(), ##__VA_ARGS__);  \
+            printf("ERROR %d %s:%s:%d:" fmt "\n", acl::AclLog::GetTid(), acl::format_cast(funcName), \
+                __FILE__, __LINE__, ##__VA_ARGS__);  \
     } while (false)
 #define ACL_LOG_INNER_ERROR(fmt, ...)                                                               \
     do {                                                                                            \
             constexpr const char_t *const funcName = __FUNCTION__;                                            \
-            printf("ERROR %d %s:%s:%d: %s" fmt "\n", acl::AclLog::GetTid(), acl::format_cast(funcName), \
-                __FILE__, __LINE__, acl::AclErrorLogManager::GetStagesHeader().c_str(), ##__VA_ARGS__); \
+            printf("ERROR %d %s:%s:%d:" fmt "\n", acl::AclLog::GetTid(), acl::format_cast(funcName), \
+                __FILE__, __LINE__, ##__VA_ARGS__); \
     } while (false)
 #define ACL_LOG_CALL_ERROR(fmt, ...)                                                                \
     do {                                                                                            \
             constexpr const char_t *const funcName = __FUNCTION__;                                            \
-            printf("ERROR %d %s:%s:%d: %s" fmt "\n", acl::AclLog::GetTid(), acl::format_cast(funcName), \
-                __FILE__, __LINE__, acl::AclErrorLogManager::GetStagesHeader().c_str(), ##__VA_ARGS__); \
+            printf("ERROR %d %s:%s:%d:" fmt "\n", acl::AclLog::GetTid(), acl::format_cast(funcName), \
+                __FILE__, __LINE__, ##__VA_ARGS__); \
     } while (false)
 #define ACL_LOG_EVENT(fmt, ...)                                                                     \
     do {                                                                                            \
@@ -155,21 +152,21 @@ public:
 #define ACL_LOG_ERROR(fmt, ...)                                                                          \
     do {                                                                                                 \
         constexpr const char_t *const funcName = __FUNCTION__;                                           \
-        dlog_error(acl::ACL_MODE_ID, "%d %s: %s" fmt, acl::AclLog::GetTid(), acl::format_cast(funcName), \
-            acl::AclErrorLogManager::GetStagesHeader().c_str(), ##__VA_ARGS__);                          \
+        dlog_error(acl::ACL_MODE_ID, "%d %s:" fmt, acl::AclLog::GetTid(), acl::format_cast(funcName), \
+            ##__VA_ARGS__);                          \
     } while (false)
 #define ACL_LOG_INNER_ERROR(fmt, ...)                                                                    \
     do {                                                                                                 \
         constexpr const char_t *const funcName = __FUNCTION__;                                           \
-        dlog_error(acl::ACL_MODE_ID, "%d %s: %s" fmt, acl::AclLog::GetTid(), acl::format_cast(funcName), \
-            acl::AclErrorLogManager::GetStagesHeader().c_str(), ##__VA_ARGS__);                          \
+        dlog_error(acl::ACL_MODE_ID, "%d %s:" fmt, acl::AclLog::GetTid(), acl::format_cast(funcName), \
+            ##__VA_ARGS__);                          \
         acl::AclErrorLogManager::ReportInnerError((fmt), ##__VA_ARGS__);                                 \
     } while (false)
 #define ACL_LOG_CALL_ERROR(fmt, ...)                                                                     \
     do {                                                                                                 \
         constexpr const char_t *const funcName = __FUNCTION__;                                           \
-        dlog_error(acl::ACL_MODE_ID, "%d %s: %s" fmt, acl::AclLog::GetTid(), acl::format_cast(funcName), \
-            acl::AclErrorLogManager::GetStagesHeader().c_str(), ##__VA_ARGS__);                          \
+        dlog_error(acl::ACL_MODE_ID, "%d %s:" fmt, acl::AclLog::GetTid(), acl::format_cast(funcName), \
+            ##__VA_ARGS__);                          \
         acl::AclErrorLogManager::ReportCallError((fmt), ##__VA_ARGS__);                                  \
     } while (false)
 #define ACL_LOG_EVENT(fmt, ...)                                                                  \
@@ -181,9 +178,6 @@ public:
         }                                                                                        \
     } while (false)
 #endif
-
-#define ACL_STAGES_REG(firstStage, secondStage) \
-    const acl::AclErrorLogManager error_log_manager((firstStage), (secondStage))
 
 #define ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(val) \
     do { \

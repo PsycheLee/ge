@@ -1140,6 +1140,9 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
 
   GE_ASSERT_SUCCESS(CheckInputIsOnDevice());
 
+  if (outputs.empty()) {
+    outputs.resize(num_outputs_);
+  }
   GE_ASSERT_EQ(outputs.size(), num_outputs_);
   for (size_t i = 0U; i < num_outputs_; i++) {
     rt_outputs_[i] = &outputs[i];
@@ -1224,6 +1227,9 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
     }
   }
 
+  if (outputs.empty()) {
+    outputs.resize(num_outputs_);
+  }
   GE_ASSERT_EQ(outputs.size(), rt_outputs_.size());
   for (size_t i = 0UL; i < num_outputs_; ++i) {
     if (outputs[i].IsTensorDataValid()) {

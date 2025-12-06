@@ -536,6 +536,22 @@ Status InnerGeSession::RunGraphWithStreamAsync(uint32_t graph_id, const rtStream
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = graph_manager_.GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+  GE_CHK_BOOL_RET_STATUS(graph_node != nullptr, GE_GRAPH_GRAPH_NODE_NULL,
+      "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+
+  if (!graph_node->GetLoadFlag()) {
+    GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
+    GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
+    GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
+  }
   const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphWithStreamAsync);
   if (check_ret != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);

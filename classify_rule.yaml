@@ -80,7 +80,7 @@ graphengine:
       - tests/run_test.sh
       - tests/dflow
       - dflow/udf
-      - scripts/build
+      - scripts/build/ge_build.sh
       - scripts/clean
       - scripts/config
       - scripts/coverage

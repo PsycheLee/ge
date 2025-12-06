@@ -683,8 +683,8 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
             ACL_LOG_ERROR("[Check][dataBuffer]input dataset blobs is null, "
                 "modelId[%d], index[%zu]", modelId, i);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-                std::vector<std::string>({"param"}),
-                std::vector<std::string>({"dataBuffer"}));
+                std::vector<const char *>({"param"}),
+                std::vector<const char *>({"dataBuffer"}));
             return ACL_ERROR_INVALID_PARAM;
         }
         inputTensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
@@ -716,8 +716,8 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
             ACL_LOG_ERROR("[Check][Databuffer]output dataset blobs is null, modelId[%d], index[%zu]",
                 modelId, i);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-                std::vector<std::string>({"param"}),
-                std::vector<std::string>({"dataBuffer"}));
+                std::vector<const char *>({"param"}),
+                std::vector<const char *>({"dataBuffer"}));
             return ACL_ERROR_INVALID_PARAM;
         }
         if ((dataBuffer->data == nullptr) && (!isAsync)) {
@@ -826,8 +826,8 @@ static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const 
             ACL_LOG_ERROR("[Check][dataBuffer]input dataset blobs is null, "
                 "modelId[%d], index[%zu]", modelId, i);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-                std::vector<std::string>({"param"}),
-                std::vector<std::string>({"dataBuffer"}));
+                std::vector<const char *>({"param"}),
+                std::vector<const char *>({"dataBuffer"}));
             return ACL_ERROR_INVALID_PARAM;
         }
         inputBuffer.data = dataBuffer->data;
@@ -852,8 +852,8 @@ static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const 
             ACL_LOG_ERROR("[Check][Databuffer]output dataset blobs is null, modelId[%d], index[%zu]",
                 modelId, i);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-                std::vector<std::string>({"param"}),
-                std::vector<std::string>({"dataBuffer"}));
+                std::vector<const char *>({"param"}),
+                std::vector<const char *>({"dataBuffer"}));
             return ACL_ERROR_INVALID_PARAM;
         }
         if (dataBuffer->data == nullptr) {
@@ -1254,8 +1254,8 @@ static const char *aclmdlGetNameByIndex(const std::vector<aclmdlTensorDesc> &des
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("cannot larger than or equal to desc size[%zu]",
             desc.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"index", std::to_string(idx), errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(idx).c_str(), errMsg.c_str()}));
         return "";
     }
 
@@ -1460,7 +1460,6 @@ static aclError RuntimeV2GetDesc(aclmdlDesc * const modelDesc, const uint32_t mo
 aclError aclmdlGetDescImpl(aclmdlDesc *modelDesc, uint32_t modelId)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlGetDesc);
-    ACL_STAGES_REG(acl::ACL_STAGE_GET, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlGetDesc, model id[%u]", modelId);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     modelDesc->Clear();
@@ -1605,7 +1604,6 @@ static aclError GetDescFromMem(const ge::ModelData &modelData, const ge::GeExecu
 aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, const char *modelPath)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlGetDesc);
-    ACL_STAGES_REG(acl::ACL_STAGE_GET, acl::ACL_STAGE_DEFAULT);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_LOG_INFO("start to execute aclmdlGetDescFromFile, path is %s", modelPath);
@@ -1628,7 +1626,6 @@ aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, const char *modelPath)
 aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size_t modelSize)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlGetDesc);
-    ACL_STAGES_REG(acl::ACL_STAGE_GET, acl::ACL_STAGE_DEFAULT);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
@@ -1723,8 +1720,8 @@ size_t aclmdlGetDatasetNumBuffersImpl(const aclmdlDataset *dataset)
     if (dataset == nullptr) {
         ACL_LOG_ERROR("[Check][Dataset]input param[dataset] is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"param"}),
-            std::vector<std::string>({"dataset"}));
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"dataset"}));
         return 0U;
     }
 
@@ -1737,8 +1734,8 @@ aclDataBuffer *aclmdlGetDatasetBufferImpl(const aclmdlDataset *dataset, size_t i
         ACL_LOG_ERROR("[Check][Params]input param is invalid, dataset[%p], index[%zu]", dataset, index);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("dataset[%p], index[%zu]", dataset, index);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"input param", errMsg, "check failed"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"input param", errMsg.c_str(), "check failed"}));
         return nullptr;
     }
 
@@ -1752,8 +1749,8 @@ aclTensorDesc *aclmdlGetDatasetTensorDescImpl(const aclmdlDataset *dataset, size
         ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than output databuf size[%zu]",
                       index, dataset->blobs.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"index", std::to_string(index), "must be smaller than output databuf size"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than output databuf size"}));
         return nullptr;
     }
     return dataset->blobs[index].tensorDesc;
@@ -1766,8 +1763,8 @@ aclError aclmdlSetDatasetTensorDescImpl(aclmdlDataset *dataset, aclTensorDesc *t
         ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than input databuf size[%zu]",
                       index, dataset->blobs.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"index", std::to_string(index), "must be smaller than input databuf size"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than input databuf size"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -1871,7 +1868,6 @@ static aclError BundleLoadFromMem(const void *model, size_t modelSize,
 
 aclError aclmdlBundleLoadFromFileImpl(const char *modelPath, uint32_t *bundleId)
 {
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlBundleLoadFromFile);
     ACL_LOG_INFO("start to execute aclmdlBundleLoadFromFile");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
@@ -1898,7 +1894,6 @@ aclError aclmdlBundleLoadFromFileImpl(const char *modelPath, uint32_t *bundleId)
 aclError aclmdlBundleLoadFromMemImpl(const void *model,  size_t modelSize, uint32_t *bundleId)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlBundleLoadFromMem);
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlBundleLoadFromMem, modelSize[%zu]", modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
@@ -1912,7 +1907,6 @@ aclError aclmdlBundleLoadFromMemImpl(const void *model,  size_t modelSize, uint3
 
 aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
 {
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadFromFile);
     ACL_LOG_INFO("start to execute aclmdlLoadFromFile");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
@@ -1938,7 +1932,6 @@ aclError aclmdlLoadFromFileWithMemImpl(const char *modelPath, uint32_t *modelId,
                                    void *workPtr, size_t workSize,
                                    void *weightPtr, size_t weightSize)
 {
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadFromFileWithMem);
     ACL_LOG_INFO("start to execute aclmdlLoadFromFileWithMem, workSize[%zu], weightSize[%zu]", workSize, weightSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
@@ -1962,7 +1955,6 @@ aclError aclmdlLoadFromFileWithMemImpl(const char *modelPath, uint32_t *modelId,
 aclError aclmdlLoadFromMemImpl(const void *model, size_t modelSize, uint32_t *modelId)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadFromMem);
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlLoadFromMem, modelSize[%zu]", modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
@@ -2015,7 +2007,6 @@ aclError aclmdlLoadFromMemWithMemImpl(const void *model, size_t modelSize,
                                   void *weightPtr, size_t weightSize)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadFromMemWithMem);
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlLoadFromMemWithMem, modelSize[%zu], workSize[%zu], weightSize[%zu]",
         modelSize, workSize, weightSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
@@ -2042,7 +2033,6 @@ aclError aclmdlLoadFromFileWithQImpl(const char *modelPath, uint32_t *modelId, c
                                  size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadFromFileWithQ);
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     if (aclmdlCheckQueueParam(inputQ, inputQNum, outputQ, outputQNum) != ACL_SUCCESS) {
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -2064,7 +2054,6 @@ aclError aclmdlLoadFromMemWithQImpl(const void *model, size_t modelSize, uint32_
     const uint32_t *inputQ, size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadFromMemWithQ);
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     if (aclmdlCheckQueueParam(inputQ, inputQNum, outputQ, outputQNum) != ACL_SUCCESS) {
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -2086,7 +2075,6 @@ aclError aclmdlLoadFromMemWithQImpl(const void *model, size_t modelSize, uint32_
 aclError aclmdlExecuteImpl(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlExecute);
-    ACL_STAGES_REG(acl::ACL_STAGE_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlExecute, modelId[%u]", modelId);
     aclError ret = ACL_SUCCESS;
     if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
@@ -2106,7 +2094,6 @@ aclError aclmdlExecuteImpl(uint32_t modelId, const aclmdlDataset *input, aclmdlD
 aclError aclmdlExecuteV2Impl(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output, aclrtStream stream,
                          const aclmdlExecConfigHandle *handle)
 {
-    ACL_STAGES_REG(acl::ACL_STAGE_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlExecuteV2, modelId[%u]", modelId);
 
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
@@ -2145,7 +2132,6 @@ aclError aclmdlExecuteAsyncImpl(uint32_t modelId, const aclmdlDataset *input,
                             aclmdlDataset *output, aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlExecuteAsync);
-    ACL_STAGES_REG(acl::ACL_STAGE_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlExecuteAsync, modelId[%u]", modelId);
 
     aclError ret = ACL_SUCCESS;
@@ -2166,7 +2152,6 @@ aclError aclmdlExecuteAsyncImpl(uint32_t modelId, const aclmdlDataset *input,
 aclError aclmdlUnloadImpl(uint32_t modelId)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlUnload);
-    ACL_STAGES_REG(acl::ACL_STAGE_UNLOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlUnload, modelId[%u]", modelId);
     if (acl::AclResourceManager::GetInstance().IsBundleInnerId(modelId)) {
       ACL_LOG_ERROR("this modeId %u is bundle inner modelId, please ues aclmdlBundleUnload api instead", modelId);
@@ -2180,7 +2165,6 @@ aclError aclmdlUnloadImpl(uint32_t modelId)
 aclError aclmdlBundleUnloadImpl(uint32_t bundleId)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlBundleUnload);
-    ACL_STAGES_REG(acl::ACL_STAGE_UNLOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlBundleUnload %u", bundleId);
     std::vector<acl::BundleInfo> bundleInfos;
     ACL_REQUIRES_OK(acl::AclResourceManager::GetInstance().GetBundleInfo(bundleId, bundleInfos));
@@ -2203,7 +2187,6 @@ aclError aclmdlBundleUnloadImpl(uint32_t bundleId)
 aclError aclmdlQuerySizeImpl(const char *fileName, size_t *workSize, size_t *weightSize)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlQuerySize);
-    ACL_STAGES_REG(acl::ACL_STAGE_GET, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlQuerySize");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(fileName);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(workSize);
@@ -2231,7 +2214,6 @@ aclError aclmdlQuerySizeImpl(const char *fileName, size_t *workSize, size_t *wei
 aclError aclmdlQuerySizeFromMemImpl(const void *model, size_t modelSize, size_t *workSize, size_t *weightSize)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlQuerySizeFromMem);
-    ACL_STAGES_REG(acl::ACL_STAGE_GET, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute ACL_QueryModelSizeFromMem, modelSize[%zu]", modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(workSize);
@@ -2348,8 +2330,8 @@ aclError aclmdlSetInputDynamicDimsImpl(uint32_t modelId, aclmdlDataset *dataset,
         ACL_LOG_ERROR("[Check][dimCount]dimCount[%zu] is invalid, can't be zero.", dims->dimCount);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("dimCount[%u] can't be zero", dims->dimCount);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"dimCount", "0", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"dimCount", "0", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -2559,8 +2541,8 @@ const char *aclmdlGetInputNameByIndexImpl(const aclmdlDesc *modelDesc, size_t in
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"param"}),
-            std::vector<std::string>({"modelDesc"}));
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
         return "";
     }
 
@@ -2573,8 +2555,8 @@ const char *aclmdlGetOutputNameByIndexImpl(const aclmdlDesc *modelDesc, size_t i
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"param"}),
-            std::vector<std::string>({"modelDesc"}));
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
         return "";
     }
 
@@ -2587,8 +2569,8 @@ aclFormat aclmdlGetInputFormatImpl(const aclmdlDesc *modelDesc, size_t index)
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"param"}),
-            std::vector<std::string>({"modelDesc"}));
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
         return ACL_FORMAT_UNDEFINED;
     }
 
@@ -2601,8 +2583,8 @@ aclFormat aclmdlGetOutputFormatImpl(const aclmdlDesc *modelDesc, size_t index)
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"params"}),
-            std::vector<std::string>({"modelDesc"}));
+            std::vector<const char *>({"params"}),
+            std::vector<const char *>({"modelDesc"}));
         return ACL_FORMAT_UNDEFINED;
     }
 
@@ -2615,7 +2597,7 @@ aclDataType aclmdlGetInputDataTypeImpl(const aclmdlDesc *modelDesc, size_t index
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"param"}), std::vector<std::string>({"modelDesc"}));
+            std::vector<const char *>({"param"}), std::vector<const char *>({"modelDesc"}));
         return ACL_DT_UNDEFINED;
     }
 
@@ -2628,8 +2610,8 @@ aclDataType aclmdlGetOutputDataTypeImpl(const aclmdlDesc *modelDesc, size_t inde
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<std::string>({"param"}),
-            std::vector<std::string>({"modelDesc"}));
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
         return ACL_DT_UNDEFINED;
     }
 
@@ -2672,8 +2654,8 @@ aclError aclmdlGetDynamicBatchImpl(const aclmdlDesc *modelDesc, aclmdlBatch *bat
             acl::AclErrorLogManager::FormatStr("batch count[%zu] is larger than max batch num[%d]",
                 batchCnt, ACL_MAX_BATCH_NUM);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"batch count", std::to_string(batchCnt), errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"batch count", std::to_string(batchCnt).c_str(), errMsg.c_str()}));
         return ACL_ERROR_STORAGE_OVER_LIMIT;
     }
 
@@ -2871,7 +2853,6 @@ aclError aclmdlCreateAndGetOpDescImpl(uint32_t deviceId, uint32_t streamId, uint
 aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *modelId)
 {
     ACL_PROFILING_REG(acl::AclMdlProfType::AclmdlLoadWithConfig);
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclmdlLoadWithConfig");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);

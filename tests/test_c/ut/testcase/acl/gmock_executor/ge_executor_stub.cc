@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <securec.h>
-#include "gmock_executor/ge_executor_stub.h"
+#include "ge_executor_stub.h"
 
 Status GetPartitionSize(const char *fileName, GePartitionSize *mdlPartitionSize) {
   return GeExecutorStubMock::GetInstance().GetPartitionSize(fileName, mdlPartitionSize);
