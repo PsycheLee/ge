@@ -306,8 +306,6 @@ HcclResult HcomUnloadTask(const char *group, const char *tag);
 
 HcclResult HcomReleaseSubComms();
 
-HcclResult HcomGetHcclComm(int64_t comm, std::string &group);
-
 HcclResult HcomMc2AiCpuStreamAllocAndGet(const char *group, u32 streamMode, rtStream_t *aiCpuStream);
 
 HcclResult HcomSetAivCoreLimit(const char *group, u32 aivCoreLimit);
