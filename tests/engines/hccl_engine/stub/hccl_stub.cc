@@ -326,11 +326,6 @@ HcclResult HcomReleaseSubComms()
     return HCCL_SUCCESS;
 }
 
-HcclResult HcomGetHcclComm(int64_t comm, std::string &group)
-{
-    return HCCL_SUCCESS;
-}
-
 HcclResult HcomMc2AiCpuStreamAllocAndGet(const char *group, u32 streamMode, rtStream_t *aiCpuStream)
 {
     return HCCL_SUCCESS;
