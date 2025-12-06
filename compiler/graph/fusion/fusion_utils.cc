@@ -36,11 +36,16 @@ std::string SwitchToString(const std::map<string, bool> &pass_name_2_switches) {
 
 Status ReadJsonFile(const std::string &file_real_path, nlohmann::json &json_obj) {
   std::ifstream file_stream(file_real_path);
-  GE_CHK_BOOL_RET_STATUS(file_stream.is_open(), FAILED, "Failed to open json file[%s]", file_real_path.c_str());
+  GE_MAKE_GUARD(file_guard, [&file_stream]() {
+    file_stream.close();
+  });
+
   try {
+    GE_WARN_ASSERT(file_stream.is_open(), "Failed to open json file[%s], File is already opened",
+                   file_real_path.c_str());
     file_stream >> json_obj;
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(FAILED, "Failed to read json file[%s], err msg: %s", file_real_path.c_str(), e.what());
+  } catch (const std::exception &e) {
+    GELOGW("Failed to read json file[%s], err msg: %s", file_real_path.c_str(), e.what());
     return FAILED;
   }
   // check whether write file error.
@@ -72,8 +77,8 @@ void CollectFusionSwitchMap(const nlohmann::json &fusion_switch_config_json,
 
 Status ParseFusionSwitchFile(const string &fusion_switch_json_file, std::map<string, bool> &pass_name_2_switch) {
   nlohmann::json fusion_config_json;
-  GE_ASSERT_SUCCESS(ReadJsonFile(fusion_switch_json_file, fusion_config_json), "Failed to read json from file %s.",
-                    fusion_switch_json_file.c_str());
+  GE_WARN_ASSERT(ReadJsonFile(fusion_switch_json_file, fusion_config_json) == SUCCESS,
+                 "Failed to read json from file %s.", fusion_switch_json_file.c_str());
 
   if (fusion_config_json != nullptr && !fusion_config_json.is_object()) {
     GELOGE(GRAPH_FAILED, "[GraphOpt][Init][CheckCfgFileFormat] Top level of fusion config file should be object.");
@@ -83,7 +88,6 @@ Status ParseFusionSwitchFile(const string &fusion_switch_json_file, std::map<str
   CollectFusionSwitchMap(fusion_config_json, pass_name_2_switch);
   return SUCCESS;
 }
-
 
 } // namespace
 Status FusionUtils::MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> &replacement,
@@ -127,6 +131,9 @@ std::string FusionUtils::GetFusionSwitchFileFromOption() {
 
 std::map<string, bool> FusionUtils::ParseFusionSwitch() {
   const auto fusion_switch_file_path = GetFusionSwitchFileFromOption();
+  if (fusion_switch_file_path.empty()) {
+    return {};
+  }
   const auto fusion_switch_real_path =  RealPath(fusion_switch_file_path.c_str());
   if (fusion_switch_real_path.empty()) {
     GELOGD("Fusion switch config real path of %s is empty", fusion_switch_file_path.c_str());
