@@ -104,11 +104,12 @@ Status CalculateTilingSinkWorkspace(ge::Node &node, gert::ExeResGenerationContex
   FE_LOGI("Node[%s] type[%s] tiling sink workspace size is [%ld].", node.GetNamePtr(), node.GetTypePtr(),
           workspace_bytes[0]);
 
-  if (IsCustomiseOp(*op_desc)) {
+  std::string prefix = "";
+  if (IsCustomiseOp(*op_desc) || IsPrefixOpsPath(*op_desc, prefix)) {
     std::vector<uint32_t> mem_type;
     for (size_t i = 0; i < workspace_bytes.size(); ++i) {
       mem_type.emplace_back(static_cast<uint32_t>(ge::AicpuWorkSpaceType::INVALID_TYPE));
-      FE_LOGI("Node[%s] type[%s] tiling sink custom op workspace[%lu]=%ld", node.GetNamePtr(), node.GetTypePtr(), i,
+      FE_LOGI("Node[%s] type[%s] tiling sink op workspace[%lu]=%ld", node.GetNamePtr(), node.GetTypePtr(), i,
               workspace_bytes[i]);
     }
     workspace_bytes.emplace_back(CUSTOM_TILING_OP_DUMP_SIZE);

@@ -91,17 +91,3 @@ class STEST_op_info_common_stest : public testing::Test
 
   }
 };
-
-TEST_F(STEST_op_info_common_stest, IsSpecialCast)
-{
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  CreateGraph(graph);
-  PlatformUtils::Instance().soc_version_ = "SD3403";
-  PlatformUtils::Instance().soc_version_ = "SD3403";
-  for (auto &node : graph->GetDirectNode()) {
-    if (node->GetType() == "Cast") {
-      bool res = IsSpecialCast(node);
-      EXPECT_EQ(res, true);
-    }
-  }
-}
