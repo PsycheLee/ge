@@ -199,7 +199,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                               std::vector<std::string> &tagVec);
   HcclResult SetWorkspaceResourceFromtagVec(const ge::GETaskInfo &task, const char *group,
                                             const std::vector<std::string> &tagVec, void *memPtr, u64 maxSize);
-  HcclResult GetHcclComm(ge::GETaskInfo &task, std::string &sGroup);
+  HcclResult GetHcclGroup(ge::GETaskInfo &task, std::string &sGroup);
   HcclResult HcomAicpuStreamRegister(ge::GETaskInfo &task);
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);

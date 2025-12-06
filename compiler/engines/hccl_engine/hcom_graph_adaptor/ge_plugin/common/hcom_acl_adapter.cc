@@ -53,41 +53,40 @@ HcclResult hrtMemAsyncCopy(void *dst, uint64_t destMax, const void *src, uint64_
 
   aclrtMemcpyKind rtKind;
   CHK_RET(MemcpyKindTranslate(kind, &rtKind));
-  aclError ret = ACL_SUCCESS;
   if (rtKind == ACL_MEMCPY_INNER_DEVICE_TO_DEVICE) {
-    // 使用二级指针方式进行片内 D2D 拷贝
-    // 1. 获取 MemcpyDesc 描述符占用内存大小
-    size_t descSize;
-    ret = aclrtGetMemcpyDescSize(rtKind, &descSize);
-    HCCL_DEBUG("[hrtMemAsyncCopy] Call aclrtGetMemcpyDescSize, return value[%d], para: rtKind[%d], descSize[%llu]", ret,
-               rtKind, descSize);
-    // 2. 申请 Device 内存，用于存放 MemcpyDesc 描述符
-    void *desc = nullptr;
-    ret = aclrtMalloc(&desc, descSize, ACL_MEM_MALLOC_NORMAL_ONLY_P2P);
-    HCCL_DEBUG("[hrtMemAsyncCopy] Call aclrtMalloc, return value[%d]", ret);
-    // 3. 设置 MemcpyDesc 描述符，将源地址、目的地址、内存复制长度记录到内存复制描述符中
-    ret = aclrtSetMemcpyDesc(desc, rtKind, const_cast<void *>(src), dst, count, nullptr);
-    HCCL_DEBUG("[hrtMemAsyncCopy] Call aclrtSetMemcpyDesc, return value[%d]", ret);
-    // 4. 执行片内 D2D 拷贝
-    ret = aclrtMemcpyAsyncWithDesc(desc, rtKind, stream);
-    HCCL_DEBUG("[hrtMemAsyncCopy] Call aclrtMemcpyAsyncWithDesc, return value[%d]", ret);
+    // runtime提供的acl接口不支持910A，暂时使用rtMemcpyAsync接口
+    rtError_t ret = rtMemcpyAsync(dst, destMax, src, count, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, stream);
+
+    HCCL_DEBUG(
+        "Call hrtMemAsyncCopy, return value[%d], dstAddr[%p], destMax[%llu], "
+        "srcAddr[%p], count[%llu], rtKind[%d]",
+        ret, dst, destMax, src, count, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
+
+    CHK_PRT_RET(
+        ret != RT_ERROR_NONE,
+        HCCL_ERROR("[AsyncCopy][Mem] rt memory async copy failed, "
+                  "return[%d], para: dstAddr[%p], destMax[%llu], srcAddr[%p], count[%llu], rtKind[%d], stream[%p].",
+                  ret, dst, destMax, src, count, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, stream),
+        HCCL_E_RUNTIME);
+
+    return HCCL_SUCCESS;
   } else {
-    ret = aclrtMemcpyAsync(dst, destMax, src, count, rtKind, stream);
+    aclError ret = aclrtMemcpyAsync(dst, destMax, src, count, rtKind, stream);
+
+    HCCL_DEBUG(
+        "Call hrtMemAsyncCopy, return value[%d], dstAddr[%p], destMax[%llu], "
+        "srcAddr[%p], count[%llu], rtKind[%d]",
+        ret, dst, destMax, src, count, rtKind);
+
+    CHK_PRT_RET(
+        ret != ACL_SUCCESS,
+        HCCL_ERROR("[AsyncCopy][Mem] rt memory async copy failed, "
+                  "return[%d], para: dstAddr[%p], destMax[%llu], srcAddr[%p], count[%llu], rtKind[%d], stream[%p].",
+                  ret, dst, destMax, src, count, rtKind, stream),
+        HCCL_E_RUNTIME);
+
+    return HCCL_SUCCESS;
   }
-
-  HCCL_DEBUG(
-      "Call hrtMemAsyncCopy, return value[%d], dstAddr[%p], destMax[%llu], "
-      "srcAddr[%p], count[%llu], rtKind[%d]",
-      ret, dst, destMax, src, count, rtKind);
-
-  CHK_PRT_RET(
-      ret != ACL_SUCCESS,
-      HCCL_ERROR("[AsyncCopy][Mem] rt memory async copy failed, "
-                 "return[%d], para: dstAddr[%p], destMax[%llu], srcAddr[%p], count[%llu], rtKind[%d], stream[%p].",
-                 ret, dst, destMax, src, count, rtKind, stream),
-      HCCL_E_RUNTIME);
-
-  return HCCL_SUCCESS;
 #else
   HCCL_ERROR("[hrtMemAsyncCopy]Does not support this interface.");
   return HCCL_E_NOT_SUPPORT;
