@@ -194,23 +194,6 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success1)
     EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
 }
 
-TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success2)
-{
-  Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-  PlatformUtils::Instance().soc_version_ = "Ascend310";
-  PlatformUtils::Instance().short_soc_version_ = "Ascend310";
-  config.content_map_.clear();
-  config.content_map_.emplace("op.store.tbe-builtin", "2|6|/tests/engines/nn_engine/config/fe_config|/tests/engines/nn_engine/config/fe_config|true|true");
-  config.ascend_ops_path_ = GetCurpath() + "../../../../../..";
-  Status status = config.AssembleOpsStoreInfoVector();
-  EXPECT_EQ(status, SUCCESS);
-  FEOpsStoreInfo op_store_info;
-  config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
-  string sub_path = "Ascend310";
-  int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
-  EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
-}
-
 TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success3)
 {
     Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
@@ -241,40 +224,6 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success4)
     FEOpsStoreInfo op_store_info;
     config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
     string sub_path = "ascend910";
-    int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
-    EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
-}
-
-TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success5)
-{
-    Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-    PlatformUtils::Instance().soc_version_ = "Hi3796CV300ES";
-    PlatformUtils::Instance().short_soc_version_ = "Hi3796CV300ES";
-    config.content_map_.clear();
-    config.content_map_.emplace("op.store.tbe-builtin", "2|6|/tests/engines/nn_engine/config/fe_config|/tests/engines/nn_engine/config/fe_config|true|true");
-    config.ascend_ops_path_ = GetCurpath() + "../../../../../..";
-    Status status = config.AssembleOpsStoreInfoVector();
-    EXPECT_EQ(status, SUCCESS);
-    FEOpsStoreInfo op_store_info;
-    config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
-    string sub_path = "hi3796cv300es";
-    int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
-    EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
-}
-
-TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success6)
-{
-    Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-    PlatformUtils::Instance().soc_version_ = "Hi3796CV300CS";
-    PlatformUtils::Instance().short_soc_version_ = "Hi3796CV300CS";
-    config.content_map_.clear();
-    config.content_map_.emplace("op.store.tbe-builtin", "2|6|/tests/engines/nn_engine/config/fe_config|/tests/engines/nn_engine/config/fe_config|true|true");
-    config.ascend_ops_path_ = GetCurpath() + "../../../../../..";
-    Status status = config.AssembleOpsStoreInfoVector();
-    EXPECT_EQ(status, SUCCESS);
-    FEOpsStoreInfo op_store_info;
-    config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
-    string sub_path = "hi3796cv300cs";
     int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
     EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
 }

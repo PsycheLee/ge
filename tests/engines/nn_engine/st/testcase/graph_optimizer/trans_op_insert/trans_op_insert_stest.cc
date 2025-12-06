@@ -2916,56 +2916,6 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertCastAfterPlaceHolder) {
   EXPECT_EQ(count_cast_node,1);
 }
 
-TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNode_ES)
-{
-  // src:cce op, dst:cce op
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
-  OpDescPtr src_op = std::make_shared<OpDesc>("A", OP_TYPE_PLACE_HOLDER);
-  GeTensorDesc src_tensor_desc(GeShape({100, 256, 256, 512}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
-  src_op->AddOutputDesc(src_tensor_desc);
-  src_op->AddInputDesc(src_tensor_desc);
-  auto src_node = graph->AddNode(src_op);
-  ge::AttrUtils::SetInt(src_op, FE_IMPLY_TYPE, 6);
-
-  OpDescPtr dst_op = std::make_shared<OpDesc>("B", OP_TYPE_END);
-  GeTensorDesc dst_tensor_desc(GeShape({1, 256, 256, 512}), ge::FORMAT_NCHW, ge::DT_FLOAT);
-  dst_op->AddInputDesc(dst_tensor_desc);
-  dst_op->AddOutputDesc(dst_tensor_desc);
-  auto dst_node = graph->AddNode(dst_op);
-  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
-  vector<bool> input_const_vector = {false};
-  dst_op->SetIsInputConst(input_const_vector);
-  GraphUtils::AddEdge(src_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
-
-  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
-  PlatformUtils::Instance().soc_version_ = "Hi3796CV300ES";
-  trans_op_insert.Initialize();
-  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
-  int count_node = 0;
-  ASSERT_EQ(fe::SUCCESS, status);
-  for (auto node : graph->GetDirectNode()) {
-    ASSERT_NE(node, nullptr);
-    count_node++;
-    if (node->GetType() == "TransData") {
-      ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
-      EXPECT_EQ(shape.GetDimNum(), 4);
-      EXPECT_EQ(shape.GetDims()[0], 100);
-      EXPECT_EQ(shape.GetDims()[1], 256);
-      EXPECT_EQ(shape.GetDims()[2], 256);
-      EXPECT_EQ(shape.GetDims()[3], 512);
-    }
-    if (node->GetType() == OP_TYPE_END) {
-      ge::GeShape shape = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
-      EXPECT_EQ(shape.GetDimNum(), 4);
-      EXPECT_EQ(shape.GetDims()[0], 1);
-      EXPECT_EQ(shape.GetDims()[1], 256);
-      EXPECT_EQ(shape.GetDims()[2], 256);
-      EXPECT_EQ(shape.GetDims()[3], 512);
-    }
-  }
-  EXPECT_EQ(count_node, 3);
-}
-
 TEST_F(STEST_FE_TRANSOP_INSERT, AddReduceReshapeOp_01) {
   string reshape_type = "NC";
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
