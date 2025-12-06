@@ -2987,18 +2987,24 @@ ge::Status HcomOpsKernelInfoStore::Finalize() {
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelInfoStore::GetHcclComm(ge::GETaskInfo &task, std::string &sGroup) {
+HcclResult HcomOpsKernelInfoStore::GetHcclGroup(ge::GETaskInfo &task, std::string &sGroup) {
   int64_t comm = 0;
   CHK_RET(GetCommFromTaskInfo(task, comm));
-  CHK_RET(GetGroupFromTaskInfo(task, sGroup));
-  HcomGetHcclComm(comm, sGroup);
+  if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+    CHK_RET(GetGroupFromTaskInfo(task, sGroup));
+  } else {
+    char *group = nullptr;
+    CHK_RET(GetGroupNameByOpBaseHcom(comm, &group));
+    sGroup = group;
+  }
+  HCCL_INFO("%s success, comm:%llu, group:%s", __func__, comm, sGroup.c_str());
   return HCCL_SUCCESS;
 }
 
 HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamRegister(ge::GETaskInfo &task) {
   // 获取通信域
   std::string group;
-  CHK_RET(GetHcclComm(task, group));
+  CHK_RET(GetHcclGroup(task, group));
 
   // 检查该通信域注册的引用计数
   std::unique_lock<std::mutex> mapLock(orderedStreamMutex_);
@@ -3037,7 +3043,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamRegister(ge::GETaskInfo &task)
 HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamUnRegister(ge::GETaskInfo &task) {
   // 获取通信域
   std::string group;
-  CHK_RET(GetHcclComm(task, group));
+  CHK_RET(GetHcclGroup(task, group));
 
   std::unique_lock<std::mutex> mapLock(orderedStreamMutex_);
   s32 devId = -1;
