@@ -1447,7 +1447,7 @@ static TilingOption tiling_option_default{};
        if (max_expr.GetExprType() == ge::ExprType::kExprConstantRation) {
          GE_ASSERT_SUCCESS(IsUpperBoundValid<double>(min_expr, max_expr));
        } else {
-         GE_ASSERT_SUCCESS(IsUpperBoundValid<uint32_t>(min_expr, max_expr));
+         GE_ASSERT_SUCCESS(IsUpperBoundValid<uint64_t>(min_expr, max_expr));
        }
        GELOGD("Check upper bound %s and lower bound %s for %s", min_expr.Str().get(), max_expr.Str().get(),
               arg.Str().get());
