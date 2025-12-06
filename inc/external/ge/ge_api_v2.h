@@ -286,7 +286,8 @@ class GE_FUNC_VISIBILITY GeSession {
   Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
 
  private:
-  uint64_t session_id_{0};
+  class Impl;
+  std::shared_ptr<Impl> impl_;
 };
 }  // namespace ge
 extern "C" {

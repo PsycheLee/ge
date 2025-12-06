@@ -18,6 +18,7 @@
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "session/session_manager.h"
+#include "session_v2/ge_session_impl.h"
 #include "init_ge.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/load/graph_loader.h"
@@ -307,12 +308,7 @@ TEST_F(GeApiV2Test, run_graph_with_checkpoint) {
 TEST_F(GeApiV2Test, ge_session_info_test) {
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
-  uint64_t session_id = 0;
-  {
-    GeSession session(options);
-    session_id = session.session_id_;
-    EXPECT_EQ(session_id, session.GetSessionId());
-  }
+  GeSession session(options);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
   ReInitGe();
 }
@@ -1288,7 +1284,8 @@ Status GenerateTaskForHcomAllReduce(const Node &node, RunContext &run_context, s
 uint32_t GetModelIdByGraphId(uint32_t graph_id, GeSession &session) {
   ge::SessionManager *session_manager = GetSessionManager();
   EXPECT_NE(session_manager, nullptr);
-  ge::SessionPtr inner_session = session_manager->GetSession(session.session_id_);
+  auto session_id = session.GetSessionId();
+  ge::SessionPtr inner_session = session_manager->GetSession(session_id);
   EXPECT_NE(inner_session, nullptr);
   const ge::GraphManager &graph_manager = inner_session->getGraphManagerObj(); // 当前无函数可以获取graph manager
   GraphNodePtr graph_node = nullptr;
