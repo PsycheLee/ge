@@ -371,10 +371,8 @@ TEST_F(fusion_manager_unittest, init_platform_info_test)
     PlatFormInfos tmp_platform_infos;
     (void)tmp_platform_infos.Init();
     PlatformInfoManager::Instance().platform_info_map_.emplace("Ascend310", tmp);
-    PlatformInfoManager::Instance().platform_info_map_.emplace("Ascend610", tmp);
     PlatformInfoManager::Instance().platform_info_map_.emplace("Ascend910A", tmp);
     PlatformInfoManager::Instance().platform_infos_map_.emplace("Ascend310", tmp_platform_infos);
-    PlatformInfoManager::Instance().platform_infos_map_.emplace("Ascend610", tmp_platform_infos);
     PlatformInfoManager::Instance().platform_infos_map_.emplace("Ascend910A", tmp_platform_infos);
 
     PlatformInfoManager::Instance().platform_info_map_.clear();
