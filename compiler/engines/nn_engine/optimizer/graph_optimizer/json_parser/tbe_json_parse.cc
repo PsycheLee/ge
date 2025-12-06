@@ -42,6 +42,7 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
 };
 const std::string kShortSocA2 = "Ascend910B";
 constexpr char const *kMemoryCheckKey = "oom";
+
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
   if (op_desc == nullptr) {
     return false;
