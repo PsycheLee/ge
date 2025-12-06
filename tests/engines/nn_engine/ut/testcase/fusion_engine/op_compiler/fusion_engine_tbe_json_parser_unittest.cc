@@ -1042,7 +1042,7 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mix_task) {
   string json_file_path = GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
   Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
   string soc = PlatformUtils::Instance().short_soc_version_;
-  PlatformUtils::Instance().short_soc_version_ = "Ascend910_95";
+  PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
   json_file_parse.ProcMixCoreType();
   bool task_type = false;
   ge::AttrUtils::GetBool(op_desc_ptr, kFftsplusTask, task_type);
