@@ -150,7 +150,8 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
   GE_ASSERT_TRUE(!entry_name.empty(), "Entry name cannot be empty");
   const std::string arc_name_with_prefix = base_name_ + "/" + entry_name;
   if (files_written_.count(arc_name_with_prefix)) {
-    GELOGW("Ignoring duplicate archive entry [%s]", arc_name_with_prefix.c_str());
+    GELOGW("Duplicate file entry '%s' detected and ignored, src_file_name [%s]", arc_name_with_prefix.c_str(),
+           src_file_path.c_str());
     return true;
   }
 
