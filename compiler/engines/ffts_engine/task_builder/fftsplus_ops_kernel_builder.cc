@@ -105,16 +105,17 @@ Status FFTSPlusOpsKernelBuilder::Initialize(const std::map<std::string, std::str
       "[FFTSPlusOpsKernelBuilder][Init] [InitSchPolicyPassPlg] Failed to create schedule policy pass plugin manager pointer."),
   return FAILED);
   if (sch_policy_pass_plugin_->OpenPlugin(plugin_path) != SUCCESS) {
-    FFTS_LOGE("Failed to open %s.", plugin_path.c_str());
-    return FAILED;
-  }
-  ret = sch_policy_pass_plugin_->GetFunction<Status, domi::TaskDef &, std::vector<ffts::FftsPlusContextPath> &>(
-      SCHECULE_POLICY_PASS_FUNC_NAME, schecule_policy_pass_);
-  if (ret != SUCCESS) {
-    FFTS_LOGW("Failed to get the function %s in the plugin %s.", SCHECULE_POLICY_PASS_FUNC_NAME.c_str(),
-              plugin_path.c_str());
-    (void)sch_policy_pass_plugin_->CloseHandle();
-    return FAILED;
+    skip_schecule_policy_pass_ = true;
+    FFTS_LOGW("Failed to open %s.", plugin_path.c_str());
+  } else {
+    ret = sch_policy_pass_plugin_->GetFunction<Status, domi::TaskDef &, std::vector<ffts::FftsPlusContextPath> &>(
+    SCHECULE_POLICY_PASS_FUNC_NAME, schecule_policy_pass_);
+    if (ret != SUCCESS) {
+      FFTS_LOGW("Failed to get the function %s in the plugin %s.", SCHECULE_POLICY_PASS_FUNC_NAME.c_str(),
+                plugin_path.c_str());
+      (void)sch_policy_pass_plugin_->CloseHandle();
+      return FAILED;
+    }
   }
   FFTS_MAKE_SHARED(ffts_plus_task_builder_ptr_ = std::make_shared<FFTSPlusTaskBuilder>(), return FAILED);
   init_flag_ = true;
@@ -127,8 +128,10 @@ Status FFTSPlusOpsKernelBuilder::Finalize() {
     FFTS_LOGW("FFTSPlusOpsKernelBuilder finalize is not allowed, initialize first is necessary.");
     return SUCCESS;
   }
-  FFTS_CHECK_NOTNULL(sch_policy_pass_plugin_);
-  (void)sch_policy_pass_plugin_->CloseHandle();
+  if (!skip_schecule_policy_pass_) {
+    FFTS_CHECK_NOTNULL(sch_policy_pass_plugin_);
+    (void)sch_policy_pass_plugin_->CloseHandle();
+  }
   init_flag_ = false;
   FFTS_LOGD("Finalized FFTSPlusOpsKernelBuilder success.");
   return SUCCESS;
@@ -769,6 +772,10 @@ Status FFTSPlusOpsKernelBuilder::RemoveDuplicateDependencies(
 
 Status FFTSPlusOpsKernelBuilder::TimelineLayoutOptimize(uint64_t ready_context_num,
                                                         const ge::Node &node, domi::TaskDef &task_def) const {
+  if (skip_schecule_policy_pass_) {
+    FFTS_LOGD("Node[%s] skip_schecule_policy_pass_ is true", node.GetNamePtr());
+    return SUCCESS;
+  }                                                      
   // scan ctx to compute index and inverse_index, the order ctx insert to vector is important, must be correct
   FFTS_CHECK_NOTNULL(schecule_policy_pass_);
   FFTS_TIMECOST_START(schecule_policy_pass);
