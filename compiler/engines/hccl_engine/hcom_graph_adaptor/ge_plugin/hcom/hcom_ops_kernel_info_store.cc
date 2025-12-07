@@ -336,14 +336,15 @@ HcclResult HcomOpsKernelInfoStore::CheckCommunicatorValidity(const char *group, 
   HcclComm commHandle;
   if (!isCommunicatorValid && (HcomGetCommHandleByGroup(group, &commHandle) != HCCL_SUCCESS)) {
     REPORT_PREDEFINED_ERR_MSG(
-        "EI0004", std::vector<const char *>({"error_reason", "ranktable_path"}),
+        "EI0004", 
+        std::vector<const char *>({"error_reason", "ranktable_path"}),
         std::vector<const char *>({"No valid RankTable found, Please Check RankTable Path or Master Info ENV"
                                    " config or hccl initialization has been called before call this function",
                                    "The ranktable path "
                                    "configured in the training can be found in the plogs."}));
-    HCCL_ERROR(
-        "No valid communicator found, please check the RankTable Path or Master Info config or hccl "
-        "initialization has been called before call this function");
+    HCCL_ERROR("[%s][%s]No valid communicator found, please check the RankTable Path or Master Info config or hccl "
+                   "initialization has been called before call this function",
+            LOG_KEYWORDS_INIT_GROUP.c_str(), LOG_KEYWORDS_RANKTABLE_CONFIG.c_str());
     return HCCL_E_PARA;
   }
 
@@ -611,7 +612,7 @@ HcclResult HcomOpsKernelInfoStore::CleanIntervalMemoryOpKernel(const ge::GETaskI
     CHK_RET(GetCountFromTaskInfo(hcclInfo, count));
     CHK_RET(GetDataTypeFromTaskInfo(task, dataType));
     CHK_RET(GetReduceTypeFromTaskInfo(hcclInfo, reduceType));
-    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, dataType, reduceType, opType, &ifAiv, algName));
+    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, dataType, reduceType, opType, 48, ifAiv, algName));
 
     if (crackNum == 0 || (crackNum == 1 && ifAiv)) {
       HCCL_WARNING("[CleanIntervalMemoryOpKernel]The number of tensors to be cleared is 0.");
@@ -2403,15 +2404,17 @@ HcclResult HcomOpsKernelInfoStore::SetAttachedStream(const ge::GETaskInfo &task)
   std::string group;
   int64_t comm = 0;
   CHK_RET(GetCommFromTaskInfo(task, comm));
+  HCCL_KERNEL_INFO_PRIVATE_DEF *privateDefBuf = reinterpret_cast<HCCL_KERNEL_INFO_PRIVATE_DEF *>(task.privateDef);
   rtStream_t *streamPtr = const_cast<rtStream_t *>(task.rt_attached_streams.data());
   s32 streamNum = task.rt_attached_streams.size();
+  uint32_t graphId = privateDefBuf->graphId;
   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
     CHK_RET(GetGroupFromTaskInfo(task, group));
-    CHK_RET(HcomSetAttachedStream(group.c_str(), streamPtr, streamNum));
+    CHK_RET(HcomSetAttachedStream(group.c_str(), graphId, streamPtr, streamNum));
   } else {
     char *groupname = nullptr;
     CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-    CHK_RET(HcomSetAttachedStream(groupname, streamPtr, streamNum));
+    CHK_RET(HcomSetAttachedStream(groupname, graphId, streamPtr, streamNum));
   }
 
   return HCCL_SUCCESS;

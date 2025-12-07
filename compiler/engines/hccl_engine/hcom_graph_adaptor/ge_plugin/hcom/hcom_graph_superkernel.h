@@ -14,7 +14,7 @@
 #include "graph/op_desc.h"
 
 namespace hccl {
-bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outputAddr);
+bool GetAddrFromDesc(const ge::OpDescPtr &op, int64_t &inputAddr, int64_t &outputAddr, int64_t &workSpaceAddr);
 bool GetGraphIdFromDesc(const ge::OpDescPtr &op, int32_t &graphId);
 ge::graphStatus HcomGetSuperKernelHiddenInputs(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts);
 ge::graphStatus HcomCreateSuperkernelResource(const ge::OpDescPtr &opdesc, std::vector<void *> &contexts);

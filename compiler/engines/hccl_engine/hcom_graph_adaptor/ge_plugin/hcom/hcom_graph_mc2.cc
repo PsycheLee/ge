@@ -69,6 +69,12 @@ rtStream_t HcomGetStreamByOpDesc(const ge::OpDescPtr &opdesc) {
 }
 
 void *HcomGetContext(const rtStream_t stream, const void *tilingData, const char *groupName) {
+#ifndef OPEN_BUILD_PROJECT    
+  DevType devType = HcomGetDeviceType();
+  if(devType == DevType::DEV_TYPE_910_95){
+      return HcomGetContextV2(stream, tilingData, groupName);
+  }
+#endif  
   HcclComm commHandle = nullptr;
   HcclResult ret = HcomGetCommHandleByGroup(groupName, &commHandle);
   CHK_PRT_RET(ret != HCCL_SUCCESS || commHandle == nullptr,
@@ -104,6 +110,43 @@ void *HcomGetContext(const rtStream_t stream, const void *tilingData, const char
             groupName, context);
   return context;
 }
+ 
+#ifndef OPEN_BUILD_PROJECT
+void *HcomGetContextV2(const rtStream_t stream, const void *tilingData, const char *groupName)
+{
+    HcclComm com = nullptr;
+    HcclResult ret= HcomGetCommHandleByGroup(groupName, &com);
+
+    void *context = nullptr;
+    if (tilingData != nullptr) {
+        ret = HcclAllocComResourceByTiling(com, stream, const_cast<void *>(tilingData), &context);
+    } else {
+        uint64_t streamMode = 0;
+        CHK_PRT_RET(hrtStreamGetMode(stream, &streamMode) != HCCL_SUCCESS,
+            HCCL_ERROR("Failed to get stream mode."), nullptr);
+        ret = HcomCreateComResourceByComm(com, streamMode, true, &context);
+    }
+    CHK_PRT_RET(ret != HCCL_SUCCESS || context == nullptr,
+        HCCL_ERROR("Failed to create ComResource by tiling, errNo[0x%016llx].", HCCL_ERROR_CODE(ret)),
+        nullptr);
+
+  ge::HcomTopoInfo::TopoInfo topoInfo;
+  CHK_PRT_RET(!ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(groupName, topoInfo),
+              HCCL_ERROR("Failed to get topo info for group %s.", groupName), nullptr);
+
+  rtStream_t opstream;
+  ret = HcomGetAicpuOpStreamNotify(groupName, &opstream, 1, &topoInfo.notify_handle);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("Failed to get Aicpu Op Stream Notify, errNo[0x%016llx].", HCCL_ERROR_CODE(ret)), nullptr);
+
+  HCCL_INFO("Set notify %p to group %s.", topoInfo.notify_handle, groupName);
+  ge::HcomTopoInfo::Instance().SetGroupTopoInfo(groupName, topoInfo);
+
+  HCCL_INFO("Create context(%s) for group %s successfully, address %p.", (tilingData != nullptr ? "v2" : "v1"),
+            groupName, context);
+  return context;
+}
+#endif
 
 HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, HcclDataType dataType,
                               u64 &count, u32 rankSize) {
@@ -159,11 +202,16 @@ ge::graphStatus HcomCreateComResourceMC2(const ge::OpDescPtr &opdesc, std::vecto
   HCCL_INFO("Tiling version of op %s is %u.", opdesc->GetName().c_str(), version);
 
   for (const auto group : groups) {
+    HCCL_INFO("HcomCreateComResourceMC2 group is %s.", group.c_str());
+    if (group.empty()) {
+        HCCL_RUN_INFO("[HcomCreateComResourceMC2] group is empty, push nullptr to context.");
+        contexts.push_back(nullptr);
+        continue;
+    }
     void *context = HcomGetContext(stream, reinterpret_cast<const void *>(tilingData.c_str()), group.c_str());
     CHK_PRT_RET(context == nullptr, HCCL_ERROR("Failed to create ComResource by tiling."), ge::GRAPH_FAILED);
     contexts.push_back(context);
   }
-
   return ge::GRAPH_SUCCESS;
 }
 REG_HIDDEN_INPUTS_FUNC(ge::HiddenInputsType::HCOM, HcomCreateComResource);
@@ -178,7 +226,8 @@ ge::graphStatus HcomCreateComResource(const ge::OpDescPtr &opdesc, std::vector<v
     HCCL_INFO("Select HcomCreateComResourceMC2.");
     gRet = HcomCreateComResourceMC2(opdesc, contexts);
   } else {
-    HCCL_WARNING("[HcomCreateComResource] HcomCreateComResource failed, opType[%d] not support MC2", opType);
+    HCCL_ERROR("[HcomCreateComResource]HcomCreateComResource failed, opType[%d] not support MC2, sCollectiveType[%s]",
+            opType, sCollectiveType.c_str());
   }
   return gRet;
 }
