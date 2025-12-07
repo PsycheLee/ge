@@ -357,7 +357,50 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
               HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] atomic input index failed.", ret,
                          hcomOpParam.opType),
               HCCL_E_INTERNAL);
+  CHK_RET(SetAttachedStreamInfoList(node, sGroup));
+  return HCCL_SUCCESS;
+}
 
+HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const string &group)
+{
+  const u32 STREAM_CONFIG_NAME = 0;
+  const u32 STREAM_CONFIG_REUSE_KEY = 1;
+  const u32 STREAM_CONFIG_STREAM_NAMED_ATTRS = 2;
+
+  ge::GeAttrValue::NAMED_ATTRS attachedGraphStream;
+  ge::GeAttrValue::NAMED_ATTRS attachedGroupStream;
+  // 多个通信域都用同一条图粒度的流；每个通信域用一条流
+  const std::vector<std::tuple<std::string, std::  string, ge::GeAttrValue::NAMED_ATTRS*>> streamConfigs = {
+    std::make_tuple(std::string("hccl_attached_graph_stream"), std::string("hccl_attached_graph_stream"), &attachedGraphStream),
+    std::make_tuple(std::string("hccl_attached_group_stream"), std::string("hccl_attached_group_stream") + group, &attachedGroupStream)
+  };
+
+  // 目前HCCL是否必须要申请从流，真表示如果从流申请失败则失败
+  bool required = true;
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> attachedStreamInfo;
+
+  // 添加附属从流暂时规避superKernel场景
+  std::string superKernel;
+  CHK_RET(GetSuperKernelFromDesc(node.GetOpDesc(), superKernel));
+  HCCL_INFO("%s SPK, superkernel is %s", __func__, superKernel.c_str());
+  if (superKernel == "") {
+    for (auto& config : streamConfigs) {
+      std::string name = std::get<STREAM_CONFIG_NAME>(config);
+      std::string reuseKey = std::get<STREAM_CONFIG_REUSE_KEY>(config);
+      ge::GeAttrValue::NAMED_ATTRS& streamAttr = *std::get<STREAM_CONFIG_STREAM_NAMED_ATTRS>(config);
+
+      (void)ge::AttrUtils::SetStr(streamAttr, ge::ATTR_NAME_ATTACHED_RESOURCE_NAME, name);
+      (void)ge::AttrUtils::SetStr(streamAttr, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, reuseKey);
+      (void)ge::AttrUtils::SetBool(streamAttr, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, required);
+      (void)ge::AttrUtils::SetBool(streamAttr, ge::ATTR_NAME_ATTACHED_RESOURCE_FORCE_REUSE, true);  // true 表示强制主流复用
+
+      HCCL_INFO("[HcomOpsKernelBuilder][SetAttachedStreamInfoList] name[%s], reuse_key[%s], required[%d], nodeName[%s], groupId[%s].",
+              name.c_str(), reuseKey.c_str(), required, node.GetName().c_str(), group.c_str());
+
+      attachedStreamInfo.emplace_back(streamAttr);
+    }
+    ge::AttrUtils::SetListNamedAttrs(node.GetOpDesc(), ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attachedStreamInfo);
+  }
   return HCCL_SUCCESS;
 }
 
