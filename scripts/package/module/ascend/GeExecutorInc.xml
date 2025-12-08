@@ -47,9 +47,6 @@
         <file value="arg_desc_info.h"/>
         <file value="hcom_executor.h"/>
     </file_info>
-    <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440">
-        <file value="kernel_registry.h" feature="comm"/>
-    </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register" dst_path="include/register" install_path="$(TARGET_ENV)/include/register" install_type="devel" install_mod="440" feature="comm">
         <file value="register_base.h"/>
         <file value="op_lib_register.h"/>
@@ -63,8 +60,6 @@
         <file value="op_def_registry.h"/>
         <file value="op_def_factory.h"/>
         <file value="tilingdata_base.h"/>
-        <file value="op_tiling_registry.h"/>
-        <file value="op_tiling_attr_utils.h"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/register/scope" dst_path="include/register/scope" install_path="$(TARGET_ENV)/include/register/scope" install_type="devel" install_mod="440">
         <file value="scope_fusion_pass_register.h"/>
