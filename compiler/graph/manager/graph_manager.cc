@@ -149,8 +149,8 @@ const uint32_t kInitGraphCount = 1;
 const uint32_t kNotAdded = 0;
 const uint32_t kStartAdd = 1;
 const uint32_t kDoneAdded = 2;
-const std::string kEnableOption = "1";
-const std::string kDisableOption = "0";
+const std::string kIntegerEnableOption = "1";
+const std::string kBoolDisableOption = "False";
 constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
@@ -2980,11 +2980,11 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   }
   std::string parallel_option;
   (void)GetContext().GetOption(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, parallel_option);
-  if (parallel_option == kEnableOption) {
-    var_options = kDisableOption;
+  if (parallel_option == kIntegerEnableOption) {
+    var_options = kBoolDisableOption;
     GELOGI("get option ge.AllowMultiGraphParallelCompile = \"1\", turn off VariableOpPass");
   }
-  if (var_options != kDisableOption) {
+  if (var_options != kBoolDisableOption) {
     GELOGI("turn on variable accelerator");
     GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::VariableOpPass",
                                                  new (std::nothrow) VariableOpPass(graph_rebuild_state_ctrl_.get())));

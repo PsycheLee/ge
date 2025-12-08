@@ -762,11 +762,13 @@ Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &mode
   }
   std::string options;
   (void)GetContext().GetOption("ge.exec.variable_acc", options);
-  if (options == "1") {
-    REPORT_INNER_ERR_MSG("E19999", "This interface is incompatible with the configuration where"
-        " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
+  if (options == "True") {
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::OPTION_EXEC_VARIABLE_ACC, "True",
+        "This interface is incompatible with the configuration where 'option ge.exec.variable_acc' is set to \"True\","
+        " Please set the option to \"False\" and try again."}));
     GELOGE(UNSUPPORTED, "This interface is incompatible with the configuration where"
-        " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
+        " 'option ge.exec.variable_acc' is set to \"True\". Please set the option to \"False\" and try again.");
     return UNSUPPORTED;
   }
   const auto ge_root_model = graph_node->GetGeRootModel();
