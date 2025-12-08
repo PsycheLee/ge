@@ -248,6 +248,8 @@ bool IsValidOp(const ge::NodePtr &node);
 
 bool IsCustomOp(const ge::OpDesc &op_desc);
 
+bool IsPrefixOpsPath(const ge::OpDesc &op_desc);
+
 bool IsDumpableOp(const ge::OpDescPtr &op_desc);
 
 std::string GetFusionNodesDescStr(const std::vector<ge::NodePtr> &fusion_nodes);

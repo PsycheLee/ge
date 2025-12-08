@@ -464,7 +464,7 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
     std::vector<uint32_t> aicpu_workspace_type;
     ge::AttrUtils::GetListInt(op_desc_, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, aicpu_workspace_type);
     for (size_t i = 0; i < work_size; ++i) {
-      if (IsCustomOp(*op_desc_) && work_size == aicpu_workspace_type.size() &&
+      if ((IsCustomOp(*op_desc_) || IsPrefixOpsPath(*op_desc_)) && work_size == aicpu_workspace_type.size() &&
           aicpu_workspace_type[i] == ge::AicpuWorkSpaceType::CUST_LOG) {
         FE_LOGI("Node[%s][%s] custom op tiling sink remove CUST_LOG workspace[%zu]", op_desc_->GetNamePtr(),
                 op_desc_->GetTypePtr(), i);
