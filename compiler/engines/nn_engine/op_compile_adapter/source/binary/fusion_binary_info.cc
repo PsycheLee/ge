@@ -428,7 +428,7 @@ bool BinaryInfoBase::ParseBinaryInfoFile(const string &binaryConfigPath, const b
 {
     TE_INFOLOG("start to ParseBinaryInfoFile.");
     std::vector<std::string> binaryConfigPathPrefix = {"", "ops_legacy", "ops_cv", "ops_nn",
-                                                       "ops_math", "ops_transformer"};
+                                                       "ops_math", "ops_transformer", "ops_oam"};
     for (auto &path : binaryConfigPathPrefix) {
         std::string binaryInfoConfigPath;
         nlohmann::json binaryInfoConfig;
