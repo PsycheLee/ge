@@ -567,7 +567,8 @@ const std::map<AscendString, std::vector<LogicalStreamAllocationInfo>>
   return graph_to_logical_stream_infos_;
 }
 
-Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectCustomStreamInfo(const ge::ComputeGraphPtr graph, std::map<int64_t, ge::LogicalStreamAllocationInfo> &logical_stream_id_to_stream_info) {
+Status StreamAllocationSummary::StreamAllocationSummaryImpl::CollectCustomStreamInfo(const ge::ComputeGraphPtr graph,
+  std::map<int64_t, ge::LogicalStreamAllocationInfo> &logical_stream_id_to_stream_info) const {
   std::string vec_str;
   std::vector<int64_t> custom_logical_stream_ids;
   if (AttrUtils::GetStr(graph, "_custom_logical_stream_ids", vec_str)) {

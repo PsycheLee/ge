@@ -47,7 +47,7 @@ class FusionPassRegistrationDataImpl {
 
  private:
   AscendString pass_name_;
-  CreateFusionPassFn create_pass_func_;
+  CreateFusionPassFn create_pass_func_{};
   CustomPassStage stage_{};
 };
 
