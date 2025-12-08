@@ -80,9 +80,9 @@ Status GeLocalOpsKernelBuilderCalcOpParam::CheckPhonyConcatInputShapeSame(const 
   const auto first_shape = input_desc->GetShape().GetDims();
 
   for (uint32_t i = 1U; i < in_anchors_size; ++i) {
-    const auto input_desc = op_desc->MutableInputDesc(i);
-    GE_ASSERT_NOTNULL(input_desc);
-    const auto tensor_shape = input_desc->GetShape().GetDims();
+    const auto input_desc_local = op_desc->MutableInputDesc(i);
+    GE_ASSERT_NOTNULL(input_desc_local);
+    const auto tensor_shape = input_desc_local->GetShape().GetDims();
 
     GE_ASSERT_TRUE(first_shape.size() == tensor_shape.size(),
                    "Input shape size of PhonyConcat node [%s] are not the same, "
