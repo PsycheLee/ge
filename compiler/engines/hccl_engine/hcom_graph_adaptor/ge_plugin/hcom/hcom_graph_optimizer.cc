@@ -64,7 +64,7 @@ std::map<std::string, std::pair<std::string, std::string>> AivReduceScatterSuper
 std::map<std::string, std::pair<std::string, std::string>> AivAllReduceSuperKernelMap = {
     {"AllReduceMeshAivSmallCountExecutor", {"/hccl_ar_superkernel",  "sk_allreduce"}},
     {"AllReduceMeshAivExecutor", {"/hccl_ar_superkernel",  "sk_allreduce"}},
-    {"AllReduceMeshAivFor91093Executor", {"/hccl_sk_ar_deter",  "sk_allreduce_deter"}},
+    {"AllReduceMeshAivFor91093Executor", {"/hccl_sk_ar_crossnode",  "sk_all_reduce_crossnode"}},
 };
  
 std::map<std::string, std::pair<std::string, std::string>> AivAllReduceSuperKernelDeterMap = {
