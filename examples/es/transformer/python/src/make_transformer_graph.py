@@ -18,7 +18,7 @@ def build_transformer_graph():
     builder = GraphBuilder("MakeTransformerSubGraph")
     input1, input2, input3 = builder.create_inputs(3)
 
-    reshape_result1 = Reshape(input1, builder.create_vector_int64([-1, 7168]))
+    reshape_result1 = Reshape(input1, [-1, 7168])
     matmul_result1 = MatMul(
         Cast(reshape_result1, dst_type=DataType.DT_FLOAT),
         Transpose(Cast(input2, dst_type=DataType.DT_FLOAT), builder.create_vector_int64([1, 0])),
@@ -26,15 +26,11 @@ def build_transformer_graph():
         transpose_x2=False
     )
     sigmoid_result1 = Sigmoid(matmul_result1)
-    add_result1 = Reshape(sigmoid_result1, builder.create_vector_int64([-1, 256])) + Cast(Unsqueeze(input3, axes=[0]),
-                                                                                          dst_type=DataType.DT_FLOAT)
+    add_result1 = Reshape(sigmoid_result1, [-1, 256]) + Cast(Unsqueeze(input3, axes=[0]), dst_type=DataType.DT_FLOAT)
 
-    topkv2_result1 = TopKV2(
-        add_result1,
-        builder.create_scalar_int64(2)
-    )
-    reducesum_result1 = ReduceSum(topkv2_result1.values, builder.create_vector_int64([-1]))
-    topkv2_result2 = TopKV2(reducesum_result1, builder.create_scalar_int64(4), sorted=False)
+    topkv2_result1 = TopKV2(add_result1, 2)
+    reducesum_result1 = ReduceSum(topkv2_result1.values, [-1])
+    topkv2_result2 = TopKV2(reducesum_result1, 4, sorted=False)
 
     cast_result2 = Cast(topkv2_result2.indices, dst_type=DataType.DT_INT64)
     scatterelements_result1 = ScatterElements(
@@ -42,10 +38,7 @@ def build_transformer_graph():
         cast_result2,
         Fill(Shape(cast_result2), Cast(builder.create_scalar_float(1.0), dst_type=DataType.DT_FLOAT))
     )
-    identity_result1 = Identity(BroadcastTo(
-        Unsqueeze(scatterelements_result1, axes=[-1]),
-        builder.create_vector_int64([256, 256])
-    ))
+    identity_result1 = Identity(BroadcastTo(Unsqueeze(scatterelements_result1, axes=[-1]), [256, 256]))
     maskedfill_result1 = MaskedFill(
         add_result1,
         LogicalNot(
@@ -54,11 +47,11 @@ def build_transformer_graph():
         builder.create_scalar_float(0.0)
     )
     cast_result3 = Cast(
-        TopKV2(maskedfill_result1, builder.create_scalar_int64(4), sorted=False).indices,
+        TopKV2(maskedfill_result1, 4, sorted=False).indices,
         dst_type=DataType.DT_INT64
     )
     gatherelements_result1 = GatherElements(sigmoid_result1, cast_result3, dim=1)
-    realdiv_result1 = RealDiv(gatherelements_result1, builder.create_scalar_float(1e-20))
+    realdiv_result1 = RealDiv(gatherelements_result1, 1e-20)
     builder.set_graph_output(cast_result3, 0)
     builder.set_graph_output(Cast(realdiv_result1 * builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT), 1)
     graph = builder.build_and_reset()
@@ -112,23 +105,23 @@ def run_graph(graph) -> int:
         tensor1 = Tensor(
             input1_data.flatten().tolist(),
             None,
-            list(input1_data.shape),
             DataType.DT_FLOAT,
-            Format.FORMAT_ND
+            Format.FORMAT_ND,
+            input1_data.shape
         )
         tensor2 = Tensor(
             input2_data.flatten().tolist(),
             None,
-            list(input2_data.shape),
             DataType.DT_FLOAT,
-            Format.FORMAT_ND
+            Format.FORMAT_ND,
+            input2_data.shape
         )
         tensor3 = Tensor(
             input3_data.flatten().tolist(),
             None,
-            list(input3_data.shape),
             DataType.DT_FLOAT,
-            Format.FORMAT_ND
+            Format.FORMAT_ND,
+            input3_data.shape
         )
 
         inputs = [tensor1, tensor2, tensor3]
