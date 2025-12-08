@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_COMMON_MODEL_MODEL_DEPLOY_RESOURCE_H_
-#define GE_COMMON_MODEL_MODEL_DEPLOY_RESOURCE_H_
+#ifndef DFLOW_BASE_MODEL_MODEL_DEPLOY_RESOURCE_H_
+#define DFLOW_BASE_MODEL_MODEL_DEPLOY_RESOURCE_H_
 #include <string>
 #include <vector>
 #include <map>
@@ -38,4 +38,4 @@ struct ModelCompileResource {
 };
 }  // namespace ge
 
-#endif  // GE_COMMON_MODEL_MODEL_DEPLOY_RESOURCE_H_
+#endif  // DFLOW_BASE_MODEL_MODEL_DEPLOY_RESOURCE_H_

@@ -14,7 +14,7 @@
 #include "graph/model.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "graph/utils/file_utils.h"
-#include "common/model/model_deploy_resource.h"
+#include "model_deploy_resource.h"
 #include "endpoint.h"
 #include "common/util.h"
 #include "common/checker.h"
