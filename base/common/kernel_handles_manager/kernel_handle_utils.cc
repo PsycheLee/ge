@@ -12,6 +12,22 @@
 #include "common/checker.h"
 
 namespace ge {
+namespace {
+void LogLaunchKernelParam(const LaunchKernelParam &launch_param) {
+  GELOGI("LaunchKernelParam info: block_dim = %u, args_size = %u, is_host_args = %d",
+      launch_param.block_dim, launch_param.args_size, launch_param.is_host_args);
+  GELOGI("LaunchKernelConfig info: schedule_mode = %u, local_memory_size = %u, " 
+      "engine_type = %d, block_dim_offset = %u, is_block_task_prefetch = %d, " 
+      "is_data_dump = %d, time_out = %u",
+      static_cast<uint32_t>(launch_param.launch_config.schedule_mode),
+      launch_param.launch_config.local_memory_size,
+      static_cast<int32_t>(launch_param.launch_config.engine_type),
+      launch_param.launch_config.block_dim_offset,
+      static_cast<int32_t>(launch_param.launch_config.is_block_task_prefetch),
+      static_cast<int32_t>(launch_param.launch_config.is_data_dump),
+      launch_param.launch_config.time_out);
+}
+}
 rtFuncHandle KernelHandleUtils::GetFuncHandle(const rtBinHandle &bin_handle, const std::string &kernel_name) {
   GE_ASSERT_NOTNULL(bin_handle);
   rtFuncHandle func_handle;
@@ -38,26 +54,6 @@ rtFuncHandle KernelHandleUtils::GetCustAicpuFuncHandle(const rtBinHandle &bin_ha
       op_type.c_str(), func_name.c_str());
   GELOGI("Get func from bin handle by op type: %s, func name: %s.", op_type.c_str(), func_name.c_str());
   return func_handle;
-}
-
-void LogLaunchKernelParam(const LaunchKernelParam &launch_param) {
-  GELOGI("LaunchKernelParam info: block_dim = %u, stream = %p, args = %p, "
-      "args_size = %u, is_host_args = %d",
-      launch_param.block_dim,
-      launch_param.stream,
-      launch_param.args,
-      launch_param.args_size,
-      launch_param.is_host_args);
-  GELOGI("LaunchKernelConfig info: schedule_mode = %u, local_memory_size = %u, "
-      "engine_type = %d, block_dim_offset = %u, is_block_task_prefetch = %d, "
-      "is_data_dump = %d, time_out = %u",
-      launch_param.launch_config.schedule_mode,
-      launch_param.launch_config.local_memory_size,
-      static_cast<int>(launch_param.launch_config.engine_type),
-      launch_param.launch_config.block_dim_offset,
-      launch_param.launch_config.is_block_task_prefetch,
-      launch_param.launch_config.is_data_dump,
-      launch_param.launch_config.time_out);
 }
 
 graphStatus KernelHandleUtils::LaunchKernel(const rtFuncHandle func_handle, const LaunchKernelParam &launch_param) {
@@ -93,7 +89,9 @@ graphStatus KernelHandleUtils::LaunchKernel(const rtFuncHandle func_handle, cons
   GE_ASSERT_NOTNULL(func_handle);
   if (launch_param.is_host_args) {
     GE_ASSERT_RT_OK(rtsLaunchKernelWithHostArgs(func_handle, launch_param.block_dim, launch_param.stream,
-        &rt_launch_config, launch_param.args, launch_param.args_size, nullptr, 0));
+        &rt_launch_config, launch_param.args, launch_param.args_size,
+        const_cast<RefreshAddrInfo *>(launch_param.refresh_add_infos.data()),
+        launch_param.refresh_add_infos.size()));
   } else {
     GE_ASSERT_RT_OK(rtsLaunchKernelWithDevArgs(func_handle, launch_param.block_dim, launch_param.stream,
         &rt_launch_config, launch_param.args, launch_param.args_size, nullptr));
