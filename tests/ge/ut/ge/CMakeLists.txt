@@ -51,6 +51,7 @@ include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/inc/framework)
 include_directories(${AIR_CODE_DIR}/runtime/v2)
+include_directories(${AIR_CODE_DIR}/runtime/om2)
 
 include_directories(${PARSER_DIR})
 include_directories(${AIR_CODE_DIR}/parser)
@@ -89,6 +90,8 @@ set(PARSER_SRC_FILES
     "${PARSER_DIR}/parser/common/op_def/operator.cc"
 )
 
+file(GLOB_RECURSE OM2_CODEGEN_SRC_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/base/common/om2/*.cc" )
+
 set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/file_saver.cc"
     "${AIR_CODE_DIR}/base/common/b_cast.cc"
@@ -112,6 +115,9 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/nano_model_save_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/pre_model_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/om_file_helper.cc"
+    "${AIR_CODE_DIR}/base/common/helper/om2/zip_archive.cc"
+    "${AIR_CODE_DIR}/base/common/helper/om2/zip_mem_ioapi.cc"
+    "${AIR_CODE_DIR}/base/common/helper/om2_package_helper.cc"
     "${AIR_CODE_DIR}/base/common/tbe_handle_store/kernel_store.cc"
     "${AIR_CODE_DIR}/base/common/context/local_context.cc"
     "${AIR_CODE_DIR}/base/common/model/ge_model.cc"
@@ -207,6 +213,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/mobile/model_buffer_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/mobile/model_file_saver.cc"
     "${AIR_CODE_DIR}/base/common/helper/mobile/model.cc"
+    "${OM2_CODEGEN_SRC_FILES}"
 )
 
 set(DATA_FLOW_GRAPH_SRC_FILES
@@ -792,6 +799,7 @@ set(SINGLE_OP_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/task_context.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/hybrid_davinci_model.cc"
     "${AIR_CODE_DIR}/runtime/v1/common/dump/dump_callback.cc"
+    "${AIR_CODE_DIR}/runtime/om2/om2_model_executor.cc"
 )
 
 set(LABEL_MAKER_SRC_FILES
@@ -848,9 +856,11 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/cpu_queue_schedule_unittest.cc"
     "graph/load/model_parser_base_unittest.cc"
     "executor/ge_executor_unittest.cc"
+    "executor/om2_model_executor_unittest.cc"
     "executor/executor_utils_unittest.cc"
     "executor/runtime/model_rt_var_manager_unittest.cc"
     "graph/load/model_helper_unittest.cc"
+    "graph/load/om2_package_helper_unittest.cc"
     "graph/load/om_file_helper_unittest.cc"
     "hybrid/hybrid_davinci_model_unittest.cc"
     "graph/load/model_utils_unittest.cc"
@@ -1117,6 +1127,9 @@ set(BASE_COMMON_TEST_FILES
     "common/mobile_model_helper_unittest.cc"
     "common/dump_callback_unittest.cc"
     "common/error_registry_unittest.cc"
+    "common/zip_archive_unittest.cc"
+    "common/om2_codegen_unittest.cc"
+    "common/program_generator_unittest.cc"
 )
 
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
@@ -1392,6 +1405,7 @@ target_link_libraries(ge_ut_common PRIVATE
     crypto_static
     ascendcl_stub
     data_flow_base
+    minizip_static
 )
 
 target_link_libraries(ge_ut_common PUBLIC
@@ -1626,6 +1640,7 @@ target_link_libraries(ge_single_op PRIVATE
     json
     c_sec
     ascendcl_stub
+    minizip_static
 )
 
 # ut binary
@@ -1758,6 +1773,7 @@ target_link_libraries(ut_libge_common_utest
     ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common ge_runtime_stub
     gert    gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
+    minizip_static
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
@@ -1950,6 +1966,8 @@ target_link_libraries(ut_libge_distinct_load_utest
     ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
     profiler_stub es_ge_test gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
+    json
+    minizip_static
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
