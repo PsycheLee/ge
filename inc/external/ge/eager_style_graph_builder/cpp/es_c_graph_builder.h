@@ -20,13 +20,22 @@ struct EsCGraphBuilder {
   /**
    * @brief 默认构造函数，创建一个名为"graph"的图构建器
    */
-  EsCGraphBuilder() : EsCGraphBuilder("graph") {}
+  EsCGraphBuilder();
 
   /**
    * @brief 构造函数
+   * 需要保证入参有效, 指向合法内存，否则会抛出异常。
+   * 内部构建失败时不捕获异常，直接抛出给用户侧。
    * @param name 图名称
    */
   explicit EsCGraphBuilder(const char *name);
+
+  ~EsCGraphBuilder();
+  EsCGraphBuilder(EsCGraphBuilder &&) noexcept;
+  EsCGraphBuilder &operator=(EsCGraphBuilder &&) noexcept;
+
+  EsCGraphBuilder(const EsCGraphBuilder &) = delete;
+  EsCGraphBuilder &operator=(const EsCGraphBuilder &) = delete;
 
   /**
    * @brief 从图节点获取张量持有者
@@ -93,7 +102,8 @@ struct EsCGraphBuilder {
    * @param output_num 总动态输出数量
    * @return 动态输出容器持有者指针
    */
-  std::vector<EsCTensorHolder *> *CreateDynamicTensorHolderFromNode(const ge::GNode& node, int32_t start_idx, int32_t output_num);
+  std::vector<EsCTensorHolder *> *CreateDynamicTensorHolderFromNode(const ge::GNode &node, int32_t start_idx,
+                                                                    int32_t output_num);
 
   /**
    * @brief 将传入的资源转移给EsCGraphBuilder进行管理
@@ -103,7 +113,7 @@ struct EsCGraphBuilder {
    * @return 资源持有者指针
    */
   template <typename T>
-  T *AddResource(std::unique_ptr<T> value, std::function<void(void*)> deleter = DefaultDeleter<T>) {
+  T *AddResource(std::unique_ptr<T> value, std::function<void(void *)> deleter = DefaultDeleter<T>) {
     return static_cast<T *>(AddResource(value.release(), deleter));
   }
 
@@ -113,13 +123,12 @@ struct EsCGraphBuilder {
    * @param resource_ptr 资源指针
    * @param deleter 资源析构函数
    */
-  void *AddResource(void *resource_ptr, std::function<void(void*)> deleter);
+  void *AddResource(void *resource_ptr, std::function<void(void *)> deleter);
 
-  /**
-   * @brief 检查图是否有效
-   * @return 图是否有效
-   */
-  bool IsGraphValid() const;
+  template <typename T>
+  static void DefaultDeleter(void *ptr) {
+    delete static_cast<T *>(ptr);
+  }
 
   /**
    * @brief 从图节点获取张量持有者的内部实现
@@ -128,38 +137,8 @@ struct EsCGraphBuilder {
    * @return 张量持有者指针
    */
   EsCTensorHolder *GetTensorHolderFromNodeInner(const ge::GNode &node, int32_t output_index);
-
-  /**
-   * @brief 获取当前图的下一个节点索引
-   * @return 当前图的下一个节点索引值
-   */
-  int64_t NextNodeIndex();
-
-  template<typename T>
-  static void DefaultDeleter(void *ptr) {
-    delete static_cast<T *>(ptr);
-  }
-  /**
-   * 资源管理struct
-   * resource_ptr_ 资源指针
-   * deleter_ 析构函数
-   */
-  struct ResourceHolder{
-    void *resource_ptr_;
-    std::function<void(void*)> deleter_;
-    ResourceHolder(void *resource_ptr, std::function<void(void*)> deleter) :
-    resource_ptr_(resource_ptr), deleter_(std::move(deleter)) {}
-    ~ResourceHolder() {
-      if (resource_ptr_ != nullptr) {
-        deleter_(resource_ptr_);
-      }
-    }
-  };
-  std::unique_ptr<ge::Graph> graph_;
-  std::list<std::unique_ptr<ResourceHolder>> resource_holder_;
-  std::set<int32_t> graph_input_indexes_;
-  std::map<int32_t, EsCTensorHolder *> output_indexes_to_tensor_;
-  int64_t nodes_num_;  // Node name 自生成计数
+  struct EsCGraphBuilderImpl;
+  std::unique_ptr<EsCGraphBuilderImpl> impl_;
 };
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESC_GRAPH_BUILDER_H_

@@ -634,7 +634,7 @@ TEST_F(EsGraphBuilderLLT, AddEdgeAndUpdatePeerFormat) {
   dst_td.SetFormat(ge::FORMAT_RESERVED);
   dst_td.SetDataType(ge::DT_UNDEFINED);
   node1.UpdateInputDesc(0, dst_td);
-  EXPECT_EQ(ge::AddEdgeAndUpdatePeerDesc(g, node0, 0, node1, 0), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(ge::es::AddEdgeAndUpdatePeerDesc(g, node0, 0, node1, 0), ge::GRAPH_SUCCESS);
   EXPECT_EQ(node1.GetInputDesc(0, dst_td), ge::GRAPH_SUCCESS);
   EXPECT_TRUE(dst_td.GetShape().GetDims().empty());
   EXPECT_EQ(dst_td.GetFormat(), ge::FORMAT_ND);

@@ -120,6 +120,32 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY Graph {
 
   std::vector<GNode> GetAllNodes() const;
 
+  /**
+   * @brief 获取所有的子图
+   */
+  std::vector<GraphPtr> GetAllSubgraphs() const;
+
+  /**
+   * @brief 根据name获取子图
+   * @param name 子图名称
+   * @return 返回子图指针
+   */
+  GraphPtr GetSubGraph(const char *name) const;
+
+  /**
+   * @brief 添加子图，以子图的name为key，不允许出现重复。若添加name相同的子图，添加子图失败
+   * @param subgraph 子图实例
+   * @return 添加成功返回GRAPH_SUCCESS, 失败返回其他
+   */
+  graphStatus AddSubGraph(const Graph &subgraph);
+
+  /**
+   * @brief 根据name移除子图
+   * @param name 子图名称
+   * @return 移除成功返回GRAPH_SUCCESS, 失败返回其他
+   */
+  graphStatus RemoveSubgraph(const char *name);
+
   std::vector<GNode> GetDirectNode () const;
 
   graphStatus RemoveNode(GNode &node);
