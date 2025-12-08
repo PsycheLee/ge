@@ -13,6 +13,7 @@
 #   -t, --target [sample|sample_and_run]  指定要构建和运行的目标（默认: sample）
 #   -h, --help                                    显示帮助信息
 #
+# Copyright Huawei Technologies Co., Ltd 2025. All rights reserved.
 
 set -euo pipefail # 命令执行错误则退出
 

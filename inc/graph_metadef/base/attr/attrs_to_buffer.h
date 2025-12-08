@@ -33,7 +33,7 @@ bool AppendFundAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> 
   attrs.emplace_back(std::move(runtime_attr));
   return true;
 }
-bool AppendStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
+inline bool AppendStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto str = attr.Get<std::string>();
   GE_ASSERT_NOTNULL(str);
   std::vector<uint8_t> runtime_attr(str->size() + 1);
@@ -67,7 +67,7 @@ bool AppendVectorAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>
   return true;
 }
 
-bool AppendVectorBoolAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
+inline bool AppendVectorBoolAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto val_bool_list = attr.Get<std::vector<bool>>();
   GE_ASSERT_NOTNULL(val_bool_list);
   std::vector<uint8_t> val_uint8_list;
@@ -131,7 +131,7 @@ bool AppendVectorVectorAttr(const ge::AnyValue &attr, std::vector<std::vector<ui
   attrs.emplace_back(std::move(buf));
   return true;
 }
-bool AppendDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
+inline bool AppendDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto val = attr.Get<ge::DataType>();
   GE_ASSERT_NOTNULL(val);
   std::vector<uint8_t> runtime_attr(sizeof(*val));
@@ -139,7 +139,7 @@ bool AppendDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_
   attrs.emplace_back(std::move(runtime_attr));
   return true;
 }
-bool AppendVectorDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
+inline bool AppendVectorDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto val = attr.Get<std::vector<ge::DataType>>();
   GE_ASSERT_NOTNULL(val);
   size_t total_size = 0U;
@@ -161,7 +161,7 @@ bool AppendVectorDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<
   attrs.emplace_back(std::move(buf));
   return true;
 }
-bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
+inline bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto val = attr.Get<std::vector<std::string>>();
   GE_ASSERT_NOTNULL(val);
 
@@ -195,7 +195,7 @@ bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8
   return true;
 }
 
-bool AppendAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
+inline bool AppendAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   switch (attr.GetValueType()) {
     case ge::AnyValue::VT_FLOAT:
       return AppendFundAttr<float>(attr, attrs);
@@ -227,7 +227,7 @@ bool AppendAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &att
   }
 }
 
-std::unique_ptr<uint8_t[]> CreateAttrBuffer(const std::vector<std::vector<uint8_t>> &attrs, size_t &total_size) {
+inline std::unique_ptr<uint8_t[]> CreateAttrBuffer(const std::vector<std::vector<uint8_t>> &attrs, size_t &total_size) {
   total_size = sizeof(RuntimeAttrsDef);
   size_t offset_size = 0U;
   if (ge::MulOverflow(sizeof(size_t), attrs.size(), offset_size)) {
@@ -264,7 +264,7 @@ std::unique_ptr<uint8_t[]> CreateAttrBuffer(const std::vector<std::vector<uint8_
   return attr_holder;
 }
 
-std::unique_ptr<uint8_t[]> CreateAttrBufferWithAttrs(const std::vector<ge::AnyValue> &attrs, size_t &size) {
+inline std::unique_ptr<uint8_t[]> CreateAttrBufferWithAttrs(const std::vector<ge::AnyValue> &attrs, size_t &size) {
   std::vector<std::vector<uint8_t>> runtime_attrs;
   for (auto &attr : attrs) {
     AppendAttr(attr, runtime_attrs);
