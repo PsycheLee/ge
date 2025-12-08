@@ -42,6 +42,7 @@
 #include "common/error_tracking/error_tracking.h"
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/dump/dump_manager.h"
+#include "common/dump/dump_callback.h"
 
 namespace {
 constexpr size_t kDynamicBatchSizeVecSize = 1U;
@@ -299,6 +300,14 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
     GELOGE(status, "[Init][MemManager] MemoryAllocatorManager initialize failed.");
     REPORT_INNER_ERR_MSG("E19999", "MemManager initialize failed.");
     return status;
+  }
+
+  //注册dump回调
+  GELOGI("Register dump callbacks.");
+  if (!ge::DumpCallbackManager::GetInstance().RegisterDumpCallbacks(GE_MODULE_NAME)) {
+    GELOGW("Register dump callbacks failed, but continue initialization.");
+  } else {
+    GELOGI("Register dump callbacks successfully.");
   }
 
   status = DumpManager::GetInstance().Init(options);

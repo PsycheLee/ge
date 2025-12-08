@@ -17,6 +17,7 @@ set(EXECUTOR_SRC_LIST
     common/profiling/command_handle.cc
     common/profiling/profiling_init.cc
     common/dump/dump_utils.cc
+    common/dump/dump_callback.cc
 )
 
 set(DAVINCI_SRC_LIST

@@ -171,9 +171,21 @@ class DumpStub {
 
   uint64_t AdumpGetDumpSwitch(const Adx::DumpType dumpType);
 
+  void RecordCall(const std::string& func_name, uint32_t module_id) {
+    std::lock_guard<std::mutex> lk(mu_);
+    call_records_[func_name] = module_id;
+  }
+
+  uint32_t GetCallRecord(const std::string& func_name) {
+    std::lock_guard<std::mutex> lk(mu_);
+    auto it = call_records_.find(func_name);
+    return it != call_records_.end() ? it->second : 0;
+  }
+
  private:
   DumpStub() = default;
   std::mutex mu_;
+  std::map<std::string, uint32_t> call_records_;
   std::vector<std::vector<uint64_t>> units_;
   std::vector<std::vector<uint64_t>> units_dynamic_;
   std::vector<std::vector<uint64_t>> units_static_;
