@@ -244,7 +244,7 @@ def static_shape_kernel_proc(kernel_src, temp_dir, kernel_type):
         file.write(code)
 
 
-def static_shape_compile(kernel_name, temp_dir, graph_name):
+def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None, kernel_type_list=None):
     ori_directory = os.getcwd()
     host_build_dir = os.path.join(temp_dir, "host")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir, False, True)
@@ -274,6 +274,14 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
     with open(tiling_data, "w") as file:
         file.write(const_tiling_data)
 
+    # 静态shape可以在编译期间获取tiling_key
+    tiling_key = None
+    if hasattr(lib, 'GetTilingKeyForStatic'):
+        lib.GetTilingKeyForStatic.argtypes = []
+        lib.GetTilingKeyForStatic.restype = ctypes.c_int64  # int64_t对应c_int64
+        tiling_key = lib.GetTilingKeyForStatic()
+    if (tiling_key_list is not None and tiling_key is not None):
+        tiling_key_list[0] = tiling_key
     # 静态shape可以在编译期间获取kernel_type
     kernel_type = None
     if hasattr(lib, 'GetTilingKeyKernelTypeForStatic'):
@@ -281,7 +289,8 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
         lib.GetTilingKeyKernelTypeForStatic.restype = ctypes.c_char_p
         kernel_type_result = lib.GetTilingKeyKernelTypeForStatic()
         kernel_type = kernel_type_result.decode('utf-8')
-
+    if (kernel_type_list is not None and kernel_type is not None):
+        kernel_type_list[0] = kernel_type
     # 修改kernel文件
     static_shape_kernel_proc(kernel_src, temp_dir, kernel_type)
 
@@ -705,66 +714,85 @@ def ascbc_cube_kernel_tiling_pro(
     with open(tiling_data, "w") as file:
         file.write(tiling_info.file_content)
 
-def asc_graph_compile(*args, temp_dir, params):
-    """入口为asc graph场景"""
-    #获取ascgraph信息
+
+def get_graph_basic_info(params, args) -> tuple:
     schedule_results = params['schedule_results']
-    graph_name = gen_valid_name(schedule_results.get_name())
-    graph_name = camel_to_snake(graph_name)
+    graph_name = camel_to_snake(gen_valid_name(schedule_results.get_name()))
     input_num = schedule_results.get_input_num()
     output_num = schedule_results.get_output_num()
     is_cube = schedule_results.is_cube_type()
-    tiling_key_list = [-1]
     cube_attrs = schedule_results.get_cube_attributes()
     kernel_name = args[-1]
     vector_core_num = params['vector_core_num']
-    msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}," \
-          f"kernel_name:{kernel_name}, vector_core_num:{vector_core_num}, is_cube:{is_cube}"
+    msg = (
+        f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num},"
+        f"kernel_name:{kernel_name}, vector_core_num:{vector_core_num}, is_cube:{is_cube}"
+    )
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
-    graph_name = camel_to_snake(graph_name)
+    return graph_name, input_num, output_num, is_cube, cube_attrs
+
+
+def create_compile_dirs(temp_dir) -> tuple:
+    """创建device/host/pgo目录"""
+    kernel_build_dir = os.path.join(temp_dir, "device")
+    host_build_dir = os.path.join(temp_dir, "host")
+    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    for dir_path in [kernel_build_dir, host_build_dir, pgo_dir]:
+        os.makedirs(dir_path, exist_ok=True)
+    return kernel_build_dir, host_build_dir, pgo_dir
+
+
+def copy_so_and_modify_json(host_build_dir, kernel_name, json_file):
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
+    shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
+    modify_json_file(json_file, host_so)
+
+
+def asc_graph_compile(*args, temp_dir, params):
+    """入口为asc graph场景"""
+    # 获取ascgraph信息
+    graph_name, input_num, output_num, is_cube, cube_attrs = get_graph_basic_info(params, args)
+    tiling_key_list, kernel_type_list = [-1], ["KERNEL_TYPE_AIV_ONLY"]
+    kernel_build_dir, host_build_dir, pgo_dir = create_compile_dirs(temp_dir)
+    kernel_name = args[-1]
     code_gen = CodeGen()
 
-    kernel_build_dir = os.path.join(temp_dir, "device")
-    os.makedirs(kernel_build_dir, exist_ok=True)
-    host_build_dir = os.path.join(temp_dir, "host")
-    os.makedirs(host_build_dir, exist_ok=True)
-    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
-    os.makedirs(pgo_dir, exist_ok=True)
-
-    #生成device和host代码
-    op_kernel_src, tiling_func_srcs = generate_device_and_host_code(graph_name=graph_name, temp_dir=temp_dir,
-        params=params, code_gen=code_gen, pgo_dir=pgo_dir)
+    # 生成device和host代码
+    op_kernel_src, tiling_func_srcs = generate_device_and_host_code(
+        graph_name=graph_name, temp_dir=temp_dir, params=params, code_gen=code_gen, pgo_dir=pgo_dir)
     static_compile_flag = is_static_compile(params, tiling_func_srcs)
-
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
 
-    if (is_cube and static_compile_flag):
+    # 处理cube/静态编译分支
+    if is_cube and static_compile_flag:
         ascbc_cube_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
-            input_num=input_num, output_num=output_num,
-            use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs, tiling_key_list=tiling_key_list)
-    else:
-        # 静态shape场景编译host so，并修改kernel代码和tiling_data代码
-        if static_compile_flag:
-            #PGO需要使用非const tiling编译的kernel进行调优
-            pgo_env = get_pgo_env_flag()
-            # 使能并行编译时，生成的模板较多，此时pgo生成解集超大，暂不放开，避免影响pgo整体调优能力
-            # tensorlist场景pgo暂不支持，待适配后放开
-            if pgo_env and not enable_parallel_compile and not use_list_tensor_desc:
-                asc_pgo_exec(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
-            timestamp_set(True, graph_name, "CompileHost")
-            static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
-            timestamp_set(False, graph_name, "CompileHost")
-    replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
+                                     input_num=input_num, output_num=output_num,
+                                     use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
+                                     tiling_key_list=tiling_key_list)
+    elif static_compile_flag:
+        #PGO需要使用非const tiling编译的kernel进行调优
+        pgo_env = get_pgo_env_flag()
+        # 使能并行编译时，生成的模板较多，此时pgo生成解集超大，暂不放开，避免影响pgo整体调优能力
+        # tensorlist场景pgo暂不支持，待适配后放开
+        if pgo_env and not enable_parallel_compile and not use_list_tensor_desc:
+            asc_pgo_exec(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=CodeGen())
+        timestamp_set(True, graph_name, "CompileHost")
+        static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
+                             tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list)
+        timestamp_set(False, graph_name, "CompileHost")
 
     # 编译device代码
+    replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
     timestamp_set(True, graph_name, "CompileDevice")
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
                                                   input_num=input_num, output_num=output_num,
-                                                  temp_build_dir=kernel_build_dir,
-                                                  impl_mode=params.get('impl_mode'),
+                                                  temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
                                                   use_list_tensor_desc=use_list_tensor_desc,
-                                                  enable_parallel_compile=enable_parallel_compile, tiling_key=tiling_key_list[0])
+                                                  enable_parallel_compile=enable_parallel_compile,
+                                                  tiling_key=tiling_key_list[0], kernel_type=kernel_type_list[0],
+                                                  is_cube=is_cube)
     timestamp_set(False, graph_name, "CompileDevice")
 
     # 生成get_kernel.cpp代码
@@ -773,16 +801,13 @@ def asc_graph_compile(*args, temp_dir, params):
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
     timestamp_set(False, graph_name, "GenGetKernel")
 
-    #重新编译host so
+    # 重新编译host so
     timestamp_set(True, graph_name, "CompileSecondHost")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, static_compile_flag)
     timestamp_set(False, graph_name, "CompileSecondHost", True)
 
-    #拷贝so和json
-    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
-    kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
-    shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
-    modify_json_file(json_file, host_so)
+    # 拷贝so和json
+    copy_so_and_modify_json(host_build_dir, kernel_name, json_file)
     if os.path.exists(kernel_file):
         os.remove(kernel_file)
 
