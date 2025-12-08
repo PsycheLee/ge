@@ -333,7 +333,9 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
     if ((dump_op_switch == kDumpoff) && (dump_config.dump_list.empty())) {
       (void)infer_dump_properties_map_.emplace(kInferSessionId, dump_properties);
       GELOGE(PARAM_INVALID, "[Check][DumpList]Invalid, dump_op_switch is %s", dump_op_switch.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Dump list check invalid, dump_op_switch is %s", dump_op_switch.c_str());
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({"dump_list", "", "Dump list is empty."}));
       return PARAM_INVALID;
     }
 
@@ -375,7 +377,9 @@ Status DumpManager::SetDumpPath(const DumpConfig &dump_config, DumpProperties &d
   std::string dump_path = dump_config.dump_path;
   if (dump_path.empty()) {
     GELOGE(PARAM_INVALID, "[Check][DumpPath]It is empty.");
-    REPORT_INNER_ERR_MSG("E19999", "Dump path check is empty.");
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"dump_path", "", "Dump path is empty."}));
     return PARAM_INVALID;
   }
   if (dump_path[dump_path.size() - 1U] != '/') {

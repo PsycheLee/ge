@@ -456,8 +456,10 @@ Status CheckNegativeCountOfOptions(const std::vector<std::vector<int64_t>> &shap
     }
     for (size_t i = 0; i < shapes.size(); ++i) {
       if (shapes.at(i).size() != negative_count) {
-        REPORT_INNER_ERR_MSG("E19999", "gear num of dynamic_dims is %zu should be equal to num:%zu from option, "
-                           "check invalid", shapes.at(i).size(), negative_count);
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+            std::vector<const char *>({"dynamic_dims's per dims count", std::to_string(shapes.at(i).size()).c_str(),
+                                       "dynamic_dims's per dims count should be equal to input_shape's dim size"}));
         GELOGE(PARAM_INVALID, "[Check][Param] gear num of dynamic_dims is %zu should be equal to num:%zu from option",
                shapes.at(i).size(), negative_count);
         return PARAM_INVALID;
