@@ -2117,13 +2117,13 @@ Status ModelHelper::UpdateSessionGraphId(const ComputeGraphPtr &graph,
                                          const std::string &session_graph_id,
                                          bool &refreshed) {
   GE_CHECK_NOTNULL(graph);
-  std::string value;
-  if (AttrUtils::GetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, value) && (value == session_graph_id)) {
+  const std::string* value_ptr = AttrUtils::GetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID);
+  if (value_ptr != nullptr && (*value_ptr == session_graph_id)) {
     GELOGD("graph[%s] session graph id is same, no need update.", graph->GetName().c_str());
     return SUCCESS;
   }
   refreshed = true;
-  GELOGI("need update graph[%s] session graph id from %s to %s.", graph->GetName().c_str(), value.c_str(),
+  GELOGI("need update graph[%s] session graph id from %s to %s.", graph->GetName().c_str(), value_ptr->c_str(),
          session_graph_id.c_str());
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
                          "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for graph:%s", session_graph_id.c_str(),
@@ -2131,10 +2131,9 @@ Status ModelHelper::UpdateSessionGraphId(const ComputeGraphPtr &graph,
   for (const auto &node : graph->GetDirectNode()) {
     const auto &opdesc = node->GetOpDesc();
     GE_CHECK_NOTNULL(opdesc);
-    std::string op_session_graph_id;
-    const bool get_success = AttrUtils::GetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, op_session_graph_id);
+    const std::string* op_session_graph_id = AttrUtils::GetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID);
     // some op save session graph id in opdesc
-    if (get_success && (op_session_graph_id != session_graph_id)) {
+    if (op_session_graph_id != nullptr && (*op_session_graph_id != session_graph_id)) {
       GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
                              "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for op:%s", session_graph_id.c_str(),
                              opdesc->GetName().c_str());

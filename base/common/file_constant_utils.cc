@@ -191,17 +191,17 @@ Status FileConstantUtils::GetFilePath(const OpDescPtr &op_desc,
   offset = 0U;
   length = 0U;
   file_path = "";
-  (void)AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH, file_path);
-  if (!file_path.empty()) {
+  const std::string* file_path_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH);
+  if (file_path_ptr != nullptr && !file_path_ptr->empty()) {
+    file_path = *file_path_ptr;
     return SUCCESS;
   }
-  std::string file_id;
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, file_id), FAILED,
-                         "Failed to get filed id from attr");
-  GE_CHK_BOOL_RET_STATUS(!file_id.empty(), FAILED, "The file path and file id are empty.");
-  const auto it = file_id_to_path_map.find(file_id);
+  const std::string* file_id_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID);
+  GE_CHK_BOOL_RET_STATUS(file_id_ptr != nullptr, FAILED, "Failed to get filed id from attr");
+  GE_CHK_BOOL_RET_STATUS(!file_id_ptr->empty(), FAILED, "The file path and file id are empty.");
+  const auto it = file_id_to_path_map.find(*file_id_ptr);
   if (it == file_id_to_path_map.end()) {
-    GELOGW("Failed to get file path of file id:%s", file_id.c_str());
+    GELOGW("Failed to get file path of file id:%s", file_id_ptr->c_str());
     return SUCCESS;
   }
   GE_CHK_BOOL_RET_STATUS(!(it->second.empty()), FAILED, "File path is empty.");
@@ -211,7 +211,10 @@ Status FileConstantUtils::GetFilePath(const OpDescPtr &op_desc,
 
 FileConstantInfo FileConstantUtils::GetFileConstantInfo(const OpDescPtr &op_desc) {
   FileConstantInfo fileconstant_info;
-  (void)AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION, fileconstant_info.weight_path);
+  const std::string* weight_path_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION);
+  if (weight_path_ptr != nullptr) {
+    fileconstant_info.weight_path = *weight_path_ptr;
+  }
   int64_t attr_value = 0;
   (void)AttrUtils::GetInt(op_desc, ATTR_NAME_OFFSET, attr_value);
   fileconstant_info.weight_offset = static_cast<size_t>(attr_value);
@@ -323,10 +326,11 @@ Status FileConstantUtils::ConvertFileConstToConst(const NodePtr &node) {
   const auto &fileconstant_info = GetFileConstantInfo(op_desc);
   std::string file_path = fileconstant_info.weight_path;
   if (file_path.empty()) {
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH, file_path);
-    if (file_path.empty()) {
+    const std::string* file_path_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH);
+    if (file_path_ptr == nullptr || file_path_ptr->empty()) {
       return SUCCESS;
     }
+    file_path = *file_path_ptr;
   }
   const size_t offset = fileconstant_info.weight_offset;
   const size_t length = fileconstant_info.weight_length;
@@ -375,9 +379,11 @@ ConstNodeWeightHashMap FileConstantUtils::GetAllConstNodesAndWeightHash(const Co
       continue;
     }
     std::string hash_value;
-    if (!AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, hash_value) || hash_value.empty()) {
+    const std::string* hash_value_ptr = AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256);
+    if (hash_value_ptr == nullptr || hash_value_ptr->empty()) {
       continue;
     }
+    hash_value = *hash_value_ptr;
     const auto &weights = OpDescUtils::MutableWeights(node);
     GE_ASSERT_TRUE(!weights.empty(), "Failed to get weight of const node:%s", node->GetName().c_str());
     const auto &weight = weights[0];
@@ -614,7 +620,7 @@ Status FileConstantUtils::ConvertConstToFileConst(const ComputeGraphPtr &compute
     GE_CHK_STATUS_RET(ReadJsonFile(meta_path, meta_json), "read meta json failed.");
     meta = meta_json.get<FileConstantMeta>();
   }
-
+  
   GE_CHK_STATUS_RET_NOLOG(ConvertToFileConstants(const_to_weight_hash_map, file_const_dir, meta, all_in_one));
   const nlohmann::json out_json(meta);
   GE_CHK_STATUS_RET(WriteJsonFile(meta_path, out_json), "save file constant meta failed.");

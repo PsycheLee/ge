@@ -38,12 +38,12 @@ struct MakeUniq<T[B]> {
 template <typename T, typename... Args>
 static inline typename MakeUniq<T>::unique_object MakeUnique(Args &&... args) {
   using T_nc = typename std::remove_const<T>::type;
-  return std::unique_ptr<T>(new (std::nothrow) T_nc(std::forward<Args>(args)...));
+  return std::make_unique<T_nc>(std::forward<Args>(args)...);
 }
 
 template <typename T>
 static inline typename MakeUniq<T>::unique_array MakeUnique(const size_t num) {
-  return std::unique_ptr<T>(new (std::nothrow) typename std::remove_extent<T>::type[num]());
+  return std::make_unique<typename std::remove_extent<T>::type[]>(num);
 }
 
 template <typename T, typename... Args>

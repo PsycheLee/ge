@@ -120,7 +120,10 @@ Status NanoDbgData::AddDbgOp(const domi::TaskDef &task_def) {
   (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, dbg_op.original_op_names);
   // no need to care return value of AttrUtils and use default value when return failed
   (void)AttrUtils::GetBool(op_desc, ATTR_NAME_DATA_DUMP_IS_MULTIOP, dbg_op.datadump_is_multiop);
-  (void)AttrUtils::GetStr(op_desc, "_L1_fusion_sub_graph_no", dbg_op.L1_fusion_sub_graph_no);
+  const std::string* L1_fusion_sub_graph_no_ptr = AttrUtils::GetStr(op_desc, "_L1_fusion_sub_graph_no");
+  if (L1_fusion_sub_graph_no_ptr != nullptr) {
+    dbg_op.L1_fusion_sub_graph_no = *L1_fusion_sub_graph_no_ptr;
+  }
 
   GE_CHK_STATUS_RET(AddDbgInput(op_desc, dbg_op, op_index), "[Add][DbgInput] failed");
   GE_CHK_STATUS_RET(AddDbgBuffer(dbg_op), "[Add][DbgBuffer] for input failed");
@@ -224,11 +227,12 @@ Status NanoDbgData::GenDbgOutput(const GeTensorDesc &tensor_desc, NanoDbgOutputD
 
   GELOGD("Get output size in dump is %ld", output_size);
   dbg_output.size = static_cast<uint64_t>(output_size);
-  std::string origin_name;
   int32_t origin_output_index = -1;
-  (void)AttrUtils::GetStr(tensor_desc, ATTR_NAME_DATA_DUMP_ORIGIN_NAME, origin_name);
+  const std::string* origin_name_ptr = AttrUtils::GetStr(tensor_desc, ATTR_NAME_DATA_DUMP_ORIGIN_NAME);
+  if (origin_name_ptr != nullptr) {
+    dbg_output.original_name = *origin_name_ptr;
+  }
   (void)AttrUtils::GetInt(tensor_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX, origin_output_index);
-  dbg_output.original_name = origin_name;
   dbg_output.original_index = origin_output_index;
   dbg_output.original_data_type = static_cast<int32_t>(tensor_desc.GetOriginDataType());
   dbg_output.original_format = GetPrimaryFormat(static_cast<int32_t>(tensor_desc.GetOriginFormat()));

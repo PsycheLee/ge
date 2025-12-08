@@ -170,7 +170,9 @@ Status GeRootModel::CheckAndSetAutofuseSo() {
   auto nodes = root_graph_->GetAllNodesPtr();
   for (auto node : nodes) {
     std::string so_path;
-    if (ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path)) {
+    const std::string* so_path_str = ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path");
+    if (so_path_str != nullptr) {
+      so_path = *so_path_str;
       autofuse_so_list_.emplace_back(so_path);
       GELOGD("Added autofuse so %s.", so_path.c_str());
     }
