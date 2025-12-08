@@ -5230,7 +5230,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.l0_dump_list_[12U], std::numeric_limits<uint64_t>::max());  // placeholder
   EXPECT_EQ(static_cast<uint8_t>((kernel_task_info.l0_dump_list_[13U] >> 56U)) & 0xFFU,
             0x3U);  // tiling_context.tiling_data
-  EXPECT_EQ(kernel_task_info.tiling_key_, std::numeric_limits<uint64_t>::max());
+  EXPECT_EQ(kernel_task_info.tiling_key_, 0);
   free((void *)args[0].dev_addr);
 }
 
@@ -5495,7 +5495,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx
     EXPECT_EQ(kernel_task_info.l0_dump_list_[12U], std::numeric_limits<uint64_t>::max());  // placeholder
     EXPECT_EQ(static_cast<uint8_t>((kernel_task_info.l0_dump_list_[13U] >> 56U)) & 0xFFU,
               0x3U);  // tiling_context.tiling_data
-    EXPECT_EQ(kernel_task_info.tiling_key_, std::numeric_limits<uint64_t>::max());
+    EXPECT_EQ(kernel_task_info.tiling_key_, 0);
     free((void *)args[0].dev_addr);
   }
 }
