@@ -189,7 +189,7 @@ bool InnerGeSession::is_dump_server_inited_ = false;
 InnerGeSession::InnerGeSession(uint64_t session_id, const std::map<std::string, std::string> &options)
     : is_initialized_(false), session_id_(session_id), options_(options) {}
 
-Status InnerGeSession::InitializeVarManager() {
+Status InnerGeSession::InitializeVarManager() const {
   constexpr uint32_t version = static_cast<uint32_t>(SessionVersion::ClOUD_VERSION);
   constexpr uint32_t DEFAULT_JOB_ID = 0;
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
