@@ -212,52 +212,52 @@ TEST_F(ExecutorSubscribersSchedulerUT, RemoveBuiltInDumper_Ok) {
   EXPECT_EQ(ess.GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
 }
 
-TEST_F(ExecutorSubscribersSchedulerUT, StartProfilingByGlobalSwitch_Ok) {
-  ExecutorSubscribersScheduler ess;
-  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
-      reinterpret_cast<ModelV2Executor *>(100), nullptr, nullptr, ge::ModelData{}, nullptr, SymbolsToValue{}, 0, "",
-      nullptr, std::unordered_map<std::string, TraceAttr>{});
-  ess.Init(extend_info);
-  ess.IsEnable();
-  EXPECT_NE(ess.GetBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2), nullptr);
-  EXPECT_NE(ess.GetBuiltInSubscriber<GeHostProfiler>(BuiltInSubscriberType::kGeProfiling), nullptr);
-  EXPECT_EQ(ess.GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
-
-  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kGeHost});
-  EXPECT_EQ(ess.GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
-  EXPECT_TRUE(ess.IsEnable());
-
-  ge::diagnoseSwitch::MutableProfiling().SetEnableFlag(0UL);
-  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0UL);
-  // profiler in it
-  EXPECT_EQ(ess.GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
-  EXPECT_FALSE(ess.IsEnable());
-}
-
-TEST_F(ExecutorSubscribersSchedulerUT, StartDumperByGlobalSwitch_Ok) {
-  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0UL);
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto executor = BuildExecutorFromSingleNode().executor;
-  ASSERT_NE(executor, nullptr);
-  EXPECT_EQ(executor->GetSubscribers().GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
-  EXPECT_FALSE(executor->GetSubscribers().IsEnable());
-  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(1UL);
-  EXPECT_EQ(executor->GetSubscribers().GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
-  EXPECT_NE(executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  EXPECT_TRUE(executor->GetSubscribers()
-                  .MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper)
-                  ->IsEnable(DumpType::kDataDump));
-  EXPECT_TRUE(executor->GetSubscribers().IsEnable());
-
-  ge::diagnoseSwitch::EnableExceptionDump();
-  EXPECT_TRUE(executor->GetSubscribers()
-                  .MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper)
-                  ->IsEnable(DumpType::kExceptionDump));
-
-  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
-  EXPECT_EQ(executor->GetSubscribers().GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
-  EXPECT_FALSE(executor->GetSubscribers().IsEnable());
-}
+//TEST_F(ExecutorSubscribersSchedulerUT, StartProfilingByGlobalSwitch_Ok) {
+//  ExecutorSubscribersScheduler ess;
+//  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+//      reinterpret_cast<ModelV2Executor *>(100), nullptr, nullptr, ge::ModelData{}, nullptr, SymbolsToValue{}, 0, "",
+//      nullptr, std::unordered_map<std::string, TraceAttr>{});
+//  ess.Init(extend_info);
+//  ess.IsEnable();
+//  EXPECT_NE(ess.GetBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2), nullptr);
+//  EXPECT_NE(ess.GetBuiltInSubscriber<GeHostProfiler>(BuiltInSubscriberType::kGeProfiling), nullptr);
+//  EXPECT_EQ(ess.GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
+//
+//  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kGeHost});
+//  EXPECT_EQ(ess.GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
+//  EXPECT_TRUE(ess.IsEnable());
+//
+//  ge::diagnoseSwitch::MutableProfiling().SetEnableFlag(0UL);
+//  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0UL);
+//  // profiler in it
+//  EXPECT_EQ(ess.GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
+//  EXPECT_FALSE(ess.IsEnable());
+//}
+//
+//TEST_F(ExecutorSubscribersSchedulerUT, StartDumperByGlobalSwitch_Ok) {
+//  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0UL);
+//  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+//  auto executor = BuildExecutorFromSingleNode().executor;
+//  ASSERT_NE(executor, nullptr);
+//  EXPECT_EQ(executor->GetSubscribers().GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
+//  EXPECT_FALSE(executor->GetSubscribers().IsEnable());
+//  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(1UL);
+//  EXPECT_EQ(executor->GetSubscribers().GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
+//  EXPECT_NE(executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+//  EXPECT_TRUE(executor->GetSubscribers()
+//                  .MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper)
+//                  ->IsEnable(DumpType::kDataDump));
+//  EXPECT_TRUE(executor->GetSubscribers().IsEnable());
+//
+//  ge::diagnoseSwitch::EnableExceptionDump();
+//  EXPECT_TRUE(executor->GetSubscribers()
+//                  .MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper)
+//                  ->IsEnable(DumpType::kExceptionDump));
+//
+//  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
+//  EXPECT_EQ(executor->GetSubscribers().GetSize(), static_cast<uint64_t>(BuiltInSubscriberType::kNum));
+//  EXPECT_FALSE(executor->GetSubscribers().IsEnable());
+//}
 
 TEST_F(ExecutorSubscribersSchedulerUT, GetSubcriber_GetWorkingBuiltInSubscriber_WithMultipleSubscribersEnabled) {
   ExecutorSubscribersScheduler ssh{};

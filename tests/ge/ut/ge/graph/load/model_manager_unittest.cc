@@ -1138,13 +1138,17 @@ TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceSuccess) {
 }
 
 TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceFailed) {
+  dlog_setlevel(-1, 0, 1);
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  g_runtime_stub_mock = "rtSetDevice";
   ModelManager mm;
   GetContext().SetCtxDeviceId(0);
   mm.sess_id_to_device_ids_[0] = {0};
   mm.DestroyAicpuSession(0, false);
   EXPECT_EQ(mm.sess_id_to_device_ids_.size(), 1);
   RuntimeStub::Reset();
+  g_runtime_stub_mock = "";
+  dlog_setlevel(-1, 3, 0);
 }
 
 TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionWithSocketClosed) {

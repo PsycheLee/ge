@@ -36,6 +36,7 @@ class KernelManagerUtest : public testing::Test {
 };
 
 TEST_F(KernelManagerUtest, test_aicore_kernel_register) {
+  dlog_setlevel(-1, 0, 1);
   ModelKernelHandlesManager kernel_manager;
   auto aicore_kernel_handle = kernel_manager.GetKernelHandle(KernelHandleType::kAicore);
   EXPECT_NE(aicore_kernel_handle, nullptr);
@@ -81,6 +82,7 @@ TEST_F(KernelManagerUtest, test_aicore_kernel_register) {
   EXPECT_EQ(KernelHandlesManager::global_bin_store_[aicore_key].refer_cnt, 2);
   EXPECT_EQ(kernel_manager_2.ClearAllHandle(), SUCCESS);
   EXPECT_EQ(KernelHandlesManager::global_bin_store_.size(), 0);
+  dlog_setlevel(-1, 3, 0);
 }
 
 TEST_F(KernelManagerUtest, test_aicore_kernel_with_atomic_register_and_get_func) {

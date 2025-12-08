@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -11,6 +11,8 @@
 #include "common/dump/dump_op.h"
 
 #include <array>
+#include <fstream>
+#include <cstdio>
 #include "common/dump/dump_manager.h"
 #include "common/plugin/datatype_util.h"
 #include "framework/common/debug/ge_log.h"
@@ -34,7 +36,9 @@
 #include "ge/ge_error_codes.h"
 #include "common/checker.h"
 #include "base/err_msg.h"
+#include "common/kernel_handles_manager/kernel_handle_utils.h"
 
+namespace ge {
 namespace {
 constexpr uint32_t kAiCpuLoadFlag = 1U;
 const std::string kDumpModeOutput = "output";
@@ -48,7 +52,6 @@ constexpr uint32_t kInputBitsMask = 0x01U;
 constexpr uint32_t kOutputBitsMask = 0x02U;
 }  // namespace
 
-namespace ge {
 DumpOp::~DumpOp() {
   if (proto_dev_mem_ != nullptr) {
     (void)rtFree(proto_dev_mem_);
@@ -308,12 +311,10 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
     REPORT_INNER_ERR_MSG("E19999", "[Serialize][Protobuf]Failed, proto_size is %zu", proto_size);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
-
   const Status status = ProtoMallocAndMemcpy(proto_size, proto_msg);
   if (status != SUCCESS) {
     return status;
   }
-
   constexpr uint32_t io_addr_num = 2U;
   constexpr uint32_t args_size =
       static_cast<uint32_t>(sizeof(aicpu::AicpuParamHead)) +
@@ -327,25 +328,33 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
   *(static_cast<uint64_t *>(static_cast<void *>(&args[args_pos]))) = PtrToValue(proto_dev_mem_);
   args_pos += sizeof(uint64_t);
   *(reinterpret_cast<uint64_t *>(static_cast<void *>(&args[args_pos]))) = PtrToValue(proto_size_dev_mem_);
-  rtArgsEx_t args_for_launch = {};
+
+  AicpuRegisterInfo aicpu_register_info;
+  aicpu_register_info.op_type = "DumpOp";
+  aicpu_register_info.so_name = "";
+  aicpu_register_info.kernel_name = kDumpKernelsDumpOp;
+  aicpu_register_info.op_kernel_lib = "AICPUKernel";
+  KernelRegisterInfo register_info = aicpu_register_info;
+  const std::string bin_name = aicpu_kernel_handles_manager_.GenerateKey(register_info);
+  rtBinHandle bin_handle = aicpu_kernel_handles_manager_.GetOrRegisterKernel(register_info, bin_name);
+  GE_ASSERT_NOTNULL(bin_handle);
+  rtFuncHandle func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, "DumpOp");
+  GE_ASSERT_NOTNULL(func_handle);
+  LaunchKernelParam launch_param;
+  launch_param.block_dim = 1U;
+  launch_param.stream = stream_;
   if (need_device_args) {
     GE_ASSERT_TRUE(launch_kernel_args_dev_mem_ == nullptr);
     GE_CHK_RT_RET(rtMalloc(&launch_kernel_args_dev_mem_, args_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
     GE_CHK_RT_RET(rtMemcpy(launch_kernel_args_dev_mem_, args_size, &args[0U], args_size, RT_MEMCPY_HOST_TO_DEVICE));
-    args_for_launch.args = launch_kernel_args_dev_mem_;
-    args_for_launch.isNoNeedH2DCopy = 1U;
+    launch_param.args = launch_kernel_args_dev_mem_;
+    launch_param.args_size = args_size;
   } else {
-    args_for_launch.args = &args[0U];
-    args_for_launch.isNoNeedH2DCopy = 0U;
+    launch_param.args = &args[0U];
+    launch_param.args_size = args_size;
+    launch_param.is_host_args = true;
   }
-  args_for_launch.argsSize = args_size;
-  const rtError_t rt_ret = rtCpuKernelLaunchWithFlag(nullptr, kDumpKernelsDumpOp.c_str(), 1U,
-                                                     &args_for_launch, nullptr, stream_, RT_KERNEL_DEFAULT);
-  if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtCpuKernelLaunch]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Call rtCpuKernelLaunch failed, ret %d", rt_ret);
-    return RT_ERROR_TO_GE_STATUS(rt_ret);
-  }
+  GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_param));
   GELOGI("Kernel launch dump op %s success", op_desc_->GetName().c_str());
   return SUCCESS;
 }

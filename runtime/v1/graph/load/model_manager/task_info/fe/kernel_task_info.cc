@@ -748,7 +748,6 @@ Status KernelTaskInfo::UpdateRunInfoByTilingResult(const optiling::utils::OpRunI
       "local memory size: %u.",
       op_desc_->GetName().c_str(), block_dim_, tiling_key_, static_cast<int32_t>(clear_atomic_), workspaces.size(),
       local_memory_size_);
-
   return SUCCESS;
 }
 

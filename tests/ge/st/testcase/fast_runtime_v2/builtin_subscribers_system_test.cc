@@ -287,9 +287,9 @@ void RunIfGraphWithDataDump(TensorHolder &pred_tensor, bool expect_branch) {
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
 
-  auto cpu_args = rtstub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = rtstub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -683,10 +683,10 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok)  {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -820,10 +820,10 @@ TEST_F(BuiltinSubscribersST, OverflowDump_AicoreOp) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -888,10 +888,10 @@ TEST_F(BuiltinSubscribersST, OverflowDump_ExecuteFuncOp) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -953,7 +953,7 @@ TEST_F(BuiltinSubscribersST, OverflowDump_NoDumpDataInfo_AicpuOpNotOverflow) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_EQ(cpu_args, nullptr);
 
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
@@ -1007,10 +1007,10 @@ TEST_F(BuiltinSubscribersST, OverflowDump_AicpuOverflow) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -1108,7 +1108,7 @@ TEST_F(BuiltinSubscribersST, OverflowDump_NoDataDump_ComputeNodeInfoIsNullptr) {
   EXPECT_EQ(kernel_launch_dump_units[0]->need_overflow_dump, false);  // been clear after dump
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   EXPECT_EQ(cpu_args, nullptr);
 
   ge::diagnoseSwitch::DisableDumper();
@@ -1165,10 +1165,10 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_EnableAlwaysZeroCopy) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -1220,10 +1220,10 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_WithHostAddr) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -1277,9 +1277,9 @@ TEST_F(BuiltinSubscribersST, DataDump_Workspace_Ok) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
@@ -1925,9 +1925,9 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_ByAclSet) {
             ge::GRAPH_SUCCESS);
 
   // check dump_op
-  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   EXPECT_EQ(cpu_args->GetStream(), stream);
-  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+//  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());

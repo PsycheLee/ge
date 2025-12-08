@@ -99,7 +99,6 @@ class AiCpuResources {
                               const std::string &kernel_name,
                               const std::vector<uint8_t> &task_args);
   static Status ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &task_args);
-
   std::mutex mu_;
   std::map<std::string, uint32_t> aicpu_queues_;
   std::set<int32_t> aicpu_channels_;
