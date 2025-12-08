@@ -103,11 +103,11 @@ EsCTensorHolder *EsCreateConst(EsCGraphBuilder *graph, const T *value, const int
   if (graph->GetGraph() == nullptr) {
     return nullptr;
   }
-  auto node = ge::CompliantNodeBuilder(graph->GetGraph())
+  auto node = ge::es::CompliantNodeBuilder(graph->GetGraph())
                   .OpType("Const")
                   .Name(graph->GenerateNodeName("Const").GetString())
-                  .IrDefOutputs({{"y", ge::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
-                  .IrDefAttrs({{"value", ge::CompliantNodeBuilder::kEsAttrOptional, "VT_TENSOR", av}})
+                  .IrDefOutputs({{"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
+                  .IrDefAttrs({{"value", ge::es::CompliantNodeBuilder::kEsAttrOptional, "VT_TENSOR", av}})
                   .InstanceOutputShape("y", tensor->GetTensorDesc().GetShape().GetDims())
                   .InstanceOutputDataType("y", dt)
                   .InstanceOutputFormat("y", format)
