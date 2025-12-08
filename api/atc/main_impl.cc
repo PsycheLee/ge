@@ -43,16 +43,6 @@
 namespace {
 using json = nlohmann::json;
 using amctStatus = int32_t;
-bool IsCaffeUnsupportedVersion(const std::string &version) {
-  static const std::set<std::string> kUnsupportedVersion = {"Ascend910B1", "Ascend910B2",   "Ascend910B3",
-                                                            "Ascend910B4", "Ascend910B4-1", "Ascend910B2C"};
-  static const std::string kUnsupportedShortVersion = "Ascend910_9";
-  if ((kUnsupportedVersion.find(version) != kUnsupportedVersion.end()) ||
-      (version.find(kUnsupportedShortVersion) == 0UL)) {
-    return true;
-  }
-  return false;
-}
 static bool is_dynamic_input = false;
 const char *const kAmctSo = "libamctacl.so";
 const char *const kModeSupport = "only support 0(model to framework model), "
@@ -659,13 +649,7 @@ class GFlagUtils {
                 support.c_str());
       return false;
     } else if (FLAGS_framework == static_cast<int32_t>(domi::CAFFE)) {
-      if (IsCaffeUnsupportedVersion(FLAGS_soc_version)) {
-        REPORT_PREDEFINED_ERR_MSG(
-            "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-            std::vector<const char *>({"--framework", std::to_string(FLAGS_framework).c_str(), kCaffeSupport}));
-        DOMI_LOGE("[Check][Parameter]%s.", kCaffeSupport);
-        return false;
-      }
+      // The Soc Version check for caffe model conversion has been removed, so errors may occur in later processes.
       if (FLAGS_weight.empty()) {
         REPORT_PREDEFINED_ERR_MSG(
             "E10008", std::vector<const char *>({"parameter"}),

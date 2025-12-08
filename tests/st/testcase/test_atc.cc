@@ -2691,16 +2691,6 @@ TEST_F(AtcCommonSTest, GeFlags_mode_1_framework_error) {
   EXPECT_NE(ret, 0);
 }
 
-TEST_F(AtcCommonSTest, GeFlagsFrameworkCaffe_Fail_UnsupportedVersion) {
-  char *argv[] = {"atc",
-                  "--mode=0",
-                  "--framework=0",
-                  "--weight=st_run_data/origin_model/add.pb",
-                  "--soc_version=Ascend910_9391"};
-  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
-  EXPECT_NE(ret, 0);
-}
-
 TEST_F(AtcCommonSTest, GeFlags_framework_0_weight_error) {
   char *argv[] = {"atc",
                   "--mode=0",
