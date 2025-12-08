@@ -404,7 +404,7 @@ HcclResult AutoTuningHcomGraphOptimizer::SetOpMemAttr(ge::Node &node, const std:
     return HCCL_E_INTERNAL;
   }
   u32 memType = 0;
-  u32 p2pMemType = static_cast<int>(ACL_MEM_TYPE_LOW_BAND_WIDTH) | static_cast<int>(ACL_MEM_MALLOC_NORMAL_ONLY_P2P);
+  u32 p2pMemType = RT_MEMORY_P2P_DDR;
   CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, nullptr, true));
   if (memType == p2pMemType) {
     vector<int64_t> memTypeInput(node.GetOpDesc()->GetInputsSize(), p2pMemType);
