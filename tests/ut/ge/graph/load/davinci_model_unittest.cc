@@ -3512,6 +3512,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   std::string soc_version = "Ascend910B1";
   std::string short_soc_version = "ascend910B";
   std::string lib_path = "runtime/lib64";
+  std::string lib_path_cann = "cann-8.5.0/lib64";
   std::string lib_path_null = "";
   std::string lib_path_error = "runtime/lib64/UpdateModelParam";
   // set extend size static memory option
@@ -3524,12 +3525,30 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   char *path = (char *)lib_path.c_str();
   char *path_null = (char *)lib_path_null.c_str();
   char *path_error = (char *)lib_path_error.c_str();
+  char *path_cann = (char *)lib_path_cann.c_str();
 
   setenv("LD_LIBRARY_PATH", path_null, 1);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
   GetThreadLocalContext().SetGraphOption(graph_options);
   setenv("LD_LIBRARY_PATH", path_error, 1);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
+  setenv("LD_LIBRARY_PATH", path_cann, 1);
+  std::string save_path_cann = lib_path_cann + "/UpdateModelParam_ascend910B.o";
+    DEF_GRAPH(g2) {
+      CHAIN(NODE("cons2", "Const")->NODE("add2", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+  ge::Graph graph_to_file_cann = ToGeGraph(g2);
+  graph_to_file_cann.SaveToFile(save_path_cann.c_str());
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
+
+  model.bin_kernel_handle_.CleanTbeHandle();
+  TBEHandleStore &kernel_store_cann = TBEHandleStore::GetInstance();
+  std::string bin_handle_key_cann = "UpdateModelParam_static_bin";
+  void *bin_handle_cann = nullptr;
+  EXPECT_TRUE(kernel_store_cann.FindTBEHandle(bin_handle_key_cann, bin_handle_cann));
+  TBEHandleStore::GetInstance().bin_key_to_handle_.clear();
+
   setenv("LD_LIBRARY_PATH", path, 1);
   std::string save_path = lib_path + "/UpdateModelParam_ascend910B.o";
   DEF_GRAPH(g1) {
@@ -3537,9 +3556,6 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
     };
   ge::Graph graph_to_file = ToGeGraph(g1);
   graph_to_file.SaveToFile(save_path.c_str());
-
-
-  EXPECT_EQ(model.Init(), SUCCESS);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
 
   model.bin_kernel_handle_.CleanTbeHandle();
