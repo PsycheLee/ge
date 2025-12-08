@@ -59,6 +59,10 @@ set(SRC_LIST
     "common/option_supportion_checker.cc"
 )
 
+file(GLOB_RECURSE OM2_SRCS CONFIGURE_DEPENDS
+        "common/om2/*.cc"
+)
+
 set(SRC_BASE_LIST
     "common/context/ctx.cc"
     "common/context/local_context.cc"
@@ -164,6 +168,7 @@ set(SRC_BASE_LIST
     "common/helper/mobile/model_file_saver.cc"
     "common/helper/mobile/model.cc"
     "common/error_registry/error_registry.cc"
+    "${OM2_SRCS}"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)
