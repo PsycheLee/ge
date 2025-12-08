@@ -4,7 +4,10 @@
 
 ## 快速开始
 1. 通过安装指导正确安装CANN RUN包
-2. 设置环境变量 ASCEND_INSTALL_PATH 例如: /usr/local/Ascend
+2. 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+```
+source /usr/local/Ascend/latest/bin/setenv.bash
+```
 3. 通过命令`bash run_sample.sh` 运行脚本 [run_sample.sh](run_sample.sh)
 
 ## 预期结果

@@ -97,11 +97,11 @@ class Utils {
                                                 const std::vector<int64_t> &shape,
                                                 Format format = FORMAT_ND) {
     if constexpr (std::is_same_v<T, float>) {
-      return ge::es::CreateTensor<T, DT_FLOAT>(data.data(), shape.data(), shape.size(), format);
+      return ge::es::CreateTensor<T>(data.data(), shape.data(), shape.size(), DT_FLOAT, format);
     } else if constexpr (std::is_same_v<T, int32_t>) {
-      return ge::es::CreateTensor<T, DT_INT32>(data.data(), shape.data(), shape.size(), format);
+      return ge::es::CreateTensor<T>(data.data(), shape.data(), shape.size(), DT_INT32, format);
     } else if constexpr (std::is_same_v<T, int64_t>) {
-      return ge::es::CreateTensor<T, DT_INT64>(data.data(), shape.data(), shape.size(), format);
+      return ge::es::CreateTensor<T>(data.data(), shape.data(), shape.size(), DT_INT64, format);
     } else {
       std::cout << "unsupported type: " << typeid(T).name() << std::endl;
       return nullptr;

@@ -1,15 +1,19 @@
 # esb_sample_normal_input
 
 ## 简介
-es构图示例，旨在帮助构图开发者快速上手关于普通输入的构图方式
+es构图示例，旨在帮助构图开发者快速理解普通输入的定义和使用该类型算子进行构图
+
 ## 1、使用方法
 
 ### 1.1、准备cann包
 
-- 通过安装指导正确安装 CANN 包
-- 设置环境变量 ASCEND_INSTALL_PATH 例如：/usr/local/Ascend(用户指定)
+- 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
+- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+```
+source /usr/local/Ascend/latest/bin/setenv.bash
+```
 ### 1.2、编译和执行
-#### 1.2.1、生成 es 接口与构建图进行DUMP
+
 只需运行下述命令即可完成清理、生成接口、构图和DUMP图：
 ```bash
 $ bash run_sample.sh
