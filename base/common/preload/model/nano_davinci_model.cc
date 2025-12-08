@@ -389,7 +389,7 @@ Status NanoDavinciModel::SetAnchorsOffset(const ge::NodePtr &node, const uint32_
 
 Status NanoDavinciModel::SetPeerInDataOffset(const OutDataAnchorPtr out_anchor, const uint32_t offset) const {
   GE_CHECK_NOTNULL(out_anchor);
-  for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+  for (const auto &in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
     GE_IF_BOOL_EXEC(in_anchor == nullptr, continue);
     auto owner_node = in_anchor->GetOwnerNode();
     const auto in_index = in_anchor->GetIdx();
