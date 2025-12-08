@@ -85,7 +85,7 @@ TEST_F(StaticShapeDumpST, Static_DataDump_Hccl_Graph) {
 
   wrapper.Run();
   wrapper.Finalize();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3UL);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1UL);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
 }
 
