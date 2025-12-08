@@ -190,19 +190,19 @@ class PyFlowFuncLogger : public FlowFunc::FlowFuncLogger {
   void Debug(const char *fmt, ...) override {
     PYBIND11_OVERRIDE_PURE(void, FlowFunc::FlowFuncLogger, Debug, );
   }
-  void Error(const char *location_message, const char *user_message) const {
+  void ErrorLog(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Error("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void Warn(const char *location_message, const char *user_message) const {
+  void WarnLog(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Warn("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void Info(const char *location_message, const char *user_message) const {
+  void InfoLog(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Info("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void Debug(const char *location_message, const char *user_message) const {
+  void DebugLog(const char *location_message, const char *user_message) const {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Debug("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
@@ -377,6 +377,9 @@ class PyMetaRunContext : public FlowFunc::MetaRunContext {
 
   int32_t SetMultiOutputs(uint32_t out_idx, const std::vector<std::shared_ptr<FlowFunc::FlowMsg>> &out_msgs,
                           const FlowFunc::OutOptions &options) override {
+    (void)out_msgs;
+    (void)out_idx;
+    (void)options;
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaRunContext, SetMultiOutputs, );
   }
 
@@ -389,6 +392,7 @@ class PyMetaRunContext : public FlowFunc::MetaRunContext {
                        std::vector<std::shared_ptr<FlowFunc::FlowMsg>> &output_msgs, int32_t timeout) override {
     (void)model_key;
     (void)input_msgs;
+    (void)output_msgs;
     PYBIND11_OVERRIDE_PURE(int32_t, FlowFunc::MetaRunContext, RunFlowModel, );
   }
 
@@ -581,13 +585,13 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
              return logger.IsLogEnable(log_level);
            })
       .def("debug_log_error", [](PyFlowFuncLogger &self, const char *location_message,
-                                 const char *user_message) { self.Error(location_message, user_message); })
+                                 const char *user_message) { self.ErrorLog(location_message, user_message); })
       .def("debug_log_info", [](PyFlowFuncLogger &self, const char *location_message,
-                                const char *user_message) { self.Info(location_message, user_message); })
+                                const char *user_message) { self.InfoLog(location_message, user_message); })
       .def("debug_log_warn", [](PyFlowFuncLogger &self, const char *location_message,
-                                const char *user_message) { self.Warn(location_message, user_message); })
+                                const char *user_message) { self.WarnLog(location_message, user_message); })
       .def("debug_log_debug", [](PyFlowFuncLogger &self, const char *location_message,
-                                 const char *user_message) { self.Debug(location_message, user_message); })
+                                 const char *user_message) { self.DebugLog(location_message, user_message); })
       .def("run_log_error", [](PyFlowFuncLogger &self, const char *location_message,
                                const char *user_message) { self.RunTypeError(location_message, user_message); })
       .def("run_log_info", [](PyFlowFuncLogger &self, const char *location_message,
