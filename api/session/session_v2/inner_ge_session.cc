@@ -38,6 +38,7 @@
 #include "common/platform_info_util.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/ge_model.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "generator/ge_generator.h"
 
 #include <api/gelib/gelib.h>
@@ -626,7 +627,8 @@ Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::
     GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
     return check_ret;
   }
-  Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
+  auto inputs_share = TensorTransUtils::ShareFromGertTenosrs(inputs);
+  Status ret = graph_manager_.RunGraphAsync(graph_id, std::move(inputs_share), session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
