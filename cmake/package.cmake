@@ -282,8 +282,8 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/aoskernel/aarch64
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_0_ascend910B.o
-                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_0_ascend910_93.o
+    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_ascend910B.o
+                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_ascend910_93.o
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
