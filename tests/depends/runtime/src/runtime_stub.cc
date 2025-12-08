@@ -877,7 +877,12 @@ rtError_t rtStreamDestroyForce(rtStream_t stream) {
 
 rtError_t rtModelAbort(rtModel_t model) { return RT_ERROR_NONE; }
 
-rtError_t rtSetDevice(int32_t device) { return RT_ERROR_NONE; }
+rtError_t rtSetDevice(int32_t device) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
+  return RT_ERROR_NONE;
+}
 
 ADD_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t);
 rtError_t rtSetDeviceV2(int32_t device, rtDeviceMode deviceMode) {
@@ -2039,6 +2044,9 @@ rtError_t rtsBinaryUnload(const rtBinHandle binHandle) {
 
 rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
     rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
   return ge::RuntimeStub::GetInstance()->rtsLaunchKernelWithDevArgs(funcHandle, blockDim,
       stm, cfg, args, argsSize, reserve);
 }

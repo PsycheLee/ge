@@ -76,6 +76,8 @@
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "graph/manager/graph_var_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include <chrono>
+#include <thread>
 
 using namespace std;
 using namespace ge;
