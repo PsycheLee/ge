@@ -106,7 +106,7 @@ class FusionTaskInfo : public TaskInfo {
 
   bool is_all_kernel_{false};
   void *args_{nullptr};
-  uint32_t args_size_;
+  uint32_t args_size_{};
   ArgsFormatInfo args_format_info_;
   std::vector<uint64_t> io_addrs_;
   std::vector<uint64_t> io_addr_mem_types_;
