@@ -11,6 +11,47 @@
 #define __ASCENDC_API_COMPARE_V2_H__
 
 template <typename T, CMPMODE mode>
+inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &dst,  // output
+                                     const AscendC::LocalTensor<T> &src0,       // input 0 is a tensor
+                                     const AscendC::LocalTensor<T> &src1,       // input 1 is a tensor
+                                     const uint8_t repeat_times, const uint32_t last_axis,
+                                     const uint8_t dst_repeat_stride, const uint8_t src_repeat_stride,
+                                     AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  uint32_t tmp_offset = 0;
+  // compare_out用1bit表示1个元素
+  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
+  uint8_t compare_element_num = 256 / sizeof(T);
+  compare_out.SetSize((repeat_times * compare_element_num) / 8);  // Compare指令一次处理256B的数据，根据数据类型计算需要的空间
+  // compare每次根据数据类型读取固定数量的数据，并进行固定数量的stride
+  tmp_offset += (repeat_times * 256 / sizeof(T)) * sizeof(uint8_t) / 8;
+  LocalTensor<half> select_out = tmp_buf[KernelUtils::BlkAlign<uint8_t>(tmp_offset)].template ReinterpretCast<half>();
+  uint32_t select_repeat_times = DivCeil(repeat_times * 2, sizeof(T));
+  select_out.SetSize(128 * select_repeat_times); // == ONE_REPEAT_BYTE_SIZE / sizeof(half) * DivCeil(repeat_times * sizeof(half), sizeof(T))
+  
+  // 由于轴内是连续的， mask直接使用last_axis
+  const uint64_t mask = last_axis;
+  // compare mask必须是连续的，所以dst_repeat_stride为8
+  BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+  if (src1.GetSize() * sizeof(T) == 32){
+    repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+  }
+  AscendC::PipeBarrier<PIPE_V>();
+  Compare(compare_out, src0, src1, mode, mask, repeat_times, repeat_params);
+  Duplicate<half, true>(select_out, 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, 1, 8);
+  AscendC::PipeBarrier<PIPE_V>();
+  repeat_params = {1, 1, 1, 8, 8, 8};
+  Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
+                              ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, repeat_params);
+  // 为了更高效，select的repeat进行完整的8个block，而与T无关，因为compare out上是连续的
+  // 因为可能一次select跨了多个src对应的repeat stride，所以repeat times可以更少
+  uint8_t select_out_stride = compare_element_num * sizeof(half) / ONE_BLK_SIZE; // select_out中有效数据的stride由compare的输出决定
+  UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, select_out_stride};
+  AscendC::PipeBarrier<PIPE_V>();
+  Cast<uint8_t, half, true>(dst, select_out, RoundMode::CAST_NONE, mask, repeat_times, unary_repeat_params);
+}
+
+
+template <typename T, CMPMODE mode>
 inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  // output
                                      const AscendC::LocalTensor<T> &src0,       // input 0 is a tensor
                                      const AscendC::LocalTensor<T> &src1,       // input 1 is a tensor
@@ -18,38 +59,15 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
                                      const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
                                      AscendC::LocalTensor<uint8_t> &tmp_buf) {
   const uint8_t dst_repeat_stride = output_last_dim_stride / ONE_BLK_SIZE;  // 由于输出均为uint8_t，所以不用乘类型大小
-  const uint8_t src_repeat_stride = input_last_dim_stride * sizeof(T) / ONE_BLK_SIZE;
+  const uint8_t src_repeat_stride = input_last_dim_stride * sizeof(T) / ONE_BLK_SIZE; // 这里的stride，应该由用户保证是按block对齐的
   const uint8_t repeat_times = first_axis;
   const uint32_t elem_in_one_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(T);
 
   // last_axis < 256B, 直接使用first_dim作为repeat_times执行
   // 临时空间不满足一条指令做完
   if (last_axis < elem_in_one_repeat) {
-    uint32_t tmp_offset = 0;
-    // compare_out用1bit表示1个元素
-    LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
-    compare_out.SetSize((repeat_times * 256) / 8);  // Compare指令一次处理256个数，所以总体需要repeat * 256个bit的空间
-    tmp_offset += (repeat_times * 256) * sizeof(uint8_t) / 8;
-    LocalTensor<half> select_out = tmp_buf[KernelUtils::BlkAlign<uint8_t>(tmp_offset)].template ReinterpretCast<half>();
-    select_out.SetSize(256 * repeat_times);
-
-    // 由于轴内是连续的， mask直接使用last_axis
-    const uint64_t mask = last_axis;
-    // compare mask必须是连续的，所以dst_repeat_stride为8
-    BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-    if (src1.GetSize() * sizeof(T) == 32){
-      repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-    }
-    AscendC::PipeBarrier<PIPE_V>();
-    Compare(compare_out, src0, src1, mode, mask, repeat_times, repeat_params);
-    Duplicate<half, true>(select_out, 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat_times, 1, 8);
-    AscendC::PipeBarrier<PIPE_V>();
-    repeat_params = {1, 1, 1, 8, 8, 8};
-    Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
-                                ONE_REPEAT_BYTE_SIZE / sizeof(uint8_t), repeat_times, repeat_params);
-    AscendC::PipeBarrier<PIPE_V>();
-    UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 4};
-    Cast<uint8_t, half, true>(dst, select_out, RoundMode::CAST_NONE, mask, repeat_times, unary_repeat_params);
+    CompareNormalNoLoop<T, mode>(dst, src0, src1, repeat_times, last_axis, dst_repeat_stride, src_repeat_stride,
+                                 tmp_buf);
   } else {  // 如果last_dim轴大于256B，一次repeat做不完，
     uint32_t element_extent = last_axis / elem_in_one_repeat;
     uint32_t element_reminder = last_axis - element_extent * elem_in_one_repeat;
