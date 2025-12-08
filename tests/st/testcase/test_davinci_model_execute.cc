@@ -57,6 +57,7 @@
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "common/env_path.h"
 #include <hccl/hccl_types.h>
 #include "register/op_impl_registry_holder_manager.h"
 
@@ -4781,7 +4782,13 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   RuntimeStub::Reset();
 }
 
-TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_platform_success) {
+TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_platform_from_op_master_success) {
+  constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
+  char old_path[MMPA_MAX_PATH] = {0};
+  (void)mmGetEnv(kAscendHomePath, old_path, MMPA_MAX_PATH);
+  std::string ascend_home_path("/test/ascend_path");
+  mmSetEnv(kAscendHomePath, ascend_home_path.c_str(), 1);
+
   std::string opp_path = __FILE__;
   std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
@@ -4962,6 +4969,199 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   unsetenv(kEnvName);
   system(("rm -rf " + opp_path).c_str());
   MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
+
+  mmSetEnv(kAscendHomePath, old_path, 1);
+}
+
+TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_platform_from_platform_so_success) {
+  constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
+  char old_path[MMPA_MAX_PATH] = {0};
+  (void)mmGetEnv(kAscendHomePath, old_path, MMPA_MAX_PATH);
+  auto work_path = EnvPath().GetAirBasePath();
+  mmSetEnv(kAscendHomePath, (work_path + "/build_st/tests/depends/op_stub/so_stub").c_str(), 1);
+
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 0, 1, true, kernel_type_so_names);
+
+  DEF_GRAPH(g1) {
+    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // query
+    auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);  // k0
+    auto data_2 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 2);  // k1
+    auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);  // value0
+    auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);  // value1
+    auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
+    auto ifa = OP_CFG("IncreFlashAttention_T")
+                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
+                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
+                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF")
+                   .Attr("_kernel_list_first_name", true);
+    CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("ifa", ifa)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_2", data_2)->EDGE(0, 2)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
+    CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
+  };
+
+  auto root_graph = ToComputeGraph(g1);
+  EXPECT_NE(root_graph, nullptr);
+
+  for (auto i = 0; i <= 5; ++i) {
+    GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+    const auto &data = root_graph->FindNode("_arg_" + std::to_string(i));
+    EXPECT_NE(data, nullptr);
+    data->GetOpDesc()->UpdateOutputDesc(0, output_tensor);
+    data->GetOpDesc()->SetOutputOffset({1000 + i * 1000});
+    data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+  }
+
+  const auto &out_node = root_graph->FindNode("Node_Output");
+  EXPECT_NE(out_node, nullptr);
+  out_node->GetOpDesc()->SetSrcName({"ifa", "ifa"});
+  out_node->GetOpDesc()->SetSrcIndex({0, 1});
+  out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+  GeTensorDesc input_desc(GeShape({1, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+  out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+  out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
+  out_node->GetOpDesc()->SetInputOffset({10000, 11000});
+  auto ifa_node = root_graph->FindNode("ifa");
+  EXPECT_NE(ifa_node, nullptr);
+  GeShape shape({4, 4, 4, 4});
+  GeTensorDesc desc(shape);
+  GeShape scalar_shape;
+  GeTensorDesc scalar_desc(scalar_shape);
+  const auto op_desc = ifa_node->GetOpDescBarePtr();
+
+  op_desc->UpdateInputDesc(0, desc);
+  op_desc->AddDynamicInputDescByIndex("key", 2, 1);
+  op_desc->UpdateInputDesc(1, desc);
+  op_desc->UpdateInputDesc(2, desc);
+  op_desc->AddDynamicInputDescByIndex("value", 2, 3);
+  op_desc->UpdateInputDesc(3, scalar_desc);
+  op_desc->UpdateInputDesc(4, scalar_desc);
+  op_desc->UpdateInputDesc("attention_mask", desc);
+  AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
+
+  op_desc->MutableAllInputName() = {{"query", 0},  {"k0", 1},     {"k1", 2},
+                                    {"value0", 3}, {"value1", 4}, {"attention_mask", 5}};
+  op_desc->MutableAllOutputName() = {{"attention_out0", 0}, {"attention_out1", 1}};
+
+  op_desc->AppendIrInput("query", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("k", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("value", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("padding_mask", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("attention_mask", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("seq_lens", IrInputType::kIrInputOptional);
+  op_desc->AppendIrOutput("attention_out", IrOutputType::kIrOutputDynamic);
+
+  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 6000});
+  op_desc->SetOutputOffset({5000, 6000});
+  op_desc->SetWorkspace({7000});
+  op_desc->SetWorkspaceBytes({512});
+  (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  funcs.tiling = nullptr;
+  funcs.tiling_parse = nullptr;
+  funcs.compile_info_creator = nullptr;
+  funcs.compile_info_deleter = nullptr;
+  types_to_impl["IncreFlashAttention_T"] = funcs;
+  space_registry->AddRegistry(registry_holder);
+  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+
+  std::vector<char> test_bin(64, '\0');
+  ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
+  (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
+  op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  // aicpu kernel
+  auto &aicpu_task = *model_task_def->add_task();
+  aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL));
+  auto aicpu_kernel = aicpu_task.mutable_kernel();
+  domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
+  aicpu_context.set_kernel_type(static_cast<int32_t>(kernel_type_so_names[0].first));
+  aicpu_context.set_op_id(ifa_node->GetOpDesc()->GetId());
+  aicpu_context.set_op_index(ifa_node->GetOpDesc()->GetId());
+  aicpu_context.set_args_format("{tiling_context}{*op_type}{tiling_context.block_dim}{tiling_context.tiling_key}");
+  aicpu_context.set_args_count(10);
+  aicpu_kernel->set_so_name(kernel_type_so_names[0].second);
+  aicpu_kernel->set_kernel_name("mc2_aicpu");
+  size_t aicpu_args_size = 128UL;
+  const std::vector<uint8_t> args_info(aicpu_args_size, 0);
+  aicpu_kernel->set_args(args_info.data(), args_info.size() * sizeof(uint8_t));
+  aicpu_kernel->set_args_size(aicpu_args_size);
+  // aicore_kenrel
+  auto &task_def = *model_task_def->add_task();
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
+  task_def.set_stream_id(0);
+  auto aicore_kernel = task_def.mutable_kernel_with_handle();
+  domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
+  aicore_context.set_kernel_type(static_cast<int32_t>(ccKernelType::TE));
+  aicore_context.set_op_id(ifa_node->GetOpDescBarePtr()->GetId());
+  aicore_context.set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
+  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{o_desc0}{ws0}{ws*}{tiling_context.tiling_data}{event_addr123*}");
+  aicore_context.set_args_count(10);
+  aicore_kernel->set_args_size(264);
+  string args(256, '1');
+  aicore_kernel->set_args(args.data(), args.size());
+  uint16_t args_offset[9] = {0};
+  aicore_context.set_args_offset(args_offset, 9 * sizeof(uint16_t));
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  auto &kernel_store = ge_model->GetTBEKernelStore();
+  kernel_store.AddTBEKernel(test_kernel);
+  // update_pc_kenrel
+  auto &rts_task_def = *model_task_def->add_task();
+  rts_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_UPDATE));
+  rts_task_def.mutable_update_pc_task()->set_stream_id(1);
+  rts_task_def.mutable_update_pc_task()->set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
+  // nop_kernel
+  auto &rts_nop_task_def = *model_task_def->add_task();
+  rts_nop_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOP));
+  rts_nop_task_def.set_stream_id(0);
+
+  ge_model->SetGraph(root_graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 2));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 1));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_LABEL_NUM, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_BASE_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 0));
+  EXPECT_NE(ge_model, nullptr);
+  {
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
+    ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+
+    GraphId graph_id = 1001;
+    GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+    graph_node->SetGeRootModel(ge_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
+    ModelExecutor model_executor;
+    EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
+    model_executor.StartRunThread();
+    EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  }
+  RuntimeStub::Reset();
+  unsetenv(kEnvName);
+  system(("rm -rf " + opp_path).c_str());
+  MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
+
+  mmSetEnv(kAscendHomePath, old_path, 1);
 }
 
 TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with_instance_format) {
