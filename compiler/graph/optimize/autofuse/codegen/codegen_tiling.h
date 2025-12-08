@@ -170,6 +170,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                       const std::map<std::string, std::string> &shape_info) const;
     std::string GenFindBestTilingKeyFunc(const ascir::FusedScheduledResult &fused_schedule_result,
                                          const std::string &tiling_data_name) const;
+    std::string GenGetTilingKeyForStatic() const;
     std::string GenGetTilingKeyKernelTypeForStatic(const ascir::FusedScheduledResult &fused_schedule_result) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
     bool enable_autofuse_pgo{false};
