@@ -64,7 +64,6 @@ TEST_F(UtestMatchResult, GetCapturedTensor) {
   PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph));
   std::vector<std::unique_ptr<MatchResult>> match_ret;
   std::unique_ptr<MatchResult> match;
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   while ((match = matcher.MatchNext()), match != nullptr) {
     match_ret.emplace_back(std::move(match));
   }
