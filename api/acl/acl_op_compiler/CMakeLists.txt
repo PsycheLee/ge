@@ -82,7 +82,6 @@ target_link_libraries(acl_op_compiler PRIVATE
     runtime
     mmpa
     profapi_share
-    platform
     gert
     graph_base
     graph
