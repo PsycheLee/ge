@@ -317,6 +317,15 @@ bool CanDoReMergeAxis(const ge::AscGraph &impl_graph) {
   }
   return true;
 }
+
+bool HasNddmaNode(const ge::AscGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->GetType() == "Nddma") {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -561,7 +570,7 @@ Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
-Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) {
+Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cube_type) {
   auto all_axis = impl_graph.GetAllAxis();
   if (all_axis.size() <= 1UL) {
     return ge::SUCCESS;
@@ -638,6 +647,9 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) {
     for (const auto &axis : new_merged_axes) {
       axis->type = ge::Axis::Type::kAxisTypeOriginal;
       axis->from.clear();
+    }
+    if (cube_type == ascir::CubeTemplateType::kUBFuse && HasNddmaNode(impl_graph)) {
+      return ge::GRAPH_SUCCESS;
     }
     GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
   }
@@ -788,7 +800,8 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
     if (CanDoReMergeAxis(grouped_graph)) {
       GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(grouped_graph), "Remove All zero stride axis failed.");
-      GE_ASSERT_SUCCESS(MergeContinuousAxis(grouped_graph), "Merge continuous axes failed.");
+      GE_ASSERT_SUCCESS(MergeContinuousAxis(grouped_graph, schedule_task.cube_type),
+                        "Merge continuous axes failed.");
     }
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoSchedule");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());

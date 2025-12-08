@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16.1)
 
 project(samples)
-set(ASCEND_INSTALL_PATH $ENV{ASCEND_INSTALL_PATH}/latest)
+set(ASCEND_INSTALL_PATH $ENV{ASCEND_HOME_PATH})
 set(ASCEND_LIB_DIR ${ASCEND_INSTALL_PATH}/lib64)
 message(STATUS "ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}")
 
@@ -25,16 +25,9 @@ add_library(opgraph_all INTERFACE)
 set_target_properties(opgraph_all PROPERTIES
         INTERFACE_LIBRARY_OUTPUT_DIRECTORY  "${ASCEND_INSTALL_PATH}/opp/built-in/op_proto"
 )
-add_es_library(
+add_es_library_and_whl(
         ES_LINKABLE_AND_ALL_TARGET es_all
         OPP_PROTO_TARGET  opgraph_all
         OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
-)
-add_subdirectory(src)
-add_executable(sample main.cpp)
-target_link_libraries(sample PRIVATE
-        es_showcase
-        ${GE_RUNNER}
-        ${GE_COMPILE}
 )
 

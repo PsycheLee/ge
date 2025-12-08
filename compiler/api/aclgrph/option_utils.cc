@@ -974,14 +974,14 @@ Status ParseHintInputShape(std::vector<GeShape> &option_shape) {
   GELOGI("Option %s is set, value: %s.", kHintInputShape, input_option.c_str());
   const std::vector<std::string> input_option_strs = ge::StringUtils::Split(input_option, ';');
   option_shape.resize(input_option_strs.size(), GeShape(kDummyShape));
-  for (const auto &input_option : input_option_strs) {
-    const std::vector<std::string> index_and_shape_str = ge::StringUtils::Split(input_option, ':');
+  for (const auto &input_option_local : input_option_strs) {
+    const std::vector<std::string> index_and_shape_str = ge::StringUtils::Split(input_option_local, ':');
     // :的左右两边必须是有元素的，key和value元素
     GE_ASSERT_TRUE(index_and_shape_str.size() == kLeastStrElementNum,
-        "Options in %s is invalid, which is %s", kHintInputShape, input_option.c_str());
+        "Options in %s is invalid, which is %s", kHintInputShape, input_option_local.c_str());
     int64_t index = -1;
     GE_ASSERT_SUCCESS(ConvertToInt64(index_and_shape_str.front(), index),
-        "Option: %s is invalid in option %s", input_option.c_str(), kHintInputShape);
+        "Option: %s is invalid in option %s", input_option_local.c_str(), kHintInputShape);
     GE_ASSERT_TRUE(index < static_cast<int64_t>(option_shape.size()));
     GE_ASSERT_TRUE(option_shape[index].GetDims() == kDummyShape,
         "Deplicate input index: %lld in option %s", index, kHintInputShape);

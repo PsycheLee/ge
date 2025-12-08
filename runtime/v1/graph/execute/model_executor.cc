@@ -814,11 +814,11 @@ Status ModelExecutor::CheckFreeMemory(const GeRootModelPtr &ge_root_model, const
     GELOGI("use static memory, release_all[%d], reuse[%d]", static_cast<int32_t>(release_all),
            static_cast<int32_t>(reuse));
   } else {
-    const auto &ge_model = *ge_models.begin();
+    const auto &ge_model_local = *ge_models.begin();
     int64_t value = 0;
-    int64_t memory_size = AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, value) ? value : 0;
-    int64_t weight_size = AttrUtils::GetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, value) ? value : 0;
-    const int64_t zero_copy_size = AttrUtils::GetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, value) ? value : 0;
+    int64_t memory_size = AttrUtils::GetInt(ge_model_local, ATTR_MODEL_MEMORY_SIZE, value) ? value : 0;
+    int64_t weight_size = AttrUtils::GetInt(ge_model_local, ATTR_MODEL_WEIGHT_SIZE, value) ? value : 0;
+    const int64_t zero_copy_size = AttrUtils::GetInt(ge_model_local, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, value) ? value : 0;
 
     // 外部设置fm地址(fm, fixed fm, refreshable fm), IO内存均由外部分配
     if ((feature_mem.first != nullptr) || (refreshable_feature_mem.first != nullptr)) {

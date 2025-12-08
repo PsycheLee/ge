@@ -132,7 +132,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
     return;
   }
-  auto append_reduce_case = [&tiling_cases](const TilingCase &base_case, auto reduce_id) {
+  auto append_reduce_case = [&tiling_cases](const TilingCase &base_case) {
     auto reduce_case = base_case;
     reduce_case.block_tiling_id = 1;
     reduce_case.reduce_is_block = true;
@@ -167,7 +167,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
         set_tiling_id(tiling_case.ub_tiling_id_r, r_id);
         tiling_case.block_tiling_id = 0;
         if (is_reduce_first_stage_ && r_id != kDefaultAxisId) {
-          append_reduce_case(tiling_case, r_id);
+          append_reduce_case(tiling_case);
         } else {
           tiling_cases.push_back(tiling_case);
         }

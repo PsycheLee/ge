@@ -63,7 +63,7 @@ std::string GenLoopModeParams(const LoopModeParams &loop_mode_param, int64_t inp
   return ss.str();
 }
 
-void CreateBaseDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const DmaParams &dma_param,
+void CreateBaseDmaCall(const Tensor &input, const Tensor &output, const DmaParams &dma_param,
                        std::string &padding_mode, std::stringstream &ss, bool copy_in) {
   std::string dtype_name;
   Tensor::DtypeName(input.dtype, dtype_name);
@@ -77,7 +77,7 @@ void CreateBaseDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &ou
      << dma_param.dst_stride << ");" << std::endl;
 }
 
-void CreateBaseEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const DmaParams &dma_param,
+void CreateBaseEnhanceDmaCall(const Tensor &input, const Tensor &output, const DmaParams &dma_param,
                               std::string padding_mode, const LoopModeParams &loop_mode_param, std::stringstream &ss,
                               bool copy_in) {
   std::string dtype_name;
@@ -106,12 +106,12 @@ void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor 
   const Tensor &ub_tensor = copy_in ? output : input;
   std::string padding_mode = GetPaddingMode(tpipe, ub_tensor, data_copy_param);
   if (total_len <= kDmaMaxLen) {
-    CreateBaseDmaCall(tpipe, input, output, dma_param, padding_mode, ss, copy_in);
+    CreateBaseDmaCall(input, output, dma_param, padding_mode, ss, copy_in);
     return;
   }
 
   if (total_len > kDmaMaxLen && total_len <= kFourAxisNum) {
-    CreateBaseEnhanceDmaCall(tpipe, input, output, dma_param, padding_mode, loop_mode_param, ss, copy_in);
+    CreateBaseEnhanceDmaCall(input, output, dma_param, padding_mode, loop_mode_param, ss, copy_in);
     return;
   }
 
@@ -126,7 +126,7 @@ void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor 
   std::stringstream ss1;
   dma_param.gm_offset = gm_offset + " + " + tpipe.tiler.Size(offset) + " + " + gm_inner_offset;
   dma_param.ub_offset = ub_inner_offset;
-  CreateBaseEnhanceDmaCall(tpipe, input, output, dma_param, padding_mode, loop_mode_param, ss1, copy_in);
+  CreateBaseEnhanceDmaCall(input, output, dma_param, padding_mode, loop_mode_param, ss1, copy_in);
   CreateOuterFor(tpipe, repeats, ss1, ss, 0);
 }
 

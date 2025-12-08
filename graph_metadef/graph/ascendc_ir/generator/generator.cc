@@ -233,7 +233,6 @@ class SymbolProcessor {
 
  protected:
   void GenerateTypeDefinition(const std::pair<std::string, SymDtype *> &sym, std::stringstream &ss) {
-    // TODO 老代码删除后优化for循环
     const std::string tensor_type_obj = "support_dtypes_of_sym_" + sym.first;
     auto iter = name_to_soc_to_sym_dtype_.find(sym.first);
     if (iter != name_to_soc_to_sym_dtype_.end()) {
@@ -1480,9 +1479,9 @@ void ascir::FunctionGenerator::GenDefinition(std::stringstream &ss, const bool h
   std::vector<std::pair<std::string, IrInputType>> empty_input_defs;
 
   if (def_.IsStartNode()) {
-    // TODO 由于历史原因，IsStartNode()（例如Data）仍然带有输入定义，但是这种输入实际是不连边的。
-    //      但是为了最小化修改，当前先不修改Data的定义，后续需要做调整，对与StartNode类型，不定义输入，
-    //      或者认为没有输入的op就是start node，在定义IR时不需要再显式指定start node标记
+    //  由于历史原因，IsStartNode()（例如Data）仍然带有输入定义，但是这种输入实际是不连边的。
+    //  但是为了最小化修改，当前先不修改Data的定义，后续需要做调整，对与StartNode类型，不定义输入，
+    //  或者认为没有输入的op就是start node，在定义IR时不需要再显式指定start node标记
     input_defs = &empty_input_defs;
   } else {
     input_defs = &def_.GetInputDefs();

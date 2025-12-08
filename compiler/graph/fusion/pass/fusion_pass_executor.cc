@@ -18,12 +18,18 @@
 #include "register/custom_pass_helper.h"
 #include "register/custom_pass_context_impl.h"
 #include "graph/fusion/fusion_utils.h"
+#include "register/pass_option_utils.h"
 namespace ge {
 namespace fusion {
 namespace {
 const size_t kMaxRepassTimes = 10U;
 const std::string kPassSwitchAll = "ALL";
 bool IsPassEnable(const std::map<std::string, bool> &pass_name_2_switches, const std::string &pass_name) {
+  bool is_enable_by_option = false;
+  if (PassOptionUtils::CheckIsPassEnabledByOption(pass_name, is_enable_by_option) == SUCCESS) {
+    return is_enable_by_option;
+  }
+
   auto all_iter = pass_name_2_switches.find(kPassSwitchAll);
   if (all_iter != pass_name_2_switches.end()) {
     return all_iter->second;

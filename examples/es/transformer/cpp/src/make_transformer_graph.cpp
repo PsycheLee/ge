@@ -49,18 +49,16 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
 
 std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
   auto builder = std::make_unique<EsGraphBuilder>("MakeTransformerSubGraph");
-  auto input1 = builder->CreateInput(0);
-  auto input2 = builder->CreateInput(1);
-  auto input3 = builder->CreateInput(2);
-  auto reshape_result1 = Reshape(input1, builder->CreateVector(std::vector<int64_t>{-1, 7168}));
+  auto [input1, input2, input3] = builder->CreateInputs<3>();
+  auto reshape_result1 = Reshape(input1, std::vector<int64_t>{-1, 7168});
   auto matmul_result1 = MatMul(
     Cast(reshape_result1, ge::DT_FLOAT),
-    Transpose(Cast(input2, ge::DT_FLOAT), builder->CreateVector(std::vector<int64_t>{1, 0})));
+    Transpose(Cast(input2, ge::DT_FLOAT), std::vector<int64_t>{1, 0}));
   auto sigmoid_result1 = Sigmoid(matmul_result1);
-  auto reshape_result2 = Reshape(sigmoid_result1, builder->CreateVector(std::vector<int64_t>{-1, 256}));
+  auto reshape_result2 = Reshape(sigmoid_result1, std::vector<int64_t>{-1, 256});
   auto add_result1 = reshape_result2 + Cast(Unsqueeze(input3, std::vector<int64_t>{0}), ge::DT_FLOAT);
   auto [values1, indices1] = TopKV2(add_result1, builder->CreateScalar(2), true, -1, true, 3);
-  auto reducesum_result1 = ReduceSum(values1, builder->CreateVector(std::vector<int64_t>{-1}));
+  auto reducesum_result1 = ReduceSum(values1, std::vector<int64_t>{-1});
   auto [values2, indices2] = TopKV2(reducesum_result1, builder->CreateScalar(4), false, -1, true, 3);
   auto cast_result2 = Cast(indices2, ge::DT_INT64);
   auto scatterelements_result1 = ScatterElements(
@@ -69,14 +67,11 @@ std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
     Fill(ge::es::Shape(cast_result2), Cast(builder->CreateScalar(1.0f), ge::DT_FLOAT))
   );
   auto identity_result1 = Identity(
-    BroadcastTo(
-      Unsqueeze(scatterelements_result1, std::vector<int64_t>{-1}),
-      builder->CreateVector(std::vector<int64_t>{256, 256})
-    )
+    BroadcastTo(Unsqueeze(scatterelements_result1, std::vector<int64_t>{-1}), std::vector<int64_t>{256, 256})
   );
   auto maskedfill_result1 = MaskedFill(
     add_result1,
-    LogicalNot(Cast(Reshape(identity_result1, builder->CreateVector(std::vector<int64_t>{256, 256})), ge::DT_BOOL)),
+    LogicalNot(Cast(Reshape(identity_result1, std::vector<int64_t>{256, 256}), ge::DT_BOOL)),
     builder->CreateScalar(0.0f)
   );
   auto [values3, indices3] = TopKV2(maskedfill_result1, builder->CreateScalar(4), false, -1, true, 3);
@@ -98,15 +93,15 @@ int MakeTransformerGraphByEsAndRun() {
   std::mt19937 gen(rd());
   std::normal_distribution<float> dist(0.0f, 1.0f);
   std::vector<float> input1_data(32 * 8 * 7168);
-  for (auto& val : input1_data) {
+  for (auto &val : input1_data) {
     val = dist(gen);
   }
   std::vector<float> input2_data(256 * 7168);
-  for (auto& val : input2_data) {
+  for (auto &val : input2_data) {
     val = dist(gen);
   }
   std::vector<float> input3_data(256);
-  for (auto& val : input3_data) {
+  for (auto &val : input3_data) {
     val = dist(gen);
   }
   inputs.push_back(*ge::Utils::StubTensor<float>(input1_data, {32, 8, 7168}));

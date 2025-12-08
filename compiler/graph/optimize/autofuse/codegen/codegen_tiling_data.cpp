@@ -28,7 +28,7 @@ std::string codegen::TilingData::common_tiling_filed = { // 非const模式
     "  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);\n"
     "  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);"};
 
-std::string codegen::TilingData::GenGenTilingDataFieldConstDefFunc() {
+std::string codegen::TilingData::GenGenTilingDataFieldConstDefFunc() const {
   std::stringstream ss;
   ss << "std::string GenTilingDataFieldConstDefFunc(const std::string &f_name, uint32_t value) {" << std::endl;
   ss << "  std::stringstream ss_mid;" << std::endl;
@@ -40,7 +40,7 @@ std::string codegen::TilingData::GenGenTilingDataFieldConstDefFunc() {
   return ss.str();
 }
 
-std::string codegen::TilingData::GenGenTilingDataFieldConstValueFunc() {
+std::string codegen::TilingData::GenGenTilingDataFieldConstValueFunc() const {
   std::stringstream ss;
   ss << "std::string GenTilingDataFieldConstValueFunc(uint32_t value) {" << std::endl;
   ss << "  std::stringstream ss_mid;" << std::endl;
@@ -411,7 +411,7 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const int graph_id,
   return;
 }
 
-std::string codegen::TilingData::GenStringReplaceFunc() {
+std::string codegen::TilingData::GenStringReplaceFunc() const {
   std::stringstream ss;
   ss << "void replaceSubstring(std::string& ori_str, ";
   ss << "const std::string& old_sub_str, ";

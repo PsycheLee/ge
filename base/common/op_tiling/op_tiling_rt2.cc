@@ -711,7 +711,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
   auto input_data_size = data_input_nodes.size();
   const auto autofuse_tiling_context_holder =
       gert::KernelRunContextBuilder()
-          .Inputs({(void*)input_data_size})
+          .Inputs({reinterpret_cast<void*>(input_data_size)})
           .Inputs(inputs_holder)
           .Inputs({tiling_parse_data})
           .Outputs(outputs_holder)

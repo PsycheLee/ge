@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-
+#
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+#
 # 选项：
 #   -t, --target [sample_and_run]  指定要构建和运行的目标（默认: sample_and_run）
 #   -h, --help                                    显示帮助信息
@@ -55,11 +64,14 @@ fi
 echo "[Info] 目标设置为: ${TARGET}"
 echo "[Info] 测试用例设置为: ${CASE_NAME}"
 
-
-if [[ -z "${ASCEND_INSTALL_PATH}" ]]; then
-  echo "ERROR 请先设置环境变量 ASCEND_INSTALL_PATH 变量" >&2
+set +u
+if [[ -z "${ASCEND_HOME_PATH}" ]]; then
+  echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
+  echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
+  echo -e "ERROR 或者手动配置: export ASCEND_HOME_PATH=/usr/local/Ascend/latest" >&2
   exit 1
 fi
+
 
 # ---------- 自动获取系统架构 ----------
 ARCH=$(uname -m)
@@ -82,7 +94,7 @@ esac
 echo "[Info] 检测到系统架构: ${ARCH}"
 echo "[Info] 使用 ASCEND 架构: ${ASCEND_ARCH}"
 
-ASCEND_LIB_DIR="${ASCEND_INSTALL_PATH}/latest/lib64"
+ASCEND_LIB_DIR="${ASCEND_HOME_PATH}/lib64"
 echo "[Info] ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}"
 
 # 预先设置 LD_LIBRARY_PATH，保证 gen_esb 能加载

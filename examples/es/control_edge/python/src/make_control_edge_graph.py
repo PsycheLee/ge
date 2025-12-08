@@ -7,12 +7,14 @@ from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
 from ge.es.all import es_Add
+from ge.es.graph_builder import control_dependency_scope
 
 
 def build_control_edge_graph():
     # 1. 创建图构建器
     builder = GraphBuilder("control_dep_scope_example")
     # 2. 创建依赖源节点
+
     tensor_a = builder.create_scalar_float(1.0)
     tensor_b = builder.create_scalar_float(2.0)
     # 3. 使用 scope：在 scope 内创建的所有节点自动依赖 tensor_a 和 tensor_b

@@ -21,7 +21,7 @@ class TransposeFusionCaseGenerator : public FusionCaseGenerator {
 
  private:
   static std::vector<ge::AscNodePtr> FindTransposeNodes(const ascir::HintGraph &owner_graph);
-  Status TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node);
+  Status TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node) const;
   void UpdateAxisByPath(::ascir::ImplGraph &owner_graph, const ge::NodePtr &input_node,
                         std::set<ge::Node *> &visited_nodes, const std::vector<int64_t> &reordered_axis,
                         const std::vector<int64_t> &reordered_sched_axis);

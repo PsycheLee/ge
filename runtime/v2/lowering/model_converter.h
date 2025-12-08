@@ -13,6 +13,7 @@
 #include "common/model/ge_root_model.h"
 #include "common/ge_visibility.h"
 #include "runtime/gert_api.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace gert {
 using OpImplSpaceRegistryArrayV2Ptr = std::shared_ptr<OpImplSpaceRegistryV2Array>;
@@ -103,5 +104,7 @@ class VISIBILITY_EXPORT ModelConverter {
                                   EventAllocator *const event_allocator, NotifyAllocator *const notify_allocator);
   ModelDescHolder model_desc_holder_;
 };
-}
+ge::graphStatus LoadSgtKernelBinToOpDesc(const ge::NodePtr &node, const ge::ComputeGraphPtr &graph,
+                                         const ge::GeModelPtr &ge_model, const ge::ModelTaskType task_type);
+} // gert
 #endif  // AIR_CXX_RUNTIME_V2_LOWERING_MODEL_CONVERTER_H_

@@ -1,14 +1,16 @@
 # esb_sample_control_op
 
 ## 简介
-es构图示例，旨在帮助构图开发者快速上手关于控制边场景的构图方式
+es构图示例，旨在帮助构图开发者快速上手控制算子的定义和使用
 ## 1、使用方法
 
 ### 1.1、准备cann包
-- 通过安装指导正确安装 CANN 包
-- 设置环境变量 ASCEND_INSTALL_PATH 例如：/usr/local/Ascend(用户指定)
+- 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
+- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+```
+source /usr/local/Ascend/latest/bin/setenv.bash
+```
 ### 1.2、编译和执行
-#### 1.2.1、生成 es 接口与构建图进行DUMP并执行
 - 注：python构图需要额外添加(相比C\C++) LD_LIBRARY_PATH和PYTHONPATH(参考sample中的配置方式))
 需运行下述命令即可完成清理、生成接口、构图和DUMP图和执行sample文件：
 ```bash
@@ -24,18 +26,18 @@ $ bash run_sample.sh -t sample_and_run_python
 [Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
-**1.2.2、输出文件说明**
+#### 输出文件说明
 
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
 -
-### 1.3、 日志打印
+### 1.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
 ```bash
 export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
 export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
 ```
-### 1.4、 图编译流程中DUMP图
+### 1.4、图编译流程中DUMP图
 可执行程序执行过程中，如果需要DUMP图来辅助定位图编译流程，可以在bash run_sample.sh之前设置如下环境变量来DUMP图到执行路径下
 ```bash
 export DUMP_GE_GRAPH=2 
@@ -44,8 +46,7 @@ export DUMP_GE_GRAPH=2
 ```angular2html
 python/
 ├── src/
-|   └── make_control_edge_graph.cpp  #sample文件
-├── main.cpp                   # 程序主入口
+|   └── make_if_graph.py  #sample文件
 ```
 
 ## 3、核心概念介绍
@@ -62,3 +63,24 @@ python/
 
 **构图 API 特点：**
 - 控制算子通常要先构造一个或者多个子图;
+  例如 If 算子的原型如下所示，ES 构图生成的API是`If()`,支持在 Python 中使用
+```
+    REG_OP(If)
+      .INPUT(cond, TensorType::ALL())
+      .DYNAMIC_INPUT(input, TensorType::ALL())
+      .DYNAMIC_OUTPUT(output, TensorType::ALL())
+      .GRAPH(then_branch)
+      .GRAPH(else_branch)
+      .OP_END_FACTORY_REG(If)
+```
+其对应的函数原型为：
+- 函数名：If
+- 参数：共 5 个，依次为 cond, input, output_num, then_branch, else_branch
+- 返回值：输出 output
+
+**c API中：**
+```
+If(const: Union[TensorHolder, TensorLike], input List[Union[TensorHolder, TensorLike]], output_num: int, then_branch: Graph, else_branch: Graph);
+```
+注：
+1、使用TensorLike类型表达输入，以支持实参可以直接传递数值的情况
