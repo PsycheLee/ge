@@ -14,7 +14,7 @@
 #include "deploy/deployer/deployer_proxy.h"
 #include "dflow/base/deploy/deploy_planner.h"
 #include "common/config/configurations.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 
 namespace ge {
 class ResourceManager {

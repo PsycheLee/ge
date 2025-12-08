@@ -16,7 +16,7 @@
 #include "proto/deployer.pb.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"
 #include "deploy/execfwk/executor_manager.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 
 namespace ge {
 class DeployState {

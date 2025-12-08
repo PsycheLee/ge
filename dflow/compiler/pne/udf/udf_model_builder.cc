@@ -18,7 +18,7 @@
 #include <openssl/sha.h>
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
 #include "framework/common/types.h"
