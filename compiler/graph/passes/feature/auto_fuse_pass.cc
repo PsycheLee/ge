@@ -142,8 +142,6 @@ class DecomposeLargeConstPass {
     GE_ASSERT_NOTNULL(new_const_node);
     GELOGD("value node %s added, shape = [%s]", new_const_node->GetNamePtr(),
            new_const_node->GetOpDesc()->GetOutputDesc(0).GetShape().ToString().c_str());
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyInCtrlEdges(node, new_const_node));
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyOutCtrlEdges(node, new_const_node));
     bool is_from_constant_folding = false;
     const std::string kAttrName = "_is_from_constant_folding";
     (void)AttrUtils::GetBool(node->GetOpDesc(), kAttrName, is_from_constant_folding);
