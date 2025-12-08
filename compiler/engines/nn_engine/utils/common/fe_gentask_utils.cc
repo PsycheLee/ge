@@ -104,23 +104,29 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
     (void)ge::AttrUtils::GetStr(op_desc, CUSTOM_OP_FILE_PATH, custom_op_file_path);
     so_path = custom_op_file_path + "/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so";
   } else {
-    bool opp_kernel_ret = false;
-    if (op_desc->GetOppImplVersion() == ge::OppImplVersion::kOppKernel) {
-      std::string opp_kernel_path = "";
-      if (fe::Configuration::Instance(AI_CORE_NAME).GetOppLatestPath(opp_kernel_path) != SUCCESS) {
-        FE_LOGD("Node[%s, %s]Failed to get opp latest path", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    std::string ops_path_name_prefix = "";
+    if (!IsPrefixOpsPath(*op_desc, ops_path_name_prefix)) {
+      bool opp_kernel_ret = false;
+      if (op_desc->GetOppImplVersion() == ge::OppImplVersion::kOppKernel) {
+        std::string opp_kernel_path = "";
+        if (fe::Configuration::Instance(AI_CORE_NAME).GetOppLatestPath(opp_kernel_path) != SUCCESS) {
+          FE_LOGD("Node[%s, %s]Failed to get opp latest path", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+        }
+        opp_kernel_ret = GetOppSoFilePath(op_desc, opp_kernel_path, so_path);
+        FE_LOGD("The ops impl version is oppkernel.");
       }
-      opp_kernel_ret = GetOppSoFilePath(op_desc, opp_kernel_path, so_path);
-      FE_LOGD("The ops impl version is oppkernel.");
-    }
-    if (opp_kernel_ret) {
-      FE_LOGD("The versions of CANN and OPPKernel are different.");
+      if (opp_kernel_ret) {
+        FE_LOGD("The versions of CANN and OPPKernel are different.");
+      } else {
+        if (!GetOppSoFilePath(op_desc, opp_path, so_path)) {
+          FE_LOGE("Node[%s, %s]'s So path:%s does not exist", op_desc->GetNamePtr(),
+                  op_desc->GetTypePtr(), so_path.c_str());
+          return FAILED;
+        }
+      }
     } else {
-      if (!GetOppSoFilePath(op_desc, opp_path, so_path)) {
-        FE_LOGE("Node[%s, %s]'s So path:%s does not exist", op_desc->GetNamePtr(),
-                op_desc->GetTypePtr(), so_path.c_str());
-        return FAILED;
-      }
+      std::string so_name = "libtiling_device_" + ops_path_name_prefix + ".so";
+      so_path = opp_path + "/built-in/op_impl/ai_core/tbe/op_tiling_device/lib/" + so_name;
     }
   }
   std::ifstream fin(so_path);
@@ -148,8 +154,11 @@ bool FeedParamDefInfo(const ge::Node &node, ParamDef &param) {
           FE_LOGI("Node [%s, %s] unable to copy the so path", node.GetNamePtr(), node.GetTypePtr()),
           return false);
   param.is_custom = IsCustomiseOp(*(node.GetOpDesc()));
-  FE_LOGI("Node[%s, %s]Feed param def info success, is_custom[%d]", node.GetNamePtr(), node.GetTypePtr(),
-          param.is_custom);
+  std::string ops_path_name_prefix;
+  param.is_prefix_ops_path = IsPrefixOpsPath(*(node.GetOpDesc()), ops_path_name_prefix);
+  FE_LOGI("Node[%s, %s]Feed param def info success, is_custom[%d], is_prefix_ops_path[%d], prefix[%s]",
+          node.GetNamePtr(), node.GetTypePtr(), param.is_custom, param.is_prefix_ops_path,
+          ops_path_name_prefix.c_str());
   return true;
 }
 
@@ -171,7 +180,8 @@ Status CreateTilingTask(const gert::ExeResGenerationContext* context, const Para
   kernel_def->set_kernel_name(param.kernelName);
 
   auto mutable_context = kernel_def->mutable_context();
-  auto kernel_type = param.is_custom ? ge::ccKernelType::CUST_AI_CPU : ge::ccKernelType::AI_CPU;
+  auto kernel_type = (param.is_custom || param.is_prefix_ops_path) ?
+                      ge::ccKernelType::CUST_AI_CPU : ge::ccKernelType::AI_CPU;
   mutable_context->set_kernel_type(static_cast<uint32_t>(kernel_type));
   mutable_context->set_op_index(context->GetOpId());
 
@@ -180,11 +190,11 @@ Status CreateTilingTask(const gert::ExeResGenerationContext* context, const Para
   args_desc_util.AppendTilingContext(arg_descs, ge::TilingContextSubType::TILING_CONTEXT);
   args_desc_util.Append(arg_descs, ge::AddrType::OP_TYPE);
   args_desc_util.Append(arg_descs, ge::AddrType::PLACEHOLDER);
-  if (param.is_custom) {
+  if (param.is_custom || param.is_prefix_ops_path) {
     auto workspace_bytes = context->GetWorkspaceBytes();
     auto workspace_index = workspace_bytes.empty() ? 0 : workspace_bytes.size() - 1;
     args_desc_util.Append(arg_descs, ge::AddrType::WORKSPACE, workspace_index);
-    FE_LOGI("Node[%s, %s] tiling sink custom op append WORKSPACE[%lu]", context->GetNodeName(), context->GetNodeType(),
+    FE_LOGI("Node[%s, %s] tiling sink op append WORKSPACE[%lu]", context->GetNodeName(), context->GetNodeType(),
             workspace_index);
   }
   const std::string args_format = args_desc_util.ToString(arg_descs);
@@ -570,6 +580,24 @@ bool IsCustomiseOp(const ge::OpDesc &op_desc) {
     return false;
   }
   return true;
+}
+
+bool IsPrefixOpsPath(const ge::OpDesc &op_desc, std::string &ops_path_name_prefix) {
+  ops_path_name_prefix = "";
+  (void)ge::AttrUtils::GetStr(op_desc, OPS_PATH_NAME_PREFIX, ops_path_name_prefix);
+  bool ret = ops_path_name_prefix != "";
+  if (ret) {
+    size_t pos = ops_path_name_prefix.find("_");
+    if (pos != string::npos) {
+      ops_path_name_prefix = ops_path_name_prefix.substr(static_cast<size_t>(pos + 1));
+      FE_LOGD("Node[%s, %s] after substr, ops_path_name_prefix:[%s]",
+      op_desc.GetNamePtr(), op_desc.GetTypePtr(), ops_path_name_prefix.c_str());
+    } else {
+      FE_LOGW("Node[%s, %s] ops_path_name_prefix:[%s] is not in the expected format",
+      ops_path_name_prefix.c_str(), op_desc.GetNamePtr(), op_desc.GetTypePtr());
+    }
+  }
+  return ret;
 }
 
 Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::vector<domi::TaskDef> &task_defs,

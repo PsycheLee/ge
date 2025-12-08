@@ -21,6 +21,7 @@ struct ParamDef {
   uint64_t tiling_context;
   uint64_t op_type;
   bool is_custom = false;
+  bool is_prefix_ops_path = false;
   char soName[4096];
   char kernelName[4096];
   char opName[32] = "TilingSink";
@@ -30,6 +31,7 @@ struct ParamDef {
 Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink,
                          std::vector<domi::TaskDef> &task_defs, bool &reg_flag);
 bool IsCustomiseOp(const ge::OpDesc &op_desc);
+bool IsPrefixOpsPath(const ge::OpDesc &op_desc, std::string &ops_path_name_prefix);
 bool CheckTilingSink(const ge::Node &node);
 Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const ParamDef &param,
                              std::vector<domi::TaskDef> &tasks);

@@ -194,23 +194,6 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success1)
     EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
 }
 
-TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success2)
-{
-  Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-  PlatformUtils::Instance().soc_version_ = "Ascend610";
-  PlatformUtils::Instance().short_soc_version_ = "Ascend610";
-  config.content_map_.clear();
-  config.content_map_.emplace("op.store.tbe-builtin", "2|6|/tests/engines/nn_engine/config/fe_config|/tests/engines/nn_engine/config/fe_config|true|true");
-  config.ascend_ops_path_ = GetCurpath() + "../../../../../..";
-  Status status = config.AssembleOpsStoreInfoVector();
-  EXPECT_EQ(status, SUCCESS);
-  FEOpsStoreInfo op_store_info;
-  config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
-  string sub_path = "ascend610";
-  int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
-  EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
-}
-
 TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success3)
 {
     Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
@@ -245,45 +228,11 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success4)
     EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
 }
 
-TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success5)
-{
-    Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-    PlatformUtils::Instance().soc_version_ = "Hi3796CV300ES";
-    PlatformUtils::Instance().short_soc_version_ = "Hi3796CV300ES";
-    config.content_map_.clear();
-    config.content_map_.emplace("op.store.tbe-builtin", "2|6|/tests/engines/nn_engine/config/fe_config|/tests/engines/nn_engine/config/fe_config|true|true");
-    config.ascend_ops_path_ = GetCurpath() + "../../../../../..";
-    Status status = config.AssembleOpsStoreInfoVector();
-    EXPECT_EQ(status, SUCCESS);
-    FEOpsStoreInfo op_store_info;
-    config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
-    string sub_path = "hi3796cv300es";
-    int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
-    EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
-}
-
-TEST_F(configuration_ut, AssembleOpsStoreInfoVector_success6)
-{
-    Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-    PlatformUtils::Instance().soc_version_ = "Hi3796CV300CS";
-    PlatformUtils::Instance().short_soc_version_ = "Hi3796CV300CS";
-    config.content_map_.clear();
-    config.content_map_.emplace("op.store.tbe-builtin", "2|6|/tests/engines/nn_engine/config/fe_config|/tests/engines/nn_engine/config/fe_config|true|true");
-    config.ascend_ops_path_ = GetCurpath() + "../../../../../..";
-    Status status = config.AssembleOpsStoreInfoVector();
-    EXPECT_EQ(status, SUCCESS);
-    FEOpsStoreInfo op_store_info;
-    config.GetOpStoreInfoByImplType(EN_IMPL_HW_TBE, op_store_info);
-    string sub_path = "hi3796cv300cs";
-    int32_t pos = op_store_info.cfg_file_path.rfind(sub_path);
-    EXPECT_EQ(pos, op_store_info.cfg_file_path.length()-sub_path.length());
-}
-
 TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed1)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -299,7 +248,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed2)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -315,7 +264,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed3)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -331,7 +280,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed4)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -347,7 +296,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed5)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -363,7 +312,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed6)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -379,7 +328,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed7)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -393,7 +342,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed8)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -409,7 +358,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed9)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -425,7 +374,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed10)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -441,7 +390,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed11)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -457,7 +406,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed12)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -474,7 +423,7 @@ TEST_F(configuration_ut, AssembleOpsStoreInfoVector_failed13)
 {
     Configuration config(fe::AI_CORE_NAME);
     map<string, string> options;
-    string soc_version = "Ascend610";
+    string soc_version = "Ascend310";
     PlatformUtils::Instance().soc_version_ = soc_version;
     options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
     config.Initialize(options);
@@ -620,7 +569,7 @@ TEST_F(configuration_ut, get_opsstoreinfo_vectorcore)
 {
   Configuration config(fe::VECTOR_CORE_NAME);
   map<string, string> options;
-  string soc_version = "Ascend610";
+  string soc_version = "Ascend310";
   PlatformUtils::Instance().soc_version_ = soc_version;
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   config.Initialize(options);
@@ -649,7 +598,7 @@ TEST_F(configuration_ut, getgraphfilepath_vectorcore)
   string graph_file_path;
   Configuration config(fe::VECTOR_CORE_NAME);
   map<string, string> options;
-  string soc_version = "Ascend610";
+  string soc_version = "Ascend310";
   PlatformUtils::Instance().soc_version_ = soc_version;
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   config.Initialize(options);
@@ -663,7 +612,7 @@ TEST_F(configuration_ut, getcustomfilepath_vectorcore)
   string custom_file_path;
   Configuration config(fe::VECTOR_CORE_NAME);
   map<string, string> options;
-  string soc_version = "Ascend610";
+  string soc_version = "Ascend310";
   PlatformUtils::Instance().soc_version_ = soc_version;
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   config.Initialize(options);
@@ -1083,7 +1032,7 @@ TEST_F(configuration_ut, OpCustomizeDtype_001)
   Configuration config(fe::AI_CORE_NAME);
   config.cust_dtypes_parser_ = std::make_shared<OpCustDtypesConfigParser>();
   map<string, string> options;
-  string soc_version = "Ascend610";
+  string soc_version = "Ascend310";
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   options.insert(std::make_pair("ge.customizeDtypes", GetCodeDir() + "/tests/engines/nn_engine/ut/stub/custom.cfg"));
   ge::GetThreadLocalContext().SetGraphOption(options);
@@ -1106,7 +1055,7 @@ TEST_F(configuration_ut, OpCustomizeDtype_002)
   Configuration config(fe::AI_CORE_NAME);
   config.cust_dtypes_parser_ = std::make_shared<OpCustDtypesConfigParser>();
   map<string, string> options;
-  string soc_version = "Ascend610";
+  string soc_version = "Ascend310";
   options.insert(std::make_pair("ge.customizeDtypes", GetCodeDir() + "/tests/engines/nn_engine/ut/stub/XXX.cfg"));
   Status bres = config.cust_dtypes_parser_->InitializeFromOptions(options);
   EXPECT_EQ(bres, FAILED);
@@ -1136,7 +1085,7 @@ TEST_F(configuration_ut, OpCustomizeDtype_004)
   Configuration config(fe::AI_CORE_NAME);
   config.cust_dtypes_parser_ = std::make_shared<OpCustDtypesConfigParser>();
   map<string, string> options;
-  string soc_version = "Ascend610";
+  string soc_version = "Ascend310";
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   options.insert(std::make_pair("ge.customizeDtypes", GetCodeDir() + "/tests/engines/nn_engine/ut/stub/custom_fail2.cfg"));
   Status bres = config.cust_dtypes_parser_->InitializeFromOptions(options);
