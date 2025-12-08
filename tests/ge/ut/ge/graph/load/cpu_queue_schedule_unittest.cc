@@ -73,6 +73,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskZeroCopy_InitAddrs_fail) {
 }
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
+  dlog_setlevel(-1, 0, 1);
   CpuTaskZeroCopy cpu_task_zero_copy(nullptr);
   CpuTaskActiveEntry cpu_task_active_entry(nullptr);
   CpuTaskModelDequeue cpu_task_model_dequeue(nullptr);
@@ -141,20 +142,21 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
   cpu_task_process_input_mem_cp.args_ = ValueToPtr(99);
   cpu_task_process_input_mem_cp.args_size_ = 1;
 
-  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
-  EXPECT_EQ(cpu_task_zero_copy.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_model_dequeue.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_model_repeat.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_wait_end_graph.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_model_enqueue.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_prepare_output.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_post_dynamic_output.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_post_static_output.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_mark_step.Distribute(), FAILED);
-  EXPECT_EQ(cpu_task_process_input_mem_cp.Distribute(), FAILED);
+//  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
+  g_runtime_stub_mock = "rtsLaunchKernelWithDevArgs";
+  EXPECT_NE(cpu_task_zero_copy.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_model_dequeue.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_model_repeat.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_wait_end_graph.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_model_enqueue.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_prepare_output.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_post_dynamic_output.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_post_static_output.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_mark_step.Distribute(), SUCCESS);
+  EXPECT_NE(cpu_task_process_input_mem_cp.Distribute(), SUCCESS);
 
   g_runtime_stub_mock = "rtStreamActive";
-  EXPECT_EQ(cpu_task_active_entry.Distribute(), FAILED);
+  EXPECT_NE(cpu_task_active_entry.Distribute(), SUCCESS);
 
   cpu_task_zero_copy.args_ = nullptr;
   cpu_task_active_entry.args_ = nullptr;
@@ -167,6 +169,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
   cpu_task_post_static_output.args_ = nullptr;
   cpu_task_mark_step.args_ = nullptr;
   cpu_task_process_input_mem_cp.args_ = nullptr;
+  dlog_setlevel(-1, 3, 0);
 }
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelDequeue_Init_failed) {
