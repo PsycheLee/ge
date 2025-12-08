@@ -181,7 +181,7 @@ Status TaskBuilderAdapter::InitWorkspace() {
   size_t workspace_num = workspace_sizes.size();
   std::vector<uint32_t> aicpu_workspace_type;
   ge::AttrUtils::GetListInt(op_desc_, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, aicpu_workspace_type);
-  if (IsCustomOp(*op_desc_) && workspace_num == aicpu_workspace_type.size()){
+  if ((IsCustomOp(*op_desc_) || IsPrefixOpsPath(*op_desc_)) && workspace_num == aicpu_workspace_type.size()){
     for (size_t i = 0; i < workspace_num; ++i) {
       if (aicpu_workspace_type[i] == ge::AicpuWorkSpaceType::CUST_LOG) {
         workspace_sizes.erase(workspace_sizes.begin() + i);

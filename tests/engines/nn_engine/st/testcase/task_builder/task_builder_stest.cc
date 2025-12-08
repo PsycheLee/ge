@@ -1301,6 +1301,9 @@ TEST_F(STEST_TaskBuilder, tiling_sink_calc_param){
   ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
   proc_flag = true;
   ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
+  proc_flag = false;
+  ge::AttrUtils::SetStr(src_op, OPS_PATH_NAME_PREFIX, "ops_test");
+  ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
 }
 
 TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_fail){
@@ -1702,6 +1705,119 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_add_tiling){
   tasks.push_back(task_def_new);
   ret = GenerateTaskForSinkOp(op_exe_res_ctx, param, tasks);
   EXPECT_NE(tasks.size(), 0);
+}
+
+TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_multi_ops_path){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  ge::AttrUtils::SetInt(src_op, ge::ATTR_NAME_BINARY_SOURCE, 1);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)ge::AttrUtils::SetStr(src_op, OPS_PATH_NAME_PREFIX, "ops_test");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  (void)ge::AttrUtils::SetStr(src_op, OPS_PATH_NAME_PREFIX, "ops_test");
+  Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
+  std::vector<domi::TaskDef> tasks;
+  ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_NE(tasks.size(), 0);
+  bool reg_flag = false;
+
+  (void)ge::AttrUtils::SetStr(src_op, OPS_PATH_NAME_PREFIX, "ops_test");
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+  (void)ge::AttrUtils::SetStr(src_op, OPS_PATH_NAME_PREFIX, "");
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+  // custom op
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 2);
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+
+  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+  auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(*src_node);
+  auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
+  ParamDef param;
+  NamedAttrs attr;
+  ge::AttrUtils::SetInt(attr, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, 1);
+  std::vector<NamedAttrs> attrs;
+  attrs.emplace_back(attr);
+  ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attrs);
+  ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, attrs);
+  domi::TaskDef task_def_new;
+  task_def_new.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  domi::KernelDefWithHandle *kernel_def = task_def_new.mutable_kernel_with_handle();
+  kernel_def->set_args_size(66);
+  string args(66, '1');
+  kernel_def->set_args(args.data(), 66);
+  domi::KernelContext *context = kernel_def->mutable_context();
+  context->set_op_index(1);
+  context->set_args_format("{i0}{i_instance0}{i_desc1}{o0}{o_instance0}{ws0}{t_ffts.non_tail}");
+  tasks.push_back(task_def_new);
+  ret = GenerateTaskForSinkOp(op_exe_res_ctx, param, tasks);
+  EXPECT_NE(tasks.size(), 0);
+}
+
+TEST_F(STEST_TaskBuilder, parse_impl_failed)
+{
+    string json_file_path = GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/ffts/json/te_sigmoid_failed_2.json";
+    TbeJsonFileParseImpl tbe_json_file_parse_impl;
+    Status ret = tbe_json_file_parse_impl.Initialize(json_file_path);
+    EXPECT_EQ(fe::SUCCESS, ret);
+    int32_t block_dim = 0;
+    ret = tbe_json_file_parse_impl.ParseJsonAttr(false, kKeyBlockDim, block_dim, block_dim);
+    EXPECT_EQ(fe::FAILED, ret);
+    string magic;
+    ret = tbe_json_file_parse_impl.ParseJsonAttr(true, kKeyMagic, magic, magic);
+    EXPECT_EQ(fe::FAILED, ret);
+    uint32_t task_ratio = 0;
+    ret = tbe_json_file_parse_impl.ParseJsonAttr(false, kKeyTaskRation, task_ratio, task_ratio);
+    EXPECT_EQ(fe::FAILED, ret);
+    vector<int64_t> compress_param_vec;
+    ret = tbe_json_file_parse_impl.ParseJsonAttr(false, kKeyCompressParameters, compress_param_vec, compress_param_vec);
+    EXPECT_EQ(fe::FAILED, ret);
+    int64_t weight_repeat = 0;
+    ret = tbe_json_file_parse_impl.ParseJsonAttr(false, kKeyWeightRepeat, weight_repeat, weight_repeat);
+    EXPECT_EQ(fe::FAILED, ret);
+    string file_name;
+    std::vector<char> buffer;
+    ret = tbe_json_file_parse_impl.ReadBytesFromBinaryFile(file_name, buffer);
+    EXPECT_EQ(fe::FAILED, ret);
+    string kernel_list_first;
+    ret = tbe_json_file_parse_impl.ParseTvmKernelList(kernel_list_first);
+    EXPECT_EQ(fe::SUCCESS, ret);
+    vector<int64_t> tvm_workspace_sizes;
+    vector<int64_t> tvm_workspace_types;
+    ret = tbe_json_file_parse_impl.ParseTvmWorkSpace(tvm_workspace_sizes, tvm_workspace_types);
+    EXPECT_EQ(fe::FAILED, ret);
+    string meta_data;
+    ret = tbe_json_file_parse_impl.ParseTvmMetaData(meta_data);
+    EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(STEST_TaskBuilder, parse_mix_impl_suc)
