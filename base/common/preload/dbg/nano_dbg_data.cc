@@ -170,7 +170,7 @@ Status NanoDbgData::GenDbgInput(const GeTensorDesc &tensor_desc, NanoDbgInputDes
 Status NanoDbgData::AddDbgInput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op, const uint32_t &op_index) {
   std::vector<int64_t> v_memory_type;
   const bool has_mem_type_attr = ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
-  const auto &input_descs = op_desc->GetAllInputsDesc();
+  const auto &input_descs = op_desc->GetAllInputsDescPtr();
   auto const addrs_type = input_mem_types_.find(static_cast<int64_t>(op_index));
   GE_ASSERT_TRUE(addrs_type != input_mem_types_.end(),
                  "op[%s] lost input addr type info", op_desc->GetName().c_str());
@@ -199,7 +199,7 @@ Status NanoDbgData::AddDbgInput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op,
     NanoDbgInputDesc dbg_input = {};
     dbg_input.addr_type = static_cast<toolkit::aicpu::dump::AddressType>(addrs_type->second[i]);
     dbg_input.addr = static_cast<uint64_t>(v_input_offset.at(i));
-    GE_CHK_STATUS_RET(GenDbgInput(input_descs.at(i), dbg_input), "[GenDbgInput] Gen failed.");
+    GE_CHK_STATUS_RET(GenDbgInput(*input_descs.at(i), dbg_input), "[GenDbgInput] Gen failed.");
 
     std::vector<uint64_t> task_addr_offset;
     task_addr_offset = op_desc->TryGetExtAttr("task_addr_offset", task_addr_offset);
@@ -253,7 +253,7 @@ Status NanoDbgData::GenDbgOutput(const GeTensorDesc &tensor_desc, NanoDbgOutputD
 Status NanoDbgData::AddDbgOutput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op, const uint32_t &op_index) {
   std::vector<int64_t> v_memory_type;
   const bool has_mem_type_attr = ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
-  const auto &output_descs = op_desc->GetAllOutputsDesc();
+  const auto &output_descs = op_desc->GetAllOutputsDescPtr();
   auto const addrs_type = output_mem_types_.find(static_cast<int64_t>(op_index));
   GE_ASSERT_TRUE(addrs_type != output_mem_types_.end(),
                  "op[%s] lost output addr type info", op_desc->GetName().c_str());
@@ -275,7 +275,7 @@ Status NanoDbgData::AddDbgOutput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op
       GELOGI("[L1Fusion] AddDbgOutput[%s] output[%zu] is l1 addr, skip dump", op_desc->GetName().c_str(), i);
       continue;
     }
-    const auto &output_tensor = output_descs.at(i);
+    const auto &output_tensor = *output_descs.at(i);
     int32_t calc_type = 0;
     const bool has_calc_type = ge::AttrUtils::GetInt(output_tensor, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     if (has_calc_type && (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY))) {
@@ -389,12 +389,12 @@ void NanoDbgData::GenMemType(const int64_t id, const ge::NodePtr &node) {
     const auto out_anchor = node->GetOutDataAnchor(i);
     const auto output_desc_ptr = op_desc->GetOutputDescPtr(i);
     if ((out_anchor != nullptr) && (output_desc_ptr != nullptr)) {
-      if (out_anchor->GetPeerInDataAnchors().empty()) {
+      if (out_anchor->GetPeerInDataAnchorsPtr().empty()) {
         GELOGD("GenMemType for node[%s], id[%d], size[%zu] output index[%zu] suspended", node->GetName().c_str(), id, size, i);
         output_mem_types_[id].push_back(-1);
         continue;
       }
-      for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      for (const auto &in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
         if (in_anchor == nullptr) {
           continue;
         }
