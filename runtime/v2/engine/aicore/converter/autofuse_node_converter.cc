@@ -126,7 +126,6 @@ bg::ValueHolderPtr AutofuseNodeConveter::GetAutofuseHandle(LoweringGlobalData &g
         return {};
       }
       auto so_handle = bg::ValueHolder::CreateDataOutput("GetAutofuseFuncs", {so_path_holder}, static_cast<size_t>(GetAutofuseFuncsOutput::kNum));
-      auto so_handle_guarder = bg::ValueHolder::CreateVoidGuarder("DlcloseSoHandles", so_handle[0], {});
       return so_handle;
     });
   };
