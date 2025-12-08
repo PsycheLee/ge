@@ -1011,6 +1011,25 @@ bool IsCustomOp(const ge::OpDesc &op_desc) {
   return true;
 }
 
+bool IsPrefixOpsPath(const ge::OpDesc &op_desc) {
+  return false; // 全模块代码上线时候删除，当前还不支持分包
+  string ops_path_name_prefix = "";
+  (void)ge::AttrUtils::GetStr(op_desc, OPS_PATH_NAME_PREFIX, ops_path_name_prefix);
+  bool ret = ops_path_name_prefix != "";
+  if (ret) {
+    size_t pos = ops_path_name_prefix.find("_");
+    if (pos != string::npos) {
+      ops_path_name_prefix = ops_path_name_prefix.substr(static_cast<size_t>(pos + 1));
+      FE_LOGD("Node[%s, %s] after substr, ops_path_name_prefix:[%s]",
+      op_desc.GetNamePtr(), op_desc.GetTypePtr(), ops_path_name_prefix.c_str());
+    } else {
+      FE_LOGW("Node[%s, %s] ops_path_name_prefix:[%s] is not in the expected format",
+      ops_path_name_prefix.c_str(), op_desc.GetNamePtr(), op_desc.GetTypePtr());
+    }
+  }
+  return ret;
+}
+
 bool IsDumpableOp(const ge::OpDescPtr &op_desc) {
   bool isDumpAble = false;
   return ge::AttrUtils::GetBool(op_desc, kAttrDumpAble, isDumpAble) && isDumpAble;
