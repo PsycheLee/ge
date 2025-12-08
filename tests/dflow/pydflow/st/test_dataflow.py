@@ -166,7 +166,7 @@ class TestDataFlow(unittest.TestCase):
             print(e.__repr__())
         except df.DfException as e:
             self.assertEqual(e.error_code, NOT_INIT)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         invoke_graph = df.FlowGraph([output1])
         flow_graph_pp = df.FlowGraphProcessPoint(invoke_graph)

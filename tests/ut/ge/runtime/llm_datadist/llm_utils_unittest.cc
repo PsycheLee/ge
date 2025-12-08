@@ -53,7 +53,7 @@ class LLMUtilsTest : public ::testing::Test {
     (void)realpath("../tests/ut/ge/runtime/llm_datadist/json_file/deploy_cluster_info.json", deploy_cluster_path);
     std::map<ge::AscendString, ge::AscendString> options = {
         {"ge.exec.deviceId", "0"},
-        {"ge.socVersion", "Ascend910B1"},
+        {"ge.socVersion", "TestSocType1"},
         {"ge.graphRunMode", "0"},
         {llm::LLM_OPTION_ROLE, server_type.c_str()},
         {llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_path},
@@ -168,7 +168,7 @@ TEST_F(LLMUtilsTest, TestLlmUitls) {
 TEST_F(LLMUtilsTest, TestParserOptions) {
     // 构建选项参数
   const std::map<ge::AscendString, ge::AscendString> llm_options = {
-      {"ge.socVersion", "Ascend910B1"},
+      {"ge.socVersion", "TestSocType1"},
       {"ge.graphRunMode", "0"},
       {llm::LLM_OPTION_ROLE, "decoder"},
       {"ge.distributed_cluster_build", "1"},
@@ -189,7 +189,7 @@ TEST_F(LLMUtilsTest, TestParserOptions) {
 TEST_F(LLMUtilsTest, TestGeApiBase) {
   llm::GeApi test_api;
   const std::map<ge::AscendString, ge::AscendString> options = {
-      {"ge.socVersion", "Ascend910B1"},
+      {"ge.socVersion", "TestSocType1"},
       {"ge.graphRunMode", "0"}
   };
   test_api.Initialize(options);

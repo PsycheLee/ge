@@ -27,12 +27,10 @@ SHAPE_INVALID = 145021
 
 class TestInit(unittest.TestCase):
     def test_with_ok_flow_options(self):
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         self.assertIn("ge.exec.deviceId", df.dataflow._global_options)
         self.assertEqual(df.dataflow._global_options["ge.exec.deviceId"], "0")
-        self.assertIn("ge.socVersion", df.dataflow._global_options)
-        self.assertEqual(df.dataflow._global_options["ge.socVersion"], "Ascend310P3")
         self.assertIn("ge.graphRunMode", df.dataflow._global_options)
         self.assertEqual(df.dataflow._global_options["ge.graphRunMode"], "0")
 
@@ -60,7 +58,7 @@ class TestInit(unittest.TestCase):
 
 class TestFinalize(unittest.TestCase):
     def test_ok(self):
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         self.assertIsNotNone(df.dataflow._global_options)
         df.finalize()
@@ -104,7 +102,7 @@ class TestFlowGraphProcessPoint(unittest.TestCase):
         data1 = df.FlowData(name="test_flow_graph_data1")
         flow_node = df.FlowNode(2, 1, "test_flow_graph_node")
         output = flow_node(data, data1)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output])
         flow_graph_pp = df.FlowGraphProcessPoint(graph)
@@ -398,7 +396,7 @@ class TestFlowGraph(unittest.TestCase):
             df.FlowGraph([output])
         except df.DfException as e:
             self.assertEqual(e.error_code, NOT_INIT)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output])
         self.assertRaises(df.DfException, df.FlowGraph, [1])
@@ -423,7 +421,7 @@ class TestFlowGraph(unittest.TestCase):
         data2 = df.FlowData(name="test_flow_graph_data2")
         flow_node = df.FlowNode(2, 1, "test_flow_graph_node")
         output = flow_node(data, data1)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output])
         flow_info = df.FlowInfo()
@@ -470,7 +468,7 @@ class TestFlowGraph(unittest.TestCase):
         data = df.FlowData(name="test_flow_graph_data")
         flow_node = df.FlowNode(2, 1, "test_flow_graph_node")
         output = flow_node(data, data)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output])
         flow_info = df.FlowInfo()
@@ -487,7 +485,7 @@ class TestFlowGraph(unittest.TestCase):
         data = df.FlowData(name="test_flow_graph_data")
         flow_node = df.FlowNode(2, 2, "test_flow_graph_node")
         output0, output1 = flow_node(data, data)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output0, output1])
         ret = graph.feed_data({data: 1})
@@ -509,7 +507,7 @@ class TestFlowGraph(unittest.TestCase):
         data = df.FlowData(name="test_set_contains_n_mapping_node")
         flow_node = df.FlowNode(2, 2, "test_flow_graph_node")
         output0, output1 = flow_node(data, data)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output0, output1])
         graph.set_contains_n_mapping_node(True)
@@ -522,7 +520,7 @@ class TestFlowGraph(unittest.TestCase):
         data = df.FlowData(name="test_set_exception_catch")
         flow_node = df.FlowNode(2, 2, "test_flow_graph_node")
         output0, output1 = flow_node(data, data)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output0, output1])
         graph.set_exception_catch(True)
@@ -535,7 +533,7 @@ class TestFlowGraph(unittest.TestCase):
         data = df.FlowData(name="test_set_inputs_align_attrs")
         flow_node = df.FlowNode(2, 2, "test_flow_graph_node")
         output0, output1 = flow_node(data, data)
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         graph = df.FlowGraph([output0, output1], graphpp_builder_async=True)
         self.assertRaises(df.DfException, graph.set_inputs_align_attrs, -1, 60 * 1000)
@@ -553,7 +551,7 @@ class TestFlowGraph(unittest.TestCase):
         df.finalize()
 
     def test_output_mapping(self):
-        flow_options = {"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"}
+        flow_options = {"ge.exec.deviceId": "0"}
         df.init(flow_options)
         data = df.FlowData(name="test_data")
         node0 = df.FlowNode(2, 3, "test_flow_graph_node0")

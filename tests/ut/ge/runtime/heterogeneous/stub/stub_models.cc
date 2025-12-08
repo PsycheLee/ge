@@ -412,7 +412,7 @@ void StubModels::BuildModel(Graph &graph, ModelBufferData &model_buffer_data) {
   AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
   GeGenerator ge_generator;
   std::map<std::string, std::string> options;
-  options.emplace(ge::SOC_VERSION, "Ascend910");
+  options.emplace(ge::SOC_VERSION, "TestSocType1");
   ge_generator.Initialize(options);
   auto ret = ge_generator.GenerateOnlineModel(graph, {}, model_buffer_data);
 
