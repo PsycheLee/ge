@@ -3376,7 +3376,7 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 }
 
 // run graph async on session
-Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs,
+Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> inputs,
     uint64_t session_id, RunAsyncCallbackV2 callback) {
   GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
 
@@ -3390,7 +3390,7 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge
   args->graph_id = graph_id;
   args->session_id = session_id;
   args->error_context = error_message::GetErrMgrContext();
-  args->input_tensor = std::move(TensorTransUtils::ShareFromGertTenosrs(inputs));
+  args->input_tensor = std::move(inputs);
   args->context = GetThreadLocalContext();
   args->callback = callback;
 
