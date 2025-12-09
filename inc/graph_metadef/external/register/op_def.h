@@ -110,7 +110,6 @@ enum class ScalarType : uint32_t {
 enum class HcclServerType : uint32_t {
   AICPU = 0,
   AICORE = 1,
-  CCU = 2,
   MAX
 };
 
@@ -431,7 +430,6 @@ public:
   optiling::OP_CHECK_FUNC &GetOpSupportInfo(void);
   optiling::OP_CHECK_FUNC &GetOpSpecInfo(void);
   optiling::PARAM_GENERALIZE_FUNC &GetParamGeneralize(void);
-  bool GetZeroEleOutputLaunchFlag(void);
   OpAICoreDef &AddConfig(const char *soc);
   OpAICoreDef &AddConfig(const char *soc, OpAICoreConfig &aicore_config);
 
@@ -445,6 +443,7 @@ private:
   friend class OpParamTrunk;
   friend class OpDef;
 
+  bool GetZeroEleOutputLaunchFlag(void);
   std::map<ge::AscendString, OpAICoreConfig> &GetAICoreConfigs(void);
   void Log(const char *op_type, const char *info) const;
 
