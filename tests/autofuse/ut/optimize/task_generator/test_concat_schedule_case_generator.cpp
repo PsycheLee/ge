@@ -900,6 +900,120 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatBackwardFusion) {
   EXPECT_EQ(cg1->GetAllNodesSize(), 30UL);
 }
 
+TEST_F(ConcatScheduleCaseGeneratorTest, ConcatBackwardFusion_WithSameLoad) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s1_1 = ge::Symbol("s1_1");
+  auto s1_2 = ge::Symbol("s1_2");
+  auto s1_3 = ge::Symbol(1);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z1_1 = graph.CreateAxis("z1_1", s1_1);
+  auto z1_2 = graph.CreateAxis("z1_2", s1_2);
+  auto z1_3 = graph.CreateAxis("z1_3", s1_3);
+
+  Data data0("data0", graph);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+
+  Load load1("load1");
+  load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id, z1_1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1_1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.repeats = {s0, s1_1};
+  *load1.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Load load2("load2");
+  load2.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2.y.dtype = ge::DT_FLOAT16;
+  load2.x = data0.y;
+  load2.attr.sched.axis = {z0.id, z1_2.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.axis = {z0.id, z1_2.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.repeats = {s0, s1_2};
+  *load2.y.strides = {s1_2, ge::sym::kSymbolOne};
+
+  Load load3("load3");
+  load3.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load3.y.dtype = ge::DT_FLOAT16;
+  load3.x = data0.y;
+  load3.attr.sched.axis = {z0.id, z1_3.id};
+  load3.y.dtype = ge::DT_FLOAT16;
+  *load3.y.axis = {z0.id, z1_3.id};
+  load3.y.dtype = ge::DT_FLOAT16;
+  *load3.y.repeats = {s0, s1_3};
+  *load3.y.strides = {s1_3, ge::sym::kSymbolOne};
+
+  Concat concat("concat");
+  concat.attr.api.compute_type = ge::ComputeType::kComputeConcat;
+  concat.y.dtype = ge::DT_FLOAT16;
+  concat.x = {load1.y, load2.y, load3.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, ge::sym::kSymbolOne};
+
+  Broadcast brc("brc");
+  brc.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  brc.y.dtype = ge::DT_FLOAT16;
+  brc.x = load3.y;
+  brc.attr.sched.axis = {z0.id, z1.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.axis = {z0.id, z1.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.repeats = {s0, s1};
+  *brc.y.strides = {s1, ge::sym::kSymbolOne};
+
+  Add add("add");
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add.y.dtype = ge::DT_FLOAT16;
+  add.x1 = concat.y;
+  add.x2 = brc.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.repeats = {s0, s1};
+  *add.y.strides = {s1, ge::sym::kSymbolOne};
+
+  Store store("store_1");
+  store.y.dtype = ge::DT_FLOAT16;
+  store.x = add.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, ge::sym::kSymbolOne};
+
+  Output out("out");
+  out.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+
+  optimize::ConcatFusionCaseGenerator generator;
+  std::vector<AscGraph> generated_graphs;
+  std::vector<std::string> score_functions;
+  EXPECT_EQ(generator.Generate(graph, generated_graphs, score_functions), ge::SUCCESS);
+  ASSERT_EQ(generated_graphs.size(), 3UL);
+  for (size_t i = 0; i < generated_graphs.size(); i++) {
+    auto cg = ge::AscGraphUtils::GetComputeGraph(generated_graphs[i]);
+    auto add_node = cg->FindFirstNodeMatchType("Add");
+    ASSERT_TRUE(add_node != nullptr);
+    EXPECT_EQ(add_node->GetInDataNodesSize(), 2);
+  }
+}
+
 TEST_F(ConcatScheduleCaseGeneratorTest, ConcatScoreFunc) {
   ge::AscGraph graph("concat_last_dim_graph");
 

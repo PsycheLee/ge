@@ -54,7 +54,7 @@ void HandleIdentifier(const std::string &s, size_t &i, std::vector<std::string> 
 }
 
 // 词法分析器
-std::vector<std::string> Parser::Tokenize(const std::string &s) {
+std::vector<std::string> Parser::Tokenize(const std::string &s) const {
   std::vector<std::string> tokens;
   for (size_t i = 0; i < s.size();) {
     if (isspace(s[i])) {

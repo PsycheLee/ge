@@ -196,7 +196,7 @@ Status ConcatFusionCaseGenerator::ConvertSingleInput(ascir::HintGraph &owner_gra
   auto replace_axis = owner_graph.FindAxis(repeat_to_axis_id[input_repeat]);
   GE_ASSERT_NOTNULL(replace_axis);
 
-  return ReplaceWithStore(owner_graph, concat_node, concat_in_anchor, *replace_axis);
+  return ReplaceWithStore(concat_node, concat_in_anchor, *replace_axis);
 }
 
 Status ConcatFusionCaseGenerator::ConvertConcatToStores(ascir::HintGraph &owner_graph,
@@ -297,7 +297,7 @@ Status ConcatFusionCaseGenerator::PropagateAxisChanges(ge::Node *start_node,
   return ge::SUCCESS;
 }
 
-Status ConcatFusionCaseGenerator::ReplaceWithStore(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &concat_node,
+Status ConcatFusionCaseGenerator::ReplaceWithStore(const ge::AscNodePtr &concat_node,
                                                    const ge::InDataAnchorPtr &concat_in_anchor,
                                                    const ge::Axis &replace_axis) {
   const auto in_index = concat_in_anchor->GetIdx();
@@ -312,10 +312,12 @@ Status ConcatFusionCaseGenerator::ReplaceWithStore(::ascir::ImplGraph &owner_gra
   std::vector<ge::InDataAnchorPtr> dst_in_anchors;
   auto src_node = dynamic_cast<ge::AscNode *>(src_out_anchor->GetOwnerNodeBarePtr());
   GE_ASSERT_NOTNULL(src_node);
+  std::unordered_map<std::string, ge::NodePtr> name_to_new_node;
   GE_ASSERT_SUCCESS(
-      CloneNonConcatNodes(owner_graph, post_concat_nodes_, replace_axis, in_index, dst_in_anchors, new_axis_ids));
+      CloneNonConcatNodes(replace_axis, in_index, dst_in_anchors, new_axis_ids, name_to_new_node));
   for (const auto &peer_in_anchor : dst_in_anchors) {
     GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_out_anchor, peer_in_anchor));
+    GE_ASSERT_SUCCESS(ReconnectIfShareSameAncestor(name_to_new_node, peer_in_anchor));
   }
   return ge::SUCCESS;
 }
@@ -352,8 +354,12 @@ Status ConcatFusionCaseGenerator::ReplaceWithConcat(ascir::ImplGraph &owner_grap
          ge::SymbolicUtils::ToString(new_concat_axis.size).c_str());
   std::vector<ge::InDataAnchorPtr> dst_in_anchors;
   GE_ASSERT_SUCCESS(ReplaceAxis(new_concat_node, concat_dim_, new_concat_axis, new_axis_ids));
+  std::unordered_map<std::string, ge::NodePtr> name_to_new_node;
   GE_ASSERT_SUCCESS(
-      CloneNonConcatNodes(owner_graph, post_concat_nodes_, new_concat_axis, start, dst_in_anchors, new_axis_ids));
+      CloneNonConcatNodes(new_concat_axis, start, dst_in_anchors, new_axis_ids, name_to_new_node));
+  for (const auto &in_anchor : new_concat_node->GetAllInDataAnchors()) {
+    GE_ASSERT_SUCCESS(ReconnectIfShareSameAncestor(name_to_new_node, in_anchor));
+  }
   for (const auto &peer_in_anchor : dst_in_anchors) {
     GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(new_concat_node->GetOutDataAnchor(0), peer_in_anchor));
   }
@@ -457,24 +463,27 @@ ge::Status ConcatFusionCaseGenerator::CollectBackwardNodes(const ge::NodePtr &co
   return ge::SUCCESS;
 }
 
-Status ConcatFusionCaseGenerator::CloneNonConcatNodes(::ascir::ImplGraph &owner_graph,
-                                                      const std::vector<ge::AscNodePtr> &nodes,
-                                                      const ge::Axis &new_axis,
+Status ConcatFusionCaseGenerator::CloneNonConcatNodes(const ge::Axis &new_axis,
                                                       size_t index,
                                                       std::vector<ge::InDataAnchorPtr> &in_anchors,
-                                                      const std::vector<ascir::AxisId> &new_axis_ids) {
+                                                      const std::vector<ascir::AxisId> &new_axis_ids,
+                                                      std::unordered_map<std::string, ge::NodePtr> &name_to_new_node) {
+  GE_ASSERT_TRUE(!post_concat_nodes_.empty());
+  ascir::ImplGraph owner_graph("owner_graph");
+  GE_ASSERT_SUCCESS(ge::AscGraphUtils::FromComputeGraph(post_concat_nodes_.front()->GetOwnerComputeGraph(), owner_graph));
   std::string suffix;
   if (index != 0UL) {
     suffix = "_split_" + std::to_string(index);
   }
   std::unordered_map<std::string, ge::NodePtr> all_new_nodes;
-  for (const auto &asc_node : nodes) {
+  for (const auto &asc_node : post_concat_nodes_) {
     const auto &op_desc = ge::GraphUtils::CopyOpDesc(asc_node->GetOpDesc(), nullptr);
     GE_CHECK_NOTNULL(op_desc);
     op_desc->SetName(asc_node->GetName() + suffix);
     ge::Operator op = ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
     auto dst_new_node = owner_graph.AddNode(op);
     all_new_nodes[dst_new_node->GetName()] = dst_new_node;
+    name_to_new_node[asc_node->GetName()] = dst_new_node;
     GE_ASSERT_TRUE(ge::AscGraph::CopyAscNodeTensorAttr(asc_node, dst_new_node),
                    "DoCopyAscNodeTensorAttr failed, node = %s[%s]",
                    asc_node->GetNamePtr(), asc_node->GetTypePtr());
@@ -502,7 +511,7 @@ Status ConcatFusionCaseGenerator::CloneNonConcatNodes(::ascir::ImplGraph &owner_
       GE_ASSERT_SUCCESS(ReplaceAxis(dst_new_node, concat_dim_, new_axis, new_axis_ids));
     }
   }
-  for (const auto &src_node : nodes) {
+  for (const auto &src_node : post_concat_nodes_) {
     GE_CHK_STATUS_RET(ge::GraphUtils::RelinkGraphEdges(src_node, suffix, all_new_nodes), "RelinkGraphEdges failed");
   }
   return ge::SUCCESS;
@@ -670,5 +679,19 @@ bool ConcatFusionCaseGenerator::IsSmallBlock(const ge::AscNodePtr &concat_node, 
   GELOGI("output shape = %s, concat_dim = %zu, is_small_block = %d", ge::ToString(output_repeats).c_str(), concat_dim,
          static_cast<int32_t>(is_small_block));
   return is_small_block;
+}
+
+Status ConcatFusionCaseGenerator::ReconnectIfShareSameAncestor(
+    const std::unordered_map<std::string, ge::NodePtr> &name_to_node, const ge::InDataAnchorPtr &in_anchor) {
+  auto src_anchor = in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src_anchor);
+  auto src_node = src_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(src_node);
+  const auto &it = name_to_node.find(src_node->GetName());
+  if (it != name_to_node.end()) {
+    in_anchor->UnlinkAll();
+    GE_ASSERT_GRAPH_SUCCESS(in_anchor->LinkFrom(it->second->GetOutDataAnchor(src_anchor->GetIdx())));
+  }
+  return ge::SUCCESS;
 }
 } // namespace optimize

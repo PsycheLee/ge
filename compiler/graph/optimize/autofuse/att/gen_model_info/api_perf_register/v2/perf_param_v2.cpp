@@ -59,7 +59,7 @@ Expr PerfParamTableV2::GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, 
   return mte2_pipe_head;
 }
 // 当前仅根据输出类型来判断
-const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetVfInstructPerfTable() {
+const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetVfInstructPerfTable() const {
   static const std::map<std::string, std::vector<VfInstructPerf>> kVfInstructPerfTable = {
       {
           kAdd,

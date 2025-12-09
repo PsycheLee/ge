@@ -458,11 +458,11 @@ graphStatus ShapeEnvAttr::AppendSymbolCheckInfo(const ge::Expression &expr,
   return GRAPH_SUCCESS;
 }
 
-void ShapeEnvAttr::SetGuardDfxContextInfo(const std::string &guard_dfx_info) {
+void ShapeEnvAttr::SetGuardDfxContextInfo(const std::string &guard_dfx_info) const {
   guard_dfx_info_ = guard_dfx_info;
 }
 
-void ShapeEnvAttr::ClearGuardDfxContextInfo() {
+void ShapeEnvAttr::ClearGuardDfxContextInfo() const {
   guard_dfx_info_.clear();
 }
 

@@ -431,7 +431,6 @@ public:
   optiling::OP_CHECK_FUNC &GetOpSupportInfo(void);
   optiling::OP_CHECK_FUNC &GetOpSpecInfo(void);
   optiling::PARAM_GENERALIZE_FUNC &GetParamGeneralize(void);
-  bool GetZeroEleOutputLaunchFlag(void);
   OpAICoreDef &AddConfig(const char *soc);
   OpAICoreDef &AddConfig(const char *soc, OpAICoreConfig &aicore_config);
 
@@ -447,7 +446,7 @@ private:
 
   std::map<ge::AscendString, OpAICoreConfig> &GetAICoreConfigs(void);
   void Log(const char *op_type, const char *info) const;
-
+  bool GetZeroEleOutputLaunchFlag(void);
   std::unique_ptr<OpAICoreDefImpl> impl_;
 };
 

@@ -114,7 +114,7 @@ class DecomposeLargeConstPass {
     const auto dtype_size = ge::GetSizeByDataType(value->GetTensorDesc().GetDataType());
     const auto num_elements = new_const_shape.IsScalar() ? 1 : new_const_shape.GetShapeSize();
     new_const_tensor->SetData(buffer, dtype_size * num_elements);
-    const auto op_desc = OpDescUtils::CreateConstOp(new_const_tensor);
+    const auto op_desc = OpDescUtils::CreateConstOpZeroCopy(new_const_tensor);
     GE_ASSERT_NOTNULL(op_desc);
     const auto new_const_node = graph->AddNode(op_desc);
     return new_const_node;
@@ -128,7 +128,7 @@ class DecomposeLargeConstPass {
     tensor_desc.Update(multiple_tensor_shape, FORMAT_ND, DT_INT64);
     tensor_desc.SetOriginShape(multiple_tensor_shape);
     multiple_tensor->SetData(PtrToPtr<int64_t, uint8_t>(multiples.data()), multiples.size() * sizeof(int64_t));
-    const auto op_desc = OpDescUtils::CreateConstOp(multiple_tensor);
+    const auto op_desc = OpDescUtils::CreateConstOpZeroCopy(multiple_tensor);
     GE_ASSERT_NOTNULL(op_desc);
     auto multiple_node = graph->AddNode(op_desc);
     return multiple_node;
@@ -142,7 +142,10 @@ class DecomposeLargeConstPass {
     GE_ASSERT_NOTNULL(new_const_node);
     GELOGD("value node %s added, shape = [%s]", new_const_node->GetNamePtr(),
            new_const_node->GetOpDesc()->GetOutputDesc(0).GetShape().ToString().c_str());
-
+    bool is_from_constant_folding = false;
+    const std::string kAttrName = "_is_from_constant_folding";
+    (void)AttrUtils::GetBool(node->GetOpDesc(), kAttrName, is_from_constant_folding);
+    (void)AttrUtils::SetBool(new_const_node->GetOpDesc(), kAttrName, is_from_constant_folding);
     const auto multiple_node = AddShapeNode(graph, tile_multiples);
     GE_ASSERT_NOTNULL(multiple_node);
     GELOGD("multiple node %s added, shape = [%s], value = %s", multiple_node->GetNamePtr(),
@@ -214,7 +217,9 @@ Status DecomposeLargeConstPass::TryDecompose(const NodePtr &node, bool &decompos
   const auto &op_desc = node->GetOpDesc();
   const auto &shape = op_desc->GetOutputDesc(0).GetShape();
   const auto dtype_size = ge::GetSizeByDataType(op_desc->GetOutputDesc(0).GetDataType());
-  GE_WARN_ASSERT(dtype_size > 0);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(dtype_size <= 0, SUCCESS, "skip process node: %s, dtype %s is not supported",
+                                 node->GetName().c_str(),
+                                 TypeUtils::DataTypeToSerialString(op_desc->GetOutputDesc(0).GetDataType()).c_str());
   const auto need_decompose = ((shape.GetShapeSize() * dtype_size) >= kLargeConstThreshold);
   GELOGD("const node: %s, element_num = %ld, dtype_size = %d, need decompose = %d", node->GetNamePtr(),
          shape.GetShapeSize(), dtype_size, need_decompose);

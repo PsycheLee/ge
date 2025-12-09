@@ -68,13 +68,13 @@ class SplitRegApiCall : public ApiCall {
                                                   SplitTiling &tiling,
                                                   const Tiler &tiler,
                                                   std::stringstream &ss);                                                           
-  static ge::Status GenerateDefault(const vector<std::reference_wrapper<const Tensor>> &inputs,
-                                    const Tensor &y,
+  static ge::Status GenerateDefault(const vector<std::reference_wrapper<const Tensor>> &outputs,
+                                    const Tensor &x,
                                     SplitTiling &tiling,
                                     const TPipe &t_pipe,
                                     std::stringstream &ss);
   static void DefineSplitTiling(SplitTiling &tiling, const Tiler &tiler, std::stringstream &ss);
-  static void GenDstAddrs(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  static void GenDstAddrs(const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                           const std::string &dtype_name,
                           std::stringstream &ss);
   static bool NeedB8ToB16(SplitTiling &tiling); 

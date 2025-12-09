@@ -283,8 +283,8 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
   while (ep != nullptr) {
     PrepareOutputs(*ep, *outputs, ge_tensors);
     outputs = (ep->IsLast()) ? task.rt_outputs : outputs;
-    const bool need_malloc_outputs = (!has_allocator && !ep->IsLast());
-    GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *inputs, *outputs, ep, need_malloc_outputs));
+    const bool need_malloc_outputs_local = (!has_allocator && !ep->IsLast());
+    GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *inputs, *outputs, ep, need_malloc_outputs_local));
     for (size_t i = 0U; i < ge_tensors.size(); ++i) {
       GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]));
     }
@@ -321,7 +321,7 @@ Status JitExecutor::MallocOutputsForStatic(uint32_t guarded_ep_instance_id, cons
   return SUCCESS;
 }
 
-Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, rtStream_t const stream,
+Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
                                                 const std::vector<gert::Tensor> &inputs,
                                                 std::vector<gert::Tensor> &outputs, ExecutionPoint *ep,
                                                 bool need_malloc_output) {

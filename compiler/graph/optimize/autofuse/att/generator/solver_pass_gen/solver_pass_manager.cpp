@@ -444,7 +444,7 @@ std::string SolverPassManager::GenCommonBaseClassesFunc(std::vector<ArgsManager>
   for (uint32_t i = 0U; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);
     if (IsNeedSolver(args_managers, type)) {
-      base_classes += GetSolverFunc(type, open_dt);
+      base_classes += GetSolverFunc(type);
     }
   }
   return base_classes;

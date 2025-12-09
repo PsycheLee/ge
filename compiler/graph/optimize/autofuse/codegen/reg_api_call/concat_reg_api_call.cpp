@@ -30,7 +30,7 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   std::stringstream ss;
   if (CanConcatOneAxis(inputs, y)) {
     // 单维首轴concat
-    GE_ASSERT_SUCCESS(GenerateForOneAxis(inputs, y, tpipe.tiler, ss));
+    GE_ASSERT_SUCCESS(GenerateForOneAxis(inputs, y, ss));
     result = ss.str();
     return ge::SUCCESS;
   }
@@ -197,7 +197,7 @@ void ConcatRegApiCall::GenSrcAddrs(const vector<std::reference_wrapper<const Ten
 }
 
 Status ConcatRegApiCall::GenerateForOneAxis(const vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y,
-                                            const Tiler &tiler, std::stringstream &ss) {
+                                            std::stringstream &ss) {
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
                     static_cast<int32_t>(y.dtype));

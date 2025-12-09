@@ -316,6 +316,7 @@ target_link_libraries(ut_parser_common PRIVATE
     ascend_protobuf
     json
     mmpa_headers
+    opp_registry
 )
 
 
