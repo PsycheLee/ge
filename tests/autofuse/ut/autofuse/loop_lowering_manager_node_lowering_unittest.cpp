@@ -2806,10 +2806,10 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringInt32) {
 TEST_F(LoopNodeLoweringUT, TransposeLowering1) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2"});
+    x.SetSymbolShape({"16", "32", "64"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{1, 0, 2});
     auto transpose = es::Transpose(x, perms);
-    transpose.SetSymbolShape({"s1", "s0", "s2"});
+    transpose.SetSymbolShape({"32", "16", "64"});
     es_graph_->SetOutput(transpose, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -2832,13 +2832,13 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "1"});
-    data1.SetSymbolShape({"s0", "s1", "s2"});
+    data0.SetSymbolShape({"16", "64", "1"});
+    data1.SetSymbolShape({"16", "64", "32"});
     auto add = es::Add(data0, data1);
-    add.SetSymbolShape({"s0", "s1", "s2"});
+    add.SetSymbolShape({"16", "64", "32"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{0, 2, 1});
     auto transpose = es::Transpose(add, perms);
-    transpose.SetSymbolShape({"s0", "s2", "s1"});
+    transpose.SetSymbolShape({"16", "32", "64"});
     es_graph_->SetOutput(transpose, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -2869,14 +2869,14 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
 TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data0.SetSymbolShape({"16", "32", "64"});
     auto abs0 = es::Abs(data0);
-    abs0.SetSymbolShape({"s0", "s1", "s2"});
+    abs0.SetSymbolShape({"16", "32", "64"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{0, 2, 1});
     auto transpose = es::Transpose(abs0, perms);
-    transpose.SetSymbolShape({"s0", "s2", "s1"});
+    transpose.SetSymbolShape({"16", "64", "32"});
     auto abs1 = es::Abs(transpose);
-    abs1.SetSymbolShape({"s0", "s2", "s1"});
+    abs1.SetSymbolShape({"16", "64", "32"});
     es_graph_->SetOutput(abs1, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -2914,14 +2914,14 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
 TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "1"});
+    data0.SetSymbolShape({"16", "32", "1"});
     auto abs0 = es::Abs(data0);
-    abs0.SetSymbolShape({"s0", "s1", "1"});
+    abs0.SetSymbolShape({"16", "32", "1"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{0, 2, 1});
     auto transpose = es::Transpose(abs0, perms);
-    transpose.SetSymbolShape({"s0", "1", "s1"});
+    transpose.SetSymbolShape({"16", "1", "32"});
     auto abs1 = es::Abs(transpose);
-    abs1.SetSymbolShape({"s0", "1", "s1"});
+    abs1.SetSymbolShape({"16", "1", "32"});
     es_graph_->SetOutput(abs1, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -2959,14 +2959,14 @@ TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering) {
 TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering1) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "s0", "s1", "s2"});
+    data0.SetSymbolShape({"1", "32", "64", "128"});
     auto abs0 = es::Abs(data0);
-    abs0.SetSymbolShape({"1", "s0", "s1", "s2"});
+    abs0.SetSymbolShape({"1", "32", "64", "128"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT64, {4}, std::vector<int64_t>{1, 2, 0, 3});
     auto transpose = es::Transpose(abs0, perms);
-    transpose.SetSymbolShape({"s0", "s1", "1", "s2"});
+    transpose.SetSymbolShape({"32", "64", "1", "128"});
     auto abs1 = es::Abs(transpose);
-    abs1.SetSymbolShape({"s0", "s1", "1", "s2"});
+    abs1.SetSymbolShape({"32", "64", "1", "128"});
     es_graph_->SetOutput(abs1, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -3004,10 +3004,10 @@ TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering1) {
 TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1"});
+    x.SetSymbolShape({"16", "32"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT32, {2}, std::vector<int32_t>{1, 0});
     auto transpose = es::Transpose(x, perms);
-    transpose.SetSymbolShape({"s1", "s0"});
+    transpose.SetSymbolShape({"32", "16"});
     es_graph_->SetOutput(transpose, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -3029,10 +3029,10 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
 TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    x.SetSymbolShape({"16", "32", "64", "128"});
     auto perms = CreateConst(*es_graph_, ge::DT_INT32, {4}, std::vector<int32_t>{0, 1, 3, 2});
     auto transpose = es::Transpose(x, perms);
-    transpose.SetSymbolShape({"s0", "s1", "s3", "s2"});
+    transpose.SetSymbolShape({"16", "32", "128", "64"});
     es_graph_->SetOutput(transpose, 0);
   }();
   ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
