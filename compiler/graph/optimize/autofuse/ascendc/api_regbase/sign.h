@@ -14,7 +14,7 @@
 template <typename T>
 inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                   const uint32_t size, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  if constexpr (std::is_same_v<T, half> || std::is_same_v<T, float>) {
+  if constexpr (std::is_same_v<T, half> || std::is_same_v<T, float> || std::is_same_v<T, int64_t>) {
     // AscendApi 支持 half/float/int64类型直接调用
     AscendC::Sign(dst, src, tmp_buf, size);
     return;
