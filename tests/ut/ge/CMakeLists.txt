@@ -813,7 +813,6 @@ set(SINGLE_OP_SRC_FILES
 set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/base/utils/data_flow_utils.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/config_parser.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/common/config/rank_table_file_parser.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/numa_config_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/configurations.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/device_debug_config.cc"
@@ -1377,7 +1376,6 @@ SET(DFLOW_SESSION_TEST_FILES
 
 SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/common/config/config_parser_unittest.cc
-        runtime/heterogeneous/common/config/rank_table_file_unittest.cc
         runtime/heterogeneous/common/config/configurations_unittest.cc
         runtime/heterogeneous/common/config/numa_config_manager_unittest.cpp
         runtime/heterogeneous/common/config/device_debug_config_unittest.cc

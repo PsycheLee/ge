@@ -22,10 +22,7 @@ add_dependencies(cpu_compiler
 
 target_compile_definitions(cpu_compiler PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
-    REUSE_MEMORY=1
-    FMK_SUPPORT_DUMP
     google=ascend_private
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(cpu_compiler PRIVATE
