@@ -16,6 +16,7 @@
 #include "common/checker.h"
 #include "graph/shape_refiner.h"
 #include "graph/passes/base_pass.h"
+#include "graph/ir_definitions_recover.h"
 #include "graph/passes/shape_optimize/infershape_pass.h"
 namespace ge {
 namespace {
@@ -68,6 +69,7 @@ Status GeUtils::InferShape(const Graph &graph, const std::vector<Shape> &input_s
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   GE_ASSERT_SUCCESS(RefreshGraphInputShapes(compute_graph, input_shape));
+  GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(compute_graph), "Failed to recover ir definitions");
 
   GEPass ge_passes(compute_graph);
   NamesToPass names_to_passes;
