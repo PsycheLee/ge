@@ -9,7 +9,6 @@
 
 #include <fstream>
 #include <regex>
-#include <sys/stat.h>
 #include "om2_codegen.h"
 #include "common/helper/om2/om2_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
@@ -23,6 +22,7 @@
 namespace ge {
 namespace {
 const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");  // 允许字母、数字、_ / . -, 但禁止..
+// 支持所有类型的TaskInfo后移除
 bool IsSupportedTask(ModelTaskType model_task_type) {
   return model_task_type == ModelTaskType::MODEL_TASK_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
@@ -597,9 +597,9 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   runtime_ws_dir_ = runtime_ws_dir;
   std::string cpp_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.cpp";
   std::string so_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.so";
-  std::ofstream om2_cpp_file(cpp_file_path);
-  GE_ASSERT_TRUE(om2_cpp_file.good(), "Failed to open cpp file: %s", cpp_file_path.c_str());
   {
+    std::ofstream om2_cpp_file(cpp_file_path);
+    GE_ASSERT_TRUE(om2_cpp_file.good(), "Failed to open cpp file: %s", cpp_file_path.c_str());
     auto file_content = code_printer.GetOutputStr();
     om2_cpp_file << file_content << std::endl;
   }
