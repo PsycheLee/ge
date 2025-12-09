@@ -35,7 +35,7 @@ ge::Status NddmaTemplate::ReAlignVectorizedStrides(const ge::AscNodePtr &node) {
   for (auto vec_axis_id = static_cast<int64_t>(output_vec_axis.size() - 1); vec_axis_id >= 0; vec_axis_id--) {
     ge::Expression &vectorized_stride = output_attr.vectorized_strides.at(vec_axis_id);
     // 向量化轴的stride为0则不做处理
-    if (ge::SymbolicUtils::StaticCheckEq(vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(vectorized_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     // 获取当前轴的repeat
@@ -216,13 +216,13 @@ bool NddmaTemplate::IsSecondaryTailAxisAligned(const ge::AscNodePtr &node) {
   }
   const auto &penultimate_axis_vectorized_stride =
     node_output_attr.vectorized_strides.at(node_output_attr.vectorized_strides.size() - 2);
-  if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue
-    || ge::SymbolicUtils::StaticCheckEq(tail_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::kTrue) {
+  if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue
+    || ge::SymbolicUtils::StaticCheckEq(tail_axis_vectorized_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
     GELOGD("Node [%s] penultimate or tail axis vectorized stride is zero, skip.", node->GetNamePtr());
     return false;
   }
   if (ge::SymbolicUtils::StaticCheckEq(penultimate_axis_vectorized_stride,
-    ge::sym::Mul(tail_axis_repeat, tail_axis_vectorized_stride)) != ge::kTrue) {
+    ge::sym::Mul(tail_axis_repeat, tail_axis_vectorized_stride)) != ge::TriBool::kTrue) {
     GELOGD("Node [%s] tail axis has been aligned.", node->GetNamePtr());
     return true;
   }

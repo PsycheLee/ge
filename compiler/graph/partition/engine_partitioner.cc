@@ -421,8 +421,8 @@ Status ge::EnginePartitioner::MergeSubGraph(ge::ComputeGraphPtr &output_merged_c
   GraphPartitionInfo &graph_info = graph_2_graph_partition_info_[original_compute_graph];
   const auto &sub_graph_list = graph_2_subgraph_list_[original_compute_graph];
 
-  GE_ASSERT_TRUE(graph_info.mode_ == kMerging, "[Check][Param] Cannot call merging in partition mode, as mode != %d",
-                 kMerging);
+  GE_ASSERT_TRUE(graph_info.mode_ == Mode::kMerging, "[Check][Param] Cannot call merging in partition mode, as mode != %d",
+                 Mode::kMerging);
   GELOGD("Graph merge starts.");
   ComputeGraphPtr new_sub_graph = MakeShared<ComputeGraph>(original_compute_graph->GetName());
   GE_CHECK_NOTNULL(new_sub_graph);
@@ -528,8 +528,8 @@ graphStatus ge::EnginePartitioner::MakeEndOpNode(const AnchorPtr &out_anchor, co
   GE_CHECK_NOTNULL(end_op_desc);
   // replace input_desc of end with owner node's desc
   int32_t output_index = ge::AnchorUtils::GetIdx(out_anchor);
-  bool is_need_update_desc = (output_index >= 0) && ((graph_info_.mode_ == kAtomicEnginePartitioning) ||
-                                                     (graph_info_.mode_ == kCompositeEnginePartitioning));
+  bool is_need_update_desc = (output_index >= 0) && ((graph_info_.mode_ == Mode::kAtomicEnginePartitioning) ||
+                                                     (graph_info_.mode_ == Mode::kCompositeEnginePartitioning));
   if (is_need_update_desc) {
     GE_ASSERT_GRAPH_SUCCESS(UpdateEndOpDesc(out_anchor->GetOwnerNode(), output_index, end_op_desc),
                             "[Update][EndOpDesc] failed, input index:%d, end_op_desc:%s", output_index,
@@ -554,8 +554,8 @@ graphStatus ge::EnginePartitioner::MakePldOpNode(const AnchorPtr &peer_in_anchor
   GE_CHECK_NOTNULL(pld_op_desc);
   // replace output_desc of pld with input node's output desc
   int32_t input_index = ge::AnchorUtils::GetIdx(peer_in_anchor);
-  bool is_need_update_desc = (input_index >= 0) && ((graph_info_.mode_ == kAtomicEnginePartitioning) ||
-                                                    (graph_info_.mode_ == kCompositeEnginePartitioning));
+  bool is_need_update_desc = (input_index >= 0) && ((graph_info_.mode_ == Mode::kAtomicEnginePartitioning) ||
+                                                    (graph_info_.mode_ == Mode::kCompositeEnginePartitioning));
   if (is_need_update_desc) {
     GE_ASSERT_GRAPH_SUCCESS(UpdatePldOpDesc(peer_in_anchor->GetOwnerNode(), input_index, pld_op_desc),
                             "[Update][PldOpDesc] failed, output index:%d, pld_op_desc:%s", input_index,
@@ -1250,7 +1250,7 @@ Status ge::EnginePartitioner::Partition(const ge::ComputeGraphPtr &compute_graph
   GE_CHECK_NOTNULL(compute_graph);
   GE_CHK_STATUS_RET(compute_graph->TopologicalSorting(), "TopologicalSorting for graph:%s failed",
                     compute_graph->GetName().c_str());
-  if (mode == EnginePartitioner::kCompositeEnginePartitioning) {
+  if (mode == EnginePartitioner::Mode::kCompositeEnginePartitioning) {
     GE_CHK_STATUS_RET(engine_placer_.AssignCompositeEngine(),
                       "[Partition][SubGraph] Assign composite engine for graph %s failed",
                       compute_graph->GetName().c_str());
@@ -1337,7 +1337,7 @@ Status ge::EnginePartitioner::PartitionSubGraph(const ge::ComputeGraphPtr &compu
   GELOGI("Graph Partition ends. Adding partitions to SubGraphInfo, got %zu sub graphs", output_subgraphs.size());
   partition_times_++;  // do not care over flow
   graph_2_graph_partition_info_[compute_graph] = std::move(graph_info_);
-  graph_2_graph_partition_info_[compute_graph].mode_ = kMerging;
+  graph_2_graph_partition_info_[compute_graph].mode_ = Mode::kMerging;
   graph_2_subgraph_list_[compute_graph] = std::move(output_subgraphs);
   return SUCCESS;
 }
@@ -1473,7 +1473,7 @@ void ge::EnginePartitioner::ClearAllPartitionData() {
 }
 
 const NodeEngineMap &EnginePartitioner::GetNodeEngineMap() const {
-  return engine_placer_.GetNodeEngineMap(graph_info_.mode_ == kCompositeEnginePartitioning);
+  return engine_placer_.GetNodeEngineMap(graph_info_.mode_ == Mode::kCompositeEnginePartitioning);
 }
 
 Status EnginePartitioner::UpdateCorrespondNodeInPartitions(const ComputeGraphPtr &compute_graph,
