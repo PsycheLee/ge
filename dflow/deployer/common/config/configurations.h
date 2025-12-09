@@ -22,7 +22,6 @@ struct DeviceConfig {
   int32_t hcom_device_id = 0;
   int32_t device_index = -1;
   std::string ipaddr;
-  int32_t rank_id = -1;
   std::string resource_type;
   int32_t os_id = 0;
   int64_t super_device_id = -1;
@@ -88,8 +87,6 @@ class Configurations {
 
   Status InitInformation();
 
-  Status InitWorkerInformation();
-
   std::vector<NodeConfig> GetAllNodeConfigs() const;
 
   const std::vector<NodeConfig> &GetRemoteNodeConfigs() const;
@@ -101,8 +98,6 @@ class Configurations {
   const NodeConfig &GetLocalNode() const;
 
   static bool IsServer();
-
-  bool IsExistRankTable();
 
   std::string GetDeployResDir();
 
