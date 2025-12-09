@@ -566,7 +566,7 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
     auto axis = GetAxis(tensor.vectorized_axis[i]);
     auto axis_pos = tensor.vectorized_axis_pos[i];
     auto axis_size = tensor.axis_size[axis_pos];
-    bool size_equal = ge::SymbolicUtils::StaticCheckEq(axis_size, axis.size_expr) == ge::kTrue;
+    bool size_equal = ge::SymbolicUtils::StaticCheckEq(axis_size, axis.size_expr) == ge::TriBool::kTrue;
     if (axis.type == Axis::Type::kAxisTypeTileInner || size_equal) {
       ss << "(" + axis.actual_size.Str() + " - 1)";
     } else {

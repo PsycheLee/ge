@@ -479,7 +479,7 @@ bool CheckAndGetDims(const std::vector<Expression> &long_dims, const std::vector
     string longdim_str;
     for (size_t i = dims_idx; i < long_dims.size(); i++) {
       longdim_str += " " + SymbolicUtils::ToString(long_dims[i]);
-      if (SymbolicUtils::StaticCheckEq(long_dims[i], short_dim) == kTrue && !is_exist[i]) {
+      if (SymbolicUtils::StaticCheckEq(long_dims[i], short_dim) == ge::TriBool::kTrue && !is_exist[i]) {
         is_find = true;
         is_exist[i] = true;
         dims_idx = i;
