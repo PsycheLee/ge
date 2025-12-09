@@ -2683,7 +2683,7 @@ TEST_F(OptimizerStV2, PowerScalar) {
   *pow1.y.strides = {s1, One};
 
   ge::ascir_op::Scalar pow_input2("pow_input2", graph);
-  pow_input2.ir_attr.SetValue("0");
+  pow_input2.ir_attr.SetValue("0.00000000000000000");
 
   ge::ascir_op::Pow pow2("pow2");
   pow2.x1 = pow1.y;

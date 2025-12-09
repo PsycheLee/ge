@@ -42,7 +42,7 @@ class BinaryGraphBuilder {
   BinaryGraphBuilder& operator=(BinaryGraphBuilder&&) = delete;
 
   ComputeGraphPtr BuildGraph(const std::vector<NodePtr> &nodes, const std::string &name) const;
-  Status GetIOMapping(BinaryGraphIOLinkage &io_link);
+  Status GetIOMapping(BinaryGraphIOLinkage &io_link) const;
   // preserve the variable and const nodes in the original graph and repalce data node in remaining graph
   Status ReplaceInputNode(BinaryGraphIOLinkage &io_link) const;
   // merge the output nodes corresponding to nodes with single output and multiple references in remaining graph

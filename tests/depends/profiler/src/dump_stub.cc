@@ -151,4 +151,10 @@ int32_t AdumpDelExceptionOperatorInfo(uint32_t deviceId, uint32_t streamId) {
   bool is_found = ge::DumpStub::GetInstance().DelOpInfo(deviceId, streamId);
   return is_found ? ge::DumpStub::GetInstance().GetFuncRet("AdumpDelExceptionOperatorInfo", 0) : -1;
 }
+
+int32_t AdumpRegisterCallback(uint32_t module_id, AdumpCallback enable_callback, AdumpCallback disable_callback) {
+    ge::DumpStub::GetInstance().RecordCall("AdumpRegisterCallback", module_id);
+
+    return ge::DumpStub::GetInstance().GetFuncRet("AdumpRegisterCallback", 0);
+}
 }  // namespace Adx

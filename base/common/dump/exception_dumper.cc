@@ -211,14 +211,14 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
     tensor_info.dataType = tensor_desc->GetDataType();
     tensor_info.tensorAddr = static_cast<int64_t *>(extra_op_info.input_addrs[idx]);
     std::vector<int64_t> dims = tensor_desc->GetShape().GetDims();
-    for (size_t i = 0U; i < dims.size(); i++) {
-      tensor_info.shape.push_back(dims[i]);
+    for (size_t j = 0U; j < dims.size(); j++) {
+      tensor_info.shape.push_back(dims[j]);
     }
     tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
     if (tensor_desc->IsOriginShapeInitialized()) {
       std::vector<int64_t> origin_dims = tensor_desc->GetOriginShape().GetDims();
-      for (size_t i = 0U; i < origin_dims.size(); i++) {
-        tensor_info.originShape.push_back(origin_dims[i]);
+      for (size_t j = 0U; j < origin_dims.size(); j++) {
+        tensor_info.originShape.push_back(origin_dims[j]);
       }
     }
     tensor_info.type = Adx::TensorType::INPUT;
@@ -263,13 +263,13 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
     tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
     if (tensor_desc->IsOriginShapeInitialized()) {
       std::vector<int64_t> origin_dims = tensor_desc->GetOriginShape().GetDims();
-      for (size_t i = 0U; i < origin_dims.size(); i++) {
-        tensor_info.originShape.push_back(origin_dims[i]);
+      for (size_t j = 0U; j < origin_dims.size(); j++) {
+        tensor_info.originShape.push_back(origin_dims[j]);
       }
     }
     std::vector<int64_t> dims = tensor_desc->GetShape().GetDims();
-    for (size_t i = 0U; i < dims.size(); i++) {
-      tensor_info.shape.push_back(dims[i]);
+    for (size_t j = 0U; j < dims.size(); j++) {
+      tensor_info.shape.push_back(dims[j]);
     }
     tensor_info.type = Adx::TensorType::OUTPUT;
     tensor_info.addrType = Adx::AddressType::TRADITIONAL;

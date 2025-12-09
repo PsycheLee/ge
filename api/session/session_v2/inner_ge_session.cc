@@ -38,6 +38,7 @@
 #include "common/platform_info_util.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/ge_model.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "generator/ge_generator.h"
 
 #include <api/gelib/gelib.h>
@@ -75,8 +76,11 @@ Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options)
     } else {
       GELOGE(PARAM_INVALID, "[CheckReuse][MemoryOption]option %s=%s is invalid",
              OPTION_EXEC_DISABLE_REUSED_MEMORY, iter->second.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CheckReuseMemoryOption failed because option %s=%s is invalid.",
-                         OPTION_EXEC_DISABLE_REUSED_MEMORY, iter->second.c_str());
+      const auto readable_name = ge::GetContext().GetReadableName(OPTION_EXEC_DISABLE_REUSED_MEMORY);
+      std::string reason = readable_name + " only support 0 or 1";
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({readable_name.c_str(), iter->second.c_str(), reason.c_str()}));
       return FAILED;
     }
   }
@@ -86,11 +90,11 @@ Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options)
 Status CheckAutoTuneMode(const std::map<std::string, std::string> &options) {
   auto option_key = options.find("ge.autoTuneMode");
   if (option_key != options.end() && !option_key->second.empty()) {
-    REPORT_INNER_ERR_MSG(
-        "E19999",
-        "Check parameter's options[%s] unsupport, The Auto Tune function has been discarded. Please use the "
-        "AOE tool for tuning.",
-        option_key->first.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName("ge.autoTuneMode");
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), option_key->second.c_str(),
+                                   "The Auto Tune function has been discarded. Please use the AOE tool for tuning."}));
     GELOGE(
         FAILED,
         "[Check][Param]Options[%s] unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "
@@ -188,7 +192,7 @@ bool InnerGeSession::is_dump_server_inited_ = false;
 InnerGeSession::InnerGeSession(uint64_t session_id, const std::map<std::string, std::string> &options)
     : is_initialized_(false), session_id_(session_id), options_(options) {}
 
-Status InnerGeSession::InitializeVarManager() {
+Status InnerGeSession::InitializeVarManager() const {
   constexpr uint32_t version = static_cast<uint32_t>(SessionVersion::ClOUD_VERSION);
   constexpr uint32_t DEFAULT_JOB_ID = 0;
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
@@ -626,7 +630,8 @@ Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::
     GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
     return check_ret;
   }
-  Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
+  auto inputs_share = TensorTransUtils::ShareFromGertTenosrs(inputs);
+  Status ret = graph_manager_.RunGraphAsync(graph_id, std::move(inputs_share), session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
@@ -762,11 +767,13 @@ Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &mode
   }
   std::string options;
   (void)GetContext().GetOption("ge.exec.variable_acc", options);
-  if (options == "1") {
-    REPORT_INNER_ERR_MSG("E19999", "This interface is incompatible with the configuration where"
-        " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
+  if (options == "True") {
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::OPTION_EXEC_VARIABLE_ACC, "True",
+        "This interface is incompatible with the configuration where 'option ge.exec.variable_acc' is set to \"True\","
+        " Please set the option to \"False\" and try again."}));
     GELOGE(UNSUPPORTED, "This interface is incompatible with the configuration where"
-        " 'option ge.exec.variable_acc' is set to \"1\". Please set the option to \"0\" and try again.");
+        " 'option ge.exec.variable_acc' is set to \"True\". Please set the option to \"False\" and try again.");
     return UNSUPPORTED;
   }
   const auto ge_root_model = graph_node->GetGeRootModel();

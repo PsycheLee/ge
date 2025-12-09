@@ -436,7 +436,7 @@ TEST_F(TestOptimizerV2, PowScalar0) {
   *load0.y.strides = {s1, One};
 
   ge::ascir_op::Scalar pow_input("pow_input", graph);
-  pow_input.ir_attr.SetValue("0.0000");
+  pow_input.ir_attr.SetValue("0.0");
 
   ge::ascir_op::Broadcast brc0("brc0");
   brc0.x = pow_input.y;
@@ -500,8 +500,19 @@ TEST_F(TestOptimizerV2, PowScalar0) {
   *pow2.y.repeats = {s0, s1};
   *pow2.y.strides = {s1, One};
 
+  ge::ascir_op::Scalar pow_input3("pow_input3", graph);
+  pow_input3.ir_attr.SetValue("0.000000001");
+
+  ge::ascir_op::Pow pow3("pow3");
+  pow3.x1 = pow2.y;
+  pow3.x2 = pow_input3.y;
+  pow3.attr.sched.axis = {z0.id, z1.id};
+  *pow3.y.axis = {z0.id, z1.id};
+  *pow3.y.repeats = {s0, s1};
+  *pow3.y.strides = {s1, One};
+
   ge::ascir_op::Store store("store");
-  store.x = pow2.y;
+  store.x = pow3.y;
   store.attr.sched.axis = {z0.id, z1.id};
   store.attr.api.compute_type = ComputeType::kComputeStore;
   *store.y.axis = {z0.id, z1.id};
@@ -524,6 +535,8 @@ TEST_F(TestOptimizerV2, PowScalar0) {
   EXPECT_NE(pow1_node, nullptr);
   auto pow2_node = graph.FindNode("pow2");
   EXPECT_NE(pow2_node, nullptr);
+  auto pow3_node = graph.FindNode("pow3");
+  EXPECT_NE(pow3_node, nullptr);
 }
 
 TEST_F(TestOptimizerV2, PowScalar1) {
@@ -642,7 +655,7 @@ TEST_F(TestOptimizerV2, PowScalarSqrt) {
   *pow.y.strides = {s1, One};
 
   ge::ascir_op::Scalar pow_input1("pow_input1", graph);
-  pow_input1.ir_attr.SetValue("2.0");
+  pow_input1.ir_attr.SetValue("2.0000000");
 
   ge::ascir_op::Pow pow1("pow1");
   pow1.x1 = pow.y;
@@ -671,6 +684,8 @@ TEST_F(TestOptimizerV2, PowScalarSqrt) {
   EXPECT_EQ(res, ge::SUCCESS);
   ::ascir::utils::DumpGraph(graph, "AFTER");
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  auto pow1_node = graph.FindNode("pow1");
+  EXPECT_EQ(pow1_node, nullptr);
 }
 
 TEST_F(TestOptimizerV2, GatherReduceFuse) {
@@ -2220,7 +2235,6 @@ TEST_F(TestOptimizerV2, LoadToNddmaCase) {
     size_t pos = impl_graphs[i].scheduled_graph.GetName().find("load_to_nddma");
     if (pos != std::string::npos) {
       ret = true;
-      std::cout << impl_graphs[i].scheduled_graph.GetName() << std::endl;
     }
   }
   EXPECT_EQ(ret, true);

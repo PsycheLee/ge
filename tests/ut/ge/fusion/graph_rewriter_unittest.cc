@@ -187,7 +187,6 @@ TEST_F(UtestMatchReplacer, SingleNode_1Input_1Output_Replace) {
     auto boundary = BuildBoundary({{{node, 0}}}, {{node,0}});
     subgraphs.emplace_back(std::move(boundary));
   }
-  dlog_setlevel(GE_MODULE_NAME, 0, 1);
   for (const auto &boundary : subgraphs) {
     EXPECT_EQ(SubgraphRewriter::Replace(boundary, *graph), SUCCESS);
   }
@@ -253,7 +252,6 @@ TEST_F(UtestMatchReplacer, TwoNode_2Input_1Output_WithConst_Replace) {
 
   // build boundary
   GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "LSTM");
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   SubgraphBoundary boundary;
   for (const auto &node : target_compute_graph->GetDirectNode()) {
     if (node->GetName() != "x_reshape") {

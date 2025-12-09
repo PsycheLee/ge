@@ -1088,6 +1088,7 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
   if (CanUseTilingKey(fused_schedule_result) && IsStaticSchedResult(fused_schedule_result)) {
+    ss << GenGetTilingKeyForStatic();
     ss << GenGetTilingKeyKernelTypeForStatic(fused_schedule_result);
   }
   ss << "#endif" << std::endl;
@@ -2595,6 +2596,15 @@ std::string TilingLib::GenFindBestTilingKeyFunc(const ascir::FusedScheduledResul
     GenMulGroupFindBestTilingKey(fused_schedule_result, tiling_data_name, ss);
   }
   ss << "  return -1;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenGetTilingKeyForStatic() const {
+  std::stringstream ss;
+  ss << "extern \"C\" int64_t GetTilingKeyForStatic()" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  return FindBestTilingKey(TilingDataValue);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }

@@ -4,7 +4,7 @@
       "cluster_nodes":[
         {
           "node_id": 0,
-          "node_type": "ATLAS800",
+          "node_type": "TestNodeType1",
           "ipaddr": "7.126.556.14",
           "port": 2509,
           "memory": 64,
@@ -62,7 +62,7 @@
         },
         {
           "node_id": 1,
-          "node_type": "ATLAS800",
+          "node_type": "TestNodeType1",
           "ipaddr": "7.126.556.15",
           "port": 2509,
           "item_list": [
@@ -128,10 +128,10 @@
   ],
   "node_def":[
     {
-      "node_type":"ATLAS800",
+      "node_type":"TestNodeType1",
       "resource_type":"X86",
       "support_links":"[HCCS, PCIE, ROCE]",
-      "item_type":"Ascend910",
+      "item_type":"TestSocType1",
       "inter_item_memory_access_mode": "[NUMA]",
       "h2d_bw": "PCIE:100Gb",
       "item_topology": [
@@ -144,7 +144,7 @@
   ],
   "item_def":[
     {
-      "item_type":"Ascend910",
+      "item_type":"TestSocType1",
       "resource_type":"Ascend",
       "memory":"[DDR:64GB]",
       "aic_type":"[DAVINCI_V100:32]"

@@ -12,7 +12,6 @@
 #include "autofuse/can_fuse/backend/backend_utils.h"
 
 #include "ascendc_ir.h"
-#include "ascendc_ir_def.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 #include "graph/symbolizer/symbolic.h"

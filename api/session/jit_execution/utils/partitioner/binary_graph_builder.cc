@@ -72,7 +72,7 @@ void BinaryGraphBuilder::RefreshNodeName(const ComputeGraphPtr &graph, const std
   }
 }
 
-Status BinaryGraphBuilder::GetIOMapping(BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::GetIOMapping(BinaryGraphIOLinkage &io_link) const {
   GE_ASSERT_SUCCESS(GetIONodeMapping(io_link), "GetIOMapping failed! sliced graph:%s, remaining graph:%s",
                     io_link.sliced_graph->GetName().c_str(), io_link.remaining_graph->GetName().c_str());
 

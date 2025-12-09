@@ -13,7 +13,6 @@
 #include "ge/ge_api_error_codes.h"
 #include "graph_metadef/graph/utils/tensor_adapter.h"
 #include "runtime/gert_api.h"
-
 namespace ge {
 namespace {
 bool IsEqualWith(const gert::Shape &rt_shape, const ge::Shape &ge_shape) {
@@ -193,17 +192,22 @@ TEST_F(UtestTensorTransUtils, GeTensors2GertTensors_GertTensorShare) {
 
 TEST_F(UtestTensorTransUtils, Tensors2GertTensors) {
   std::vector<GeTensor> ge_tensors;
-  ge_tensors.resize(2);
-  TensorCheckUtils::ConstructGeTensor(ge_tensors[0]);
-  TensorCheckUtils::ConstructGeTensor(ge_tensors[1]);
+  ge_tensors.resize(10);
+  for (size_t i = 0U; i < ge_tensors.size(); i++) {
+    TensorCheckUtils::ConstructGeTensor(ge_tensors[i]);
+  }
 
   std::vector<Tensor> tensors;
   tensors.resize(ge_tensors.size());
   for (size_t i = 0; i < ge_tensors.size(); i++) {
     tensors[i] = TensorAdapter::AsTensor(ge_tensors[i]);
   }
+
+  GELOGE(FAILED, "call 10 start");
   std::vector<gert::Tensor> gert_tensors;
   ASSERT_EQ(TensorTransUtils::Tensors2GertTensors(tensors, gert_tensors), SUCCESS);
+  GELOGE(FAILED, "call 10 finish");
+
   ASSERT_EQ(tensors.size(), gert_tensors.size());
   for (size_t i = 0; i < gert_tensors.size(); i++) {
     EXPECT_EQ(TensorCheckUtils::CheckTensorEqGertTensor(tensors[i], gert_tensors[i]), SUCCESS);
@@ -211,6 +215,35 @@ TEST_F(UtestTensorTransUtils, Tensors2GertTensors) {
   ge_tensors.clear();
   tensors.clear();
   gert_tensors.clear();
+}
+
+TEST_F(UtestTensorTransUtils, AsTensorsView) {
+  constexpr size_t tensor_num = 10;
+  std::vector<GeTensor> ge_tensors;
+  ge_tensors.resize(tensor_num);
+  for (size_t i = 0U; i < ge_tensors.size(); i++) {
+    TensorCheckUtils::ConstructGeTensor(ge_tensors[i]);
+  }
+
+  std::vector<Tensor> tensors;
+  tensors.resize(ge_tensors.size());
+  for (size_t i = 0; i < ge_tensors.size(); i++) {
+    tensors[i] = TensorAdapter::AsTensor(ge_tensors[i]);
+  }
+
+  GELOGE(FAILED, "call 10 start");
+  std::vector<gert::Tensor> gert_tensors;
+  ASSERT_EQ(TensorTransUtils::AsTensorsView(tensors, gert_tensors), SUCCESS);
+  GELOGE(FAILED, "call 10 finish");
+
+  ASSERT_EQ(tensors.size(), gert_tensors.size());
+  for (size_t i = 0; i < gert_tensors.size(); i++) {
+    EXPECT_EQ(TensorCheckUtils::CheckTensorEqGertTensor(tensors[i], gert_tensors[i]), SUCCESS);
+  }
+
+  gert_tensors.clear();
+  ge_tensors.clear();
+  tensors.clear();
 }
 
 /*

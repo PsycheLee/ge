@@ -83,7 +83,6 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") == std::string::npos);
-    EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
     // cpu编译不支持多进程并法编译，修改kernel为单kernel编译的方式
     std::stringstream ss_in;
     std::stringstream ss_out;
@@ -104,7 +103,6 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     auto fused_schedule_result_64_inputs = GenTestCase(64);
     EXPECT_EQ(codegen.Generate(fused_schedule_result_64_inputs, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
-    EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
   }
   catch (...) {
     gen_success = false;

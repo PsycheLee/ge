@@ -308,7 +308,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/fusion/pass/pattern_fusion_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pass/fusion_pass_reg.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pass/pass_registry.cc"
-    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/fusion_pass_executor.cc"   
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/fusion_pass_executor.cc"
     "${AIR_CODE_DIR}/compiler/graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_context.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_manager.cc"
@@ -805,6 +805,7 @@ set(SINGLE_OP_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/node_executor.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/task_context.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/hybrid_davinci_model.cc"
+    "${AIR_CODE_DIR}/runtime/v1/common/dump/dump_callback.cc"
 )
 
 set(HELPER_RUNTIME_SRC_FILES
@@ -1216,6 +1217,7 @@ set(BASE_COMMON_TEST_FILES
     "common/preload/pre_model_partition_utils_unittest.cc"
     "common/tiling_resource_manager_unittest.cc"
     "common/weight_manager_unittest.cc"
+    "common/dump_callback_unittest.cc"
 )
 
 set(UDF_COMPILER_TEST_FILES
