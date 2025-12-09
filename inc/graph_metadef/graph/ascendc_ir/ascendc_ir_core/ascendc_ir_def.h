@@ -208,6 +208,11 @@ class AscIrAttrDefBase {
     static_assert(std::is_base_of<AscIrAttrDefBase, T>::value, "Template parameter must be derived from IrAttrDefBase");
     return reinterpret_cast<T *>(this);
   }
+  template<typename T>
+  const T *DownCastTo() const {
+    static_assert(std::is_base_of<AscIrAttrDefBase, T>::value, "Template parameter must be derived from IrAttrDefBase");
+    return reinterpret_cast<const T *>(this);
+  }
  protected:
   AttrStore::CustomDefinedAttrStore attr_store_;
 };

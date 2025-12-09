@@ -71,7 +71,7 @@ class FlowModelBuilder {
                       const std::map<std::string, std::string> &options,
                       const std::vector<GeTensor> &input_tensors,
                       bool is_sub_graph,
-                      const FlowModelPtr &flow_model);
+                      const FlowModelPtr &flow_model) const;
   Status GetEngine(const std::string &pne_id, ProcessNodeEnginePtr &engine) const;
 
   Status GetEschedPriority(const ComputeGraphPtr &graph, const std::string &attr_name,

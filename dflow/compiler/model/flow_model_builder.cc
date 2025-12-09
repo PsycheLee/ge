@@ -755,7 +755,7 @@ Status FlowModelBuilder::DoBuildGraph(ComputeGraphPtr &compute_graph,
                                       const std::map<std::string, std::string> &options,
                                       const std::vector<GeTensor> &input_tensors,
                                       bool is_sub_graph,
-                                      const FlowModelPtr &flow_model) {
+                                      const FlowModelPtr &flow_model) const {
   std::string pne_id;
   GE_CHK_STATUS_RET(GetOrAssignDefaultEngine(compute_graph, pne_id), "assign default engine failed.");
   ProcessNodeEnginePtr process_node_engine;
