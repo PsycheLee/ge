@@ -991,7 +991,7 @@ HcclResult HcomGraphOptimizer::GetCountFromOpDesc(const ge::OpDescPtr &op, const
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomGraphOptimizer::GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t hcomComm, std::string &sGroup) {
+HcclResult HcomGraphOptimizer::GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t &hcomComm, std::string &sGroup) {
   if (ge::AttrUtils::HasAttr(op, "comm")) {
     if (ge::AttrUtils::GetInt(op, "comm", hcomComm) == false) {
       HCCL_ERROR("[GetComm][OpDesc]errNo[0x%016llx]: get comm failed. get \"comm\" from opDesc failed",
