@@ -12,6 +12,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/ir_definitions_recover.h"
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
@@ -248,6 +249,7 @@ Status SubgraphRewriter::Replace(const SubgraphBoundary &subgraph, const Graph &
 
   const auto replacement_compute_graph = GraphUtilsEx::GetComputeGraph(replacement);
   GE_ASSERT_NOTNULL(replacement_compute_graph);
+  GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(replacement_compute_graph), "Failed to recover ir definitions");
   std::stringstream invalid_reason;
   if (!IsReplacementValid(replacement_compute_graph, subgraph, invalid_reason)) {
     GELOGE(FAILED, "[REPLACE][INVALID] replacement[%s], Reason: %s", replacement_compute_graph->GetName().c_str(),
