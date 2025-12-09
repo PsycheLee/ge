@@ -40,10 +40,6 @@ class FusionStatisticWriter {
 
   void GetFusionResultFilePath();
 
-  std::string RealPath(const string &file_name) const;
-
-  std::string ConstructTempFileName() const;
-
   void SaveAllFusionInfoToJson(json &json_data) const;
 
   void SaveFusionInfoToJson(const std::string &session_and_graph_id, json &json_data) const;

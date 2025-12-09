@@ -30,6 +30,8 @@ constexpr char const *kMatchTimesLog = "match_times";
 constexpr char const *kRepoHitTimesLog = "repository_hit_times";
 constexpr char const *kEffectTimesLog = "effect_times";
 constexpr int kJsonDumpIndex = 4;
+constexpr int64_t kFileOffset = -2;
+constexpr uint32_t kJsonPrefix = 2;
 }
 
 FusionStatisticWriter::FusionStatisticWriter(){};
@@ -45,7 +47,7 @@ void FusionStatisticWriter::ClearHistoryFile() {
   GetFusionResultFilePath();
   std::lock_guard<std::mutex> lock_guard(file_mutex_);
   int res = remove(fusion_result_path_.c_str());
-  FE_LOGI("The result of removing file[%s] is %d.", fusion_result_path_.c_str(), res);
+  FE_LOGI("The result of removing file[%s] is %d", fusion_result_path_.c_str(), res);
 }
 
 void FusionStatisticWriter::WriteAllFusionInfoToJsonFile(const std::string &session_graph_id) {
@@ -65,16 +67,32 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile(const std::string &sess
   {
     GetFusionResultFilePath();
     std::lock_guard<std::mutex> lock_guard(file_mutex_);
-    std::ofstream file(fusion_result_path_, std::ios::app);
-    if (!file.is_open()) {
-      FE_LOGW("Failed to open file[%s], errmsg[%s], errno[%d].", fusion_result_path_.c_str(), strerror(errno), errno);
-      return;
+    std::ofstream file;
+    if (RealPath(fusion_result_path_).empty()) {
+      file.open(fusion_result_path_);
+      FE_CHECK(!file.is_open(), FE_LOGW("Failed to open file[%s], errmsg[%s], errno[%d].",
+                                        fusion_result_path_.c_str(), strerror(errno), errno), return);
+      file << json_data.dump(kJsonDumpIndex);
+    } else {
+      file.open(fusion_result_path_, std::ios::in | std::ios::out);
+      FE_CHECK(!file.is_open(), FE_LOGW("Failed to open file[%s], errmsg[%s], errno[%d].",
+                                       fusion_result_path_.c_str(), strerror(errno), errno), return);
+
+      // remove "\n}" of json "{\n  data1:1\n}"
+      // after append data: "{\n  data1:1,\n  data2:2\n}"
+      std::ignore = file.seekp(static_cast<std::streamoff>(kFileOffset), std::ios::end);
+      if (file.tellp() == -1) {
+        FE_LOGW("Failed to seek point of file[%s], errmsg[%s]", fusion_result_path_.c_str(), strerror(errno));
+        file.close();
+        return;
+      }
+      file << ",\n" << json_data.dump(kJsonDumpIndex).substr(kJsonPrefix);
     }
-    file << json_data.dump(kJsonDumpIndex);
+
     json_data.clear();
     file.close();
   }
-  FE_LOGI("Write fusion info to file[%s], session[%s].", fusion_result_path_.c_str(), session_graph_id.c_str());
+  FE_LOGI("Write fusion info to file[%s], session[%s]", fusion_result_path_.c_str(), session_graph_id.c_str());
   FE_TIMECOST_END(FusionStatisticWriter, "FusionStatisticWriter.WriteAllFusionInfoToJsonFile");
 }
 
@@ -100,25 +118,6 @@ void FusionStatisticWriter::GetFusionResultFilePath() {
   oss << "/" << kFusionResultFilename;
   oss.flush();
   fusion_result_path_ = oss.str();
-}
-
-string FusionStatisticWriter::RealPath(const string &file_name) const {
-  char resolved_path[PATH_MAX] = {0};
-  if (realpath(file_name.c_str(), resolved_path) == nullptr) {
-    FE_LOGD("File[%s] does not exist, it will be created.", file_name.c_str());
-  }
-  return resolved_path;
-}
-
-
-std::string FusionStatisticWriter::ConstructTempFileName() const {
-  std::string pid = std::to_string(static_cast<int>(getpid()));
-  auto now = std::chrono::high_resolution_clock::now();
-  uint64_t ts = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
-  std::ostringstream oss;
-  oss << fusion_result_path_ << "_" << pid << "_" << ts << "_" << rand() << ".temp";
-  oss.flush();
-  return oss.str();
 }
 
 void FusionStatisticWriter::SaveAllFusionInfoToJson(json &json_data) const {
