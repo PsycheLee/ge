@@ -22,9 +22,9 @@ OpHostCPUDef::OpHostCPUDef() : impl_(new(std::nothrow) OpHostCPUDefImpl) {
     .UserDefined(false);
 }
 
-OpHostCPUDef::OpHostCPUDef(const OpHostCPUDef &aicpu_config) : impl_(new(std::nothrow) OpHostCPUDefImpl) {
-  this->impl_->cfg_keys = aicpu_config.impl_->cfg_keys;
-  this->impl_->cfg_info = aicpu_config.impl_->cfg_info;
+OpHostCPUDef::OpHostCPUDef(const OpHostCPUDef &hostcpu_def) : impl_(new(std::nothrow) OpHostCPUDefImpl) {
+  this->impl_->cfg_keys = hostcpu_def.impl_->cfg_keys;
+  this->impl_->cfg_info = hostcpu_def.impl_->cfg_info;
 }
 
 OpHostCPUDef::~OpHostCPUDef() = default;
