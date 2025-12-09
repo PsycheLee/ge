@@ -20,6 +20,8 @@ target_compile_options(intf_pub_base INTERFACE
     -fPIC
     $<$<CONFIG:Debug>:-g>
     $<IF:$<STREQUAL:${CMAKE_SYSTEM_NAME},centos>,-fstack-protector-all,-fstack-protector-strong>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
+    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
 target_compile_definitions(intf_pub_base INTERFACE
@@ -36,9 +38,12 @@ target_link_options(intf_pub_base INTERFACE
     -Wl,-z,now
     -Wl,-z,noexecstack
     $<$<CONFIG:Release>:-Wl,--build-id=none>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address>
+    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
 target_link_libraries(intf_pub_base INTERFACE
+    $<$<BOOL:${ENABLE_GCOV}>:-lgcov>
     -lpthread
 )
 
@@ -48,6 +53,8 @@ add_library(intf_pub INTERFACE)
 target_compile_options(intf_pub INTERFACE
     $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
+    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
 target_link_libraries(intf_pub INTERFACE
@@ -59,6 +66,8 @@ add_library(intf_pub_cxx11 INTERFACE)
 
 target_compile_options(intf_pub_cxx11 INTERFACE
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
+    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
 target_link_libraries(intf_pub_cxx11 INTERFACE
@@ -71,6 +80,8 @@ add_library(intf_pub_cxx14 INTERFACE)
 target_compile_options(intf_pub_cxx14 INTERFACE
     $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++14>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
+    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
 target_link_libraries(intf_pub_cxx14 INTERFACE
@@ -83,6 +94,8 @@ add_library(intf_pub_cxx17 INTERFACE)
 target_compile_options(intf_pub_cxx17 INTERFACE
     $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
+    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
 target_link_libraries(intf_pub_cxx17 INTERFACE
