@@ -191,7 +191,11 @@ class EsGraphBuilder {
 
   template <size_t inputs_num>
   std::array<EsTensorHolder, inputs_num> CreateInputs(size_t start_index = 0) {
-    return CreateInputsImpl(std::make_index_sequence<inputs_num>(), start_index);
+    std::array<EsTensorHolder, inputs_num> rets;
+    for (size_t index = 0; index < inputs_num; index++) {
+      rets[index] = CreateInput(start_index + index);
+    }
+    return rets;
   }
 
   /**
@@ -492,12 +496,6 @@ class EsGraphBuilder {
    */
   EsCGraphBuilder *GetCGraphBuilder() const {
     return graph_builder_.get();
-  }
-
- private:
-  template <size_t... Indices>
-  std::array<EsTensorHolder, sizeof...(Indices)> CreateInputsImpl(std::index_sequence<Indices...>, size_t start_index) {
-    return {CreateInput(static_cast<int64_t>(Indices + start_index))...};
   }
 
  private:

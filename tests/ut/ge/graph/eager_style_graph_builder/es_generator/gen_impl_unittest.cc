@@ -2055,7 +2055,7 @@ struct phony_1i1dyi_2o2dyo1oOutput {
  *   dy2_num: dynamic output number of dy2
  *   dy3_num: dynamic output number of dy3
  */
-inline phony_1i1dyi_2o2dyo1oOutput phony_1i1dyi_2o2dyo1o(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const std::vector<int64_t> &index={10, 10, 10}, std::unique_ptr<ge::Tensor> value=std::make_unique<ge::Tensor>(ge::Tensor())) {
+inline phony_1i1dyi_2o2dyo1oOutput phony_1i1dyi_2o2dyo1o(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const std::vector<int64_t> &index={10, 10, 10}, std::unique_ptr<ge::Tensor> value=EsMakeUnique<ge::Tensor>(ge::Tensor())) {
   auto *owner_builder = ResolveBuilder(x, dx);
   ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
@@ -2692,7 +2692,7 @@ namespace es {
  * @note lifecycles of following tensor attribute inputs will be transferred to the EsCGraphBuilder:
  *   opt_tensor
  */
-inline EsTensorHolder phony_opt_attrs(const EsTensorHolder &x, ge::DataType opt_data_type=ge::DT_INT64, const std::vector<ge::DataType> &opt_list_data_type={ge::DT_FLOAT, ge::DT_DOUBLE}, const std::vector<std::vector<int64_t>> &opt_list_list_int={{1, 2, 3}, {3, 2, 1}}, std::unique_ptr<ge::Tensor> opt_tensor=std::make_unique<ge::Tensor>(ge::Tensor()), const std::vector<const char *> &opt_list_string={"test", "test"}) {
+inline EsTensorHolder phony_opt_attrs(const EsTensorHolder &x, ge::DataType opt_data_type=ge::DT_INT64, const std::vector<ge::DataType> &opt_list_data_type={ge::DT_FLOAT, ge::DT_DOUBLE}, const std::vector<std::vector<int64_t>> &opt_list_list_int={{1, 2, 3}, {3, 2, 1}}, std::unique_ptr<ge::Tensor> opt_tensor=EsMakeUnique<ge::Tensor>(ge::Tensor()), const std::vector<const char *> &opt_list_string={"test", "test"}) {
   auto out = Esphony_opt_attrs(x.GetCTensorHolder(), static_cast<C_DataType>(opt_data_type), DataTypesToEsCDataTypes(opt_list_data_type).data(), static_cast<int64_t>(opt_list_data_type.size()), ListListTypeToPtrAndCounts<int64_t>(opt_list_list_int).first.data(), static_cast<int64_t>(opt_list_list_int.size()), ListListTypeToPtrAndCounts<int64_t>(opt_list_list_int).second.data(), static_cast<EsCTensor *>(static_cast<void *>(opt_tensor.release())), const_cast<const char **>(opt_list_string.data()), static_cast<int64_t>(opt_list_string.size()));
   return out;
 }
@@ -3865,7 +3865,7 @@ struct phony_dup_nameOutput {
  *   ref_x_num: dynamic output number of x
  *   ref_dx_num: dynamic output number of dx
  */
-inline phony_dup_nameOutput phony_dup_name(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t ref_x_num, int64_t ref_dx_num, int64_t index=0, std::unique_ptr<ge::Tensor> value=std::make_unique<ge::Tensor>(ge::Tensor()), int64_t attr_x=1, int64_t attr_dx=2) {
+inline phony_dup_nameOutput phony_dup_name(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t ref_x_num, int64_t ref_dx_num, int64_t index=0, std::unique_ptr<ge::Tensor> value=EsMakeUnique<ge::Tensor>(ge::Tensor()), int64_t attr_x=1, int64_t attr_dx=2) {
   auto *owner_builder = ResolveBuilder(x, dx);
   ES_ASSERT_NOTNULL(owner_builder);
   auto esb_dx = TensorsToEsCTensorHolders(dx);
