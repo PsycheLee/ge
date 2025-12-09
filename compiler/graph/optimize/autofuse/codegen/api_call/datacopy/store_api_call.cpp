@@ -56,7 +56,7 @@ Status StoreApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
     CreateDmaCall(tpipe, ub, gm, gm_offset, param, offset_, ss, false);
   }
 
-  if (ub.is_load_link_store_and_vec) {
+  if (IsUnitLastRead(*(this->inputs[0])) && ub.is_load_link_store_and_vec) {
     std::string offset = offset_.Str().get();
     offset = GenValidName(offset);
     std::hash<std::string> hasher;
