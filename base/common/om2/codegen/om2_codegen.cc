@@ -11,13 +11,13 @@
 #include <regex>
 #include <sys/stat.h>
 #include "om2_codegen.h"
+#include "common/helper/om2/om2_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "task_code_generator/task_code_generator_factory.h"
 #include "task_code_generator/task_code_generator.h"
-#include "common/opskernel/ops_kernel_info_types.h"
-#include "common/ge_common/debug/ge_log.h"
-#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/utils/op_type_utils.h"
-#include "mmpa/mmpa_api.h"
+
 
 namespace ge {
 namespace {
@@ -31,7 +31,18 @@ bool IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_END_GRAPH;
 }
 
-Status GenHeader(Om2CodePrinter &code_printer) {
+Status GetModelInputNum(ComputeGraphPtr &compute_graph, size_t &input_size) {
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
+      input_size++;
+    }
+  }
+  return SUCCESS;
+}
+
+Status GenHeader(Om2CodePrinter &code_printer, std::string &ws_dir) {
   std::string file_header = R"(#include "acl/acl.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
@@ -156,7 +167,7 @@ std::string formatString(const std::string &format, Args... args) {
     }                                                                   \
   } while (false)
 
-namespace omxutils {
+namespace om2utils {
 struct BinaryBuffer {
   std::unique_ptr<uint8_t[]> data;
   size_t size = 0;
@@ -258,7 +269,7 @@ struct ArgsPack {
   void *in[N_IN];
   void *out[N_OUT];
 };
-struct OmxTensor {
+struct Om2Tensor {
   void* tensor_addr;
   size_t size;
 };
@@ -291,9 +302,9 @@ class ModelArgsTable {
   std::unordered_map<std::string, TaskInfo> args_table;
 };
 
-utor::Status AicoreRegisterKernel(rtFuncHandle &func_handle, uint32_t magic, const std::string &kernel_name) {
-  const std::string kernel_file = "./.tmp_omx_workspace/kernels/" + kernel_name + ".o";
-  const auto &kernel_buf = omxutils::ReadBinaryFileToBuffer(kernel_file);
+utor::Status AicoreRegisterKernel(rtFuncHandle &func_handle, uint32_t magic, const std::string &kernel_name, const std::string &kernel_file_name) {
+  const std::string kernel_file = ")" + ws_dir + R"(" + kernel_file_name + ".o";
+  const auto &kernel_buf = om2utils::ReadBinaryFileToBuffer(kernel_file);
   APP_CHK_TRUE((kernel_buf.size > 0) && (kernel_buf.data != nullptr));
 
   rtLoadBinaryConfig_t load_options;
@@ -383,7 +394,7 @@ void GenInitResources(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_print
   })");
 }
 
-void GenOmxModelContainerLoad(Om2CodePrinter &code_printer) {
+void GenOm2ModelContainerLoad(Om2CodePrinter &code_printer) {
   code_printer.AddLine(R"(
   utor::Status Load() {
     auto dev_mem_base = reinterpret_cast<uintptr_t>(total_dev_mem_ptr_);)");
@@ -394,11 +405,11 @@ void GenOmxModelContainerLoad(Om2CodePrinter &code_printer) {
   })");
 }
 
-Status GenOmxModelContainerExecute(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
+Status GenOm2ModelContainerExecute(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
   (void)ge_model;
-  // TODO: 后续替换成开出来的资源管理类的接口，要做内存复用
+  // TODO: 目前临时硬编码，需要确认如何将模型输入对应到算子输入，后续MemcpyTensorData替换成开出来的资源管理类的接口，要做内存复用
   code_printer.AddLine(R"(
-  utor::Status MemcpyTensorData(OmxTensor &input0, OmxTensor &input1, OmxTensor &input2, OmxTensor &input3) {
+  utor::Status MemcpyTensorData(Om2Tensor &input0, Om2Tensor &input1, Om2Tensor &input2, Om2Tensor &input3) {
     auto dev_mem_base = reinterpret_cast<uintptr_t>(total_dev_mem_ptr_);
     auto dev_input0_ptr = reinterpret_cast<void *>(dev_mem_base + 2560);
     APP_CHK_STATUS(
@@ -415,7 +426,7 @@ Status GenOmxModelContainerExecute(const ge::GeModelPtr &ge_model, Om2CodePrinte
     return utor::SUCCESS;
   }
 
-  utor::Status Execute(aclrtStream &exe_stream, OmxTensor &input0, OmxTensor &input1, OmxTensor &input2, OmxTensor &input3) {
+  utor::Status Execute(aclrtStream &exe_stream, Om2Tensor &input0, Om2Tensor &input1, Om2Tensor &input2, Om2Tensor &input3) {
     // 1. 拷贝输入Tensor
     APP_CHK_STATUS(MemcpyTensorData(input0, input1, input2, input3));
 
@@ -429,17 +440,17 @@ Status GenOmxModelContainerExecute(const ge::GeModelPtr &ge_model, Om2CodePrinte
   return SUCCESS;
 }
 
-Status GenOmxModelContainer(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
+Status GenOm2ModelContainer(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
   code_printer.AddLine(R"(
-class OmxModelContainer {
+class Om2ModelContainer {
  public:
-  OmxModelContainer()
+  Om2ModelContainer()
   : device_id_(0),
     model_handle_(nullptr),
     sink_stream_(nullptr) {})");
   GenInitResources(ge_model, code_printer);
-  GenOmxModelContainerLoad(code_printer);
-  GenOmxModelContainerExecute(ge_model, code_printer);
+  GenOm2ModelContainerLoad(code_printer);
+  GenOm2ModelContainerExecute(ge_model, code_printer);
   code_printer.AddLine(R"(
   utor::Status ReleaseResources() {
     APP_CHK_RT_STATUS(rtModelUnbindStream(model_handle_, sink_stream_));
@@ -465,33 +476,26 @@ Status GenCTypeApi(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer)
   GE_ASSERT_NOTNULL(compute_graph);
   code_printer.AddLine(R"(
 extern "C" {
-void* omx_create() {
-  return new OmxModelContainer();
+void* om2_create() {
+  return new Om2ModelContainer();
 }
 
-int omx_init_resources(void* h) {
-  return static_cast<OmxModelContainer*>(h)->InitResources();
+int om2_init_resources(void* h) {
+  return static_cast<Om2ModelContainer*>(h)->InitResources();
 }
 
-int omx_load(void* h) {
-  return static_cast<OmxModelContainer*>(h)->Load();
+int om2_load(void* h) {
+  return static_cast<Om2ModelContainer*>(h)->Load();
 }
 )");
   std::stringstream func_signature;
-  func_signature << "int omx_exec(void* h, aclrtStream stream";
+  func_signature << "int om2_exec(void* h, aclrtStream stream";
   std::stringstream func_impl;
-  func_impl << "  return static_cast<OmxModelContainer*>(h)->Execute(stream";
-  // TODO: 看一下模型输入是否这样是合理的
+  func_impl << "  return static_cast<Om2ModelContainer*>(h)->Execute(stream";
   size_t input_size = 0U;
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-    if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
-      input_size++;
-    }
-  }
+  GE_ASSERT_SUCCESS(GetModelInputNum(compute_graph, input_size));
   for (size_t i = 0U; i < input_size; i++) {
-    func_signature << ", OmxTensor input" << i;
+    func_signature << ", Om2Tensor input" << i;
     func_impl << ", input" << i;
   }
   func_signature << ") {" << std::endl;
@@ -500,37 +504,22 @@ int omx_load(void* h) {
   code_printer.AddLine(func_impl.str());
   code_printer.AddLine(R"(}
 
-int omx_release(void* h) {
-  return static_cast<OmxModelContainer*>(h)->ReleaseResources();
+int om2_release(void* h) {
+  return static_cast<Om2ModelContainer*>(h)->ReleaseResources();
 }
 
-void omx_destroy(void* h) {
-  delete static_cast<OmxModelContainer*>(h);
+void om2_destroy(void* h) {
+  delete static_cast<Om2ModelContainer*>(h);
 }
 })");
   return SUCCESS;
 }
 
-Status GenOmxCpp(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
+Status GenOm2Cpp(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer, std::string &ws_dir) {
   GE_ASSERT_SUCCESS(GenTaskCode(ge_model, code_printer));
-  GenHeader(code_printer);
-  GE_ASSERT_SUCCESS(GenOmxModelContainer(ge_model, code_printer));
+  GenHeader(code_printer, ws_dir);
+  GE_ASSERT_SUCCESS(GenOm2ModelContainer(ge_model, code_printer));
   GE_ASSERT_SUCCESS(GenCTypeApi(ge_model, code_printer));
-  return SUCCESS;
-}
-
-Status GetAscendHomePath(std::string &home_path) {
-  GELOGI("Enter get opp path schedule");
-  const char_t *path_env = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, path_env);
-  GE_ASSERT_TRUE(path_env != nullptr, "[Call][MM_SYS_GET_ENV] Failed to get env ASCEND_OPP_PATH.");
-  home_path = path_env;
-  std::string file_path = RealPath(home_path.c_str());
-  GE_ASSERT_TRUE(!file_path.empty(), "[Call][RealPath] File path %s is invalid.", home_path.c_str());
-  if (home_path.back() != '/') {
-    home_path += '/';
-  }
-  GELOGI("Get opp path from env: %s", home_path.c_str());
   return SUCCESS;
 }
 
@@ -543,9 +532,9 @@ bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_p
 Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
                                bool is_release = true) {
   struct stat st{};
-  GE_ASSERT_TRUE(stat(cpp_file_path.c_str(), &st) == 0, "cpp file does not exist: %s", cpp_file_path.c_str());
+  GE_ASSERT_TRUE(stat(cpp_file_path.c_str(), &st) == 0, "Cpp file does not exist: %s", cpp_file_path.c_str());
   std::string ascend_install_path;
-  GE_ASSERT_SUCCESS(GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
+  GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
   std::string inc_path = ascend_install_path + "include";
   std::string lib_path =
       is_release ? (ascend_install_path + "runtime/lib64") : (ascend_install_path + "runtime/lib64/stub");
@@ -577,17 +566,32 @@ Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::stri
 }
 }  // namespace
 
-Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) const {
+Om2Codegen::~Om2Codegen() {
+//  Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
+}
+
+// 1. 地址考虑使用ModelUtils::CreateOmOppDir，创建和析构路径
+// 2. 校验文件是否存在：cpp+so
+// 3. kernel0去除
+Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) {
+  std::string kernels_ws_dir;
+  GE_ASSERT_SUCCESS(Om2Utils::GetOm2WorkspaceDir(kernels_ws_dir, "kernels"));
   Om2CodePrinter code_printer;
-  GE_ASSERT_SUCCESS(GenOmxCpp(ge_model, code_printer));
+  GE_ASSERT_SUCCESS(GenOm2Cpp(ge_model, code_printer, kernels_ws_dir));
+  std::string runtime_ws_dir;
+  GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(runtime_ws_dir, "runtime"));
+  runtime_ws_dir_ = runtime_ws_dir;
+  std::string cpp_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.cpp";
+  std::string so_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.so";
+  std::ofstream om2_cpp_file(cpp_file_path);
+  GE_ASSERT_TRUE(om2_cpp_file.good(), "Failed to open cpp file: %s", cpp_file_path.c_str());
   auto file_content = code_printer.GetOutputStr();
-  std::string cpp_file_path = "./.tmp_omx_workspace/" + ge_model->GetName() + "_om2.cpp";
-  std::ofstream omx_cpp_file(cpp_file_path);
-  omx_cpp_file << file_content << std::endl;
-  omx_cpp_file.close();
-  std::string so_file_path = "./.tmp_omx_workspace/lib" + ge_model->GetName() + "_om2.so";
+  om2_cpp_file << file_content << std::endl;
+  om2_cpp_file.close();
   GE_ASSERT_SUCCESS(
       CompileGeneratedCppToSo(cpp_file_path, so_file_path));
+  struct stat st{};
+  GE_ASSERT_TRUE(stat(so_file_path.c_str(), &st) == 0, "Compiled so file does not exist: %s", so_file_path.c_str());
   output_file_paths.insert(output_file_paths.end(), {cpp_file_path, so_file_path});
   return SUCCESS;
 }

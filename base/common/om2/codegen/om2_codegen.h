@@ -18,7 +18,10 @@
 namespace ge {
 class Om2Codegen {
  public:
-  Status Om2CodegenAndCompile(const GeModelPtr &ge_model, std::vector<std::string> &output_file_paths) const;
+  ~Om2Codegen();
+  Status Om2CodegenAndCompile(const GeModelPtr &ge_model, std::vector<std::string> &output_file_paths);
+ private:
+  std::string runtime_ws_dir_;
 };
 }  // namespace ge
 

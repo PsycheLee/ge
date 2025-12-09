@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include <fstream>
-#include "debug/ge_log.h"
 #include "om2_code_printer.h"
 
 namespace ge {

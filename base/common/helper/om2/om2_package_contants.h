@@ -22,7 +22,7 @@ namespace ge {
   DO(OM2_MODEL_DIR_FORMAT, "data/model_{}/")                        \
   DO(OM2_MODEL_META_PATH_FORMAT, "data/model_{}/model_meta.json")   \
   DO(OM2_RUNTIME_DIR_FORMAT, "data/model_{}/runtime/")              \
-  DO(OM2_RUNTIME_SO_PATH_FORMAT, "data/model_{}/runtime/{}_omx.so") \
+  DO(OM2_RUNTIME_SO_PATH_FORMAT, "data/model_{}/runtime/{}_om2.so") \
   DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_{}/")                    \
   DO(OM2_CONSTANTS_DIR, "data/constants/")                          \
   DO(OM2_CONSTANTS_FILE_PREFIX, "constant_{}")                      \

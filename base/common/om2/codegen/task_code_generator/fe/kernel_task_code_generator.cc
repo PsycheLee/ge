@@ -10,8 +10,8 @@
 #include "kernel_task_code_generator.h"
 #include "common/om2/codegen/task_code_generator/task_code_generator_factory.h"
 #include "common/checker.h"
+#include "common/helper/om2/om2_utils.h"
 #include "common/ge_common/debug/ge_log.h"
-#include "common/ge_common/debug/log.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
@@ -51,11 +51,12 @@ Status KernelTaskCodeGenerator::GenBinRegisterCode(
   }
   std::string magic;
   GE_CHK_STATUS_RET(GetMagic(op_desc, magic), "Magic value is invalid.");
-  std::string func_handle_var_name = kernel_name + "_func_handle";
+  std::string func_handle_var_name = "op_kernel" + std::to_string(func_handle_var_names.size()) + "_func_handle";
   code_printer.AddTaskCodeLine(TaskCodeSectionIndex::kBinRegister, "    rtFuncHandle " + func_handle_var_name + ";");
-  code_printer.AddTaskCodeLine(TaskCodeSectionIndex::kBinRegister, "    APP_CHK_STATUS(AicoreRegisterKernel(" +
-                                                                       func_handle_var_name + ", " + magic + ", \"" +
-                                                                       kernel_name + "\"));");
+  auto kernel_file_name = Om2Utils::GetKernelNameWithExtension(kernel_name);
+  code_printer.AddTaskCodeLine(TaskCodeSectionIndex::kBinRegister,
+                               "    APP_CHK_STATUS(AicoreRegisterKernel(" + func_handle_var_name + ", " + magic +
+                                   ", \"" + kernel_name + "\", \"" + kernel_file_name + "\"));");
   func_handle_var_names[kernel_name] = func_handle_var_name;
   return SUCCESS;
 }
