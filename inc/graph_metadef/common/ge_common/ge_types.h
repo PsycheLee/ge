@@ -64,7 +64,13 @@ enum InputAippType : int32_t {
   DYNAMIC_AIPP_NODE
 };
 
-enum class OfflineModelFormat : int32_t { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
+enum class OfflineModelFormat : int32_t {
+  OM_FORMAT_DEFAULT,
+  OM_FORMAT_LITE,
+  OM_FORMAT_NANO,
+  OM_FORMAT_MOBILE,
+  OM_FORMAT_OM2
+};
 
 constexpr const char_t *GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
 constexpr const char_t *GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";

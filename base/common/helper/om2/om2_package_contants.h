@@ -15,17 +15,19 @@
 #include <array>
 
 namespace ge {
-#define FORALL_OM2_CONSTANTS(DO)                                    \
-  DO(OM2_ARCHIVE_ROOT_NAME, "package")                              \
-  DO(OM2_MANIFEST_PATH, "manifest.json")                            \
-  DO(OM2_DATA_DIR, "data/")                                         \
-  DO(OM2_MODEL_DIR_FORMAT, "data/model_{}/")                        \
-  DO(OM2_MODEL_META_PATH_FORMAT, "data/model_{}/model_meta.json")   \
-  DO(OM2_RUNTIME_DIR_FORMAT, "data/model_{}/runtime/")              \
-  DO(OM2_RUNTIME_SO_PATH_FORMAT, "data/model_{}/runtime/{}_omx.so") \
-  DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_{}/")                    \
-  DO(OM2_CONSTANTS_DIR, "data/constants/")                          \
-  DO(OM2_CONSTANTS_FILE_PREFIX, "constant_{}")                      \
+#define FORALL_OM2_CONSTANTS(DO)                                  \
+  DO(OM2_ARCHIVE_VERSION, "om2_version")                          \
+  DO(OM2_ARCHIVE_VERSION_VALUE, "0")                              \
+  DO(OM2_MODEL_NUM, "model_num")                                  \
+  DO(OM2_ATC_COMMAND, "atc_command")                              \
+  DO(OM2_MANIFEST_PATH, "manifest.json")                          \
+  DO(OM2_DATA_DIR, "data/")                                       \
+  DO(OM2_MODEL_DIR_FORMAT, "data/model_{}/")                      \
+  DO(OM2_MODEL_META_PATH_FORMAT, "data/model_{}/model_meta.json") \
+  DO(OM2_RUNTIME_DIR_FORMAT, "data/model_{}/runtime/")            \
+  DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_{}/")                  \
+  DO(OM2_CONSTANTS_DIR, "data/constants/")                        \
+  DO(OM2_CONSTANTS_FILE_PREFIX, "constant_{}")                    \
   DO(OM2_CONSTANTS_CONFIG_PATH_FORMAT, "data/constants/model_{}_constants_config.json")
 
 #define DEFINE_OM2_CONST(name, value) inline constexpr const char *name = value;

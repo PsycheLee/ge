@@ -101,6 +101,7 @@ set(SRC_BASE_LIST
     "common/helper/model_saver.cc"
     "common/helper/om2/zip_archive.cc"
     "common/helper/om2/om2_utils.cc"
+    "common/helper/om2_package_helper.cc"
     "common/op/ge_op_utils.cc"
     "common/tbe_handle_store/tbe_kernel_store.cc"
     "common/kernel_handles_manager/aicore_kernel_handles_manager.cc"
