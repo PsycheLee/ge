@@ -17,7 +17,8 @@
 #include "task_code_generator/task_code_generator_factory.h"
 #include "task_code_generator/task_code_generator.h"
 #include "graph/utils/op_type_utils.h"
-
+#include "graph/debug/ge_attr_define.h"
+#include "mmpa/mmpa_api.h"
 
 namespace ge {
 namespace {
@@ -29,17 +30,6 @@ bool IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_END_GRAPH;
-}
-
-Status GetModelInputNum(ComputeGraphPtr &compute_graph, size_t &input_size) {
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-    if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
-      input_size++;
-    }
-  }
-  return SUCCESS;
 }
 
 Status GenHeader(Om2CodePrinter &code_printer, std::string &ws_dir) {
@@ -406,37 +396,61 @@ void GenOm2ModelContainerLoad(Om2CodePrinter &code_printer) {
 }
 
 Status GenOm2ModelContainerExecute(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
-  (void)ge_model;
-  // TODO: 目前临时硬编码，需要确认如何将模型输入对应到算子输入，后续MemcpyTensorData替换成开出来的资源管理类的接口，要做内存复用
-  code_printer.AddLine(R"(
-  utor::Status MemcpyTensorData(Om2Tensor &input0, Om2Tensor &input1, Om2Tensor &input2, Om2Tensor &input3) {
-    auto dev_mem_base = reinterpret_cast<uintptr_t>(total_dev_mem_ptr_);
-    auto dev_input0_ptr = reinterpret_cast<void *>(dev_mem_base + 2560);
-    APP_CHK_STATUS(
-        aclrtMemcpy(dev_input0_ptr, input0.size, input0.tensor_addr, input0.size, ACL_MEMCPY_DEVICE_TO_DEVICE));
-    auto dev_input1_ptr = reinterpret_cast<void *>(dev_mem_base + 3072);
-    APP_CHK_STATUS(
-        aclrtMemcpy(dev_input1_ptr, input1.size, input1.tensor_addr, input1.size, ACL_MEMCPY_DEVICE_TO_DEVICE));
-    auto dev_input2_ptr = reinterpret_cast<void *>(dev_mem_base + 3584);
-    APP_CHK_STATUS(
-        aclrtMemcpy(dev_input2_ptr, input2.size, input2.tensor_addr, input2.size, ACL_MEMCPY_DEVICE_TO_DEVICE));
-    auto dev_input3_ptr = reinterpret_cast<void *>(dev_mem_base + 2048);
-    APP_CHK_STATUS(
-        aclrtMemcpy(dev_input3_ptr, input3.size, input3.tensor_addr, input3.size, ACL_MEMCPY_DEVICE_TO_DEVICE));
-    return utor::SUCCESS;
+  std::stringstream memcpy_tensor_data_body;
+  std::stringstream memcpy_tensor_data_signature;
+  std::stringstream exec_func_signature;
+  std::stringstream call_memcpy_tensor_data;
+  memcpy_tensor_data_signature << "  utor::Status MemcpyTensorData(";
+  exec_func_signature << "  utor::Status Execute(aclrtStream &exe_stream, ";
+  call_memcpy_tensor_data << "    APP_CHK_STATUS(MemcpyTensorData(";
+  auto compute_graph = ge_model->GetGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+  uint32_t data_index = 0U;
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
+      uint32_t tmp_index = data_index;
+      if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
+        GELOGD("Get new index %u, old %u", tmp_index, data_index - 1U);
+      }
+      auto output_offsets = op_desc->GetOutputOffset();
+      GE_ASSERT_TRUE(output_offsets.size() > 0U);
+      const auto &addr_var_name = "dev_input" + std::to_string(data_index) + "_ptr";
+      const auto &tensor_var_name = "input" + std::to_string(tmp_index);
+      memcpy_tensor_data_body << "    auto " << addr_var_name << " = reinterpret_cast<void *>(dev_mem_base + " <<
+          std::to_string(output_offsets[0]) << ");" << std::endl;
+      memcpy_tensor_data_body << "    APP_CHK_STATUS(aclrtMemcpy(" << addr_var_name << ", " << tensor_var_name << ".size, " <<
+          tensor_var_name << ".tensor_addr, " << tensor_var_name <<
+          ".size, ACL_MEMCPY_DEVICE_TO_DEVICE));" << std::endl;
+      if (data_index != 0U) {
+        memcpy_tensor_data_signature << ", ";
+        exec_func_signature << ", ";
+        call_memcpy_tensor_data << ", ";
+      }
+      const auto &signature_tensor_var_name = "input" + std::to_string(data_index);
+      memcpy_tensor_data_signature << "Om2Tensor &" << signature_tensor_var_name;
+      exec_func_signature << "Om2Tensor &" << signature_tensor_var_name;
+      call_memcpy_tensor_data << signature_tensor_var_name;
+      data_index++;
+    }
   }
-
-  utor::Status Execute(aclrtStream &exe_stream, Om2Tensor &input0, Om2Tensor &input1, Om2Tensor &input2, Om2Tensor &input3) {
-    // 1. 拷贝输入Tensor
-    APP_CHK_STATUS(MemcpyTensorData(input0, input1, input2, input3));
-
-    // 2. model执行
+  memcpy_tensor_data_signature << ") {" << std::endl;
+  memcpy_tensor_data_body << "    return utor::SUCCESS;" << std::endl;
+  exec_func_signature << ") {" << std::endl;
+  call_memcpy_tensor_data << "));" << std::endl;
+  code_printer.AddLine(memcpy_tensor_data_signature.str());
+  code_printer.AddLine("    auto dev_mem_base = reinterpret_cast<uintptr_t>(total_dev_mem_ptr_);");
+  code_printer.AddLine(memcpy_tensor_data_body.str());
+  code_printer.AddLine("  }");
+  code_printer.AddLine(exec_func_signature.str());
+  code_printer.AddLine("    // 1. 拷贝输入Tensor");
+  code_printer.AddLine(call_memcpy_tensor_data.str());
+  code_printer.AddLine(R"(    // 2. model执行
     APP_CHK_RT_STATUS(rtModelExecute(model_handle_, exe_stream, 0));
     APP_CHK_STATUS(aclrtSynchronizeStream(exe_stream));
-
     return utor::SUCCESS;
-  }
-)");
+  })");
   return SUCCESS;
 }
 
@@ -493,10 +507,14 @@ int om2_load(void* h) {
   std::stringstream func_impl;
   func_impl << "  return static_cast<Om2ModelContainer*>(h)->Execute(stream";
   size_t input_size = 0U;
-  GE_ASSERT_SUCCESS(GetModelInputNum(compute_graph, input_size));
-  for (size_t i = 0U; i < input_size; i++) {
-    func_signature << ", Om2Tensor input" << i;
-    func_impl << ", input" << i;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
+      func_signature << ", Om2Tensor input" << input_size;
+      func_impl << ", input" << input_size;
+      input_size++;
+    }
   }
   func_signature << ") {" << std::endl;
   func_impl << ");" << std::endl;
@@ -531,8 +549,7 @@ bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_p
 
 Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
                                bool is_release = true) {
-  struct stat st{};
-  GE_ASSERT_TRUE(stat(cpp_file_path.c_str(), &st) == 0, "Cpp file does not exist: %s", cpp_file_path.c_str());
+  GE_ASSERT_TRUE(mmAccess2(cpp_file_path.c_str(), M_F_OK) == EN_OK);
   std::string ascend_install_path;
   GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
   std::string inc_path = ascend_install_path + "include";
@@ -567,12 +584,9 @@ Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::stri
 }  // namespace
 
 Om2Codegen::~Om2Codegen() {
-//  Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
+  Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
 }
 
-// 1. 地址考虑使用ModelUtils::CreateOmOppDir，创建和析构路径
-// 2. 校验文件是否存在：cpp+so
-// 3. kernel0去除
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) {
   std::string kernels_ws_dir;
   GE_ASSERT_SUCCESS(Om2Utils::GetOm2WorkspaceDir(kernels_ws_dir, "kernels"));
@@ -585,13 +599,13 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   std::string so_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.so";
   std::ofstream om2_cpp_file(cpp_file_path);
   GE_ASSERT_TRUE(om2_cpp_file.good(), "Failed to open cpp file: %s", cpp_file_path.c_str());
-  auto file_content = code_printer.GetOutputStr();
-  om2_cpp_file << file_content << std::endl;
-  om2_cpp_file.close();
+  {
+    auto file_content = code_printer.GetOutputStr();
+    om2_cpp_file << file_content << std::endl;
+  }
   GE_ASSERT_SUCCESS(
       CompileGeneratedCppToSo(cpp_file_path, so_file_path));
-  struct stat st{};
-  GE_ASSERT_TRUE(stat(so_file_path.c_str(), &st) == 0, "Compiled so file does not exist: %s", so_file_path.c_str());
+  GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK);
   output_file_paths.insert(output_file_paths.end(), {cpp_file_path, so_file_path});
   return SUCCESS;
 }
