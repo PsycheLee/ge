@@ -330,7 +330,6 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_EnableIrAttrMatch_NotCh
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
   TransDataToReluPass transdata_2_relu_pass;
   CustomPassContext context;
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   EXPECT_EQ(transdata_2_relu_pass.Run(target_graph, context), NOT_CHANGED);
 }
 
