@@ -579,6 +579,34 @@ Graph BuildGraphWithDifferentMainStreamWithSameAttachedStream() {
   return ToGeGraph(g1);
 }
 
+Graph BuildGraphHcclSplitAttachedStream() {
+  std::vector<NamedAttrs> named_attrs_gp_0_stream0 = {CreateResourceInfo(0, 0, -1, true, true)};  // gp0 stream0
+  std::vector<NamedAttrs> named_attrs_gp_0_notify0 = {CreateResourceInfo(0, 0, 1)};  // gp0 notify0
+
+  DEF_GRAPH(g1) {
+    int64_t hccl_task_num = 888L;
+    const auto data_0 = OP_CFG(DATA);
+    const auto mc2_0 = OP_CFG(HCOMALLREDUCE)
+                           .Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs_gp_0_stream0)
+                           .Attr(ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, named_attrs_gp_0_notify0)
+                           .Attr(ATTR_NAME_HCCL_TASK_NUM, hccl_task_num)
+                           .Attr(ATTR_NAME_HCCL_ATTACHED_TASK_NUM, hccl_task_num);
+    const auto mc2_1 = OP_CFG(HCOMALLREDUCE)
+                           .Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs_gp_0_stream0)
+                           .Attr(ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, named_attrs_gp_0_notify0)
+                           .Attr(ATTR_NAME_HCCL_TASK_NUM, hccl_task_num)
+                           .Attr(ATTR_NAME_HCCL_ATTACHED_TASK_NUM, hccl_task_num);
+    CHAIN(NODE("data0", data_0)
+              ->EDGE(0, 0)
+              ->NODE("mc2_0", mc2_0)
+              ->EDGE(0, 0)
+              ->NODE("mc2_1", mc2_1)
+              ->EDGE(0, 0)
+              ->NODE("output0", NETOUTPUT));
+  };
+  return ToGeGraph(g1);
+}
+
 REG_OP(Data)
     .INPUT(data, TensorType::ALL())
     .OUTPUT(out, TensorType::ALL())
@@ -1910,6 +1938,28 @@ TEST_F(STEST_stream_allocator, DifferentMainStreamAssignSameAttachedStream) {
     EXPECT_NE(mc2_1, nullptr);
     EXPECT_NE(mc2_0->GetOpDesc()->GetStreamId(), mc2_1->GetOpDesc()->GetStreamId());
     EXPECT_EQ(mc2_0->GetOpDesc()->GetAttachedStreamIds(), mc2_1->GetOpDesc()->GetAttachedStreamIds());
+  };
+}
+
+TEST_F(STEST_stream_allocator, HcclSplitAttachedStream) {
+  auto graph = BuildGraphHcclSplitAttachedStream();
+  // new session & add graph
+  map<string, string> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto mc2_0 = graph->FindNode("mc2_0");
+    EXPECT_NE(mc2_0, nullptr);
+    auto mc2_1 = graph->FindNode("mc2_1");
+    EXPECT_NE(mc2_1, nullptr);
+    EXPECT_NE(mc2_0->GetOpDesc()->GetStreamId(), mc2_1->GetOpDesc()->GetStreamId());
+    EXPECT_NE(mc2_0->GetOpDesc()->GetAttachedStreamIds(), mc2_1->GetOpDesc()->GetAttachedStreamIds());
   };
 }
 
