@@ -19,6 +19,7 @@ namespace ge {
 
 class FlowModelOmLoader {
  public:
+  static Status TransModelDataToComputeGraph(const ge::ModelData &model_data, ge::ComputeGraphPtr &root_graph);
   static Status LoadToFlowModel(const ge::ModelData &model_data, FlowModelPtr &flow_model,
                                 const std::string &split_om_data_path = "");
   static Status LoadToFlowModelDesc(const ge::ModelData &model_data, const FlowModelPtr &flow_model);

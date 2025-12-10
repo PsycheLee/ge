@@ -106,6 +106,7 @@
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 #include "dflow/compiler/pne/cpu/cpu_process_node_engine.h"
+#include "dflow/base/model/flow_model_om_loader.h"
 
 using namespace std;
 using namespace ::testing;
@@ -1095,6 +1096,8 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
       AttrUtils::SetNamedAttrs(data_node->GetOpDesc(), ATTR_NAME_INPUTS_ALIGN_ATTR, align_attr);
     }
     auto netoutput_node = root_graph->FindNode("Node_output_1");
+    netoutput_node->GetOpDesc()->SetSrcIndex({0});
+    netoutput_node->GetOpDesc()->SetSrcName({"neg"});
     const auto &tensor_desc = netoutput_node->GetOpDesc()->MutableInputDesc(0U);
     if (with_attr) {
       AttrUtils::SetInt(*tensor_desc, "_graph_output_max_size", 8);
@@ -5091,6 +5094,38 @@ TEST_F(STEST_helper_runtime, TestRemoteMemGroupSize) {
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(group_manager.remote_group_cache_alloc_size_, 15 * 1024 * 1024 + 2 * 1024 * 1024);
   EXPECT_EQ(group_manager.remote_group_cache_pool_list_.size(), 2);
+}
+
+TEST_F(STEST_helper_runtime, TransModelDataToComputeGraph) {
+  auto root_graph = BuildDynamicRootGraph({-1}, false);
+  root_graph->SetName("graph");
+  root_graph->SetSessionID(0);
+  AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0_1");
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(root_graph), ge::SUCCESS);
+  auto ge_model = MakeShared<ge::GeModel>();
+  auto model_task_def = MakeShared<domi::ModelTaskDef>();
+  model_task_def->set_version("test_v100_r001");
+  ge_model->SetModelTaskDef(model_task_def);
+  ge_model->SetName("graph");
+  ge_model->SetGraph(root_graph);
+  ge_root_model->SetModelName("graph");	
+  ge_root_model->SetSubgraphInstanceNameToModel("graph", ge_model);	
+  bool is_unknown_shape = false;
+  EXPECT_EQ(ge_root_model->CheckIsUnknownShape(is_unknown_shape), ge::SUCCESS);
+  ModelBufferData model_buffer_data{};
+  const auto model_save_helper =
+    ModelSaveHelperFactory::Instance().Create(OfflineModelFormat::OM_FORMAT_DEFAULT);
+  model_save_helper->SetSaveMode(false);
+  EXPECT_EQ(model_save_helper->SaveToOmRootModel(ge_root_model, "graph", model_buffer_data, is_unknown_shape), ge::SUCCESS);
+  ModelData model_data{};
+  model_data.model_data = model_buffer_data.data.get();
+	model_data.model_len = model_buffer_data.length;
+
+  ComputeGraphPtr test_compute_graph;
+  EXPECT_EQ(FlowModelOmLoader::TransModelDataToComputeGraph(model_data, test_compute_graph), ge::SUCCESS);
+  EXPECT_NE(test_compute_graph, nullptr);
+  EXPECT_EQ(test_compute_graph->GetName(), "graph");
 }
 
 TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
