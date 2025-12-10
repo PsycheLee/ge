@@ -64,7 +64,7 @@ std::vector<PatternUniqPtr> Patterns() override {
   // 此处定义pattern
   // ...
   // 初始化Pattern对象
-  auto graph = pattern_graph.BuildAndReset({xxx});
+  auto graph = graph_builder.BuildAndReset({xxx});
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
   patterns.emplace_back(std::move(pattern));
   // 可以继续向patterns中添加多个pattern
@@ -95,7 +95,7 @@ std::vector<PatternUniqPtr> patterns;
 auto graph_builder = es::EsGraphBuilder("pattern");
 auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
-auto graph = pattern_graph.BuildAndReset({relu});
+auto graph = graph_builder.BuildAndReset({relu});
 auto pattern = std::make_unique<Pattern>(std::move(*graph));
 patterns.emplace_back(std::move(pattern));
 ```
@@ -130,10 +130,10 @@ std::vector<PatternUniqPtr> patterns;
 auto graph_builder = es::EsGraphBuilder("pattern");
 auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
-auto graph = pattern_graph.BuildAndReset({relu});
+auto graph = graph_builder.BuildAndReset({relu});
 auto pattern = std::make_unique<Pattern>(std::move(*graph));
 // 调用CaptureTensor捕获data
-pattern->CaptureTensor({NodeAdapter::Node2GNode(data->GetProducer()), 0})
+pattern->CaptureTensor({*data->GetProducer(), 0})
 patterns.emplace_back(std::move(pattern));
 ```
 
@@ -192,12 +192,12 @@ bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override
 以下是使用`GetCapturedTensor`校验ReLu输出是否为动态shape的示例：
 
   ```c++
-  NodeIo relu_outpu;
+  NodeIo relu_output;
   if(match_result->GetCapturedTensor(0,relu_output) != GRAPH_SUCCESS){
     return false;
   }
   TensorDesc relu_out_tensor_desc;
-  relu_output.node.GetOutputDesc(relu_outpu.index, relu_out_tensor_desc);
+  relu_output.node.GetOutputDesc(relu_output.index, relu_out_tensor_desc);
   if (relu_out_tensor_desc.GetShape().GetShapeSize() != -1){
     return false;
   }
