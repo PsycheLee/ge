@@ -18,7 +18,25 @@
 #include "base/err_msg.h"
 
 namespace ge {
-Status CastRemovePass::Run(NodePtr &node) {
+namespace {
+// 获取输出有连边的anchor
+// 入参中的node只有1个消费者
+OutDataAnchorPtr GetOutDataAnchorWithConsumer(const NodePtr &node) {
+  auto out_node_2_in_anchors = node->GetOutDataNodesAndAnchors();
+  GE_ASSERT_TRUE(out_node_2_in_anchors.size() == 1u);
+  auto out_node_2_in_anchor = *out_node_2_in_anchors.begin();
+  return out_node_2_in_anchor.second->GetPeerOutAnchor();
+}
+
+GeTensorDescPtr MutableOutTensorDescWithConsumer(const NodePtr &node) {
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto end_out_data_anchor = GetOutDataAnchorWithConsumer(node);
+  GE_ASSERT_NOTNULL(end_out_data_anchor);
+  return op_desc->MutableOutputDesc(end_out_data_anchor->GetIdx());
+}
+} // namespace
+Status CastRemovePass:: Run(NodePtr &node) {
   if (node == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] Param [node] must not be null.");
@@ -61,7 +79,7 @@ Status CastRemovePass::Run(NodePtr &node) {
   }
 
   DataType type = DT_UNDEFINED;
-  if (!HasSameDataType(op_desc, end_op_desc, type)) {
+  if (!HasSameDataType(node, end_node, type)) {
     return SUCCESS;
   }
   if (RemoveCast(type, nodes_to_fuse) != SUCCESS) {
@@ -79,16 +97,18 @@ bool CastRemovePass::CheckPrecisionLoss(const std::vector<NodePtr> &nodes_to_fus
   return true;
 }
 
-bool CastRemovePass::HasSameDataType(const OpDescPtr &begin_op_desc, const OpDescPtr &end_op_desc,
-                                     DataType &type) const {
+bool CastRemovePass::HasSameDataType(const NodePtr &begin_node, const NodePtr &end_node, DataType &type) const {
+  const auto &begin_op_desc = begin_node->GetOpDesc();
+  const auto &end_op_desc = end_node->GetOpDesc();
   if (begin_op_desc->GetName() == end_op_desc->GetName()) {
     return false;
   }
+  // end op 一定是转换算子，因此取输出0即可
   auto end_out_desc = end_op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(end_out_desc);
   DataType end_out_datatype = end_out_desc->GetDataType();
 
-  auto begin_out_desc = begin_op_desc->MutableOutputDesc(0);
+  const auto begin_out_desc = MutableOutTensorDescWithConsumer(begin_node);
   GE_ASSERT_NOTNULL(begin_out_desc);
   DataType begin_out_datatype = begin_out_desc->GetDataType();
   if (begin_out_datatype == end_out_datatype) {
@@ -133,14 +153,25 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
     // change node name for recompile cache, will be abandoned in April
     std::string new_node_name = cast_name + op_desc->GetName();
     op_desc->SetName(new_node_name);
+    // 链路中首节点op1的输出不一定index为0，
+    // 链路中涉及输入的修改一定为转换算子，因此默认为0
     auto in_desc = op_desc->MutableInputDesc(0);
-    auto out_desc = op_desc->MutableOutputDesc(0);
     GE_ASSERT_NOTNULL(in_desc);
-    GE_ASSERT_NOTNULL(out_desc);
-    in_desc->SetDataType(type);
-    out_desc->SetDataType(type);
-    GELOGI("CastRemovePass, change %s %s datatype to be %s.", node->GetName().c_str(), node->GetType().c_str(),
+    GELOGI("Change %s %s input[0] datatype from [%s] to be [%s].", node->GetName().c_str(),
+           node->GetType().c_str(),
+           TypeUtils::DataTypeToSerialString(in_desc->GetDataType()).c_str(),
            TypeUtils::DataTypeToSerialString(type).c_str());
+    in_desc->SetDataType(type);
+
+    auto out_data_anchor = GetOutDataAnchorWithConsumer(node);
+    GE_ASSERT_NOTNULL(out_data_anchor);
+    auto out_desc = op_desc->MutableOutputDesc(out_data_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(out_desc);
+    GELOGI("Change %s %s output[%d] datatype from [%s] to be [%s].", node->GetName().c_str(),
+           node->GetType().c_str(), out_data_anchor->GetIdx(),
+           TypeUtils::DataTypeToSerialString(out_desc->GetDataType()).c_str(),
+           TypeUtils::DataTypeToSerialString(type).c_str());
+    out_desc->SetDataType(type);
   }
   return SUCCESS;
 }
@@ -148,7 +179,7 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
 NodePtr CastRemovePass::GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &nodes_to_fuse) const {
   while (begin_node->GetOutDataNodes().size() == 1) {
     auto out_node = begin_node->GetOutDataNodes().at(0);
-    OutDataAnchorPtr out_data_anchor = GetOutDataAnchor(begin_node);
+    OutDataAnchorPtr out_data_anchor = GetOutDataAnchorWithConsumer(begin_node);
     GE_ASSERT_NOTNULL(out_data_anchor);
     auto peer_in_anchor = out_data_anchor->GetFirstPeerAnchor();
     GE_ASSERT_NOTNULL(peer_in_anchor);
@@ -160,17 +191,6 @@ NodePtr CastRemovePass::GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &
     nodes_to_fuse.emplace_back(begin_node);
   }
   return begin_node;  // when seen branch
-}
-
-OutDataAnchorPtr CastRemovePass::GetOutDataAnchor(const NodePtr &node) const {
-  OutDataAnchorPtr out_data_anchor;
-  for (const auto &anchor : node->GetAllOutDataAnchors()) {
-    if (anchor != nullptr && !anchor->GetPeerInDataAnchors().empty()) {
-      out_data_anchor = anchor;
-      break;
-    }
-  }
-  return out_data_anchor;
 }
 
 // Cast1(FP16->FP16)
