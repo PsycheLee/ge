@@ -38,7 +38,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto [a0, b0, c0] = graph_builder0.CreateInputs<3>();
     auto matmul0 = es::MatMul(a0, b0);
     auto add0 = es::Add(matmul0, c0);
-    auto graph0 = pattern_graph0.BuildAndReset({add0});
+    auto graph0 = graph_builder0.BuildAndReset({add0});
     auto pattern0 = std::make_unique<Pattern>(std::move(*graph0));
     patterns.emplace_back(std::move(pattern0));
 
@@ -46,13 +46,13 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto [a1, b1, c1] = graph_builder1.CreateInputs<3>();
     auto matmul1 = es::BatchMatMulV2(a1, b1);
     auto add1 = es::Add(matmul1, c1);
-    auto graph1 = pattern_graph1.BuildAndReset({add1});
+    auto graph1 = graph_builder1.BuildAndReset({add1});
     auto pattern1 = std::make_unique<Pattern>(std::move(*graph1));
     patterns.emplace_back(std::move(pattern1));
 
     return patterns;
   }
-  std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+  GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
     std::cout << "Define replacement for FuseMatMulAndAddPass" << std::endl;
     auto replace_graph_builder = es::EsGraphBuilder("replacement");
     auto [r_a, r_b, r_c] = replace_graph_builder.CreateInputs<3>();

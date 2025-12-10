@@ -69,7 +69,7 @@ protected:
     上图为Replacement定义的replacement结构
     通过此处定义的replacement替换图中类型在op_types中且MeetRequirements为True的节点
     */
-    std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
+    GraphUniqPtr Replacement(const GNode &matched_node) override {
         std::cout << "Define Replacement for DecomposeGroupedConvToSplitedPass" << std::endl;
         int64_t groups;
         std::vector<int64_t> strides;

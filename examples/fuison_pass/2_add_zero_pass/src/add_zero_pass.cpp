@@ -51,7 +51,8 @@ class AddZeroPass : public PatternFusionPass {
     auto a = graph_builder.CreateInput(0);
     auto b = es::Const(graph_builder);
     auto add = es::Add(a, b);
-    auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset({add})));
+    auto graph = graph_builder.BuildAndReset({add});
+    auto pattern = std::make_unique<Pattern>(std::move(*graph));
     patterns.emplace_back(std::move(pattern));
     return patterns;
   }
@@ -84,7 +85,7 @@ class AddZeroPass : public PatternFusionPass {
   上图为Replacement定义的replacement结构
   通过此处定义的replacement替换图中MeetRequirements为True的pattern
   */
-  std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+  GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
     std::cout << "Define replacement for AddZeroPass" << std::endl;
     auto replacement_graph_builder = es::EsGraphBuilder("replacement");
     auto r_a = replacement_graph_builder.CreateInput(0);
