@@ -40,13 +40,22 @@ bool IsPassEnable(const std::map<std::string, bool> &pass_name_2_switches, const
   }
   return true;
 }
+Status MergeFinalStatus(Status final_status, Status cur_pass_status) {
+  if (final_status != NOT_CHANGED && final_status != SUCCESS) {
+    return final_status;
+  }
+  return cur_pass_status == NOT_CHANGED ? final_status : cur_pass_status;
+}
 } // namespace
 
 Status FusionPassExecutor::RunPasses(const ComputeGraphPtr &compute_graph, CustomPassStage stage) {
   GE_ASSERT_SUCCESS(InitPassesIfNeed(stage));
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  FusionUtils::ResetCycleDetectors();
+  GE_MAKE_GUARD(reset_cycle_detector, [] { FusionUtils::ResetCycleDetectors(); });
   CustomPassContext context;
   // todo if changed, run it next time
+  Status final_status = NOT_CHANGED;
   for (auto &pass_pair : names_to_fusion_passes_) {
     const auto &pass_name = pass_pair.first;
     const auto &pass = pass_pair.second;
@@ -55,9 +64,10 @@ Status FusionPassExecutor::RunPasses(const ComputeGraphPtr &compute_graph, Custo
     TraceOwnerGuard guard("Fusion", pass_name, compute_graph->GetName());
     GE_TRACE_START(FusionPassRun);
     Status status = pass->Run(graph, context);
-    if ((status != SUCCESS) && (status != NOT_CHANGED)) {
-      GELOGE(status, "[%s][Run] failed on graph %s", pass_name.c_str(), compute_graph->GetName().c_str());
-      return status;
+    final_status = MergeFinalStatus(final_status, status);
+    if ((final_status != SUCCESS) && (final_status != NOT_CHANGED)) {
+      GELOGE(final_status, "[%s][Run] failed on graph %s", pass_name.c_str(), compute_graph->GetName().c_str());
+      return final_status;
     }
 
     for (const auto &sub_compute_graph :compute_graph->GetAllSubgraphs()) {
