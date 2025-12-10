@@ -34,7 +34,7 @@ public:
   std::vector<float> vec_float_;
 
   explicit EsTensorLikeImpl(const EsTensorHolder &tensor) : tag_(Tag::KTensor), tensor_(tensor) {}
-  explicit EsTensorLikeImpl(const nullptr_t) : tag_(Tag::KTensor), tensor_(EsTensorHolder(nullptr)) {}
+  explicit EsTensorLikeImpl(const std::nullptr_t) : tag_(Tag::KTensor), tensor_(EsTensorHolder(nullptr)) {}
   explicit EsTensorLikeImpl(const int64_t value) : tag_(Tag::KInt64) { v_.i64 = value; }
   explicit EsTensorLikeImpl(const float value) : tag_(Tag::KFloat) { v_.f = value; }
   explicit EsTensorLikeImpl(const std::vector<int64_t> &values) : tag_(Tag::KVecInt64), vec_i64_(values) {}
@@ -72,7 +72,7 @@ public:
 EsTensorLike::EsTensorLike(const EsTensorHolder &tensor)
     : impl_(std::make_unique<EsTensorLikeImpl>(tensor)) {}
 
-EsTensorLike::EsTensorLike(const nullptr_t)
+EsTensorLike::EsTensorLike(const std::nullptr_t)
     : impl_(std::make_unique<EsTensorLikeImpl>(nullptr)) {}
 
 EsTensorLike::EsTensorLike(const int64_t value)

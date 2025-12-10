@@ -319,6 +319,7 @@ class CGenerator : public ICodeGenerator {
     ss << "#include \"compliant_node_builder.h\"\n";
     ss << "#include \"utils/extern_math_util.h\"\n";
     ss << "#include \"es_log.h\"\n";
+    ss << "#include \"es_tensor_like.h\"\n";
     ss << "#include <algorithm>\n";
     ss << "#include <vector>\n";
     ss << "#include <functional>\n";
@@ -419,6 +420,8 @@ class CGenerator : public ICodeGenerator {
     }
     if (first) {  // no inputs
       ss << "EsCGraphBuilder *owner_graph_builder";
+    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {  // all optional
+      ss << ", EsCGraphBuilder *owner_graph_builder";
     }
     for (const auto& dynamic_output_size: GenDynamicOutputSizeParam(op)) {
       ss << ", " << dynamic_output_size;
@@ -479,46 +482,38 @@ class CGenerator : public ICodeGenerator {
   }
 
   static void GenInputsCheck(const OpDescPtr &op, std::stringstream &css) {
-    std::string non_null_tensor_name;
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputRequired) {
         GenAssertCheck(css, InName(in.first), AssertType::Es_NOTNULL);
-        if (non_null_tensor_name.empty()) {
-          non_null_tensor_name = InName(in.first);
-        }
       } else if (in.second == kIrInputDynamic) {
         GenAssertCheck(css, "ge::IntegerChecker<int32_t>::Compat(" + InName(in.first) + "_num)", AssertType::Es_TRUE);
       }
     }
 
-    // 找到一个非空的`graph`，用于后续的`AddNode`操作
-    if (non_null_tensor_name.empty()) {
-      css << "  EsCTensorHolder *non_null_in = nullptr;" << std::endl;
-      bool found_input = false;
-      for (const auto &in : op->GetIrInputs()) {
-        GenAssertCheck(css, InName(in.first), AssertType::Es_NOTNULL);
-        if (in.second == kIrInputOptional) {
-          css << "  non_null_in = " << InName(in.first) << ";" << std::endl;
-          found_input = true;
-        } else if (in.second == kIrInputDynamic) {
-          css << "  if (non_null_in == nullptr) {" << std::endl;
-          css << "    for (int64_t i = 0; i < " << InName(in.first) << "_num; ++i) {" << std::endl;
-          css << "      if (" << InName(in.first) << "[i] != nullptr) {" << std::endl;
-          css << "        non_null_in = " << InName(in.first) << "[i];" << std::endl;
-          css << "        break;" << std::endl;
-          css << "      }" << std::endl;
-          css << "    }" << std::endl;
-          css << "  }" << std::endl;
-          GenAssertCheck(css, "non_null_in", AssertType::Es_NOTNULL);
-          found_input = true;
-        }
-        if (found_input) {
-          non_null_tensor_name = "non_null_in";
-          break;
-        }
+    // 使用 ResolveBuilder 获取 owner_builder
+    css << "  auto *owner_builder = ge::es::ResolveBuilder(";
+    bool first = true;
+    for (const auto &in : op->GetIrInputs()) {
+      if (first) {
+        first = false;
+      } else {
+        css << ", ";
+      }
+      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
+        css << InName(in.first);
+      } else if (in.second == kIrInputDynamic) {
+        css << "std::vector<EsCTensorHolder *>(" << InName(in.first) << ", "
+            << InName(in.first) << " + " << InName(in.first) << "_num)";
       }
     }
-    css << "  auto &builder = " << non_null_tensor_name << "->GetOwnerBuilder();" << std::endl;
+    if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      css << ", owner_graph_builder";
+    }
+    css << ");" << std::endl;
+    GenAssertCheck(css, "owner_builder, "
+                        "\"Failed to resolve owner builder: please ensure at least one input tensor "
+                        "or an explicit owner_graph_builder is provided when supported.\"", AssertType::Es_NOTNULL);
+    css << "  auto &builder = *owner_builder;" << std::endl;
     css << "  auto ge_graph = builder.GetGraph();" << std::endl;
     css << std::endl;
   }

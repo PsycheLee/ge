@@ -42,6 +42,12 @@ REG_OP(phony_3opi_1o)
     .OUTPUT(y, TensorType::All())
     .OP_END_FACTORY_REG(phony_3opi_1o);
 
+REG_OP(phony_1opi_1o)
+    .OPTIONAL_INPUT(x1, TensorType::All())
+    .OUTPUT(y, TensorType::All())
+    .REQUIRED_ATTR(flag, Bool)
+    .OP_END_FACTORY_REG(phony_1opi_1o);
+
 REG_OP(phony_2opi1i_1o)
     .OPTIONAL_INPUT(x1, TensorType::All())
     .OPTIONAL_INPUT(x2, TensorType::All())

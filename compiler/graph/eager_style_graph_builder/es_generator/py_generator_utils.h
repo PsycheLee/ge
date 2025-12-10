@@ -12,6 +12,7 @@
 #include "utils.h"
 #include "cpp_generator.h"
 #include "py_gen_constants.h"
+#include "py_type_mapper.h"
 #include <sstream>
 #include <string>
 #include <vector>
@@ -159,7 +160,7 @@ class SubgraphHandler {
 class InputHandler {
  public:
   static bool SupportTensorLike(const OpDescPtr &op) {
-    return op->GetIrInputs().size() > 1;
+    return op->GetIrInputs().size() > 1 || IsOpInputsAllOptional(op->GetIrInputs());
   }
 
   static std::string GetTensorTypeUnion() {
@@ -209,6 +210,9 @@ class InputHandler {
       } else {
         throw std::runtime_error("GetOwnerGraphBuilder: input type: " + std::to_string(input_type) + " is not valid");
       }
+    }
+    if (IsOpInputsAllOptional(input_infos)) {
+      ss << ", "<< PyGenConstants::kOwnerBuilder;
     }
     ss << ")" << std::endl;
   }

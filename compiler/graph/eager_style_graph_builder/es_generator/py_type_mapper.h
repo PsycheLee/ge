@@ -43,6 +43,10 @@ class PythonValueHelper {
     return input_names_to_default_.count(name) > 0;
   }
 
+  bool IsAnyInputHasDefault() const {
+    return !input_names_to_default_.empty();
+  }
+
  private:
   std::unordered_map<std::string, bool> input_names_to_default_;
 };
