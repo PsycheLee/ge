@@ -941,7 +941,8 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
                               : TradeOffConfig();
   codes += GenInput(trade_off_config, all_cons);
   codes += "    " + class_name + " solver(input);\n";
-  const ge::char_t *high_perf_val = enable_high_perf_ ? "true" : "false";
+  // 仅当使能高性能tiling模式并且未使能分组并行时才使能高性能tiling模式(分组并行会影响性能估值)
+  const ge::char_t *high_perf_val = (enable_high_perf_ && (!enable_group_parallel_)) ? "true" : "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
   // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能
   // 使能PGO时再修改对应代码
