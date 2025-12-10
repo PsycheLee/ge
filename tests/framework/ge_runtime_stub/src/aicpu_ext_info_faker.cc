@@ -10,7 +10,6 @@
 #include "faker/aicpu_ext_info_faker.h"
 #include <cinttypes>
 #include <securec.h>
-#include "aicpu_engine_struct.h"
 #include "faker/task_def_faker.h"
 #include "aicpu_engine_struct.h"
 #include "aicpu_task_struct.h"

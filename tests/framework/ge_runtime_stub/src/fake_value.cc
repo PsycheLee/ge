@@ -9,8 +9,8 @@
 
 #include "faker/fake_value.h"
 
-#include <array_ops.h>
 #include <random>
+#include "array_ops.h"
 #include "graph/ge_tensor.h"
 #include "graph/utils/math_util.h"
 
