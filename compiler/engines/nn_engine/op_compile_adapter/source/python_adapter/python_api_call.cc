@@ -505,7 +505,7 @@ bool PythonApiCall::GetCheckAndGeneralizedResFromTbe(const TbeOpInfo &tbeOpInfo,
 
     PyLockGIL pyLockGIL;
     std::string *pyModulePath = nullptr;
-    bool res = NormalizeModuleName(opModule, pyModulePath);
+    bool res = UpdateSingleOpModule(tbeOpInfo, opModule, pyModulePath);
     TE_FUSION_CHECK(!res, {
         REPORT_TE_INNER_ERROR("Failed to normalize module name [%s] for node [%s].", opModule.c_str(), opName.c_str());
         return false;
