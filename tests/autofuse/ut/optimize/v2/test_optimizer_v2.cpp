@@ -42,6 +42,7 @@
 #include "platform/v2/platformv2.h"
 #include "optimize/graph_pass/pass_runner_handler.h"
 #include "autoschedule/autoschedule.h"
+#include "base/att_const_values.h"
 #include "platform/v2/graph_pass/pow_equiv_substitution_pass.h"
 #include "platform/v2/template/nddma_template.h"
 #define protected public
@@ -1860,6 +1861,160 @@ TEST_F(TestOptimizerV2, LoadCastBrcTransposeCase) {
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 1);
   EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_1_0_nil_nddma");
+}
+
+TEST_F(TestOptimizerV2, LoadCastTransposeCase) {
+  AscGraph graph("gen_nddma");
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT16;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+
+  Cast cast1("cast1");
+  cast1.x = load0.y;
+  cast1.attr.sched.axis = {z0.id, z1.id};
+  *cast1.y.axis = {z0.id, z1.id};
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.repeats = {One, One};
+  *cast1.y.strides = {Zero, Zero};
+
+  Transpose transpose("transpose");
+  transpose.x = cast1.y;
+  transpose.attr.sched.axis = {z0.id, z1.id};
+  *transpose.y.axis = {z1.id, z0.id};
+  transpose.y.dtype = ge::DT_FLOAT;
+  *transpose.y.repeats = {s1, s0};
+  *transpose.y.strides = {s0, One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = transpose.y;
+  *store_op.y.axis = {z1.id, z0.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s1, s0};
+  *store_op.y.strides = {s0, One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(5);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 1);
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_1_0_nil_nddma");
+  for (auto node: impl_graphs[0].scheduled_graph.GetAllNodes()) {
+    if (node->GetType() == att::kNddma) {
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(16 * Ceiling((Rational(1 , 16) * z0t_size)))");
+    }
+    if (node->GetType() == att::kCast) {
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(8 * Ceiling((Rational(1 , 8) * z0t_size)))");
+    }
+  }
+}
+
+TEST_F(TestOptimizerV2, LoadGEWhereTransposeCase) {
+  AscGraph graph("gen_nddma");
+
+  auto s0 = graph.CreateSizeVar(41);
+  auto s1 = graph.CreateSizeVar(54);
+  auto s2 = graph.CreateSizeVar(38);
+  auto s3 = graph.CreateSizeVar(55);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s0, s1, s2, s3};
+  *load0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.repeats = {s0, s1, s2, s3};
+  *load1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Ge ge("ge");
+  ge.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  ge.x1 = load0.y;
+  ge.x2 = load1.y;
+  *ge.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  ge.y.dtype = ge::DT_UINT8;
+  *ge.y.repeats = {s0, s1, s2, s3};
+  *ge.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Where where("where");
+  where.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  where.x1 = ge.y;
+  where.x2 = load1.y;
+  *where.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  where.y.dtype = ge::DT_FLOAT;
+  *where.y.repeats = {s0, s1, s2, s3};
+  *where.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Transpose transpose("transpose");
+  transpose.x = where.y;
+  transpose.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *transpose.y.axis = {z0.id, z3.id, z1.id, z2.id};
+  transpose.y.dtype = ge::DT_FLOAT;
+  *transpose.y.repeats = {s0, s3, s1, s2};
+  *transpose.y.strides = {s3 * s1 * s2, s1 * s2, s2, One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store_op.x = transpose.y;
+  *store_op.y.axis = {z0.id, z3.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s0, s3, s1, s2};
+  *store_op.y.strides = {s3 * s1 * s2, s1 * s2, s2, One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_3_0_nil_nddma");
+  for (auto node: impl_graphs[0].scheduled_graph.GetAllNodes()) {
+    if (node->GetType() == att::kNddma) {
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(2592 * z3t_size)");
+    }
+    if (node->GetType() == att::kGe) {
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(3456 * z3t_size)");
+    }
+  }
 }
 
 TEST_F(TestOptimizerV2, LoadCastBrcMulMinCase) {
