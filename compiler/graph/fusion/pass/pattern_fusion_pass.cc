@@ -38,6 +38,11 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
         GELOGD("Match result[%s] is not meet requirements, skip replace.", match_result->ToAscendString().GetString());
         continue;
       }
+      if (FusionUtils::WillCauseCycleIfFuse(match_result)) {
+        GELOGI("[Replace]Skip to replace match result [%s] in case of causing cycle after fusion.",
+               match_result->ToAscendString().GetString());
+        continue;
+      }
       auto boundary = match_result->ToSubgraphBoundary();
       GE_ASSERT_NOTNULL(boundary);
       const auto replacement = Replacement(match_result);
@@ -47,6 +52,7 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
         GELOGE(FAILED, "Failed to replace %s to %s", match_result->ToAscendString().GetString(), "");
         return FAILED;
       }
+      GE_ASSERT_SUCCESS(FusionUtils::UpdateToCycleDetector(match_result, replacement));
       if (!is_changed) {
         is_changed = true;
       }
