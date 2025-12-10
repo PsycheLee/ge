@@ -23,8 +23,8 @@ class PatternImpl {
   }
 
   void CaptureTensor(const NodeIo &node_output) {
-    GELOGD("[CAPTURE] %s[%s] output: %ld for pattern %s.", NodeAdapter::GNode2Node(node_output.node)->GetNamePtr(),
-           NodeAdapter::GNode2Node(node_output.node)->GetNamePtr(), node_output.index);
+    GELOGD("[CAPTURE] %s[%s] output: %ld for pattern.", NodeAdapter::GNode2Node(node_output.node)->GetNamePtr(),
+           NodeAdapter::GNode2Node(node_output.node)->GetTypePtr(), node_output.index);
     captured_node_outputs_.emplace_back(node_output);
   }
 
