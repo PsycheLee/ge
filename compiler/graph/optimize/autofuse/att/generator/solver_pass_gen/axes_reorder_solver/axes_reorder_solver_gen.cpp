@@ -416,6 +416,44 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
   return codes;
 }
 
+std::string AxesReorderSolverGen::GenUBSizeCacheLineFunc() {
+  std::string codes;
+  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::SatisfyUBSizeCacheLine(uint32_t idx) {\n";
+  if (!NeedUBMultiCoreBalance()) {
+    codes += "  return false;\n";
+    codes += "}\n";
+    return codes;
+  }
+  for (size_t i = 0u; i < input_args_.size(); ++i) {
+    codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars[" + std::to_string(i) +
+             "]->value);\n";
+  }
+  codes += "  double* sizes[" + std::to_string(local_buffer_tiling_vars_.size()) + "];\n";
+  for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
+    codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(0xffff);\n";
+    codes += "  sizes[" + std::to_string(i) + "] = &" + Str(local_buffer_tiling_vars_[i]) + ";\n";
+  }
+  codes += "  *sizes[idx] = static_cast<double>(input_.local_buffer_vars[idx]->value);\n\n";
+  if (cache_line_config_ != nullptr) {
+    for (const auto &c : *cache_line_config_) {
+      if (c.cache_line_size > 0) {
+        GELOGD("GetCacheLineCont for %s", c.ToString().c_str());
+        codes += "  // check node " + c.node_name + "\n";
+        codes += "  if (" + Str(c.cache_line_expr) + " < " + std::to_string(c.cache_line_size) + ") {\n";
+        codes += "      OP_LOGD(OP_NAME, \"" + c.node_name + " condition not satisfy UB size cache line\");\n";
+        codes += "      return false;\n";
+        codes += "  }\n";
+      }
+    }
+  }
+
+  codes += "  OP_LOGD(OP_NAME, \"condition satisfy UB size cache line\");\n";
+  codes += "  return true;\n";
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
 std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& className) const {
   std::string codes;
   codes += "class " + className +" : public AxesReorderSolver(input) {\n" ;
@@ -451,11 +489,13 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
   codes += "  bool CalRealUsedCoreNum(int64_t &used_corenum) override;\n";
   codes += "  bool SatisfyThresholdUBSize() override;\n";
+  codes += "  bool SatisfyUBSizeCacheLine(uint32_t idx) override;\n";
   codes += "  double GetPerf() override;\n";
   codes += "};\n";
   codes += "\n";
   codes += GenObjFunc();
   codes += GenUBThresholdFunc();
+  codes += GenUBSizeCacheLineFunc();
   codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalUsedCoreNum(double &used_core_num) {\n";
   if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
@@ -487,6 +527,7 @@ std::string AxesReorderSolverGen::GenPGOSolverClassImpl() {
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
   codes += "  bool CalRealUsedCoreNum(int64_t &used_corenum) override;\n";
   codes += "  bool SatisfyThresholdUBSize() override {return false;};\n";
+  codes += "  bool SatisfyUBSizeCacheLine(uint32_t idx) override {return false;};\n";
   codes += "  double GetPerf() override {return 0;};\n";
   codes += "};\n";
   codes += "\n";

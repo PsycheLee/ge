@@ -39,6 +39,9 @@ class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
   [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override {
     return true;
   }
+  [[nodiscard]] bool IsEnableCacheLineCheck() const override {
+    return false;
+  }
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
     return TradeOffConfig{false};
   }

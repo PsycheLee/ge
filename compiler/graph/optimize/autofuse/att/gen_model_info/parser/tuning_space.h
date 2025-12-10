@@ -274,6 +274,7 @@ struct TuningSpace {
   std::map<int64_t, Expr> tmp_buffer; // 临时空间
   std::map<std::string, uint32_t> reserve_ub; // 预留空间
   Expr builtin_tmp_buffer; // kernel内部申请的tmp buffer（这部分会在计算UB Size的时候使用，但不需要申请TilingData）
+  vector<CacheLineConfig> *cache_line_config{nullptr};
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;

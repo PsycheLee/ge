@@ -178,6 +178,59 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_case2)
   EXPECT_NE(invoke_code, "");
 }
 
+TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_ub_cache_code)
+{
+  Expr x0 = CreateExpr("x0");
+  Expr x1 = CreateExpr("block_dim");
+  Expr x2 = CreateExpr("x2");
+  std::vector<Expr> cut_cons;
+  std::vector<Expr> input_args;
+  std::vector<Expr> search_args;
+  input_args.emplace_back(x1);
+  search_args.emplace_back(x2);
+  std::map<HardwareDef, Expr> hardware_cons;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, uint32_t, ExprCmp> const_args;
+  std::map<Expr, uint32_t, ExprCmp> axis_priority;
+  std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
+  arg_align_map[x0] = 16;
+  cut_cons.emplace_back(x0 - x1);
+  hardware_cons[HardwareDef::L2] = x2;
+  hardware_cons[HardwareDef::CORENUM] = x0 + x1;
+  from_axes_map[x0] = {x1};
+  from_axes_map[x2] = {x0};
+  axis_priority[x0] = 2;
+  axis_priority[x1] = 1;
+  std::vector<CacheLineConfig> config;
+  config.push_back({"test_node", CreateExpr(120), 128});
+
+  AxesReorderSolverGen solver_gen("case_test", "TilingData");
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetTotalCutCons(cut_cons);
+  solver_gen.SetBufferUseAlg(hardware_cons);
+  solver_gen.SetConstArgs(const_args);
+  solver_gen.SetInputArgs(input_args);
+  solver_gen.SetSearchArgs(search_args);
+  solver_gen.SetFromAxesMap(from_axes_map);
+  solver_gen.SetVarPriority(axis_priority);
+  solver_gen.Arrange();
+
+  std::string impl_code = solver_gen.GenSolverClassImpl();
+  std::string invoke_code = solver_gen.GenSolverFuncInvoke();
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");  
+  EXPECT_FALSE(impl_code.find("// check node ") != std::string::npos);
+  auto vars = solver_gen.local_buffer_tiling_vars_;
+
+  solver_gen.SetCacheLineConfig(&config);
+  solver_gen.Arrange();
+  impl_code = solver_gen.GenSolverClassImpl();
+  invoke_code = solver_gen.GenSolverFuncInvoke();
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");  
+  EXPECT_TRUE(impl_code.find("// check node ") != std::string::npos);
+}
+
 TEST_F(TestAxesReorderSolverGen, GenUpperBoundFunc_ConstExpr) {
     Expr var = CreateExpr("var");
     AxesReorderSolverGen solver_gen("case_test", "TilingData");
