@@ -318,12 +318,13 @@ utor::Status AicoreRegisterKernel(rtFuncHandle &func_handle, uint32_t magic, con
 Status GenTaskCode(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
   const ComputeGraphPtr compute_graph = ge_model->GetGraph();
   std::unordered_map<int64_t, OpDescPtr> op_list;
-  for (const auto node : compute_graph->GetAllNodesPtr()) {
+  for (const auto node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     op_list[op_desc->GetId()] = op_desc;
   }
   const auto &model_task_def = ge_model->GetModelTaskDefPtr();
+  GE_ASSERT_NOTNULL(model_task_def);
   std::vector<TaskCodeGeneratorPtr> task_code_generator_list;
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   task_code_generator_list.resize(task_size);
@@ -360,8 +361,9 @@ Status GenTaskCode(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer)
   return SUCCESS;
 }
 
-void GenInitResources(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
+Status GenInitResources(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
   auto model_task_def = ge_model->GetModelTaskDefPtr();
+  GE_ASSERT_NOTNULL(model_task_def);
   code_printer.AddLine(R"(
   utor::Status InitResources() {
     // 1. acl 初始化
@@ -382,9 +384,10 @@ void GenInitResources(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_print
   code_printer.AddLine(R"(
     return utor::SUCCESS;
   })");
+  return SUCCESS;
 }
 
-void GenOm2ModelContainerLoad(Om2CodePrinter &code_printer) {
+Status GenOm2ModelContainerLoad(Om2CodePrinter &code_printer) {
   code_printer.AddLine(R"(
   utor::Status Load() {
     auto dev_mem_base = reinterpret_cast<uintptr_t>(total_dev_mem_ptr_);)");
@@ -393,6 +396,7 @@ void GenOm2ModelContainerLoad(Om2CodePrinter &code_printer) {
     APP_CHK_RT_STATUS(rtModelLoadComplete(model_handle_));
     return utor::SUCCESS;
   })");
+  return SUCCESS;
 }
 
 Status GenOm2ModelContainerExecute(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer) {
@@ -462,9 +466,9 @@ class Om2ModelContainer {
   : device_id_(0),
     model_handle_(nullptr),
     sink_stream_(nullptr) {})");
-  GenInitResources(ge_model, code_printer);
-  GenOm2ModelContainerLoad(code_printer);
-  GenOm2ModelContainerExecute(ge_model, code_printer);
+  GE_ASSERT_SUCCESS(GenInitResources(ge_model, code_printer));
+  GE_ASSERT_SUCCESS(GenOm2ModelContainerLoad(code_printer));
+  GE_ASSERT_SUCCESS(GenOm2ModelContainerExecute(ge_model, code_printer));
   code_printer.AddLine(R"(
   utor::Status ReleaseResources() {
     APP_CHK_RT_STATUS(rtModelUnbindStream(model_handle_, sink_stream_));
@@ -507,7 +511,7 @@ int om2_load(void* h) {
   std::stringstream func_impl;
   func_impl << "  return static_cast<Om2ModelContainer*>(h)->Execute(stream";
   size_t input_size = 0U;
-  for (const auto &node : compute_graph->GetAllNodes()) {
+  for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
@@ -535,7 +539,7 @@ void om2_destroy(void* h) {
 
 Status GenOm2Cpp(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer, std::string &ws_dir) {
   GE_ASSERT_SUCCESS(GenTaskCode(ge_model, code_printer));
-  GenHeader(code_printer, ws_dir);
+  GE_ASSERT_SUCCESS(GenHeader(code_printer, ws_dir));
   GE_ASSERT_SUCCESS(GenOm2ModelContainer(ge_model, code_printer));
   GE_ASSERT_SUCCESS(GenCTypeApi(ge_model, code_printer));
   return SUCCESS;
