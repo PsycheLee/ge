@@ -9,9 +9,7 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 基于GE图引擎能力，CANN支持如下几种图模式使用场景：PyTorch/TensorFlow框架使能图模式、onnx/pb模型基于图模式执行、基于GE提供的Ascend Graph接口构图、自定义算子入图等，关于这些场景的详细说明可参见[昇腾社区文档-图模式使用介绍](https://hiascend.com/document/redirect/CannCommunityGraphguide)。
 
 ## 版本配套说明
-- 本源码仓会适配CANN软件版本创建相应的标签并发行，关于CANN软件版本与本源码仓中标签的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。**需要注意，为确保您的源码定制开发顺利进行，请选择配套的CANN版本与Gitee标签源码，使用master分支可能存在版本不匹配的风险。**
-
-- 本源码仓支持的固件驱动版本与配套CANN软件支持的固件驱动版本相同，开发者可通过“[昇腾社区-固件与驱动](https://www.hiascend.com/hardware/firmware-drivers/community?product=2&model=28)”页面根据产品型号与CANN软件版本获取配套的固件与驱动。
+- 本源码仓会适配CANN软件版本创建相应的标签并发行，关于CANN软件版本与本源码仓中标签的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。**需要注意，为确保您的源码定制开发顺利进行，请选择配套的CANN版本与GitCode标签源码，使用master分支可能存在版本不匹配的风险。**
 
 ## 目录结构说明
 
@@ -21,11 +19,14 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 ├── base                              # 基础的方法定义
 ├── cmake                             # cmake公共脚本
 ├── compiler                          # 编译时相关目录
+├── dflow                             # 
+├── docs                              # 
+├── examples                          # 
+├── graph_metadef                     # 
 ├── inc                               # 头文件
 ├── parser                            # 业界前端框架IR转AIR实现，当前支持tensorflow/onnx/caffe/mindspore
-├── python                            # python实现和API，当前llm-datalist提供python API
-├── runner                            # 编译与执行的在线模式入口
 ├── runtime                           # 运行时相关目录
+├── scripts                           # 
 ├── tests                             # 开发者测试目录
 ```
 
@@ -45,7 +46,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
    以下所列为GE源码编译用到的依赖，其中GCC、Python的安装方法请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)，选择安装场景后，参见“安装CANN > 安装依赖”章节进行相关依赖的安装。
 
-   - GCC >= 7.5.0
+   - GCC >= 7.5.0, 最高不超过gcc10 (建议7.5.0)
 
    - Python3 >= 3.7.5
 
@@ -99,8 +100,8 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      ```shell
      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
      ```
-     若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/ascend-toolkit/latest`路径下。
-   若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/ascend-toolkit/latest`路径下。
+     若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/cann`路径下。
+     若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/cann`路径下。
 
    - 指定路径安装
      ```bash
@@ -123,20 +124,20 @@ cd ge-dev
 # 默认路径安装，以root用户为例（非root用户，将/usr/local替换为${HOME}）
 source /usr/local/Ascend/cann/bin/set_env.sh
 # 指定路径安装
-# source ${install_path}/cann/bin/set_env.sh
+source ${install_path}/cann/bin/set_env.sh
 ```
 
 ## 编译
 
-`GE`提供一键式编译能力，可通过如下命令进行编译：
+- `GE`提供一键式编译能力，可通过如下命令进行编译：
 
-```shell
-bash build.sh --pkg --<component> --cann_3rd_lib_path=${THIRD_LIB_PATH}
-```
+  ```shell
+  bash build.sh --pkg --<component> --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  ```
+    - --component（必选）：表示子包名称，取值包括`ge-compiler`、`ge-executor`与`dflow-executor`，不同编译参数编译不同子包。
+    - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
 
-- `--cann_3rd_lib_path`为第三方库的存储目录，默认值为`./output/third_party`。
-
-​       更多编译参数可以通过`bash build.sh -h`查看。
+更多编译参数可以通过`bash build.sh -h`查看。
 
 编译完成后会在`output/package`目录下生成`cann-<component>_<version>_<arch>.run`软件包。
 
@@ -150,35 +151,27 @@ bash build.sh --pkg --<component> --cann_3rd_lib_path=${THIRD_LIB_PATH}
 
 编译完成后，用户可进行开发测试（DT：Development Testing ）。
 
-- 编译执行所有的`UT`测试用例：
+- 编译执行`UT`测试用例：
 
   ```shell
-  #UT_ge_common
-  bash tests/run_test.sh -ut=ge_common --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #UT_dflow
-  bash tests/run_test.sh -ut=dflow -c --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #UT_parser
-  bash tests/run_test.sh -ut=parser --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #UT_python
-  bash tests/run_test.sh -ut=python -c --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #UT_rt
-  bash tests/run_test.sh -ut=rt --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行所有的UT测试用例
+  bash tests/run_test.sh --ut --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行特定的UT测试用例
+  bash tests/run_test.sh --ut=${TARGET} --cann_3rd_lib_path=${THIRD_LIB_PATH}
   ````
+    - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
+    - --ut（必选）：可选指定`${TARGET}`编译特定对象的ut测试用例，取值可通过`bash tests/run_test.sh -h`查看。
 
-- 编译执行所有的`ST`测试用例：
+- 编译执行`ST`测试用例：
 
   ```shell
-  #ST_ge_common
-  bash tests/run_test.sh -st=ge_common --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #ST_dflow
-  bash tests/run_test.sh -st=dflow -c --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #ST_parser
-  bash tests/run_test.sh -st=parser --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #ST_python
-  bash tests/run_test.sh -st=python -c --cann_3rd_lib_path=${THIRD_LIB_PATH}
-  #ST_rt
-  bash tests/run_test.sh -st=rt --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行所有的ST测试用例
+  bash tests/run_test.sh --st --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行特定的ST测试用例
+  bash tests/run_test.sh --st=${TARGET} --cann_3rd_lib_path=${THIRD_LIB_PATH}
   ````
+    - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
+    - --st（必选）：可选指定`${TARGET}`编译特定对象的ut测试用例，取值可通过`bash tests/run_test.sh -h`查看。
 
 `UT/ST`测试用例编译输出目录为`build_ut`和`build_st`，如果想清除历史编译记录，可执行如下操作：
 
@@ -203,7 +196,7 @@ rm -rf build_ut/ build_st/ output/ build/
 若您想回退安装的`cann-<component>_<version>_<arch>.run`软件包，可执行如下命令。
 
   ```shell
-./cann-<component>_<version>_<arch>.run --rollback --install-path=${install_path}/ascend-toolkit
+./cann-<component>_<version>_<arch>.run --rollback --install-path=${install_path}
   ```
 
 说明：
@@ -253,7 +246,7 @@ rm -rf build_ut/ build_st/ output/ build/
       -DENABLE_GE_ST=ON
       -DENABLE_TEST=True
       -DENABLE_GITEE=True
-      -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
+      -DASCEND_INSTALL_PATH=${ASCEND_HOME_PATH}
       -DASCEND_3RD_LIB_PATH=${THIRD_LIB_PATH}
       ```
-      关于`ASCEND_INSTALL_PATH`的取值说明请参见[配置环境变量](#env_set)。
+      关于`ASCEND_HOME_PATH`的取值说明请参见[配置环境变量](#env_set)。
