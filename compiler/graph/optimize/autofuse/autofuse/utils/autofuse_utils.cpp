@@ -564,9 +564,9 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
   Expression total = Symbol(1);
   for (size_t i = 0U; i < short_dims.size(); ++i) {
     while (dims_idx < long_dims.size()) {
-      if (((i < short_dims.size()) && (SymbolicUtils::StaticCheckEq(short_dims[i], long_dims[dims_idx]) == kTrue)) &&
-          (SymbolicUtils::StaticCheckEq(total, Symbol(1)) == kTrue ||
-           SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue)) {
+      if (((i < short_dims.size()) && (SymbolicUtils::StaticCheckEq(short_dims[i], long_dims[dims_idx]) == ge::TriBool::kTrue)) &&
+          (SymbolicUtils::StaticCheckEq(total, Symbol(1)) == ge::TriBool::kTrue ||
+           SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == ge::TriBool::kTrue)) {
         ++dims_idx;
         break;
       }
@@ -574,14 +574,14 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
         sort_idx = i;
         ++i;
       } else if (((dims_idx > 0U) && (mul_idx[mul_idx.size() - 1] != dims_idx - 1)) ||
-                 SymbolicUtils::StaticCheckEq(long_dims[dims_idx], Symbol(1)) == kTrue) {
+                 SymbolicUtils::StaticCheckEq(long_dims[dims_idx], Symbol(1)) == ge::TriBool::kTrue) {
         return false;
       }
       mul_idx.push_back(dims_idx);
       total = total * long_dims[dims_idx];
       auto chk = SymbolicUtils::StaticCheckGt(total, short_dims[sort_idx]);
       auto chk_is_one = SymbolicUtils::StaticCheckEq(Symbol(1), long_dims[dims_idx]);
-      if (chk == kTrue || chk == kUnknown || chk_is_one == kTrue) {
+      if (chk == ge::TriBool::kTrue || chk == ge::TriBool::kUnknown || chk_is_one == ge::TriBool::kTrue) {
         return false;
       }
 
@@ -592,7 +592,7 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
     return false;
   }
 
-  return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == kTrue;
+  return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == ge::TriBool::kTrue;
 }
 
 graphStatus AutofuseUtils::GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec,

@@ -8623,3 +8623,124 @@ TEST_F(OptimizerSt, SliceSliceConcatD) {
     EXPECT_NE(load1_remove_pad_0, nullptr);
   }
 }
+
+TEST_F(OptimizerSt, MatmulStoreAddExpAddAdd) {
+  ge::AscGraph graph("matmul");
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data0.y.strides = {s1 ,ge::ops::One};
+  *data0.y.repeats = {s0, s1};
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.strides = {s1 ,ge::ops::One};
+  *load0.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data1.y.repeats = {One, One};
+  *data1.y.strides = {Zero, Zero};
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.strides = {Zero, Zero};
+  *load1.y.repeats = {One, One};
+
+  Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT16;
+  data2.attr.sched.axis = {z0.id, z1.id};
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  *data2.y.repeats = {One, One};
+  *data2.y.strides = {Zero, Zero};
+  data2.ir_attr.SetIndex(2);
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.strides = {s1, ge::ops::One};
+  *load2.y.repeats = {s0, s1};
+
+  MatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT16;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = matmul.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT16;
+  *store_op1.y.strides = {s1, ge::ops::One};
+  *store_op1.y.repeats = {s0, s1};
+
+  Output output_op1("output1");
+  output_op1.x = store_op1.y;
+  output_op1.y.dtype = ge::DT_FLOAT16;
+  output_op1.ir_attr.SetIndex(0);
+  ::optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  add_op.x1 = matmul.y;
+  add_op.x2 = load2.y;
+  add_op.y.dtype = ge::DT_FLOAT16;
+  *add_op.y.axis = {z0.id, z1.id};
+  *add_op.y.strides = {s1, ge::ops::One};
+  *add_op.y.repeats = {s0, s1};
+
+  ascir_op::Exp exp("exp");
+  exp.attr.sched.axis = {z0.id, z1.id};
+  exp.x = add_op.y;
+  exp.y.dtype = ge::DT_FLOAT16;
+  *exp.y.axis = {z0.id, z1.id};
+  *exp.y.strides = {s1, ge::ops::One};
+  *exp.y.repeats = {s0, s1};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = exp.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT16;
+  *store_op.y.strides = {s1, ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT16;
+  output_op.ir_attr.SetIndex(8);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
+            "matmul_1_ub_general_nil_nil_0_nil");
+}

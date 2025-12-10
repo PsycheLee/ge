@@ -366,16 +366,22 @@ def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
     graph_name = gen_valid_name(schedule_results.get_name())
     graph_name = camel_to_snake(graph_name)
 
-    kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
-        input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
-        impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
-        enable_parallel_compile=enable_parallel_compile)
+    try:
+        kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
+            input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
+            impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
+            enable_parallel_compile=enable_parallel_compile)
+    except Exception as e:
+        msg = f"pgo kernel compile for {kernel_name} failed: {str(e)}. skip pgo tune."
+        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_ERROR)
+        return False
     get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
     ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, False)
     source_lib_path = os.path.join(host_build_dir, f"lib{kernel_name}.so")
     target_lib_path = os.path.join(pgo_dir, f"lib{graph_name}.so")
     shutil.copy(source_lib_path, target_lib_path)
+    return True
 
 
 def check_dir_permissions(path):
@@ -535,10 +541,15 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
     def comile_and_exec(config_line):
         pgo_write_config(config_path, config_line)
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
-        kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
-            input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
-            impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
-            enable_parallel_compile=enable_parallel_compile)
+        try:
+            kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
+                input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
+                impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
+                enable_parallel_compile=enable_parallel_compile)
+        except Exception as e:
+            msg = f"pgo second optimization kernel compile for {kernel_name} failed: {str(e)}. revert pgo tune."
+            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_ERROR)
+            return False
         get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
         generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
         ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, True)
@@ -560,6 +571,7 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
         return False
 
     pgo_generate_config(search_path, config_path, top_n)
+    return True
 
 
 def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
@@ -577,8 +589,10 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
         return
 
     timestamp_set(True, graph_name, "CompileKernelForPGO")
-    pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
+    result = pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
     timestamp_set(False, graph_name, "CompileKernelForPGO", True)
+    if result is False:
+        return
 
     timestamp_set(True, graph_name, "GenerateForPGO")
     generate_pgo_code(params=params, code_gen=code_gen, pgo_dir=pgo_dir, host_build_dir=host_build_dir)

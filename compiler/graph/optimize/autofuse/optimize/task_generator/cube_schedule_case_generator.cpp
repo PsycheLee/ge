@@ -143,6 +143,100 @@ bool HasCastBrc(const ascir::ImplGraph &graph) {
   }
   return false;
 }
+
+bool IsCubeFixpip(const ge::AscNodePtr &cube_node) {
+  for (auto out_node : cube_node->GetOutNodes()) {
+    GE_ASSERT_NOTNULL(out_node);
+    auto out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+    GE_ASSERT_NOTNULL(out_asc_node);
+    if (!ScheduleUtils::IsStore(out_asc_node)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+Status GetPrioritySequence(const ge::AscGraph &graph, std::unordered_set<ge::Node *> &priority_sequences,
+                           std::unordered_set<ge::Node *> &store_sequences) {
+  std::unordered_set<const ge::Node*> visited;
+  std::queue<ge::NodePtr> node_queue;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetName().find("Cube_Load_") == std::string::npos) {
+      continue;
+    }
+    visited.insert(node.get());
+    for (const auto &cube_output_node : node->GetOutNodes()) {
+      GE_ASSERT_NOTNULL(cube_output_node);
+      if (ge::ops::IsOps<ge::ascir_op::Store>(cube_output_node)) {
+        store_sequences.insert(cube_output_node.get());
+        continue;
+      }
+      node_queue.emplace(cube_output_node);
+      visited.insert(cube_output_node.get());
+    }
+    while (!node_queue.empty()) {
+      const auto current_node = node_queue.front();
+      node_queue.pop();
+      priority_sequences.insert(current_node.get());
+      for (const auto &next_node : current_node->GetOutAllNodes()) {
+        if (visited.find(next_node.get()) == visited.end()) {
+          visited.insert(next_node.get());
+          node_queue.emplace(next_node);
+        }
+      }
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+Status TopoSortByCubePriority(ge::AscGraph &graph) {
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
+  std::unordered_set<ge::Node *> priority_sequences;
+  std::unordered_set<ge::Node *> store_sequences;
+  GE_ASSERT_GRAPH_SUCCESS(GetPrioritySequence(graph, priority_sequences, store_sequences),
+                          "Get priority sequence failed.");
+  if (priority_sequences.empty()) {
+    return ge::GRAPH_SUCCESS;
+  }
+
+  auto vec_node = *priority_sequences.begin();
+  GE_ASSERT_NOTNULL(vec_node);
+  GE_ASSERT_NOTNULL(vec_node->GetOpDesc());
+  auto vec_node_id = vec_node->GetOpDesc()->GetId();
+  int64_t store_id_min = std::numeric_limits<int64_t>::max();;
+  ge::Node *store_node_id_min = nullptr;
+  for (auto store_node : store_sequences) {
+    GE_ASSERT_NOTNULL(store_node);
+    GE_ASSERT_NOTNULL(store_node->GetOpDesc());
+    auto store_id = store_node->GetOpDesc()->GetId();
+    if (store_id < store_id_min) {
+      store_id_min = store_id;
+      store_node_id_min = store_node;
+    }
+  }
+  if (store_id_min < vec_node_id) {
+    GE_ASSERT_NOTNULL(store_node_id_min);
+    GE_ASSERT_NOTNULL(store_node_id_min->GetOpDesc());
+    vec_node->GetOpDesc()->SetId(store_id_min);
+    store_node_id_min->GetOpDesc()->SetId(vec_node_id);
+  }
+
+  const auto func = [&priority_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    bool is_node1_in_priority_seq = priority_sequences.find(node1.get()) != priority_sequences.end();
+    bool is_node2_in_priority_seq = priority_sequences.find(node2.get()) != priority_sequences.end();
+    if (is_node1_in_priority_seq && !is_node2_in_priority_seq) {
+      return true;
+    } else {
+      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
+    }
+  };
+
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  compute_graph->TopologicalSorting(func);
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
+  return ge::SUCCESS;
+}
 }  // namespace
 
 Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, 
@@ -151,8 +245,13 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph,
   optimize_graph.CopyFrom(graph);
 
   for (const auto &node : optimize_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     if (!ScheduleUtils::IsCube(node)) {
       continue;
+    }
+    if (IsCubeFixpip(node)) {
+      GELOGI("graph %s is fixpip, generate fixpip task.", optimize_graph.GetName().c_str());
+      break;
     }
     bool first = true;
     ge::AscNodePtr workspace_pre_node;
@@ -165,9 +264,6 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph,
     ge::ascir_op::Store store(GetNewNodeName(node, "Store").c_str());
     for (const auto &cube_output_node : node->GetOutNodes()) {
       GE_CHECK_NOTNULL(cube_output_node);
-      if (ge::ops::IsOps<ge::ascir_op::Store>(cube_output_node)) {
-        continue;
-      }
       ge::AscNodePtr cube_node = std::dynamic_pointer_cast<ge::AscNode>(cube_output_node);
       GE_ASSERT_NOTNULL(cube_node);
       if (first) {
@@ -361,6 +457,8 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
       for (auto grouped_graph : task.grouped_graphs) {
         if (ScheduleUtils::HasComputeType(grouped_graph, ge::ComputeType::kComputeCube)) {
           GE_CHK_STATUS_RET(UpdateHintGraphAttr(grouped_graph), "UpdateHintGraphAttr failed");
+        } else {
+          GE_ASSERT_GRAPH_SUCCESS(TopoSortByCubePriority(grouped_graph), "Failed to topo sort by cube priority.");
         }
       }
       ScheduleTask ub_task{graph, {}, score_funcs[i], {},

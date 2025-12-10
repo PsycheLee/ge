@@ -415,10 +415,10 @@ Status BufQueAllocator::InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTens
 
     const int64_t axis_index = std::distance(axis.begin(), axis_tensor_iter);
     const auto &repeat = repeats[axis_index];
-    if (ge::SymbolicUtils::StaticCheckEq(repeat, graph_axis->size) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(repeat, graph_axis->size) == ge::TriBool::kTrue) {
       continue;
     }
-    if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
       tensor_info.size_level = MemorySizeLevel::kMedium;
       return ge::SUCCESS;
     }

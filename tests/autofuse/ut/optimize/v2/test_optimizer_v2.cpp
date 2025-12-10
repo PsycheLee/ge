@@ -1972,6 +1972,69 @@ TEST_F(TestOptimizerV2, LoadCastBrcTransposeCase) {
   EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_1_0_nil_nddma");
 }
 
+TEST_F(TestOptimizerV2, LoadCastTransposeCase) {
+  AscGraph graph("gen_nddma");
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT16;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+
+  Cast cast1("cast1");
+  cast1.x = load0.y;
+  cast1.attr.sched.axis = {z0.id, z1.id};
+  *cast1.y.axis = {z0.id, z1.id};
+  cast1.y.dtype = ge::DT_FLOAT;
+  *cast1.y.repeats = {One, One};
+  *cast1.y.strides = {Zero, Zero};
+
+  Transpose transpose("transpose");
+  transpose.x = cast1.y;
+  transpose.attr.sched.axis = {z0.id, z1.id};
+  *transpose.y.axis = {z1.id, z0.id};
+  transpose.y.dtype = ge::DT_FLOAT;
+  *transpose.y.repeats = {s1, s0};
+  *transpose.y.strides = {s0, One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = transpose.y;
+  *store_op.y.axis = {z1.id, z0.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s1, s0};
+  *store_op.y.strides = {s0, One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(5);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 1);
+  EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_1_0_nil_nddma");
+  for (auto node: impl_graphs[0].scheduled_graph.GetAllNodes()) {
+    if (node->GetType() == att::kNddma) {
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(16 * Ceiling((Rational(1 , 16) * z0t_size)))");
+    }
+    if (node->GetType() == att::kCast) {
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(8 * Ceiling((Rational(1 , 8) * z0t_size)))");
+    }
+  }
+}
+
 TEST_F(TestOptimizerV2, LoadGEWhereTransposeCase) {
   AscGraph graph("gen_nddma");
 
@@ -2055,7 +2118,7 @@ TEST_F(TestOptimizerV2, LoadGEWhereTransposeCase) {
   EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_3_0_nil_nddma");
   for (auto node: impl_graphs[0].scheduled_graph.GetAllNodes()) {
     if (node->GetType() == att::kNddma) {
-      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(3456 * z3t_size)");
+      EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(2592 * z3t_size)");
     }
     if (node->GetType() == att::kGe) {
       EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(3456 * z3t_size)");

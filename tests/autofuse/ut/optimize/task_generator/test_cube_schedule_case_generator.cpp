@@ -95,6 +95,7 @@ void ConstructJustMatMul(AscGraph &graph) {
   store_op.x = matmul.y;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
+  store_op.attr.api.compute_type = ComputeType::kComputeStore;
   *store_op.y.strides = {s1 ,ge::ops::One};
   *store_op.y.repeats = {s0, s1};
   store_op.ir_attr.SetOffset(ge::ops::One);
@@ -271,6 +272,7 @@ void ConstructJustMatMulBias(AscGraph &graph) {
   Store store_op("store");
   store_op.attr.sched.axis = {z0.id, z1.id};
   store_op.x = matmul.y;
+  store_op.attr.api.compute_type = ComputeType::kComputeStore;
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
   *store_op.y.strides = {s1 ,ge::ops::One};

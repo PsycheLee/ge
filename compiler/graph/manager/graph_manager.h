@@ -328,7 +328,7 @@ class GraphManager {
 
   Status MergeSubGraph(ComputeGraphPtr &compute_graph, const ComputeGraphPtr &original_compute_graph,
                        GraphId root_graph_id,
-                       EnginePartitioner::Mode mode = EnginePartitioner::kAtomicEnginePartitioning);
+                       EnginePartitioner::Mode mode = EnginePartitioner::Mode::kAtomicEnginePartitioning);
 
   Status ConvertGraphToFile(ComputeGraphPtr &compute_graph, EnginePartitioner &partitioner, std::string path,
                             bool exe_flag = false) const;
