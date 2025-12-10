@@ -414,7 +414,6 @@ Expr CalculateStride(const std::vector<Expr> &strides, const std::vector<Expr> &
   std::vector<Expr> filtered_repeats;
   FilterStridesAndRepeats(strides, repeats, filtered_strides, filtered_repeats);
   auto filtered_dim_size = static_cast<int32_t>(filtered_repeats.size());
-  int32_t supported_max_dma_idx = filtered_dim_size - supported_max_dma_len - 1;
   if ((filtered_dim_size <= supported_max_dma_len) && need_swap) {
     GELOGW("%s, can't swap stride. filtered_dim_size=%d, supported_max_dma_len=%d", node_info.ToString().c_str(), filtered_dim_size,
            supported_max_dma_len);
@@ -630,6 +629,8 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
   PerfOutputInfo swap_perf;
   Expr non_swap_outer_repeat;
   Expr swap_outer_repeat;
+  non_swap_perf.cache_line_config = perf_res.cache_line_config;
+  swap_perf.cache_line_config = perf_res.cache_line_config;
   size_t dim_size = node_info.input_dims.size();
   if (static_cast<int32_t>(dim_size) <= supported_max_dma_len) {
     GELOGD("Dim size [%zu] without dma optimize, node name[%s].", dim_size, node_info.name.c_str());

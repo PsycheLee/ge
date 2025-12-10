@@ -179,6 +179,7 @@ protected:
   virtual bool CalRealUsedCoreNum(int64_t &used_core_num) = 0;
   virtual double GetPerf() = 0;
   virtual bool SatisfyThresholdUBSize() = 0;
+  virtual bool SatisfyUBSizeCacheLine(uint32_t idx) = 0;
   AxesReorderSolverInput input_;
   std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;
 private:
@@ -211,8 +212,7 @@ private:
                                            std::vector<std::vector<uint32_t>> &ans, int64_t step_max = 16);
 )";
   codes += function_define;
-  codes += "};\n";
-  codes += "\n";
+  codes += "};\n\n";
   return codes;
 }
 
@@ -520,7 +520,7 @@ inline std::string GenInitLocalMCVars() {
 
 inline std::string GenNaiveMcRelatedVar() {
   return R"(
-        if (var->mc_related && SatisfyThresholdUBSize()) {
+        if (var->mc_related && SatisfyThresholdUBSize() && SatisfyUBSizeCacheLine(i)) {
           if (var_tiling_times == 0L) {
             if (!MulticoreTilingCore(false)) {
               OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
