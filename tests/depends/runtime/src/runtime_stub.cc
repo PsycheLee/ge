@@ -2014,10 +2014,6 @@ rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t block
   return ge::RuntimeStub::GetInstance()->rtsLaunchCpuKernel(funcHandle, blockDim, st, cfg, argsInfo);
 }
 
-rtError_t rtFusionLaunch(void * const fusionInfo, rtStream_t const stm, rtFusionArgsEx_t *argsInfo) {
-  return 0;
-}
-
 rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
     const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle) {
   return ge::RuntimeStub::GetInstance()->rtsBinaryLoadFromData(data, length, optionalCfg, handle);
