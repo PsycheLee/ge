@@ -866,7 +866,7 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
                                                const HardwareDef &hardware_def, std::map<std::string, bool> &visited) {
    auto input_vars = GetVarsNames(args_manager.GetInputVars());
    auto const_vars = GetConstVarNames(args_manager.GetConstVars());
-   for (const auto hardware_arg : hardware_args) {
+   for (const auto &hardware_arg : hardware_args) {
      if ((std::find(input_vars.begin(), input_vars.end(), Str(hardware_arg)) != input_vars.end()) ||
          (std::find(const_vars.begin(), const_vars.end(), Str(hardware_arg)) != const_vars.end())) {
        continue;
@@ -2498,7 +2498,6 @@ ge::Status TilingCodeGenImpl::GenEnableGroupParallelPgoInvoke(const std::string 
     const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
     for (const auto &result_id_and_groups : asc_graph_namespace_map) {
       const auto &result_id = result_id_and_groups.first;
-      const auto &groups = result_id_and_groups.second;
       if (enable_group_parallels_[asc_graph_id][result_id]) {
         ss << indent << "if (" << tiling_name << access << "get_graph" << asc_graph_id
            << "_tiling_key() == " << result_id << ") {" << std::endl;
@@ -2755,7 +2754,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
 
   ge::Status TilingCodeGenImpl::GenPGOByCoreNumSearchTilingKeyCollectTilingData(FusedGraphNamespaceMap namespace_map) {
     for (auto &asc_graph_map_iter : namespace_map) {
-      auto &asc_graph_map = asc_graph_map_iter.second;
       size_t asc_graph_id = asc_graph_map_iter.first;
       tiling_func_.AddLine("    for (auto ascgraph_tiling_data_" + std::to_string(asc_graph_id) + " : vec" +
                            std::to_string(asc_graph_id) + ") {");
@@ -2907,7 +2905,6 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
      const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
      for (const auto &result_id_and_groups : asc_graph_namespace_map) {
         const auto &result_id = result_id_and_groups.first;
-        const auto &groups = result_id_and_groups.second;
         if (enable_group_parallels_[asc_graph_id][result_id]) {
           tiling_func_.AddLine("void ArrangeBlockOffsetsAscGraph" + std::to_string(asc_graph_id) +
                                 "Result" + std::to_string(result_id) + "(AutofuseTilingData &t, uint32_t aiv_num);");
@@ -3425,7 +3422,6 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
                                                             const AscGraphNamepspaceMap &asc_graph_namespace_map) {
    for (const auto &result_id_and_groups : asc_graph_namespace_map) {
      const auto result_id = result_id_and_groups.first;
-     const auto &groups = result_id_and_groups.second;
      if (enable_group_parallels_[asc_graph_id][result_id]) {
        std::stringstream ss;
        ss << "  if (tiling_data.get_graph" << asc_graph_id << "_tiling_key() == " << result_id << ") {"
@@ -3623,7 +3619,6 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
      auto &asc_graph_map = asc_graph_map_iter.second;
      size_t asc_graph_id = asc_graph_map_iter.first;
      tiling_func_.AddLine("namespace AscGraph" + std::to_string(asc_graph_id) + " {");
-     auto &score_funcs = score_funcs_[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][asc_graph_id];
      if (NeedGenScoreFunc(score_funcs_)) {
        GenGetScoreFuncs(asc_graph_id, asc_graph_map);
      }
@@ -3658,7 +3653,6 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
      auto &asc_graph_map = asc_graph_map_iter.second;
      size_t asc_graph_id = asc_graph_map_iter.first;
      tiling_func_.AddLine("namespace AscGraph" + std::to_string(asc_graph_id) + " {");
-     auto &score_funcs = score_funcs_[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][asc_graph_id];
      for (const auto &graph_info : asc_graph_map) {
        GenPGOGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map);
      }
@@ -4090,7 +4084,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
  }
 
  bool TilingCodeGenImpl::GenUpdateCurPerfAndBlockByGroupIfNeeded(const size_t asc_graph_id,
-                                                                 const AscGraphNamepspaceMap &asc_graph_map) {
+                                                                 const AscGraphNamepspaceMap &asc_graph_map) const {
    for (const auto &graph_info : asc_graph_map) {
      if (IsScheduleResultEnableParallel(asc_graph_id, graph_info.first)) {
        GenUpdateCurPerfAndBlockByGroup();

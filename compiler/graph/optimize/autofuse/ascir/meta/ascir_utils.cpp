@@ -683,7 +683,7 @@ bool UseSmallTailConcatApi(const ge::AscNode &node, bool *output_need_align) {
                                  "[%s] only support dtype size = 2 or 4, but = %d", node.GetNamePtr(), dtype_size);
   const int32_t kAlignSize = 32 / dtype_size;
   std::vector<int64_t> src_col_sizes;
-  int64_t dst_col_size;
+  int64_t dst_col_size = 0;
   size_t concat_dim;
   GE_CHK_BOOL_RET_SPECIAL_STATUS(!GetConcatDimAndColSizes(node, concat_dim, src_col_sizes, dst_col_size),
                                  false, "do not use small tail concat api");
