@@ -185,7 +185,8 @@ Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node,
  * 2. 遍历图找到load/nddma节点，判断是否为输出多引用，若不是则继续执行步骤3
  * 3. 判断load/nddma节点的输出是否为brc节点，若是则将load/nddma和brc继续合并为nddma节点
  */
-ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+ge::Status NddmaTemplate::Generate([[maybe_unused]] const ge::AscGraph &origin_graph, 
+                                   [[maybe_unused]] const ge::AscGraph &based_case,
                                    ge::AscGraph &new_case) {
   bool is_nddma_generated = false;
   for  (const auto &node : new_case.GetAllNodes()) {
@@ -345,8 +346,8 @@ ge::Status NddmaTemplate::SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast
   return ge::SUCCESS;
 }
 
-bool NddmaTemplate::NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
-                                      const ge::AscGraph &new_case) {
+bool NddmaTemplate::NeedDropBasedCase(const ge::AscGraph &origin_graph, [[maybe_unused]] const ge::AscGraph &based_case,
+                                      [[maybe_unused]] const ge::AscGraph &new_case) {
   if (ScheduleUtils::HasComputeType(origin_graph, ge::ComputeType::kComputeTranspose)) {
     return  true;
   }

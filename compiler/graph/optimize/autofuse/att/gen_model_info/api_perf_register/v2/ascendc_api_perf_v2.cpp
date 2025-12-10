@@ -81,7 +81,6 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
-  int32_t use_case;
   Expr res_stride;
   GELOGD("Dma with Load: %s", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],

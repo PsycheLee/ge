@@ -16,7 +16,7 @@
 using namespace std;
 namespace codegen {
   Status TensorManager::AddTensor(const MicroApiTensor &tensor) {
-    auto [ret, is_insert] = this->tensors_.emplace(tensor.id_, tensor);
+    auto is_insert = this->tensors_.emplace(tensor.id_, tensor).second;
     GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Micro api tensor[%u,%s] is already added", tensor.id_,
                            tensor.name.c_str());
     return ge::SUCCESS;
@@ -32,6 +32,7 @@ namespace codegen {
     GE_ASSERT_TRUE(!this->tensors_.empty(), "Micro api tensor map is empty.");
     stringstream ss;
     for (const auto &[tensor_id, m_api_tensor] : this->tensors_) {
+      (void)tensor_id;
       if (m_api_tensor.is_constant_) {
         continue;
       }
@@ -68,7 +69,7 @@ namespace codegen {
         is_constant_(!scalar_value.empty()) {}
 
 // 生成micro api的调用
-  Status MicroApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
+  Status MicroApiCall::Generate(const TensorManager &tensor_mng, [[maybe_unused]] const TPipe &tpipe, CallParam &param,
                                 std::string &result) {
     stringstream ss;
     ss << "AscendC::MicroAPI::" << this->api_name_ << "(";

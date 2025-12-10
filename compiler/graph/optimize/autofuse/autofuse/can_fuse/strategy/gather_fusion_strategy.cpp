@@ -134,8 +134,8 @@ bool GatherFusionStrategy::CheckGatherFuseAxis(const NodePtr &node1, const NodeP
   return true;
 }
 
-bool GatherFusionStrategy::CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2, const bool enableGather) {
-  if (!enableGather) {
+bool GatherFusionStrategy::CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_reduce) {
+  if (!enable_gather_reduce) {
     GELOGI(
       "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse with Reduce]",
       node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),

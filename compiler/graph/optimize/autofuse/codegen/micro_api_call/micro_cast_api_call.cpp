@@ -28,7 +28,7 @@ namespace {
 }
 
 namespace codegen {
-Status MicroCastApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
+Status MicroCastApiCall::Generate(const TensorManager &tensor_mng, [[maybe_unused]] const TPipe &tpipe, CallParam &param,
                                   string &result) {
   std::stringstream ss;
   auto input_tensor_id = GetInputTensorIdByIndex(0);

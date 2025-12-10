@@ -18,7 +18,7 @@ PlatformV1::PlatformV1() {
   config_.max_que_num = kMaxVecQueNum;
 }
 
-ge::Status PlatformV1::PartitionSubFunctions(ge::AscGraph &impl_graph) {
+ge::Status PlatformV1::PartitionSubFunctions([[maybe_unused]] ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
 

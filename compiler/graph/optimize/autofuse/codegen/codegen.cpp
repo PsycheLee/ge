@@ -94,6 +94,7 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_sch
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   auto tiling_file_name_to_content = GenerateTilingForInductor(fused_schedule_result);
   for (const auto &[key, value] : tiling_file_name_to_content) {
+    (void)key;
     GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
                            value.c_str());
   }
@@ -107,6 +108,7 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   auto tiling_file_name_to_content = GenerateTiling(fused_schedule_result, shape_info, "", "0");
   for (const auto &[key, value] : tiling_file_name_to_content) {
+    (void)key;
     GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
                            value.c_str());
   }

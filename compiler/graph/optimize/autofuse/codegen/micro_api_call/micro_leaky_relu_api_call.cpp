@@ -12,7 +12,7 @@
 #include "micro_leaky_relu_api_call.h"
 
 namespace codegen {
-Status MicroLeakyReluApiCall::Generate(const codegen::TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
+Status MicroLeakyReluApiCall::Generate(const codegen::TensorManager &tensor_mng, [[maybe_unused]] const TPipe &tpipe, CallParam &param,
                                        string &result) {
   std::stringstream ss;
 

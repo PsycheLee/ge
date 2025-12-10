@@ -71,7 +71,7 @@ void GoldenSolverGen::ForceSearchCodeGen() {
   }
 }
 
-bool GoldenSolverGen::RunSolver(bool is_dt) {
+bool GoldenSolverGen::RunSolver([[maybe_unused]] bool is_dt) {
   std::string class_name = "GeneralSolver" + tiling_case_id_;
   invoke_codes_ += "    std::shared_ptr<"+ class_name + "> solver = std::make_shared<" + class_name + ">(cfg, tiling_data);\n";
 
