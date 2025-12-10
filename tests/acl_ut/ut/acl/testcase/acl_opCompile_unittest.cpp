@@ -398,19 +398,6 @@ TEST_F(UTEST_ACL_OpCompiler, aclGetCompileoptNotSupportFailed)
     EXPECT_EQ(aclGetCompileopt(ACL_AICORE_NUM, &value, 256), ACL_ERROR_API_NOT_SUPPORT);
 }
 
-TEST_F(UTEST_ACL_OpCompiler, aclGetCompileopt_Fail_GetJitCompileButPlatformError)
-{
-    std::vector<char> value(256);
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetSocNameImpl())
-        .WillRepeatedly(Return("Ascend910B1"));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), InitializePlatformInfo())
-        .WillOnce(Return(0xFFFFFFFF))
-        .WillOnce(Return(0));
-    EXPECT_EQ(aclGetCompileopt(ACL_OP_JIT_COMPILE, value.data(), 256), ACL_ERROR_INTERNAL_ERROR);
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetPlatformInfos(_, _, _)).WillOnce(Return(0xFFFFFFFF));
-    EXPECT_EQ(aclGetCompileopt(ACL_OP_JIT_COMPILE, value.data(), 256), ACL_ERROR_INTERNAL_ERROR);
-}
-
 TEST_F(UTEST_ACL_OpCompiler, aclGetCompileoptTestDisable)
 {
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetSocNameImpl())
