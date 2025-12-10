@@ -104,7 +104,7 @@ bool CheckFullLeftCover(int32_t value, std::vector<std::vector<int64_t>> interva
   for (int32_t i = 0; i < value; ++i) {
     blank[static_cast<size_t>(i)] = false;
   }
-  for (const auto interval : intervals) {
+  for (const auto &interval : intervals) {
     if (interval.size() == 2u && interval[0] >= 0 && interval[1] >= 0) {
       for (int32_t i = interval[0]; i <= interval[1]; ++i) {
         if (i < value) {
@@ -132,7 +132,7 @@ bool CheckFullRightCover(int32_t value, std::vector<std::vector<int64_t>> interv
     return true;
   }
   std::vector<std::vector<int64_t>> reverse_intervals;
-  for (const auto interval : intervals) {
+  for (const auto &interval : intervals) {
     if (interval.size() == 2u && interval[0] < 0 && interval[1] < 0) {
       reverse_intervals.push_back({-interval[1] - 1, -interval[0] - 1});
     } else if (interval.size() == 1u && interval[0] < 0) {
@@ -145,7 +145,7 @@ bool CheckFullRightCover(int32_t value, std::vector<std::vector<int64_t>> interv
 bool RequireCoverCheck(std::vector<std::vector<int64_t>> intervals) {
   int32_t left_value = -1;
   int32_t right_value = 1;
-  for (const auto interval : intervals) {
+  for (const auto &interval : intervals) {
     if (interval.size() == 2u && interval[0] >= 0 && interval[1] < 0) {
       if (left_value == -1) {
         left_value = interval[0];
@@ -179,7 +179,7 @@ std::string GenCheckInputCoverFunc(uint32_t input_idx, std::vector<std::vector<i
     codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
     codes += "      axis_map[i] = false;\n";
     codes += "    }\n";
-    for (const auto interval : intervals) {
+    for (const auto &interval : intervals) {
       if (interval.size() == 1u) {
         codes += "    axis_map[" + GetInputIndex(interval[0]) + "] = true;\n";
       } else {
@@ -276,9 +276,9 @@ ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<
                      std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim) {
   uint32_t cur_val;
   std::map<uint32_t, std::vector<std::pair<int32_t, int32_t>>> idx_map;
-  for (const auto pair : axis_map) {
-    for (const auto shape : pair.second) {
-      for (const auto item : shape.second) {
+  for (const auto &pair : axis_map) {
+    for (const auto &shape : pair.second) {
+      for (const auto &item : shape.second) {
         UpdateMinDim(min_dim, shape.first, item);
       }
       if (shape.second.size() > 1) {
@@ -287,7 +287,7 @@ ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<
     }
   }
   for (const auto &map_info : idx_map) {
-    for (const auto elem : map_info.second) {
+    for (const auto &elem : map_info.second) {
       if (SameSymbol(elem.first, elem.second)) {
         GE_ASSERT_TRUE(elem.first <= elem.second, "Irrational shape dim(%d, %d) for continous axis map!", elem.first,
                        elem.second);
@@ -385,7 +385,7 @@ ge::Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manag
   std::string impl_func;
   std::string invoke_code;
   std::string func_code;
-  for (const auto pair : axis_map) {
+  for (const auto &pair : axis_map) {
     impl_func = GenCheckInputCoverFunc(pair.first, pair.second);
     if (impl_func.size() > 0) {
       printer.AddLine(impl_func);

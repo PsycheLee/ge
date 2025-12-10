@@ -52,8 +52,7 @@ void AppendTilingKeyBranch(std::stringstream &ss, const std::vector<std::vector<
   }
 }
 
-void GenMulGroupFindBestTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
-                                  const std::string &tiling_data_name, std::stringstream &ss) {
+void GenMulGroupFindBestTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) {
   uint32_t tiling_key = 0U;
   for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
     auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
@@ -163,7 +162,8 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
 std::map<std::string, std::string> TilingLib::GenerateForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, true);
-  for (const auto &[key, value] : tiling_file_name_to_content) {
+  for (const auto &iter : tiling_file_name_to_content) {
+    const std::string& key = iter.first;
     GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
   }
   std::stringstream ss;
@@ -184,7 +184,7 @@ std::string TilingLib::GenerateForPgo(const ascir::FusedScheduledResult &fused_s
                                       const std::string &ub_size, const std::string &device_id) const {
   // 生成PGO的头文件和函数定义
   std::stringstream ss;
-  GenPgoHeaders(fused_schedule_result, ss);
+  GenPgoHeaders(ss);
   // 生成PGO需要的工具函数
   GenPgoToolFunction(fused_schedule_result, pgo_dir, device_id, ss);
   // 生成PGO需要的wrapper函数
@@ -196,7 +196,7 @@ std::string TilingLib::GenerateForPgo(const ascir::FusedScheduledResult &fused_s
   return ss.str();
 }
 
-void TilingLib::GenPgoHeaders(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+void TilingLib::GenPgoHeaders(std::stringstream &ss) const {
   ss << "#include <algorithm>" << std::endl;
   ss << "#include <cstdint>" << std::endl;
   ss << "#include <iostream>" << std::endl;
@@ -347,13 +347,13 @@ void TilingLib::GenPgoKernelLaunchOpArgs(const ascir::FusedScheduledResult &fuse
 }
 
 void TilingLib::GenPgoMixTilingTable(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
-  for (auto graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+  for (size_t graph_id = 0U; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
     const auto& scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
     ss << "std::vector<uint32_t> g_mix_graph" << graph_id << "_tiling_keys = {" << std::endl;
-    for (auto result_id = 0; result_id < scheduled_results.size(); result_id++) {
+    for (size_t result_id = 0U; result_id < scheduled_results.size(); result_id++) {
       const auto& schedule_groups = scheduled_results[result_id].schedule_groups;
       bool has_workspace_node = false;
-      for (auto group_id = 0; group_id < schedule_groups.size() - 1; group_id++) {
+      for (size_t group_id = 0U; group_id < schedule_groups.size() - 1U; group_id++) {
         const auto &impl_graphs = schedule_groups[group_id].impl_graphs;
         has_workspace_node = std::any_of(impl_graphs.begin(), impl_graphs.end(),
                                          [](const auto &graph) { return HasWorkSpaceNode(graph); });
@@ -368,7 +368,7 @@ void TilingLib::GenPgoMixTilingTable(const ascir::FusedScheduledResult &fused_sc
 void TilingLib::GenPgoCheckTilingIsMix(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
   ss << "bool IsMixTiling(const AutofuseTilingData& t) {" << std::endl;
   if (!ascgen_utils::IsSingleGroup(fused_schedule_result)) {
-    for (auto graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    for (size_t graph_id = 0U; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
       ss << "  if (!g_mix_graph" << graph_id << "_tiling_keys.empty() && std::find(g_mix_graph" << graph_id
          << "_tiling_keys.begin(), g_mix_graph" << graph_id << "_tiling_keys.end(), t.graph" << graph_id
          << "_tiling_key) != g_mix_graph" << graph_id << "_tiling_keys.end()) {" << std::endl;
@@ -1075,7 +1075,8 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
                                                        const std::string& pgo_dir,
                                                        const std::string &core_num) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, false);
-  for (const auto &[key, value] : tiling_file_name_to_content) {
+  for (const auto& iter : tiling_file_name_to_content) {
+    const std::string& key = iter.first;
     GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
   }
   std::stringstream ss;
@@ -1276,8 +1277,7 @@ void TilingLib::TilingMappingSymbolToTiling(const ascir::FusedScheduledResult &f
 }
 
 std::string TilingLib::GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, const std::string &tiling_data,
-                                                 uint32_t index,
-                                                 const std::unordered_map<std::string, std::string> &sym_map) const {
+                                                 uint32_t index) const {
   std::stringstream ss;
   std::vector<ge::AscNodePtr> ws_nodes;
   ge::Expression ws_size = ge::Symbol(0);
@@ -1328,7 +1328,7 @@ std::string TilingLib::GenGetWorkspaceSizeFunc(const std::string &tiling,
         (scheduled_results[0].schedule_groups.size() == 1)) {
       auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
       for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
-        ss << GenImplGraphWorkspaceSize(schedule_graphs[i], "t", i, ori_sym_tiling_map);
+        ss << GenImplGraphWorkspaceSize(schedule_graphs[i], "t", i);
       }
     } else {
       for (uint32_t i = 0; i < scheduled_results.size(); i++) {
@@ -1340,7 +1340,7 @@ std::string TilingLib::GenGetWorkspaceSizeFunc(const std::string &tiling,
           for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
             std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
                                      std::to_string(j) + "_tiling_data";
-            ss << GenImplGraphWorkspaceSize(schedule_graphs[k], filed_name, k, ori_sym_tiling_map);
+            ss << GenImplGraphWorkspaceSize(schedule_graphs[k], filed_name, k);
           }
         }
         ss << "  }";
@@ -1386,9 +1386,9 @@ std::string TilingLib::GenPgoTilingFunc(const ascir::FusedScheduledResult& fused
     // 生成 PgoAutofuseTiling 函数
     ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, is_inductor_scene);
     // 生成 SavePGOSearchTilingDataFunc 函数
-    ss << GenSavePGOSearchTilingDataFunc(fused_schedule_result, func, tiling);
+    ss << GenSavePGOSearchTilingDataFunc(fused_schedule_result, tiling);
     // 生成 SavePGOConfigTilingDataFunc 函数
-    ss << GenSavePGOConfigTilingDataFunc(fused_schedule_result, func, tiling);
+    ss << GenSavePGOConfigTilingDataFunc(fused_schedule_result);
 
     // 生成 PgoByCoreNumTilingSearch函数
     ss << GenPgoTilingSearchByCoreNum(fused_schedule_result, pgo_shape_dim, tiling, is_inductor_scene);
@@ -1750,7 +1750,7 @@ std::string TilingLib::GenPGOGetTilingKey(const std::string tiling) const {
 }
 
 std::string TilingLib::GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult &fused_schedule_result,
-                                                      const std::string func, const std::string tiling) const {
+                                                      const std::string tiling) const {
   std::stringstream ss;
 
   // SavePGOSearchTilingData
@@ -1783,8 +1783,7 @@ std::string TilingLib::GenSavePGOSearchTilingDataFunc(const ascir::FusedSchedule
   return ss.str();
 }
 
-std::string TilingLib::GenSavePGOConfigTilingDataFunc(const ascir::FusedScheduledResult &fused_schedule_result,
-                                                      const std::string func, const std::string tiling) const {
+std::string TilingLib::GenSavePGOConfigTilingDataFunc(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
 
   // SavePGOConfigTilingData
@@ -1835,15 +1834,15 @@ void TilingLib::GenSavePGOSingleAndMultiGroup(const ascir::FusedScheduledResult 
     ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
     GenSavePGOSingleGroup(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0], ss);
   } else {
-    for (int i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); i++) {
+    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); i++) {
       std::string tiling_key_name = "graph" + std::to_string(i) + "_tiling_key";
       ss << "    out_file << sizeof(it->" << tiling_key_name << ") << \" \" << it->" << tiling_key_name << " << \";\";"
          << std::endl;
     }
-    for (int i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); i++) {
+    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); i++) {
       auto schedule_results = fused_schedule_result.node_idx_to_scheduled_results[i];
-      auto results_size = schedule_results.size();
-      for (auto j = 0; j < results_size; j++) {
+      size_t results_size = schedule_results.size();
+      for (size_t j = 0; j < results_size; j++) {
         GenSavePGOProcessMultiGroup(i, j, schedule_results[j].schedule_groups, ss);
       }
     }
@@ -2293,7 +2292,7 @@ std::string TilingLib::PGOSearchFuncInputOutputDef(const ascir::FusedScheduledRe
 std::string TilingLib::PGOSearchFuncInputOutputCall(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   int index = 0;
-  for (auto input : fused_schedule_result.input_nodes) {
+  for ([[maybe_unused]] auto &input : fused_schedule_result.input_nodes) {
     ss << "input" << index++ << ", ";
   }
   index = 0;
@@ -2308,7 +2307,7 @@ std::string TilingLib::PGOSearchFuncInputOutputCall(const ascir::FusedScheduledR
 std::string TilingLib::PGOSearchStructInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   int index = 0;
-  for (auto &input : fused_schedule_result.input_nodes) {
+  for ([[maybe_unused]] auto &input : fused_schedule_result.input_nodes) {
     ss << "  uint64_t input" << index++ << ";" << std::endl;
   }
   index = 0;
@@ -2324,7 +2323,7 @@ std::string TilingLib::PGOSearchStructInputOutputDef(const ascir::FusedScheduled
 std::string TilingLib::PGOSearchTensorInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   int index = 0;
-  for (auto &input : fused_schedule_result.input_nodes) {
+  for ([[maybe_unused]] auto &input : fused_schedule_result.input_nodes) {
     ss << "void* input" << index++ << ";" << std::endl;
   }
   index = 0;
@@ -2342,7 +2341,7 @@ std::string TilingLib::PGOSearchFuncInputOutputStructAssignDef(const ascir::Fuse
                                                                const std::string &struct_var_name) const {
   std::stringstream ss;
   int index = 0;
-  for (auto &input : fused_schedule_result.input_nodes) {
+  for ([[maybe_unused]] auto &input : fused_schedule_result.input_nodes) {
     ss << struct_var_name << ".input" << index << " = reinterpret_cast<uint64_t>(input" << index << ");" << std::endl;
     index++;
   }
@@ -2440,7 +2439,7 @@ std::string TilingLib::PGOSearchTensorMallocDef(const ascir::FusedScheduledResul
 std::string TilingLib::PGOSearchTensorFreeDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   int index = 0;
-  for (auto &input : fused_schedule_result.input_nodes) {
+  for ([[maybe_unused]] auto &input : fused_schedule_result.input_nodes) {
     ss << "  if (input" << index << " != nullptr) {" << std::endl;
     ss << "    ret = aclrtFree(input" << index << ");" << std::endl;
     ss << "    if (ret != ACL_SUCCESS) {" << std::endl;
@@ -2593,7 +2592,7 @@ std::string TilingLib::GenFindBestTilingKeyFunc(const ascir::FusedScheduledResul
     }
     ss << "  }" << std::endl;
   } else {
-    GenMulGroupFindBestTilingKey(fused_schedule_result, tiling_data_name, ss);
+    GenMulGroupFindBestTilingKey(fused_schedule_result, ss);
   }
   ss << "  return -1;" << std::endl;
   ss << "}" << std::endl;
