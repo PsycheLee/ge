@@ -11,6 +11,7 @@
 #include <stack>
 #include "ascir_utils.h"
 #include "graph_utils.h"
+#include "autoschedule/alignment_handler.h"
 #include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {
@@ -85,56 +86,95 @@ Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_pre, const ge::Asc
   return ge::SUCCESS;
 }
 
+Status NddmaTemplate::AddTransposeNodeAfter(ge::AscGraph &graph, const ge::AscNodePtr &node,
+                                            ge::AscNodePtr &new_transpose_node,
+                                            const ge::AscNodePtr &old_transpose_node){
+  GE_ASSERT_NOTNULL(node);
+  const auto &dtype = node->outputs[0].attr.dtype;
+  GE_WARN_ASSERT(ScheduleUtils::IsNodeSupportDataType<ge::ascir_op::Transpose>(dtype));
+
+  const std::string node_name = node->GetName() + "_transpose_tmp";
+  ge::ascir_op::Transpose transpose_op(node_name.c_str());
+  new_transpose_node = graph.AddNode(transpose_op);
+  GE_ASSERT_NOTNULL(new_transpose_node);
+  new_transpose_node->attr = old_transpose_node->attr;
+  new_transpose_node->outputs[0].attr = old_transpose_node->outputs[0].attr;
+  // 插入到load后的transpose的dtype需要和load的dtype一致
+  new_transpose_node->outputs[0].attr.dtype = dtype;
+
+  const auto out_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_anchor);
+  for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, in_anchor, new_transpose_node->GetOutDataAnchor(0)));
+  }
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, new_transpose_node->GetInDataAnchor(0)));
+  return ge::SUCCESS;
+}
+
+Status NddmaTemplate::MergeLoadAndTranspose(const ge::AscNodePtr &load_node, ge::AscGraph& new_case) {
+  auto load_out_anchor = load_node->GetOutDataAnchor(0);
+  GE_CHECK_NOTNULL(load_out_anchor);
+  auto peer_in_anchor = load_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_CHECK_NOTNULL(peer_in_anchor);
+  const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(peer_in_anchor->GetOwnerNode());
+  GE_CHECK_NOTNULL(out_node);
+  load_node->outputs[0].attr.vectorized_strides = out_node->outputs[0].attr.vectorized_strides;
+  load_node->outputs[0].attr.vectorized_axis = out_node->outputs[0].attr.vectorized_axis;
+  load_node->GetOpDesc()->SetType("Nddma");
+  load_node->attr.type = "Nddma";
+  // 删除transpose节点
+  GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(new_case, out_node, load_node->GetOutDataAnchor(0)));
+  return ge::SUCCESS;
+}
+
 Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node, ge::AscGraph &new_case) {
   const auto &transpose_info = transpose_node->outputs[0].attr;
   std::stack<ge::AscNodePtr> node_stack;
   std::set<ge::AscNodePtr> visited_nodes;
-
+  std::vector<ge::AscNodePtr> load_nodes;
   // 从transpose_node开始向前遍历，由前端保证transpose之上的节点不会有额外向下的分支
   node_stack.push(transpose_node);
   visited_nodes.insert(transpose_node);
-
   while (!node_stack.empty()) {
     auto current_node = node_stack.top();
     node_stack.pop();
-    // 如果当前节点是Load或Nddma节点，则不再向前遍历
+    // 如果当前节点是Load节点，则不再向前遍历，在其后插入transpose节点
     if (ge::ops::IsOps<ge::ascir_op::Load>(current_node)) {
-      current_node->GetOpDesc()->SetType("Nddma");
-      current_node->attr.type = "Nddma";
-      current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
-      current_node->outputs[0].attr.vectorized_strides = transpose_info.vectorized_strides;
+      ge::AscNodePtr new_transpose_node = nullptr;
+      AddTransposeNodeAfter(new_case, current_node, new_transpose_node, transpose_node);
+      load_nodes.push_back(current_node);
       continue;
     }
-
-    // 更新其他节点的相关属性
-    current_node->attr.sched.axis = transpose_node->attr.sched.axis;
-    current_node->outputs[0].attr.axis = transpose_info.axis;
-    current_node->outputs[0].attr.repeats = transpose_info.repeats;
-    current_node->outputs[0].attr.strides = transpose_info.strides;
-    current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
-    current_node->outputs[0].attr.vectorized_strides = transpose_info.vectorized_strides;
-
-    // 获取当前节点的所有输入节点
+    // 更新非Scalar节点的相关属性
+    if (!ge::ops::IsOps<ge::ascir_op::Scalar>(current_node)) {
+      current_node->attr.sched.axis = transpose_node->attr.sched.axis;
+      current_node->outputs[0].attr.axis = transpose_info.axis;
+      current_node->outputs[0].attr.repeats = transpose_info.repeats;
+      current_node->outputs[0].attr.strides = transpose_info.strides;
+      current_node->outputs[0].attr.vectorized_axis = transpose_info.vectorized_axis;
+    }
     for (const auto &in_data_anchor : current_node->GetAllInDataAnchors()) {
       auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
       if (peer_out_anchor == nullptr) {
         continue;
       }
-
       auto input_node = std::dynamic_pointer_cast<ge::AscNode>(peer_out_anchor->GetOwnerNode());
       if (input_node == nullptr || visited_nodes.find(input_node) != visited_nodes.end()) {
         continue;
       }
-
       visited_nodes.insert(input_node);
       node_stack.push(input_node);
     }
   }
-
-  // 删除transpose节点，并将Transpsoe前后节点相连
+  // 删除旧的transpose节点
   auto in_node = std::dynamic_pointer_cast<ge::AscNode>(transpose_node->GetInDataNodes().at(0));
   if (in_node != nullptr) {
     GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(new_case, transpose_node, in_node->GetOutDataAnchor(0)));
+  }
+  autoschedule::AlignmentHandler::AlignVectorizedStrides(new_case);
+  // 将load + transpose节点合并成nddma节点
+  for (const auto &load_node : load_nodes) {
+    GE_ASSERT_SUCCESS(MergeLoadAndTranspose(load_node, new_case));
   }
   return ge::SUCCESS;
 }
