@@ -47,12 +47,12 @@ def convert_to_tensor_holder(value: Union['TensorHolder', 'TensorLike'],
     raise TypeError("Value must be TensorHolder or int|float or nested lists of int|float")
 
 
-def resolve_builder(*values: Union['TensorLike', 'TensorHolder']) -> 'GraphBuilder':
+def resolve_builder(*values: Union['TensorLike', 'TensorHolder', 'GraphBuilder']) -> 'GraphBuilder':
     """
     Resolve the owning GraphBuilder from inputs.
 
     Args:
-        *values: TensorHolder or TensorLike arguments.
+        *values: TensorHolder or TensorLike or GraphBuilder arguments.
 
     Returns:
         The owner GraphBuilder.
@@ -63,12 +63,14 @@ def resolve_builder(*values: Union['TensorLike', 'TensorHolder']) -> 'GraphBuild
     if not values:
         raise ValueError("At least one argument is required to resolve GraphBuilder")
 
-    from ge.es.tensor_holder import TensorHolder
+    from ge.es import TensorHolder, GraphBuilder
     for value in values:
+        if isinstance(value, GraphBuilder):
+            return value
         if isinstance(value, TensorHolder):
             return value.get_owner_builder()
 
-    raise ValueError("At least one TensorHolder argument is required")
+    raise ValueError("Please ensure at least one input tensor or an explicit owner_builder is provided when supported")
 
 
 def _flatten_and_infer_shape(value: List['TensorLike']) -> Tuple[List['Number'], List[int]]:

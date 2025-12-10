@@ -83,14 +83,15 @@ TEST_F(GraphConstructionTest, Test_AddWithTensorLike) {
   auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
   // 验证图构建器状态 - 检查是否可以数值构建图
-  input_tensor = phony_2opi1i_1o(input_tensor, 3.14f, 1L);
-  auto graph = graph_builder_->BuildAndReset({Add(input_tensor, 1.0f)});
+  auto phony_1opi_1o_out = phony_1opi_1o(3.14f, graph_builder_.get(), false);
+  auto phony_2opi1i_1o_out = phony_2opi1i_1o(input_tensor, phony_1opi_1o_out, 1L);
+  auto graph = graph_builder_->BuildAndReset({Add(phony_2opi1i_1o_out, 1.0f)});
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
   gert::SummaryChecker checker(compute_graph);
   const std::map<std::string, size_t> &node_types_to_count = {
-    {"Data", 1}, {"Const", 3}, {"phony_2opi1i_1o", 1}, {"Add", 1}, {"NetOutput", 1}};
+    {"Data", 1}, {"Const", 3}, {"phony_2opi1i_1o", 1}, {"phony_1opi_1o", 1}, {"Add", 1}, {"NetOutput", 1}};
   (void)checker.StrictDirectNodeTypes(node_types_to_count);
   STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
 }
@@ -396,5 +397,60 @@ TEST_F(GraphConstructionTest, NestedSubgraphConstruction) {
   EXPECT_EQ(while_02_body_subgraph1, while_02_body_subgraph2);
   EXPECT_NE(while_02_body_subgraph1->GetParentGraph(), nullptr);
   EXPECT_NE(while_02_body_subgraph1->GetParentNode(), nullptr);
+}
+
+// 测试所有输入都是可选，所有输入都提供，传递 owner_graph
+TEST_F(GraphConstructionTest, AllOptionalInputsWithInputAndOwnerGraph) {
+  dlog_setlevel(0, 0, 0);
+  auto input1 = graph_builder_->CreateInput(0, "input1", DT_FLOAT, FORMAT_NCHW, {1, 3, 224, 224});
+  auto input2 = graph_builder_->CreateInput(1, "input2", DT_FLOAT, FORMAT_NCHW, {1, 3, 224, 224});
+  auto input3 = graph_builder_->CreateInput(2, "input3", DT_FLOAT, FORMAT_NCHW, {1, 3, 224, 224});
+
+  auto out = phony_3opi_1o(input1, input2, input3, graph_builder_.get());
+  EXPECT_NE(out.GetCTensorHolder(), nullptr);
+
+  graph_builder_->SetOutput(out, 0);
+  auto graph = graph_builder_->BuildAndReset();
+  EXPECT_NE(graph, nullptr);
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+  gert::SummaryChecker checker(compute_graph);
+  const std::map<std::string, size_t> &node_types_to_count = {
+    {"Data", 3}, {"phony_3opi_1o", 1}, {"NetOutput", 1}};
+  EXPECT_EQ("success", checker.StrictDirectNodeTypes(node_types_to_count));
+}
+
+// 测试所有输入都是可选，部分输入为 nullptr，不传 owner_graph
+TEST_F(GraphConstructionTest, AllOptionalInputsWithInput) {
+  dlog_setlevel(0, 0, 0);
+  auto input1 = graph_builder_->CreateInput(0, "input1", DT_FLOAT, FORMAT_NCHW, {1, 3, 224, 224});
+
+  auto out = phony_3opi_1o(input1);
+  EXPECT_NE(out.GetCTensorHolder(), nullptr);
+
+  graph_builder_->SetOutput(out, 0);
+  auto graph = graph_builder_->BuildAndReset();
+  EXPECT_NE(graph, nullptr);;
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+  gert::SummaryChecker checker(compute_graph);
+  const std::map<std::string, size_t> &node_types_to_count = {
+    {"Data", 1}, {"phony_3opi_1o", 1}, {"NetOutput", 1}};
+  EXPECT_EQ("success", checker.StrictDirectNodeTypes(node_types_to_count));
+}
+
+// 测试所有输入都是可选，不提供输入，传递 owner_graph
+TEST_F(GraphConstructionTest, AllOptionalInputsWithOwnerGraph) {
+  auto out = phony_3opi_1o(nullptr, nullptr, nullptr, graph_builder_.get());
+  EXPECT_NE(out.GetCTensorHolder(), nullptr);
+
+  graph_builder_->SetOutput(out, 0);
+  auto graph = graph_builder_->BuildAndReset();
+  EXPECT_NE(graph, nullptr);
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+  gert::SummaryChecker checker(compute_graph);
+  const std::map<std::string, size_t> &node_types_to_count = {{"phony_3opi_1o", 1}, {"NetOutput", 1}};
+  EXPECT_EQ("success", checker.StrictDirectNodeTypes(node_types_to_count));
 }
 }  // namespace ge
