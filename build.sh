@@ -19,33 +19,30 @@ PYTHON_PATH=python3
 # print usage message
 usage() {
   echo "Usage:"
-  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>] [--ge] [--dflow] [--engines] [--executor_c]"
-  echo "              [--pkg] [--ge_compiler] [--ge_executor]"
-  echo "              [--not_build_cann_3rd_lib] [--cann_3rd_lib_path=<PATH>]"
-  echo "              [--build_type=<TYPE> | --build-type=<TYPE>] [--output_path=<PATH>]"
+  echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>]"
+  echo "              [--pkg] [--ge_compiler] [--ge_executor]  [--dflow]"
+  echo "              [--build_type=<TYPE> | --build-type=<TYPE>]"
+  echo "              [--output_path=<PATH>] [--cann_3rd_lib_path=<PATH>]"
+  echo "              [--python_path=<PATH>]"
+  echo "              [--enable-sign] [--sign-script=<PATH>]"
   echo "              [--asan] [--cov]"
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
   echo "    -v, --verbose     Display build command"
   echo "    -j<N>             Set the number of threads used for building AIR, default is 8"
-  echo "    --ge              Build GE libraries"
-  echo "    --engines         Build ENGINES libraries"
-  echo "    --executor_c      Build EXECUTOR_C libraries"
   echo "    --pkg             Build run package with kernel bin"
   echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
   echo "      --ge_executor   Build ge-executor run package with kernel bin"
   echo "      --dflow         Build dflow-executor run package with kernel bin"
   echo "    --asan            Enable AddressSanitizer"
   echo "    --cov             Enable Coverage"
-  echo "    --not_build_cann_3rd_lib"
-  echo "                      Build third_party package"
-  echo "    --cann_3rd_lib_path=<PATH>"
-  echo "                      Set ascend third_party package install path, default ./output/third_party"
   echo "    --build_type=<TYPE>, --build-type=<TYPE>"
   echo "                      Specify build type (TYPE option: Release/Debug), Default: Release"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
+  echo "    --cann_3rd_lib_path=<PATH>"
+  echo "                      Set third_party package install path, default ./output/third_party"
   echo "    --python_path=<PATH>"
   echo "                      Set python path, for example:/usr/local/bin/python3.9, default python3"
   echo "    --enable-sign"
@@ -95,7 +92,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,not_build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
     usage
     exit 1 
   }
@@ -153,8 +150,12 @@ checkopts() {
         ENABLE_DFLOW_EXECUTOR_PKG="on"
         shift
         ;;
-      --not_build_cann_3rd_lib)
-        NOT_BUILD_CANN_3RD_LIB="on"
+      --asan)
+        ENABLE_ASAN="on"
+        shift
+        ;;
+      --cov)
+        ENABLE_GCOV="on"
         shift
         ;;
       --asan)
@@ -330,7 +331,7 @@ main() {
   g++ -v
 
   # 编译三方库
-  if [ "X$NOT_BUILD_CANN_3RD_LIB" != "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+  if [ "X$ENABLE_PKG" == "Xon" ]; then
       if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
         bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
       elif [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then

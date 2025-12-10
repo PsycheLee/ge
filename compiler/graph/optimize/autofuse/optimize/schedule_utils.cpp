@@ -770,10 +770,10 @@ bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
         (ge::SymbolicUtils::StaticCheckEq(attr.repeats[index], ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
       return false;
     }
-    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
-    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::kTrue;
+    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::TriBool::kTrue;
   }
   return false;
 }

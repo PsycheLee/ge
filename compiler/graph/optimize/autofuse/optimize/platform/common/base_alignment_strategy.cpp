@@ -44,10 +44,10 @@ bool IsTailAxisTranspose(const ge::AscTensorAttr &attr) {
     GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
     const size_t index = std::distance(attr.axis.begin(), iter);
     // 考虑到通用模板要兼顾reduce的限制, 因此,尾轴为1的非连续load,不会当成DisContinuous处理
-    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
-    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::kTrue;
+    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::TriBool::kTrue;
   }
   return false;
 }
@@ -97,7 +97,7 @@ bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
   for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
     size_t reverse_pos = std::distance(attr.vectorized_axis.rbegin(), id);
     const size_t index = attr.vectorized_axis.size() - reverse_pos - 1;
-    if (ge::SymbolicUtils::StaticCheckEq(attr.vectorized_strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(attr.vectorized_strides[index], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
@@ -113,7 +113,7 @@ bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
 
   for (auto id = attr.axis.begin() + last_valid_axis_index + 1; id != attr.axis.end(); ++id) {
     size_t index = std::distance(attr.axis.begin(), id);
-    if (ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       return true;
     }
   }
@@ -298,13 +298,13 @@ ge::Status BaseAlignmentStrategy::CheckIsNoNeedPad(const ge::AscNodePtr &node, g
       GE_ASSERT_TRUE(dtype_size > 0, "Node [%s]'s data type size:[%d] is invalid.", node->GetNamePtr(), dtype_size);
       auto repeat = out_attr.repeats[distance];
       auto aligned_repeat = ge::sym::Align(repeat, align_width_ / dtype_size);
-      if (ge::SymbolicUtils::StaticCheckEq(repeat, aligned_repeat) == ge::kTrue) {
+      if (ge::SymbolicUtils::StaticCheckEq(repeat, aligned_repeat) == ge::TriBool::kTrue) {
         tail_axis_aligned = true;
         GELOGD("Tail repeat [%s] is aligned, no need to add pad for node:[%s].",
                ge::SymbolicUtils::ToString(repeat).c_str(), node->GetNamePtr());
         break;
       }
-    } else if (ge::SymbolicUtils::StaticCheckNe(out_attr.strides[distance], ge::sym::kSymbolZero) == ge::kTrue) {
+    } else if (ge::SymbolicUtils::StaticCheckNe(out_attr.strides[distance], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       valid_axis_num++;
     }
   }

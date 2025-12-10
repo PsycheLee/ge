@@ -32,13 +32,13 @@ bool HasMoreThanOneDiscontinuousAxis(const ge::AscTensorAttr &output_tensor) {
       const auto &stride = strides[axis_index];
       const auto &repeat = repeats[axis_index];
 
-      if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::kTrue) {
+      if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
         if (axis_it == vectorized_axis.rbegin()) {
           --total_discontinuous_cnt;
         }
         continue;
       }
-      if (ge::SymbolicUtils::StaticCheckEq(stride, res) != ge::kTrue) {
+      if (ge::SymbolicUtils::StaticCheckEq(stride, res) != ge::TriBool::kTrue) {
         ++total_discontinuous_cnt;
         res = stride;
       }

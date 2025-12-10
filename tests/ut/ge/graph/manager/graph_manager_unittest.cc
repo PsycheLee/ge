@@ -832,7 +832,7 @@ TEST_F(UtestGraphManagerTest, test_SubgraphPartitionAndOptimizationFailed) {
 
   OpsKernelManager::GetInstance().composite_engines_["test"] = std::set<string>({"test"});
 
-  Status status = graph_manager.SubgraphPartitionAndOptimization(graph_node, compute_graph, 1, EnginePartitioner::kCompositeEnginePartitioning);
+  Status status = graph_manager.SubgraphPartitionAndOptimization(graph_node, compute_graph, 1, EnginePartitioner::Mode::kCompositeEnginePartitioning);
   EXPECT_NE(status, ge::SUCCESS);
 }
 
@@ -903,7 +903,7 @@ TEST_F(UtestGraphManagerTest, test_SubgraphPartitionAndOptimizationPreFail) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(1);
   GraphManager graph_manager;
   graph_manager.GetCompilerStages(1).partitioner.GetEnginePlacer().SetComputeGraph(computer_root_graph);
-  Status status = graph_manager.SubgraphPartitionAndOptimization(graph_node, computer_root_graph, 1, EnginePartitioner::kCompositeEnginePartitioning);
+  Status status = graph_manager.SubgraphPartitionAndOptimization(graph_node, computer_root_graph, 1, EnginePartitioner::Mode::kCompositeEnginePartitioning);
   EXPECT_NE(status, SUCCESS);
   FinalizeGeLib();
 }
@@ -929,7 +929,7 @@ TEST_F(UtestGraphManagerTest, test_SubgraphPartitionAndOptimizationPostFail) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(1);
   GraphManager graph_manager;
   graph_manager.GetCompilerStages(1).partitioner.GetEnginePlacer().SetComputeGraph(computer_root_graph);
-  Status status = graph_manager.SubgraphPartitionAndOptimization(graph_node, computer_root_graph, 1, EnginePartitioner::kCompositeEnginePartitioning);
+  Status status = graph_manager.SubgraphPartitionAndOptimization(graph_node, computer_root_graph, 1, EnginePartitioner::Mode::kCompositeEnginePartitioning);
   EXPECT_NE(status, SUCCESS);
   FinalizeGeLib();
 }

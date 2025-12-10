@@ -22,7 +22,7 @@ ge::graphStatus GetStr(const std::tuple<const uint8_t*, const uint8_t*> &input, 
     return ge::GRAPH_PARAM_INVALID;
   }
   const size_t len = static_cast<size_t>(end - start);
-  str = std::string((const char *)start, len);
+  str = std::string(start, start + len);
   GELOGD("Parse str addr is %p, len is %zu, %s.", start, len, str.c_str());
   return ge::GRAPH_SUCCESS;
 }

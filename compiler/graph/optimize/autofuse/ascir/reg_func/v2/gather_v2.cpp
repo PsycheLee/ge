@@ -63,7 +63,7 @@ Expression CalOneAxisTempSize(Expression param_size, Expression index_size, Expr
     Expression param_tmp = sym::Mul(param_size, param_type_size);
     Expression judge_tmp = sym::Add(indices_tmp, param_tmp);
     TempSize = judge_tmp;
-    if(SymbolicUtils::StaticCheckGt(judge_tmp, critical_point)){
+    if(SymbolicUtils::StaticCheckGt(judge_tmp, critical_point) == TriBool::kTrue) {
       TempSize = sym::Add(sym::Mul(sym::Mul(sym::Div(param_div, Symbol(TEN)), param_type_size), param_size), sym::Mul(indices_add, Symbol(ONE_UNIT)));
     }
   return TempSize;
@@ -95,10 +95,13 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcGatherTmpSizeV2(const ge::AscNo
     }
     indices_size = sym::Mul(indices_size, node_inputs[1].attr.repeats[i]);
   }
-  is_middle_axis = (gather_axis_value != static_cast<int32_t>(node_inputs[0].attr.repeats.size() - 1) && SymbolicUtils::StaticCheckLe(param_size, Symbol(PARAM_UPPER_LIMIT_MIDDLE_AXIS)) && SymbolicUtils::StaticCheckGe(indices_size, Symbol(INDEX_UPPER_LIMIT_MIDDLE_AXIS)));
+  is_middle_axis = (gather_axis_value != static_cast<int32_t>(node_inputs[0].attr.repeats.size() - 1) && 
+                    SymbolicUtils::StaticCheckLe(param_size, Symbol(PARAM_UPPER_LIMIT_MIDDLE_AXIS)) == TriBool::kTrue && 
+                    SymbolicUtils::StaticCheckGe(indices_size, Symbol(INDEX_UPPER_LIMIT_MIDDLE_AXIS)) == TriBool::kTrue);
   GE_CHK_BOOL_RET_SPECIAL_STATUS(node_inputs.Size() < TWO, tmpBufDescs, "node.inputs.Size less than TWO");
   if(is_dynamic == false){
-    if(node_inputs[0].attr.repeats.size() == 1 && SymbolicUtils::StaticCheckLe(param_size, Symbol(PARAM_UPPER_LIMIT_ONE_AXIS))){
+    if(node_inputs[0].attr.repeats.size() == 1 &&
+       SymbolicUtils::StaticCheckLe(param_size, Symbol(PARAM_UPPER_LIMIT_ONE_AXIS)) == TriBool::kTrue) {
       TempSize = CalOneAxisTempSize(param_size, indices_size,typeSizeT1, typeSizeT2);
     } else if (is_middle_axis){
       TempSize = sym::Mul(typeSizeT1, param_size);

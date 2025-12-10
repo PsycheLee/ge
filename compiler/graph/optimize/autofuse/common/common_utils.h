@@ -173,7 +173,7 @@ namespace ascgen_utils {
   bool IsNodeContainsBrcInline(const ge::AscNodePtr &node);
 
   inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
-    return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
+    return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::TriBool::kTrue;
   }
 
   ge::ExecuteCondition GetNodeExecCondition(const ge::NodePtr &node);

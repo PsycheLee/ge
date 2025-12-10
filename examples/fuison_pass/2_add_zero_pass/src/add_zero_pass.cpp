@@ -85,7 +85,7 @@ class AddZeroPass : public PatternFusionPass {
   上图为Replacement定义的replacement结构
   通过此处定义的replacement替换图中MeetRequirements为True的pattern
   */
-  std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+  GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
     std::cout << "Define replacement for AddZeroPass" << std::endl;
     auto replacement_graph_builder = es::EsGraphBuilder("replacement");
     auto r_a = replacement_graph_builder.CreateInput(0);

@@ -3668,7 +3668,7 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   GE_TRACE_START(SubgraphPartitionAndOptimization_CompositeEngine);
   TraceOwnerGuard guard3("GE", "SubgraphPartitionAndOptimization_CompositeEngine", compute_graph->GetName());
   ret = SubgraphPartitionAndOptimization(graph_node, compute_graph, session_id,
-                                         EnginePartitioner::kCompositeEnginePartitioning);
+                                         EnginePartitioner::Mode::kCompositeEnginePartitioning);
   if (ret != SUCCESS) {
     GELOGE(ret, "[SubgraphPartitionAndOptimization][CompositeEngine] for graph:%s failed",
            compute_graph->GetName().c_str());
@@ -3681,7 +3681,7 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   GE_TRACE_START(SubgraphPartitionAndOptimization_AtomicEngine);
   TraceOwnerGuard guard4("GE", "SubgraphPartitionAndOptimization_AtomicEngine", compute_graph->GetName());
   ret = SubgraphPartitionAndOptimization(graph_node, compute_graph, session_id,
-                                         EnginePartitioner::kAtomicEnginePartitioning);
+                                         EnginePartitioner::Mode::kAtomicEnginePartitioning);
   if (ret != SUCCESS) {
     GELOGE(ret, "[SubgraphPartitionAndOptimization][AtomicEngine] for graph:%s failed",
            compute_graph->GetName().c_str());
@@ -3700,7 +3700,7 @@ Status GraphManager::SubgraphPartitionAndOptimization(const GraphNodePtr &graph_
   GE_CHECK_NOTNULL(compute_graph);
   bool is_single_op = false;
   (void)ge::AttrUtils::GetBool(compute_graph, ATTR_SINGLE_OP_SCENE, is_single_op);
-  const bool is_use_composite_engine = (mode == EnginePartitioner::kCompositeEnginePartitioning) &&
+  const bool is_use_composite_engine = (mode == EnginePartitioner::Mode::kCompositeEnginePartitioning) &&
       (OpsKernelManager::GetInstance().GetCompositeEngines().empty() || is_single_op);
   if (is_use_composite_engine) {
     GELOGI("No composite engine registers or single-op use ffts plus[flag:%d], "
@@ -3742,7 +3742,7 @@ Status GraphManager::SubgraphPartitionAndOptimization(const GraphNodePtr &graph_
   GE_COMPILE_TRACE_TIMESTAMP_END(SetSubgraphPostProc, "OptimizeSubgraph::SetSubgraphPostProc");
   GE_DUMP(compute_graph, "OptimizeSubgraphPostProc");
 
-  if (mode == EnginePartitioner::kAtomicEnginePartitioning) {
+  if (mode == EnginePartitioner::Mode::kAtomicEnginePartitioning) {
     std::set<std::string> build_steps = {BUILD_STEP_BEFORE_UB_MATCH, BUILD_STEP_AFTER_BUILDER,
                                          BUILD_STEP_AFTER_BUILDER_SUB};
     if ((GetBuildMode(graph_node) == BUILD_MODE_TUNING) && (build_steps.count(GetBuildStep(graph_node)) > 0)) {
