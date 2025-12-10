@@ -284,7 +284,7 @@ class ScheduleUtils {
 
   static bool GetTailAxisDataSize(const ge::AscNodePtr &node, uint32_t &size);
   static bool IsTailAxisLessThan(const ge::AscNodePtr &node, uint32_t value);
-  static bool IsTailAxisAlignedBy(const ge::AscNodePtr &node, uint32_t align_bytes=32);
+  static bool IsTailAxisAlignedBy(const ge::AscNodePtr &node, const uint32_t align_bytes=32);
 
   static bool IsStaticShape(const ascir::NodeView &node);
 
@@ -308,7 +308,7 @@ class ScheduleUtils {
   static void NormalizeAxisIds(const ge::AscGraph &graph);
 
   static Status GetVectorRepeats(const std::vector<ge::Expression> &repeats, const std::vector<int64_t> &axis,
-                                 const std::vector<int64_t> &vector_axis, std::vector<ge::Expression> &vec_repeats);
+                                 const std::vector<int64_t> &vector_axis, std::vector<ge::Expression> &vector_repeats);
   static Status GetNodeInputVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
   static Status GetNodeOutVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
   static Status GetConcatDim(const ge::AscNodePtr &node, size_t &concat_dim);
@@ -337,7 +337,7 @@ class ScheduleUtils {
   static bool FindContinuesBroadcastNode(const ascir::NodeView &node, vector<ge::AscNodePtr> &continues_brc_nodes);
 
   static Status AddRemovePadAfter(ge::AscGraph &graph, const ge::AscNodePtr &node, ge::AscNodePtr &remove_pad_node,
-    int32_t idx=0);
+    const int32_t idx = 0);
   static bool IsOutNodeWithMultiInputs(const ge::AscNodePtr &node);
   static Status ResolveDiffDim(const ge::AscNodePtr &node, size_t &diff_dim, bool &is_first_dim);
 };
