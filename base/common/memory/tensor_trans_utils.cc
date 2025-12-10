@@ -119,6 +119,15 @@ gert::Shape GetGertShapeFromDims(const SmallVector<int64_t, kDefaultDimsNum> &di
   return shape;
 }
 
+gert::Shape GetGertShapeFromTensor(const Tensor &ge_tensor) {
+  gert::Shape shape;
+  shape.SetDimNum(ge_tensor.GetShapeDimNum());
+  for (size_t i = 0U; i < shape.GetDimNum(); i++) {
+    shape.SetDim(i, ge_tensor.GetShapeDim(i));
+  }
+  return shape;
+}
+
 TensorDesc GetTensorDescFromGertTensor(const gert::Tensor &gert_tensor) {
   Shape storage_shape{GetDimsFromGertShape(gert_tensor.GetStorageShape())};
   TensorDesc tensor_desc{storage_shape, gert_tensor.GetStorageFormat(), gert_tensor.GetDataType()};
@@ -397,18 +406,19 @@ Status TensorTransUtils::GertTensors2Tensors(const std::vector<gert::Tensor> &ge
 
 // GeTensor -> gert::Tensor
 Status TensorTransUtils::GeTensor2GertTensor(const GeTensor &ge_tensor, gert::Tensor &gert_tensor) {
-  if (ge_tensor.GetTensorDesc().IsOriginShapeInitialized()) {
+  const GeTensorDesc &tensor_desc = ge_tensor.GetTensorDesc();
+  if (tensor_desc.IsOriginShapeInitialized()) {
     gert_tensor.MutableOriginShape() =
-      GetGertShapeFromDims(ge_tensor.GetTensorDesc().GetOriginShape().GetMutableDims());
+      GetGertShapeFromDims(tensor_desc.GetOriginShape().GetMutableDims());
   } else {
-    gert_tensor.MutableOriginShape() = GetGertShapeFromDims(ge_tensor.GetTensorDesc().GetShape().GetMutableDims());
+    gert_tensor.MutableOriginShape() = GetGertShapeFromDims(tensor_desc.GetShape().GetMutableDims());
   }
-  gert_tensor.MutableStorageShape() = GetGertShapeFromDims(ge_tensor.GetTensorDesc().GetShape().GetMutableDims());
-  gert_tensor.SetDataType(ge_tensor.GetTensorDesc().GetDataType());
-  gert_tensor.SetOriginFormat(ge_tensor.GetTensorDesc().GetOriginFormat());
-  gert_tensor.SetStorageFormat(ge_tensor.GetTensorDesc().GetFormat());
+  gert_tensor.MutableStorageShape() = GetGertShapeFromDims(tensor_desc.GetShape().GetMutableDims());
+  gert_tensor.SetDataType(tensor_desc.GetDataType());
+  gert_tensor.SetOriginFormat(tensor_desc.GetOriginFormat());
+  gert_tensor.SetStorageFormat(tensor_desc.GetFormat());
 
-  const auto placement = ge_tensor.GetTensorDesc().GetPlacement();
+  const auto placement = tensor_desc.GetPlacement();
   const auto rt_placement =
       placement == ge::kPlacementHost ? gert::TensorPlacement::kOnHost : gert::TensorPlacement::kOnDeviceHbm;
   gert_tensor.SetPlacement(rt_placement);
@@ -446,6 +456,32 @@ Status TensorTransUtils::Tensors2GertTensors(const std::vector<Tensor> &ge_tenso
   gert_tensors.resize(ge_tensors.size());
   for (size_t i = 0U; i < ge_tensors.size(); ++i) {
     GE_ASSERT_SUCCESS(Tensor2GertTensor(ge_tensors[i], gert_tensors[i]));
+  }
+  return SUCCESS;
+}
+
+// Tensor -> gert::Tensor
+Status TensorTransUtils::AsTensorView(const Tensor &ge_tensor, gert::Tensor &tensor_view) {
+  tensor_view.MutableOriginShape() = GetGertShapeFromTensor(ge_tensor);
+  tensor_view.MutableStorageShape() = tensor_view.GetOriginShape();
+  tensor_view.SetDataType(ge_tensor.GetDataType());
+  tensor_view.SetOriginFormat(ge_tensor.GetOriginFormat());
+  tensor_view.SetStorageFormat(ge_tensor.GetFormat());
+
+  const auto placement = ge_tensor.GetPlacement();
+  const auto rt_placement =
+      placement == ge::kPlacementHost ? gert::TensorPlacement::kOnHost : gert::TensorPlacement::kOnDeviceHbm;
+  tensor_view.SetPlacement(rt_placement);
+  GE_ASSERT_GRAPH_SUCCESS(tensor_view.MutableTensorData().SetAddr(ge_tensor.GetData(), nullptr));
+  tensor_view.MutableTensorData().SetSize(ge_tensor.GetSize());
+  return SUCCESS;
+}
+
+Status TensorTransUtils::AsTensorsView(const std::vector<Tensor> &ge_tensors,
+  std::vector<gert::Tensor> &tensors_view) {
+  tensors_view.resize(ge_tensors.size());
+  for (size_t i = 0U; i < ge_tensors.size(); ++i) {
+    GE_ASSERT_SUCCESS(AsTensorView(ge_tensors[i], tensors_view[i]));
   }
   return SUCCESS;
 }

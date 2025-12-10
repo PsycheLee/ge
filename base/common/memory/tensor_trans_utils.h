@@ -81,6 +81,14 @@ class TensorTransUtils {
   static Status Tensors2GertTensors(const std::vector<Tensor> &ge_tensors,
     std::vector<gert::Tensor> &gert_tensors);
 
+  // Tensor -> gert::Tensor
+  // 比Tensor2GertTensor性能高，注意：tensor_view是ge_tensor的引用/视图，
+  // 仅在ge_tensor的生命周期内有效。当ge_tensor被释放后，tensor_view将变为悬空引用，
+  // 继续使用会导致未定义行为。
+  static Status AsTensorView(const Tensor &ge_tensor, gert::Tensor &tensor_view);
+  static Status AsTensorsView(const std::vector<Tensor> &ge_tensors,
+    std::vector<gert::Tensor> &tensors_view);
+
   static Status TransGertTensorToHost(const gert::Tensor &device_tensor, gert::Tensor &host_tensor);
   static std::vector<gert::Tensor> ShareFromGertTenosrs(const std::vector<gert::Tensor> &gert_tensors);
   static void AddMemcpyBatchParam(const MemcpyParam &param, MemcpyBatchParam &memcpy_batch_params);

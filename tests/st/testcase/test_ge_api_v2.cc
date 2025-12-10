@@ -1186,7 +1186,7 @@ TEST_F(GeApiV2Test, GetCompileGraphModel_Failed_OptionInvalid) {
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  options.emplace("ge.exec.variable_acc", "1");
+  options.emplace("ge.exec.variable_acc", "True");
   GeSession session(options);
   auto graph = BuildAddGraph();
   uint32_t graph_id = 1;
