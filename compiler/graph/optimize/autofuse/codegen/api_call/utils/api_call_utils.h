@@ -7,6 +7,7 @@ namespace codegen {
 
 // Load/Store参数数据结构，最内层for循环作为burstlen
 struct DataCopyParams {
+  std::vector<std::string> repeats_str;
   std::vector<ascir::SizeExpr> repeats;
   std::vector<ascir::SizeExpr> gm_strides;
   std::vector<ascir::SizeExpr> ub_strides;
@@ -37,6 +38,7 @@ struct ApiLoopParams {
 };
 
 struct MergeInfo {
+  std::vector<std::string> merge_repeats_str;
   std::vector<ascir::SizeExpr> merge_repeats;
   std::vector<ascir::SizeExpr> merge_gm_strides;
   std::vector<ascir::SizeExpr> merge_ub_strides;
@@ -56,8 +58,8 @@ struct VectorizedAxisLoopMergeStatus {
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
 };
 
-bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in,
-                        bool continuous_flag = false);
+bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param,
+                        bool copy_in, bool continuous_flag = false);
 void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
                   bool need_swap = false);
 void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
