@@ -383,7 +383,7 @@ bool IsTailBroadcastNddmaNode(const ge::AscNodePtr &node) {
 }
 
 bool IsStaticGraph(const ge::AscGraph &origin_graph){
-  for (const auto var : origin_graph.GetAllSizeVar()) {
+  for (const auto &var : origin_graph.GetAllSizeVar()) {
     if (!var->expr.IsConstExpr()) {
       return false;
     }

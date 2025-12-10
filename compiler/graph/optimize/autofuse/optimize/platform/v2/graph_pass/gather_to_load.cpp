@@ -9,7 +9,6 @@
 #include "gather_to_load.h"
 #include "ascir_ops.h"
 #include "ascgraph_info_complete.h"
-#include "ascir_ops_utils.h"
 #include "node_utils.h"
 #include "schedule_utils.h"
 #include "graph_utils.h"
