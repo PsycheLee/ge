@@ -16,13 +16,11 @@
 #include "graph/debug/ge_attr_define.h"
 #include "register/op_tiling_info.h"
 #include "register/op_tiling_registry.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "op_tiling/op_tiling_utils.h"
 #include "op_tiling/op_tiling_constants.h"
 #include "common/util/tiling_utils.h"
 #include "platform/platform_info.h"
-#include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/storage_shape.h"
 #include "common/util/error_manager/error_manager.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
@@ -32,6 +30,7 @@
 #include "hcom/hcom_topo_info.h"
 #include "ge_common/ge_api_types.h"
 #include "common/ge_common/util.h"
+
 namespace ge {
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {
   j = nlohmann::json{
@@ -124,37 +123,21 @@ struct ContextComponent {
   uint32_t schedule_mode = 0;
 };
 
-bool FindImplFuncsOld(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctions *&funcs) {
-    funcs = gert::OpImplRegistry::GetInstance().GetOpImpl(op_type);
-    if (funcs == nullptr || funcs->tiling == nullptr || funcs->tiling_parse == nullptr) {
-      funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("DefaultImpl");
-      if (funcs == nullptr || funcs->tiling == nullptr || funcs->tiling_parse == nullptr) {
-        GELOGE(ge::GRAPH_FAILED,
-          "failed to find implfuncs in 1.0 way, funcs/tiling/tiling_parse is null. op type is %s.", op_type);
-        REPORT_INNER_ERR_MSG("E19999", "old funcs/tiling/tiling_parse is null. op type is %s.", op_type);
-        return false;
-      }
-      GELOGD("Finding default implfuncs in 1.0 way, op type is %s.", op_type);
-      return true;
-    }
-    GELOGD("Finding implfuncs in 1.0 way, op type is %s.", op_type);
-    return true;
-}
 
-bool FindImplFuncs(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctions *&funcs) {
-    auto registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+bool FindImplFuncs(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctionsV2 *&funcs) {
+    auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     if (registry == nullptr) {
       GELOGW("Failed to find implfuncs in 2.0 way, registery is null. op type is %s.", op_type);
-      return FindImplFuncsOld(op_type, funcs);
+      return false;
     }
     const std::string op_type_str(op_type);
-    funcs = registry->GetOpImpl(op_type_str);
+    funcs = registry->GetOpImpl(op_type_str.c_str());
     if (funcs == nullptr || funcs->tiling == nullptr || funcs->tiling_parse == nullptr) {
       std::string default_impl_str("DefaultImpl");
-      funcs = registry->GetOpImpl(default_impl_str);
+      funcs = registry->GetOpImpl(default_impl_str.c_str());
       if (funcs == nullptr || funcs->tiling == nullptr || funcs->tiling_parse == nullptr) {
         GELOGW("failed to find implfuncs in 2.0 way, funcs/tiling/tiling_parse is null. op type is %s.", op_type);
-        return FindImplFuncsOld(op_type, funcs);
+        return false;
       }
       GELOGD("Finding default implfuncs in 2.0 way, op type is %s.", op_type);
       return true;
@@ -1500,7 +1483,7 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
 
 gert::KernelContextHolder BuildTilingParseContextHolder(ge::OpDescPtr &op_desc, const char *compile_info,
                                                         const char *op_type, fe::PlatFormInfos &platform_info,
-                                                        const gert::OpImplRegistry::OpImplFunctions *funcs) {
+                                                        const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs) {
   std::vector<std::pair<void *, gert::Chain::Deleter>> tiling_parse_outputs(1, std::make_pair(nullptr, nullptr));
   if (op_desc->GetType() != OP_TYPE_AUTO_TILING) {
     tiling_parse_outputs[0].first = funcs->compile_info_creator();
@@ -1610,13 +1593,13 @@ gert::KernelContextHolder BuildTilingContext(ContextComponent &context_com, gert
       .Build(context_com.op_desc);
 }
 
-ge::graphStatus DoTilingParse(const gert::OpImplRegistry::OpImplFunctions *funcs,
+ge::graphStatus DoTilingParse(const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs,
                               gert::KernelContextHolder &tiling_parse_context_holder) {
   GE_CHECK_NOTNULL(tiling_parse_context_holder.context_);
   return (funcs->tiling_parse)(tiling_parse_context_holder.context_);
 }
 
-ge::graphStatus DoTilingWithTiming(const gert::OpImplRegistry::OpImplFunctions *funcs, uint64_t *elapse,
+ge::graphStatus DoTilingWithTiming(const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs, uint64_t *elapse,
                                    gert::KernelContextHolder &tiling_context_holder) {
   GE_CHECK_NOTNULL(tiling_context_holder.context_);
   // calcu tiling cost time
@@ -1758,7 +1741,7 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
     return 0;
   }
 
-  const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
+  const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs;
   if (!FindImplFuncs(op_type, funcs)) {
     return 0;
   }
@@ -1993,7 +1976,14 @@ extern "C" int TbeOpTilingPyInterfaceEx2BackUp(const char *optype, const char *c
 extern "C" Status TbeLoadSoAndSaveToRegistry(const char *so_path) {
   GE_ASSERT_NOTNULL(so_path);
   GELOGD("start TbeLoadSoAndSaveToRegistry, so path: %s, pid is %d", so_path, getpid());
-  return gert::OpImplSpaceRegistry::LoadSoAndSaveToRegistry(so_path);
+  auto space_registry_v2 = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  if (space_registry_v2 == nullptr) {
+    space_registry_v2 = std::make_shared<gert::OpImplSpaceRegistryV2>();
+    GE_CHECK_NOTNULL(space_registry_v2);
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry_v2);
+  }
+  return gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddSoToRegistry(
+      gert::OppSoDesc({ge::AscendString(so_path)}, ""));
 }
 }
 }  // namespace optiling
