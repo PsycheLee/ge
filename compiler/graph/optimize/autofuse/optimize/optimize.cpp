@@ -279,7 +279,7 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
   return ge::SUCCESS;
 }
 
-ge::Status RegisterScoreFuncInScheduleGroup(const autoschedule::AutoScheduleOutput &schedule_output, ScheduleGroup &schedule_group){
+ge::Status RegisterScoreFuncInScheduleGroup(const autoschedule::AutoScheduleOutput &schedule_output, [[maybe_unused]]ScheduleGroup &schedule_group){
   if (!schedule_output.score_func.empty()) {
     GELOGD("The score func of template [%s] is [%s].", schedule_output.scheduled_graph.GetName().c_str(),
            schedule_output.score_func.c_str());
@@ -757,7 +757,7 @@ void Optimizer::RefreshGroupRelation(size_t index, std::map<std::string, ge::Exp
   }
 }
 
-Status ProcessCubeSchedules(std::vector<ascir::ScheduledResult> &scheduled_results_cur, ascir::ImplGraph &grouped_graph) {
+static Status ProcessCubeSchedules(std::vector<ascir::ScheduledResult> &scheduled_results_cur, ascir::ImplGraph &grouped_graph) {
   ascir::Graph optimize_graph(ascgen_utils::GenValidName(grouped_graph.GetName()).c_str());
   GE_ASSERT_TRUE(optimize_graph.CopyFrom(grouped_graph));
   ScheduleGroup schedule_group{{optimize_graph}, {}};
@@ -766,7 +766,7 @@ Status ProcessCubeSchedules(std::vector<ascir::ScheduledResult> &scheduled_resul
   return ge::SUCCESS;
 }
 
-Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
+static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
                                  std::vector<ascir::ScheduledResult> &scheduled_results_cur) {
   ScheduleGroup schedule_group;
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
@@ -790,7 +790,7 @@ Status Optimizer::InitializeScheduledResults(std::vector<ascir::ScheduledResult>
   return ge::SUCCESS;
 }
 
-Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task,
+Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, ScheduleTask &schedule_task,
                                 std::vector<ascir::ScheduledResult> &scheduled_results) const {
   size_t index = 0;
   std::vector<ascir::ScheduledResult> scheduled_results_cur;

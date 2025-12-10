@@ -21,7 +21,7 @@ class VfCall final : public ApiCall {
   ~VfCall() final;
 
   // 生成vf func的定义
-  Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const;
+  Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const override;
 
   // 生成vf func的调用
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,

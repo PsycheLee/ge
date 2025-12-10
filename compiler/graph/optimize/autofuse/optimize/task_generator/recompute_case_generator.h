@@ -18,9 +18,9 @@
 namespace optimize {
 class RecomputeCaseGenerator : public FusionCaseGenerator {
  public:
-  Status Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
-                  std::vector<std::string> &score_functions) override {
-    return ge::GRAPH_SUCCESS;
+  Status Generate( [[maybe_unused]]ascir::HintGraph &graph, [[maybe_unused]]std::vector<ascir::ImplGraph> &graphs,
+                   [[maybe_unused]]std::vector<std::string> &score_functions) override {
+   return ge::GRAPH_SUCCESS;
   }
   Status GeneratorTask(ascir::HintGraph &hint_graph, std::vector<ScheduleTask> &tasks,
                        const OptimizerOptions &options) override;
@@ -39,7 +39,7 @@ class RecomputeCaseGenerator : public FusionCaseGenerator {
     std::unordered_set<ge::Node *> merged_path_nodes;       // 所有在拆分路径上的节点
   };
 
-  bool IsRecomputableNode(ascir::HintGraph &hint_graph, ge::AscNode *const node) const;
+  bool IsRecomputableNode(ascir::HintGraph &hint_graph, ge::AscNode *node) const;
   bool IsRecomputableAlwaysBetter() const;
   Status AnalyzeSplittablePath(ascir::HintGraph &hint_graph, const ge::AscNodePtr &potential_store);
   void MergeAllPaths();

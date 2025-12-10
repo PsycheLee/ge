@@ -472,7 +472,7 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
 }
 
 Status CubeFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
-                                         std::vector<std::string> &score_functions) {
+                                         [[maybe_unused]]std::vector<std::string> &score_functions) {
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace optimize
