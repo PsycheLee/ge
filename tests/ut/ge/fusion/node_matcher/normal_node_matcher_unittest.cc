@@ -139,7 +139,6 @@ TEST_F(UtestNormalNodeMatcher, EnableIrAttr_SingleAttr_ListIntAttr_IrNameNumMiss
   auto target_node = GetTargetNode("node_with_list_int_attr");
   NormalNodeMatcher matcher(true);
 
-  dlog_setlevel(GE_MODULE_NAME, 0 ,0);
   EXPECT_FALSE(matcher.IsMatch(compress_tensor_miss->GetProducer(), target_node));
   EXPECT_TRUE(ut::WarnLogContain(runtime_stub_, "Ir attr num is not match"));
 }
