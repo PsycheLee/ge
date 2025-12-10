@@ -893,7 +893,7 @@ std::string GeneralSolverGen::InitiateValue() {
 
 bool GeneralSolverGen::CheckUseful(Expr arg) {
   bool used = false;
-  for (const auto pair : min_value_) {
+  for (const auto &pair : min_value_) {
     if (pair.second.ContainVar(arg)) {
       used = true;
     }

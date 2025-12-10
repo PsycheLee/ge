@@ -439,7 +439,8 @@ std::string SolverPassManager::GenCommonBaseClassesHead(std::vector<ArgsManager>
   return base_classes;
 }
 
-std::string SolverPassManager::GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers, bool open_dt) {
+std::string SolverPassManager::GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers,
+                                                        [[maybe_unused]] bool open_dt) {
   std::string base_classes = "";
   for (uint32_t i = 0U; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);

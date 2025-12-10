@@ -239,7 +239,7 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::refe
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::CalcTiling(size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
+Status ConcatApiCall::CalcTiling([[maybe_unused]] size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
                                  ConcatApiCall::ConcatTiling &tiling) const {
   const uint32_t kScaleToB16 = tiling.data_type_size / sizeof(uint16_t);
   const uint32_t kEltNumPerBlock = kAddrListSize * kDataBlockSize / tiling.data_type_size;
