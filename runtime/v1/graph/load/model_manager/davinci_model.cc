@@ -150,7 +150,6 @@ const std::map<ModelTaskType, MsprofGeTaskType> model_task_type_to_task_types {
     {ModelTaskType::MODEL_TASK_HCCL, MSPROF_GE_TASK_TYPE_HCCL},
     {ModelTaskType::MODEL_TASK_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
     {ModelTaskType::MODEL_TASK_SUPER_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
-    {ModelTaskType::MODEL_TASK_FUSION_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
     {ModelTaskType::MODEL_TASK_KERNEL_LAUNCH_V2, MSPROF_GE_TASK_TYPE_AI_CORE}
 };
 
@@ -5746,8 +5745,7 @@ uint32_t DavinciModel::GetBlockDim(const ModelTaskType type, const domi::TaskDef
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
 
-  if ((type == ModelTaskType::MODEL_TASK_KERNEL) || (type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL) ||
-      (type == ModelTaskType::MODEL_TASK_SUPER_KERNEL)) {
+  if ((type == ModelTaskType::MODEL_TASK_KERNEL) || (type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL) || (type == ModelTaskType::MODEL_TASK_SUPER_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
     block_dim = task_def.kernel().block_dim();
