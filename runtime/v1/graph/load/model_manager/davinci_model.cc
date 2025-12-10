@@ -7114,13 +7114,19 @@ Status DavinciModel::InitFileConstant(const NodePtr &node) {
 }
 
 CustAICPUKernelPtr DavinciModel::GetCustAICPUKernel(const OpDescPtr &op_desc) const {
-  const CustAICPUKernelPtr aicpu_kernel = op_desc->TryGetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, CustAICPUKernelPtr());
+  CustAICPUKernelPtr aicpu_kernel = op_desc->TryGetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, CustAICPUKernelPtr());
   if (aicpu_kernel != nullptr) {
     return aicpu_kernel;
   }
 
   // Called by TaskInfo::Init, ge_model_ always valid.
-  return ge_model_->GetCustAICPUKernelStore().FindKernel(op_desc->GetName());
+  aicpu_kernel = ge_model_->GetCustAICPUKernelStore().FindKernel(op_desc->GetName());
+  if (aicpu_kernel != nullptr) {
+    GELOGI("Get cust aicpu so success, will add to extend attr");
+    op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, aicpu_kernel);
+  }
+
+  return aicpu_kernel;
 }
 
 ///

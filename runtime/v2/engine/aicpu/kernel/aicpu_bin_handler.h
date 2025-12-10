@@ -80,7 +80,7 @@ public:
   static CustBinHandlerManager &Instance();
   ge::graphStatus LoadAndGetBinHandle(const std::string &so_name, const ge::OpKernelBinPtr &kernel_bin,
                                       rtBinHandle &handle);
-  ge::graphStatus GetBinHandle(const std::string &so_name, rtBinHandle &handle) const;
+  ge::graphStatus GetBinHandle(const std::string &so_name, rtBinHandle &handle);
 
 private:
   CustBinHandlerManager() = default;
@@ -91,9 +91,14 @@ private:
   CustBinHandlerManager &operator=(CustBinHandlerManager &&) = delete;
   CustBinHandlerManager(CustBinHandlerManager &&) = delete;
 
-  mutable std::mutex mutex_{};
+  ge::OpKernelBinPtr GetKernelBin(const std::string &so_name);
+  bool GetCustAicpuBinFromFile(const std::string &so_name, ge::OpKernelBinPtr &kernel_bin);
+  std::string GetCustSoFolderPath() const;
+
+  mutable std::recursive_mutex mutex_{};
   // {ctx, {so_name, bin_handler}}
   std::unordered_map<uintptr_t, std::unordered_map<std::string, OpDataBinHandlerPtr>> bin_manager_ = {};
+  std::unordered_map<std::string, ge::OpKernelBinPtr> kernel_manager_ = {};
 };
 } // namespace gert
 
