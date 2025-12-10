@@ -598,6 +598,7 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
 
 graphStatus AutofuseUtils::GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec,
                                                const std::string &input) {
+  GE_ASSERT_NOTNULL(node);
   const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   ge::Tensor val_tensor;
   if (op.GetInputConstData(input.c_str(), val_tensor) != ge::SUCCESS) {
@@ -627,6 +628,7 @@ graphStatus AutofuseUtils::GetListIntFromInput(const NodePtr &node, std::vector<
 graphStatus AutofuseUtils::GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
                                               const std::string &attr_name) {
   int64_t attr_val = 0;
+  GE_ASSERT_NOTNULL(node);
   if (AttrUtils::GetInt(node->GetOpDesc(), attr_name, attr_val)) {
     value_vec.emplace_back(attr_val);
     return GRAPH_SUCCESS;
@@ -639,11 +641,11 @@ graphStatus AutofuseUtils::GetListIntFromAttr(const NodePtr &node, std::vector<i
 
 graphStatus AutofuseUtils::GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
                                                    const std::string &input, const std::string &attr) {
+  GE_ASSERT_NOTNULL(node);
   if (GetListIntFromAttr(node, value_vec, attr) == GRAPH_SUCCESS) {
     return GRAPH_SUCCESS;
   }
-  GE_ASSERT_GRAPH_SUCCESS(GetListIntFromInput(node, value_vec, input));
-  return GRAPH_SUCCESS;
+  return GetListIntFromInput(node, value_vec, input);
 }
 
 }  // namespace ge
