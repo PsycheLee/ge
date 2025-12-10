@@ -167,7 +167,7 @@ Status ReducePartitionCaseGenerator::GeneratorAllLoadTask(ascir::HintGraph &opti
 }
 
 Status ReducePartitionCaseGenerator::GeneratorRCoreTask(ascir::HintGraph &optimize_graph,
-                                                        std::vector<ScheduleTask> &tasks) {
+                                                        std::vector<ScheduleTask> &tasks) const {
   std::vector<ScheduleTask> new_tasks;
   for (const auto &task : tasks) {
     if (task.reduce_type != ReduceTemplateType::kCommon) {
@@ -288,6 +288,7 @@ Status ReducePartitionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph
 Status ReducePartitionCaseGenerator::GenerateAllLoadCase(ascir::HintGraph &graph,
                                                          std::vector<ascir::ImplGraph> &graphs,
                                                          const std::vector<std::string> &score_functions) {
+  (void)score_functions;
   if (!HasReduce(graph)) {
     return ge::GRAPH_SUCCESS;
   }

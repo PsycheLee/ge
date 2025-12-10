@@ -4,7 +4,7 @@
       "cluster_nodes_xxx" : [
         {
           "node_id" : 0,
-          "node_type" : "ATLAS800",
+          "node_type" : "TestNodeType1",
           "ipaddr" : "172.16.56.14",
           "port" : 2509,
           "is_local" : true,

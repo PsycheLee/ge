@@ -243,6 +243,7 @@ const std::set<std::string> ge_init_global_options = {OPTION_GRAPH_RUN_MODE,
   kDynamicDims,
   INPUT_SHAPE_RANGE,
   JIT_COMPILE,
+  EXTERNAL_WEIGHT,
   OPTION_EXEC_OVERFLOW,
   GRAPH_SLICE_MODE,
   "ge.evaluateGraphResourceMode",
@@ -836,11 +837,14 @@ Status CheckAllowParallelCompile(const std::map<std::string, std::string> &optio
   const auto &var_iter = options.find(ge::OPTION_EXEC_VARIABLE_ACC);
   std::string var_acc_option;
   (void)ge::GetContext().GetOption(ge::OPTION_EXEC_VARIABLE_ACC, var_acc_option);
-  const auto variable_acc = (((var_iter != options.end()) && (var_iter->second == "1"))) ||
-                            (var_acc_option == "1");
+  const auto variable_acc = (((var_iter != options.end()) && (var_iter->second == "True"))) ||
+                            (var_acc_option == "True");
   if (parallel_compile && variable_acc) {
-    REPORT_INNER_ERR_MSG("E19999",
-        "The options ge.AllowMultiGraphParallelCompile and ge.exec.variable_acc cannot both be set to \"1\""
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::OPTION_EXEC_VARIABLE_ACC, "True",
+        "The options ge.AllowMultiGraphParallelCompile and ge.exec.variable_acc cannot both enabled simultaneously."}));
+    GELOGE(UNSUPPORTED, "The options ge.AllowMultiGraphParallelCompile and ge.exec.variable_acc cannot both enabled"
         " simultaneously.");
     return ge::UNSUPPORTED;
   }

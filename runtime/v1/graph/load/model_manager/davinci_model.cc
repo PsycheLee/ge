@@ -10,6 +10,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 
 #include <numeric>
+#include <regex>
 #include <sstream>
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/omg_util.h"
@@ -83,8 +84,10 @@ const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
 const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
 const std::string kMallocPurpose = "davinci_model_load";
+const std::string kPlatformSoPathSuffix= "/lib64/device/lib64/libkernel_load_platform.so";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
+constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
 
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
@@ -247,6 +250,47 @@ MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::Task
   return task_type;
 }
 
+std::string GetPlatformSoPath() {
+  char path_env[MMPA_MAX_PATH] = {0};
+  int32_t ret = mmGetEnv(kAscendHomePath, path_env, MMPA_MAX_PATH);
+  if ((ret != EN_OK) && (strlen(path_env) == 0)) {
+    GELOGI("Get platform so path failed because %s is not set", kAscendHomePath);
+    return "";
+  }
+  std::string so_path = std::string(path_env) + kPlatformSoPathSuffix;
+  return ge::RealPath(so_path.c_str());
+}
+
+bool CheckPlatformSoExist(const std::string &platform_so_path) {
+  if (platform_so_path.empty()) {
+    return false;
+  }
+  if (mmAccess2(platform_so_path.c_str(), M_F_OK) != EN_OK) {
+    return false;
+  }
+  return true;
+}
+
+Status ReadPlatformSo(const std::string &platform_so_path,
+    std::unique_ptr<char_t []> &buf, uint32_t &buf_len) {
+  // 读取platform so到buf
+  std::ifstream file(platform_so_path.c_str(), std::ios::binary | std::ios::in);
+  GE_ASSERT_TRUE(file.is_open(), "File: %s does not exist or is unaccessible.", platform_so_path.c_str());
+  GE_MAKE_GUARD(file_guard, [&file]() {
+    (void)file.close();
+  });
+  const std::streampos begin = file.tellg();
+  (void)file.seekg(0, std::ios::end);
+  const std::streampos end = file.tellg();
+  buf_len = static_cast<uint32_t>(end - begin);
+  GE_ASSERT_TRUE(static_cast<int32_t>(buf_len) > 0, "file: %s data is empty.", platform_so_path.c_str());
+  buf = MakeUnique<char_t []>(buf_len);
+  GE_ASSERT_NOTNULL(buf);
+  (void)file.seekg(0, std::ios::beg);
+  (void)file.read(buf.get(), buf_len);
+  return SUCCESS;
+}
+
 struct PlatformInfosLaunchArgs {
   uint64_t proto_ptr{0UL};
   uint64_t proto_len{0UL};
@@ -374,6 +418,7 @@ void DavinciModel::DestroyResources() {
     }
   }
 
+  model_kernel_handles_manager_.ClearAllHandle();
   bin_kernel_handle_.CleanTbeHandle();
   aicpu_resources_.ReleaseResources();
 
@@ -909,73 +954,125 @@ void DavinciModel::SetStaticModelShapeConfig() {
   }
 }
 
-Status DavinciModel::InitAddrRefreshKernelBin() {
-  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kOverflowDump)) {
-    GELOGI("Npu model do not register UpdateModelParam op when overflow enabled.");
-    return SUCCESS;
+std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& short_soc_version) {
+  std::regex pattern(R"((?:.*/)?(cann-[^/]+/lib64|runtime/lib64)(?:/.*)?)", std::regex::icase);
+  std::smatch match;
+  if (!std::regex_match(path, match, pattern)) {
+    return "";
   }
-  std::string soc_version;
-  (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
-  std::string short_soc_version =
-    ge::PlatformInfoUtil::ParseShortSocVersion(soc_version);
-  if (short_soc_version != "ascend910b" && short_soc_version != "ascend910_93") {
-    GELOGW("Short soc version does not support addrs refresh op. short soc_version is %s.",
-            short_soc_version.c_str());
-    return SUCCESS;
-  }
-  short_soc_version = short_soc_version == "ascend910b" ? "ascend910B" : short_soc_version;
 
-  const char_t *lib_path = nullptr;
+  std::string matched_dir = match[1].str();
+  size_t pos = path.find(matched_dir);
+  if (pos != std::string::npos) {
+    matched_dir = path.substr(0, pos + matched_dir.length());
+  }
+
+  while (!matched_dir.empty() && matched_dir.back() == '/') {
+    matched_dir.pop_back();
+  }
+
+  std::string full_path = matched_dir + kAddrRefreshOpPath + "_" + short_soc_version + ".o";
+  std::ifstream file(full_path.c_str());
+  if (!file.good()) {
+    GELOGW("Addr refresh kernel file not found at: %s", full_path.c_str());
+    return "";
+  }
+
+  return full_path;
+}
+
+std::string DavinciModel::FindAddrRefreshKernelFile(const std::string& short_soc_version) {
+  const char_t* lib_path = nullptr;
   MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, lib_path);
-  std::string env_path;
-  string addr_refresh_kernel_name;
-  if (lib_path  != nullptr) {
-    env_path = lib_path;
-    size_t mid = env_path.find("runtime/lib64");
-    if (mid == std::string::npos) {
-      GELOGW("LD_LIBRARY_PATH lack:runtime/lib64");
-      return SUCCESS;
-    }
 
-    uint32_t diff;
-    if (env_path.find(":", mid) == std::string::npos) {
-      diff = env_path.length() - env_path.rfind(":", mid);
-    } else {
-      diff = env_path.find(":", mid) - env_path.rfind(":", mid);
-    }
-    env_path = env_path.substr(env_path.rfind(":", mid) + 1, diff - 1);
-    addr_refresh_kernel_name = env_path + kAddrRefreshOpPath + "_" + short_soc_version + ".o";
-  } else {
-    return SUCCESS;
-  }
-  if (logLevel_ <= DLOG_INFO) {
-    GELOGI("Npu model add addr refresh kernel: %s", addr_refresh_kernel_name.c_str());
+  if (lib_path == nullptr || std::string(lib_path).empty()) {
+    GELOGW("Environment variable MM_ENV_LD_LIBRARY_PATH is not set or empty.");
+    return "";
   }
 
+  std::string env_path = lib_path;
+  std::vector<std::string> search_paths;
+  size_t start = 0, end = 0;
+
+  while ((end = env_path.find(':', start)) != std::string::npos) {
+    if (end > start) {
+      search_paths.emplace_back(env_path.substr(start, end - start));
+    }
+    start = end + 1;
+  }
+
+  if (start < env_path.length()) {
+    search_paths.emplace_back(env_path.substr(start));
+  }
+
+  for (const auto& path : search_paths) {
+    std::string found_file = FindKernelInPath(path, short_soc_version);
+    if (!found_file.empty()) {
+      return found_file;
+    }
+  }
+
+  GELOGW("Cannot find addr refresh kernel file in any matching directory of MM_ENV_LD_LIBRARY_PATH.");
+  return "";
+}
+
+Status DavinciModel::LoadAndRegisterAddrRefreshKernel(const std::string& file_path) {
   uint8_t *buf = nullptr;
   int32_t buf_len = 0U;
-  if (!ReadBytesFromBinaryFile(addr_refresh_kernel_name.c_str(), PtrToPtr<uint8_t *, char_t *>(&buf), buf_len)) {
-    GELOGW("Read Addr Refresh Op failed !!!");
+
+  if (!ReadBytesFromBinaryFile(file_path.c_str(), PtrToPtr<uint8_t *, char_t *>(&buf), buf_len)) {
+    GELOGW("Read Addr Refresh Op failed from: %s", file_path.c_str());
     return SUCCESS;
   }
 
   GE_ASSERT_NOTNULL(buf);
   std::vector<char> data(buf, PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(buf) + static_cast<uint64_t>(buf_len))));
   delete[] buf;
-  const TBEKernelPtr addr_refresh_kernel = MakeShared<OpKernelBin>(addr_refresh_kernel_name, std::move(data));
+
+  const TBEKernelPtr addr_refresh_kernel = MakeShared<OpKernelBin>(file_path, std::move(data));
   ge::OpDescPtr addr_refresh_op_desc = std::make_shared<OpDesc>(kAddrRefreshOpBinId, "Data");
   (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
   (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, kAddrRefreshOpBinId);
   (void)addr_refresh_op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, addr_refresh_kernel);
+
   GE_CHK_STATUS_RET_NOLOG(bin_kernel_handle_.RegisterStaticHandle(addr_refresh_op_desc, "", ge_model_->GetTBEKernelStore()));
 
   const std::string bin_handle_key = kAddrRefreshOpBinId + "_static_bin";
-
   void *tmp_stub_func = nullptr;
+
   GE_ASSERT_TRUE(rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func) == RT_ERROR_NONE,
     "Failed to Get stub func by name.");
   args_manager_.SetStubFunc(tmp_stub_func);
+
   return SUCCESS;
+}
+
+Status DavinciModel::InitAddrRefreshKernelBin() {
+  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kOverflowDump)) {
+    GELOGI("Npu model do not register UpdateModelParam op when overflow enabled.");
+    return SUCCESS;
+  }
+
+  std::string soc_version;
+  (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
+  std::string short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(soc_version);
+  if (short_soc_version != "ascend910b" && short_soc_version != "ascend910_93") {
+    GELOGW("Short soc version does not support addrs refresh op. short soc_version is %s.",
+            short_soc_version.c_str());
+    return SUCCESS;
+  }
+
+  short_soc_version = (short_soc_version == "ascend910b") ? "ascend910B" : short_soc_version;
+  std::string kernel_file_path = FindAddrRefreshKernelFile(short_soc_version);
+  if (kernel_file_path.empty()) {
+    return SUCCESS;
+  }
+
+  if (logLevel_ <= DLOG_INFO) {
+    GELOGI("Npu model add addr refresh kernel: %s", kernel_file_path.c_str());
+  }
+
+  return LoadAndRegisterAddrRefreshKernel(kernel_file_path);
 }
 
 
@@ -1550,13 +1647,18 @@ Status DavinciModel::GetUserDeviceMemForFileConstant(const OpDescPtr &op_desc, s
   // which is a rarely used pattern.
   GE_CHECK_GE(user_device_mem->mem_size, offset);
   if (user_device_mem->mem_size - offset < weights_size) {
-    REPORT_INNER_ERR_MSG("E19999", "[Check][Param] The device memory size set by the user via "
+    std::string reason =
+        "The device memory size set by the user via "
         "aclmdlSetExternalWeightAddress for the external weight file is insufficient. "
-        "Required: %zu bytes, Provided: %zu bytes. External weight - Shape: [%s], Data type: [%s], Offset: [%zu], "
-        "File name: [%s], Node name: [%s].", weights_size, user_device_mem->mem_size - offset,
-        tensor_desc->GetShape().ToString().c_str(),
-        TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str(), offset, file_constant_file_name.c_str(),
-        op_desc->GetNamePtr());
+        "Required: " +
+        std::to_string(weights_size) + " bytes, Provided: " + std::to_string(user_device_mem->mem_size - offset) +
+        " bytes. External weight - Shape: [" + tensor_desc->GetShape().ToString().c_str() + "], Data type: [" +
+        TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str() + "], Offset: [" +
+        std::to_string(offset) + "], File name: [" + file_constant_file_name + "], Node name: [" +
+        op_desc->GetNamePtr() + "].";
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"aclmdlSetExternalWeightAddress",
+                                                         std::to_string(weights_size).c_str(), reason.c_str()}));
 
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param] The device memory size set by the user via "
@@ -8579,12 +8681,71 @@ Status DavinciModel::LaunchCustPlatformInfos() {
     GELOGD("No custom platform infos need to launch.");
     return SUCCESS;
   }
+  std::string platform_so_path = GetPlatformSoPath();
+  bool is_platform_so_exist = CheckPlatformSoExist(platform_so_path);
+  if (is_platform_so_exist) {
+    return LaunchFromPlatformSo(platform_so_path);
+  }
+  return LaunchFromOpMasterSo();
+}
 
-  auto &model_mgr = ModelManager::GetInstance();
+Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
+  GELOGI("Launch cust platform infos from platform so.");
+  std::unique_ptr<char_t []> buf = nullptr;
+  uint32_t buf_len = 0UL;
+  GE_ASSERT_SUCCESS(ReadPlatformSo(platform_so_path, buf, buf_len));
+  GE_ASSERT_NOTNULL(buf);
+  auto kernel_handles_manager = GetKernelHandlesManager(KernelHandleType::kCustAicpu);
+  GE_ASSERT_NOTNULL(kernel_handles_manager);
+  KernelRegisterInfo register_info;
+  CustAicpuRegisterInfo tiling_device_register_info;
+  tiling_device_register_info.cust_aicpu_kernel_bin = MakeShared<OpKernelBin>("platform_so_bin", std::vector<char_t>(buf.get(), buf.get() + buf_len));
+  register_info = tiling_device_register_info;
+  const auto bin_name = kernel_handles_manager->GenerateKey(register_info);
+  auto bin_handle = kernel_handles_manager->GetOrRegisterKernel(register_info, bin_name);
+  auto func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(bin_handle, "PlatformInfos", kAicpuCustLoadPlatformInfo.c_str());
+
+  for (const auto &it : cust_platform_infos_addr_to_launch_) {
+    const std::string &addr_key = it.first;
+    auto cust_platform_infos_addr = it.second;
+    GELOGI("Launch custom platform infos: addr_key[%s], addr[%p].", addr_key.c_str(), cust_platform_infos_addr);
+    rtStream_t stream = nullptr;
+    const std::function<void()> callback = [&stream]() {
+      if (stream != nullptr) {
+        GE_CHK_RT(rtStreamDestroy(stream));
+      }
+    };
+    GE_MAKE_GUARD(release, callback);
+    GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+    LaunchKernelParam launch_param;
+    launch_param.block_dim = 1U;
+    launch_param.stream = stream;
+    launch_param.is_host_args = true;
+    LaunchKernelConfig launch_config;
+    launch_param.launch_config = launch_config;
+    LoadCustPlatformInfosArgs load_args = {};
+    load_args.args = PtrToValue(cust_platform_infos_addr) + cust_platform_copy_size_;
+    load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
+    GELOGD("Load cust platform infos args is %lu, args size is %lu", load_args.args, load_args.args_size);
+    launch_param.args = static_cast<void *>(&load_args);
+    launch_param.args_size = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
+    GE_ASSERT_RT_OK(KernelHandleUtils::LaunchKernel(func_handle, launch_param));
+    GELOGI("Launch custom platform infos: so_path[%s], kernel_name[%s], stream[%" PRIu64 "].",
+           platform_so_path.c_str(), kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+    cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
+    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GELOGI("Succeed to launch custom platform infos task.");
+  }
+  cust_platform_infos_addr_to_launch_.clear();
+  return SUCCESS;
+}
+
+Status DavinciModel::LaunchFromOpMasterSo() {
+  GELOGI("Launch cust platform infos from op master so.");
   std::string so_name;
+  auto &model_mgr = ModelManager::GetInstance();
   GE_CHK_STATUS_RET(model_mgr.GetPlatformInfosSoName(so_name), "Failed to get platform infos so");
   GE_ASSERT_TRUE(!so_name.empty(), "do not find so for launching custom platform infos.");
-
   for (const auto &it : cust_platform_infos_addr_to_launch_) {
     const std::string &addr_key = it.first;
     auto cust_platform_infos_addr = it.second;
@@ -8608,10 +8769,10 @@ Status DavinciModel::LaunchCustPlatformInfos() {
     args_info.argsSize = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
     args_info.isNoNeedH2DCopy = 0U;
     GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name.c_str(), kAicpuCustLoadPlatformInfo.c_str(), 1U, &args_info, nullptr,
-                                            stream, RT_KERNEL_CUSTOM_AICPU));
-    cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
+        stream, RT_KERNEL_CUSTOM_AICPU));
     GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
-           kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+    kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+    cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
     GELOGI("Succeed to launch custom platform infos task.");
   }
@@ -8649,7 +8810,6 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodeP
   platform_infos_addr_[addr_key] = dev_addr;
   platform_infos_addr = dev_addr;
   GELOGI("Succeed to launch platform infos load task.");
-
   return SUCCESS;
 }
 

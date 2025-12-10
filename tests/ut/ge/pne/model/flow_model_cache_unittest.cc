@@ -16,7 +16,7 @@
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "common/model/ge_root_model.h"
 #include "dflow/base/model/endpoint.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 #include "common/helper/model_parser_base.h"
 #include "framework/common/types.h"
 #include "dflow/compiler/pne/udf/udf_model.h"

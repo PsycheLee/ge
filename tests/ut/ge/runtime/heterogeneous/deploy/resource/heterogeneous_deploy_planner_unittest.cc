@@ -15,7 +15,7 @@
 #include "deploy/resource/resource_manager.h"
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "deploy/flowrm/flow_route_planner.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 #include "common/config/configurations.h"
 #include "macro_utils/dt_public_unscope.h"
 

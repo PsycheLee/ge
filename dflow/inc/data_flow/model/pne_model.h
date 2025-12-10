@@ -21,7 +21,7 @@
 #include "framework/common/ge_types.h"
 #include "framework/engine/dnnengine.h"
 #include "ge/ge_ir_build.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 namespace ge {
 const std::string PNE_ID_NPU = "NPU";
 const std::string PNE_ID_CPU = "HOST_CPU";

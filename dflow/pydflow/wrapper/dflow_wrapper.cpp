@@ -221,7 +221,13 @@ PYBIND11_MODULE(dflow_wrapper, m) {
   m.def(
       "ge_initialize",
       [](const std::map<std::string, std::string> &options) {
-        const auto ret = ge::GEInitialize(options);
+        std::map<ge::AscendString, ge::AscendString> options_ascend_string;
+        for (auto it = options.cbegin(); it != options.cend(); ++it) {
+          AscendString key{it->first.data()};
+          AscendString value{it->second.data()};
+          options_ascend_string[key] = value;
+        }
+        const auto ret = ge::GEInitialize(options_ascend_string);
         return ret;
       },
       py::call_guard<py::gil_scoped_release>());
@@ -548,7 +554,13 @@ PYBIND11_MODULE(dflow_wrapper, m) {
       .def("add_flow_graph", ([](ge::Session &self, uint32_t graph_id, dflow::FlowGraph &flow_graph,
                                  const std::map<std::string, std::string> &options) {
              ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
-             const auto ret = self.AddGraph(graph_id, flow_graph.ToGeGraph(), options);
+             std::map<ge::AscendString, ge::AscendString> options_ascend_string;
+             for (auto it = options.cbegin(); it != options.cend(); ++it) {
+               AscendString key{it->first.data()};
+               AscendString value{it->second.data()};
+               options_ascend_string[key] = value;
+             }
+             const auto ret = self.AddGraph(graph_id, flow_graph.ToGeGraph(), options_ascend_string);
              if (ret != 0) {
                return_msg.ret_code = ret;
                return_msg.error_msg = "Failed to add flow graph, " + ERR_MSG;

@@ -23,6 +23,7 @@ usage() {
   echo "              [--pkg] [--ge_compiler] [--ge_executor]"
   echo "              [--not_build_cann_3rd_lib] [--cann_3rd_lib_path=<PATH>]"
   echo "              [--build_type=<TYPE> | --build-type=<TYPE>] [--output_path=<PATH>]"
+  echo "              [--asan] [--cov]"
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
@@ -35,6 +36,8 @@ usage() {
   echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
   echo "      --ge_executor   Build ge-executor run package with kernel bin"
   echo "      --dflow         Build dflow-executor run package with kernel bin"
+  echo "    --asan            Enable AddressSanitizer"
+  echo "    --cov             Enable Coverage"
   echo "    --not_build_cann_3rd_lib"
   echo "                      Build third_party package"
   echo "    --cann_3rd_lib_path=<PATH>"
@@ -92,7 +95,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,not_build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,not_build_cann_3rd_lib,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
     usage
     exit 1 
   }
@@ -152,6 +155,14 @@ checkopts() {
         ;;
       --not_build_cann_3rd_lib)
         NOT_BUILD_CANN_3RD_LIB="on"
+        shift
+        ;;
+      --asan)
+        ENABLE_ASAN="on"
+        shift
+        ;;
+      --cov)
+        ENABLE_GCOV="on"
         shift
         ;;
       --cann_3rd_lib_path)
@@ -229,6 +240,8 @@ make_package() {
         -D ENABLE_DFLOW_COMPILE=${ENABLE_DFLOW_COMPILE} \
         -D ENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
         -D ENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
+        -D ENABLE_ASAN=${ENABLE_ASAN} \
+        -D ENABLE_GCOV=${ENABLE_GCOV} \
         -D BUILD_METADEF=${BUILD_METADEF} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \

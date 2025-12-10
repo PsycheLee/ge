@@ -14,7 +14,7 @@
 #include "common/file_constant_utils.h"
 #include "common/thread_pool.h"
 #include "common/math/math_util.h"
-#include "common/model/model_deploy_resource.h"
+#include "model_deploy_resource.h"
 #include "model_relation.h"
 #include "common/helper/model_parser_base.h"
 #include "endpoint.h"

@@ -12,7 +12,7 @@
 #include <set>
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "deploy/resource/device_info.h"
-#include "common/model/model_deploy_resource.h"
+#include "dflow/base/model/model_deploy_resource.h"
 
 namespace ge {
 class ResourceAllocator {

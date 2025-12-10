@@ -508,6 +508,10 @@ struct AutofuseTilingDataPerf {
 
 
 #ifndef __CCE_KT_TEST__
+extern "C" int64_t GetTilingKeyForStatic()
+{
+  return FindBestTilingKey(TilingDataValue);
+}
 std::string kernel_type;
 extern "C" const char* GetTilingKeyKernelTypeForStatic()
 {
@@ -1807,6 +1811,10 @@ struct AutofuseTilingDataPerf {
 
 
 #ifndef __CCE_KT_TEST__
+extern "C" int64_t GetTilingKeyForStatic()
+{
+  return FindBestTilingKey(TilingDataValue);
+}
 std::string kernel_type;
 extern "C" const char* GetTilingKeyKernelTypeForStatic()
 {

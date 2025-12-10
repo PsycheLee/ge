@@ -17,6 +17,13 @@
 #include "schedule_utils.h"
 
 namespace {
+const double kRelEpsilonFloat = 1e-7;
+const double kRelEpsilonInt = 1e-20;
+const double kScalarHalf = 0.5f;
+const uint32_t kScalarOne = 1U;
+const double kScalarTwo = 2U;
+constexpr uint64_t kScalarZeroMask = 0x7FFFFFFFFFFFFFFFUL;
+
 enum class TargetValue : uint8_t {
   kZero,  // 0.0
   kHalf,  // 0.5
@@ -25,29 +32,42 @@ enum class TargetValue : uint8_t {
   kNone
 };
 
+union DoubleBits {
+  double d;
+  uint64_t u;
+};
+
+bool IsEqual(double a, double b, double eps = kRelEpsilonFloat) {
+  double diff = std::fabs(a - b);
+  return diff < eps;
+}
+
 TargetValue CheckStringValue(const std::string &s) {
-  float val;
+  DoubleBits val{0};
   std::istringstream iss(s);
-  if (!(iss >> val)) {
+  if (!(iss >> val.d)) {
     return TargetValue::kNone;
   }
 
-  const float eps = 1e-5f;
-  if (std::fabs(val - 0.0f) < eps) {
-    return TargetValue::kZero;
-  }
-  if (std::fabs(val - 0.5f) < eps) {
+  if (IsEqual(val.d, kScalarHalf)) {
     return TargetValue::kHalf;
   }
-  if (std::fabs(val - 1.0f) < eps) {
+
+  if ((val.u & kScalarZeroMask) == 0UL) {
+    return TargetValue::kZero;
+  }
+
+  if (IsEqual(val.d, kScalarOne, kRelEpsilonInt)) {
     return TargetValue::kOne;
   }
-  if (std::fabs(val - 2.0f) < eps) {
+
+  if (IsEqual(val.d, kScalarTwo, kRelEpsilonInt)) {
     return TargetValue::kTwo;
   }
   return TargetValue::kNone;
 }
 }  // namespace
+
 namespace optimize {
 using ge::ops::IsOps;
 
@@ -64,15 +84,19 @@ Status PowEquivSubstitutionPass::RunPass(ge::AscGraph &graph) {
     }
     switch (CheckStringValue(scalar_val)) {
       case TargetValue::kZero:
+        GELOGD("Pow node [%s] scalar=0.0, replace with Scalar+Broadcast", node->GetName().c_str());
         GE_ASSERT_SUCCESS(ReplaceWithScalarBrc(graph, node, data_nodes));
         break;
       case TargetValue::kHalf:
+        GELOGD("Pow node [%s] scalar=0.5, replace with Sqrt", node->GetName().c_str());
         GE_ASSERT_SUCCESS(ReplaceWithSqrt(graph, node, data_nodes));
         break;
       case TargetValue::kOne:
+        GELOGD("Pow node [%s] scalar=1.0, remove useless node", node->GetName().c_str());
         GE_ASSERT_SUCCESS(RemoveUseLessPow(node, data_nodes));
         break;
       case TargetValue::kTwo:
+        GELOGD("Pow node [%s] scalar=2.0, replace with Mul", node->GetName().c_str());
         GE_ASSERT_SUCCESS(ReplaceWithMul(graph, node, data_nodes));
         break;
       default:
@@ -85,7 +109,8 @@ Status PowEquivSubstitutionPass::RunPass(ge::AscGraph &graph) {
     GE_ASSERT_NOTNULL(compute_graph);
 
     for (const auto &node : useless_nodes_) {
-      GE_CHK_STATUS_RET(compute_graph->RemoveNode(node), "Failed to remote node: %s", node->GetNamePtr());
+      GELOGD("Remove useless node: %s", node->GetNamePtr());
+      GE_CHK_STATUS_RET(compute_graph->RemoveNode(node), "Failed to remove node: %s", node->GetNamePtr());
     }
     for (const auto &node : graph.GetAllNodes()) {
       if (!IsOps<ge::ascir_op::Output>(node) && !IsOps<ge::ascir_op::Workspace>(node)) {
@@ -94,6 +119,7 @@ Status PowEquivSubstitutionPass::RunPass(ge::AscGraph &graph) {
       for (const auto &data_node : data_nodes) {
         ge::GraphUtils::AddEdge(data_node->GetOutControlAnchor(), node->GetInControlAnchor());
       }
+      break;
     }
     GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
   }
@@ -122,7 +148,7 @@ bool PowEquivSubstitutionPass::GetScalarInput(const ge::AscNodePtr &pow_node, st
 
 Status PowEquivSubstitutionPass::ReplaceWithSqrt(ge::AscGraph &graph, const ge::AscNodePtr &pow_node,
                                                  std::set<ge::NodePtr> &data_nodes) {
-  std::string sqrt_name = pow_node->GetName() + "_SQRT";
+  std::string sqrt_name = pow_node->GetName() + "_Sqrt";
   ge::ascir_op::Sqrt sqrt(sqrt_name.c_str());
   auto sqrt_node = graph.AddNode(sqrt);
   GE_ASSERT_NOTNULL(sqrt_node);
@@ -141,7 +167,7 @@ Status PowEquivSubstitutionPass::ReplaceWithSqrt(ge::AscGraph &graph, const ge::
 
 Status PowEquivSubstitutionPass::ReplaceWithMul(ge::AscGraph &graph, const ge::AscNodePtr &pow_node,
                                                 std::set<ge::NodePtr> &data_nodes) {
-  std::string mul_name = pow_node->GetName() + "_MUL";
+  std::string mul_name = pow_node->GetName() + "_Mul";
   ge::ascir_op::Mul mul(mul_name.c_str());
   auto mul_node = graph.AddNode(mul);
   GE_ASSERT_NOTNULL(mul_node);
@@ -200,11 +226,11 @@ ge::Status PowEquivSubstitutionPass::RelinkPowOutToTargetNode(const ge::AscNodeP
 
 Status PowEquivSubstitutionPass::ReplaceWithScalarBrc(ge::AscGraph &graph, const ge::AscNodePtr &pow_node,
                                                       std::set<ge::NodePtr> &data_nodes) {
-  std::string scalar_name = pow_node->GetName() + "_ONE";
+  std::string scalar_name = pow_node->GetName() + "_One";
   ge::ascir_op::Scalar scalar_one(scalar_name.c_str(), graph);
   scalar_one.ir_attr.SetValue(ge::SymbolicUtils::ToString(ge::sym::kSymbolOne));
 
-  std::string brc_name = pow_node->GetName() + "_COPY";
+  std::string brc_name = pow_node->GetName() + "_Brc";
   ge::ascir_op::Broadcast brc(brc_name.c_str());
   auto brc_node = graph.AddNode(brc);
   GE_ASSERT_NOTNULL(brc_node);
@@ -220,12 +246,13 @@ Status PowEquivSubstitutionPass::RemoveUseLessPow(const ge::AscNodePtr &pow_node
   auto pow_in_anchor = pow_node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(pow_in_anchor);
   auto target_out = pow_in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(target_out);
   auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(target_out->GetOwnerNode());
+  GE_ASSERT_NOTNULL(pre_node);
 
   GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(target_out, pow_in_anchor));
   GE_ASSERT_SUCCESS(RelinkPowOutToTargetNode(pow_node, pre_node, data_nodes));
-
+  GELOGI("Successfully removed useless Pow node [%s]", pow_node->GetName().c_str());
   return ge::SUCCESS;
 }
-
 }  // namespace optimize

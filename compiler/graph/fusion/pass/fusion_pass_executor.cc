@@ -29,17 +29,16 @@ bool IsPassEnable(const std::map<std::string, bool> &pass_name_2_switches, const
   if (PassOptionUtils::CheckIsPassEnabledByOption(pass_name, is_enable_by_option) == SUCCESS) {
     return is_enable_by_option;
   }
+  const auto iter = pass_name_2_switches.find(pass_name);
+  if (iter != pass_name_2_switches.cend()) {
+    return iter->second;
+  }
 
   auto all_iter = pass_name_2_switches.find(kPassSwitchAll);
   if (all_iter != pass_name_2_switches.end()) {
     return all_iter->second;
   }
-
-  const auto iter = pass_name_2_switches.find(pass_name);
-  if (iter == pass_name_2_switches.cend()) {
-    return true;
-  }
-  return iter->second;
+  return true;
 }
 } // namespace
 

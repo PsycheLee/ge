@@ -742,7 +742,7 @@ build_ut_att() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
-  METADEF_SOS=`find ${BUILD_PATH}/graph_metadef -name *.so`
+  METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
   for METADEF_SO in ${METADEF_SOS}
   do
     cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}

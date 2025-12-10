@@ -83,6 +83,7 @@ bool GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_dim
 
 uint32_t PeerOutNodeFuseParaCal(const NodePtr &concat_node, const NodePtr &peer_out_node, int64_t original_concatdim,
                                 uint32_t &concat_node_flag, std::vector<uint32_t> &concat_node_flagvec) {
+  (void)concat_node;
   int64_t concat_dimvalue = 0;
   uint32_t peerout_node_concatnum = 1;
   if ((CONCATV2 == peer_out_node->GetType()) || (CONCATV2D == peer_out_node->GetType()) ||
@@ -189,7 +190,7 @@ Status ConcatNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &concat_no
 Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   uint32_t fusion_incount_total = 0;
   uint32_t currfuse_concatCnt = 0;
-  NodePtr in_owner_node = NULL;
+  NodePtr in_owner_node = nullptr;
   NodePtr new_concat_node;
   uint32_t concat_node_Flag = 0;
   uint32_t fuse_flag = 0;
@@ -246,7 +247,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   return result;
 }
 
-graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
+graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) const {
   if (!autofuse::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
     GELOGI("You can enable concat by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=concat\" and unsetting AUTOFUS_FLAGS=\"--autofuse_disable_pass=concat\"");
     return ge::GRAPH_SUCCESS;

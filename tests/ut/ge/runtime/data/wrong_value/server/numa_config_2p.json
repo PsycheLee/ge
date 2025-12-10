@@ -4,7 +4,7 @@
       "cluster_nodes" : [
         {
           "node_id" : 0,
-          "node_type" : "ATLAS800",
+          "node_type" : "TestNodeType1",
           "ipaddr" : "10.216.56.14",
           "port" : 2509,
           "is_local" : false,
@@ -23,7 +23,7 @@
         },
         {
           "node_id" : 1,
-          "node_type" : "ATLAS800",
+          "node_type" : "TestNodeType1",
           "ipaddr" : "10.216.56.15",
           "port" : 2509,
           "is_local" : false,

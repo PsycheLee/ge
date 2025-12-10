@@ -378,36 +378,8 @@ int32_t FlowFuncTestMain(int32_t argc, char* argv[])
             int32_t stackcore_ret = StackcoreSetSubdirectory(kUdfStackcoreSubDir);
             UDF_RUN_LOG_INFO("set stack core dir[%s] end, result=%d.", kUdfStackcoreSubDir, stackcore_ret);
         }
-        // device default run on aicpu
+        // device run on aicpu
         is_run_on_aicpu = true;
-        // helper host doest not have halGetChipInfo interface
-#ifdef RUN_ON_DEVICE
-        halChipInfo chip_info{};
-        drvError_t get_ret = halGetChipInfo(start_param.device_id, &chip_info);
-        if (get_ret != DRV_ERROR_NONE) {
-            UDF_LOG_ERROR("halGetChipInfo failed,device_id=%u, drvRet=%d.", start_param.device_id,
-                static_cast<int32_t>(get_ret));
-            return FLOW_FUNC_ERR_DRV_ERROR;
-        }
-        UDF_LOG_INFO("device[%u] type=%s, name=%s, version=%s.", start_param.device_id, chip_info.type, chip_info.name,
-            chip_info.version);
-        const std::string chip_name(reinterpret_cast<const char *>(chip_info.name));
-        if (chip_name.find("910B") != chip_name.npos) {
-            // run on aicpu is supported since driver api 7.34.18,
-            // api version is combined by major version(7<<16), minor version(34<<8), patch version(18)
-            constexpr int32_t drv_api_support_run_on_aicpu = (7 << 16) | (34 << 8) | 18;
-            int32_t drvApiVersion = 0;
-            (void)halGetAPIVersion(&drvApiVersion);
-            if (drvApiVersion < drv_api_support_run_on_aicpu) {
-                is_run_on_aicpu = false;
-                UDF_RUN_LOG_INFO("device[%u] name=%s, drvApiVersion=%#x, not support run on aicpu.",
-                    start_param.device_id, chip_name.c_str(), drvApiVersion);
-            } else {
-                UDF_RUN_LOG_INFO("device[%u] name=%s, drvApiVersion=%#x, support run on aicpu.", start_param.device_id,
-                    chip_name.c_str(), drvApiVersion);
-            }
-        }
-#endif
     }
     GlobalConfig::Instance().SetRunOnAiCpu(is_run_on_aicpu);
 

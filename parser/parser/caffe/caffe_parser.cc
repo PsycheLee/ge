@@ -777,7 +777,7 @@ Status CaffeModelParser::ParseOpParam(const domi::caffe::LayerParameter &layer, 
     vector<ge::Operator> custom_operator;
     status = GetCustomOp(layer, custom_operator);
     if (status != SUCCESS || custom_operator.empty()) {
-      REPORT_PREDEFINED_ERR_MSG("E19999", std::vector<const char *>({"opname", "optype"}),
+      REPORT_PREDEFINED_ERR_MSG("E10501", std::vector<const char *>({"opname", "optype"}),
                                 std::vector<const char *>({layer.name().c_str(), op_type.c_str()}));
       GELOGE(status, "[Get][CustomOp]failed for op [%s], optype [%s]",
              layer.name().c_str(), op_type.c_str());

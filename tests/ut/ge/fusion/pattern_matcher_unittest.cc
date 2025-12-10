@@ -192,7 +192,6 @@ TEST_F(UtestPatternMatcher, SingleNode_1Input_1Output_Match) {
   PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
   std::vector<std::unique_ptr<MatchResult>> match_ret;
   std::unique_ptr<MatchResult> match;
-  dlog_setlevel(GE_MODULE_NAME, 0, 1);
   while ((match = matcher.MatchNext()), match != nullptr) {
     match_ret.emplace_back(std::move(match));
   }
@@ -454,7 +453,6 @@ TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_TargetNode_ProducerIsDiff
   target_esb_graph->SetGraphOutput(t_relu, 1);
   auto target_graph = target_graph_builder.Build();
 
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(*target_graph));
   std::vector<std::unique_ptr<MatchResult>> match_ret;
   std::unique_ptr<MatchResult> match;

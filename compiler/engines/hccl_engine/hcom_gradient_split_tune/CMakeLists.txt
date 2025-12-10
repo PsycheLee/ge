@@ -15,8 +15,15 @@ target_compile_options(hcom_gradient_split_tune  PRIVATE
     -Werror
 	-Wall
 	-fno-common
+    -fstack-protector-strong
 	-fno-strict-aliasing
 	-pipe
+)
+target_link_options(hcom_gradient_split_tune PRIVATE
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
+    $<$<CONFIG:Release>:-s>
 )
 
 #头文件搜索路径

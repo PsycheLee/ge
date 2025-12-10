@@ -44,6 +44,12 @@ target_compile_definitions(hcom_graph_adaptor  PRIVATE
     google=ascend_private
     $<$<STREQUAL:${CMAKE_BUILD_TYPE},Debug>:HCOM_DEBUG_MODE>
 )
+target_link_options(hcom_graph_adaptor PRIVATE
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
+    $<$<CONFIG:Release>:-s>
+)
 
 #hcom_executor头文件和编译宏
 target_compile_options(hcom_executor  PRIVATE
@@ -60,6 +66,12 @@ target_compile_definitions(hcom_executor  PRIVATE
     $<$<STREQUAL:${CMAKE_BUILD_TYPE},Debug>:HCOM_DEBUG_MODE>
     HCOM_EXECUTOR
 )
+target_link_options(hcom_executor PRIVATE
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
+    $<$<CONFIG:Release>:-s>
+)
 
 #hcom_opskernel_builder头文件和编译宏
 target_compile_options(hcom_opskernel_builder  PRIVATE
@@ -73,6 +85,12 @@ target_compile_options(hcom_opskernel_builder  PRIVATE
 )
 target_compile_definitions(hcom_opskernel_builder  PRIVATE
     google=ascend_private
+)
+target_link_options(hcom_opskernel_builder PRIVATE
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
+    $<$<CONFIG:Release>:-s>
 )
 
 
@@ -88,6 +106,12 @@ target_compile_options(hcom_gradtune_opskernel_builder  PRIVATE
 )
 target_compile_definitions(hcom_gradtune_opskernel_builder  PRIVATE
     google=ascend_private
+)
+target_link_options(hcom_gradtune_opskernel_builder PRIVATE
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
+    $<$<CONFIG:Release>:-s>
 )
 
 #头文件搜索路径
@@ -226,7 +250,7 @@ if(BUILD_OPEN_PROJECT)
         gert
         platform
         error_manager
-        hccl_fwk
+        hcomm
         -Wl,--as-needed
         -lpthread
     )
@@ -244,7 +268,7 @@ if(BUILD_OPEN_PROJECT)
         gert
         platform
         error_manager
-        hccl_fwk
+        hcomm
         -Wl,--as-needed
         -lpthread
     )
@@ -262,7 +286,7 @@ if(BUILD_OPEN_PROJECT)
         gert
         platform
         error_manager
-        hccl_fwk
+        hcomm
         -Wl,--as-needed
         -lpthread
     )
@@ -280,7 +304,7 @@ if(BUILD_OPEN_PROJECT)
         gert
         platform
         error_manager
-        hccl_fwk
+        hcomm
         -Wl,--as-needed
         -lpthread
     )

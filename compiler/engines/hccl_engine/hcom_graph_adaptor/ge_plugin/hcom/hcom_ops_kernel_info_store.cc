@@ -2984,6 +2984,8 @@ ge::Status HcomOpsKernelInfoStore::Finalize() {
     workSpaceMemInfo_.erase(iter++);
   }
   crackMemPtr_.reset();
+  indirectInCCLbufferPtr_.reset();
+  indirectOutCCLbufferPtr_.reset();
   return HCCL_SUCCESS;
 }
 

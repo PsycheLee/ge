@@ -149,8 +149,8 @@ const uint32_t kInitGraphCount = 1;
 const uint32_t kNotAdded = 0;
 const uint32_t kStartAdd = 1;
 const uint32_t kDoneAdded = 2;
-const std::string kEnableOption = "1";
-const std::string kDisableOption = "0";
+const std::string kIntegerEnableOption = "1";
+const std::string kBoolDisableOption = "False";
 constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
@@ -2462,8 +2462,10 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
 
   auto it_stream_repeat = option.find(engine_name);
   if (it_stream_repeat != option.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Option:%s, param engine_name:%s is repeated, check invalid",
-                       ge::GetContext().GetReadableName(key).c_str(), engine_name.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName(key);
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), engine_name.c_str(), "param engine_name is repeated."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine:%s of %s is repeated", engine_name.c_str(), key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
@@ -2472,8 +2474,10 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
 
 Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std::string &key, int32_t &num) {
   if (parallel_num.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Option:%s, param parallel num:%s is empty, check invalid",
-                       ge::GetContext().GetReadableName(key).c_str(), parallel_num.c_str());
+    const auto readable_name = ge::GetContext().GetReadableName(key);
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({readable_name.c_str(), "parallel num", "param parallel num is empty."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num of %s is empty", key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
@@ -2980,11 +2984,11 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   }
   std::string parallel_option;
   (void)GetContext().GetOption(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, parallel_option);
-  if (parallel_option == kEnableOption) {
-    var_options = kDisableOption;
+  if (parallel_option == kIntegerEnableOption) {
+    var_options = kBoolDisableOption;
     GELOGI("get option ge.AllowMultiGraphParallelCompile = \"1\", turn off VariableOpPass");
   }
-  if (var_options != kDisableOption) {
+  if (var_options != kBoolDisableOption) {
     GELOGI("turn on variable accelerator");
     GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::VariableOpPass",
                                                  new (std::nothrow) VariableOpPass(graph_rebuild_state_ctrl_.get())));
@@ -3376,7 +3380,7 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 }
 
 // run graph async on session
-Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs,
+Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> inputs,
     uint64_t session_id, RunAsyncCallbackV2 callback) {
   GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
 
@@ -3390,7 +3394,7 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge
   args->graph_id = graph_id;
   args->session_id = session_id;
   args->error_context = error_message::GetErrMgrContext();
-  args->input_tensor = std::move(TensorTransUtils::ShareFromGertTenosrs(inputs));
+  args->input_tensor = std::move(inputs);
   args->context = GetThreadLocalContext();
   args->callback = callback;
 

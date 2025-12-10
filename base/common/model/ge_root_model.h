@@ -13,6 +13,7 @@
 #include <mutex>
 #include <map>
 #include <sstream>
+#include "framework/common/ge_types.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "ge/ge_allocator.h"
 #include "graph/compute_graph.h"
