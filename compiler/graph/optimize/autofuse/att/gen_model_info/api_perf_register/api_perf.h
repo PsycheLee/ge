@@ -72,11 +72,11 @@ class ApiPerf {
  public:
   ApiPerf(const std::string &api_name, Perf perf_func, MicroPerfFunc micro_perf_func, const PerfParamTable *perf_param,
           const TilingScheduleConfigTable *tiling_schedule_config_table)
-      : api_name_(api_name),
-        api_perf_func_(perf_func),
+      : api_perf_func_(perf_func),
         micro_perf_func_(micro_perf_func),
         perf_param_(perf_param),
-        tiling_schedule_config_table_(tiling_schedule_config_table) {}
+        tiling_schedule_config_table_(tiling_schedule_config_table),
+        api_name_(api_name){}
   virtual ~ApiPerf() = default;
   const std::string &GetApiName() const {
     return api_name_;

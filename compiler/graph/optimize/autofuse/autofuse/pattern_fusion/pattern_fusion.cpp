@@ -17,7 +17,7 @@
 
 namespace ge {
 
-graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) {
+graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) const {
   FlattenConcatPass multiConcatConnect;
   GE_ASSERT_GRAPH_SUCCESS(multiConcatConnect.Run(graph));
   FlattenSplitPass multiSplitConnect;
