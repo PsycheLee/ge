@@ -43,7 +43,7 @@ class RecomputeCaseGenerator : public FusionCaseGenerator {
   bool IsRecomputableAlwaysBetter() const;
   Status AnalyzeSplittablePath(ascir::HintGraph &hint_graph, const ge::AscNodePtr &potential_store);
   void MergeAllPaths();
-  Status DoTaskGenerator(ascir::ImplGraph &hint_graph, std::vector<ScheduleTask> &tasks) const;
+  Status DoTaskGenerator(ascir::ImplGraph &impl_graph, std::vector<ScheduleTask> &tasks) const;
   Status DoGraphSplit(ge::AscGraph &graph) const;
 
   bool is_static_graph_{false};
