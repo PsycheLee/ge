@@ -531,7 +531,7 @@ TEST_F(UtestGeApiV2, ge_session_test_fail) {
 TEST_F(UtestGeApiV2, OptionCheck_Failed_MultiGraphCompileAndVarialbeAcc) {
   GEFinalizeV2();
   std::map<AscendString, AscendString> options {
-      {AscendString(ge::OPTION_EXEC_VARIABLE_ACC), AscendString("1")},
+      {AscendString(ge::OPTION_EXEC_VARIABLE_ACC), AscendString("True")},
       {AscendString(ge::OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE), AscendString("1")},
   };
   EXPECT_NE(GEInitializeV2(options), SUCCESS);
@@ -543,7 +543,7 @@ TEST_F(UtestGeApiV2, OptionCheck_Failed_MultiGraphCompileAndVarialbeAcc2) {
   };
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
   std::map<AscendString, AscendString> options2 {
-      {AscendString(ge::OPTION_EXEC_VARIABLE_ACC), AscendString("1")}
+      {AscendString(ge::OPTION_EXEC_VARIABLE_ACC), AscendString("True")}
   };
   GeSession session(options2);
   EXPECT_NE(session.AddGraph(1, Graph(), {}), SUCCESS);
@@ -1390,7 +1390,7 @@ TEST_F(UtestGeApiV2, GetCompiledGraph_Failed_InvalidOption) {
   options["ge.inputShape"] = "data1:-1,-1,-1;data2:-1,-1,-1";
   options["ge.dynamicDims"] = "1,1,1,1,1,1;3,3,3,3,3,3;5,5,5,5,5,5";
   options["ge.dynamicNodeType"] = "1";
-  options["ge.exec.variable_acc"] = "1";
+  options["ge.exec.variable_acc"] = "True";
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
   GeSession session(options);
   ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
