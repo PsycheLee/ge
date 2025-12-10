@@ -190,14 +190,18 @@ bool StreamUtils::IsEventWaitNode(const ge::NodePtr &node) {
   return (strcmp(node_type, "Recv") == 0) || (strcmp(node_type, "RecvMem") == 0);
 }
 
-int64_t StreamUtils::GetAssignedTaskNum(const NodePtr &node) {
+int64_t StreamUtils::GetAssignedTaskNum(const NodePtr &node, bool is_attached_stream) {
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
   int64_t task_num = 0L;
   if (AttrUtils::GetInt(op_desc, ATTR_NAME_NODE_SQE_NUM, task_num)) {
     GELOGD("Node: %s, type: %s, sqe num: %lld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   } else if (IsHcclOp(op_desc)) {
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_TASK_NUM, task_num);
+    if (is_attached_stream) {
+      (void)AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_ATTACHED_TASK_NUM, task_num);
+    } else {
+      (void)AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_TASK_NUM, task_num);
+    }
   }
   // event_wait在Distribute时下了wait和reset两个任务
   if ((task_num > 0U) && IsEventWaitNode(node)) {
