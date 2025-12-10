@@ -282,7 +282,7 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
 
 Status PrepareWorkspaceTensor(const ExtraOpInfo &extra_op_info, std::vector<Adx::TensorInfoV2> &tensor_infos,
                               std::vector<gert::Tensor> &workspace_tensors) {
-  size_t size = extra_op_info.workspace_info.size();
+  const size_t size = extra_op_info.workspace_info.size();
   workspace_tensors.resize(size);
   for (size_t i = 0U; i < size; ++i) {
     const int64_t workspace_size = extra_op_info.workspace_info[i].second;
@@ -430,7 +430,7 @@ void ExceptionDumper::SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &
     extra_op_info.args_size, extra_op_info.tiling_key, extra_op_info.is_host_args, info.tensorInfos.size(),
     is_dynamic);
 
-  auto adx_ret = Adx::AdumpAddExceptionOperatorInfoV2(info);
+  const auto adx_ret = Adx::AdumpAddExceptionOperatorInfoV2(info);
   if (adx_ret != Adx::ADUMP_SUCCESS) {
     GELOGW("call AdumpAddExceptionOperatorInfoV2 failed, op[%s], dev_id %d, stream_id %u, task_id %u, is_dynamic: %s",
            op->GetName().c_str(), id.device_id, id.stream_id, id.task_id, is_dynamic ? "true" : "false");

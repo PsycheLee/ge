@@ -784,7 +784,7 @@ DumpCallbackManager& DumpCallbackManager::GetInstance() {
     return instance;
 }
 
-bool DumpCallbackManager::RegisterDumpCallbacks(uint32_t module_id) {
+bool DumpCallbackManager::RegisterDumpCallbacks(uint32_t module_id) const {
     int32_t result = Adx::AdumpRegisterCallback(
         module_id,
         reinterpret_cast<Adx::AdumpCallback>(EnableDumpCallback),
