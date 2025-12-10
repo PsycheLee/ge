@@ -267,9 +267,11 @@ void DumpManager::ExtractBlacklist(const std::vector<DumpBlacklist>& blacklists,
         continue;
       }
       if (pos.find("input") == 0) {
-        bl.input_indices.insert(ExtractNumber(pos));
+        (void)bl.input_indices.insert(ExtractNumber(pos));
       } else if (pos.find("output") == 0) {
-        bl.output_indices.insert(ExtractNumber(pos));
+        (void)bl.output_indices.insert(ExtractNumber(pos));
+      } else {
+        // do nothing
       }
     }
 
@@ -361,7 +363,7 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
         dump_properties.SetDumpData(dump_config.dump_data);
       } else {
         GELOGE(PARAM_INVALID, "[Check][DumpData]Invalid, dump_data is %s", dump_config.dump_data.c_str());
-        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                                   std::vector<const ge::char_t *>({"--dump_data", dump_config.dump_data.c_str(),
                                                                    "The value must be tensor or stats"}));
         return PARAM_INVALID;

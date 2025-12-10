@@ -27,10 +27,9 @@ class ExternalWeightDesc::ExternalWeightDescData {
 
   AscendString GetId() const;
 
- private:
-  friend class ExternalWeightDesc::Builder;
   void SetLocationSizeOffsetId(const AscendString &location, const size_t size, const size_t offset, const AscendString &id);
 
+ private:
   AscendString location_;
   size_t size_;
   size_t offset_;
