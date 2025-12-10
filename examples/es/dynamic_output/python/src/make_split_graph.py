@@ -14,7 +14,9 @@ from ge.es.all import es_Split
 
 
 def build_split_graph():
+    # 1、创建图构建器
     builder = GraphBuilder("MakeSplitGraph")
+    # 2、创建图输入节点
     input_tensor_holder = builder.create_input(
         index=0,
         name="input",
@@ -23,8 +25,10 @@ def build_split_graph():
     )
     const_tensor2 = builder.create_const_int64(1)
     split_list = es_Split.Split(const_tensor2, input_tensor_holder, 4, num_split=4)
+    # 3、设置图输出节点
     for i, tensor in enumerate(split_list):
         builder.set_graph_output(tensor, i)
+    # 4、构建图
     return builder.build_and_reset()
 
 

@@ -1,12 +1,11 @@
 # esb_sample_dynamic_output
 
-## 简介
 es构图示例，旨在帮助构图开发者快速理解动态输出的定义和使用
 ## 1、使用方法
 
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -16,9 +15,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
@@ -71,10 +69,11 @@ cpp/
 
 ### 3.2、动态输出
 **概念说明：**
-动态输出是指某些算子的输出的个数不固定;例如 Split 算子, 该算子为动态多输出算子
+动态输出是指某些算子的输出的个数不固定;例如 Split 算子， 该算子为动态多输出算子
 
 **构图 API 特点：**
-- 需要一个参数来传递动态输出的个数; 
+- 需要一个参数来传递动态输出的个数
+
 例如 Split 算子原型如下所示，ES 构图生成的API是 Split（C++）或 EsSplit（C）
 ```bash
   REG_OP(Split) 
@@ -92,12 +91,13 @@ cpp/
 ```
 其对应的函数原型为：
 - 函数名：Split（C++）或 EsSplit（C）
-- 参数：共 4 个，依次为 split_dim, x, y_num, num_split
+- 参数：共 4 个，依次为 split_dim， x， y_num， num_split
 - 返回值：输出 y
-注：因为当前 IR 定义中未显式描述“输入/属性 → 动态输出数量”的映射关系，导致构图 API 难以自动推导输出个数，因此需要手动指定输出数量;
-若需自定义API，请参考 [自定义ES_API.md](./examples/custom_es_api/自定义ES_API.md)
 
-**c API中：**
+注：因为当前 IR 定义中未显式描述“输入/属性 → 动态输出数量”的映射关系，导致构图 API 难以自动推导输出个数，因此需要手动指定输出数量;
+若需自定义API，请参考 [自定义ES_API.md](../../../custom_es_api/自定义ES_API.md)
+
+**C API中：**
 ```
 EsCTensorHolder* EsSplit(EsCTensorHolder *split_dim, EsCTensorHolder *x, int64_t y_num, int64_t num_split);
 ```

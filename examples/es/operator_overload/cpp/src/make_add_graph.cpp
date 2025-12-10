@@ -7,9 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"
-#include "es_all_ops.h"
 #include "utils.h"
 #include <memory>
+#include "ge/ge_api.h"
 using namespace ge;
 using namespace ge::es;
 namespace {
@@ -18,7 +18,7 @@ es::EsTensorHolder MakeAddGraph(es::EsTensorHolder input1, es::EsTensorHolder in
 }
 }
 namespace es_showcase {
-int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
+int RunGraphAdd(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
              const std::string &output_prefix) {
   std::map<ge::AscendString, ge::AscendString> options;
   auto *s = new (std::nothrow) ge::Session(options);
@@ -47,13 +47,16 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
   return 0;
 }
 std::unique_ptr<ge::Graph> MakeAddGraphByEs() {
+  // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeAddGraph");
   // 默认数据类型是float, 格式为ND的标量节点, 命名为input_x
-  // 我们显示创建
+  // 2、创建输入节点
   auto input1 = graph_builder->CreateInput(0, "data0", ge::DT_INT32, FORMAT_ND, {});
   auto input2 = graph_builder->CreateInput(1, "data1", ge::DT_INT32, FORMAT_ND, {});
   auto result = MakeAddGraph(input1, input2);
+  // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
+  // 4、构建图
   return graph_builder->BuildAndReset();
 }
 void MakeAddGraphByEsAndDump() {
@@ -65,6 +68,6 @@ int MakeAddGraphByEsAndRun() {
   std::vector<ge::Tensor> inputs;
   inputs.push_back(*ge::Utils::StubTensor<int32_t>({10}, {}));
   inputs.push_back(*ge::Utils::StubTensor<int32_t>({20}, {}));
-  return RunGraph(*graph, inputs, "Add");
+  return RunGraphAdd(*graph, inputs, "Add");
 }
 }

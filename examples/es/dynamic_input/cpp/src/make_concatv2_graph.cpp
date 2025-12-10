@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"// es构图方式
-#include "es_all_ops.h"
+#include "es_ConcatV2.h"
 #include "utils.h"
 #include <memory>
 #include "ge/ge_api.h"
@@ -56,8 +56,9 @@ void MakeConcatV2GraphByEsAndDump() {
   graph->DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString("make_concatv2_graph"));
 }
 std::unique_ptr<ge::Graph> MakeConcatV2GraphByEs() {
+  // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeConcatV2Graph");
-  // 在第0维拼接tensor1、tensor2、tensor3
+  // 2、创建输入节点 在第0维拼接tensor1、tensor2、tensor3
   auto tensor1 = graph_builder->CreateInput(0, "tensor1", ge::DT_FLOAT, ge::FORMAT_ND, {8, 64, 128});
   auto tensor2 = graph_builder->CreateInput(1, "tensor2", ge::DT_FLOAT, ge::FORMAT_ND, {2, 64, 128});
   auto tensor3 = graph_builder->CreateInput(2, "tensor3", ge::DT_FLOAT, ge::FORMAT_ND, {6, 64, 128});
@@ -72,7 +73,9 @@ std::unique_ptr<ge::Graph> MakeConcatV2GraphByEs() {
       .OP_END_FACTORY_REG(ConcatV2)
   */
   auto result = MakeConcatV2Graph(tensor1, tensor2, tensor3, concat_dim);
+  // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
+  // 4、构建图
   auto graph = graph_builder->BuildAndReset();
   return graph;
 }

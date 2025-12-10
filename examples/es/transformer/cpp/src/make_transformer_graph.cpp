@@ -48,7 +48,9 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
 }
 
 std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
+  // 1、创建图构建器
   auto builder = std::make_unique<EsGraphBuilder>("MakeTransformerSubGraph");
+  // 2、创建依赖源节点
   auto [input1, input2, input3] = builder->CreateInputs<3>();
   auto reshape_result1 = Reshape(input1, std::vector<int64_t>{-1, 7168});
   auto matmul_result1 = MatMul(
@@ -75,9 +77,11 @@ std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
     builder->CreateScalar(0.0f)
   );
   auto [values3, indices3] = TopKV2(maskedfill_result1, builder->CreateScalar(4), false, -1, true, 3);
+  // 3、设置输出节点
   auto cast_result3 = Cast(indices3, ge::DT_INT64);
   auto gatherelements_result1 = GatherElements(sigmoid_result1, cast_result3, 1);
   auto realdiv_result1 = RealDiv(gatherelements_result1, builder->CreateScalar(1e-6f));
+  // 4、构建图
   return builder->BuildAndReset({cast_result3, Cast(realdiv_result1 * builder->CreateScalar(2.5f), ge::DT_FLOAT)});
 }
 

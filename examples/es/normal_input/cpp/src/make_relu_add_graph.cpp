@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"// es构图方式
-#include "es_all_ops.h" 
+#include "es_Add.h"
 #include <memory>
 using namespace ge;
 using namespace ge::es;
@@ -31,10 +31,14 @@ es::EsTensorHolder MakeReluAddGraph(es::EsTensorHolder input) {
 }
 namespace es_showcase {
 std::unique_ptr<ge::Graph> MakeReluAddGraphByEs() {
+  // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeReluAddGraph");
+  // 2、创建输入节点
   auto input = graph_builder->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_ND, {2, 3});
   auto result = MakeReluAddGraph(input);
+  // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
+  // 4、构建图
   auto graph = graph_builder->BuildAndReset();
   return graph;
 }

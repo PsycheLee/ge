@@ -14,7 +14,9 @@ from ge.es.all import es_Add
 
 
 def build_overload_graph():
+    # 1、创建图构建器
     builder = GraphBuilder("MakeMatMulGraph")
+    # 2、创建图输入节点
     input_tensor_holder1 = builder.create_input(
         index=0,
         name="input",
@@ -35,7 +37,9 @@ def build_overload_graph():
     )
     add_tensor_holder1 = es_Add.Add(input_tensor_holder1, input_tensor_holder2)
     add_tensor_holder2 = es_Add.Add(add_tensor_holder1, input_tensor_holder3)
+    # 3、设置图输出节点
     builder.set_graph_output(add_tensor_holder2, 0)
+    # 4、构建图
     return builder.build_and_reset()
 
 

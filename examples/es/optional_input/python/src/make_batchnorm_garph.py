@@ -14,7 +14,9 @@ from ge.es.all import es_BatchNorm
 
 
 def build_batch_norm_graph():
+    # 1、创建图构建器
     builder = GraphBuilder("MakeBatchNormGarph")
+    # 2、创建图输入节点
     input_tensor_holder1 = builder.create_input(
         index=0,
         name="input",
@@ -24,7 +26,9 @@ def build_batch_norm_graph():
     scale = builder.create_vector_int64([3, 1])
     offset = builder.create_vector_int64([3, 0])
     batchNorm_tensor_holder = es_BatchNorm.BatchNorm(input_tensor_holder1, scale, offset)
+    # 3、设置图输出节点
     builder.set_graph_output(batchNorm_tensor_holder.y, 0)
+    # 4、构建图
     return builder.build_and_reset()
 
 

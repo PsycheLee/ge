@@ -10,20 +10,12 @@
 
 echo "Start running custom es api sample"
 
-if [ -z "${ASCEND_INSTALL_PATH}" ]; then
-    echo "ASCEND_INSTALL_PATH does not exist"
-    exit 1
-fi
-
-if [[ "${ASCEND_INSTALL_PATH}" != */latest ]]; then
-  echo "ERROR 环境变量请设置至 /latest 层级 当前值为： ${ASCEND_INSTALL_PATH}" >&2
+set +u
+if [[ -z "${ASCEND_HOME_PATH}" ]]; then
+  echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
+  echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
   exit 1
 fi
-
-echo "ASCEND_INSTALL_PATH is ${ASCEND_INSTALL_PATH}"
-
-echo "Start sourcing setenv.bash"
-source "${ASCEND_INSTALL_PATH}/latest/bin/setenv.bash"
 
 if [ -d "build" ]; then
     echo "Deleting build folder"
