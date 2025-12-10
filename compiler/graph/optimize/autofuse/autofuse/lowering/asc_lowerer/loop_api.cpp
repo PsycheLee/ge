@@ -554,13 +554,19 @@ bool IsInvalidTranspose(const std::vector<ge::Expression> &dims,
       filtered_output_axis.push_back(perm[i]);
       continue;
     }
-    if (dims[i] != Symbol(1)){
+    auto in_dim_hint = -1;
+    GE_ASSERT_TRUE(dims[i].GetHint(in_dim_hint), "Failed to get int value, expr = %s",
+                   ge::SymbolicUtils::ToString(dims[i]).c_str());
+    if (in_dim_hint != 1){
       filtered_input_axis.push_back(i);
     } else {
       squeeze_axis.push_back(static_cast<int64_t>(i));
     }
     GE_ASSERT_TRUE(perm[i] < static_cast<int64_t>(dims.size()), "Invalid perm index");
-    if (dims[perm[i]] != Symbol(1)) {
+    auto out_dim_hint = -1;
+    GE_ASSERT_TRUE(dims[perm[i]].GetHint(out_dim_hint), "Failed to get int value, expr = %s",
+                   ge::SymbolicUtils::ToString(dims[perm[i]]).c_str());
+    if (out_dim_hint != 1) {
       filtered_output_axis.push_back(perm[i]);
     }
   }
