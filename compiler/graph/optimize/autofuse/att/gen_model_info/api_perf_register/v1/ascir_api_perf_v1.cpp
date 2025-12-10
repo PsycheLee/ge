@@ -1444,6 +1444,7 @@ inline Expr CalcWeightedTensorNormalCost(const Expr &double_cal_cnt, const Expr 
 
 inline ge::Status CompareInt64GtGeLePerf(const std::string &mode, const Expr &repeat_times, const Expr &element_extent,
                                          const Expr &one_rpt_size, const Expr &last_axis, PerfOutputInfo &perf) {
+  (void)mode;
   Expr double_cal_cnt = kSymTwo * repeat_times * ge::sym::Max(last_axis, one_rpt_size);
   GELOGD("CompareInt64GtGeLe double_cal_cnt: [%s]", ge::SymbolicUtils::ToString(double_cal_cnt).c_str());
   Expr get_sign_bit_tensor_normal_cost = GetSignBitTensorNormalCost(double_cal_cnt, repeat_times) * kSymTwo;

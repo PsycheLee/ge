@@ -72,7 +72,7 @@ class PythonCodeDumper {
 class PythonCodeDumperFused {
  public:
   static void GenerateHeader(std::ofstream &output_file);
-  void GenerateGraphInstance(const ComputeGraph &compute_graph, std::ofstream &output_file);
+  void GenerateGraphInstance(const ComputeGraph &compute_graph, std::ofstream &output_file) const;
   Status DumpAscGraphNode(const NodePtr &node, std::ofstream &output_file);
   Status Dump(const ComputeGraph &graph, const std::string &out_file_path);
   void GenerateFooter(std::ofstream &output_file) const;
