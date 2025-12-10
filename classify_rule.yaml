@@ -112,6 +112,8 @@ graphengine:
       - examples
       - api/acl
       - inc/external/acl
+      - runtime/v2/engine/aicpu/kernel/aicpu_bin_handler.cc
+      - runtime/v1/graph/load/model_manager/davinci_model.cc
   llt:
     ut_check:true
     st_check:true
