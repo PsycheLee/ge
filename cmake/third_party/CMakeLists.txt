@@ -161,7 +161,6 @@ if(CMAKE_BUILD_COMPONENT STREQUAL "LLT")
     )
 endif()
 
-
 message(STATUS "[Third part build] Building default targets")
 add_custom_target(select_targets)
 foreach(dep ${selected_targets})
