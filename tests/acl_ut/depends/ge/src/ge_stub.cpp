@@ -732,7 +732,7 @@ std::map<string, AnyValue> g_geAttrMap;
         return SUCCESS;
     }
 
-    Status GeExecutor::RecoverAllModel(const int32_t device_id)
+    Status GeExecutor::RecoverAllModel(const int32_t device_id) const
     {
         return SUCCESS;
     }
