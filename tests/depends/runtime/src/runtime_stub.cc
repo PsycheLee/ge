@@ -235,6 +235,7 @@ rtError_t RuntimeStub::rtsMemcpyBatch(void **dsts, void **srcs, size_t *sizes, s
   // 调用成功才计入统计次数
   if (stub_return_value == RT_ERROR_NONE) {
     input_mem_copy_batch_count_ = num_attrs;
+    batch_memcpy_device_id = attrs[0].dstLoc.id;
   }
   return stub_return_value;
 }
@@ -591,6 +592,9 @@ rtError_t RuntimeStub::rtGetDevice(int32_t *deviceId) {
     return -1;
   }
   *deviceId = 0;
+  if (cur_device_id > 0) {
+    *deviceId = cur_device_id;
+  }
   return RT_ERROR_NONE;
 }
 } // namespace ge
@@ -601,6 +605,9 @@ extern "C" {
 static int32_t rtGetDevice_is_mock_new_way = 0;
 void SetMockRtGetDeviceWay(int32_t is_mock_new_way) {
   rtGetDevice_is_mock_new_way = is_mock_new_way;
+}
+int32_t GetMockRtGetDeviceWay() {
+  return rtGetDevice_is_mock_new_way;
 }
 
 #define EVENT_LENTH 10
