@@ -9,15 +9,11 @@ from ge.es.all import *
 
 
 def build_transformer_graph():
-    """
-    构建Transformer子图
 
-    Returns:
-        Graph: 构建好的图对象
-    """
+    # 1、创建图构建器
     builder = GraphBuilder("MakeTransformerSubGraph")
+    # 2、创建图输入节点
     input1, input2, input3 = builder.create_inputs(3)
-
     reshape_result1 = Reshape(input1, [-1, 7168])
     matmul_result1 = MatMul(
         Cast(reshape_result1, dst_type=DataType.DT_FLOAT),
@@ -50,12 +46,13 @@ def build_transformer_graph():
         TopKV2(maskedfill_result1, 4, sorted=False).indices,
         dst_type=DataType.DT_INT64
     )
+    # 3、设置图输出节点
     gatherelements_result1 = GatherElements(sigmoid_result1, cast_result3, dim=1)
     realdiv_result1 = RealDiv(gatherelements_result1, 1e-20)
     builder.set_graph_output(cast_result3, 0)
     builder.set_graph_output(Cast(realdiv_result1 * builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT), 1)
-    graph = builder.build_and_reset()
-    return graph
+    # 4、构建图
+    return builder.build_and_reset()
 
 
 def build_transformer_graph_and_dump(graph):

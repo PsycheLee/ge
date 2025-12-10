@@ -14,7 +14,9 @@ from ge.es.all import es_If
 
 
 def build_if_graph():
+    # 1、创建图构建器
     builder = GraphBuilder("MakeIfGraph")
+    # 2、MakeIfGraph实例创建输入节点
     input_tensor_holder = builder.create_input(
         index=0,
         name="test_input",
@@ -27,7 +29,7 @@ def build_if_graph():
         data_type=DataType.DT_INT32,
         shape=[]
     )
-
+    # 初始化图构建器实例，用于构建子图then_branch
     then_branch_builder = GraphBuilder("then_branch")
     then_branch_input_tensor = then_branch_builder.create_input(
         index=0,
@@ -37,6 +39,7 @@ def build_if_graph():
     )
     const_tensor_then_branch = then_branch_builder.create_const_int64(5)
     then_result = const_tensor_then_branch * then_branch_input_tensor
+    # 将 then_result设置为then_graph_builder的输出节点
     then_branch_builder.set_graph_output(then_result, 0)
     then_graph = then_branch_builder.build_and_reset()
 
@@ -49,10 +52,12 @@ def build_if_graph():
     )
     const_tensor_else_branch = else_branch_builder.create_const_int64(2)
     else_result = else_branch_input_tensor * const_tensor_else_branch
+    # 3、设置图输出节点
     else_branch_builder.set_graph_output(else_result, 0)
     else_graph = else_branch_builder.build_and_reset()
     inputs_tensor_holder_list = [input_tensor_holder]
     es_If.If(cond, inputs_tensor_holder_list, 1, then_graph, else_graph)
+    # 4、构建图
     return builder.build_and_reset()
 
 

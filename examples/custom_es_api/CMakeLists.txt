@@ -1,6 +1,6 @@
 # ===== 前置条件 =====
 # 已经安装RUN包
-# 设置环境变量 ASCEND_INSTALL_PATH 例如: /usr/local/Ascend
+# 设置环境变量
 
 # ===== 基础设置 =====
 cmake_minimum_required(VERSION 3.16)
@@ -12,7 +12,7 @@ add_compile_definitions(
         google=ascend_private
 )
 
-set(ASCEND_INSTALL_PATH $ENV{ASCEND_INSTALL_PATH}/latest)
+set(ASCEND_INSTALL_PATH $ENV{ASCEND_HOME_PATH})
 set(ASCEND_LIB_DIR ${ASCEND_INSTALL_PATH}/lib64)
 message(STATUS "ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}")
 message(STATUS "CMAKE_CURRENT_SOURCE_DIR = ${CMAKE_CURRENT_SOURCE_DIR}")

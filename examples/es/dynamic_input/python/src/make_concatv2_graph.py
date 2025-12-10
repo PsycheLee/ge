@@ -14,7 +14,9 @@ from ge.es.all import es_ConcatV2
 
 
 def build_concat_graph():
+    # 1、创建图构建器
     builder = GraphBuilder("MakeConcatV2Graph")
+    # 2、创建图输入节点
     tensor_holder1 = builder.create_input(
         index=0,
         name="tensor1",
@@ -35,7 +37,9 @@ def build_concat_graph():
     )
     tensor_holder_list = [tensor_holder1, tensor_holder2, tensor_holder3]
     concat_tensor_holder = es_ConcatV2.Concat2(tensor_holder_list, 0)
+    # 3、设置图输出节点
     builder.set_graph_output(concat_tensor_holder, 0)
+    # 4、构建图
     return builder.build_and_reset()
 
 

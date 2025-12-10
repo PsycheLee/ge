@@ -1,11 +1,10 @@
 # esb_sample_transformer
 
-## 简介
 es构图示例，旨在帮助构图开发者快速上手关于transformer的构图方式
 ## 1、使用方法
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -15,9 +14,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
@@ -63,6 +61,6 @@ cpp/
 
 ### 3.1、构图步骤如下：
 - 创建图构建器（用于提供构图所需的上下文、工作空间及构建相关方法）
-- 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
+- 添加起始节点（起始节点指无输入依赖的节点，通常包括图的输入（如 Data 节点）和权重常量（如 Const 节点））
 - 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
 - 设置图输出（明确图的输出节点，作为计算结果的终点）

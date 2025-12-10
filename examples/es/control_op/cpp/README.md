@@ -1,12 +1,11 @@
 # esb_sample_control_op
 
-## 简介
 es构图示例，旨在帮助构图开发者快速上手控制算子的定义和使用
 ## 1、使用方法
 
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -15,9 +14,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
@@ -75,8 +73,9 @@ cpp/
 控制算子是一类特殊的算子，用于实现控制流逻辑，如条件分支（If）等。
 
 **构图 API 特点：**
-- 控制算子通常要先构造一个或者多个子图;
-例如 If 算子的原型如下所示，ES 构图生成的API是`If()`,支持在 C、C++ 中使用
+- 控制算子通常要先构造一个或者多个子图
+
+例如 If 算子的原型如下所示，ES 构图生成的API是`If()`，支持在 C、C++ 中使用
 ```
     REG_OP(If)
       .INPUT(cond, TensorType::ALL())
@@ -88,10 +87,10 @@ cpp/
 ```
 其对应的函数原型为：
 - 函数名：If（C++）或 EsIf（C）
-- 参数：共 3 个，依次为 cond, input, then_branch, else_branch
+- 参数：共 3 个，依次为 cond， input， then_branch， else_branch
 - 返回值：输出 output
 
-**c API中：**
+**C API中：**
 ```
 EsIfOutput EsIf(EsCTensorHolder *cond, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *then_branch, EsCGraph *else_branch);
 typedef struct {
@@ -105,5 +104,5 @@ std::vector<EsTensorHolder> If(const EsTensorHolder &cond, const std::vector<EsT
 EsTensorHolder ConcatV2(const EsTensorLike &concat_dim, const std::vector<EsTensorHolder> &x, int64_t N = 1);
 ```
 注：
-1.使用TensorLike类型表达输入，以支持实参可以直接传递数值的情况,
+1.使用TensorLike类型表达输入，以支持实参可以直接传递数值的情况
 2.使用默认参数表达IR原型中的可选属性
