@@ -132,6 +132,8 @@ Status SplitFusionCaseGenerator::ConvertSplitToLoads(ascir::HintGraph &owner_gra
 
 Status SplitFusionCaseGenerator::SplitSplits(const ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node,
                                              size_t split_dim, const bool &split) {
+  (void)owner_graph;
+  (void)split;
   GE_CHK_STATUS_RET(Prepare(split_node, split_dim), "Prepare failed");
   std::vector<SplitGroupPartitioner::SplitGroup> groups;
   SplitGroupPartitioner partitioner(split_node, split_dim);
@@ -223,6 +225,7 @@ Status SplitFusionCaseGenerator::ReplaceWithLoad(::ascir::ImplGraph &owner_graph
 
 ge::Status SplitFusionCaseGenerator::SplitDataForConvertLoad(ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node,
                                                          const ge::OutDataAnchorPtr &split_out_anchor, ge::AscNodePtr &new_load_node) {
+  (void)split_node;
   const auto out_index = split_out_anchor->GetIdx();
   std::string node_name = ori_in_data_node_->GetName() + std::string("_splitforconvertload") + std::to_string(out_index);
   ge::ascir_op::Data data(node_name.c_str());
