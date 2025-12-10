@@ -52,7 +52,7 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
 
     return patterns;
   }
-  std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+  GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
     std::cout << "Define replacement for FuseMatMulAndAddPass" << std::endl;
     auto replace_graph_builder = es::EsGraphBuilder("replacement");
     auto [r_a, r_b, r_c] = replace_graph_builder.CreateInputs<3>();
