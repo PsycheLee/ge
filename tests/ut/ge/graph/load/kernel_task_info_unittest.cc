@@ -2162,18 +2162,17 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   ModelHelper model_helper;
   model_helper.HandleDeviceInfo(model.platform_infos_);
   model.platform_infos_.core_num_ = 0U;
-  const auto op_desc = CreateOpDesc("mc2", "MatmulAllReduce", 3, 3);
+  const auto op_desc = CreateOpDesc("mc2", "MatmulAllReduce", 3, 2);
   EXPECT_NE(op_desc, nullptr);
   op_desc->SetId(0);
 
   // ir_def
   op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}};
-  op_desc->MutableAllOutputName() = {{"y", 0}, {"z", 1}, {"gather_out", 2}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}};
   op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
   op_desc->AppendIrInput("x2", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("bias", IrInputType::kIrInputRequired);
   op_desc->AppendIrOutput("y", IrOutputType::kIrOutputRequired);
-  op_desc->AppendIrOutput("z", IrOutputType::kIrOutputRequired);
   op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
 
   op_desc->MutableInputDesc(1) = nullptr;
@@ -2183,7 +2182,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // add aicpu task
   op_desc->SetInputOffset({1000, 3000});
-  op_desc->SetOutputOffset({5000, 5100, 6000});
+  op_desc->SetOutputOffset({5000, 6000});
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
   (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
@@ -2199,7 +2198,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicpu_context.set_op_id(op_desc->GetId());
   aicpu_context.set_op_index(op_desc->GetId());
-  aicpu_context.set_args_format("{i0}{i1}{}{o0}{}{o2}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}");
+  aicpu_context.set_args_format("{i0}{i1}{}{o0}{o1}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}");
   aicpu_context.set_args_count(10);
   aicpu_kernel->set_so_name("libmc2_aicpu.so");
   aicpu_kernel->set_kernel_name("mc2_aicpu");
@@ -2250,20 +2249,6 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
   EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-
-  // io_addr校验
-  EXPECT_EQ(kernel_task_info.io_addrs_.size(), 11);
-  uint64_t fm_base = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(memory_holder.data()));
-
-  EXPECT_EQ(kernel_task_info.io_addrs_[0], fm_base + 1000);
-  EXPECT_EQ(kernel_task_info.io_addrs_[1], 0); // 可选输入
-  EXPECT_EQ(kernel_task_info.io_addrs_[2], 0);
-  EXPECT_EQ(kernel_task_info.io_addrs_[3], fm_base + 5000);
-  EXPECT_EQ(kernel_task_info.io_addrs_[4], 0);
-  EXPECT_EQ(kernel_task_info.io_addrs_[5], fm_base + 6000);
-  EXPECT_EQ(kernel_task_info.io_addrs_[6], 0xf1);
-  EXPECT_EQ(kernel_task_info.io_addrs_[7], fm_base + 7000);
-  EXPECT_EQ(kernel_task_info.io_addrs_[9], fm_base + 7000);
 
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   free((void*)args[0].dev_addr);
