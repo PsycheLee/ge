@@ -37,6 +37,11 @@ GeRootModelPtr CreateGeRootModel() {
     }
   }
 
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  std::vector<uint64_t> weights_value(64, 1024);
+  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+
   return ge_root_model;
 }
 }  // namespace
@@ -51,7 +56,7 @@ class Om2PackageHelperUt : public testing::Test {
     setenv("ASCEND_HOME_PATH", ascend_install_path.c_str(), 1);
   }
   void TearDown() override {
-    EnvPath().RemoveRfCaseTmpPath(test_case_name);
+    // EnvPath().RemoveRfCaseTmpPath(test_case_name);
     unsetenv("ASCEND_HOME_PATH");
   }
 
@@ -76,6 +81,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok) {
       "fake_test/data/model_0/runtime/g1_om2.cpp",
       "fake_test/data/model_0/runtime/g1_om2.so",
       "fake_test/data/constants/model_0_constants_config.json",
+      "fake_test/data/constants/constants_0",
       "fake_test/data/kernels_npu_arch/add1_faked_kernel.o",
       "fake_test/data/model_0/model_meta.json",
       "fake_test/manifest.json",

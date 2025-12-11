@@ -87,7 +87,7 @@ Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_wr
   const auto constants_config_path = FormatOm2Path(OM2_CONSTANTS_CONFIG_PATH_FORMAT, model_index);
   GE_ASSERT_TRUE(zip_writer->WriteBytes(constants_config_path, constants_json_str.data(), constants_json_str.size()));
 
-  GELOGI("[OM2] Successfully saved model constants, total size = %zu", ge_model->GetWeightSize());
+  GELOGI("[OM2] Successfully saved model constants, total size = %zu bytes", ge_model->GetWeightSize());
   return SUCCESS;
 }
 

@@ -27,7 +27,7 @@ namespace ge {
   DO(OM2_RUNTIME_DIR_FORMAT, "data/model_{}/runtime/")            \
   DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_{}/")                  \
   DO(OM2_CONSTANTS_DIR, "data/constants/")                        \
-  DO(OM2_CONSTANTS_FILE_PREFIX, "constant_{}")                    \
+  DO(OM2_CONSTANTS_FILE_PREFIX, "constant_")                      \
   DO(OM2_CONSTANTS_CONFIG_PATH_FORMAT, "data/constants/model_{}_constants_config.json")
 
 #define DEFINE_OM2_CONST(name, value) inline constexpr const char *name = value;
