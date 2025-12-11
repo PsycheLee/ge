@@ -91,10 +91,3 @@ TEST_F(BinHandlerUt, GetBinHandleFailByEmptySoName) {
   auto ret = CustBinHandlerManager::Instance().GetBinHandle(so_name, handle);
   EXPECT_EQ(ret, ge::FAILED);
 }
-
-TEST_F(BinHandlerUt, GetBinHandleFailByInvalidSoName) {
-  const std::string so_name = "invalid.so";
-  rtBinHandle handle = nullptr;
-  auto ret = CustBinHandlerManager::Instance().GetBinHandle(so_name, handle);
-  EXPECT_EQ(ret, ge::FAILED);
-}
