@@ -19,14 +19,14 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 ├── base                              # 基础的方法定义
 ├── cmake                             # cmake公共脚本
 ├── compiler                          # 编译时相关目录
-├── dflow                             # 
-├── docs                              # 
-├── examples                          # 
-├── graph_metadef                     # 
+├── dflow                             # DataFlow执行器，提供模型和用户自定义函数串接执行能力
+├── docs                              # 关联文档目录
+├── examples                          # 使用样例目录
+├── graph_metadef                     # 图相关数据结构定义
 ├── inc                               # 头文件
 ├── parser                            # 业界前端框架IR转AIR实现，当前支持tensorflow/onnx/caffe/mindspore
 ├── runtime                           # 运行时相关目录
-├── scripts                           # 
+├── scripts                           # 打包脚本文件目录
 ├── tests                             # 开发者测试目录
 ```
 
