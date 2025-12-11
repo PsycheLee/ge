@@ -37,8 +37,9 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   GE_CHECK_NOTNULL(backend_spec);
   // 2.gather和reduce融合,需要根据平台信息判断
-  if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kReduction)){
-    return CheckGatherReduceFuse(node1, node2, backend_spec->gather_spec.enable_reduce_gather_fusion);
+  if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kReduction)) {
+    return CheckGatherReduceFuse(node1, node2, backend_spec->gather_spec.enable_reduce_gather_fusion,
+                                 backend_spec->gather_spec.enable_gather_broadcast_fusion);
   }
 
   // 3.gather和concat融合,需要根据平台信息判断
@@ -56,19 +57,7 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // 4.gather只能和elementwise垂直融合
   uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
   if (attr1->HasFuseType(loop::FuseType::kGather) && (attr2->GetAllFuseType() == supported_type)) {
-    if (BackendUtils::IsVertical(node1, node2)) {
-      GELOGI("only node1 %s(Gather) --> node2 %s(Pointwise) can fuse.", node1->GetNamePtr(), node2->GetNamePtr());
-      if (!CheckGatherFuseAxis(node1,node2)) {
-        return false;
-      } else if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
-        GELOGI(
-            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 is "
-            "Gather, node2 is Pointwise and node2 input has view op]", node1->GetNamePtr(), node1->GetType().c_str(), 
-            node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNextNodeIsPointWiseAndInputHasViewOp));
-        return false;
-      }
-      return true;
-    }
+    return CheckGatherElemwiseFuse(node1, node2, backend_spec->gather_spec.enable_gather_broadcast_fusion);
   }
 
   GELOGI(
@@ -112,7 +101,7 @@ uint32_t GatherFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const
   return fusion_priority;
 }
 
-// gather 调度轴个数不同不能融合，不区分垂直融合还是水平融合
+// gather 调度轴通过取内积的方式判断，内积不同不能融合
 bool GatherFusionStrategy::CheckGatherFuseAxis(const NodePtr &node1, const NodePtr &node2) {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
@@ -122,30 +111,41 @@ bool GatherFusionStrategy::CheckGatherFuseAxis(const NodePtr &node1, const NodeP
   GE_ASSERT_NOTNULL(graph_attr1);
   const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr2);
-  // node2暂不支持broadcast
-  if (graph_attr1->axis.size() != graph_attr2->axis.size()) {
+  ge::Expression total_size1;
+  ge::Expression total_size2;
+  for (const auto &axis : graph_attr1->axis) {
+    total_size1 = total_size1 * axis->size;
+  }
+  for (const auto &axis : graph_attr2->axis) {
+    total_size2 = total_size2 * axis->size;
+  }
+  GELOGD("node1 %s(%s) total length %s, node2 %s(%s) total length %s", node1->GetNamePtr(), node1->GetType().c_str(),
+    total_size1.Str().get(), node2->GetNamePtr(), node2->GetType().c_str(), total_size2.Str().get());
+  if (total_size1 != total_size2) {
     GELOGI(
         "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 axis "
-        "size(%zu) not equal to node2 axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(),
-        node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNodeAxisSizeNotEqual),
-        graph_attr1->axis.size(), graph_attr2->axis.size());
+        "size(%zu) not equal to node2 axis size(%zu) %s %s]",
+        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+        ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNodeAxisSizeNotEqual), graph_attr1->axis.size(),
+        graph_attr2->axis.size(), total_size1.Str().get(), total_size2.Str().get());
     return false;
   }
   return true;
 }
 
-bool GatherFusionStrategy::CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_reduce) {
+bool GatherFusionStrategy::CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2,
+                                                 const bool enable_gather_reduce, const bool enable_gather_broadcast) {
   if (!enable_gather_reduce) {
     GELOGI(
       "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can not fuse with Reduce]",
-      node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-      ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanNotFuseWithReduce));
+           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanNotFuseWithReduce));
     return false;
   }
-  if (!CheckGatherFuseAxis(node1,node2)) {
+  if (!CheckGatherFuseAxis(node1, node2)) {
     return false;
   }
-  if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
+  if (!CheckGatherWithView(node1, node2, enable_gather_broadcast)) {
     GELOGI(
         "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 is "
         "Gather, node2 is Reduce and node2 input has view op]",
@@ -154,6 +154,49 @@ bool GatherFusionStrategy::CheckGatherReduceFuse(const NodePtr &node1, const Nod
     return false;
   }
   return true;
+}
+
+bool GatherFusionStrategy::CheckGatherElemwiseFuse(const NodePtr &node1, const NodePtr &node2,
+                                                 const bool enable_gather_broadcast) {
+  if (!BackendUtils::IsVertical(node1, node2)) {
+    return false;
+  }
+  if (!CheckGatherFuseAxis(node1, node2)) {
+    return false;
+  }
+  if (!CheckGatherWithView(node1, node2, enable_gather_broadcast)) {
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 is "
+        "Gather, node2 is Pointwise and node2 input has view op]",
+        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+        ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNextNodeIsPointWiseAndInputHasViewOp));
+    return false;
+  }
+  return true;
+}
+
+// gather 直连broadcast时不能融合
+bool GatherFusionStrategy::CheckGatherWithView(const NodePtr &node1, const NodePtr &node2,
+                                               const bool enable_gather_broadcast) {
+  // node2中不包含View类算子
+  if (BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
+    return true;
+  }
+
+  if (!enable_gather_broadcast) {
+    return false;
+  }
+
+  // node2与gather直连路径中不包含View类算子
+  NodeFuseInfo node_fuse_info;
+  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+  for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
+    std::vector<ViewOpAttrInfo> attr_infos;
+    if (BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 REGISTER_FUSION_STRATEGY(GatherFusionStrategy, loop::FuseType::kGather);
