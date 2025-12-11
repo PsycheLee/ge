@@ -85,7 +85,7 @@ bool ValuesEqual(const std::vector<T> &a, const std::vector<T> &b) {
  * @return 如果值不等于默认值，返回包含该值的 AttrValue；否则返回空的 AttrValue
  */
 template <typename T>
-AttrValue CreateFromIfNotEqual(T &&value, std::decay_t<T> default_value) {
+AttrValue CreateFromIfNotEqual(T &&value, typename std::decay<T>::type default_value) {
   AttrValue av;
   if (!ValuesEqual(value, default_value)) {
     av.SetAttrValue(std::forward<T>(value));
