@@ -55,7 +55,7 @@ public:
   [[nodiscard]] const std::shared_ptr<T> &GetTensor() const { return tensor_; }
 
   // executor not support multi thread, so same addr can not exist in different threads
-  static graphStatus Manager(gert::TensorAddress addr, gert::TensorOperateType operate_type, void **out) {
+  static graphStatus Manager(const gert::TensorAddress addr, gert::TensorOperateType operate_type, void **out) {
     GE_ASSERT_NOTNULL(addr);
     if (operate_type == gert::TensorOperateType::kFreeTensor) {
       auto tensor_wrapper = reinterpret_cast<TensorWrapper<T> *>(addr);
@@ -75,7 +75,7 @@ public:
     }
     if (operate_type == gert::TensorOperateType::kPlusShareCount) {
       auto tensor_wrapper = reinterpret_cast<TensorWrapper<T> *>(addr);
-      tensor_wrapper->AddCount();
+      (void)tensor_wrapper->AddCount();
       return GRAPH_SUCCESS;
     }
     GELOGE(ge::PARAM_INVALID, "Unexpected operate type %d", static_cast<int32_t>(operate_type));
@@ -89,10 +89,16 @@ public:
     }
   }
   size_t AddCount() {
-    return ++count_;
+    if (count_ < std::numeric_limits<size_t>::max()) {
+      ++count_;
+    }
+    return count_;
   }
   size_t SubCount() {
-    return --count_;
+    if (count_ > 0) {
+      --count_;
+    }
+    return count_;
   }
   size_t GetCount() const {
     return count_;
@@ -105,7 +111,7 @@ private:
 std::vector<int64_t> GetDimsFromGertShape(const gert::Shape &gert_shape) {
   std::vector<int64_t> dims;
   for (size_t i = 0U; i < gert_shape.GetDimNum(); ++i) {
-    dims.emplace_back(gert_shape.GetDim(i));
+    (void)dims.emplace_back(gert_shape.GetDim(i));
   }
   return dims;
 }
@@ -195,7 +201,7 @@ std::vector<int64_t> TensorTransUtils::GetDimsFromGertShape(const gert::Shape &g
   std::vector<int64_t> dims;
   dims.reserve(gert_shape.GetDimNum());
   for (size_t i = 0U; i < gert_shape.GetDimNum(); ++i) {
-    dims.emplace_back(gert_shape.GetDim(i));
+    (void)dims.emplace_back(gert_shape.GetDim(i));
   }
   return dims;
 }
@@ -216,7 +222,7 @@ Status TensorTransUtils::TransHostTensorsToDeviceGertTensors(Allocator *allocato
     const size_t src_size = src_tensors[i].GetSize();
     const void *host_addr = reinterpret_cast<const void *>(src_tensors[i].GetData());
     if (src_size <= 0U) {
-      continue;;
+      continue;
     }
 
     if (enable_input_batch_cpy) {
@@ -374,14 +380,14 @@ Status TensorTransUtils::GertTensors2GeTensors(const std::vector<gert::Tensor> &
   for (const auto &gert_tensor : gert_tensors) {
     GeTensor ge_tensor;
     GE_ASSERT_SUCCESS(GertTensor2GeTensor(gert_tensor, ge_tensor));
-    ge_tensors.emplace_back(std::move(ge_tensor));
+    (void)ge_tensors.emplace_back(std::move(ge_tensor));
   }
   return SUCCESS;
 }
 
 // gert::Tensor -> Tensor
 Status TensorTransUtils::GertTensor2Tensor(const gert::Tensor &gert_tensor, Tensor &ge_tensor) {
-  ge_tensor.SetTensorDesc(GetTensorDescFromGertTensor(gert_tensor));
+  (void)ge_tensor.SetTensorDesc(GetTensorDescFromGertTensor(gert_tensor));
   auto output_holder = ge::MakeShared<gert::TensorData>();
   GE_ASSERT_NOTNULL(output_holder);
   GE_ASSERT_SUCCESS(output_holder->ShareFrom(gert_tensor.GetTensorData()));
@@ -431,7 +437,7 @@ Status TensorTransUtils::GeTensor2GertTensor(const GeTensor &ge_tensor, gert::Te
   GE_ASSERT_NOTNULL(tensor_wrapper);
   GE_DISMISSABLE_GUARD(free_if_failed, [tensor_wrapper] () { delete tensor_wrapper;});
   GE_ASSERT_GRAPH_SUCCESS(gert_tensor.MutableTensorData().SetAddr(reinterpret_cast<void *>(tensor_wrapper),
-    TensorWrapper<GeTensor>::Manager));
+    &TensorWrapper<GeTensor>::Manager));
   gert_tensor.MutableTensorData().SetSize(ge_tensor.GetData().size());
   GE_DISMISS_GUARD(free_if_failed);
   return SUCCESS;
@@ -511,8 +517,8 @@ std::vector<gert::Tensor> TensorTransUtils::ShareFromGertTenosrs(const std::vect
   ret.reserve(gert_tensors.size());
   for (const auto &tensor : gert_tensors) {
     gert::Tensor ret_tensor(tensor.GetShape(), tensor.GetFormat(), tensor.GetDataType());
-    ret_tensor.MutableTensorData().ShareFrom(tensor.GetTensorData());
-    ret.emplace_back(std::move(ret_tensor));
+    (void)ret_tensor.MutableTensorData().ShareFrom(tensor.GetTensorData());
+    (void)ret.emplace_back(std::move(ret_tensor));
   }
   return ret;
 }
@@ -523,14 +529,14 @@ void TensorTransUtils::AddMemcpyBatchParam(const MemcpyParam &param, MemcpyBatch
   // 仅支持H2D
   attr.srcLoc.type = RT_MEMORY_LOC_HOST;
   attr.dstLoc.type = RT_MEMORY_LOC_DEVICE;
-  attr.dstLoc.id = memcpy_batch_params.device_id;
+  attr.dstLoc.id = static_cast<uint32_t>(memcpy_batch_params.device_id);
 
-  memcpy_batch_params.dsts.emplace_back(param.dst);
-  memcpy_batch_params.dst_aligned_sizes.emplace_back(param.dst_aligned_size);
-  memcpy_batch_params.srcs.emplace_back(param.src);
-  memcpy_batch_params.src_sizes.emplace_back(param.src_size);
-  memcpy_batch_params.attrs.emplace_back(attr);
-  memcpy_batch_params.attr_idxs.emplace_back(param.idx);
+  (void)memcpy_batch_params.dsts.emplace_back(param.dst);
+  (void)memcpy_batch_params.dst_aligned_sizes.emplace_back(param.dst_aligned_size);
+  (void)memcpy_batch_params.srcs.emplace_back(param.src);
+  (void)memcpy_batch_params.src_sizes.emplace_back(param.src_size);
+  (void)memcpy_batch_params.attrs.emplace_back(attr);
+  (void)memcpy_batch_params.attr_idxs.emplace_back(param.idx);
 }
 
 Status TensorTransUtils::TryBatchMemcpy(MemcpyBatchParam &args) {
@@ -543,8 +549,8 @@ Status TensorTransUtils::TryBatchMemcpy(MemcpyBatchParam &args) {
     GE_ASSERT_TRUE(args.dst_aligned_sizes.size() == 1);
     return rtMemcpy(args.dsts[0],args.dst_aligned_sizes[0], args.srcs[0], args.src_sizes[0], RT_MEMCPY_HOST_TO_DEVICE);
   }
-  size_t fail_idx = -1;
-  rtError_t ret =
+  size_t fail_idx = std::numeric_limits<size_t>::max();
+  const rtError_t ret =
       rtsMemcpyBatch(const_cast<void **>(args.dsts.data()), const_cast<void **>(args.srcs.data()),
                      args.src_sizes.data(), args.srcs.size(), args.attrs.data(),
                      args.attr_idxs.data(), args.attrs.size(), &fail_idx);
