@@ -28,18 +28,31 @@ extern ACL_FUNC_VISIBILITY aclError aclDumpUnsetCallbackUnRegister();
 #endif
 
 namespace {
-struct DumpInfo {
+struct DumpBlacklist {
+    std::string name;
+    std::vector<std::string> pos;
+};
+
+struct OpNameRange {
+    std::string begin;
+    std::string end;
+};
+
+struct ModelDumpConfig {
     std::string modelName;
     std::vector<std::string> layer;
     std::vector<std::string> watcherNodes;
     bool isLayer = false; // Whether the label of "layer" exists
     bool isModelName = false; // Whether the label of "model_name" exists
+    std::vector<DumpBlacklist> optypeBlacklist;
+    std::vector<DumpBlacklist> opnameBlacklist;
+    std::vector<OpNameRange> dumpOpNameRanges;
 };
 
-struct DumpConfig {
+struct aclDumpConfig {
     std::string dumpPath;
     std::string dumpMode;
-    std::vector<DumpInfo> dumpList;
+    std::vector<ModelDumpConfig> dumpList;
     std::string dumpOpSwitch;
     std::string dumpDebug;
     std::string dumpScene;
@@ -52,6 +65,9 @@ const std::string ACL_DUMP = "dump";
 const std::string ACL_DUMP_MODEL_NAME = "model_name";
 const std::string ACL_DUMP_LAYER = "layer";
 const std::string ACL_DUMP_WATCHER_NODES = "watcher_nodes";
+const std::string ACL_DUMP_OPNAME_RANGE = "opname_range";
+const std::string ACL_DUMP_OPNAME_RANGE_BEGIN = "begin";
+const std::string ACL_DUMP_OPNAME_RANGE_END = "end";
 const std::string ACL_DUMP_PATH = "dump_path";
 const std::string ACL_DUMP_LIST = "dump_list";
 const std::string ACL_DUMP_MODE = "dump_mode";
@@ -67,6 +83,10 @@ const std::string ACL_DUMP_LEVEL_ALL = "all";
 const std::string ACL_DUMP_STATUS_SWITCH_ON = "on";
 const std::string ACL_DUMP_STATUS_SWITCH_OFF = "off";
 const std::string ACL_DUMP_LEVEL_OP = "op";
+const std::string ACL_DUMP_OPTYPE_BLACKLIST = "optype_blacklist";
+const std::string ACL_DUMP_OPNAME_BLACKLIST = "opname_blacklist";
+const std::string ACL_DUMP_BLACKLIST_NAME = "name";
+const std::string ACL_DUMP_BLACKLIST_POS = "pos";
 
 const std::string ACL_DUMP_LITE_EXCEPTION = "lite_exception";
 const std::string ACL_DUMP_EXCEPTION_AIC_ERR_BRIEF = "aic_err_brief_dump";    // l0 exception dump
@@ -95,7 +115,26 @@ bool ContainKey(const nlohmann::json &js, const std::string &key) {
     return (js.find(key) != js.end());
 }
 
-void from_json(const nlohmann::json &js, DumpInfo &info)
+static void from_json(const nlohmann::json &js, OpNameRange &range) {
+    if (ContainKey(js, ACL_DUMP_OPNAME_RANGE_BEGIN)) {
+        range.begin = js.at(ACL_DUMP_OPNAME_RANGE_BEGIN).get<std::string>();
+    }
+    if (ContainKey(js, ACL_DUMP_OPNAME_RANGE_END)) {
+        range.end = js.at(ACL_DUMP_OPNAME_RANGE_END).get<std::string>();
+    }
+}
+
+static void from_json(const nlohmann::json &js, DumpBlacklist &blacklist)
+{
+    if (ContainKey(js, ACL_DUMP_BLACKLIST_NAME)) {
+        blacklist.name = GetCfgStrByKey(js, ACL_DUMP_BLACKLIST_NAME);
+    }
+    if (ContainKey(js, ACL_DUMP_BLACKLIST_POS)) {
+        blacklist.pos = js.at(ACL_DUMP_BLACKLIST_POS).get<std::vector<std::string>>();
+    }
+}
+
+static void from_json(const nlohmann::json &js, ModelDumpConfig &info)
 {
     info.isLayer = false;
     if (ContainKey(js, ACL_DUMP_MODEL_NAME)) {
@@ -109,15 +148,24 @@ void from_json(const nlohmann::json &js, DumpInfo &info)
     if (ContainKey(js, ACL_DUMP_WATCHER_NODES)) {
         info.watcherNodes = js.at(ACL_DUMP_WATCHER_NODES).get<std::vector<std::string>>();
     }
+    if (ContainKey(js, ACL_DUMP_OPTYPE_BLACKLIST)) {
+        info.optypeBlacklist = js.at(ACL_DUMP_OPTYPE_BLACKLIST).get<std::vector<DumpBlacklist>>();
+    }
+    if (ContainKey(js, ACL_DUMP_OPNAME_BLACKLIST)) {
+        info.opnameBlacklist = js.at(ACL_DUMP_OPNAME_BLACKLIST).get<std::vector<DumpBlacklist>>();
+    }
+    if (ContainKey(js, ACL_DUMP_OPNAME_RANGE)) {
+        info.dumpOpNameRanges = js.at(ACL_DUMP_OPNAME_RANGE).get<std::vector<OpNameRange>>();
+    }
 }
 
-void from_json(const nlohmann::json &js, DumpConfig &config)
+static void from_json(const nlohmann::json &js, aclDumpConfig &config)
 {
     if (ContainKey(js, ACL_DUMP_PATH)) {
         config.dumpPath = GetCfgStrByKey(js, ACL_DUMP_PATH);
     }
     if (ContainKey(js, ACL_DUMP_LIST)) {
-        config.dumpList = js.at(ACL_DUMP_LIST).get<std::vector<DumpInfo>>();
+        config.dumpList = js.at(ACL_DUMP_LIST).get<std::vector<ModelDumpConfig>>();
     }
     if (ContainKey(js, ACL_DUMP_MODE)) {
         config.dumpMode = GetCfgStrByKey(js, ACL_DUMP_MODE);
@@ -169,70 +217,126 @@ void from_json(const nlohmann::json &js, DumpConfig &config)
     }
 }
 
-static void SetUpDumpConfig(ge::DumpConfig &dumpCfg, const DumpConfig &config)
+static aclError HandleDumpExceptionConfig(ge::DumpConfig &dumpCfg, const aclDumpConfig &config)
 {
-    if (aclDumpSceneExceptions.find(config.dumpScene) != aclDumpSceneExceptions.end()) {
-        dumpCfg.dump_exception = config.dumpScene;
-        dumpCfg.dump_path = config.dumpPath;
-        dumpCfg.dump_status = ACL_DUMP_STATUS_SWITCH_ON;
-        const char_t *ascendWorkPath = nullptr;
-        MM_SYS_GET_ENV(MM_ENV_ASCEND_WORK_PATH, ascendWorkPath);
-        if (ascendWorkPath != nullptr) {
-            dumpCfg.dump_path = ascendWorkPath;
-            ACL_LOG_INFO("get env ASCEND_WORK_PATH %s", ascendWorkPath);
-        }
-        ACL_LOG_INFO("convert to ge dump config successfully, enable %s dump, path=%s", config.dumpScene.c_str(),
-                     dumpCfg.dump_path.c_str());
-        return;
+    if (aclDumpSceneExceptions.find(config.dumpScene) == aclDumpSceneExceptions.end()) {
+        return ACL_ERROR_INVALID_PARAM;
     }
 
-    dumpCfg.dump_debug = config.dumpDebug;
-    // if dump_debug is on, convert to ge dump config of overflow detection
-    if (dumpCfg.dump_debug == ACL_DUMP_STATUS_SWITCH_ON) {
-        dumpCfg.dump_path = config.dumpPath;
-        dumpCfg.dump_status = ACL_DUMP_STATUS_SWITCH_OFF;
-        dumpCfg.dump_step = config.dumpStep;
-        ACL_LOG_INFO("convert to ge dump config successfully, dump_path = %s, dump_debug = %s, dump_step = %s",
-                     dumpCfg.dump_path.c_str(), dumpCfg.dump_debug.c_str(), dumpCfg.dump_step.c_str());
-        return;
+    dumpCfg.dump_exception = config.dumpScene;
+    dumpCfg.dump_path = config.dumpPath;
+    dumpCfg.dump_status = ACL_DUMP_STATUS_SWITCH_ON;
+
+    const char_t *ascendWorkPath = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ASCEND_WORK_PATH, ascendWorkPath);
+    if (ascendWorkPath != nullptr) {
+        dumpCfg.dump_path = ascendWorkPath;
+        ACL_LOG_INFO("get env ASCEND_WORK_PATH %s", ascendWorkPath);
     }
+
+    ACL_LOG_INFO("convert to ge dump config successfully, enable %s dump, path=%s",
+                 config.dumpScene.c_str(), dumpCfg.dump_path.c_str());
+    return ACL_SUCCESS;
+}
+
+static aclError HandleDumpDebugConfig(ge::DumpConfig &dumpCfg, const aclDumpConfig &config)
+{
+    if (dumpCfg.dump_debug != ACL_DUMP_STATUS_SWITCH_ON) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    dumpCfg.dump_path = config.dumpPath;
+    dumpCfg.dump_status = ACL_DUMP_STATUS_SWITCH_OFF;
+    dumpCfg.dump_step = config.dumpStep;
+
+    ACL_LOG_INFO("convert to ge dump config successfully, dump_path = %s, dump_debug = %s, dump_step = %s",
+                 dumpCfg.dump_path.c_str(), dumpCfg.dump_debug.c_str(), dumpCfg.dump_step.c_str());
+    return ACL_SUCCESS;
+}
+
+static bool ProcessModelDumpConfig(ge::ModelDumpConfig &modelConfig,
+                                   const ModelDumpConfig &dumpModelConfig)
+{
+    if (dumpModelConfig.isModelName && dumpModelConfig.modelName.empty()) {
+        ACL_LOG_WARN("[Check][modelName]the modelName field is null");
+        return false;
+    }
+
+    if (dumpModelConfig.isLayer && dumpModelConfig.layer.empty()) {
+        ACL_LOG_WARN("[Check][Layer]layer field is null in model %s",
+                     dumpModelConfig.modelName.c_str());
+        return false;
+    }
+
+    modelConfig.model_name = dumpModelConfig.modelName;
+
+    // Process opname blacklist
+    for (const auto &item : dumpModelConfig.opnameBlacklist) {
+        modelConfig.opname_blacklist.emplace_back(ge::DumpBlacklist{item.name, item.pos});
+    }
+
+    // Process optype blacklist
+    for (const auto &item : dumpModelConfig.optypeBlacklist) {
+        modelConfig.optype_blacklist.emplace_back(ge::DumpBlacklist{item.name, item.pos});
+    }
+
+    // Process layers
+    modelConfig.layers.assign(dumpModelConfig.layer.begin(), dumpModelConfig.layer.end());
+
+    // Process watcher nodes
+    modelConfig.watcher_nodes.assign(dumpModelConfig.watcherNodes.begin(),
+                                     dumpModelConfig.watcherNodes.end());
+
+    // Process dump op ranges
+    for (const auto &range : dumpModelConfig.dumpOpNameRanges) {
+        modelConfig.dump_op_ranges.emplace_back(std::make_pair(range.begin, range.end));
+    }
+    return true;
+}
+
+static aclError SetUpDumpConfig(ge::DumpConfig &dumpCfg, const aclDumpConfig &config)
+{
+    // Handle exception dump config
+    if (aclDumpSceneExceptions.find(config.dumpScene) != aclDumpSceneExceptions.end()) {
+        return HandleDumpExceptionConfig(dumpCfg, config);
+    }
+
+    // Handle debug dump config
+    dumpCfg.dump_debug = config.dumpDebug;
+    if (dumpCfg.dump_debug == ACL_DUMP_STATUS_SWITCH_ON) {
+        return HandleDumpDebugConfig(dumpCfg, config);
+    }
+
+    // Set basic dump config
     dumpCfg.dump_path = config.dumpPath;
     dumpCfg.dump_mode = config.dumpMode;
     dumpCfg.dump_step = config.dumpStep;
     dumpCfg.dump_op_switch = config.dumpOpSwitch;
     dumpCfg.dump_data = config.dumpData;
     dumpCfg.dump_level = config.dumpLevel;
-    dumpCfg.dump_status = ((dumpCfg.dump_level == ACL_DUMP_LEVEL_OP) || (dumpCfg.dump_level == ACL_DUMP_LEVEL_ALL))
-        ? ACL_DUMP_STATUS_SWITCH_ON : ACL_DUMP_STATUS_SWITCH_OFF;
+    dumpCfg.dump_status = ((dumpCfg.dump_level == ACL_DUMP_LEVEL_OP) ||
+                           (dumpCfg.dump_level == ACL_DUMP_LEVEL_ALL))
+        ? ACL_DUMP_STATUS_SWITCH_ON
+        : ACL_DUMP_STATUS_SWITCH_OFF;
 
-    for (size_t i = 0U; i < config.dumpList.size(); ++i) {
-        ge::ModelDumpConfig modelDumpConfig;
-        if (config.dumpList[i].isModelName && config.dumpList[i].modelName.empty()) {
-            ACL_LOG_WARN("[Check][modelName]the modelName field is null");
-            continue;
+    // Process dump list
+    for (const auto &item : config.dumpList) {
+        ge::ModelDumpConfig modelConfig;
+        if (ProcessModelDumpConfig(modelConfig, item)) {
+            dumpCfg.dump_list.emplace_back(std::move(modelConfig));
         }
-        if (config.dumpList[i].isLayer && (config.dumpList[i].layer.empty())) {
-            ACL_LOG_WARN("[Check][Layer]layer field is null in model %s", config.dumpList[i].modelName.c_str());
-            continue;
-        }
-        modelDumpConfig.model_name = config.dumpList[i].modelName;
-        for (size_t idx = 0U; idx < config.dumpList[i].layer.size(); ++idx) {
-            modelDumpConfig.layers.emplace_back(config.dumpList[i].layer[idx]);
-        }
+    }
 
-        for (size_t idx = 0U; idx < config.dumpList[i].watcherNodes.size(); ++idx) {
-            modelDumpConfig.watcher_nodes.emplace_back(config.dumpList[i].watcherNodes[idx]);
-        }
-        dumpCfg.dump_list.emplace_back(modelDumpConfig);
-    }
-    for (auto dumpStat : config.dumpStats) {
-        dumpCfg.dump_stats.emplace_back(dumpStat);
-    }
-    ACL_LOG_INFO(
-        "convert to ge dump config successfully, dump_mode = %s, dump_path = %s, "
-        "dump_op_switch = %s, dump_step = %s, dump_data = %s, dumplist size is %zu",
-        dumpCfg.dump_mode.c_str(), dumpCfg.dump_path.c_str(), dumpCfg.dump_op_switch.c_str(),
-        dumpCfg.dump_step.c_str(), dumpCfg.dump_data.c_str(), dumpCfg.dump_list.size());
+    // Process dump stats
+    dumpCfg.dump_stats.assign(config.dumpStats.begin(), config.dumpStats.end());
+
+    ACL_LOG_INFO("convert to ge dump config successfully, dump_mode = %s, dump_path = %s, "
+                 "dump_op_switch = %s, dump_step = %s, dump_data = %s, dumplist size is %zu",
+                 dumpCfg.dump_mode.c_str(), dumpCfg.dump_path.c_str(),
+                 dumpCfg.dump_op_switch.c_str(), dumpCfg.dump_step.c_str(),
+                 dumpCfg.dump_data.c_str(), dumpCfg.dump_list.size());
+
+    return ACL_SUCCESS;
 }
 }
 
@@ -299,7 +403,7 @@ aclError AclMdlFinalizeCallbackFunc(void *userData)
     ge::GeExecutor executor;
     const ge::Status geRet = executor.Finalize();
     if (geRet != ge::SUCCESS) {
-        ACL_LOG_CALL_ERROR("[Finalize][Ge]finalize ge executor failed, ge errorCode = %u", geRet);
+        ACL_LOG_ERROR("[Finalize][Ge]finalize ge executor failed, ge errorCode = %u", geRet);
         return ACL_GET_ERRCODE_GE(geRet);
     }
     return ACL_SUCCESS;
@@ -354,13 +458,13 @@ aclError DumpSetCallbackFunc(const char *configStr)
     if (!ContainKey(js, ACL_DUMP)) {
         return ACL_SUCCESS;
     }
-    DumpConfig aclCfg = js.at(ACL_DUMP);
+    aclDumpConfig aclCfg = js.at(ACL_DUMP);
     ge::DumpConfig dumpCfg;
     SetUpDumpConfig(dumpCfg, aclCfg);
     ge::GeExecutor geExecutor;
     const ge::Status geRet = geExecutor.SetDump(dumpCfg);
     if (geRet != ge::SUCCESS) {
-        ACL_LOG_CALL_ERROR("[Set][Dump]set dump config for model failed, ge errorCode = %d", geRet);
+        ACL_LOG_ERROR("[Set][Dump]set dump config for model failed, ge errorCode = %d", geRet);
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(geRet));
     }
     return ACL_SUCCESS;
