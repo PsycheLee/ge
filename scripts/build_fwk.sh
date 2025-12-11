@@ -324,6 +324,10 @@ chmod -R 750 ${OUTPUT_PATH}
 find ${OUTPUT_PATH} -name "*.so*" -print0 | xargs -0 -r chmod 500
 
 echo "---------------- GraphEngine output generated ----------------"
+if [ ! -z "$ONLY_BUILD" ];then
+  echo "Note: Only the build mode has been enabled, so no tests have been run."
+  exit 0
+fi
 export LD_LIBRARY_PATH=${BUILD_PATH}/tests/depends/aoe/:$LD_LIBRARY_PATH
 if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_PARSER_UT" = "Xon" ]] || [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
     cp -rf ${BUILD_PATH}/tests/ut/common/graph/ut_libgraph ${OUTPUT_PATH}
