@@ -256,7 +256,7 @@ namespace {
 
     ge::ascir_op::Split split2("x2split");
     split2.InstanceOutputy(1);
-    split1.ir_attr.SetIndex(1);
+    split2.ir_attr.SetIndex(1);
     split2.x = x1Local.y;
     split2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     split2.y[0].dtype = DT_FLOAT16;

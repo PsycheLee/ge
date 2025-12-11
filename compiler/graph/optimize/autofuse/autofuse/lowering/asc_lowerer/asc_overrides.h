@@ -304,7 +304,7 @@ class AscOverrides final : public OpOverrides {
     const auto node = MakeRawNode<ascir_op::Split>(ToVector(src), {},{},{1});
     GET_IR_ATTR(Split, node)->SetIndex(output_idx);
     GET_IR_ATTR(Split, node)->SetGid(global_id);
-    GELOGD("node: %s(%s), output index: %d, global id: %d", node->GetType().c_str(),node->GetName().c_str(), output_idx, global_id);
+    GELOGI("ascir node: %s(%s), output index: %zu, global id: %zu", node->GetType().c_str(),node->GetName().c_str(), output_idx, global_id);
     GE_WARN_ASSERT(node != nullptr);
     CseVar ret;
 
