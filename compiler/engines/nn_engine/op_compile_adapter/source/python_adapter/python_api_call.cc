@@ -510,6 +510,11 @@ bool PythonApiCall::GetCheckAndGeneralizedResFromTbe(const TbeOpInfo &tbeOpInfo,
         REPORT_TE_INNER_ERROR("Failed to normalize module name [%s] for node [%s].", opModule.c_str(), opName.c_str());
         return false;
     });
+    std::string opsPathNamePrefix = tbeOpInfo.GetOpsPathNamePrefix();
+    size_t pos = opModule.find_last_of('.');
+    if (pos != string::npos) {
+        te::fusion::UpdateStaticOpModulePath(opsPathNamePrefix, opModule, pos, false);
+    }
 
     PyObject *pyGeneralizeConfig = GetGeneralizeConfig(tbeOpInfo, buildType);
     TE_FUSION_CHECK((pyGeneralizeConfig == nullptr), {
