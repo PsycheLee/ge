@@ -63,7 +63,7 @@ Status FusionManager::InitBinKernelInfoStore(const std::string &engine_name) con
   return bin_kernel_info.Initialize(bin_cfg_file);
 }
 
-void FusionManager::UpdateOpsKernelInfo(const std::string &engine_name) {
+void FusionManager::UpdateOpsKernelInfo(const std::string &engine_name, const FEOpsKernelInfoStorePtr ops_kernel_info_store) {
   FE_TIMECOST_START(UpdateOpsKernelInfo);
   if (engine_name != AI_CORE_NAME) {
     FE_LOGI("[Init][UpdateOpsKernelInfo] No need to update ops kernel info for engine[%s].", engine_name.c_str());
@@ -74,7 +74,9 @@ void FusionManager::UpdateOpsKernelInfo(const std::string &engine_name) {
   (void)OpStoreAdapterManager::Instance(engine_name).GetOpStoreAdapter(EN_IMPL_HW_TBE, op_store_adapter);
   if (op_store_adapter == nullptr || op_store_adapter->UpdatePrebuildPattern() != SUCCESS) {
     FE_LOGW("[Init][UpdateOpsKernelInfo] Cannot update prebuild pattern from tbe.");
+    return;
   }
+  op_store_adapter->SetOpsKernelInfoStore(ops_kernel_info_store);
   FE_LOGI("[Init][UpdateOpsKernelInfo] Succeed to update ops kernel info for engine[%s].", engine_name.c_str());
   FE_TIMECOST_END(UpdateOpsKernelInfo, "FusionManager::UpdateOpsKernelInfo");
 }
@@ -137,7 +139,7 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
         graph_opt_ = make_shared<FEGraphOptimizer>(ops_kernel_info_store_, engine_name),
         return FAILED);
   }
-  UpdateOpsKernelInfo(engine_name);
+  UpdateOpsKernelInfo(engine_name, ops_kernel_info_store_);
 
   FE_LOGI("Initialize successfully.");
   FE_TIMECOST_END(FusionMgrInit, "FusionManager::Initialize");

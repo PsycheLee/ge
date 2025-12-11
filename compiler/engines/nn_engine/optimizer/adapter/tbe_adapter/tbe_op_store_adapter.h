@@ -22,6 +22,7 @@
 #include "common/plugin_manager.h"
 #include "graph_optimizer/graph_optimize_register_error_codes.h"
 #include "tensor_engine/fusion_api.h"
+#include "ops_kernel_store/fe_ops_kernel_info_store.h"
 
 namespace fe {
 using TbeInfoAssemblerPtr = std::shared_ptr<fe::TbeInfoAssembler>;
@@ -125,11 +126,14 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
 
   bool IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr) const override;
 
+  void SetOpsKernelInfoStore(const std::shared_ptr<ge::OpsKernelInfoStore> ops_kernel_info_store_ptr) override;
+
  private:
   std::string engine_name_;
   bool init_flag{false};
   bool support_parallel_compile{false};
   PluginManagerPtr plugin_manager_ptr{nullptr};
+  OpsKernelInfoStorePtr fe_ops_kernel_info_store_ptr_;
 
   // function wrt TBE API
   function<bool(const te::TbeOpInfo &, std::string &)> SelectTbeOpFormat{nullptr};
@@ -273,6 +277,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   void SetFusionFailedId(const vector<ge::Node *> &fusion_nodes, const int64_t &fusion_failed_id) const;
 
   void SetCustomFlag(const ScopeNodeIdMap &fusion_nodes_map) const;
+
+  bool CheckOpsPathPrefix(const ScopeNodeIdMap &fusion_nodes_map) const;
 
   void GetAutoMode(const ScopeNodeIdMap &fusion_nodes_map, bool &auto_mode) const;
 
