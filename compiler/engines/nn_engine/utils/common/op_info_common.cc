@@ -1012,7 +1012,6 @@ bool IsCustomOp(const ge::OpDesc &op_desc) {
 }
 
 bool IsPrefixOpsPath(const ge::OpDesc &op_desc) {
-  return false; // 全模块代码上线时候删除，当前还不支持分包
   string ops_path_name_prefix = "";
   (void)ge::AttrUtils::GetStr(op_desc, OPS_PATH_NAME_PREFIX, ops_path_name_prefix);
   bool ret = ops_path_name_prefix != "";
