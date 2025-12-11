@@ -23,6 +23,9 @@
 #include "ge/ge_allocator.h"
 
 #include "dflow/compiler/session/dflow_session_impl.h"
+#include "jit_execution/user_graphs_manager.h"
+#include "user_hybrid_graph_manager.h"
+
 namespace ge {
 class InnerSession {
  public:
@@ -45,8 +48,6 @@ class InnerSession {
 
   Status RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream, const std::vector<Tensor> &inputs,
                                  std::vector<Tensor> &outputs);
-
-  void UpdateThreadContextOptimize(uint32_t graph_id);
 
   Status ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
                                      const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
@@ -103,8 +104,6 @@ class InnerSession {
 
   Status CompileGraph(uint32_t graph_id);
 
-  Status CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
-
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary);
 
   Status SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size);
@@ -130,11 +129,9 @@ class InnerSession {
   uint64_t GetSessionId() const {
     return session_id_;
   }
-  void UpdateThreadContext(const std::map<std::string, std::string> &options) const;
-  void UpdateThreadContext(uint32_t graph_id);
   void UpdateGlobalSessionContext() const;
-  Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
-
+  bool GetCompiledFlag(uint32_t graph_id) const;
+  void SetCompiledFlag(uint32_t graph_id, bool flag);
  private:
   Status InnerInitialize();
   Status InnerFinalize();
@@ -146,6 +143,7 @@ class InnerSession {
   uint64_t session_id_;
   uint8_t logLevel_ = DLOG_DEBUG;
   std::map<std::string, std::string> options_;
+  // 在UserGraphsManager/UserHybridGraphManager场景中，用户持有的graph_id不能直接传递给graph_manager_,容易犯错
   GraphManager graph_manager_;
   ModelExecutor model_executor_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
@@ -155,6 +153,8 @@ class InnerSession {
   Status InitializeVarManager();
   static bool is_dump_server_inited_;
   std::shared_ptr<DFlowSessionImpl> dflow_session_impl_;
+  UserGraphsManagerPtr user_graphs_manager_{nullptr};
+  UserHybridGraphManagerPtr user_hybrid_graph_manager_{nullptr};
 };
 
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,

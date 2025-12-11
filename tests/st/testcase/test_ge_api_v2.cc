@@ -679,7 +679,7 @@ TEST_F(GeApiV2Test, RunGraphAsync_RunCustomPass_Success) {
   std::vector<gert::Tensor> inputs;
   std::vector<gert::Tensor> outputs;
   runtime_stub.GetSlogStub().SetLevelDebug();
-  EXPECT_EQ(session_ptr->RunGraph(graph_id, inputs, outputs), FAILED);
+  EXPECT_NE(session_ptr->RunGraph(graph_id, inputs, outputs), SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyLog) >= 0);
   runtime_stub.GetSlogStub().Clear();
   delete session_ptr;

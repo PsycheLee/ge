@@ -79,7 +79,8 @@ class InnerGeSession {
   Status UnregisterExternalAllocator(const void * const stream) const;
 
   Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
-
+  bool GetBuildFlag(uint32_t graph_id) const;
+  bool GetLoadFlag(uint32_t graph_id) const;
   /*
    * @brief 将origin_graph_id图的fork一份，fork出的图与原始图共享编译model，fork出的图可以独立加载出新实例并执行
    * 原始图应该是已编译的状态
