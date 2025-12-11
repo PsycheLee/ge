@@ -137,6 +137,11 @@ inline std::vector<char> CreateErrorMsg(const char *format, ...) {
 inline std::vector<char> CreateErrorMsg() {
   return {};
 }
+// 为了支持 C++11 版本，自定义EsMakeUnique封装 make_unique
+template<typename T, typename... Args>
+std::unique_ptr<T> EsMakeUnique(Args&&... args) {
+  return std::unique_ptr<T>(new (std::nothrow) T(std::forward<Args>(args)...));
+}
 
 #define ES_ASSERT(exp, v, ...)                               \
   do {                                                       \

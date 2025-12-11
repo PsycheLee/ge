@@ -19,7 +19,7 @@ namespace ge {
 class AttrString {
  public:
   /**
-   * @brief 以字符串类型获取属性的值，对于Tensor类型属性会返回"std::make_unique<ge::Tensor>(ge::Tensor())"
+   * @brief 以字符串类型获取属性的值，对于Tensor类型属性会返回"EsMakeUnique<ge::Tensor>(ge::Tensor())"
    * @param op_desc OpDesc信息
    * @param attr_name 属性IR名称
    * @param av_type 属性IR类型
@@ -82,7 +82,7 @@ class AttrString {
     if (value == nullptr) {
       return "";
     }
-    return "std::make_unique<ge::Tensor>(ge::Tensor())";
+    return "EsMakeUnique<ge::Tensor>(ge::Tensor())";
   }
   template <typename T>
   static std::string ToString(const std::vector<T> vector_value, const bool skip_empty = false) {
