@@ -76,12 +76,12 @@ std::vector<std::string> RAIIZipArchive::ListFiles() const {
 
   std::vector<std::string> file_list;
   auto uz_ret = unzGoToFirstFile(zip_handle_);
-  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to go to the first file in the archive, ret=%d", uz_ret);
+  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to go to the first file in the archive, ret = %d", uz_ret);
 
   do {
     std::vector<char_t> name_buff(kMaxFileNameLength);
     uz_ret = unzGetCurrentFileInfo64(zip_handle_, nullptr, name_buff.data(), name_buff.size(), nullptr, 0, nullptr, 0);
-    GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the current file information, ret=%d", uz_ret);
+    GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the current file information, ret = %d", uz_ret);
     // ignore directory
     const std::string file_name(name_buff.data());
     if (!file_name.empty() && file_name.back() != '/') {
@@ -100,10 +100,10 @@ bool RAIIZipArchive::ExtractToFile(const std::string &entry_name, const std::str
   GE_ASSERT_TRUE(!output_dir.empty(), "The name of output directory is empty");
 
   auto uz_ret = unzLocateFile(zip_handle_, entry_name.c_str(), 0);
-  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to locate file [%s], ret=%d", entry_name.c_str(), uz_ret);
+  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to locate file [%s], ret = %d", entry_name.c_str(), uz_ret);
 
   uz_ret = unzOpenCurrentFile(zip_handle_);
-  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to open file [%s], ret=%d", entry_name.c_str(), uz_ret);
+  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to open file [%s], ret = %d", entry_name.c_str(), uz_ret);
   // Close the file in zip opened with unzOpenCurrentFile
   GE_MAKE_GUARD(zipfile_guard, [this]() { (void)unzCloseCurrentFile(zip_handle_); });
 
@@ -121,8 +121,8 @@ bool RAIIZipArchive::ExtractToFile(const std::string &entry_name, const std::str
     total_read += bytes_read;
   }
   // verify here whether the file has been read correctly to EOF
-  GE_ASSERT_TRUE(bytes_read == 0, "Failed to read file [%s], ret=%d", entry_name.c_str(), bytes_read);
-  GELOGI("Successfully extract file [%s]， total_read %d bytes", entry_name.c_str(), total_read);
+  GE_ASSERT_TRUE(bytes_read == 0, "Failed to read file [%s], ret = %d", entry_name.c_str(), bytes_read);
+  GELOGI("Successfully extract file [%s]， total_read = %d bytes", entry_name.c_str(), total_read);
 
   return true;
 }
@@ -166,7 +166,7 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
 
   int ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &zinfo, nullptr, 0, nullptr, 0, nullptr, Z_DEFLATED,
                                   Z_DEFAULT_COMPRESSION, 1);
-  GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open zip entry [%s], ret=%d", arc_name_with_prefix.c_str(), ret);
+  GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open zip entry [%s], ret = %d", arc_name_with_prefix.c_str(), ret);
   GE_MAKE_GUARD(close_file_in_zip, [this]() { (void)zipCloseFileInZip(zip_handle_); });
 
   std::vector<char_t> buffer(kBufSize);
@@ -175,15 +175,15 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
     const size_t chunk = remaining > kBufSize ? kBufSize : remaining;
     fin.read(buffer.data(), chunk);
     size_t read_bytes = static_cast<size_t>(fin.gcount());
-    GE_ASSERT_TRUE(read_bytes == chunk, "Failed to read from file [%s], expected=%zu, got=%zu", src_file_path.c_str(),
-                   chunk, read_bytes);
+    GE_ASSERT_TRUE(read_bytes == chunk, "Failed to read from file [%s], expected = %zu bytes, bytes_read = %zu bytes",
+                   src_file_path.c_str(), chunk, read_bytes);
 
     ret = zipWriteInFileInZip(zip_handle_, buffer.data(), static_cast<unsigned>(chunk));
-    GE_ASSERT_TRUE(ret == ZIP_OK, "zipWriteInFileInZip failed for [%s], ret=%d, bytes_left=%zu", arc_name_with_prefix.c_str(), ret,
-                   remaining);
+    GE_ASSERT_TRUE(ret == ZIP_OK, "zipWriteInFileInZip failed for [%s], ret = %d, bytes_left = %zu bytes",
+                   arc_name_with_prefix.c_str(), ret, remaining);
     remaining -= chunk;
   }
-  GELOGI("Successfully written [%s] to archive, file_size=%zu", src_file_path.c_str(), file_size);
+  GELOGI("Successfully written [%s] to archive, file_size = %zu bytes", src_file_path.c_str(), file_size);
   files_written_.insert(arc_name_with_prefix);
   return true;
 }
@@ -205,7 +205,7 @@ bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *dat
   // open file in zip in zip64 mode (the last param = 1 enables zip64)
   auto ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &zinfo, nullptr, 0, nullptr, 0, nullptr, Z_DEFLATED,
                                    Z_DEFAULT_COMPRESSION, 1);
-  GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open file [%s] in zip, ret=%d", arc_name_with_prefix.c_str(), ret);
+  GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open file [%s] in zip, ret = %d", arc_name_with_prefix.c_str(), ret);
   GE_MAKE_GUARD(close_file_in_zip, [this]() { (void)zipCloseFileInZip(zip_handle_); });
 
   auto pdata = static_cast<const uint8_t *>(data);
@@ -214,14 +214,14 @@ bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *dat
     const auto chunk = remaining > kMaxWriteSize ? kMaxWriteSize : static_cast<uint32_t>(remaining);
 
     ret = zipWriteInFileInZip(zip_handle_, pdata, chunk);
-    GE_ASSERT_TRUE(ret == ZIP_OK, "zipWriteInFileInZip failed for [%s], ret=%d, bytes_left=%zu", arc_name_with_prefix.c_str(), ret,
-                   remaining);
+    GE_ASSERT_TRUE(ret == ZIP_OK, "zipWriteInFileInZip failed for [%s], ret = %d, bytes_left = %zu bytes",
+                   arc_name_with_prefix.c_str(), ret, remaining);
 
     pdata += chunk;
     remaining -= chunk;
   }
 
-  GELOGI("Successfully written [%s] to archive, data_size=%zu", entry_name.c_str(), data_size);
+  GELOGI("Successfully written [%s] to archive, data_size = %zu bytes", entry_name.c_str(), data_size);
   files_written_.insert(arc_name_with_prefix);
   return true;
 }
