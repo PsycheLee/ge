@@ -26,6 +26,7 @@
 #include "common/aicore_util_types.h"
 #include "ops_store/op_kernel_info.h"
 #include "tensor_engine/tbe_op_info.h"
+#include "common/opskernel/ops_kernel_info_store.h"
 
 namespace fe {
 using te::TbeOpInfoPtr;
@@ -241,6 +242,10 @@ class OpStoreAdapter : public OpStoreAdapterBase {
     (void)node;
     (void)op_kernel_info_ptr;
     return false;
+  }
+  
+  virtual void SetOpsKernelInfoStore(const std::shared_ptr<ge::OpsKernelInfoStore> ops_kernel_info_store_ptr) {
+    (void)ops_kernel_info_store_ptr;
   }
 };
 using OpStoreAdapterPtr = std::shared_ptr<OpStoreAdapter>;
