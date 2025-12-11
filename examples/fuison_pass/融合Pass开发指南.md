@@ -162,7 +162,7 @@ pass将在pattern匹配过程中对pattern中节点上携带的IR属性的数量
 
 ```c++
   explicit CustomFusionPass()
-      : PatternFusionPass(PatternMatcherConfigBuilder().EnableConstValueMatch().BuildAndReset()) {}
+      : PatternFusionPass(PatternMatcherConfigBuilder().EnableConstValueMatch().Build()) {}
 ```
 
 ---
