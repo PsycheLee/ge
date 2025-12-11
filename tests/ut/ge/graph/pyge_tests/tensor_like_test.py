@@ -85,6 +85,10 @@ class TestTensorLike:
         assert isinstance(result, TensorHolder)
         assert result._handle is not None
 
+        result = convert_to_tensor_holder(0, builder)
+        assert isinstance(result, TensorHolder)
+        assert result._handle is not None
+
     def test_convert_scalar_float_to_tensor_holder(self, builder):
         """验证浮点标量可转换为 TensorHolder"""
         result = convert_to_tensor_holder(3.5, builder)
@@ -93,7 +97,7 @@ class TestTensorLike:
 
     def test_convert_int_list_to_tensor_holder(self, builder):
         """验证整型列表可转换为 TensorHolder"""
-        result = convert_to_tensor_holder([[1, 2], [3, 4]], builder)
+        result = convert_to_tensor_holder([[0, 1, 2], [0, 3, 4]], builder)
         assert isinstance(result, TensorHolder)
         assert result._handle is not None
 
@@ -102,6 +106,11 @@ class TestTensorLike:
         result = convert_to_tensor_holder([[1.0, 2.0], [3.0, 4.5]], builder)
         assert isinstance(result, TensorHolder)
         assert result._handle is not None
+
+    def test_convert_none_to_none(self, builder):
+        """验证None可转换为 None"""
+        result = convert_to_tensor_holder(None, builder)
+        assert result is None
 
     def test_convert_invalid_type_raises_type_error(self, builder):
         """验证非数值或非数值列表会触发 TypeError"""
