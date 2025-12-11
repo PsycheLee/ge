@@ -46,7 +46,7 @@ Status TransposeFusionCaseGenerator::TransposeNodeInputsAndOutputsCheck(const ge
 void TransposeFusionCaseGenerator::UpdateAxisByPath(::ascir::ImplGraph &owner_graph, const ge::NodePtr &input_node,
                                                     std::set<ge::Node *> &visited_nodes,
                                                     const std::vector<int64_t> &reordered_axis,
-                                                    const std::vector<int64_t> &reordered_sched_axis) {
+                                                    const std::vector<int64_t> &reordered_sched_axis) const {
   std::queue<ge::NodePtr> path_nodes;
   path_nodes.emplace(input_node);
   while (!path_nodes.empty()) {

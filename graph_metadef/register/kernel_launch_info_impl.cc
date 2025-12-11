@@ -26,7 +26,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::LoadFromData(const gert::ExeResGen
   GE_ASSERT_NOTNULL(context);
   auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
   GE_ASSERT_NOTNULL(impl_ptr);
-  GE_ASSERT_TRUE(impl_ptr->task_def_.ParseFromArray(data.data(), data.size()));
+  GE_ASSERT_TRUE(impl_ptr->task_def_.ParseFromArray(data.data(), static_cast<uint32_t>(data.size())));
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
   return impl_ptr;
 }
@@ -36,7 +36,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateAicpuKfcTask(const gert::Exe
   auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
   GE_ASSERT_NOTNULL(impl_ptr);
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
-  impl_ptr->task_def_.set_type(static_cast<int32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+  impl_ptr->task_def_.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
   auto kernel_def = impl_ptr->task_def_.mutable_kernel();
   GE_ASSERT_NOTNULL(kernel_def);
   kernel_def->set_so_name(so_name);
@@ -44,7 +44,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateAicpuKfcTask(const gert::Exe
   auto kernel_context = kernel_def->mutable_context();
   GE_ASSERT_NOTNULL(kernel_context);
   kernel_context->set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU_KFC));
-  kernel_context->set_op_index(context->GetOpId());
+  kernel_context->set_op_index(static_cast<uint32_t>(context->GetOpId()));
   return impl_ptr;
 }
 
@@ -55,9 +55,9 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateHcomRecordTask(const gert::E
   auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
   GE_ASSERT_NOTNULL(impl_ptr);
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
-  impl_ptr->task_def_.set_id(context->GetOpId());
+  impl_ptr->task_def_.set_id(static_cast<uint32_t>(context->GetOpId()));
   impl_ptr->task_def_.set_notify_id(UINT32_MAX);
-  impl_ptr->task_def_.set_type(static_cast<int32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
+  impl_ptr->task_def_.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_RECORD));
   impl_ptr->task_def_.set_private_def(group_name);
   return impl_ptr;
 }
@@ -69,15 +69,15 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateHcomWaitTask(const gert::Exe
   auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
   GE_ASSERT_NOTNULL(impl_ptr);
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
-  impl_ptr->task_def_.set_id(context->GetOpId());
+  impl_ptr->task_def_.set_id(static_cast<uint32_t>(context->GetOpId()));
   impl_ptr->task_def_.set_notify_id(UINT32_MAX);
-  impl_ptr->task_def_.set_type(static_cast<int32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
+  impl_ptr->task_def_.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_NOTIFY_WAIT));
   impl_ptr->task_def_.set_private_def(group_name);
   return impl_ptr;
 }
 
-std::vector<uint8_t> KernelLaunchInfoImpl::Serialize() {
-  auto buffer_size = task_def_.ByteSizeLong();
+std::vector<uint8_t> KernelLaunchInfoImpl::Serialize() const {
+  const auto buffer_size = task_def_.ByteSizeLong();
   std::vector<uint8_t> buffer(buffer_size, 0);
   GE_ASSERT_TRUE(task_def_.SerializeToArray(buffer.data(), buffer_size));
   return buffer;
