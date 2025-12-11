@@ -95,11 +95,11 @@ class ApiPerf {
   }
 
  private:
-  std::string api_name_; 
   Perf api_perf_func_;
   MicroPerfFunc micro_perf_func_;
   const PerfParamTable *perf_param_;
   const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
+  std::string api_name_;
 };
 
 inline ge::Status DefaultGetPerf([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
