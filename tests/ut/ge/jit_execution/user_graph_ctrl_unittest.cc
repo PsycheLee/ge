@@ -23,6 +23,7 @@
 #include "faker/space_registry_faker.h"
 #include "common_setup.h"
 #include "ge/ge_api.h"
+#include "graph/execute/model_executor.h"
 
 using namespace testing;
 
@@ -42,32 +43,54 @@ class UserGraphControlUT : public testing::Test {
 };
 
 TEST_F(UserGraphControlUT, AddGraphInstance_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
-TEST_F(UserGraphControlUT, AddGraphInstance_MultiThread_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+TEST_F(UserGraphControlUT, GetSetCompiledFlag_Failed) {
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
+  EXPECT_NE(ctrl, nullptr);
+  EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
+
+  EXPECT_FALSE(ctrl->GetCompiledFlag(user_graph_id));
+  ctrl->SetCompiledFlag(user_graph_id, true);
+  EXPECT_EQ(ctrl->Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+}
+
+TEST_F(UserGraphControlUT, AddGraphInstance_MultiThread_Success) {
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  CompileContext compile_context(graph_manager);
+
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   ThreadPool thread_pool("tset", 8);
   std::vector<std::future<Status>> futs;
@@ -86,19 +109,20 @@ TEST_F(UserGraphControlUT, AddGraphInstance_MultiThread_Success) {
 
   thread_pool.Destroy();
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(UserGraphControlUT, RunGraphAsync_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
@@ -121,18 +145,19 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Success) {
 
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 TEST_F(UserGraphControlUT, RunGraphAsync_Failed) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
@@ -152,7 +177,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Failed) {
 
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 /**
@@ -163,16 +188,17 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Failed) {
  * 预期： callback函数被执行了10次。表示执行了10次
  * */
 TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   ThreadPool thread_pool("tset", 8);
   std::vector<std::future<Status>> futs;
@@ -227,7 +253,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
   }
 
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
   EXPECT_EQ(callback_times.load(), 10);
 }
 /**
@@ -238,17 +264,18 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
  * 预期： callback函数被执行了10次。表示串行执行了10次（因为只有1个jit executor)
  * */
 TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_OneJitInstance_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
   // one jit instance
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
@@ -300,19 +327,20 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_OneJitInstance_Success) {
   cv_lock.unlock();
   EXPECT_EQ(callback_times.load(), 10);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodesStaticShape();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
@@ -335,20 +363,21 @@ TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_Success) {
 
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_MultiThread_Success) {
-  uint64_t session_id = 0;
-  InnerSession inner_session(session_id, {});
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodesStaticShape();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  CompileContext compile_context(inner_session);
+  CompileContext compile_context(graph_manager);
 
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, graph_manager);
   EXPECT_NE(ctrl, nullptr);
   ThreadPool thread_pool("tset", 8);
   std::vector<std::future<Status>> futs;
@@ -396,7 +425,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_MultiThread_Success) {
   }
 
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 }  // namespace ge
