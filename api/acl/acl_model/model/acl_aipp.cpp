@@ -453,8 +453,8 @@ static aclError GetAndCheckAippOutputShape(const uint32_t modelId, const aclmdlD
                 "AclAippOutputH = %d, ModelAippBatchSize = %ld, ModelAippOutputW = %ld, ModelAippOutputH = %ld.",
                 batchSize, aippOutputW, aippOutputH, mdlOriN, mdlOriW, mdlOriH);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG,
-                std::vector<std::string>({"param", "reason"}),
-                std::vector<std::string>({"dynamic aipp shape", errMsg}));
+                std::vector<const char *>({"param", "reason"}),
+                std::vector<const char *>({"dynamic aipp shape", errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
     } else {
@@ -482,8 +482,8 @@ static aclError GetAndCheckAippParams(const uint32_t modelId, const aclmdlDesc &
             const std::string errMsg = acl::AclErrorLogManager::FormatStr("bigger than max_src_image_size[%lu]",
                 maxSrcImageSize);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG,
-                std::vector<std::string>({"param", "reason"}),
-                std::vector<std::string>({"dynamic aipp size", errMsg}));
+                std::vector<const char *>({"param", "reason"}),
+                std::vector<const char *>({"dynamic aipp size", errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         const aclError ret = GetAndCheckAippOutputShape(modelId, modelDesc, static_cast<size_t>(relatedInputRank),
@@ -506,8 +506,8 @@ static aclError VerifyIndex(const uint32_t modelId, const size_t idx,  aclmdlDes
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("index[%zu] should be smaller than %zu,",
             idx, modelDesc->inputDesc.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                                                  std::vector<std::string>({"param", "value", "reason"}),
-                                                  std::vector<std::string>({"index", std::to_string(idx), errMsg}));
+                                                  std::vector<const char *>({"param", "value", "reason"}),
+                                                  std::vector<const char *>({"index", std::to_string(idx).c_str(), errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;
@@ -982,8 +982,8 @@ aclError aclmdlSetAIPPScfParamsImpl(aclmdlAIPP *aippParmsSet, int8_t scfSwitch,
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("batch_index (%lu) is greater than or "
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"batch_index", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"batch_index", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_CHECK_RANGE_INT(scfSwitch, AIPP_SWITCH_OFF, AIPP_SWITCH_ON);
@@ -1018,8 +1018,8 @@ aclError aclmdlSetAIPPCropParamsImpl(aclmdlAIPP *aippParmsSet, int8_t cropSwitch
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("batch_index (%lu) is greater than or "
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"batch_index", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"batch_index", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_CHECK_RANGE_INT(cropSwitch, AIPP_SWITCH_OFF, AIPP_SWITCH_ON);
@@ -1054,8 +1054,8 @@ aclError aclmdlSetAIPPPaddingParamsImpl(aclmdlAIPP *aippParmsSet, int8_t padding
             "than or equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("batch_index (%lu) is greater "
             "than or equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"batch_index", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"batch_index", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_CHECK_RANGE_INT(paddingSwitch, AIPP_SWITCH_OFF, AIPP_SWITCH_ON);
@@ -1090,8 +1090,8 @@ aclError aclmdlSetAIPPDtcPixelMeanImpl(aclmdlAIPP *aippParmsSet,
     if (batchIndex >= aippBatchParaSize) {
         ACL_LOG_ERROR("[Check][Param]Set batch parameter Failed, batch_index (%lu) is greater than or "
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"InputAIPP", "parameters verification failed"}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"InputAIPP", "parameters verification failed"}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_CHECK_RANGE_INT(dtcPixelMeanChn0, MEAN_CHN_MIN, MEAN_CHN_MAX);
@@ -1122,8 +1122,8 @@ aclError aclmdlSetAIPPDtcPixelMinImpl(aclmdlAIPP *aippParmsSet,
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("batch_index (%lu) is greater than or "
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"batch_index", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"batch_index", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_CHECK_RANGE_FLOAT(dtcPixelMinChn0, MIN_CHN_MIN, MIN_CHN_MAX);
@@ -1157,8 +1157,8 @@ aclError aclmdlSetAIPPPixelVarReciImpl(aclmdlAIPP *aippParmsSet,
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("batch_index (%lu) is greater than or "
             "equal to batch_number (%lu)", batchIndex, aippBatchParaSize);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"batch_index", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"batch_index", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_CHECK_RANGE_FLOAT(dtcPixelVarReciChn0, VR_CHN_MIN, VR_CHN_MAX);
@@ -1192,16 +1192,16 @@ aclError aclmdlSetInputAIPPImpl(uint32_t modelId,
     if (mdlRet != ACL_SUCCESS) {
         ACL_LOG_ERROR("[Check][AippData]Dynamic AIPP data index %zu is invalid, parameters verification failed", index);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("index %zu is invalid", index);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"Dynamic AIPP data index", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"Dynamic AIPP data index", errMsg.c_str()}));
         return mdlRet;
     }
 
     mdlRet = GetAndCheckAippParams(modelId, modelDesc, index, aippParmsSet);
     if (mdlRet != ACL_SUCCESS) {
         ACL_LOG_ERROR("[Check][AippParams]Dynamic AIPP parameters is invalid, parameters verification failed");
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"parameters", "parameters verification failed"}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"parameters", "parameters verification failed"}));
         return mdlRet;
     }
     const aclDataBuffer *const buff = aclmdlGetDatasetBufferImpl(dataset, index);
@@ -1264,8 +1264,8 @@ aclError aclmdlSetAIPPByInputIndexImpl(uint32_t modelId,
     if ((dataset == nullptr) || (index >= dataset->blobs.size())) {
         ACL_LOG_ERROR("[Check][Dataset]input param is invalid, dataset[%p], index[%zu]", dataset, index);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("dataset[%p], index[%zu]", dataset, index);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<std::string>({"param", "reason"}),
-            std::vector<std::string>({"params", errMsg}));
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_AIPP_MSG, std::vector<const char *>({"param", "reason"}),
+            std::vector<const char *>({"params", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     aclmdlInputAippType type = ACL_DATA_WITHOUT_AIPP;
