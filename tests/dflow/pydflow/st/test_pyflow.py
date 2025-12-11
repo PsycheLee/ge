@@ -89,7 +89,7 @@ def func_with_stream_ouput(in0, in1):
 
 class TestPyFlow(unittest.TestCase):
     def test_pyflow_success(self):
-        df.init({"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"})
+        df.init({"ge.exec.deviceId": "0"})
 
         df.msg_type_register.register(
             1026,
@@ -132,7 +132,7 @@ class TestPyFlow(unittest.TestCase):
         os.remove("./test_generate_deploy_info.json")
 
     def test_stream_input(self):
-        df.init({"ge.exec.deviceId": "0", "ge.socVersion": "Ascend310P3"})
+        df.init({"ge.exec.deviceId": "0"})
 
         data0 = df.FlowData()
         data1 = df.FlowData()

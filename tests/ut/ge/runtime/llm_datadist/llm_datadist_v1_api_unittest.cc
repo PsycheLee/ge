@@ -130,7 +130,7 @@ class LlmDataDistUTest : public ::testing::Test {
     }
     LLMLOGI("numa_config_path:%s", numa_config_path);
     std::map<ge::AscendString, ge::AscendString> options = {
-        {"ge.socVersion", "Ascend910B1"},
+        {"ge.socVersion", "TestSocType1"},
         {"ge.graphRunMode", "0"},
         {llm::LLM_OPTION_ROLE, role.c_str()},
         {llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_info.c_str()},
