@@ -56,7 +56,7 @@ void *aclStub::aclGetDataBufferAddrImpl(const aclDataBuffer *dataBuffer)
 
 aclError aclStub::aclDestroyDataBuffer(const aclDataBuffer *dataBuffer)
 {
-    delete dataBuffer;
+    delete (TestAclDataBuffer *)dataBuffer;
     dataBuffer = nullptr;
     return ACL_SUCCESS;
 }
@@ -69,7 +69,7 @@ aclDataBuffer *aclCreateDataBuffer(void *data, size_t size)
 
 aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer)
 {
-    delete dataBuffer;
+    delete (TestAclDataBuffer *)dataBuffer;
     dataBuffer = nullptr;
     return ACL_SUCCESS;
 }
