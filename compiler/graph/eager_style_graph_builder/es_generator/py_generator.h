@@ -244,8 +244,8 @@ except ImportError as e:
       }
     }
 
-    // 如果没有输入则添加owner_graph_builder
-    if (op->GetIrInputs().empty()) {
+    // 添加owner_graph_builder
+    if (op->GetIrInputs().empty() || IsOpInputsAllOptional(op->GetIrInputs())) {
       arg_types.emplace_back(PyGenConstants::kGraphBuilderPtrType);  // EsCGraphBuilder指针
     }
 
