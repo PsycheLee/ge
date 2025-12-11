@@ -396,8 +396,8 @@ Status ModelHelper::SaveModelHeader(std::shared_ptr<OmFileSaveHelper> &om_file_s
   return SUCCESS;
 }
 
-Status ModelHelper::LoadAndStoreOppSo(const std::vector<std::string> &op_so_list, const SoBinType so_bin_type) {
-  for (const auto &op_so : op_so_list) {
+Status ModelHelper::LoadAndStoreOppSo(const std::unordered_set<std::string> &op_so_set, const SoBinType so_bin_type) {
+  for (const auto &op_so : op_so_set) {
     uint32_t bin_len = 0U;
     auto op_so_bin = GetBinDataFromFile(op_so, bin_len);
     GE_ASSERT_NOTNULL(op_so_bin, "open so fail, path=%s", op_so.c_str());
@@ -433,7 +433,8 @@ Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split, bool is
     return FAILED;
   }
 
-  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_so_list, SoBinType::kSpaceRegistry));
+  std::unordered_set<std::string> op_so_set(op_so_list.begin(), op_so_list.end());
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_so_set, SoBinType::kSpaceRegistry));
   return SUCCESS;
 }
 
@@ -548,7 +549,7 @@ Status ModelHelper::SaveOpMasterDeviceSoBin(const GeRootModelPtr &ge_root_model)
   if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kOpMasterDevice)) {
     return SUCCESS;
   }
-  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetOpMasterDeviceSoList(), SoBinType::kOpMasterDevice));
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetOpMasterDeviceSoSet(), SoBinType::kOpMasterDevice));
   GELOGI("[OpMasterDevice]Save to OpSoStore success.");
   return SUCCESS;
 }
@@ -565,7 +566,7 @@ Status ModelHelper::SaveAutofuseSoBin(const GeRootModelPtr &ge_root_model) {
   if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kAutofuse)) {
     return SUCCESS;
   }
-  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetAutofuseSoList(), SoBinType::kAutofuse));
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetAutofuseSoSet(), SoBinType::kAutofuse));
   GELOGI("[AutofuseSo]Save to AutofuseSo success.");
   return SUCCESS;
 }

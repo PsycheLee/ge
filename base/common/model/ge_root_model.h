@@ -145,12 +145,12 @@ struct FixedFeatureMemory {
   bool IsNeedMallocFixedFeatureMemByType(const rtMemType_t rt_mem_type) const;
   HostResourceCenterPtr GetHostResourceCenterPtr() const;
 
-  const std::vector<std::string> &GetOpMasterDeviceSoList() const {
-    return op_master_device_so_list_;
+  const std::unordered_set<std::string> &GetOpMasterDeviceSoSet() const {
+    return op_master_device_so_set_;
   }
 
-  const std::vector<std::string> &GetAutofuseSoList() const {
-    return autofuse_so_list_;
+  const std::unordered_set<std::string> &GetAutofuseSoSet() const {
+    return autofuse_so_set_;
   }
 
   std::shared_ptr<GeRootModel> Fork();
@@ -202,8 +202,8 @@ struct FixedFeatureMemory {
   std::vector<FeatureMemoryPtr> all_feature_memory_;
   std::map<rtMemType_t, FixedFeatureMemory> fixed_feature_mems_;
   HostResourceCenterPtr host_resource_center_ = ge::MakeShared<HostResourceCenter>();;
-  std::vector<std::string> op_master_device_so_list_{};
-  std::vector<std::string> autofuse_so_list_{};
+  std::unordered_set<std::string> op_master_device_so_set_{};
+  std::unordered_set<std::string> autofuse_so_set_{};
 };
 using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
 }  // namespace ge

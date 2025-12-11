@@ -126,18 +126,17 @@ Status GeRootModel::CheckAndSetOpMasterDevice() {
       }
       const auto &so_name = task_def.kernel().so_name();
       GE_ASSERT_TRUE(!so_name.empty(), "task [%u] has not set so_name", task_def.type());
-      if (std::find(op_master_device_so_list_.begin(), op_master_device_so_list_.end(), so_name) ==
-          op_master_device_so_list_.end()) {
+      auto result = op_master_device_so_set_.insert(so_name);
+      if (result.second) {
         GELOGI("[OpMasterDevice]Get so [%s] from model[%u] task[%u] kernel_type[%u].", so_name.c_str(),
                ge_model->GetModelId(), task_def.type(), task_def.kernel().context().kernel_type());
-        op_master_device_so_list_.emplace_back(so_name);
       }
     }
   }
-  if (!op_master_device_so_list_.empty()) {
+  if (!op_master_device_so_set_.empty()) {
     OpSoStoreUtils::SetSoBinType(SoBinType::kOpMasterDevice, so_in_om_);
   }
-  GELOGI("[OpMasterDevice]The num of so is %zu.", op_master_device_so_list_.size());
+  GELOGI("[OpMasterDevice]The num of so is %zu.", op_master_device_so_set_.size());
   return SUCCESS;
 }
 
@@ -169,16 +168,18 @@ Status GeRootModel::CheckAndSetSpaceRegistry() {
 Status GeRootModel::CheckAndSetAutofuseSo() {
   auto nodes = root_graph_->GetAllNodesPtr();
   for (auto node : nodes) {
-    std::string so_path;
-    if (ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path)) {
-      autofuse_so_list_.emplace_back(so_path);
-      GELOGD("Added autofuse so %s.", so_path.c_str());
+    const std::string* so_path_ptr = ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path");
+    if (so_path_ptr != nullptr) {
+      auto result = autofuse_so_set_.insert(*so_path_ptr);
+      if (result.second) {
+          GELOGD("Added autofuse so %s.", (*so_path_ptr).c_str());
+      }
     }
   }
-  if (!autofuse_so_list_.empty()) {
+  if (!autofuse_so_set_.empty()) {
     OpSoStoreUtils::SetSoBinType(SoBinType::kAutofuse, so_in_om_);
   }
-  GELOGI("[AutofuseSo]The num of so is %zu.", autofuse_so_list_.size());
+  GELOGI("[AutofuseSo]The num of so is %zu.", autofuse_so_set_.size());
   return SUCCESS;
 }
 
@@ -318,7 +319,8 @@ std::shared_ptr<GeRootModel> GeRootModel::Fork() {
   ge_root_model->so_info_ = this->so_info_;
   ge_root_model->file_constant_weight_dir_ = this->file_constant_weight_dir_;
   ge_root_model->host_resource_center_ = this->host_resource_center_;
-  ge_root_model->op_master_device_so_list_ = this->op_master_device_so_list_;
+  ge_root_model->op_master_device_so_set_ = this->op_master_device_so_set_;
+  ge_root_model->autofuse_so_set_ = this->autofuse_so_set_;
   return ge_root_model;
 }
 }  // namespace ge
