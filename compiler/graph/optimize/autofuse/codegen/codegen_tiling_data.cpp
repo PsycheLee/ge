@@ -200,15 +200,13 @@ std::string codegen::TilingData::ClassRegister() {
   return ss.str();
 }
 
-
-std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
-                                                               const ascir::NodeView& node) {
+ge::Status codegen::TilingData::GetApiTilingDataName(const ascir::NodeView& node, std::vector<std::string>& api_tiling_data_names) {
   // transpose api tiling data包含的字段：
   // param0, param1, param2, ... param17
-  std::vector<std::string> transpose_params = {"param0", "param1", "param2", "param3", "param4", "param5", "param6", "param7",
+  const std::vector<std::string> transpose_params = {"param0", "param1", "param2", "param3", "param4", "param5", "param6", "param7",
                                                "param8", "param9", "param10", "param11", "param12", "param13",
                                                "param14", "param15", "param16", "param17"};
-  std::vector<std::string> pad_params = {"srcHeight", "srcWidth", "srcOriWidth", "widthWithoutLastBlock", "blocksPerRow",
+  const std::vector<std::string> pad_params = {"srcHeight", "srcWidth", "srcOriWidth", "widthWithoutLastBlock", "blocksPerRow",
                                          "heightTiling", "heightFractal", "heightFractalTail", "mainLoopOffset",
                                          "tailBlockOffset", "tmpBuffer1BlockNum", "tmpBuffer1RowNum",
                                          "tmpBuffer2Offset", "widthTiling", "widthFractal", "widthFractalTail",
@@ -217,14 +215,26 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
                                          "brcbFractalTailRepeatTimes", "brcbFractalTailRepeatTimesTail", "reserved"};
   std::map<std::string, std::vector<std::string>> node_with_api_tiling = {{"Transpose", transpose_params},
                                                                           {"Pad", pad_params}};
-  if (node_with_api_tiling.find(node->GetType()) == node_with_api_tiling.end()) {
+  auto it = node_with_api_tiling.find(node->GetType());
+  if (it == node_with_api_tiling.end()) {
     GELOGE(ge::FAILED, "not supported const api tilingdata node type:%s.", node->GetType().c_str());
+    return ge::FAILED;
+  }
+
+  api_tiling_data_names.assign(it->second.begin(), it->second.end());
+  return ge::SUCCESS;
+}
+
+std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
+                                                               const ascir::NodeView& node) {
+  std::vector<std::string> node_with_api_tiling;
+  if (GetApiTilingDataName(node, node_with_api_tiling) != ge::SUCCESS) {
     return "";
   }
 
   std::stringstream ss;
   bool is_first = true;
-  for (auto &param : node_with_api_tiling[node->GetType()]) {
+  for (auto &param : node_with_api_tiling) {
     std::string param_func_str = GetNameOfGenTilingDataFieldConstDefFunc(param);
     std::string param_func_str_simple = GetNameOfGenTilingDataFieldConstValueFuncSimple(param);
     std::string param_def = param_func_str + "_field_def";
