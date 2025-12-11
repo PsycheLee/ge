@@ -1529,7 +1529,7 @@ void ascir::FunctionGenerator::GenInstantiation(std::stringstream &ss) const {
   ss << "  desc->SetExtAttr(RELATED_OP, op_ptr);" << std::endl;
 }
 bool ascir::FunctionGenerator::GenConnectInputs(std::stringstream &ss, const bool has_optional_input) const {
-  // TODO 这里与GenFunctionDefinition同理，后续删除
+  // 这里与GenFunctionDefinition同理，后续删除
   if (def_.IsStartNode()) {
     return false;
   }

@@ -64,7 +64,7 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
       ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);";
       return ss.str();
     }
-    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
+    for (size_t i = 0U;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
       ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, " << "graph" << std::to_string(i) << "_tiling_key);";
       if (i < (fused_schedule_result.node_idx_to_scheduled_results.size() - 1U)) {
         ss << std::endl;
@@ -80,7 +80,7 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
         (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {
     common_tiling_fileds.push_back("tiling_key");
   } else {
-    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
+    for (size_t i = 0U;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
       common_tiling_fileds.push_back("graph" + std::to_string(i) + "_tiling_key");
     }
   }
@@ -131,7 +131,6 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
       auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
       uint64_t results_size = scheduled_results.size();
       for (uint64_t j = 0; j < results_size; j++) {
-        uint64_t group_size = scheduled_results[j].schedule_groups.size();
         this->ProcessMultiGroup(j, i, scheduled_results[j].schedule_groups, ss1, ss2);
         GELOGI("TilingCaseId:ProcessMultiGroup\n");
       }
@@ -346,7 +345,7 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
   std::set<int64_t> q_ids;
   std::set<int64_t> b_ids;
   std::set<std::string> tmp_tbuf_names;
-  for (int i = 0; i < schedule_group.impl_graphs.size(); i++) {
+  for (size_t i = 0U; i < schedule_group.impl_graphs.size(); i++) {
     auto &graph = schedule_group.impl_graphs[i];
     for (auto size : graph.GetAllSizeVar()) {
       if (size->expr.IsConstExpr()) {
