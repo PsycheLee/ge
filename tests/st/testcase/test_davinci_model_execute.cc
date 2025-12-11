@@ -5708,18 +5708,19 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
                                      model.runtime_param_.mem_size, ge::MemAllocation::Type::FEATURE_MAP, 0U};
   model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
-  const auto op_desc = CreateOpDesc("mc2", "MatmulAllGather", 3, 2);
+  const auto op_desc = CreateOpDesc("mc2", "MatmulAllGather", 3, 3);
   EXPECT_NE(op_desc, nullptr);
   model.op_list_[op_desc->GetId()] = op_desc;
   const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
   model.operator_list_[op_desc->GetId()] = operator_info;
   // ir_def
   op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}};
-  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"z", 1}, {"gather_out", 2}};
   op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
   op_desc->AppendIrInput("x2", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("bias", IrInputType::kIrInputRequired);
   op_desc->AppendIrOutput("y", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("z", IrOutputType::kIrOutputRequired);
   op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
 
   op_desc->MutableInputDesc(1) = nullptr;
@@ -5729,7 +5730,7 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // add aicpu task
   op_desc->SetInputOffset({1000, 3000});
-  op_desc->SetOutputOffset({5000, 6000});
+  op_desc->SetOutputOffset({5000, 5100, 6000});
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
   // tiling_data
@@ -5744,7 +5745,7 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicpu_context.set_op_id(op_desc->GetId());
   aicpu_context.set_op_index(op_desc->GetId());
-  aicpu_context.set_args_format("{#123}{i0}{i1}{}{o0}{o1}{hi.tilefwk0*}{hi.tilefwk1*}{ws*}{overflow_addr}{ws0}{t}");
+  aicpu_context.set_args_format("{#123}{i0}{i1}{}{o0}{}{o2}{hi.tilefwk0*}{hi.tilefwk1*}{ws*}{overflow_addr}{ws0}{t}");
   aicpu_context.set_args_count(12);
   aicpu_kernel->set_so_name("libmc2_aicpu.so");
   aicpu_kernel->set_kernel_name("mc2_aicpu");
