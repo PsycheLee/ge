@@ -36,9 +36,6 @@ Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &cube_node, ge::AscNodePtr &
   auto src_asc_node_attr = cube_node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
   if ((src_asc_node_attr != nullptr) && (dst_asc_node_attr != nullptr)) {
     dst_asc_node_attr->sched = src_asc_node_attr->sched;
-    if (src_asc_node_attr->ir_attr) {
-      dst_asc_node_attr->ir_attr = src_asc_node_attr->ir_attr->Clone();
-    }
   }
   GE_CHECK_NOTNULL(op_desc->MutableOutputDesc(0));
   auto tensor_attr_group = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
