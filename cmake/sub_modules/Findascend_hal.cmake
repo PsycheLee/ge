@@ -48,9 +48,15 @@ find_path(ascend_hal_INCLUDE_DIR
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
+set(HAL_STUB_PATH_SUFFIX "devlib")
+
+if(PRODUCT_SIDE STREQUAL "device")
+    set(HAL_STUB_PATH_SUFFIX "devlib/device")
+endif()
+
 find_library(ascend_hal_stub_SHARED_LIBRARY
     NAMES libascend_hal.so
-    PATH_SUFFIXES devlib
+    PATH_SUFFIXES ${HAL_STUB_PATH_SUFFIX}
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
