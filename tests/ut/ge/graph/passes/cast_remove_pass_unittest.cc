@@ -309,3 +309,47 @@ TEST_F(UtestGraphPassesCastRemovePass, NodeWithMultiOutDataAnchorsButOneOutDataN
   EXPECT_NE(cast1, nullptr);
 }
 
+/*
+ *       data
+ *         |float
+ *        cast  const1
+ *         |fp16  /
+ *         reshape
+ *           |fp16
+ *         cast1
+ *        /float \float
+ *       netoutput
+ *   链路中尾节点为单输出多引用场景。
+ *
+ */
+TEST_F(UtestGraphPassesCastRemovePass, EndNodeMultiConsumer_SUCCESS) {
+  auto builder = ut::GraphBuilder("g2");
+  auto data = builder.AddNode("data", DATA, 0, 1, FORMAT_ND, DT_FLOAT);
+  auto cast = builder.AddNode("cast", CAST, 1, 1, FORMAT_ND, DT_FLOAT);
+  cast->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+
+  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
+  auto reshape = builder.AddNode("reshape", RESHAPE, 2, 1, FORMAT_ND, DT_FLOAT16);
+  auto cast1 = builder.AddNode("cast1", CAST, 1, 1, FORMAT_ND, DT_FLOAT16);
+  cast1->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 2, 1, FORMAT_ND, DT_FLOAT);
+
+  builder.AddDataEdge(data, 0, cast, 0);
+  builder.AddDataEdge(const1, 0, reshape, 1);
+  builder.AddDataEdge(cast, 0, reshape, 0);
+  builder.AddDataEdge(reshape, 0, cast1, 0);
+  builder.AddDataEdge(cast1, 0, netoutput, 0);
+  builder.AddDataEdge(cast1, 0, netoutput, 1);
+  auto compute_graph = builder.GetGraph();
+  compute_graph->SetSessionID(0);
+  EXPECT_EQ(compute_graph->GetDirectNodesSize(), 6);
+
+  auto data_begin_node = compute_graph->FindNode("data");
+  CastRemovePass cast_pass;
+  Status ret = cast_pass.Run(data_begin_node);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetDirectNodesSize(), 4);
+
+  cast1 = compute_graph->FindNode("cast1");
+  EXPECT_EQ(cast1, nullptr);
+}
