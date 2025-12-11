@@ -239,6 +239,7 @@ TEST(CodegenKernel, StoreApiCall_NeetMte3SyncMte2) {
   codegen::StoreApiCall call_1("Store");
   EXPECT_EQ(call_1.Init(store), 0);
   call_1.inputs.push_back(&x1);
+  x1.reads.push_back(&call_1);
   call_1.Generate(kernel.tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
   "DataCopyPadExtend(local_1[0 + 0], local_0, 1, 1, 16 - 1, 0);\n"
