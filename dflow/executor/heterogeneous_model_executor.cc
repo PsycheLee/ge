@@ -570,12 +570,6 @@ Status HeterogeneousModelExecutor::EnqueueInputTensor(const GeTensor &input, con
   const auto tensor_size = input.GetData().GetSize();
   auto device_id = queue_attr.device_id;
   auto queue_id = queue_attr.queue_id;
-  // Enqueue tensor
-  if (!(input_is_no_tiling_[index] || ExecutionRuntime::IsHeterogeneous())) {
-    GE_CHK_STATUS_RET(
-        exchange_service_->Enqueue(device_id, queue_id, tensor_data, tensor_size, control_info),
-        "Failed to enqueue input[%zu], model id = %u, queue id = %u", index, model_id_, queue_id);
-  }
   const auto &tensor_desc = input.GetTensorDesc();
   // Restore the address to the shared memory address requested by tensorflow
   void *buffer = const_cast<void *>(PtrToPtr<uint8_t, void>(tensor_data - sizeof(RuntimeTensorDesc)));
@@ -712,26 +706,17 @@ Status HeterogeneousModelExecutor::EnqueueInputTensors(const std::vector<GeTenso
     const auto tensor_data = input.GetData().GetData();
     const auto tensor_size = input.GetData().GetSize();
     // Enqueue tensor
-    if (input_is_no_tiling_[i] || ExecutionRuntime::IsHeterogeneous()) {
-      const auto &tensor_desc = input.GetTensorDesc();
-      RuntimeTensorDesc runtime_tensor_desc = {};
-      GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor_desc, runtime_tensor_desc));
-      const ExchangeService::BuffInfo tensor_desc_buff = {.addr = &runtime_tensor_desc,
-                                                          .len = sizeof(RuntimeTensorDesc)};
-      const ExchangeService::BuffInfo data_buff = {.addr = ValueToPtr(PtrToValue(tensor_data)), .len = tensor_size};
-      const std::vector<ExchangeService::BuffInfo> buffs = {tensor_desc_buff, data_buff};
-      GELOGI("Enqueue buffs size is %zu, tensor_size is %zu.", buffs.size(), tensor_size);
-      GE_CHK_STATUS_RET(exchange_service_->Enqueue(queue_attr.device_id, queue_attr.queue_id, buffs, control_info),
-                        "Failed to enqueue input[%zu], model id=%u, queue id=%u", i, model_id_, queue_attr.queue_id);
-    } else {
-      GE_CHK_STATUS_RET(exchange_service_->Enqueue(queue_attr.device_id,
-                                                   queue_attr.queue_id,
-                                                   tensor_data,
-                                                   tensor_size,
-                                                   control_info),
-                        "Failed to enqueue input[%zu], model id = %u, queue id = %u",
-                        i, model_id_, queue_attr.queue_id);
-    }
+    const auto &tensor_desc = input.GetTensorDesc();
+    RuntimeTensorDesc runtime_tensor_desc = {};
+    GE_CHK_STATUS_RET(DataFlowExecutorUtils::FillRuntimeTensorDesc(tensor_desc, runtime_tensor_desc));
+    const ExchangeService::BuffInfo tensor_desc_buff = {.addr = &runtime_tensor_desc,
+                                                        .len = sizeof(RuntimeTensorDesc)};
+    const ExchangeService::BuffInfo data_buff = {.addr = ValueToPtr(PtrToValue(tensor_data)), .len = tensor_size};
+    const std::vector<ExchangeService::BuffInfo> buffs = {tensor_desc_buff, data_buff};
+    GELOGI("Enqueue buffs size is %zu, tensor_size is %zu.", buffs.size(), tensor_size);
+    GE_CHK_STATUS_RET(exchange_service_->Enqueue(queue_attr.device_id, queue_attr.queue_id, buffs, control_info),
+                      "Failed to enqueue input[%zu], model id=%u, queue id=%u", i, model_id_, queue_attr.queue_id);
+
     GELOGD("Enqueue input[%zu] successfully, model id = %u, queue id = %u, size = %zu, notiling = %d",
            i, model_id_, queue_attr.queue_id, tensor_size, static_cast<int32_t>(input_is_no_tiling_[i]));
   }
@@ -812,9 +797,7 @@ Status HeterogeneousModelExecutor::DequeueOutputTensors(std::vector<GeTensor> &o
       aligned_ptr = MakeShared<AlignedPtr>(output_tensor_raw_size, kAlignmentVal64);
       GELOGD("MakeShared end size=%" PRId64, output_tensor_raw_size);
       GE_CHECK_NOTNULL(aligned_ptr);
-      if (ExecutionRuntime::IsHeterogeneous()) {
-        control_info.skip_size = sizeof(RuntimeTensorDesc);
-      }
+      control_info.skip_size = sizeof(RuntimeTensorDesc);
     }
 
     const auto deq_ret = DoDequeue(output_tensor, aligned_ptr, control_info, i);
@@ -1647,7 +1630,6 @@ Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_d
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
                          kQueueNeverTimeout, timeout);
   GELOGD("Start to feed raw data for index:%u, raw list size:%zu, timeout:%d", index, raw_data_list.size(), timeout);
-  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   ExchangeService::MsgInfo msg_info{};
   msg_info.msg_type = kRawDataMsg;
   DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(msg_info, info, contains_n_mapping_node_);
@@ -1673,7 +1655,6 @@ Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_d
 
 Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs,
                                             const DataFlowInfo &info, int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
                          kQueueNeverTimeout, timeout);
@@ -1732,7 +1713,6 @@ Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes
 Status HeterogeneousModelExecutor::FeedFlowMsg(const std::vector<uint32_t> &indexes,
                                                const std::vector<FlowMsgPtr> &inputs,
                                                int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
                          kQueueNeverTimeout, timeout);
@@ -1795,7 +1775,6 @@ Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &ind
                                                 std::vector<FlowMsgPtr> &outputs,
                                                 int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
-  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout:%d is invalid, must be >=%d",
                          timeout, kQueueNeverTimeout);
   std::vector<uint32_t> msg_indexs(indexes);
@@ -1844,7 +1823,6 @@ Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &ind
 Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs,
                                              DataFlowInfo &info, int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
-  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout:%d is invalid, must be >=%d",
                          timeout, kQueueNeverTimeout);
   std::vector<uint32_t> fetch_indexs(indexes);
