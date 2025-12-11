@@ -31,8 +31,8 @@ namespace {
             ACL_LOG_ERROR("[Check][File]valueSize[%zu] is invalid, it should be %zu", valueSize, sizeof(int32_t));
             const std::string errMsg = "it should be " + std::to_string(sizeof(int32_t));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
 
@@ -72,8 +72,8 @@ namespace {
             ACL_LOG_ERROR("[Check][ValueSize]valueSize[%zu] is invalid, it should be %zu", valueSize, sizeof(size_t));
             const std::string errMsg = "it should be " + std::to_string(sizeof(size_t));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         const size_t type = *static_cast<const size_t *>(attrValue);
@@ -84,8 +84,8 @@ namespace {
             const std::string errMsg = acl::AclErrorLogManager::FormatStr("it should be in [%d, %d]",
                 ACL_MDL_LOAD_FROM_FILE, ACL_MDL_LOAD_FROM_MEM_WITH_Q);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"*attrValue", std::to_string(type), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"*attrValue", std::to_string(type).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         ACL_LOG_INFO("successfully execute CheckMdlLoadType to check aclmdlLoadType[%zu]", type);
@@ -112,8 +112,8 @@ namespace {
                 valueSize, sizeof(void *));
             const std::string errMsg = "it should be " + std::to_string(sizeof(void *));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         const void *const val = *static_cast<void * const *>(attrValue);
@@ -182,8 +182,8 @@ namespace {
             ACL_LOG_ERROR("[Check][ValueSize]valueSize[%zu] is invalid, it should be %zu", valueSize, sizeof(size_t));
             const std::string errMsg = "it should be " + std::to_string(sizeof(size_t));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         ACL_LOG_INFO("successfully execute CheckMdlLoadSizeAttr");
@@ -246,8 +246,8 @@ namespace {
             ACL_LOG_ERROR("[Check][ValueSize]valueSize[%zu] is invalid, it should be %zu", valueSize, sizeof(void *));
             const std::string errMsg = "it should be " + std::to_string(sizeof(void *));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         ACL_LOG_INFO("successfully execute CheckMdlLoadPtrAttr");
@@ -280,8 +280,8 @@ namespace {
                 valueSize, sizeof(size_t));
             const std::string errMsg = "it should be " + std::to_string(sizeof(size_t));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         const size_t type = *static_cast<const size_t *>(attrValue);
@@ -291,8 +291,8 @@ namespace {
             const std::string errMsg = acl::AclErrorLogManager::FormatStr("it should be in [%d, %d]",
                 ACL_WORKSPACE_MEM_OPTIMIZE_DEFAULT, ACL_WORKSPACE_MEM_OPTIMIZE_INPUTOUTPUT);
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"*attrValue", std::to_string(type), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"*attrValue", std::to_string(type).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         ACL_LOG_INFO("successfully execute CheckMdlLoadReuseZeroCopy to check optimize type[%zu]", type);
@@ -341,8 +341,8 @@ namespace {
             ACL_LOG_ERROR("[Check][File]valueSize[%zu] is invalid, it should be %zu", valueSize, sizeof(int32_t));
             const std::string errMsg = "it should be " + std::to_string(sizeof(int32_t));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         const int32_t streamSyncTimeout = *static_cast<const int32_t *>(attrValue);
@@ -369,8 +369,8 @@ namespace {
             ACL_LOG_ERROR("[Check][File]valueSize[%zu] is invalid, it should be %zu", valueSize, sizeof(int32_t));
             const std::string errMsg = "it should be " + std::to_string(sizeof(int32_t));
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"valueSize", std::to_string(valueSize), errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"valueSize", std::to_string(valueSize).c_str(), errMsg.c_str()}));
             return ACL_ERROR_INVALID_PARAM;
         }
         const int32_t eventSyncTimeout = *static_cast<const int32_t *>(attrValue);
@@ -404,8 +404,8 @@ static bool CheckMdlLoadConfigFromFile(const aclmdlConfigHandle *const handle)
                       "when load type is from file", handle->mdlLoadType);
         const std::string errMsg = "model path is not set in aclmdlConfigHandle when load type is from file";
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"handle", "inner model path", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"handle", "inner model path", errMsg.c_str()}));
         return false;
     }
     if (handle->attrState.find(ACL_MDL_WEIGHT_PATH_PTR) != handle->attrState.end()) {
@@ -413,8 +413,8 @@ static bool CheckMdlLoadConfigFromFile(const aclmdlConfigHandle *const handle)
             handle->mdlLoadType);
         const std::string errMsg = "should not set ACL_MDL_WEIGHT_PATH_PTR";
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"handle", "weight path", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"handle", "weight path", errMsg.c_str()}));
         return false;
     }
     return true;
@@ -427,8 +427,8 @@ static bool CheckMdlLoadConfigFromMem(const aclmdlConfigHandle *const handle)
             handle->mdlLoadType);
         const std::string errMsg = "model memory ptr is not set in aclmdlConfigHandle when load type is from mem";
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"handle", "inner model memory", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"handle", "inner model memory", errMsg.c_str()}));
         return false;
     }
 
@@ -437,8 +437,8 @@ static bool CheckMdlLoadConfigFromMem(const aclmdlConfigHandle *const handle)
             handle->mdlLoadType);
         const std::string errMsg = "model memory size is not set in aclmdlConfigHandle when load type is from mem";
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"handle", "inner model memory size", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"handle", "inner model memory size", errMsg.c_str()}));
         return false;
     }
     if ((handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_MEM_WITH_MEM)) &&
@@ -448,8 +448,8 @@ static bool CheckMdlLoadConfigFromMem(const aclmdlConfigHandle *const handle)
         const std::string errMsg = "should not set ACL_MDL_WEIGHT_PATH_PTR in aclmdlConfigHandle "
                                    "when load type is ACL_MDL_LOAD_FROM_MEM_WITH_MEM";
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"handle", "inner weight path", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"handle", "inner weight path", errMsg.c_str()}));
         return false;
     }
     return true;
@@ -463,8 +463,8 @@ static bool CheckMdlLoadConfigWithQ(const aclmdlConfigHandle *const handle)
             const std::string errMsg = "ACL_MDL_INPUTQ_ADDR_PTR is not set in aclmdlConfigHandle "
                                        "when load type is with queue";
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"handle", "inner inputq addr", errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"handle", "inner inputq addr", errMsg.c_str()}));
             return false;
         }
 
@@ -474,8 +474,8 @@ static bool CheckMdlLoadConfigWithQ(const aclmdlConfigHandle *const handle)
             const std::string errMsg = "ACL_MDL_INPUTQ_NUM_SIZET is not set in aclmdlConfigHandle "
                                        "when load type is with queue";
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"handle", "inner inputq num", errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"handle", "inner inputq num", errMsg.c_str()}));
             return false;
         }
 
@@ -485,8 +485,8 @@ static bool CheckMdlLoadConfigWithQ(const aclmdlConfigHandle *const handle)
             const std::string errMsg = "ACL_MDL_OUTPUTQ_ADDR_PTR is not set in aclmdlConfigHandle "
                                        "when load type is with queue";
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"handle", "inner outputq addr", errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"handle", "inner outputq addr", errMsg.c_str()}));
             return false;
         }
 
@@ -496,8 +496,8 @@ static bool CheckMdlLoadConfigWithQ(const aclmdlConfigHandle *const handle)
             const std::string errMsg = "ACL_MDL_OUTPUTQ_NUM_SIZET is not set in aclmdlConfigHandle "
                                        "when load type is with queue";
             acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-                std::vector<std::string>({"param", "value", "reason"}),
-                std::vector<std::string>({"handle", "inner outputq num", errMsg}));
+                std::vector<const char *>({"param", "value", "reason"}),
+                std::vector<const char *>({"handle", "inner outputq num", errMsg.c_str()}));
             return false;
         }
 
@@ -510,8 +510,8 @@ bool CheckMdlConfigHandle(const aclmdlConfigHandle *const handle)
         ACL_LOG_ERROR("[Find][Type]model load type is not set in aclmdlConfigHandle");
         const std::string errMsg = "ACL_MDL_LOAD_TYPE_SIZET is not set in aclmdlConfigHandle";
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"handle", "inner load type", errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"handle", "inner load type", errMsg.c_str()}));
         return false;
     }
 
@@ -559,8 +559,8 @@ aclError aclmdlSetConfigOptImpl(aclmdlConfigHandle *handle, aclmdlConfigAttr att
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("it should be [%d, %d]",
             static_cast<int32_t>(ACL_MDL_PRIORITY_INT32), static_cast<int32_t>(ACL_MDL_WEIGHT_PATH_PTR));
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"attr", std::to_string(static_cast<int32_t>(attr)), errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"attr", std::to_string(static_cast<int32_t>(attr)).c_str(), errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     aclError ret = paramFunc.checkFunc(attrValue, valueSize);
@@ -625,8 +625,8 @@ aclError aclmdlSetExecConfigOptImpl(aclmdlExecConfigHandle *handle, aclmdlExecCo
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("it should be [%d, %d]",
             static_cast<int32_t>(ACL_MDL_STREAM_SYNC_TIMEOUT), static_cast<int32_t>(ACL_MDL_EVENT_SYNC_TIMEOUT));
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"attr", std::to_string(static_cast<int32_t>(attr)), errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"attr", std::to_string(static_cast<int32_t>(attr)).c_str(), errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
     aclError ret = paramFunc.checkFunc(attrValue, valueSize);

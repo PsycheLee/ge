@@ -52,7 +52,6 @@ struct aclopHandle {
 
 aclError aclopSetModelDirImpl(const char *modelDir)
 {
-    ACL_STAGES_REG(acl::ACL_STAGE_SET, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclopSetModelDir");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDir);
     char_t trustedPath[MMPA_MAX_PATH] = {};
@@ -61,9 +60,9 @@ aclError aclopSetModelDirImpl(const char *modelDir)
         const auto formatErrMsg = acl::AclGetErrorFormatMessage(mmGetErrorCode());
         ACL_LOG_ERROR("[Check][modelDir]path %s is invalid, errMessage is %s.", modelDir, formatErrMsg.c_str());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PATH_MSG,
-            std::vector<std::string>({"path", "reason"}),
-            std::vector<std::string>({modelDir,
-            std::string("cannot convert to realpath: ") + formatErrMsg}));
+            std::vector<const char *>({"path", "reason"}),
+            std::vector<const char *>({modelDir,
+            (std::string("cannot convert to realpath: ") + formatErrMsg).c_str()}));
         return ACL_ERROR_READ_MODEL_FAILURE;
     }
 
@@ -84,14 +83,13 @@ aclError aclopLoadImpl(const void *model, size_t modelSize)
 {
     ACL_PROFILING_REG(acl::AclOpExecProfType::AclopLoad);
 
-    ACL_STAGES_REG(acl::ACL_STAGE_LOAD, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclopLoad");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     if (modelSize == 0UL) {
         ACL_LOG_ERROR("[Check][ModelSize]the value of modelSize[%zu] can't be zero", modelSize);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"modelSize", std::to_string(modelSize), "can't be zero"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"modelSize", std::to_string(modelSize).c_str(), "can't be zero"}));
         return ACL_ERROR_INVALID_PARAM;
     }
     // it is static load, true means no need aging
@@ -182,8 +180,8 @@ aclError aclopExecWithHandleImpl(aclopHandle *handle,
         const std::string errMsg =
             acl::AclErrorLogManager::FormatStr("input num mismatch: expect %d", opHandle.numInputs);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"input num", std::to_string(numInputs), errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"input num", std::to_string(numInputs).c_str(), errMsg.c_str()}));
         return ACL_ERROR_OP_INPUT_NOT_MATCH;
     }
 
@@ -192,8 +190,8 @@ aclError aclopExecWithHandleImpl(aclopHandle *handle,
         const std::string errMsg =
             acl::AclErrorLogManager::FormatStr("input num mismatch: expect %d", opHandle.numOutputs);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"output num", std::to_string(numOutputs), errMsg}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"output num", std::to_string(numOutputs).c_str(), errMsg.c_str()}));
         return ACL_ERROR_OP_OUTPUT_NOT_MATCH;
     }
 
@@ -211,7 +209,6 @@ aclError aclopExecuteImpl(const char *opType,
                       aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclOpExecProfType::AclopExecute);
-    ACL_STAGES_REG(acl::ACL_STAGE_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclopExecute");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(opType);
     ACL_REQUIRES_NON_NEGATIVE_WITH_INPUT_REPORT(numInputs);
@@ -252,7 +249,6 @@ aclError aclopExecuteV2Impl(const char *opType,
 {
     ACL_PROFILING_REG(acl::AclOpExecProfType::AclopExecuteV2);
 
-    ACL_STAGES_REG(acl::ACL_STAGE_EXEC, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclopExecuteV2");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(opType);
     ACL_REQUIRES_NON_NEGATIVE(numInputs);
@@ -346,8 +342,8 @@ aclError aclopSetMaxOpQueueNumImpl(uint64_t maxOpNum)
     if (maxOpNum == 0UL) {
         ACL_LOG_ERROR("[Check][maxOpNum]maxOpNum must be positive, maxOpNum = %lu", maxOpNum);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"maxOpNum", std::to_string(maxOpNum), "must be positive"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"maxOpNum", std::to_string(maxOpNum).c_str(), "must be positive"}));
         return ACL_ERROR_INVALID_PARAM;
     }
     ACL_LOG_INFO("max_op_num is set [%lu]", maxOpNum);
@@ -618,8 +614,8 @@ static aclError AddDataInput(const aclTensorDesc *const inputDesc,
     if (tensorSize == 0UL) {
         ACL_LOG_ERROR("[Check][TensorSize]tensorSize must be positive, tensorSize = %zu", tensorSize);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<std::string>({"param", "value", "reason"}),
-            std::vector<std::string>({"tensorSize", std::to_string(tensorSize), "must be positive"}));
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"tensorSize", std::to_string(tensorSize).c_str(), "must be positive"}));
         return ACL_ERROR_INVALID_PARAM;
     }
     auto args = std::unique_ptr<uint8_t[]>(new(std::nothrow) uint8_t[tensorSize]);
@@ -692,7 +688,6 @@ aclError aclopInferShapeImpl(const char *opType,
                          aclTensorDesc *outputDesc[],
                          aclopAttr *attr)
 {
-    ACL_STAGES_REG(acl::ACL_STAGE_INFER, acl::ACL_STAGE_DEFAULT);
     ACL_LOG_INFO("start to execute aclopInferShape");
     ACL_PROFILING_REG(acl::AclOpExecProfType::AclopInferShape);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(opType);
