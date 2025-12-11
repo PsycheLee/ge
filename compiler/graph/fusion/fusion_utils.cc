@@ -13,6 +13,7 @@
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 #include "graph/ge_context.h"
 #include "common/util.h"
+#include "common/types.h"
 #include "nlohmann/json.hpp"
 #include "fusion_utils.h"
 
@@ -36,9 +37,7 @@ std::string SwitchToString(const std::map<string, bool> &pass_name_2_switches) {
 
 Status ReadJsonFile(const std::string &file_real_path, nlohmann::json &json_obj) {
   std::ifstream file_stream(file_real_path);
-  GE_MAKE_GUARD(file_guard, [&file_stream]() {
-    file_stream.close();
-  });
+  GE_MAKE_GUARD(file_guard, [&file_stream]() { file_stream.close(); });
 
   try {
     GE_WARN_ASSERT(file_stream.is_open(), "Failed to open json file[%s], File is already opened",
@@ -49,8 +48,8 @@ Status ReadJsonFile(const std::string &file_real_path, nlohmann::json &json_obj)
     return FAILED;
   }
   // check whether write file error.
-  GE_CHK_BOOL_RET_STATUS(file_stream.good(), FAILED, "Failed to read json file[%s], error msg = %s", file_real_path.c_str(),
-                         strerror(errno));
+  GE_CHK_BOOL_RET_STATUS(file_stream.good(), FAILED, "Failed to read json file[%s], error msg = %s",
+                         file_real_path.c_str(), strerror(errno));
   GELOGD("Read json file[%s] success", file_real_path.c_str());
   return SUCCESS;
 }
@@ -89,7 +88,24 @@ Status ParseFusionSwitchFile(const string &fusion_switch_json_file, std::map<str
   return SUCCESS;
 }
 
-} // namespace
+std::vector<NodePtr> ToNodePtrs(const std::vector<GNode> &nodes) {
+  std::vector<NodePtr> node_ptrs;
+  for (const auto &node : nodes) {
+    node_ptrs.emplace_back(NodeAdapter::GNode2Node(node));
+  }
+  return node_ptrs;
+}
+
+std::shared_ptr<ComputeGraph> GetOwnerGraphOfMatchResult(const std::unique_ptr<MatchResult> &match_result) {
+  const auto matched_nodes = match_result->GetMatchedNodes();
+  if (matched_nodes.empty()) {
+    return nullptr;
+  }
+  auto node = NodeAdapter::GNode2Node(*matched_nodes.begin());
+  return node->GetOwnerComputeGraph();
+}
+}  // namespace
+std::unordered_map<ComputeGraphPtr, CycleDetectorSharedPtr> FusionUtils::graph_2_cycle_detectors_;
 Status FusionUtils::MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> &replacement,
                                                    const std::unique_ptr<SubgraphBoundary> &subgraph,
                                                    const std::string &pass_name) {
@@ -134,7 +150,7 @@ std::map<string, bool> FusionUtils::ParseFusionSwitch() {
   if (fusion_switch_file_path.empty()) {
     return {};
   }
-  const auto fusion_switch_real_path =  RealPath(fusion_switch_file_path.c_str());
+  const auto fusion_switch_real_path = RealPath(fusion_switch_file_path.c_str());
   if (fusion_switch_real_path.empty()) {
     GELOGD("Fusion switch config real path of %s is empty", fusion_switch_file_path.c_str());
     return {};
@@ -145,5 +161,54 @@ std::map<string, bool> FusionUtils::ParseFusionSwitch() {
   GELOGD("[FusionSwitch] is %s", SwitchToString(pass_name_2_switches).c_str());
   return pass_name_2_switches;
 }
+
+void FusionUtils::ResetCycleDetectors() {
+  graph_2_cycle_detectors_.clear();
 }
+
+CycleDetectorSharedPtr FusionUtils::GetOrCreateCycleDetector(const ComputeGraphPtr &curr_graph) {
+  auto iter = graph_2_cycle_detectors_.find(curr_graph);
+  if (iter != graph_2_cycle_detectors_.end()) {
+    return iter->second;
+  }
+  GE_ASSERT_SUCCESS(curr_graph->TopologicalSorting());
+  auto detector = GraphUtils::CreateSharedCycleDetector(curr_graph);
+  graph_2_cycle_detectors_[curr_graph] = detector;
+  return detector;
+}
+
+bool FusionUtils::WillCauseCycleIfFuse(const std::unique_ptr<MatchResult> &match_result) {
+  const auto matched_nodes = ToNodePtrs(match_result->GetMatchedNodes());
+  if (matched_nodes.empty()) {
+    return false;
+  }
+
+  const auto owner_graph = (*matched_nodes.begin())->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(owner_graph);
+  auto detector = GetOrCreateCycleDetector(owner_graph);
+  GE_ASSERT_NOTNULL(detector);
+  if (detector->HasDetectedCycle({matched_nodes})) {
+    return true;
+  }
+  return false;
+}
+
+Status FusionUtils::UpdateToCycleDetector(const std::unique_ptr<MatchResult> &match_result, const unique_ptr<Graph> &replacement) {
+  auto replacement_graph = GraphUtilsEx::GetComputeGraph(*replacement);
+  std::vector<NodePtr> replacement_nodes;
+  for (const auto &node : replacement_graph->GetDirectNode()) {
+    if (OpTypeUtils::IsDataNode(node->GetTypePtr()) || (strcmp(node->GetTypePtr(), NETOUTPUT) == 0)) {
+      continue;
+    }
+    replacement_nodes.emplace_back(node);
+  }
+
+  auto owner_graph = GetOwnerGraphOfMatchResult(match_result);
+  GE_ASSERT_NOTNULL(owner_graph);
+  auto detector = GetOrCreateCycleDetector(owner_graph);
+  GE_ASSERT_NOTNULL(detector);
+  detector->Update(owner_graph, replacement_nodes);
+  return SUCCESS;
+}
+} // namespace fusion
 }  // namespace ge
