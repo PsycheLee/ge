@@ -95,9 +95,13 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     // 如果此处不删除属性，会造成后续自动拆分时把CMO的拓扑id作为断开点，使得原本可以融合一个的sk（通过sk和外部的同步机制保证顺序）拆分成多个
     if (need_del_attr) {
       op_desc->DelAttr(super_scope_key);
-      GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, "
+      std::string unsupported_reason = no_support_sk_fusion ?
+           "can not fusion, maybe it is tbe or tik operator, please replace to ascendc operator and specify super_kernel_scope" :
+           "can not fusion, please check your super_kernel_scope";
+      GEEVENT("find super kernel sub op %s(%s) %s, super_scope_name %s, stream_id %ld, "
           "cur_pos %zu, topo id %ld, so delete attr",
-          op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos, op_desc->GetId());
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), unsupported_reason.c_str(), super_scope_name.c_str(), stream_id,
+          cur_pos, op_desc->GetId());
       ori_super_nodes_delete_id_[super_scope_name][stream_id].emplace_back(op_desc->GetId());
       continue;
     }
@@ -263,20 +267,21 @@ Status SuperKernelPass::SelectFusionScope() {
         (void)AttrUtils::GetStr(cur_node->GetOpDesc(), super_scope_key, super_scope_name);
         int64_t support = 0;
         (void)AttrUtils::GetInt(cur_node->GetOpDesc(), "supportSuperKernel", support);
-        bool need_cut = (super_scope_name != cur_scope_str) ||
-                        ((support != 1) && !IsHcomOpSupportSk(cur_node->GetOpDescBarePtr()));
+        const bool no_support_sk_fusion = (support != 1) && !IsHcomOpSupportSk(cur_node->GetOpDescBarePtr());
+        std::string unsupported_reason = no_support_sk_fusion ?
+            "can not fusion, maybe it is tbe or tik operator, please replace to ascendc operator and specify super_kernel_scope" :
+            "can not fusion, please check your super_kernel_scope";
+        const bool need_cut = (super_scope_name != cur_scope_str) || no_support_sk_fusion;
         if (need_cut) {
           const auto check_val = super_kernel_scope_options_[cur_scope_str];
-          GEEVENT("node %s stream id %ld index %zu scope %s, target scope %s, can not fusion, id is %ld, "
-              "supportSuperKernel is %ld, check_val %s", cur_node->GetNamePtr(), cur_stream_id, i,
-              super_scope_name.c_str(), cur_scope_str.c_str(), cur_node->GetOpDesc()->GetId(),
-              support, check_val.c_str());
-          GE_ASSERT_TRUE((check_val != "abort"), "In abort check scene, node %s can not fusion in scope %s, "
-                         "please check your super_kernel_scope or ensure it can be super kernel fusion",
-                         cur_node->GetNamePtr(), cur_scope_str.c_str());
+          GEEVENT("node %s %s. stream id %ld index %zu, target scope %s, topo id is %ld.",
+                  cur_node->GetNamePtr(), unsupported_reason.c_str(), cur_stream_id, i,
+                  cur_scope_str.c_str(), cur_node->GetOpDesc()->GetId());
+          GE_ASSERT_TRUE((check_val != "abort"), "In abort check scene, node %s %s, target scope %s",
+              cur_node->GetNamePtr(), unsupported_reason.c_str(), cur_scope_str.c_str());
           if (check_val == "bypass") {
-            GELOGW("current node %s can not fusion in scope %s, please check your super_kernel_scope or "
-                "ensure it can be super kernel fusion", cur_node->GetNamePtr(), cur_scope_str.c_str());
+            GELOGW("current node %s %s, target scope %s",
+                   cur_node->GetNamePtr(), unsupported_reason.c_str(), cur_scope_str.c_str());
           } else {
             scope_cut_id[cur_scope_str].emplace_back(cur_node->GetOpDesc()->GetId());
           }
