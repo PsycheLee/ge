@@ -137,7 +137,8 @@ ge::Status BrcInlineTemplateV2::AlignAssociateNodes(const ge::AscGraph &graph, c
  * 2. 若满足brc inline，则将本brc节点删掉，计数+1。继续查找其他brc节点
  * 3. 最后，若计数>0，返回成功；否则返回失败。
  */
-ge::Status BrcInlineTemplateV2::Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+ge::Status BrcInlineTemplateV2::Generate([[maybe_unused]] const ge::AscGraph &origin_graph,
+                                         [[maybe_unused]] const ge::AscGraph &based_case,
                                          ge::AscGraph &new_case) {
   int32_t brc_inlined_count = 0;
   for (const auto &node : new_case.GetAllNodes()) {
@@ -162,8 +163,9 @@ ge::Status BrcInlineTemplateV2::Generate(const ge::AscGraph &origin_graph, const
   return brc_inlined_count == 0 ? ge::FAILED : ge::SUCCESS;
 }
 
-bool BrcInlineTemplateV2::NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
-                                            const ge::AscGraph &new_case) {
+bool BrcInlineTemplateV2::NeedDropBasedCase([[maybe_unused]] const ge::AscGraph &origin_graph,
+                                            [[maybe_unused]] const ge::AscGraph &based_case,
+                                            [[maybe_unused]] const ge::AscGraph &new_case) {
   return false;
 }
 

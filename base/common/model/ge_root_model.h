@@ -63,7 +63,7 @@ struct FixedFeatureMemory {
     model_id_ = model_id;
     const std::lock_guard<std::mutex> lock(model_ids_mutex_);
     // cached for removement
-    model_ids_.emplace_back(model_id);
+    (void)model_ids_.emplace_back(model_id);
   }
 
   uint32_t GetModelId() const { return model_id_; }

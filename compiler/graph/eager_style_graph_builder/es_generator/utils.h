@@ -22,6 +22,7 @@ namespace es {
 bool IsOpSkip(const std::string &op_type);
 bool IsOpSupport(const OpDescPtr &op, const char **reason);
 bool IsOpExclude(const string &op_type, vector<std::string> &exlude_ops);
+bool IsOpInputsAllOptional(const std::vector<std::pair<std::string, IrInputType>> &input_infos);
 void WriteOut(const char *file_path, const std::stringstream &ss);
 class NotSupportException : public std::exception {
  public:

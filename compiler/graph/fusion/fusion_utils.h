@@ -9,12 +9,14 @@
 
 #ifndef CANN_GRAPH_ENGINE_FUSION_UTILS_H
 #define CANN_GRAPH_ENGINE_FUSION_UTILS_H
+#include <queue>
 #include "common/checker.h"
 #include "graph/node.h"
 #include "graph/anchor.h"
 #include "graph/utils/node_adapter.h"
+#include "graph/utils/graph_utils.h"
 #include "ge/fusion/subgraph_boundary.h"
-#include <queue>
+#include "ge/fusion/match_result.h"
 
 namespace ge {
 namespace fusion {
@@ -28,6 +30,18 @@ class FusionUtils {
   static std::string GetFusionSwitchFileFromOption();
 
   static std::map<string, bool> ParseFusionSwitch();
+
+  // 使用detector前后需要重置状态，确保当前detector掌握图的最新状态
+  static void ResetCycleDetectors();
+
+  static CycleDetectorSharedPtr GetOrCreateCycleDetector(const ComputeGraphPtr &curr_graph);
+
+  static bool WillCauseCycleIfFuse(const std::unique_ptr<MatchResult> &match_result);
+
+  static Status UpdateToCycleDetector(const std::unique_ptr<MatchResult> &match_result, const std::unique_ptr<Graph> &replacement);
+
+ private:
+  static std::unordered_map<ComputeGraphPtr, CycleDetectorSharedPtr> graph_2_cycle_detectors_;
 };
 
 struct InnerSubgraphBoundary {

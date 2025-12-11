@@ -7,7 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"
-#include "es_all_ops.h"
+#include "es_Add.h"
+#include "es_Sigmoid.h"
 #include <memory>
 using namespace ge;
 using namespace ge::es;
@@ -33,10 +34,14 @@ namespace {
 }
 namespace es_showcase {
   std::unique_ptr<ge::Graph> MakeSigmoidAddGraphByEs() {
+    // 1、创建图构建器
     auto graph_builder = std::make_unique<EsGraphBuilder>("MakeSigmoidAddGraph");
+    // 2、创建输入节点
     auto input = graph_builder->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_ND, {2, 3});
     auto result = MakeSigmoidAddGraph(input);
+    // 3、设置输出
     (void) graph_builder->SetOutput(result, 0);
+    // 4、构建图
     return graph_builder->BuildAndReset();
   }
 

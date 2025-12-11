@@ -285,6 +285,7 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
     std::vector<AttAxisPtr> tiling_R_arg_list;
     TuningSpacePtr tuning_space = ge::MakeShared<TuningSpace>();
     GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
+    tuning_space->cache_line_config = &model_info.cache_line_config;
     GetThreadLocalContext().SetOption(options);
     GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     if (IsAxesReorderAlgorithm()) {

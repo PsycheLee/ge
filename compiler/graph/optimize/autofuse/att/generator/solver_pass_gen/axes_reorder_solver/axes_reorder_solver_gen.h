@@ -143,6 +143,9 @@ namespace att {
     void SetTilingScheduleConfigTable(const TilingScheduleConfigTable *tiling_schedule_config_table) {
       tiling_schedule_config_table_ = tiling_schedule_config_table;
     }
+    void SetCacheLineConfig(const vector<CacheLineConfig> *cache_line_config) {
+      cache_line_config_ = cache_line_config;      
+    }
     void SetEnableParallel(bool enable_parallel) {
       enable_group_parallel_ = enable_parallel;
     }
@@ -156,6 +159,7 @@ namespace att {
     bool NeedUBMultiCoreBalance();
     std::string GenObjFunc();
     std::string GenUBThresholdFunc();
+    std::string GenUBSizeCacheLineFunc();
     std::string GenPgoSolverClassImpl(const std::string& className) const;
     std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
@@ -218,6 +222,7 @@ namespace att {
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
     std::string arrange_code_;
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
+    const vector<CacheLineConfig> *cache_line_config_ {nullptr};
     bool enable_group_parallel_{false};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);

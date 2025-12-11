@@ -63,7 +63,7 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   return true;
 }
 
-bool SliceSplitFusionStrategy::CanNotMergeSlice(const NodePtr &node1, const NodePtr &node2) {
+bool SliceSplitFusionStrategy::CanNotMergeSlice(const NodePtr &node1, const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
 

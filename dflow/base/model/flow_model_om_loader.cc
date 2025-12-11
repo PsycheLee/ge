@@ -275,6 +275,14 @@ bool FlowModelOmLoader::CheckFilePathValid(const std::string &base_dir, const st
   return real_check_dir.find(base_dir) == 0UL;
 }
 
+Status FlowModelOmLoader::TransModelDataToComputeGraph(const ge::ModelData &model_data, ge::ComputeGraphPtr &root_graph) {
+  ModelHelper model_helper;
+  GE_CHK_STATUS_RET(model_helper.LoadRootModel(model_data), "[Load][RootModel] failed.");
+  root_graph = model_helper.GetGeRootModel()->GetRootGraph();
+  GE_CHECK_NOTNULL(root_graph);
+  return SUCCESS;
+}
+
 Status FlowModelOmLoader::LoadToFlowModel(const ge::ModelData &model_data, FlowModelPtr &flow_model,
                                           const std::string &split_om_data_path) {
   OmFileLoadHelper om_file_load_helper;

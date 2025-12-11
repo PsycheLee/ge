@@ -25,6 +25,7 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/graph.h"
+#include "graph/operator_reg.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
@@ -204,6 +205,21 @@ TEST_F(UtestAiCoreNodeExecutor, callback_success) {
   cb_func(cb_args);
   (void)rtEventDestroy((rtEvent_t)entry.first);
 }
+
+// Used by test_Load_Task_without_task_def
+REG_OP(Conv2D)
+    .INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT8, DT_BF16, DT_HIFLOAT8}))
+    .INPUT(filter, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT8, DT_BF16, DT_HIFLOAT8}))
+    .OPTIONAL_INPUT(bias, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_INT32}))
+    .OPTIONAL_INPUT(offset_w, TensorType({DT_INT8}))
+    .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16, DT_HIFLOAT8}))
+    .REQUIRED_ATTR(strides, ListInt)
+    .REQUIRED_ATTR(pads, ListInt)
+    .ATTR(dilations, ListInt, {1, 1, 1, 1})
+    .ATTR(groups, Int, 1)
+    .ATTR(data_format, String, "NHWC")
+    .ATTR(offset_x, Int, 0)
+    .OP_END_FACTORY_REG(Conv2D)
 
 TEST_F(UtestAiCoreNodeExecutor, test_Load_Task_without_task_def) {
   map<std::string, std::string> options;

@@ -16,7 +16,7 @@
 
 #include "graph/types.h"
 #include "register/register.h"
-#include "common/ge_common/debug/log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/scope_guard.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 

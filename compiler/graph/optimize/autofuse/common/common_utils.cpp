@@ -143,7 +143,6 @@ ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &workspace_nodes) 
   ge::Expression ws_size = ge::Symbol(0);
   if (workspace_nodes->inputs().size() > 0) {
     auto in = workspace_nodes->inputs[0U];
-    int64_t tensor_id = in.attr.mem.tensor_id;
     auto in_size = GetTensorSize(in);
     ws_size = ge::sym::Max(ws_size, in_size);
   }

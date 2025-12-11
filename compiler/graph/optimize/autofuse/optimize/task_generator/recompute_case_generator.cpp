@@ -247,7 +247,7 @@ Status RecomputeCaseGenerator::DoGraphSplit(ge::AscGraph &graph) const {
   return ge::SUCCESS;
 }
 
-bool RecomputeCaseGenerator::IsRecomputableNode(ascir::HintGraph &hint_graph, ge::AscNode *const node) const {
+bool RecomputeCaseGenerator::IsRecomputableNode(ascir::HintGraph &hint_graph, ge::AscNode *node) const {
   if (node->attr.api.type == ge::ApiType::kAPITypeBuffer) {
     return true;
   }

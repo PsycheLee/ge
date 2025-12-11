@@ -152,7 +152,7 @@ void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node) {
 /**
  * 把node及node的所有父节点标记为可缓存
  */
-void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node, const ge::ExecuteCondition condition) {
+void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node, [[maybe_unused]] const ge::ExecuteCondition condition) {
   std::queue<ge::NodePtr> queue;
   queue.push(node);
   while (!queue.empty()) {
@@ -182,7 +182,7 @@ void NodeCacheMarker::MarkNodesCacheableUpBottom(const ge::NodePtr &node) {
   queue.push(node);
   while (!queue.empty()) {
     const auto &tmp_node = queue.front();
-    const auto exec_condition = ascgen_utils::GetNodeExecCondition(tmp_node);
+    [[maybe_unused]] const auto exec_condition = ascgen_utils::GetNodeExecCondition(tmp_node);
     queue.pop();
     for (const auto &out_node : tmp_node->GetOutDataNodes()) {
       // 若子节点为多输入，则不会缓存

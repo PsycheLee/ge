@@ -22,6 +22,20 @@
 #include "api_perf_register/api_perf_factory.h"
 namespace att {
 namespace {
+ge::Status GetBlockCount(const NodeDetail &node_info, vector<CacheLineConfig> *cache_line_config) {
+  if (cache_line_config != nullptr) {    
+    auto dims = node_info.input_dims;
+    Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+    auto iter1 = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+    GE_ASSERT_TRUE(iter1 != kDataTypeSizeMap.end());
+    Expr dim_product_byte = ge::sym::Mul(dim_product, iter1->second);
+    if (!dim_product_byte.IsConstExpr()) {
+      cache_line_config->push_back({node_info.name, dim_product_byte, 64});
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status GetLoadCase(const NodeDetail &node_info, Expr &blk, int32_t &use_case) {
   size_t dim_size = node_info.input_dims.size();
   auto iter1 = kBlkEleMap.find(node_info.input_dtype[0]);
@@ -60,6 +74,7 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.input_dims, node_info.gm_stride}, res_stride));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, blk, use_case));
+  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
   if (use_case == kCaseOne) {
     perf.pipe_res[PipeType::AIV_MTE2] = res_normal + res_stride;
   } else if (use_case == kCaseTwo) {
@@ -81,13 +96,13 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
-  int32_t use_case;
   Expr res_stride;
   GELOGD("Dma with Load: %s", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_normal));
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.input_dims, node_info.gm_stride}, res_stride));
+  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
   perf.pipe_res[PipeType::AIV_MTE3] = res_normal + res_stride;
   return ge::SUCCESS;
 }
@@ -97,6 +112,7 @@ ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   GELOGD("Dma with nddma: %s", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kNddma, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res));
+  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
   perf.pipe_res[PipeType::AIV_MTE2] = res;
   return ge::SUCCESS;
 }

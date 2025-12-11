@@ -16,7 +16,6 @@
 
 #ifndef AUTOFUSE_ASCENDC_REGBASE_PERF_H
 #define AUTOFUSE_ASCENDC_REGBASE_PERF_H
-#include "ascir_api_perf_v2.h"
 #include "api_perf_register/utils/vf_perf_utils.h"
 #include "api_perf_register/utils/api_perf_utils.h"
 namespace att {

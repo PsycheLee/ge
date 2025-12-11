@@ -181,7 +181,7 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tenso
 
 void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
                   bool need_swap) {
-  int64_t total_len = data_copy_param.repeats.size();
+  size_t total_len = data_copy_param.repeats.size();
   if (total_len <= kDmaMaxLen && need_swap) {
     GELOGI("Can't swap data copy outer_for.");
     return;
@@ -488,6 +488,22 @@ bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_
   }
   dtype_size = std::to_string(max_dtype_size);
   return true;
+}
+
+void GenerateLinkStoreEventCode(const Tensor& ub, const std::string& offset_str, std::stringstream& ss) {
+  std::hash<std::string> hasher;
+  [[maybe_unused]] size_t hasher_value = hasher(offset_str);
+  
+  std::stringstream ss_event_id;
+  std::stringstream ss_sync_flag_id;
+  ss_event_id << ub << "_e_mte3_2_mte2_" << offset_str;
+  ss_sync_flag_id << ub << "_s_mte3_2_mte2_" << offset_str;
+  
+  ss << "auto " << ss_event_id.str() << " = tpipe.AllocEventID<HardEvent::MTE3_MTE2>();" << std::endl;
+  ss << "TQueSync<PIPE_MTE3, PIPE_MTE2> " << ss_sync_flag_id.str() << ";" << std::endl;
+  ss << ss_sync_flag_id.str() << ".SetFlag(" << ss_event_id.str() << ");" << std::endl;
+  ss << ss_sync_flag_id.str() << ".WaitFlag(" << ss_event_id.str() << ");" << std::endl;
+  ss << "tpipe.ReleaseEventID<HardEvent::MTE3_MTE2>(" << ss_event_id.str() << ");" << std::endl;
 }
 
 }  // namespace codegen

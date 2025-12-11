@@ -17,12 +17,11 @@
 #include "exe_time_pass.h"
 #include "base/att_const_values.h"
 #include "common/common_utils.h"
-#include "ascir_ops_utils.h"
 #include "ascir_ops.h"
 
 namespace att {
 namespace {
-void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
+[[maybe_unused]] void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
   for (const auto &arg : expr.FreeSymbols()) {
     used_args.emplace_back(arg);
   }

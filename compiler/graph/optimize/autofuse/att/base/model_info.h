@@ -168,9 +168,19 @@ struct TradeOffConfig {
   double core_num_ratio = 0.8;
 };
 
+struct CacheLineConfig {
+  std::string node_name;
+  Expr cache_line_expr;
+  uint32_t cache_line_size;
+  std::string ToString() const {
+    return "node: " + node_name + ", expr: " + Str(cache_line_expr) + ", size: " + std::to_string(cache_line_size);
+  }
+};
+
 class TilingScheduleConfigTable {
  public:
   [[nodiscard]] virtual bool IsEnableBlockLoopAutoTune() const = 0;
+  [[nodiscard]] virtual bool IsEnableCacheLineCheck() const = 0;
   [[nodiscard]] virtual TradeOffConfig GetTradeOffConfig() const = 0;
   [[nodiscard]] virtual TilingScheduleConfigPriority GetConfigPriority() const {
     return TilingScheduleConfigPriority::kDefaultPriority;
@@ -214,6 +224,7 @@ struct ModelInfo {
   std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
   bool enable_group_parallel{false}; // 使能group并行
   std::vector<Expr> sizes{}; // 图原始Sizes信息
+  vector<CacheLineConfig> cache_line_config; // load/store/nddma节点的cache配置信息
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 

@@ -87,11 +87,11 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   size_t pos = dst_offset.rfind('+');
   std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
   x2_offset.erase(0, x2_offset.find_first_not_of(" "));
-  if (this->axis + 1 > x1.axis_size.size()) {
+  if (this->axis + 1 > static_cast<int64_t>(x1.axis_size.size())) {
     GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d)", this->axis, x1.axis_size.size());
     return ge::FAILED;
   }
-  if (this->axis + 1 != x1.axis_size.size()) {
+  if (this->axis + 1 != static_cast<int64_t>(x1.axis_size.size())) {
     ss << GenerateNonLastAxisGather(current_axis, inputs, outputs, this->axis, tpipe);
   } else {
     if (x1.axis_size.size() == 1) {

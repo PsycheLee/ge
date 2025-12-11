@@ -1454,13 +1454,17 @@ TEST_F(UtestStreamAllocator, test_add_task_num_by_hccl_task_num) {
   hccl_op_desc->AddInputDesc(desc_temp);
   hccl_op_desc->AddOutputDesc(desc_temp);
   AttrUtils::SetInt(hccl_op_desc, ATTR_NAME_HCCL_TASK_NUM, hccl_node_task_num);
+  AttrUtils::SetInt(hccl_op_desc, ATTR_NAME_HCCL_ATTACHED_TASK_NUM, hccl_node_task_num);
   auto hccl_node = root_graph->AddNode(hccl_op_desc);
 
   Graph2SubGraphInfoList subgraphs;
   int64_t task_num = 0;
   StreamAllocator stream_allocator(root_graph, subgraphs);
-  stream_allocator.AddTaskNum(hccl_node, task_num, 0U);
+  stream_allocator.AddTaskNum(hccl_node, task_num, 0U, false);
   EXPECT_EQ(task_num, hccl_node_task_num);
+  int64_t attached_task_num = 0;
+  stream_allocator.AddTaskNum(hccl_node, attached_task_num, 0U, true);
+  EXPECT_EQ(attached_task_num, hccl_node_task_num);
 }
 
 TEST_F(UtestStreamAllocator, test_add_task_num_by_sqe_num) {
@@ -1479,7 +1483,7 @@ TEST_F(UtestStreamAllocator, test_add_task_num_by_sqe_num) {
   Graph2SubGraphInfoList subgraphs;
   int64_t task_num = 0;
   StreamAllocator stream_allocator(root_graph, subgraphs);
-  stream_allocator.AddTaskNum(memcpy_node, task_num, 0U);
+  stream_allocator.AddTaskNum(memcpy_node, task_num, 0U, false);
   EXPECT_EQ(task_num, node_sqe_num);
 }
 

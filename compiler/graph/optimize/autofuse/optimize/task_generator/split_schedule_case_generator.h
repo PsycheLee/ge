@@ -35,7 +35,7 @@ class SplitFusionCaseGenerator : public FusionCaseGenerator {
   Status SplitSplits(const ascir::HintGraph &owner_graph, const ge::AscNodePtr &split_node, size_t split_dim, const bool &split);
   Status Prepare(const ge::AscNodePtr &split_node, size_t split_dim);
   Status ReplaceWithLoad(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node,
-                         const ge::OutDataAnchorPtr &split_in_anchor);
+                         const ge::OutDataAnchorPtr &split_out_anchor);
   Status ReplaceWithSplit(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node, size_t split_dim,
                           size_t start, size_t end);
   Status RemoveUnusedNodes(const ge::AscNodePtr &split_node) const;

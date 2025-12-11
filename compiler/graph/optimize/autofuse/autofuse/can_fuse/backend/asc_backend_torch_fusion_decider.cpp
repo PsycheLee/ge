@@ -509,7 +509,7 @@ bool AscBackendTorchFusionDecider::CheckFusionStrategy(const NodePtr &node1, con
   return true;
 }
 
-bool AscBackendTorchFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) {
+bool AscBackendTorchFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) const {
   // 检查基础融合策略
   if (!CheckFusionStrategy(node1, node2)) {
     return false;

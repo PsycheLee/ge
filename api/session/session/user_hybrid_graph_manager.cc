@@ -15,19 +15,22 @@
 namespace ge {
 namespace {
   const std::string kEnableExternalWeight = "1";
-
-  void SetDefaultExternalWeight(const uint32_t user_graph_id, const std::map<std::string, std::string> &origin_options,
+  const std::string kEnableAllowMultiParaCompile = "1";
+  void SetDefaultExternalWeightAndMultiParaCompile(const uint32_t user_graph_id, const std::map<std::string, std::string> &origin_options,
                                 std::map<std::string, std::string> &options_out) {
     std::string external_weight_val;
     (void)GetContext().GetOption(EXTERNAL_WEIGHT, external_weight_val);
     GELOGI("get external weight %s in context", external_weight_val.c_str());
     options_out = origin_options;
     auto it = options_out.find(EXTERNAL_WEIGHT);
-    const bool has_set_external_weight = !external_weight_val.empty() || (it != options_out.end() && !it->second.empty());
+    const bool has_set_external_weight =
+        !external_weight_val.empty() || (it != options_out.end() && !it->second.empty());
     if (!has_set_external_weight) {
       GELOGI("set default external weight in hybrid mode in graph %u", user_graph_id);
       options_out[EXTERNAL_WEIGHT] = kEnableExternalWeight;
     }
+    // 需要多线程并发编译多张图，ge.AllowMultiGraphParallelCompile 必须为 true
+    options_out[OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE] = kEnableAllowMultiParaCompile;
   }
 
 void SetDynamicShapeOptions(const std::map<std::string, std::string> &origin_options,
@@ -97,7 +100,7 @@ Status UserHybridGraphManager::AddGraph(uint32_t user_graph_id, const Graph &gra
   uint32_t dynamic_shape_graph_id = 0;
   GE_ASSERT_TRUE(TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id));
   std::map<std::string, std::string> dynamic_gear_options;
-  SetDefaultExternalWeight(user_graph_id, options, dynamic_gear_options);
+  SetDefaultExternalWeightAndMultiParaCompile(user_graph_id, options, dynamic_gear_options);
   GE_ASSERT_SUCCESS(user_graph_manager_.AddGraph(dynamic_gear_graph_id, graph, dynamic_gear_options));
   std::map<std::string, std::string> dynamic_shape_options;
   SetDynamicShapeOptions(dynamic_gear_options, dynamic_shape_options);
@@ -143,10 +146,27 @@ Status UserHybridGraphManager::BuildGraph(uint32_t user_graph_id, const std::vec
   if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
     return user_graph_manager_.BuildGraph(user_graph_id, inputs);
   }
-  GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_gear_graph_id, inputs));
-  GE_ASSERT_SUCCESS(RecordDynamicGearInfo(dynamic_gear_graph_id));
-  GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_shape_graph_id, inputs));
-  return SUCCESS;
+  const uint32_t kHybridThreadNum = 2;
+  ThreadPool thread_pool("ge_hybrid_compile_mode", kHybridThreadNum);
+  auto fut1 = thread_pool.commit([dynamic_gear_graph_id, this, &inputs]() -> Status {
+    GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_gear_graph_id, inputs));
+    GE_ASSERT_SUCCESS(RecordDynamicGearInfo(dynamic_gear_graph_id));
+    return SUCCESS;
+  });
+  GE_ASSERT_TRUE(fut1.valid(), "create multi hybrid compile dynamic gear graph thread fail,graph_id = %u",
+                 user_graph_id);
+  auto fut2 = thread_pool.commit([dynamic_shape_graph_id, this, &inputs]() -> Status {
+    GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_shape_graph_id, inputs));
+    return SUCCESS;
+  });
+  GE_ASSERT_TRUE(fut2.valid(), "create multi hybrid compile dynamic shape graph thread fail,graph_id = %u",
+                 user_graph_id);
+  Status ret = SUCCESS;
+  ret = fut1.get();
+  GE_ASSERT_SUCCESS(ret, "Failed to compile dynamic gear graph,graph_id = %u", user_graph_id);
+  ret = fut2.get();
+  GE_ASSERT_SUCCESS(ret, "Failed to compile dynamic shape graph,graph_id = %u", user_graph_id);
+  return ret;
 }
 
 Status UserHybridGraphManager::GetDynamicGearInfo(const uint32_t graph_id, HybridDynamicDimsInfo &dynamic_dims_info) {
