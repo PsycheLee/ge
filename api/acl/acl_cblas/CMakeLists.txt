@@ -62,7 +62,7 @@ target_link_libraries(acl_cblas PRIVATE
     unified_dlog
     mmpa
     profapi_share
-    ${ASCEND_INSTALL_PATH}/lib64/liberror_manager.so
+    error_manager
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
