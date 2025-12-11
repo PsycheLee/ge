@@ -153,25 +153,14 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
     // change node name for recompile cache, will be abandoned in April
     std::string new_node_name = cast_name + op_desc->GetName();
     op_desc->SetName(new_node_name);
-    // 链路中首节点op1的输出不一定index为0，
-    // 链路中涉及输入的修改一定为转换算子，因此默认为0
     auto in_desc = op_desc->MutableInputDesc(0);
+    auto out_desc = op_desc->MutableOutputDesc(0);
     GE_ASSERT_NOTNULL(in_desc);
-    GELOGI("Change %s %s input[0] datatype from [%s] to be [%s].", node->GetName().c_str(),
-           node->GetType().c_str(),
-           TypeUtils::DataTypeToSerialString(in_desc->GetDataType()).c_str(),
-           TypeUtils::DataTypeToSerialString(type).c_str());
-    in_desc->SetDataType(type);
-
-    auto out_data_anchor = GetOutDataAnchorWithConsumer(node);
-    GE_ASSERT_NOTNULL(out_data_anchor);
-    auto out_desc = op_desc->MutableOutputDesc(out_data_anchor->GetIdx());
     GE_ASSERT_NOTNULL(out_desc);
-    GELOGI("Change %s %s output[%d] datatype from [%s] to be [%s].", node->GetName().c_str(),
-           node->GetType().c_str(), out_data_anchor->GetIdx(),
-           TypeUtils::DataTypeToSerialString(out_desc->GetDataType()).c_str(),
-           TypeUtils::DataTypeToSerialString(type).c_str());
+    in_desc->SetDataType(type);
     out_desc->SetDataType(type);
+    GELOGI("CastRemovePass, change %s %s input output datatype to be %s.", node->GetName().c_str(),
+           node->GetType().c_str(), TypeUtils::DataTypeToSerialString(type).c_str());
   }
   return SUCCESS;
 }
