@@ -39,8 +39,7 @@ target_include_directories(acl_mdl_impl PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
-    ${METADEF_DIR}/inc ## TODO: graph/any_value.h、common/ge_common/ge_inner_error_codes.h
-    ${METADEF_DIR}/pkg_inc
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
 )

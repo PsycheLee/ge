@@ -52,7 +52,7 @@ target_include_directories(acl_op_executor_impl PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${AIR_CODE_DIR}/inc/framework
-    ${METADEF_DIR}/inc ## TODO: graph/any_value.h、common/ge_common/ge_inner_error_codes.h
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
     ${ASCEND_INSTALL_PATH}/include/external
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
