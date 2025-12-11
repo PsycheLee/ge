@@ -1007,7 +1007,7 @@ except RuntimeError:
     esb_generated_lib = get_generated_lib("libut_test.so")
 
 # 定义 phony_3opi_1o 函数原型
-esb_generated_lib.Esphony_3opi_1o.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr, EsCTensorHolderPtr]
+esb_generated_lib.Esphony_3opi_1o.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr, EsCTensorHolderPtr, EsCGraphBuilderPtr]
 esb_generated_lib.Esphony_3opi_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
@@ -1094,7 +1094,7 @@ except RuntimeError:
     esb_generated_lib = get_generated_lib("libut_test.so")
 
 # 定义 phony_1opi_1o 函数原型
-esb_generated_lib.Esphony_1opi_1o.argtypes = [EsCTensorHolderPtr, ctypes.c_bool]
+esb_generated_lib.Esphony_1opi_1o.argtypes = [EsCTensorHolderPtr, EsCGraphBuilderPtr, ctypes.c_bool]
 esb_generated_lib.Esphony_1opi_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
