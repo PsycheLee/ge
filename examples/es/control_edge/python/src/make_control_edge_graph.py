@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_Add
+from ge.es.all import Add
 from ge.es.graph_builder import control_dependency_scope
 
 
@@ -30,14 +30,18 @@ def build_control_edge_graph():
         data_type=DataType.DT_FLOAT,
         shape=[2, 2]
     )
-    # 3. 使用 scope：在 scope 内创建的所有节点自动依赖 tensor_a 和 tensor_b
-    tensor_c = es_Add.Add(input_tensor_holder0, input_tensor_holder1)
-    builder.add_control_dependency(
-        dst_tensor=tensor_c,
-        src_tensors=[input_tensor_holder0, input_tensor_holder1]
-    )
+    # 3. 使用 scope：在 scope 内创建的所有节点自动依赖 input_tensor_holder0 和 input_tensor_holder1
+    with control_dependency_scope([input_tensor_holder0, input_tensor_holder1]):
+        # 在此 scope 内创建的节点会自动添加控制依赖
+        input_tensor_holder2 = builder.create_input(
+            index=2,
+            name="input2",
+            data_type=DataType.DT_FLOAT,
+            shape=[2, 2]
+        )
+        input_tensor_holder3 = input_tensor_holder0 + input_tensor_holder2
     # 4. 设置输出并构建
-    builder.set_graph_output(tensor_c, 0)
+    builder.set_graph_output(input_tensor_holder3, 0)
     return builder.build_and_reset()
 
 
@@ -69,8 +73,9 @@ def run_graph(graph) -> None:
         # 4. 准备输入数据
         tensor1 = Tensor([2.0, 2.0, 2.0, 2.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 2])
         tensor2 = Tensor([1.0, 1.0, 1.0, 1.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 2])
+        tensor3 = Tensor([1.0, 1.0, 1.0, 1.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 2])
         # 创建Tensor对象
-        inputs = [tensor1, tensor2]
+        inputs = [tensor1, tensor2, tensor3]
         # 5. 运行图
         ret = session.run_graph(graph_id, inputs)
         if not ret:
