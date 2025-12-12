@@ -60,6 +60,7 @@ protected:
 
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
+    DNNEngineManager::GetInstance().plugin_mgr_.ClearHandles_();
   }
 
   std::string cache_dir_ = "./build_cache_dir";

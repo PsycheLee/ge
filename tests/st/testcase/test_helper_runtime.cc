@@ -550,8 +550,8 @@ class MockUdfExecutorClient : public UdfExecutorClient {
 
  protected:
   Status LoadProcess(
-      const std::vector<deployer::ExecutorRequest_BatchLoadModelMessage> &load_model_descs,
-      const std::vector<std::string> &msg_file_paths, const std::set<std::string> &builtin_model_paths,
+      const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc,
+      const std::string &msg_file_path,
       const std::string &group_name) {
     return SUCCESS;
   }

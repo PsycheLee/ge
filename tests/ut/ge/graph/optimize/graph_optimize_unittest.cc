@@ -20,7 +20,6 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "host_kernels/kernel.h"
 #include "host_kernels/kernel_factory.h"
-#include "register/op_impl_space_registry.h"
 
 using namespace std;
 using namespace testing;

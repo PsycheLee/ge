@@ -422,10 +422,9 @@ class SymbolicShapeInferFuncUT : public testing::Test {
  public:
  protected:
   static void SetUpTestSuite() {
-    gert::LoadDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   }
   static void TearDownTestSuite() {
-    gert::UnLoadDefaultSpaceRegistry();
   }
   void SetUp() override {}
   void TearDown() override {}

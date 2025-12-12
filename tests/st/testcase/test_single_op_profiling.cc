@@ -11,7 +11,6 @@
 #include "single_op/single_op.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "framework/common/profiling_definitions.h"
 #include "framework/common/ge_types.h"
 #include "framework/executor/ge_executor.h"
@@ -234,11 +233,10 @@ TEST_F(SingleOpProfilingSt, TestStaticAiCoreMemory) {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTilingPro;
+  funcs->tiling_parse = StubTilingParsePro;
+  funcs->compile_info_creator = CompileInfoCreatorPro;
 
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
   ge::diagnoseSwitch::DisableProfiling();
@@ -304,11 +302,10 @@ void TestFunc() {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTilingPro;
+  funcs->tiling_parse = StubTilingParsePro;
+  funcs->compile_info_creator = CompileInfoCreatorPro;
   RunStaticTestCast(op_desc);
 }
 
@@ -371,11 +368,10 @@ TEST_F(SingleOpProfilingSt, Test_mix_op_prof) {
   };
   ge::ProfilingTestUtil::Instance().SetProfFunc(check_func);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTilingPro;
+  funcs->tiling_parse = StubTilingParsePro;
+  funcs->compile_info_creator = CompileInfoCreatorPro;
 
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
   EXPECT_TRUE(has_context_id == true);

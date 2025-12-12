@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <vector>
@@ -975,7 +974,7 @@ TEST_F(UtestGeHybrid, TestParseDependenciesSuccessRT2) {
 
   ASSERT_EQ(builder.ParseDependencies(*node_item, dependent_for_shape_inference), SUCCESS);
   EXPECT_EQ(dependent_for_shape_inference.empty(), false);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").inputs_dependency = 0;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("Relu")->inputs_dependency = 0;
 }
 
 TEST_F(UtestGeHybrid, TestTaskExecuteAsync) {
