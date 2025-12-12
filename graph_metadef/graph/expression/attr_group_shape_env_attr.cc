@@ -258,7 +258,7 @@ const std::vector<SymbolCheckInfo> ShapeEnvAttr::GetAllSymbolAssertInfos() const
 };
 
 void ShapeEnvAttr::SimplifySymbolCheckInfo(
-    std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos) {
+    std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos) const {
   std::vector<SymbolCheckInfo> simplify_symbol_check_info;
   for (auto &iter : symbol_check_infos) {
     const auto simple_expr = iter.expr.Simplify().CanonicalizeBoolExpr();

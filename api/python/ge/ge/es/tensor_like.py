@@ -14,7 +14,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Tuple, TYPE_CHECKING, Union
+from typing import Any, List, Optional, Tuple, TYPE_CHECKING, Union
 
 if TYPE_CHECKING:
     from ge.es import GraphBuilder, TensorHolder
@@ -23,20 +23,20 @@ Number = Union[int, float]
 TensorLike = Union[Number, List['TensorLike']]
 
 
-def convert_to_tensor_holder(value: Union['TensorHolder', 'TensorLike'],
+def convert_to_tensor_holder(value: Optional['TensorHolder', 'TensorLike'],
                              owner_builder: 'GraphBuilder') -> 'TensorHolder':
     """
     Convert value to TensorHolder object.
     Args:
-        value: TensorHolder or int|float or nested lists of int|float
+        value: TensorHolder or int|float or nested lists of int|float or None
         owner_builder: The GraphBuilder that owns this value.
     Returns:
-        TensorHolder object
+        TensorHolder object or None if value is None
     Raises:
-        TypeError: If value is not TensorHolder or TensorLike.
+        TypeError: If value is not TensorHolder or TensorLike or None.
     """
     from ge.es.tensor_holder import TensorHolder
-    if not value or isinstance(value, TensorHolder):
+    if value is None or isinstance(value, TensorHolder):
         return value
     if isinstance(value, (int, float)):
         return _convert_scalar_to_tensor_holder(value, owner_builder)
@@ -44,7 +44,7 @@ def convert_to_tensor_holder(value: Union['TensorHolder', 'TensorLike'],
     if isinstance(value, list):
         return _convert_list_to_tensor_holder(value, owner_builder)
 
-    raise TypeError("Value must be TensorHolder or int|float or nested lists of int|float")
+    raise TypeError("Value must be TensorHolder or int|float or nested lists of int|float or None")
 
 
 def resolve_builder(*values: Union['TensorLike', 'TensorHolder', 'GraphBuilder']) -> 'GraphBuilder':

@@ -44,23 +44,6 @@
 #include <api/gelib/gelib.h>
 
 namespace ge {
-void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
-                                   std::vector<Tensor> &outputs) {
-  // if alloc output memory by external allocator, should copy to user.
-  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if (external_allocator == nullptr) {
-    return;
-  }
-
-  if (outputs.size() == 0U) {
-    outputs.reserve(ge_outputs.size());
-    for (size_t i = 0UL; i < ge_outputs.size(); i++) {
-      outputs.emplace_back(TensorAdapter::AsTensor(ge_outputs[i]));
-      GELOGI("Return outputs memory malloc by external allocator success, mem:%p, size:%u", outputs[i].GetData(),
-             outputs[i].GetSize());
-    }
-  }
-}
 namespace {
 constexpr int32_t kDumpStatus = 0;
 constexpr int32_t kDecimalSystem = 10;
@@ -401,49 +384,12 @@ Status InnerGeSession::AddGraph(uint32_t graph_id, const Graph &graph,
 Status InnerGeSession::LoadGraph(const uint32_t graph_id,
                                const std::map<AscendString, AscendString> &options, void *stream) {
   GELOGI("[InnerGeSession] Load graph by graph_id=%u, stream = %p", graph_id, stream);
-  GraphNodePtr graph_node = nullptr;
-  GE_ASSERT_SUCCESS(graph_manager_.GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
-  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
-
-  if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be loaded again, graph_id:%u, check invalid",
-                         graph_id);
-    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
-    return GE_GRAPH_ALREADY_RUNNING;
-  }
-
-  if (!graph_node->GetBuildFlag()) {
-    GELOGI("Graph is not compiled, start to compile graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
-    GE_ASSERT_SUCCESS(CompileGraph(graph_id, {}));
-    GELOGI("Graph compiled successfully, continue to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
-  }
-
-  if (graph_node->GetLoadFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph has been loaded, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][LoadFlag] Graph has been loaded, graph_id = %u", graph_id);
-    return GE_GRAPH_REPEAT_OPERATION;
-  }
-
-  auto &graph_options = graph_node->GetMutableOptions();
-  for (const auto &iter : options) {
-    GELOGI("Get option key[%s] value[%s].", iter.first.GetString(), iter.second.GetString());
-    if (graph_options.find(iter.first.GetString()) == graph_options.end()) {
-      (void)graph_options.emplace(iter.first.GetString(), iter.second.GetString());
-    }
-  }
-
-  auto ge_root_model = graph_node->GetGeRootModel();
-  GE_CHECK_NOTNULL(ge_root_model);
-  UpdateThreadContext(graph_options);
-  const auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
+  UpdateGlobalSessionContext();
+  const auto ret = graph_manager_.LoadGraph(graph_id, options, stream);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
-    for (const auto &iter : options) {
-      (void)graph_options.erase(iter.first.GetString());
-    }
+    GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_id);
     return ret;
   }
-  graph_node->SetLoadFlag(true);
   return SUCCESS;
 }
 
@@ -477,32 +423,6 @@ Status InnerGeSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
 Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
                                 std::vector<gert::Tensor> &outputs) {
   GELOGI("[InnerGeSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  Status ret = graph_manager_.GetGraphNode(graph_id, graph_node);
-  if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
-    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
-    return ret;
-  }
-
-  if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id = %u.", graph_id);
-    return GE_GRAPH_GRAPH_NODE_NULL;
-  }
-
-  if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
-    return GE_GRAPH_ALREADY_RUNNING;
-  }
-
-  if (!graph_node->GetLoadFlag()) {
-    GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
-    GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
-    GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
-  }
   const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraph);
   if (check_ret != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
@@ -539,22 +459,6 @@ Status InnerGeSession::RunGraphWithStreamAsync(uint32_t graph_id, const rtStream
     GELOGI("Execute graph with stream begin, session id = %lu, graph id = %u,"
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
-  }
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  Status ret = graph_manager_.GetGraphNode(graph_id, graph_node);
-  if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
-    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
-    return ret;
-  }
-  GE_CHK_BOOL_RET_STATUS(graph_node != nullptr, GE_GRAPH_GRAPH_NODE_NULL,
-      "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
-
-  if (!graph_node->GetLoadFlag()) {
-    GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
-    GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
-    GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", session_id_, graph_id);
   }
   const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphWithStreamAsync);
   if (check_ret != SUCCESS) {
@@ -672,7 +576,6 @@ void InnerGeSession::UpdateThreadContext(uint32_t graph_id) {
 }
 
 bool InnerGeSession::IsGraphNeedRebuild(uint32_t graph_id) {
-  UpdateThreadContext(graph_id);
   return graph_manager_.IsGraphNeedRebuild(graph_id);
 }
 
@@ -786,6 +689,14 @@ Status InnerGeSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphS
   return graph_manager_.GetCompiledGraphSummary(graph_id, summary);
 }
 
+bool InnerGeSession::GetBuildFlag(uint32_t graph_id) const {
+  return graph_manager_.GetBuildFlag(graph_id);
+}
+
+bool InnerGeSession::GetLoadFlag(uint32_t graph_id) const {
+  return graph_manager_.GetLoadFlag(graph_id);
+}
+
 Status InnerGeSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.SetConstMemoryBase(graph_id, memory, size);
@@ -828,19 +739,12 @@ Status InnerGeSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id
 Status InnerGeSession::RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const {
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
   GE_ASSERT_NOTNULL(allocator, "allocator is nullptr, session_id:%u.", session_id_);
-
-  GELOGI("[InnerGeSession:%lu]Register external allocator success, stream:%p, allocator:%p.",
-         session_id_, stream, allocator.get());
-  ExternalAllocatorManager::SetExternalAllocator(stream, allocator);
-  return SUCCESS;
+  return graph_manager_.RegisterExternalAllocator(stream, allocator);
 }
 
 Status InnerGeSession::UnregisterExternalAllocator(const void * const stream) const {
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
-
-  GELOGI("[InnerGeSession:%lu]Unregister external allocator success, stream:%p.", session_id_, stream);
-  ExternalAllocatorManager::DeleteExternalAllocator(stream);
-  return SUCCESS;
+  return graph_manager_.UnregisterExternalAllocator(stream);
 }
 
 Status InnerGeSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {

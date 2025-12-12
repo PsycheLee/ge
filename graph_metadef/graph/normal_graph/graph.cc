@@ -1030,6 +1030,9 @@ graphStatus ConvertComputeGraphToProto(Graph::DumpFormat format, const ComputeGr
     case Graph::DumpFormat::kReadable: {
       break;
     }
+    default: {
+      break;
+    }
   }
   return SUCCESS;
 }
@@ -1067,6 +1070,9 @@ graphStatus Graph::Dump(Graph::DumpFormat format, std::ostream &o_stream) const 
       std::stringstream readable_ss;
       GE_ASSERT_SUCCESS(ConvertComputeGraphToReadableStr(readable_ss, compute_graph));
       GraphUtils::WriteReadableDumpToOStream(readable_ss, o_stream);
+    }
+    default: {
+      break;
     }
   }
 
@@ -1106,6 +1112,9 @@ graphStatus Graph::DumpToFile(Graph::DumpFormat format, const AscendString &suff
           GraphUtils::GenDumpReadableTxtFileName(compute_graph, suffix.GetString(), "", file_absolut_name));
       GE_ASSERT_SUCCESS(ConvertComputeGraphToReadableStr(readable_ss, compute_graph));
       GraphUtils::WriteReadableDumpToTextFile(readable_ss, file_absolut_name.c_str());
+      break;
+    }
+    default: {
       break;
     }
   }

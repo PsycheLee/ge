@@ -286,7 +286,7 @@ ge::Status BaseAlignmentStrategy::AddRemovePadForTailAxisDiscontinuousLoad(ascir
 }
 
 ge::Status BaseAlignmentStrategy::CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr,
-                                                   bool &is_no_need_pad) {
+                                                   bool &is_no_need_pad) const {
   size_t valid_axis_num = 0UL;
   bool tail_axis_aligned = false;
   for (auto axis_it = out_attr.vectorized_axis.rbegin(); axis_it != out_attr.vectorized_axis.rend(); ++axis_it) {

@@ -2936,6 +2936,7 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   std::map<std::string, std::string> graph_options;
   graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   GetThreadLocalContext().SetGraphOption(graph_options);
+  graph_node->SetOptions(graph_options);
 }
 
 TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_graph_not_build) {
@@ -2988,7 +2989,7 @@ TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_external_allocator_inv
   graph_node->SetGraph(graph_ptr);
   void* stream = (void *)0x10;
   ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
-  graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, stream);
+  graph_manager.LoadGraph(graph_id, {}, stream);
   EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
 }
 
@@ -3021,7 +3022,11 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs) {
   graph_node->GetGeRootModel()->SetRootGraph(compute_graph);
   StubExecutor executor;
   graph_manager.executor_ = &executor;
-  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, nullptr), SUCCESS);
+  std::map<AscendString, AscendString> ascend_options;
+  for (auto &item : graph_options_new) {
+    ascend_options[item.first.c_str()] = item.second.c_str();
+  }
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, ascend_options, nullptr), SUCCESS);
   const auto root_graph = graph_node->GetGeRootModel()->GetRootGraph();
   for (const auto &node : root_graph->GetDirectNode()) {
     if (node->GetType() == "Data") {
@@ -3086,7 +3091,11 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_dynamic_failed) {
   graph_node->GetGeRootModel()->SetRootGraph(compute_graph);
   StubExecutor executor;
   graph_manager.executor_ = &executor;
-  EXPECT_NE(graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, nullptr), SUCCESS);
+  std::map<AscendString, AscendString> ascend_options;
+  for (auto &item : graph_options_new) {
+    ascend_options[item.first.c_str()] = item.second.c_str();
+  }
+  EXPECT_NE(graph_manager.LoadGraph(graph_id, ascend_options, nullptr), SUCCESS);
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
@@ -3119,7 +3128,11 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_index_diff) {
   graph_node->GetGeRootModel()->SetRootGraph(compute_graph);
   StubExecutor executor;
   graph_manager.executor_ = &executor;
-  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, nullptr), SUCCESS);
+  std::map<AscendString, AscendString> ascend_options;
+  for (auto &item : graph_options_new) {
+    ascend_options[item.first.c_str()] = item.second.c_str();
+  }
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, ascend_options, nullptr), SUCCESS);
   const auto root_graph = graph_node->GetGeRootModel()->GetRootGraph();
   for (const auto &node : root_graph->GetDirectNode()) {
     if (node->GetType() == "Data") {
@@ -3164,7 +3177,11 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_addr_invalid) {
   graph_node->GetGeRootModel()->SetRootGraph(compute_graph);
   StubExecutor executor;
   graph_manager.executor_ = &executor;
-  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, nullptr), PARAM_INVALID);
+  std::map<AscendString, AscendString> ascend_options;
+  for (auto &item : graph_options_new) {
+    ascend_options[item.first.c_str()] = item.second.c_str();
+  }
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, ascend_options, nullptr), PARAM_INVALID);
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
@@ -3197,7 +3214,11 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_addr_out_of_range) {
   graph_node->GetGeRootModel()->SetRootGraph(compute_graph);
   StubExecutor executor;
   graph_manager.executor_ = &executor;
-  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, nullptr), PARAM_INVALID);
+  std::map<AscendString, AscendString> ascend_options;
+  for (auto &item : graph_options_new) {
+    ascend_options[item.first.c_str()] = item.second.c_str();
+  }
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, ascend_options, nullptr), PARAM_INVALID);
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
@@ -3230,7 +3251,11 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_number_invalid) {
   graph_node->GetGeRootModel()->SetRootGraph(compute_graph);
   StubExecutor executor;
   graph_manager.executor_ = &executor;
-  EXPECT_NE(graph_manager.LoadGraph(graph_id, graph_node->GetGeRootModel(), graph_node, nullptr), SUCCESS);
+  std::map<AscendString, AscendString> ascend_options;
+  for (auto &item : graph_options_new) {
+    ascend_options[item.first.c_str()] = item.second.c_str();
+  }
+  EXPECT_NE(graph_manager.LoadGraph(graph_id, ascend_options, nullptr), SUCCESS);
   const auto root_graph = graph_node->GetGeRootModel()->GetRootGraph();
   for (const auto &node : root_graph->GetDirectNode()) {
     if (node->GetType() == "Data") {
@@ -3592,7 +3617,7 @@ TEST_F(UtestGraphManagerTest, UpdateFeatureMemoryBase_unrefreshable) {
   CreateSummaryCompiledModel(graph_node, ge_model);
   std::map<std::string, std::string> graph_options;
   graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
-  GetThreadLocalContext().SetGraphOption(graph_options);
+  graph_node->SetOptions(graph_options);
   graph_manager.AddGraphNode(graph_id, graph_node);
   graph_node->SetBuildFlag(true);
   graph_node->SetCompiledFlag(true);
@@ -3826,7 +3851,7 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_unrefreshable) 
   CreateSummaryCompiledModel(graph_node, ge_model);
   std::map<std::string, std::string> graph_options;
   graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
-  GetThreadLocalContext().SetGraphOption(graph_options);
+  graph_node->SetOptions(graph_options);
   graph_manager.AddGraphNode(graph_id, graph_node);
   graph_node->SetBuildFlag(true);
   graph_node->SetCompiledFlag(true);

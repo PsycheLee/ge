@@ -92,6 +92,8 @@ class GraphManager {
   /// @param [in] inputs input data
   /// @param [out] outputs output data
   /// @return Status result of function
+  Status RunGraph(const GraphId &graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs,
+    uint64_t session_id);
   Status RunGraph(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   /// @ingroup ge_graph
@@ -123,8 +125,8 @@ class GraphManager {
   Status InnerLoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                         const rtStream_t stream = nullptr) const;
 
-  Status LoadGraph(const uint32_t graph_id, const GeRootModelPtr &ge_root_model,
-                   const GraphNodePtr &graph_node, const rtStream_t stream);
+  Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
+      const rtStream_t stream);
 
   Status BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                      GeRootModelPtr &ge_root_model, uint64_t session_id);
@@ -237,6 +239,13 @@ class GraphManager {
                           GeRootModelPtr &ge_root_model, uint64_t session_id = INVALID_SESSION_ID,
                           const rtStream_t stream = nullptr);
   Status TranFrameOp(const GraphNodePtr &graph_node);
+  Status RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const;
+  Status UnregisterExternalAllocator(const void * const stream) const;
+  Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
+  bool GetLoadFlag(uint32_t graph_id) const;
+  bool GetBuildFlag(uint32_t graph_id) const;
+  bool GetCompiledFlag(uint32_t graph_id) const;
+  void SetCompiledFlag(uint32_t graph_id, bool flag);
  private:
   struct CompilerStages {
     GraphPrepare preparer;
@@ -433,7 +442,6 @@ class GraphManager {
 
   Status CheckOptionsValid(const ComputeGraphPtr &compute_graph,
                            const std::map<std::string, std::string> &options) const;
-  void UpdateGraphOption(const uint32_t graph_id, const std::map<std::string, std::string> &ext_options);
   Status CheckFixedFeatureMemoryBase(const uint32_t graph_id, const MemoryType type, const void *const memory,
                                      const size_t size, bool &fixed_mem_not_exist);
 

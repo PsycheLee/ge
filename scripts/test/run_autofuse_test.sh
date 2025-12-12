@@ -633,6 +633,7 @@ build_backend() {
                     tail_brc_tail_reduce_test_e2e_v2 \
                     axpy_abs_half_test_e2e \
                     pgo_add_abs_test_e2e \
+                    pgo_sub_transpose_abs_test_e2e \
                     axpy_abs_test_e2e \
                     int32_logical_not_test_e2e_v2 \
                     int16_logical_not_test_e2e_v2 \
