@@ -256,6 +256,10 @@ class GraphBuilder:
         else:
             raise TypeError("Value must be an integer or list of integers")
 
+        # If dims is empty and there's only one value, use scalar creation for consistency
+        if len(dims) == 0 and len(values) == 1:
+            return self.create_scalar_int64(values[0])
+
         c_values = (c_int64 * len(values))(*values)
         c_dims = (c_int64 * len(dims))(*dims)
 
@@ -295,6 +299,10 @@ class GraphBuilder:
             dims = shape if shape is not None else [len(value)]
         else:
             raise TypeError("Value must be a float or list of floats")
+
+        # If dims is empty and there's only one value, use scalar creation for consistency
+        if len(dims) == 0 and len(values) == 1:
+            return self.create_scalar_float(values[0])
 
         c_values = (c_float * len(values))(*values)
         c_dims = (c_int64 * len(dims))(*dims)
@@ -336,6 +344,10 @@ class GraphBuilder:
         else:
             raise TypeError("Value must be an integer or list of integers")
 
+        # If dims is empty and there's only one value, use scalar creation for consistency
+        if len(dims) == 0 and len(values) == 1:
+            return self.create_scalar_uint64(values[0])
+
         c_values = (c_uint64 * len(values))(*values)
         c_dims = (c_int64 * len(dims))(*dims)
 
@@ -376,6 +388,10 @@ class GraphBuilder:
         else:
             raise TypeError("Value must be an integer or list of integers")
 
+        # If dims is empty and there's only one value, use scalar creation for consistency
+        if len(dims) == 0 and len(values) == 1:
+            return self.create_scalar_int32(values[0])
+
         c_values = (c_int32 * len(values))(*values)
         c_dims = (c_int64 * len(dims))(*dims)
 
@@ -415,6 +431,10 @@ class GraphBuilder:
             dims = shape if shape is not None else [len(value)]
         else:
             raise TypeError("Value must be an integer or list of integers")
+
+        # If dims is empty and there's only one value, use scalar creation for consistency
+        if len(dims) == 0 and len(values) == 1:
+            return self.create_scalar_uint32(values[0])
 
         c_values = (c_uint32 * len(values))(*values)
         c_dims = (c_int64 * len(dims))(*dims)
@@ -533,6 +553,62 @@ class GraphBuilder:
 
         if not tensor_handle:
             raise RuntimeError("Failed to create float scalar")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_scalar_uint64(self, value: int) -> TensorHolder:
+        """Create uint64 scalar tensor.
+        
+        Args:
+            value: Integer value (must be non-negative).
+            
+        Returns:
+            TensorHolder representing the scalar.
+            
+        Raises:
+            TypeError: If value is not an integer.
+            RuntimeError: If scalar creation fails.
+        """
+        self._check_usable("create scalar")
+
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+        if value < 0:
+            raise ValueError("Value must be non-negative for uint64")
+
+        tensor_handle = esb_lib.EsCreateScalarUInt64(self._handle, c_uint64(value))
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create uint64 scalar")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_scalar_uint32(self, value: int) -> TensorHolder:
+        """Create uint32 scalar tensor.
+        
+        Args:
+            value: Integer value (must be non-negative and fit in uint32 range).
+            
+        Returns:
+            TensorHolder representing the scalar.
+            
+        Raises:
+            TypeError: If value is not an integer.
+            RuntimeError: If scalar creation fails.
+        """
+        self._check_usable("create scalar")
+
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+        if value < 0 or value > 0xFFFFFFFF:
+            raise ValueError("Value must be in range [0, 2^32-1] for uint32")
+
+        tensor_handle = esb_lib.EsCreateScalarUInt32(self._handle, c_uint32(value))
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create uint32 scalar")
 
         tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)

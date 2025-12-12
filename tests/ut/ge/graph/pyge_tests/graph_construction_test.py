@@ -153,6 +153,8 @@ class TestGraphConstruction:
         input_tensor3 = Add(constfloat32, constfloat16)
         input_tensor1 = Add(input_tensor1, input_tensor2)
         input_tensor1 = Add(input_tensor1, input_tensor3)
+        input_tensor1 = Add(input_tensor1, builder.create_const_int64(0))
+        input_tensor1 = Add(input_tensor1, builder.create_scalar_int64(0))
         assert isinstance(input_tensor1, TensorHolder)
 
         builder.set_graph_output(input_tensor1, 0)
@@ -196,8 +198,12 @@ class TestGraphConstruction:
   %Add_18 : [#users=1] = Node[type=Add] (inputs = (%Const_8, %Const_9))
   %Add_19 : [#users=1] = Node[type=Add] (inputs = (%Add_13, %Add_17))
   %Add_20 : [#users=1] = Node[type=Add] (inputs = (%Add_19, %Add_18))
+  %Const_21 : [#users=1] = Node[type=Const] (attrs = {value: [0]})
+  %Add_22 : [#users=1] = Node[type=Add] (inputs = (%Add_20, %Const_21))
+  %Const_23 : [#users=1] = Node[type=Const] (attrs = {value: [0]})
+  %Add_24 : [#users=1] = Node[type=Add] (inputs = (%Add_22, %Const_23))
 
-  return (%Add_20)
+  return (%Add_24)
 """.strip()
 
     def test_const_graph_construction_fp16_coverage(self, builder):
