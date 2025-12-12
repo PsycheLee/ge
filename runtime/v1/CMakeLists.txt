@@ -353,6 +353,7 @@ target_include_directories(davinci_executor PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/runtime/v1
     ${AIR_CODE_DIR}/runtime/v2
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos

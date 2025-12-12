@@ -1571,6 +1571,16 @@ bool ModelUtils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
   return aicore_kernel_type.count(kernel_type) > 0UL;
 }
 
+std::string ModelUtils::GetOpMasterDeviceKey(const uint32_t &model_id, const std::string &so_path) {
+  if (so_path.find(kInner) != std::string::npos) {
+    const auto &pos = so_path.find_last_of("/");
+    GE_ASSERT_TRUE(pos != std::string::npos);
+    return so_path.substr(pos + 1UL);
+  } else {
+    return GetOpMasterDeviceCustKey(model_id, so_path);
+  }
+}
+
 // 自定义算子命名规则： model_id + "vendors" + 厂商名称 + so名称
 std::string ModelUtils::GetOpMasterDeviceCustKey(const uint32_t &model_id, const std::string &so_path) {
   const auto vendor_pos = so_path.find(kVendors);
@@ -1603,14 +1613,15 @@ Status ModelUtils::GetOpMasterDevice(const uint32_t &model_id, const ge::GeRootM
       const auto &path = op_so_bin->GetVendorName();
       const auto &name = op_so_bin->GetSoName();
       GELOGD("find so in om vendor path %s, so name %s", path.c_str(), name.c_str());
+      // 兼容老流程
       if (path.find(kInner) != std::string::npos) {
         built_in_so_bins.emplace(name, op_so_bin);
         GELOGI("[OpMasterDevice][BuiltIn]Get so [%s] in model [%u].", name.c_str(), model_id);
-      } else {
-        const auto &cust_key = GetOpMasterDeviceCustKey(model_id, path + "/" + name);
-        cust_so_bins.emplace(cust_key, op_so_bin);
-        GELOGI("[OpMasterDevice][Custom]Get so [%s]->[%s] in model [%u].", name.c_str(), cust_key.c_str(), model_id);
       }
+      const auto &cust_key = GetOpMasterDeviceKey(model_id, path + "/" + name);
+      cust_so_bins.emplace(cust_key, op_so_bin);
+      GELOGI("[OpMasterDevice][Custom]Get so [%s]->[%s] in model [%u].",
+          name.c_str(), cust_key.c_str(), model_id);
     }
   } else {
     GE_ASSERT_SUCCESS(GetOpMasterDeviceFromOppPackage(model_id, built_in_so_bins, cust_so_bins));
@@ -1641,14 +1652,15 @@ Status ModelUtils::GetOpMasterDeviceFromOppPackage(const uint32_t &model_id,
       const auto proto_bin =
           ge::MakeShared<OpSoBin>(so_name, vendor_name, std::move(op_so_bin), bin_len, SoBinType::kOpMasterDevice);
       GE_ASSERT_NOTNULL(proto_bin);
+      // 兼容老cann包
       if (is_built_in) {
         built_in_so_bins.emplace(so_name, proto_bin);
         GELOGI("[OpMasterDevice][BuiltIn]Get so [%s] from opp path.", so_name.c_str());
-      } else {
-        const auto &cust_key = GetOpMasterDeviceCustKey(model_id, file);
-        cust_so_bins.emplace(cust_key, proto_bin);
-        GELOGI("[OpMasterDevice][Custom]Get so [%s]->[%s] from opp path.", so_name.c_str(), cust_key.c_str());
       }
+      const auto &cust_key = GetOpMasterDeviceKey(model_id, file);
+      cust_so_bins.emplace(cust_key, proto_bin);
+      GELOGI("[OpMasterDevice][Custom] Get so [%s]->[%s] from opp path.",
+          so_name.c_str(), cust_key.c_str());
     }
   }
   return SUCCESS;

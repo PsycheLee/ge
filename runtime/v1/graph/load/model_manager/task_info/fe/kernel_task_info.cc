@@ -1038,7 +1038,6 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
   std::shared_ptr<TilingContextAddr> tiling_context_addr =
       op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
   const TilingContextSubType sub_type = static_cast<TilingContextSubType>(arg_desc.ir_idx);
-  tiling_key_ = std::numeric_limits<uint64_t>::max();
   switch (sub_type) {
     case TilingContextSubType::TILING_CONTEXT:
       if (tiling_context_addr == nullptr) {

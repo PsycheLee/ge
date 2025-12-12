@@ -84,8 +84,10 @@ const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
 const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
 const std::string kMallocPurpose = "davinci_model_load";
+const std::string kPlatformSoPathSuffix= "/lib64/device/lib64/libkernel_load_platform.so";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
+constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
 
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
@@ -247,6 +249,47 @@ MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::Task
   return task_type;
 }
 
+std::string GetPlatformSoPath() {
+  char path_env[MMPA_MAX_PATH] = {0};
+  int32_t ret = mmGetEnv(kAscendHomePath, path_env, MMPA_MAX_PATH);
+  if ((ret != EN_OK) && (strlen(path_env) == 0)) {
+    GELOGI("Get platform so path failed because %s is not set", kAscendHomePath);
+    return "";
+  }
+  std::string so_path = std::string(path_env) + kPlatformSoPathSuffix;
+  return ge::RealPath(so_path.c_str());
+}
+
+bool CheckPlatformSoExist(const std::string &platform_so_path) {
+  if (platform_so_path.empty()) {
+    return false;
+  }
+  if (mmAccess2(platform_so_path.c_str(), M_F_OK) != EN_OK) {
+    return false;
+  }
+  return true;
+}
+
+Status ReadPlatformSo(const std::string &platform_so_path,
+    std::unique_ptr<char_t []> &buf, uint32_t &buf_len) {
+  // 读取platform so到buf
+  std::ifstream file(platform_so_path.c_str(), std::ios::binary | std::ios::in);
+  GE_ASSERT_TRUE(file.is_open(), "File: %s does not exist or is unaccessible.", platform_so_path.c_str());
+  GE_MAKE_GUARD(file_guard, [&file]() {
+    (void)file.close();
+  });
+  const std::streampos begin = file.tellg();
+  (void)file.seekg(0, std::ios::end);
+  const std::streampos end = file.tellg();
+  buf_len = static_cast<uint32_t>(end - begin);
+  GE_ASSERT_TRUE(static_cast<int32_t>(buf_len) > 0, "file: %s data is empty.", platform_so_path.c_str());
+  buf = MakeUnique<char_t []>(buf_len);
+  GE_ASSERT_NOTNULL(buf);
+  (void)file.seekg(0, std::ios::beg);
+  (void)file.read(buf.get(), buf_len);
+  return SUCCESS;
+}
+
 struct PlatformInfosLaunchArgs {
   uint64_t proto_ptr{0UL};
   uint64_t proto_len{0UL};
@@ -374,6 +417,7 @@ void DavinciModel::DestroyResources() {
     }
   }
 
+  model_kernel_handles_manager_.ClearAllHandle();
   bin_kernel_handle_.CleanTbeHandle();
   aicpu_resources_.ReleaseResources();
 
@@ -8634,12 +8678,71 @@ Status DavinciModel::LaunchCustPlatformInfos() {
     GELOGD("No custom platform infos need to launch.");
     return SUCCESS;
   }
+  std::string platform_so_path = GetPlatformSoPath();
+  bool is_platform_so_exist = CheckPlatformSoExist(platform_so_path);
+  if (is_platform_so_exist) {
+    return LaunchFromPlatformSo(platform_so_path);
+  }
+  return LaunchFromOpMasterSo();
+}
 
-  auto &model_mgr = ModelManager::GetInstance();
+Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
+  GELOGI("Launch cust platform infos from platform so.");
+  std::unique_ptr<char_t []> buf = nullptr;
+  uint32_t buf_len = 0UL;
+  GE_ASSERT_SUCCESS(ReadPlatformSo(platform_so_path, buf, buf_len));
+  GE_ASSERT_NOTNULL(buf);
+  auto kernel_handles_manager = GetKernelHandlesManager(KernelHandleType::kCustAicpu);
+  GE_ASSERT_NOTNULL(kernel_handles_manager);
+  KernelRegisterInfo register_info;
+  CustAicpuRegisterInfo tiling_device_register_info;
+  tiling_device_register_info.cust_aicpu_kernel_bin = MakeShared<OpKernelBin>("platform_so_bin", std::vector<char_t>(buf.get(), buf.get() + buf_len));
+  register_info = tiling_device_register_info;
+  const auto bin_name = kernel_handles_manager->GenerateKey(register_info);
+  auto bin_handle = kernel_handles_manager->GetOrRegisterKernel(register_info, bin_name);
+  auto func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(bin_handle, "PlatformInfos", kAicpuCustLoadPlatformInfo.c_str());
+
+  for (const auto &it : cust_platform_infos_addr_to_launch_) {
+    const std::string &addr_key = it.first;
+    auto cust_platform_infos_addr = it.second;
+    GELOGI("Launch custom platform infos: addr_key[%s], addr[%p].", addr_key.c_str(), cust_platform_infos_addr);
+    rtStream_t stream = nullptr;
+    const std::function<void()> callback = [&stream]() {
+      if (stream != nullptr) {
+        GE_CHK_RT(rtStreamDestroy(stream));
+      }
+    };
+    GE_MAKE_GUARD(release, callback);
+    GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+    LaunchKernelParam launch_param;
+    launch_param.block_dim = 1U;
+    launch_param.stream = stream;
+    launch_param.is_host_args = true;
+    LaunchKernelConfig launch_config;
+    launch_param.launch_config = launch_config;
+    LoadCustPlatformInfosArgs load_args = {};
+    load_args.args = PtrToValue(cust_platform_infos_addr) + cust_platform_copy_size_;
+    load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
+    GELOGD("Load cust platform infos args is %lu, args size is %lu", load_args.args, load_args.args_size);
+    launch_param.args = static_cast<void *>(&load_args);
+    launch_param.args_size = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
+    GE_ASSERT_RT_OK(KernelHandleUtils::LaunchKernel(func_handle, launch_param));
+    GELOGI("Launch custom platform infos: so_path[%s], kernel_name[%s], stream[%" PRIu64 "].",
+           platform_so_path.c_str(), kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+    cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
+    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GELOGI("Succeed to launch custom platform infos task.");
+  }
+  cust_platform_infos_addr_to_launch_.clear();
+  return SUCCESS;
+}
+
+Status DavinciModel::LaunchFromOpMasterSo() {
+  GELOGI("Launch cust platform infos from op master so.");
   std::string so_name;
+  auto &model_mgr = ModelManager::GetInstance();
   GE_CHK_STATUS_RET(model_mgr.GetPlatformInfosSoName(so_name), "Failed to get platform infos so");
   GE_ASSERT_TRUE(!so_name.empty(), "do not find so for launching custom platform infos.");
-
   for (const auto &it : cust_platform_infos_addr_to_launch_) {
     const std::string &addr_key = it.first;
     auto cust_platform_infos_addr = it.second;
@@ -8663,10 +8766,10 @@ Status DavinciModel::LaunchCustPlatformInfos() {
     args_info.argsSize = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
     args_info.isNoNeedH2DCopy = 0U;
     GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name.c_str(), kAicpuCustLoadPlatformInfo.c_str(), 1U, &args_info, nullptr,
-                                            stream, RT_KERNEL_CUSTOM_AICPU));
-    cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
+        stream, RT_KERNEL_CUSTOM_AICPU));
     GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
-           kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+    kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+    cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
     GELOGI("Succeed to launch custom platform infos task.");
   }
@@ -8704,7 +8807,6 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodeP
   platform_infos_addr_[addr_key] = dev_addr;
   platform_infos_addr = dev_addr;
   GELOGI("Succeed to launch platform infos load task.");
-
   return SUCCESS;
 }
 
