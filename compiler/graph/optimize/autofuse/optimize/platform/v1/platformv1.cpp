@@ -41,7 +41,7 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgTranspose;
-  ret->gather_spec = {false, false, false, false};
+  ret->gather_spec = {false, false, false};
   ret->slice_split_spec.split_lowered_to_split = false;
   ret->slice_split_spec.slice_fuse_with_end_dim_1 = false;
   ret->slice_split_spec.enable_split_flatten = false;
@@ -50,11 +50,9 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   ret->enable_matmul_lowering_to_matmul = false;
   GELOGD(
       "platform_v1, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
-      "enable_gather_concat_fusion = %d, enable_gather_broadcast_fusion = %d, "
-      "max load_num = %u, max input num = %u",
+      "enable_gather_concat_fusion = %d, max load_num = %u, max input num = %u",
       ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
-      ret->gather_spec.enable_gather_concat_fusion, ret->gather_spec.enable_gather_broadcast_fusion,
-      ret->max_load_num, ret->max_input_nums_after_fuse);
+      ret->gather_spec.enable_gather_concat_fusion, ret->max_load_num, ret->max_input_nums_after_fuse);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_NORMAL);
   ret->set_local_memory_size = 0;
   ret->pgo_spec = {true};

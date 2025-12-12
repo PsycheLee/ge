@@ -18,7 +18,6 @@ struct GatherSpec {
   bool enable_non_tail_gather;
   bool enable_reduce_gather_fusion;
   bool enable_gather_concat_fusion;
-  bool enable_gather_broadcast_fusion;
 };
 
 struct PgoSpec {
