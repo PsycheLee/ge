@@ -22,7 +22,7 @@
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"

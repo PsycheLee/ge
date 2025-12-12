@@ -14,7 +14,6 @@
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/profiling_properties.h"
 #include "common/dump/dump_manager.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/execute/graph_executor.h"
 #include "graph/load/graph_loader.h"
 #include "graph/load/model_manager/model_manager.h"

@@ -24,7 +24,6 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "runtime/rt.h"
 #include "mmpa/mmpa_api.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/ge_local_context.h"
 #include "macro_utils/dt_public_unscope.h"
 
