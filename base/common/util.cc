@@ -39,7 +39,7 @@ const char_t *const kPathValidReason =
 
 void PathValidErrReport(const std::string &file_path, const std::string &atc_param, const std::string &reason) {
   if (!atc_param.empty()) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                               std::vector<const char *>({atc_param.c_str(), file_path.c_str(), reason.c_str()}));
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Path[%s] invalid, reason:%s", file_path.c_str(), reason.c_str());
@@ -170,7 +170,7 @@ static void RemoveDoubleHyphen(std::string &str) {
   size_t pos = 2UL;
   if (!str.empty()) {
     if (str.substr(0, pos) == "--") {
-      str.erase(0, pos);
+      (void)str.erase(0, pos);
     }
   }
 }
@@ -181,12 +181,12 @@ bool CheckInputPathValid(const std::string &file_path, const std::string &atc_pa
     if (!atc_param.empty()) {
       std::string para = atc_param;
       RemoveDoubleHyphen(para);
-      REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({para.c_str()}));
+      (void)REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({para.c_str()}));
     } else {
       char_t err_buf[kMaxErrorStrLength + 1U] = {};
       const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
       std::string reason = "[Error " + std::to_string(mmGetErrorCode()) + "] " + err_msg;
-      REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"patch", "errmsg"}),
+      (void)REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"patch", "errmsg"}),
                                 std::vector<const char *>({file_path.c_str(), reason.c_str()}));
     }
     GELOGW("Input parameter %s is empty.", file_path.c_str());
@@ -234,11 +234,11 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
   // The specified path is empty
   if (file_path.empty()) {
     if (!atc_param.empty()) {
-      REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char_t *>({"parameter"}), std::vector<const char_t *>({atc_param.c_str()}));
+      (void)REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char_t *>({"parameter"}), std::vector<const char_t *>({atc_param.c_str()}));
     } else {
       REPORT_INNER_ERR_MSG("E19999", "Param file_path is empty, check invalid.");
     }
-    REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
                               std::vector<const char *>({atc_param.c_str()}));
     GELOGW("Input parameter's value is empty.");
     return false;
@@ -406,7 +406,7 @@ std::string GetErrorNumStr(const int32_t errorNum) {
 
 Status CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num) {
   if (ge::ConvertToInt32(core_num_str, core_num) != ge::SUCCESS || std::to_string(core_num) != core_num_str || core_num < 0) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                        std::vector<const char *>({key.c_str(), core_num_str.c_str(), "invalid core num"}));
     GELOGE(ge::PARAM_INVALID, "Invalid %s: %s", key.c_str(), core_num_str.c_str());
     return ge::PARAM_INVALID;

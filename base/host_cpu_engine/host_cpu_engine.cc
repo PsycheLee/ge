@@ -98,7 +98,7 @@ ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
   if (path_env != nullptr) {
     std::string path = std::string(path_env);
     if (path[path.size() - 1] != '/') {
-      path.append("/");
+      (void)path.append("/");
     }
     std::string ops_host_cpu_name_new = path + kOpsHostCpuNameNew;
     if (GetEngineRealPath(ops_host_cpu_name_new) == SUCCESS) {
@@ -245,7 +245,7 @@ Status HostCpuEngine::Run(const NodePtr &node, HostCpuOp &kernel, const std::vec
     }
     auto ge_tensor = MakeShared<GeTensor>(TensorAdapter::AsGeTensor(iter->second));
     GE_CHECK_NOTNULL(ge_tensor);
-    tmp_outputs.emplace_back(ge_tensor);
+    (void)tmp_outputs.emplace_back(ge_tensor);
   }
   GELOGD("Run node by host cpu engine successfully. name node = %s", node->GetName().c_str());
   outputs.swap(tmp_outputs);
@@ -276,7 +276,7 @@ Status HostCpuEngine::LoadLib(const std::string &lib_path) {
   if (lib_path.find(kConstantFoldingName) != lib_path.npos) {
     constant_folding_handle_ = handle;
   }
-  lib_handles_.emplace_back(handle);
+  (void)lib_handles_.emplace_back(handle);
   return SUCCESS;
 }
 
