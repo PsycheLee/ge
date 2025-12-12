@@ -1,13 +1,10 @@
 # esb_sample_optional_input
-
-## 简介
 es构图示例，旨在帮助构图开发者快速理解可选输入定义和使用该类型算子进行构图
 
 ## 1、使用方法
-
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -17,9 +14,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 执行成功后会在当前目录生成以下文件：
@@ -52,8 +48,9 @@ cpp/
 - 设置图输出（明确图的输出节点，作为计算结果的终点）
 
 ### 3.2、概念说明：
-可选输入是指算子的某些输入可以提供也可以不提供。
-例如 BatchNorm 算子原型如下所示，ES 构图生成的API是`BatchNorm()`,支持在 Python 层使用
+可选输入是指算子的某些输入是非必选输入。
+
+例如 BatchNorm 算子原型如下所示，ES 构图生成的API是`BatchNorm()`，支持在 Python 层使用
 ```bash
   REG_OP(BatchNorm)
     .INPUT(x, TensorType({DT_FLOAT16,DT_FLOAT}))
@@ -76,8 +73,8 @@ cpp/
 
 其对应的函数原型为：
 - 函数名：BatchNorm
-- 参数：共 9 个，依次为 x, scale, offset, transpose_x1, transpose_x2, mean(可选输入), variance(可选输入), epsilon, data_format, is_training, exponential_avg_factor
-- 返回值：输出 y, batch_mean, batch_variance, reserve_space_1, reserve_space_2, reserve_space_3
+- 参数：共 9 个，依次为 x， scale， offset， transpose_x1， transpose_x2， mean(可选输入)， variance(可选输入)， epsilon， data_format， is_training， exponential_avg_factor
+- 返回值：输出 y， batch_mean， batch_variance， reserve_space_1， reserve_space_2， reserve_space_3
 
 **C API中：**
 ```
@@ -102,5 +99,5 @@ struct BatchNormOutput {
     EsTensorHolder reserve_space_2;
     EsTensorHolder reserve_space_3;
 };
-注： 使用TensorLike类型表达输入，以支持实参可以直接传递数值的情况
 ```
+注： 使用TensorLike类型表达输入，以支持实参可以直接传递数值的情况

@@ -4,6 +4,7 @@
 #   -t, --target-t, --target [sample_and_run_python] 指定要构建和运行的目标
 #   -h, --help                                    显示帮助信息
 #
+# Copyright Huawei Technologies Co., Ltd 2025. All rights reserved.
 
 set -euo pipefail # 命令执行错误则退出
 
@@ -57,7 +58,6 @@ set +u
 if [[ -z "${ASCEND_HOME_PATH}" ]]; then
   echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
   echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
-  echo -e "ERROR 或者手动配置: export ASCEND_HOME_PATH=/usr/local/Ascend/latest" >&2
   exit 1
 fi
 
@@ -156,7 +156,7 @@ case "${TARGET}" in
     pip install --force-reinstall --target ./${BUILD_DIR}/whl_package  "./${BUILD_DIR}/output/whl/es_all-1.0.0-py3-none-any.whl"
     export LD_LIBRARY_PATH="$PWD/${BUILD_DIR}/output/lib64:$LD_LIBRARY_PATH"
     dump_and_run_python_graph
-    echo "[Success] sample_and_run_python 执行成功, pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示"
+    echo "[Success] sample 执行成功, pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示"
     ;;
   *)
     echo "错误: 未知目标 ${TARGET}" >&2

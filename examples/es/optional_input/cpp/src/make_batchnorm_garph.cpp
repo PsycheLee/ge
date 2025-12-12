@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"
-#include "es_all_ops.h"
+#include "es_BatchNorm.h"
 #include "utils.h"
 #include <memory>
 #include "ge/ge_api.h"
@@ -28,10 +28,14 @@ void MakeBatchNormGraphByEsAndDump() {
 }
 
 std::unique_ptr<ge::Graph> MakeBatchNormGraphByEs() {
+  // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeBatchNormGarph");
+  // 2、创建输入节点
   auto input = graph_builder->CreateInput(0, "input", ge::DT_INT64, ge::FORMAT_ND, {2, 3});
   auto result = MakeBatchNormGraph(input, *graph_builder);
+  // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
+  // 4、构建图
   auto graph = graph_builder->BuildAndReset();
   return graph;
 }

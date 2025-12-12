@@ -13,6 +13,7 @@
 #   -t, --target [sample]  指定要构建和运行的目标（默认: sample）
 #   -h, --help                                    显示帮助信息
 #
+# Copyright Huawei Technologies Co., Ltd 2025. All rights reserved.
 
 set -euo pipefail # 命令执行错误则退出
 
@@ -68,7 +69,6 @@ set +u
 if [[ -z "${ASCEND_HOME_PATH}" ]]; then
   echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
   echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
-  echo -e "ERROR 或者手动配置: export ASCEND_HOME_PATH=/usr/local/Ascend/latest" >&2
   exit 1
 fi
 

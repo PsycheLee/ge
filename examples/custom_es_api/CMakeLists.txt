@@ -12,7 +12,7 @@ add_compile_definitions(
         google=ascend_private
 )
 
-set(ASCEND_INSTALL_PATH $ENV{ASCEND_INSTALL_PATH}/latest)
+set(ASCEND_INSTALL_PATH $ENV{ASCEND_HOME_PATH})
 set(ASCEND_LIB_DIR ${ASCEND_INSTALL_PATH}/lib64)
 message(STATUS "ASCEND_LIB_DIR = ${ASCEND_LIB_DIR}")
 message(STATUS "CMAKE_CURRENT_SOURCE_DIR = ${CMAKE_CURRENT_SOURCE_DIR}")
@@ -24,7 +24,7 @@ find_package(GenerateEsPackage REQUIRED)
 
 
 # ===== 1. 前置条件：定义原型库 =====
-# 注意: 
+# 注意:
 # 当前为开箱即用示例, 即定义INTERFACE使用已有的原型so
 # 正常使用不会是用现有的so，更普遍的方式是直接使用项目中已有的so的target
 # 使用项目中已有的so方式:
