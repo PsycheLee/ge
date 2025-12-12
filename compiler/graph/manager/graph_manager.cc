@@ -2692,7 +2692,7 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
     ge::NodePtr peer_node = out_anchor->GetOwnerNode();
     // find the variable node in graph
     while (peer_node != nullptr && peer_node->GetType() != kVariable) {
-      if (peer_node->GetAllInDataAnchors().size() != 1) {
+      if (peer_node->GetAllInDataAnchorsSize() != 1) {
         REPORT_INNER_ERR_MSG("E19999", "More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u, "
                            "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
         GELOGE(FAILED, "[Check][Param] More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u.",
@@ -2785,7 +2785,7 @@ Status GraphManager::PushSaveData2ME(const GraphId &graph_id, std::map<std::stri
 
 bool GraphManager::CheckNetOutputForCheckpointGraph(const NodePtr &node) const {
   GE_RT_FALSE_CHECK_NOTNULL(node);
-  size_t in_data_anchor_size = node->GetAllInDataAnchors().size();
+  size_t in_data_anchor_size = node->GetAllInDataAnchorsSize();
   for (size_t i = 0; i < in_data_anchor_size; ++i) {
     auto in = node->GetInDataAnchor(i);
     if (in == nullptr) {
@@ -4097,7 +4097,7 @@ Status GraphManager::SaveVariables(const Graph &graph, const std::vector<std::st
 
 static Status FindVarNodeFromNetoutputIn(NodePtr &peer_node) {
   while (peer_node->GetType() != VARIABLE) {
-    if (peer_node->GetAllInDataAnchors().size() != 1) {
+    if (peer_node->GetAllInDataAnchorsSize() != 1) {
       REPORT_INNER_ERR_MSG("E19999", "peer node:%s(%s) of netoutput has more than 1 input in checkpoint Graph, "
                          "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str());
       GELOGE(FAILED, "[Check][Param] node:%s has more than 1 input.", peer_node->GetName().c_str());
