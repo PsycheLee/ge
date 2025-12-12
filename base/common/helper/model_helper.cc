@@ -778,8 +778,9 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   is_need_compress_ = true;
   const auto &root_graph = ge_root_model->GetRootGraph();
   GE_ASSERT_NOTNULL(root_graph);
-  auto asc_node = root_graph->FindFirstNodeMatchType("AscBackend");
-  bool has_asc_node = (asc_node != nullptr);
+  const auto asc_node_ascbackend = root_graph->FindFirstNodeMatchType("AscBackend");
+  const auto asc_node_fusedascbackend = root_graph->FindFirstNodeMatchType("FusedAscBackend");
+  const bool has_asc_node = (asc_node_ascbackend != nullptr) || (asc_node_fusedascbackend != nullptr);
   if (has_asc_node) {
     is_need_compress_ = false;
     GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.", ge_root_model->GetModelId());
