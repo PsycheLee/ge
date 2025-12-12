@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_ConcatV2
+from ge.es.all import ConcatV2
 
 
 def build_concat_graph():
@@ -27,16 +27,16 @@ def build_concat_graph():
         index=1,
         name="tensor2",
         data_type=DataType.DT_FLOAT,
-        shape=[8, 64, 128]
+        shape=[2, 64, 128]
     )
     tensor_holder3 = builder.create_input(
         index=2,
         name="tensor3",
         data_type=DataType.DT_FLOAT,
-        shape=[8, 64, 128]
+        shape=[6, 64, 128]
     )
     tensor_holder_list = [tensor_holder1, tensor_holder2, tensor_holder3]
-    concat_tensor_holder = es_ConcatV2.Concat2(tensor_holder_list, 0)
+    concat_tensor_holder = ConcatV2(tensor_holder_list, 1)
     # 3、设置图输出节点
     builder.set_graph_output(concat_tensor_holder, 0)
     # 4、构建图
@@ -74,7 +74,28 @@ def run_graph(graph) -> int:
         tensor1_data = np.full(8 * 64 * 128, 1.0, dtype=np.float32)
         tensor2_data = np.full(2 * 64 * 128, 2.0, dtype=np.float32)
         tensor3_data = np.full(6 * 64 * 128, 3.0, dtype=np.float32)
-        input_tensor = [tensor1_data, tensor2_data, tensor3_data]
+        tensor1 = Tensor(
+            tensor1_data.flatten().tolist(),
+            None,
+            DataType.DT_FLOAT,
+            Format.FORMAT_ND,
+            shape=[8, 64, 128]
+        )
+        tensor2 = Tensor(
+            tensor2_data.flatten().tolist(),
+            None,
+            DataType.DT_FLOAT,
+            Format.FORMAT_ND,
+            shape=[2, 64, 128]
+        )
+        tensor3 = Tensor(
+            tensor3_data.flatten().tolist(),
+            None,
+            DataType.DT_FLOAT,
+            Format.FORMAT_ND,
+            shape=[6, 64, 128]
+        )
+        input_tensor = [tensor1, tensor2, tensor3]
         # 5. 运行图
         ret = session.run_graph(graph_id, input_tensor)
         if not ret:

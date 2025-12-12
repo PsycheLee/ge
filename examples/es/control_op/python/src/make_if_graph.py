@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_If
+from ge.es.all import If
 
 
 def build_if_graph():
@@ -56,7 +56,7 @@ def build_if_graph():
     else_branch_builder.set_graph_output(else_result, 0)
     else_graph = else_branch_builder.build_and_reset()
     inputs_tensor_holder_list = [input_tensor_holder]
-    es_If.If(cond, inputs_tensor_holder_list, 1, then_graph, else_graph)
+    If(cond, inputs_tensor_holder_list, 1, then_graph, else_graph)
     # 4、构建图
     return builder.build_and_reset()
 

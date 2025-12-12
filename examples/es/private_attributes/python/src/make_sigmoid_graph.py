@@ -4,13 +4,13 @@
 
 import numpy as np
 
-from ge.es.graph_builder import GraphBuilder, TensorHolder
+from ge.es.graph_builder import GraphBuilder, TensorHolder, attr_scope
 from ge.graph import Tensor
 from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_Sigmoid, es_Add
+from ge.es.all import Sigmoid, Add
 
 
 def build_sigmoid_add_graph():
@@ -23,15 +23,18 @@ def build_sigmoid_add_graph():
         data_type=DataType.DT_FLOAT,
         shape=[2, 3]
     )
-    sigmoid0 = es_Sigmoid.Sigmoid(input_tensor_holder1)
-    sigmoid0.SetAttrForNode("_stream_label", "label_0");
-
-    sigmoid1 = es_Sigmoid.Sigmoid(input_tensor_holder1)
-    sigmoid1.SetAttrForNode("node_rank", 1);
-    sigmoid1.SetAttrForNode("execution_priority", 2);
-    sigmoid1.SetAttrForNode("memory_optimization", True);
-    sigmoid1.SetAttrForNode("_stream_label", "label_1");
-    add_tensor_holder = es_Add.Add(sigmoid0, sigmoid1);
+    with attr_scope({
+        "_stream_label": "label_0"
+    }):
+        sigmoid0 = Sigmoid(input_tensor_holder1)
+    with attr_scope({
+        "node_rank": 1,
+        "execution_priority": 2,
+        "memory_optimization": True,
+        "_stream_label": "label_1"
+    }):
+        sigmoid1 = Sigmoid(input_tensor_holder1)
+    add_tensor_holder = Add(sigmoid0, sigmoid1)
     # 3、设置图输出节点
     builder.set_graph_output(add_tensor_holder, 0)
     # 4、构建图
