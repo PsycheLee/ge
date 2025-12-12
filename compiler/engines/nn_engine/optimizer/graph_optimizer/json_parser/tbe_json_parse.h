@@ -153,6 +153,7 @@ class TbeJsonFileParse {
   bool SetRelatedNodesListDataType(const string &attr_name, const std::vector<ge::DataType> &value);
   bool SetRelatedNodesListFloat(const string &attr_name, const std::vector<float> &value);
   void SetRelatedNodesWorkspace(const std::vector<int64_t> &tvm_workspace_sizes);
+  bool ClearRelatedNodesStr(const string &attr_name);
   template<class T>
   bool SetRelatedNodesExtAttr(const std::string &name, const T &value) {
     bool ret = op_desc_->SetExtAttr(name, value);
