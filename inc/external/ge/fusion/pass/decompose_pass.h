@@ -15,6 +15,7 @@
 #include "fusion_pass_reg.h"
 namespace ge{
 namespace fusion {
+using GraphUniqPtr = std::unique_ptr<Graph>;
 class DecomposePass : public FusionBasePass {
  public:
   explicit DecomposePass(const std::vector<AscendString> &op_types);
@@ -44,7 +45,7 @@ class DecomposePass : public FusionBasePass {
    * @param matched_node 目标图中匹配到的真实节点，携带shape/format等信息
    * @return
    */
-  virtual std::unique_ptr<Graph> Replacement(const GNode &matched_node) = 0;
+  virtual GraphUniqPtr Replacement(const GNode &matched_node) = 0;
 
  private:
   std::vector<AscendString> op_types_;
