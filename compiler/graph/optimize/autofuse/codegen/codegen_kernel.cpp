@@ -2645,7 +2645,7 @@ const Tensor &Loop::GetReduceApiTensor(const TPipe &tpipe, bool is_input) const 
   throw std::runtime_error("No valid tensor found.");
 }
 
-void CreateInnerLoopSizeAndActualSize(const TPipe &tpipe, const Tiler &tiler, const Axis &axis, std::stringstream &ss) {
+static void CreateInnerLoopSizeAndActualSize(const TPipe &tpipe, const Tiler &tiler, const Axis &axis, std::stringstream &ss) {
   if (axis.from.size() == 1) {
     ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id, axis.id, false);
     return;
@@ -3368,11 +3368,11 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
 
-Status Kernel::GenerateSubGraphFuncDef(const Loop *root_loop, std::stringstream &ss) const {
+Status Kernel::GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const {
   // 用栈存储待处理的Loop节点，模拟递归调用栈
-  GE_ASSERT_NOTNULL(root_loop);
+  GE_ASSERT_NOTNULL(loop);
   std::stack<const Loop *> loop_stack;
-  loop_stack.push(root_loop);
+  loop_stack.push(loop);
 
   // 循环处理栈中所有节点，直到栈为空
   while (!loop_stack.empty()) {
@@ -3465,11 +3465,11 @@ std::string Kernel::GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &
 }
 
 std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
-                                      const std::string &kernel_task_type, bool use_list_tensor) {
+                                      const std::string &kernel_task_type, bool use_tensor_desc) {
   std::stringstream ss;
 
   ss << Kernel::GetIncludeApiHeaderFiles(fused_schedule_result);
-  if (use_list_tensor) {
+  if (use_tensor_desc) {
     ss << "#include \"kernel_operator_list_tensor_intf.h\"" << std::endl;
   }
   ss << "#include \"autofuse_tiling_data.h\"" << std::endl;

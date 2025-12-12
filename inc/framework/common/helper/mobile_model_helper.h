@@ -26,15 +26,15 @@ class GE_FUNC_VISIBILITY MobileModelHelper : public ModelSaveHelper {
 public:
     MobileModelHelper() noexcept = default;
 
-    virtual ~MobileModelHelper() override = default;
+    ~MobileModelHelper() override = default;
 
-    virtual Status SaveToOmRootModel(
+    Status SaveToOmRootModel(
         const GeRootModelPtr& ge_root_model,
         const std::string& output_file,
         ModelBufferData& model,
         const bool is_unknown_shape) override;
 
-    virtual Status SaveToOmModel(
+    Status SaveToOmModel(
         const GeModelPtr& ge_model,
         const std::string& output_file,
         ModelBufferData& model,
