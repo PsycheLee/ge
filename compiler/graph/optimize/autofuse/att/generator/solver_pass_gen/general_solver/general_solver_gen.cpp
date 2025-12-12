@@ -15,6 +15,8 @@
  */
 
 #include "general_solver_gen.h"
+#include "graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 
@@ -37,7 +39,7 @@ void GeneralSolverGen::SetSearchArgs(const std::vector<Expr> &search_args) {
 void GeneralSolverGen::SetInputArgs(const std::vector<Expr> &input_args) {
   for (const auto &arg : input_args) {
     input_args_.emplace_back(arg);
-    input_align_[arg] = 1;
+    input_align_[arg] = ge::Symbol(1);
   }
 }
 
@@ -53,7 +55,7 @@ void GeneralSolverGen::SetConstArgs(const ExprUintMap &const_args) {
   }
 }
 
-void GeneralSolverGen::SetInputAlign(const ExprUintMap &input_align) {
+void GeneralSolverGen::SetInputAlign(const ExprExprMap &input_align) {
   for (const auto &pair : input_align) {
     input_align_[pair.first] = pair.second;
   }
@@ -337,10 +339,14 @@ std::string GeneralSolverGen::InitiateArgs(std::vector<Expr> args) const {
 std::string GeneralSolverGen::GenAlignInput(const Expr arg, const std::string indent) {
   std::string codes = "";
   std::string input_align;
-  if (IsValid(arg) && input_align_[arg] != 1) {
-    input_align = std::to_string(input_align_[arg]);
+  auto input_align_expr = input_align_[arg];
+
+  if (IsValid(arg) && (!input_align_expr.IsConstExpr() ||
+                       (input_align_expr.IsConstExpr() &&
+                        ge::SymbolicUtils::StaticCheckNe(input_align_expr, ge::Symbol(1)) == ge::TriBool::kTrue))) {
+    input_align = Str(input_align_expr);
     codes += indent + Str(arg) + " = ((" + Str(arg) + " + " + input_align + " - 1) / " + input_align + ") * " +
-        input_align + ";\n";
+             input_align + ";\n";
   }
   return codes;
 }

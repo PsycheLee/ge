@@ -339,7 +339,7 @@ AxisPtr AscGraphImpl::CreateAxis(const std::string &name, Axis::Type type,
   axis->name = name;
   axis->size = size;
   axis->from = from;
-  axis->align = kDefaultAlignVal;
+  axis->align = ge::Symbol(kDefaultAlignVal);
   axis->split_pair_other_id = split_peer;
   axis->allow_oversize_axis = false;
   axis->allow_unaligned_tail = true;
@@ -1444,7 +1444,7 @@ graphStatus AscGraphAttr::SerializeAttr(ascendc_ir::proto::AscGraphAttrGroupsDef
     ax_def->set_axis_type(ax->type);
     ax_def->set_bind_block(ax->bind_block);
     ax_def->set_size(SymbolicUtils::ToString(ax->size));
-    ax_def->set_align(ax->align);
+    ax_def->set_align(SymbolicUtils::ToString(ax->align));
     for (const auto fm : ax->from) {
       ax_def->add_from(fm);
     }
@@ -1476,7 +1476,7 @@ graphStatus AscGraphAttr::DeserializeAttr(const ascendc_ir::proto::AscGraphAttrG
     new_axis->type = static_cast<Axis::Type>(ax.axis_type());
     new_axis->bind_block = ax.bind_block();
     new_axis->size = Expression::Deserialize(ax.size().c_str());
-    new_axis->align = ax.align();
+    new_axis->align = Expression::Deserialize(ax.align().c_str());
     for (const auto &fm : ax.from()) {
       new_axis->from.emplace_back(fm);
     }

@@ -47,7 +47,7 @@ using SymInfoPtr = std::shared_ptr<SymInfo>;
 struct SymVarInfo : public SymInfo {
   explicit SymVarInfo(const Expr &e) : SymInfo(e) {}
   ~SymVarInfo() override = default;
-  uint32_t align{1u};
+  Expr align = ge::Symbol(1);
   std::vector<HardwareDef> related_scope;
   Expr max_value;
 };

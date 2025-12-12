@@ -173,6 +173,13 @@ class FusedScheduledResult {
   static PyObject* IsCubeType(PyObject *self_pyobject);
   static PyObject* GetCubeAttributes(PyObject *self_pyobject);
 };
+
+#define SET_DICT_LONG(dict, key, value) do { \
+    PyObject *tmp = PyLong_FromLong(value); \
+    PY_ASSERT_NOTNULL(tmp, key " is not ready"); \
+    PyDict_SetItemString(dict, key, tmp); \
+    Py_DECREF(tmp); \
+} while(0)
 }
 
 #endif

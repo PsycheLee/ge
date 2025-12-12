@@ -115,42 +115,50 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
 
   ss << "#ifndef __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << "#define __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
-  ss << macros_and_includes;
-  ss << std::endl;
+  ss << macros_and_includes << std::endl;
 
-  ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
-  ss1 << GetCommonTilingField(false, fused_schedule_result) << std::endl;
-
-  if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
-      (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
-      (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1)) {
+  auto generate_footer = [this, &ss, &ss1, &ss2]() {
+    ss1 << this->ClassEnd() << std::endl << std::endl;
+    ss << ss2.str() << ss1.str();
+    std::string input_type = this->kernel_name + this->class_name;
+    if (input_type != "AutofuseTilingData") {
+      ss << "using AutofuseTilingData = " << input_type << ";" << std::endl;
+    }
+    ss << pgo_perf_struct;
+    ss << "#endif" << std::endl;
+  };
+  if (ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
+    GE_ASSERT(fused_schedule_result.node_idx_to_scheduled_results.size() == 1U, "Cube Fixpip results just one.");
+    GE_ASSERT(fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1U,
+              "Cube Fixpip scheduled_results just one.");
+    GE_ASSERT(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U,
+              "Cube Fixpip schedule groups just one.");
     this->ProcessSingleGroup(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0], ss1);
     GELOGI("TilingCaseId:ProcessSingleGroup\n");
+    generate_footer();
+    return ss.str();
+  }
+  ascir::FusedScheduledResult elemwise_schedule_result = fused_schedule_result;
+  GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionResult(elemwise_schedule_result));
+
+  ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
+  ss1 << GetCommonTilingField(false, elemwise_schedule_result) << std::endl;
+
+  if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
+      (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
+      (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U)) {
+    this->ProcessSingleGroup(elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0], ss1);
+    GELOGI("TilingCaseId:ProcessSingleGroup\n");
   } else {
-    for (size_t i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
-      auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
-      uint64_t results_size = scheduled_results.size();
-      for (uint64_t j = 0; j < results_size; j++) {
+    for (size_t i = 0U; i < elemwise_schedule_result.node_idx_to_scheduled_results.size(); i++) {
+      auto scheduled_results = elemwise_schedule_result.node_idx_to_scheduled_results[i];
+      for (size_t j = 0U; j < scheduled_results.size(); j++) {
         this->ProcessMultiGroup(j, i, scheduled_results[j].schedule_groups, ss1, ss2);
         GELOGI("TilingCaseId:ProcessMultiGroup\n");
       }
     }
   }
-
-  ss1 << this->ClassEnd() << std::endl;
-  ss1 << std::endl;
-
-  ss << ss2.str();
-  ss << ss1.str();
-
-  std::string input_type = this->kernel_name + this->class_name;
-  if(input_type != "AutofuseTilingData") {
-    ss << "using AutofuseTilingData = " << input_type << ";" << std::endl;
-  }
-  ss << pgo_perf_struct;
-
-  ss << "#endif" << std::endl;
-
+  generate_footer();
   return ss.str();
 }
 
