@@ -7,24 +7,24 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "kernel_handle.h"
+#include "kernel_handles_manager.h"
 #include "common/checker.h"
 #include "ge/ge_api_error_codes.h"
 
 namespace ge {
-std::unordered_map<std::string, KernelBinInfo> KernelHandle::global_bin_store_;
-std::mutex KernelHandle::mtx_;
-rtBinHandle KernelHandle::FindKernel(const std::string &bin_handle_name) const {
+std::unordered_map<std::string, KernelBinInfo> KernelHandlesManager::global_bin_store_;
+std::mutex KernelHandlesManager::mtx_;
+rtBinHandle KernelHandlesManager::FindKernel(const std::string &bin_name) const {
   std::lock_guard<std::mutex> lock(mtx_);
-  auto iter = global_bin_store_.find(bin_handle_name);
+  auto iter = global_bin_store_.find(bin_name);
   if (iter != global_bin_store_.end()) {
-    GELOGI("Find kernel by bin_handle_name: %s", bin_handle_name.c_str());
+    GELOGI("Find kernel by bin_name: %s", bin_name.c_str());
     return iter->second.bin_handle;
   }
   return nullptr;
 }
 
-graphStatus KernelHandle::ClearKernel() {
+graphStatus KernelHandlesManager::ClearKernel() {
   std::lock_guard<std::mutex> lock(mtx_);
   for (const auto &local_refer_iter : local_refer_cnt_) {
     auto bin_iter = global_bin_store_.find(local_refer_iter.first);
@@ -42,13 +42,33 @@ graphStatus KernelHandle::ClearKernel() {
   return SUCCESS;
 }
 
-rtBinHandle KernelHandle::GetOrRegisterKernel(const domi::TaskDef &task_def,
-    const OpDescPtr &op_desc, const std::string &bin_handle_name) {
-  auto bin_handle = FindKernel(bin_handle_name);
+rtBinHandle KernelHandlesManager::GetOrRegisterKernel(const KernelRegisterInfo &register_info,
+    const std::string &bin_name) {
+  auto bin_handle = FindKernel(bin_name);
   if (bin_handle != nullptr) {
     return bin_handle;
   }
-  GE_ASSERT_SUCCESS(RegisterKernel(task_def, op_desc, bin_handle_name));
-  return FindKernel(bin_handle_name);
+  GE_ASSERT_SUCCESS(RegisterKernel(register_info, bin_name));
+  return FindKernel(bin_name);
+}
+
+bool KernelHandlesManager::IsKernelHandleRegistered(const std::string &bin_name) {
+  std::lock_guard<std::mutex> lock(mtx_);
+  auto iter = global_bin_store_.find(bin_name);
+  if (iter != global_bin_store_.end()) {
+    local_refer_cnt_[bin_name]++;
+    iter->second.refer_cnt++;
+    return true;
+  }
+  return false;
+}
+
+void KernelHandlesManager::StoredKernelHandle(const rtBinHandle bin_handle, const std::string &bin_name) {
+  KernelBinInfo kernel_bin_handle;
+  kernel_bin_handle.bin_handle = bin_handle;
+  kernel_bin_handle.refer_cnt = 1;
+  local_refer_cnt_[bin_name] = 1;
+  std::lock_guard<std::mutex> lock(mtx_);
+  global_bin_store_.emplace(bin_name, kernel_bin_handle);
 }
 }

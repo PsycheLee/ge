@@ -65,37 +65,6 @@ enum class ModelProcStage : uint32_t {
   MODEL_PROC_INVALID,
 };
 
-// For super kernel
-struct SuperKernelTaskInfo {
-  uint32_t last_block_dim;
-  uint32_t last_args_size;
-  uint32_t last_task_id;
-  uint32_t last_stream_id;
-  void *last_stream;
-  void *last_sm_desc;
-  std::vector<const void *> kernel_list;
-  std::vector<void *> arg_list;
-  std::vector<uint32_t> dump_flag_list;
-  std::vector<OpDescPtr> op_desc_list;
-  std::vector<uintptr_t> dump_args_list;
-  uint32_t last_dump_flag;
-  int64_t last_group_key;
-  uintptr_t last_dump_args;
-  OpDescPtr last_op;
-};
-
-struct SktTaskInfo {
-  void *stream;
-  void *sm_desc;
-  const void *kernel;
-  void *args;
-  uint32_t args_size;
-  uint32_t block_dim;
-  int64_t group_key;
-  uint32_t dump_flag;
-  uintptr_t dump_args;
-};
-
 struct ProfileInfo {
   FusionOpInfo fusion_info;
   std::vector<MsprofAdditionalInfo> prof_fusion_data_lst;
@@ -435,15 +404,6 @@ class DavinciModel {
   // get updated task info list
   const std::vector<TaskInfoPtr> &GetTaskList() const { return task_list_; }
 
-  // Read from KernelTaskInfo.
-  const SuperKernelTaskInfo &GetSuperKernelTaskInfo() const { return skt_info_; }
-
-  void SuperKernelSaveTask(const OpDescPtr &op_desc, const SktTaskInfo &skt_task_info);
-
-  void SuperKernelUpdateTaskId(uint32_t &skt_task_id);
-
-  void SuperKernelFinalize(void *const sm_desc, const int64_t group_key);
-
     // MDC特定形态下多单流模型加载保证串行，需要加锁保证不同流之间不串
   Status SetStreamLockOrUnlocK(rtStream_t stm, const bool is_lock) const;
 
@@ -600,8 +560,6 @@ class DavinciModel {
                                 const bool is_all_kernel = false);
 
   void SetDynamicSize(const std::vector<uint64_t> &batch_num, const int32_t dynamic_type);
-
-  bool IsSuperKernelEnable() const;
 
   void SetProfileTime(const ModelProcStage stage, const uint64_t end_time = 0U);
 
@@ -1409,9 +1367,6 @@ class DavinciModel {
   void CalculateMemAllocationsHitInfo();
   std::map<uint32_t, ZeroCopyOffset> FilterZeroCopyAddrs() const;
 
-  void SaveSuperKernelProfilingTask(const OpDescPtr &op_desc, const TaskInfo &task_info, const domi::TaskDef &task_def,
-                                    const TaskProfInfo &prof_api, const MsprofGeTaskType task_type);
-
   bool CopyOnlyAddrCheck() const;
 
   void LogModelDevMemInfo() const;
@@ -1627,9 +1582,6 @@ class DavinciModel {
   // key: input_index: input is merge node; value: each gear info and each output shape
   std::map<size_t, std::map<std::vector<int32_t>, std::vector<int64_t>>> merge_nodes_gear_and_real_out_shape_info_;
   std::vector<std::vector<int32_t>> all_gears_info_;
-
-  // For super kernel.
-  SuperKernelTaskInfo skt_info_;
 
   bool has_output_node_ = false;
   bool is_dynamic_aipp_ = false;

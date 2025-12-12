@@ -17,8 +17,6 @@
 #include "graph/load/model_manager/memory_app_type_classifier.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/load/model_manager/model_utils.h"
-#include "graph/load/model_manager/task_info/fe/super_kernel/super_kernel.h"
-#include "graph/load/model_manager/task_info/fe/super_kernel/super_kernel_factory.h"
 #include "graph/manager/graph_var_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/utils/attr_utils.h"
@@ -35,12 +33,6 @@
 
 namespace ge {
 namespace {
-constexpr uint8_t kL2LoadToDdr = 1U;
-constexpr uint8_t kL2NotLoadToDdr = 0U;
-// for skt
-constexpr int64_t kInvalidGroupKey = -1;
-constexpr uint32_t kSKTSingleSize = 1U;
-const std::string kIsLastNode = "is_last_node";
 const std::string kAllShapeInAicpu = "_AllShape";
 const std::string kAttrNameAtomicWspMode = "wspMode";
 const std::string kWspFoldedMode = "folded";
@@ -344,8 +336,7 @@ Status KernelTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
       io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
 
-  if ((ModelUtils::IsAICoreKernel(kernel_type_) && l2_buffer_on_) ||
-      (kernel_type_ == ccKernelType::AI_CPU) ||
+  if ((kernel_type_ == ccKernelType::AI_CPU) ||
       (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
       (kernel_type_ == ccKernelType::AI_CPU_KFC)) {
     uint32_t pls = static_cast<uint32_t>(args_placement_);
@@ -443,17 +434,10 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
   }
 
   kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
-  GELOGD("KernelTaskInfo init start, is_skt_enable: %d, kernel_type: %d.",
-         static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()), static_cast<int32_t>(kernel_type_));
+  GELOGD("KernelTaskInfo init start, kernel_type: %d.", static_cast<int32_t>(kernel_type_));
   if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     args_offset_from_pls_ = ge::MemSizeAlign(sizeof(aicpu::AicpuParamHead), sizeof(uintptr_t)) - sizeof(aicpu::AicpuParamHead);
   }
-  (void)AttrUtils::GetBool(op_desc_, ATTR_N_BATCH_SPILT, is_n_batch_spilt_);
-  GELOGD("node[%s] is_n_batch_spilt %d", op_desc_->GetName().c_str(), static_cast<int32_t>(is_n_batch_spilt_));
-  (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_FUSION_GROUP_KEY, group_key_);
-  has_group_key_ = (group_key_ != kInvalidGroupKey);
-  GELOGD("node[%s] has_group_key_ %d, group key is [%" PRId64 "]", op_desc_->GetName().c_str(),
-         static_cast<int32_t>(has_group_key_), group_key_);
   ctx_.opIndex = context.op_index();
 
   GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
@@ -474,203 +458,12 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
   return SUCCESS;
 }
 
-Status KernelTaskInfo::SaveSKTDumpInfo() {
-  GE_CHECK_NOTNULL(davinci_model_);
-  if (skt_dump_flag_ == RT_KERNEL_DEFAULT) {
-    GELOGD("no need save skt dump info");
-    return SUCCESS;
-  }
-  // all op in super kernel share one taskid and streamid
-  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
-
-  if (davinci_model_->IsDumpWatcherModelEnable()) {
-    for (size_t i = 0U; i < skt_info.op_desc_list.size(); i++) {
-      if (davinci_model_->OpNoNeedDumpOnWatcherModel(skt_info.op_desc_list[i]->GetName())) {
-        LayerOpOnWatcherModeInfo op_info = {skt_info.last_task_id, skt_info.last_stream_id, op_desc_};
-        davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
-        return SUCCESS;
-      }
-    }
-  }
-
-  for (size_t i = 0U; i < skt_info.op_desc_list.size(); i++) {
-    davinci_model_->SaveDumpTask({skt_info.last_task_id, skt_info.last_stream_id, 0U, 0U}, skt_info.op_desc_list[i],
-                                 skt_info.dump_args_list[i], {}, {}, task_type_);
-  }
-  return SUCCESS;
-}
-
-void KernelTaskInfo::UpdateSKTTaskId() {
-  if (davinci_model_ != nullptr) {
-    davinci_model_->SuperKernelUpdateTaskId(skt_id_);
-  }
-}
-
 void KernelTaskInfo::UpdateTaskId() {
   if (davinci_model_ != nullptr) {
     GE_CHK_RT_EXEC(rtsGetThreadLastTaskId(&task_id_), return);
     GE_CHK_RT_EXEC(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)), return);
     GELOGD("UpdateTaskId:UpdateTaskId [%u], stream id [%u]:", task_id_, stream_id_);
   }
-}
-
-Status KernelTaskInfo::SKTFinalize() {
-  UpdateSKTTaskId();
-  GE_CHK_STATUS_RET(SaveSKTDumpInfo(), "[Save][SKTDumpInfo] failed");
-  GELOGI("SuperKernel Distribute [skt_id:%u]", skt_id_);
-  davinci_model_->SuperKernelFinalize(sm_desc_, kInvalidGroupKey);
-  return SUCCESS;
-}
-
-uint32_t KernelTaskInfo::GetDumpFlag() const {
-  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
-  for (const uint32_t flag : skt_info.dump_flag_list) {
-    if (flag == RT_KERNEL_DUMPFLAG) {
-      return RT_KERNEL_DUMPFLAG;
-    }
-  }
-  return RT_KERNEL_DEFAULT;
-}
-
-Status KernelTaskInfo::SuperKernelLaunch() {
-  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
-  if (skt_info.kernel_list.empty()) {
-    GELOGI("SuperKernelLaunch: Skt_kernel_list has no task, just return");
-    return SUCCESS;
-  }
-
-  auto &skt_kernel_list = skt_info.kernel_list;
-  auto &skt_arg_list = skt_info.arg_list;
-  GELOGI("SuperKernelLaunch: Skt_kernel_list size[%zu] skt_arg_list[%zu]", skt_kernel_list.size(), skt_arg_list.size());
-  if ((skt_kernel_list.size() == kSKTSingleSize) && (skt_arg_list.size() == kSKTSingleSize)) {
-    SetTaskTag(op_desc_->GetName().c_str());
-    rtArgsEx_t args_ex = {};
-    args_ex.args = skt_info.arg_list.front();
-    args_ex.argsSize = skt_info.last_args_size;
-    args_ex.isNoNeedH2DCopy = 1U;
-    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(skt_info.kernel_list.front(), static_cast<uint32_t>(skt_info.last_block_dim),
-                                           &args_ex, PtrToPtr<void, rtSmDesc_t>(skt_info.last_sm_desc),
-                                           skt_info.last_stream, skt_info.last_dump_flag, nullptr));
-    call_save_dump_ = true;
-    GE_CHK_STATUS_RET(SKTFinalize(), "[Call][SKTFinalize] failed");
-    return SUCCESS;
-  }
-  // Create super kernel factory
-  skt::SuperKernelFactory *const factory = &skt::SuperKernelFactory::GetInstance();
-  // Init super kernel factory
-  Status ge_ret = factory->Init();
-  if (ge_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call SuperKernelFactory init fail, ret:0x%X", ge_ret);
-    GELOGE(ge_ret, "[Init][SuperKernelFactory] failed, ret:0x%X", ge_ret);
-    return ge_ret;
-  }
-  // Call the fuse API
-  std::unique_ptr<skt::SuperKernel> superKernel = nullptr;
-  ge_ret = factory->FuseKernels(skt_kernel_list, skt_arg_list, skt_info.last_block_dim, superKernel, davinci_model_);
-  if (ge_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call SuperKernelFactory FuseKernels fail, ret:0x%X", ge_ret);
-    GELOGE(ge_ret, "[Call][FuseKernels] failed, ret:0x%X", ge_ret);
-    return ge_ret;
-  }
-  // Launch a super kernel
-  skt_dump_flag_ = GetDumpFlag();
-  ge_ret = superKernel->Launch(skt_info.last_stream, skt_dump_flag_, op_desc_->GetName().c_str());
-  if (ge_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call SuperKernelFactory Launch fail, ret:0x%X", ge_ret);
-    GELOGE(ge_ret, "[Call][Launch] failed, ret:0x%X", ge_ret);
-    return ge_ret;
-  }
-  GELOGI("SuperKernelLaunch: success[skt_kernel_list size[%zu] skt_arg_list[%zu]]", skt_kernel_list.size(),
-         skt_arg_list.size());
-  // record skt addr for release
-  superkernel_dev_nav_table_ = superKernel->GetNavTablePtr();
-  superkernel_device_args_addr_ = superKernel->GetDeviceArgsPtr();
-  GE_CHK_STATUS_RET(SKTFinalize(), "[Call][SKTFinalize] failed");
-  return SUCCESS;
-}
-
-Status KernelTaskInfo::SaveSuperKernelInfo() {
-  const SktTaskInfo task_info {
-    stream_, sm_desc_, stub_func_, args_, args_size_, block_dim_, group_key_, dump_flag_,
-    static_cast<uintptr_t>(PtrToValue(skt_dump_args_))};
-  davinci_model_->SuperKernelSaveTask(op_desc_, task_info);
-
-  // last node in a stream, just launch
-  if (IsMarkedLastNode()) {
-    return SuperKernelLaunch();
-  }
-
-  return SUCCESS;
-}
-
-bool KernelTaskInfo::IsMarkedLastNode() const {
-  if (davinci_model_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Check param davinci_model nullptr");
-    GELOGE(PARAM_INVALID, "[Check][Param] davinci_model is null!");
-    return false;
-  }
-  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(ctx_.opIndex);
-  if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", ctx_.opIndex);
-    GELOGE(INTERNAL_ERROR, "[Get][Op] by index failed, index:%u is out of range!", ctx_.opIndex);
-    return false;
-  }
-  bool is_last_node = false;
-  (void)AttrUtils::GetBool(op_desc, kIsLastNode, is_last_node);
-  return is_last_node;
-}
-
-// current task 's block dim and stream and grouo key (if have) must same with last task,
-// then may be saved to skt task list; else
-// call skt launch those saved tasks before
-bool KernelTaskInfo::FirstCallSKTLaunchCheck() const {
-  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
-  return ((block_dim_ != skt_info.last_block_dim) || (stream_ != skt_info.last_stream) ||
-          (has_group_key_ && (group_key_ != skt_info.last_group_key)));
-}
-
-// current task has group_id or has n ATTR_N_BATCH_SPLIT then save it to skt task list; else
-// call skt launch those saved tasks and call rtlaunch for current task
-bool KernelTaskInfo::DoubleCallSKTSaveCheck() const {
-  return ((!is_n_batch_spilt_) && (!has_group_key_));
-}
-
-Status KernelTaskInfo::SuperKernelDistribute() {
-  Status ret;
-  if (FirstCallSKTLaunchCheck()) {
-    ret = SuperKernelLaunch();
-    if (ret != SUCCESS) {
-      GELOGE(FAILED, "[Call][SuperKernelLaunch] failed, taskid:%u", task_id_);
-      return FAILED;
-    }
-  }
-  if (DoubleCallSKTSaveCheck()) {
-    // 1.launch before
-    ret = SuperKernelLaunch();
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Call][SuperKernelLaunch] failed, taskid:%u", task_id_);
-      return ret;
-    }
-    // 2.launch current
-    SetTaskTag(op_desc_->GetName().c_str());
-    rtArgsEx_t args_ex = {};
-    args_ex.args = args_;
-    args_ex.argsSize =
-        customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
-    args_ex.isNoNeedH2DCopy = 1U;
-    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
-                                           stream_, dump_flag_, nullptr));
-    call_save_dump_ = true;
-    UpdateTaskId();
-    GELOGI("Current Common Task Distribute [taskid:%u]", task_id_);
-  } else {
-    ret = SaveSuperKernelInfo();
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Call][SaveSuperKernelInfo] failed, taskid:%u", task_id_);
-      return ret;
-    }
-  }
-  return SUCCESS;
 }
 
 Status KernelTaskInfo::Distribute() {
@@ -691,11 +484,6 @@ Status KernelTaskInfo::Distribute() {
     // xxxxxxxx xxxxxxxx xxxx1111 xxxxxxxx: qos on, level=7(max level)
     dump_flag_ = dump_flag_ | qos_level_flag_;
     GELOGI("distribute task info kernel_type: %d, flag: %u", static_cast<int32_t>(kernel_type_), dump_flag_);
-    const auto ret = SuperKernelLaunch();
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Call][SuperKernelLaunch] failed, taskid:%u", task_id_);
-      return ret;
-    }
     GE_RETURN_IF_ERROR(AssembleKernelNamesAndLaunch());
     call_save_dump_ = true;
   } else if (kernel_type_ == ccKernelType::AI_CPU_KFC) {
@@ -703,17 +491,8 @@ Status KernelTaskInfo::Distribute() {
                       op_desc_->GetNamePtr());
     call_save_dump_ = true;
   } else {
-    const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
-    GELOGD("KernelTaskInfo Distribute Start, sktenable:%d taskid:%u sktid:%u last_sktid:%u "
-           "stubfunc:%p blockdim:%u stream:%p",
-           static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()), task_id_, skt_id_, skt_info.last_task_id,
-           stub_func_, block_dim_, stream_);
-    if (davinci_model_->IsSuperKernelEnable()) {
-      GE_RETURN_IF_ERROR(SuperKernelDistribute());
-    } else {
-      GE_CHK_STATUS_RET(DistributeAicoreTask(), "Launch kernel of aicore task failed.");
-      call_save_dump_ = true;
-    }
+    GE_CHK_STATUS_RET(DistributeAicoreTask(), "Launch kernel of aicore task failed.");
+    call_save_dump_ = true;
   }
 
   // set for task_id_
@@ -725,9 +504,9 @@ Status KernelTaskInfo::Distribute() {
     }
   }
 
-  GELOGI("KernelTaskInfo Distribute Success, op: %s, taskid: %d, sktid: %d, stubfunc: %p, blockdim: %d, "
+  GELOGI("KernelTaskInfo Distribute Success, op: %s, taskid: %d, stubfunc: %p, blockdim: %d, "
          "streamid: %u, stream: %p, dump_flag: %u",
-         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_, stream_, dump_flag_);
+         op_desc_->GetName().c_str(), task_id_, stub_func_, block_dim_, stream_id_, stream_, dump_flag_);
 
   if (!domi::GetContext().is_online_model) {
     op_desc_.reset(); // Release OpDesc after Distribute.
@@ -750,7 +529,6 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   args_ex_.isNoNeedH2DCopy = 1U;
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
-
   bool op_exec_never_timeout = false;
   if (AttrUtils::GetBool(op_desc_, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
     cfg_.neverTimeout = 1;
@@ -758,14 +536,14 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   }
   switch (task_type_) {
     case ModelTaskType::MODEL_TASK_KERNEL:
-      GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
+      GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, nullptr,
                                              stream_, dump_flag_, &cfg_));
       break;
     case ModelTaskType::MODEL_TASK_ALL_KERNEL:
       GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
       break;
     case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
-      GE_CHK_RT_RET(rtVectorCoreKernelLaunch(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
+      GE_CHK_RT_RET(rtVectorCoreKernelLaunch(stub_func_, block_dim_, &args_ex_, nullptr,
                                              stream_, dump_flag_, &cfg_));
       break;
     case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
@@ -1695,8 +1473,7 @@ Status KernelTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> 
   GELOGI("KernelTaskInfo::GetTaskArgsRefreshInfos in.");
   GE_CHECK_NOTNULL(davinci_model_);
   if (ModelUtils::IsAICoreKernel(kernel_type_)) {
-    return l2_buffer_on_ ? GetNoncontinuousArgsRefreshInfo(infos)
-                         : GetcontinuousArgsRefreshInfo(infos);
+    return GetcontinuousArgsRefreshInfo(infos);
   }
 
   if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
@@ -1712,7 +1489,7 @@ Status KernelTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> 
 
 Status KernelTaskInfo::UpdateDumpInfos(void *const host_args, const size_t host_args_max_len) {
   GE_CHECK_NOTNULL(davinci_model_);
-  if ((ModelUtils::IsAICoreKernel(kernel_type_) && !l2_buffer_on_) || kernel_type_ == ccKernelType::CUSTOMIZED) {
+  if (ModelUtils::IsAICoreKernel(kernel_type_) || kernel_type_ == ccKernelType::CUSTOMIZED) {
     std::vector<uint64_t> io_addrs_updated;
     io_addrs_updated.reserve(io_addrs_.size());
     uint64_t *host_args_tmp = PtrToPtr<void, uint64_t>(host_args);
@@ -1731,8 +1508,7 @@ Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_ba
   GELOGI("KernelTaskInfo::UpdateArgs in.");
   GE_CHECK_NOTNULL(davinci_model_);
   if (ModelUtils::IsAICoreKernel(kernel_type_)) {
-    return l2_buffer_on_ ? UpdateNoncontinuousArgs(io_addr_offset_, active_mem_base_addr, host_args, host_args_max_len)
-                         : UpdateContinuousArgs(active_mem_base_addr, host_args, host_args_max_len);
+    return UpdateContinuousArgs(active_mem_base_addr, host_args, host_args_max_len);
   }
 
   if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
@@ -1747,65 +1523,18 @@ Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_ba
 }
 
 Status KernelTaskInfo::Release() {
-  if (sm_desc_ != nullptr) {
-    GE_CHK_RT(rtMemFreeManaged(sm_desc_));
-    sm_desc_ = nullptr;
-  }
-
   rtContext_t ctx = nullptr;
   GE_CHK_RT(rtCtxGetCurrent(&ctx));
 
   args_ = nullptr;
   kernel_name_arg_ = nullptr;
   launch_addr_ = nullptr;
-  superkernel_device_args_addr_ = nullptr;
-  superkernel_dev_nav_table_ = nullptr;
   custom_info_.input_descs = nullptr;
   custom_info_.output_descs = nullptr;
   custom_info_.attr_handle = nullptr;
   aicpu_ext_info_addr_ = nullptr;
 
   ctx_.argsOffset.clear();
-
-  return SUCCESS;
-}
-
-Status KernelTaskInfo::UpdateL2Data(const domi::KernelDefWithHandle &kernel_def) {
-  if (kernel_def.sm_desc().empty()) {
-    return SUCCESS;
-  }
-  std::vector<uint8_t> sm_desc(kernel_def.sm_desc().size());
-  GE_ASSERT_EOK(memcpy_s(sm_desc.data(), kernel_def.sm_desc().size(),
-                         kernel_def.sm_desc().data(), kernel_def.sm_desc().size()));
-  return UpdateL2DataWithSmDesc(sm_desc);
-}
-
-Status KernelTaskInfo::UpdateL2Data(const domi::KernelDef &kernel_def) {
-  if (kernel_def.sm_desc().empty()) {
-    return SUCCESS;
-  }
-  std::vector<uint8_t> sm_desc(kernel_def.sm_desc().size());
-  GE_ASSERT_EOK(memcpy_s(sm_desc.data(), kernel_def.sm_desc().size(),
-                         kernel_def.sm_desc().data(), kernel_def.sm_desc().size()));
-  return UpdateL2DataWithSmDesc(sm_desc);
-}
-
-Status KernelTaskInfo::UpdateL2DataWithSmDesc(std::vector<uint8_t> &sm_desc) {
-  GE_CHECK_GE(sm_desc.size(), sizeof(rtL2Ctrl_t));
-  auto *const l2_ctrl_info = PtrToPtr<uint8_t, rtL2Ctrl_t>(sm_desc.data());
-
-  // There is no weight for te op now. Update L2_mirror_addr by data memory base.
-  const uint64_t data_base_addr = davinci_model_->FeatureMapBase() - davinci_model_->GetRtBaseAddr();
-  constexpr uint32_t l2_ctrl_info_data_count = 8U;
-  for (uint32_t data_index = 0U; data_index < l2_ctrl_info_data_count; ++data_index) {
-    if (l2_ctrl_info->data[data_index].L2_mirror_addr != 0U) {
-      l2_ctrl_info->data[data_index].L2_mirror_addr += data_base_addr;
-      l2_ctrl_info->data[data_index].L2_load_to_ddr = IsL2CpToDDR(l2_ctrl_info->data[data_index].L2_load_to_ddr);
-    }
-  }
-
-  GE_CHK_RT_RET(rtMemAllocManaged(&sm_desc_, sm_desc.size(), RT_MEMORY_SPM, GE_MODULE_NAME_U16));
-  GE_CHK_RT_RET(rtMemcpy(sm_desc_, sm_desc.size(), sm_desc.data(), sm_desc.size(), RT_MEMCPY_HOST_TO_DEVICE));
 
   return SUCCESS;
 }
@@ -1910,19 +1639,16 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   task_type_ = static_cast<ModelTaskType>(task_def.type());
   GE_CHECK_NOTNULL(davinci_model);
   domi::KernelContext context;
-  bool sm_desc_empty = false;
   size_t extra_name_size = 0U;
   if (IsAllKernel(task_type_)) {
     const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
     args_size_ = static_cast<uint32_t>(kernel_def.args().size());
     context = kernel_def.context();
-    sm_desc_empty = kernel_def.sm_desc().empty();
     kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
   } else {
     const domi::KernelDef &kernel_def = task_def.kernel();
     args_size_ = static_cast<uint32_t>(kernel_def.args().size());
     context = kernel_def.context();
-    sm_desc_empty = kernel_def.sm_desc().empty();
     kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
     if (kernel_type_ == ccKernelType::AI_CPU_KFC) {
       extra_name_size = kernel_def.so_name().size() + 1UL + kernel_def.kernel_name().size() + 1UL;
@@ -1972,9 +1698,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   }
 
   size_t append_size = 0U;
-  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
-    l2_buffer_on_ = sm_desc_empty ? l2_buffer_on_ : true;
-  } else if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+  if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     std::unique_ptr<hybrid::AicpuExtInfoHandler> ex_handle = nullptr;
     const auto &kernel_def = task_def.kernel();
     const auto &ext_info = kernel_def.kernel_ext_info();
@@ -2113,7 +1837,6 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) 
     return FAILED;
   }
 
-  GE_CHK_STATUS_RET_NOLOG(UpdateL2Data(kernel_def));
   std::string prefix = is_separately_clean_task_ ? kAtomicPrefix : "";
   std::string kernel_handle_name = davinci_model_->GetBinHandleKey(*op_desc_, prefix, is_separately_clean_task_);
   GE_ASSERT_TRUE(TBEHandleStore::GetInstance().FindTBEHandle(kernel_handle_name, handle_),
@@ -2168,7 +1891,6 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
     io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
   }
 
-  GE_CHK_STATUS_RET_NOLOG(UpdateL2Data(kernel_def));
   cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
   GELOGD("OpName: %s set schedule mode from kernel def: %u",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode));
@@ -2218,7 +1940,6 @@ Status KernelTaskInfo::InitTVMTask() {
       InitArgsAddr(tensor_device_addrs, args_addr_.data(),
                    io_addr_mem_types, static_cast<size_t>(args_size_)));
   GE_CHK_STATUS_RET(SetTvmTaskZeroCopy(op_desc_, io_addrs_));
-  skt_dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), io_addr_offset_);
   GELOGD("Do InitTVMTask end");
   return SUCCESS;
 }
@@ -2704,17 +2425,6 @@ Status KernelTaskInfo::StoreInputOutputTensor(const std::vector<uint64_t> &input
   }
 
   return SUCCESS;
-}
-
-uint8_t KernelTaskInfo::IsL2CpToDDR(const uint8_t origain_L2_load_to_ddr) const {
-  if (static_cast<int32_t>(origain_L2_load_to_ddr) == static_cast<int32_t>(kL2LoadToDdr)) {
-    return kL2LoadToDdr;
-  }
-
-  if (dump_flag_ == RT_KERNEL_DUMPFLAG) {
-    return kL2LoadToDdr;
-  }
-  return kL2NotLoadToDdr;
 }
 
 Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {

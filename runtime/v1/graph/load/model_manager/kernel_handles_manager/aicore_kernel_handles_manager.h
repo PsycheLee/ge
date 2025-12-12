@@ -7,21 +7,20 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_AICPU_KERBEL_HANDLE_H
-#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_AICPU_KERBEL_HANDLE_H
- 
-#include "kernel_handle.h"
+#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
+#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
+
+#include "kernel_handles_manager.h"
 
 namespace ge {
-class AicpuKernelHandle : public KernelHandle {
+class AicoreKernelHandlesManager : public KernelHandlesManager {
  public:
-  AicpuKernelHandle() = default;
-  ~AicpuKernelHandle() override = default;
-  graphStatus RegisterKernel(const domi::TaskDef &task_def,
-      const OpDescPtr &op_desc, const std::string &bin_handle_name) override;
-  std::string GenerateKey(const domi::TaskDef &task_def,
-      const OpDescPtr &op_desc, uint32_t model_id) override;
+  AicoreKernelHandlesManager() = default;
+  ~AicoreKernelHandlesManager() override = default;
+  graphStatus RegisterKernel(const KernelRegisterInfo &register_info,
+      const std::string &bin_name) override;
+  std::string GenerateKey(const KernelRegisterInfo &register_info) override;
 };
 } // namespace ge
-
-#endif // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_AICPU_KERBEL_HANDLE_H
+ 
+#endif // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
