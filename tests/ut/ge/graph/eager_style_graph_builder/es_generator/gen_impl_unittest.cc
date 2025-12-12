@@ -165,6 +165,7 @@ extern "C" {
 #include "es_phony_1i_2o_c.h"
 #include "es_phony_1i_2o1dyo_c.h"
 #include "es_phony_1opi1i_1o_c.h"
+#include "es_phony_1opi_1o_c.h"
 #include "es_phony_2opi1i_1o_c.h"
 #include "es_phony_3opi_1o_c.h"
 #include "es_phony_Case_c.h"
@@ -233,6 +234,7 @@ from .es_phony_1i_2dyo import *
 from .es_phony_1i_2o import *
 from .es_phony_1i_2o1dyo import *
 from .es_phony_1opi1i_1o import *
+from .es_phony_1opi_1o import *
 from .es_phony_2opi1i_1o import *
 from .es_phony_3opi_1o import *
 from .es_phony_Case import *
@@ -330,18 +332,21 @@ TEST_F(GenImplLLT, Add_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *EsAdd(EsCTensorHolder *x1, EsCTensorHolder *x2) {
   ES_ASSERT_NOTNULL(x1);
   ES_ASSERT_NOTNULL(x2);
-  auto &builder = x1->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x1, x2);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("Add")
@@ -412,9 +417,9 @@ namespace es {
  *   x2
  */
 inline EsTensorHolder Add(const EsTensorLike &x1, const EsTensorLike &x2) {
-  auto *owner_builder = ResolveBuilder(x1, x2);
-  ES_ASSERT_NOTNULL(owner_builder);
-  auto out = EsAdd(x1.ToTensorHolder(owner_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_builder).GetCTensorHolder());
+  auto *owner_graph_builder = ResolveBuilder(x1, x2);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
+  auto out = EsAdd(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder());
   return out;
 }
 }  // namespace es
@@ -506,17 +511,20 @@ TEST_F(GenImplLLT, phony_1i_1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i_1o(EsCTensorHolder *x, int64_t index) {
   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o")
@@ -676,18 +684,21 @@ TEST_F(GenImplLLT, phony_1i1dyi_1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i1dyi_1o(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, const int64_t *index, int64_t index_num) {
   ES_ASSERT_NOTNULL(x);
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(dx_num));
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x, std::vector<EsCTensorHolder *>(dx, dx + dx_num));
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_1o")
@@ -766,10 +777,10 @@ namespace ge {
 namespace es {
 
 inline EsTensorHolder phony_1i1dyi_1o(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, const std::vector<int64_t> &index={10, 10, 10}) {
-  auto *owner_builder = ResolveBuilder(x, dx);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_1o(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), index.data(), static_cast<int64_t>(index.size()));
+  auto out = Esphony_1i1dyi_1o(x.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), index.data(), static_cast<int64_t>(index.size()));
   return out;
 }
 }  // namespace es
@@ -845,13 +856,13 @@ TEST_F(GenImplLLT, phony_1i1opi_1o_OpCppGeneration) {
   // 模拟生成的phony_1i1opi_1o.cpp文件内容
   std::string expected_cc_content = R"(
 /* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-* This file is a part of the CANN Open Software.
-* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-* Please refer to the License for details. You may not use this file except in compliance with the License.
-* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-* See LICENSE in the root of the software repository for the full text of the License.
-* ===================================================================================================================*/
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
 
 /*********************************************************************************************************************
  This file is GENERATED by bin/gen_esb, do not edit it manually
@@ -862,17 +873,20 @@ TEST_F(GenImplLLT, phony_1i1opi_1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i1opi_1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool flag, C_DataType dt) {
-   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  ES_ASSERT_NOTNULL(x);
+  auto *owner_builder = ge::es::ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i1opi_1o")
@@ -957,9 +971,9 @@ namespace es {
  *   dx
  */
 inline EsTensorHolder phony_1i1opi_1o(const EsTensorLike &x, const EsTensorLike &dx, bool flag, ge::DataType dt=ge::DT_FLOAT) {
-  auto *owner_builder = ResolveBuilder(x, dx);
-  ES_ASSERT_NOTNULL(owner_builder);
-  auto out = Esphony_1i1opi_1o(x.ToTensorHolder(owner_builder).GetCTensorHolder(), dx.ToTensorHolder(owner_builder).GetCTensorHolder(), flag, static_cast<C_DataType>(dt));
+  auto *owner_graph_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
+  auto out = Esphony_1i1opi_1o(x.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), dx.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), flag, static_cast<C_DataType>(dt));
   return out;
 }
 }  // namespace es
@@ -1057,17 +1071,20 @@ TEST_F(GenImplLLT, phony_1i_2o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 Esphony_1i_2oOutput Esphony_1i_2o(EsCTensorHolder *x) {
   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_2o")
@@ -1250,10 +1267,10 @@ namespace es {
  *   dy_num: dynamic output number of dy
  */
 inline std::vector<EsTensorHolder> phony_1i1dyi_1dyo(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy_num) {
-  auto *owner_builder = ResolveBuilder(x, dx);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_1dyo(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy_num);
+  auto out = Esphony_1i1dyi_1dyo(x.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy_num);
   std::vector<EsTensorHolder> dy_dynamic_outs;
   dy_dynamic_outs.reserve(out.dy_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.dy_num; ++dyn_idx) {
@@ -1361,17 +1378,20 @@ TEST_F(GenImplLLT, phony_1i_1o1dyo_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 Esphony_1i_1o1dyoOutput Esphony_1i_1o1dyo(EsCTensorHolder *x, int64_t dy_num) {
   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_1o1dyo")
@@ -1557,17 +1577,20 @@ TEST_F(GenImplLLT, phony_1i_2o1dyo_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 Esphony_1i_2o1dyoOutput Esphony_1i_2o1dyo(EsCTensorHolder *x, int64_t dy_num) {
   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i_2o1dyo")
@@ -1780,10 +1803,10 @@ struct phony_1i1dyi_3dyoOutput {
  *   dy3_num: dynamic output number of dy3
  */
 inline phony_1i1dyi_3dyoOutput phony_1i1dyi_3dyo(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num) {
-  auto *owner_builder = ResolveBuilder(x, dx);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_3dyo(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num);
+  auto out = Esphony_1i1dyi_3dyo(x.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num);
   std::vector<EsTensorHolder> dy1_dynamic_outs;
   dy1_dynamic_outs.reserve(out.dy1_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.dy1_num; ++dyn_idx) {
@@ -1918,23 +1941,25 @@ TEST_F(GenImplLLT, phony_1i1dyi_2o2dyo1o_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const int64_t *index, int64_t index_num, EsCTensor *value) {
   ES_ASSERT_NOTNULL(x);
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(dx_num));
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x, std::vector<EsCTensorHolder *>(dx, dx + dx_num));
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   ES_ASSERT_NOTNULL(value_stored);
-
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_2o2dyo1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_2o2dyo1o").GetString())
       .IrDefInputs({
@@ -2054,10 +2079,10 @@ struct phony_1i1dyi_2o2dyo1oOutput {
  *   dy3_num: dynamic output number of dy3
  */
 inline phony_1i1dyi_2o2dyo1oOutput phony_1i1dyi_2o2dyo1o(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t dy1_num, int64_t dy2_num, int64_t dy3_num, const std::vector<int64_t> &index={10, 10, 10}, std::unique_ptr<ge::Tensor> value=EsMakeUnique<ge::Tensor>(ge::Tensor())) {
-  auto *owner_builder = ResolveBuilder(x, dx);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_1i1dyi_2o2dyo1o(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num, index.data(), static_cast<int64_t>(index.size()), static_cast<EsCTensor *>(static_cast<void *>(value.release())));
+  auto out = Esphony_1i1dyi_2o2dyo1o(x.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), dy1_num, dy2_num, dy3_num, index.data(), static_cast<int64_t>(index.size()), static_cast<EsCTensor *>(static_cast<void *>(value.release())));
   std::vector<EsTensorHolder> dy1_dynamic_outs;
   dy1_dynamic_outs.reserve(out.dy1_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.dy1_num; ++dyn_idx) {
@@ -2170,6 +2195,7 @@ TEST_F(GenImplLLT, phony_multi_attr_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
@@ -2235,7 +2261,6 @@ EsCTensorHolder *Esphony_multi_attr(EsCGraphBuilder *owner_graph_builder, const 
 }
 #endif
 
-
 )";
 
   // 验证头文件内容 - 直接比较内容是否一致
@@ -2274,8 +2299,8 @@ TEST_F(GenImplLLT, phony_multi_attr_OpCppHeaderGeneration) {
 namespace ge {
 namespace es {
 
-inline EsTensorHolder phony_multi_attr(const EsGraphBuilder &owner_graph, const std::vector<int64_t> &li={10, 10, 10}, float f=0.000000, const char *s="s", bool b=true, const std::vector<float> &lf={0.100000, 0.200000}, const std::vector<uint8_t> &lb={false, true}) {
-  auto out = Esphony_multi_attr(owner_graph.GetCGraphBuilder(), li.data(), static_cast<int64_t>(li.size()), f, s, b, lf.data(), static_cast<int64_t>(lf.size()), static_cast<const bool *>(static_cast<const void *>(lb.data())), static_cast<int64_t>(lb.size()));
+inline EsTensorHolder phony_multi_attr(const EsGraphBuilder &owner_builder, const std::vector<int64_t> &li={10, 10, 10}, float f=0.000000, const char *s="s", bool b=true, const std::vector<float> &lf={0.100000, 0.200000}, const std::vector<uint8_t> &lb={false, true}) {
+  auto out = Esphony_multi_attr(owner_builder.GetCGraphBuilder(), li.data(), static_cast<int64_t>(li.size()), f, s, b, lf.data(), static_cast<int64_t>(lf.size()), static_cast<const bool *>(static_cast<const void *>(lb.data())), static_cast<int64_t>(lb.size()));
   return out;
 }
 }  // namespace es
@@ -2376,17 +2401,20 @@ TEST_F(GenImplLLT, phony_req_attrs_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type, const C_DataType *req_list_data_type, int64_t req_list_data_type_num, const int64_t **req_list_list_int, int64_t req_list_list_int_num, const int64_t *req_list_list_int_inner_num, EsCTensor *req_tensor, const char **req_list_string, int64_t req_list_string_num) {
   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto req_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(req_tensor))));
@@ -2584,17 +2612,20 @@ TEST_F(GenImplLLT, phony_opt_attrs_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type, const C_DataType *opt_list_data_type, int64_t opt_list_data_type_num, const int64_t **opt_list_list_int, int64_t opt_list_list_int_num, const int64_t *opt_list_list_int_inner_num, EsCTensor *opt_tensor, const char **opt_list_string, int64_t opt_list_string_num) {
   ES_ASSERT_NOTNULL(x);
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto opt_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(opt_tensor))));
@@ -2813,10 +2844,10 @@ namespace es {
  *   output_num: dynamic output number of output
  */
 inline std::vector<EsTensorHolder> phony_If(const EsTensorLike &cond, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> then_branch, std::unique_ptr<ge::Graph> else_branch) {
-  auto *owner_builder = ResolveBuilder(cond, input);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(cond, input);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = Esphony_If(cond.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(then_branch.release())), static_cast<EsCGraph *>(static_cast<void *>(else_branch.release())));
+  auto out = Esphony_If(cond.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(then_branch.release())), static_cast<EsCGraph *>(static_cast<void *>(else_branch.release())));
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -2940,11 +2971,11 @@ namespace es {
  *   output_num: dynamic output number of output
  */
 inline std::vector<EsTensorHolder> phony_Case(const EsTensorLike &branch_index, const std::vector<EsTensorHolder> &input, int64_t output_num, std::vector<std::unique_ptr<ge::Graph>> branches) {
-  auto *owner_builder = ResolveBuilder(branch_index, input);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(branch_index, input);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_input = TensorsToEsCTensorHolders(input);
   auto esb_branches= static_cast<int64_t>(branches.size());
-  auto out = Esphony_Case(branch_index.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
+  auto out = Esphony_Case(branch_index.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3180,28 +3211,20 @@ TEST_F(GenImplLLT, While_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph *body, int64_t parallel_iterations) {
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(input_num));
-  EsCTensorHolder *non_null_in = nullptr;
-  ES_ASSERT_NOTNULL(input);
-  if (non_null_in == nullptr) {
-    for (int64_t i = 0; i < input_num; ++i) {
-      if (input[i] != nullptr) {
-        non_null_in = input[i];
-        break;
-      }
-    }
-  }
-  ES_ASSERT_NOTNULL(non_null_in);
-  auto &builder = non_null_in->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(std::vector<EsCTensorHolder *>(input, input + input_num));
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   ge::Graph* input_subgraph;
@@ -3453,20 +3476,20 @@ TEST_F(GenImplLLT, phony_mix_subgraphs_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph **branches, int64_t branches_num) {
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(input_num));
-  EsCTensorHolder *non_null_in = nullptr;
-  ES_ASSERT_NOTNULL(opt_input);
-  non_null_in = opt_input;
-  auto &builder = non_null_in->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(opt_input, std::vector<EsCTensorHolder *>(input, input + input_num));
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   ge::Graph* input_subgraph;
@@ -3612,11 +3635,11 @@ namespace es {
  *   output_num: dynamic output number of output
  */
 inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorLike &opt_input, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> cond, std::vector<std::unique_ptr<ge::Graph>> branches) {
-  auto *owner_builder = ResolveBuilder(opt_input, input);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(opt_input, input);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_input = TensorsToEsCTensorHolders(input);
   auto esb_branches= static_cast<int64_t>(branches.size());
-  auto out = Esphony_mix_subgraphs(opt_input.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
+  auto out = Esphony_mix_subgraphs(opt_input.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), esb_branches);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3732,23 +3755,25 @@ TEST_F(GenImplLLT, phony_dup_name_OpCppGeneration) {
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
 #include "es_log.h"
+#include "es_tensor_like.h"
 #include <algorithm>
 #include <vector>
 #include <functional>
 #include <cmath>
-#ifdef __cplusplus
 
+#ifdef __cplusplus
 extern "C" {
 #endif
 Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, int64_t ref_x_num, int64_t ref_dx_num, int64_t index, EsCTensor *value, int64_t attr_x, int64_t attr_dx) {
   ES_ASSERT_NOTNULL(x);
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(dx_num));
-  auto &builder = x->GetOwnerBuilder();
+  auto *owner_builder = ge::es::ResolveBuilder(x, std::vector<EsCTensorHolder *>(dx, dx + dx_num));
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
   auto ge_graph = builder.GetGraph();
 
   auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   ES_ASSERT_NOTNULL(value_stored);
-
   auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_dup_name")
       .Name( builder.GenerateNodeName("phony_dup_name").GetString())
       .IrDefInputs({
@@ -3864,10 +3889,10 @@ struct phony_dup_nameOutput {
  *   ref_dx_num: dynamic output number of dx
  */
 inline phony_dup_nameOutput phony_dup_name(const EsTensorLike &x, const std::vector<EsTensorHolder> &dx, int64_t ref_x_num, int64_t ref_dx_num, int64_t index=0, std::unique_ptr<ge::Tensor> value=EsMakeUnique<ge::Tensor>(ge::Tensor()), int64_t attr_x=1, int64_t attr_dx=2) {
-  auto *owner_builder = ResolveBuilder(x, dx);
-  ES_ASSERT_NOTNULL(owner_builder);
+  auto *owner_graph_builder = ResolveBuilder(x, dx);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
   auto esb_dx = TensorsToEsCTensorHolders(dx);
-  auto out = Esphony_dup_name(x.ToTensorHolder(owner_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), ref_x_num, ref_dx_num, index, static_cast<EsCTensor *>(static_cast<void *>(value.release())), attr_x, attr_dx);
+  auto out = Esphony_dup_name(x.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), esb_dx.data(), static_cast<int64_t>(esb_dx.size()), ref_x_num, ref_dx_num, index, static_cast<EsCTensor *>(static_cast<void *>(value.release())), attr_x, attr_dx);
   std::vector<EsTensorHolder> ref_x_dynamic_outs;
   ref_x_dynamic_outs.reserve(out.ref_x_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.ref_x_num; ++dyn_idx) {
@@ -3888,6 +3913,375 @@ inline phony_dup_nameOutput phony_dup_name(const EsTensorLike &x, const std::vec
 
   // 验证C++头文件内容 - 直接比较内容是否一致
   std::ifstream read_cpp(test_output_dir_ + "es_phony_dup_name.h");
+  std::stringstream cpp_content;
+  cpp_content << read_cpp.rdbuf();
+  read_cpp.close();
+
+  // 比较生成的文件内容与预期内容是否完全一致
+  EXPECT_EQ(Normalize(cpp_content.str()), Normalize(expected_cpp_content)) << "Generated C++ header content does not "
+                                                                              "match "
+                                                                              "expected content";
+}
+
+// 测试只有全都是可选输入的算子
+TEST_F(GenImplLLT, phony_3opi_1o_OpGeneration) {
+  // 根据stub_geir_ops.cc中的定义，phony_3opi_1o应该有以下特征：
+  // REG_OP(phony_3opi_1o)
+  //   .OPTIONAL_INPUT(x1, TensorType::All())
+  //   .OPTIONAL_INPUT(x2, TensorType::All())
+  //   .OPTIONAL_INPUT(x3, TensorType::All())
+  //   .OUTPUT(y, TensorType::All())
+  //   .OP_END_FACTORY_REG(phony_3opi_1o);
+  // 模拟生成的es_phony_3opi_1o_c.h文件内容
+  std::string expected_header_content = R"(
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+/*********************************************************************************************************************
+ This file is GENERATED by bin/gen_esb, do not edit it manually
+*********************************************************************************************************************/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_3opi_1o_H_
+#define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_3opi_1o_H_
+#include "esb_funcs.h"
+#include <stdint.h>
+#include "graph/types.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+EsCTensorHolder *Esphony_3opi_1o(EsCTensorHolder *x1, EsCTensorHolder *x2, EsCTensorHolder *x3, EsCGraphBuilder *owner_graph_builder);
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+)";
+
+  // 验证头文件内容 - 直接比较内容是否一致
+  std::ifstream read_header(test_output_dir_ + "es_phony_3opi_1o_c.h");
+  std::stringstream header_content;
+  header_content << read_header.rdbuf();
+  read_header.close();
+
+  // 比较生成的文件内容与预期内容是否完全一致
+  EXPECT_EQ(Normalize(header_content.str()), Normalize(expected_header_content))
+      << "Generated header content does not match expected content";
+}
+
+TEST_F(GenImplLLT, phony_3opi_1o_OpCppGeneration) {
+  // 模拟生成的phony_3opi_1o.cpp文件内容
+  std::string expected_cc_content = R"(
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+/*********************************************************************************************************************
+ This file is GENERATED by bin/gen_esb, do not edit it manually
+*********************************************************************************************************************/
+
+#include "es_phony_3opi_1o_c.h"
+#include "es_c_graph_builder.h"
+#include "compliant_node_builder.h"
+#include "utils/extern_math_util.h"
+#include "es_log.h"
+#include "es_tensor_like.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
+#include <cmath>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+EsCTensorHolder *Esphony_3opi_1o(EsCTensorHolder *x1, EsCTensorHolder *x2, EsCTensorHolder *x3, EsCGraphBuilder *owner_graph_builder) {
+  auto *owner_builder = ge::es::ResolveBuilder(x1, x2, x3, owner_graph_builder);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
+  auto ge_graph = builder.GetGraph();
+
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_3opi_1o")
+      .Name( builder.GenerateNodeName("phony_3opi_1o").GetString())
+      .IrDefInputs({
+          {"x1", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
+          {"x2", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
+          {"x3", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
+      })
+      .IrDefOutputs({
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+      })
+      .IrDefAttrs({
+      })
+      .Build();
+
+  if (x1 != nullptr) {
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x1->GetProducer(), x1->GetOutIndex(), node, 0));
+  }
+  if (x2 != nullptr) {
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x2->GetProducer(), x2->GetOutIndex(), node, 1));
+  }
+  if (x3 != nullptr) {
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x3->GetProducer(), x3->GetOutIndex(), node, 2));
+  }
+  return builder.GetTensorHolderFromNode(std::move(node), 0);
+}
+#ifdef __cplusplus
+}
+#endif
+
+)";
+
+  // 验证头文件内容 - 直接比较内容是否一致
+  std::ifstream read_header(test_output_dir_ + "es_phony_3opi_1o.cpp");
+  std::stringstream header_content;
+  header_content << read_header.rdbuf();
+  read_header.close();
+
+  // 比较生成的文件内容与预期内容是否完全一致
+  EXPECT_EQ(Normalize(header_content.str()), Normalize(expected_cc_content))
+      << "Generated header content does not match expected content";
+}
+
+TEST_F(GenImplLLT, phony_3opi_1o_OpCppHeaderGeneration) {
+  // 模拟生成的phony_3opi_1o头文件内容
+  std::string expected_cpp_content = R"(
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+/*********************************************************************************************************************
+ This file is GENERATED by bin/gen_esb, do not edit it manually
+*********************************************************************************************************************/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_3opi_1o_CPP_H_
+#define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_3opi_1o_CPP_H_
+#include <utility>
+#include "es_tensor_holder.h"
+#include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
+#include "es_phony_3opi_1o_c.h"
+namespace ge {
+namespace es {
+
+/**
+ * @note at least one of the following input arguments should be EsTensorHolder object or owner_builder should be provided:
+ *   x1
+ *   x2
+ *   x3
+ */
+inline EsTensorHolder phony_3opi_1o(const EsTensorLike &x1=nullptr, const EsTensorLike &x2=nullptr, const EsTensorLike &x3=nullptr, const EsGraphBuilder *owner_builder = nullptr) {
+  auto *owner_graph_builder = ResolveBuilder(x1, x2, x3, owner_builder);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
+  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x3.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder());
+  return out;
+}
+}  // namespace es
+}  // namespace ge
+#endif
+
+)";
+
+  // 验证C++头文件内容 - 直接比较内容是否一致
+  std::ifstream read_cpp(test_output_dir_ + "es_phony_3opi_1o.h");
+  std::stringstream cpp_content;
+  cpp_content << read_cpp.rdbuf();
+  read_cpp.close();
+
+  // 比较生成的文件内容与预期内容是否完全一致
+  EXPECT_EQ(Normalize(cpp_content.str()), Normalize(expected_cpp_content)) << "Generated C++ header content does not "
+                                                                              "match "
+                                                                              "expected content";
+}
+
+// 测试只有一个可选输入的算子
+TEST_F(GenImplLLT, phony_1opi_1o_OpGeneration) {
+  // 根据stub_geir_ops.cc中的定义，phony_1opi_1o应该有以下特征：
+  // REG_OP(phony_1opi_1o)
+  //     .OPTIONAL_INPUT(x1, TensorType::All())
+  //     .OUTPUT(y, TensorType::All())
+  //     .ATTR(dt, Type, DT_FLOAT)
+  //     .OP_END_FACTORY_REG(phony_1opi_1o);
+  // 模拟生成的es_phony_1opi_1o_c.h文件内容
+  std::string expected_header_content = R"(
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+/*********************************************************************************************************************
+ This file is GENERATED by bin/gen_esb, do not edit it manually
+*********************************************************************************************************************/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_1opi_1o_H_
+#define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_1opi_1o_H_
+#include "esb_funcs.h"
+#include <stdint.h>
+#include "graph/types.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+EsCTensorHolder *Esphony_1opi_1o(EsCTensorHolder *x1, EsCGraphBuilder *owner_graph_builder, bool flag);
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+)";
+
+  // 验证头文件内容 - 直接比较内容是否一致
+  std::ifstream read_header(test_output_dir_ + "es_phony_1opi_1o_c.h");
+  std::stringstream header_content;
+  header_content << read_header.rdbuf();
+  read_header.close();
+
+  // 比较生成的文件内容与预期内容是否完全一致
+  EXPECT_EQ(Normalize(header_content.str()), Normalize(expected_header_content))
+      << "Generated header content does not match expected content";
+}
+
+TEST_F(GenImplLLT, phony_1opi_1o_OpCppGeneration) {
+  // 模拟生成的phony_1opi_1o.cpp文件内容
+  std::string expected_cc_content = R"(
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+/*********************************************************************************************************************
+ This file is GENERATED by bin/gen_esb, do not edit it manually
+*********************************************************************************************************************/
+
+#include "es_phony_1opi_1o_c.h"
+#include "es_c_graph_builder.h"
+#include "compliant_node_builder.h"
+#include "utils/extern_math_util.h"
+#include "es_log.h"
+#include "es_tensor_like.h"
+#include <algorithm>
+#include <vector>
+#include <functional>
+#include <cmath>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+EsCTensorHolder *Esphony_1opi_1o(EsCTensorHolder *x1, EsCGraphBuilder *owner_graph_builder, bool flag) {
+  auto *owner_builder = ge::es::ResolveBuilder(x1, owner_graph_builder);
+  ES_ASSERT_NOTNULL(owner_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_graph_builder is provided when supported.");
+  auto &builder = *owner_builder;
+  auto ge_graph = builder.GetGraph();
+
+  auto node = ge::es::CompliantNodeBuilder(ge_graph).OpType("phony_1opi_1o")
+      .Name( builder.GenerateNodeName("phony_1opi_1o").GetString())
+      .IrDefInputs({
+          {"x1", ge::es::CompliantNodeBuilder::kEsIrInputOptional, ""},
+      })
+      .IrDefOutputs({
+          {"y", ge::es::CompliantNodeBuilder::kEsIrOutputRequired, ""},
+      })
+      .IrDefAttrs({
+          {
+              "flag",
+              ge::es::CompliantNodeBuilder::kEsAttrRequired,
+              "Bool",
+              ge::es::CreateFrom(static_cast<bool>(flag))
+          },
+      })
+      .Build();
+
+  if (x1 != nullptr) {
+    ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x1->GetProducer(), x1->GetOutIndex(), node, 0));
+  }
+  return builder.GetTensorHolderFromNode(std::move(node), 0);
+}
+#ifdef __cplusplus
+}
+#endif
+
+)";
+
+  // 验证头文件内容 - 直接比较内容是否一致
+  std::ifstream read_header(test_output_dir_ + "es_phony_1opi_1o.cpp");
+  std::stringstream header_content;
+  header_content << read_header.rdbuf();
+  read_header.close();
+
+  // 比较生成的文件内容与预期内容是否完全一致
+  EXPECT_EQ(Normalize(header_content.str()), Normalize(expected_cc_content))
+      << "Generated header content does not match expected content";
+}
+
+TEST_F(GenImplLLT, phony_1opi_1o_OpCppHeaderGeneration) {
+  // 模拟生成的phony_1opi_1o头文件内容
+  std::string expected_cpp_content = R"(
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+/*********************************************************************************************************************
+ This file is GENERATED by bin/gen_esb, do not edit it manually
+*********************************************************************************************************************/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_1opi_1o_CPP_H_
+#define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_OP_phony_1opi_1o_CPP_H_
+#include <utility>
+#include "es_tensor_holder.h"
+#include "es_graph_builder.h"
+#include "es_tensor_like.h"
+#include "es_log.h"
+#include <iostream>
+#include "es_phony_1opi_1o_c.h"
+namespace ge {
+namespace es {
+
+/**
+ * @note at least one of the following input arguments should be EsTensorHolder object or owner_builder should be provided:
+ *   x1
+ */
+inline EsTensorHolder phony_1opi_1o(const EsTensorLike &x1, const EsGraphBuilder *owner_builder, bool flag) {
+  auto *owner_graph_builder = ResolveBuilder(x1, owner_builder);
+  ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
+  auto out = Esphony_1opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder(), flag);
+  return out;
+}
+}  // namespace es
+}  // namespace ge
+#endif
+
+)";
+
+  // 验证C++头文件内容 - 直接比较内容是否一致
+  std::ifstream read_cpp(test_output_dir_ + "es_phony_1opi_1o.h");
   std::stringstream cpp_content;
   cpp_content << read_cpp.rdbuf();
   read_cpp.close();

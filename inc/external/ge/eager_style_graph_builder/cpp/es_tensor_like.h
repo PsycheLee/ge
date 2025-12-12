@@ -12,6 +12,8 @@
 #include <memory>
 #include <vector>
 #include "es_tensor_holder.h"
+#include "es_c_tensor_holder.h"
+#include "es_graph_builder.h"
 
 namespace ge {
 namespace es {
@@ -31,7 +33,7 @@ class EsTensorLike {
    * @param tensor 张量持有者、标量和多维向量
    */
   EsTensorLike(const EsTensorHolder &tensor);
-  EsTensorLike(const nullptr_t);
+  EsTensorLike(const std::nullptr_t);
   EsTensorLike(const int64_t value);
   EsTensorLike(const float value);
   EsTensorLike(const std::vector<int64_t> &values);
@@ -71,18 +73,18 @@ class EsTensorLike {
 };
 
 /**
- * @brief 从EsTensorLike对象中获取owner builder
- * @param tensor_like EsTensorLike对象
- * @return C层builder指针
+ * @brief 从EsTensorLike对象中解析所属的 EsCGraphBuilder
+ * @param tensor_like EsTensorLike对象（可能是EsTensorHolder、标量、张量等包装类型）
+ * @return 如果 tensor_like 关联了 GraphBuilder，则返回对应 EsCGraphBuilder*；否则返回 nullptr
  */
 inline EsCGraphBuilder *ResolveBuilderImpl(const EsTensorLike &tensor_like) {
   return tensor_like.GetOwnerBuilder();
 }
 
 /**
- * @brief 从EsTensorHolder向量中获取owner builder
+ * @brief 从EsTensorHolder向量中解析所属的 EsCGraphBuilder
  * @param tensors EsTensorHolder向量
- * @return C层builder指针
+ * @return 第一个解析成功的 C 层 builder 指针；若都失败则返回 nullptr
  */
 inline EsCGraphBuilder *ResolveBuilderImpl(const std::vector<EsTensorHolder> &tensors) {
   for (const auto &tensor : tensors) {
@@ -95,6 +97,63 @@ inline EsCGraphBuilder *ResolveBuilderImpl(const std::vector<EsTensorHolder> &te
 }
 
 /**
+ * @brief 从 EsCTensorHolder* 中解析所属的 EsCGraphBuilder
+ * @param esb_tensor EsCTensorHolder 指针（可为空）
+ * @return 若 esb_tensor 非空且已绑定 owner builder，则返回对应的 C 层 builder 指针；否则返回 nullptr
+ */
+inline EsCGraphBuilder *ResolveBuilderImpl(EsCTensorHolder *esb_tensor) {
+  if (esb_tensor != nullptr) {
+    return &esb_tensor->GetOwnerBuilder();
+  }
+  return nullptr;
+}
+
+/**
+ * @brief 从 EsCTensorHolder* 向量中解析所属的 EsCGraphBuilder
+ * @param esb_tensors EsCTensorHolder 指针向量
+ * @return 第一个解析成功的 C 层 builder 指针；若都失败则返回 nullptr
+ */
+inline EsCGraphBuilder *ResolveBuilderImpl(const std::vector<EsCTensorHolder *> &esb_tensors) {
+  for (auto *esb_tensor : esb_tensors) {
+    if (esb_tensor != nullptr) {
+      EsCGraphBuilder *builder = ResolveBuilderImpl(esb_tensor);
+      if (builder != nullptr) {
+        return builder;
+      }
+    }
+  }
+  return nullptr;
+}
+
+/**
+ * @brief 从 EsGraphBuilder 指针中获取底层的 EsCGraphBuilder
+ * @param graph_builder 图构建指针
+ * @return C层builder指针
+ */
+inline EsCGraphBuilder *ResolveBuilderImpl(const EsGraphBuilder *graph_builder) {
+  if (graph_builder != nullptr) {
+    return graph_builder->GetCGraphBuilder();
+  }
+  return nullptr;
+}
+
+/**
+ * @brief 直接返回已是 EsCGraphBuilder* 的参数
+ * @param graph_builder C层builder指针（可为空）
+ * @return 返回 graph_builder；若为 nullptr，则返回 nullptr
+ */
+inline EsCGraphBuilder *ResolveBuilderImpl(EsCGraphBuilder *graph_builder) {
+  return graph_builder;
+}
+
+/**
+ * @brief 处理 nullptr_t 参数的实现
+ */
+inline EsCGraphBuilder *ResolveBuilderImpl(const std::nullptr_t) {
+  return nullptr;
+}
+
+/**
  * @brief 无参数时返回nullptr
  */
 inline EsCGraphBuilder *ResolveBuilder() {
@@ -102,10 +161,22 @@ inline EsCGraphBuilder *ResolveBuilder() {
 }
 
 /**
- * @brief 从Tensor对象/向量中获取owner builder
- * @param first Tensor对象/向量
- * @param rest 剩余的Tensor对象/向量
- * @return C层builder指针
+ * @brief 从一组参数中解析所属的 EsCGraphBuilder
+ *
+ * 支持的参数类型包括：
+ * - EsTensorLike
+ * - std::vector<EsTensorHolder>
+ * - EsCTensorHolder*
+ * - std::vector<EsCTensorHolder*>
+ * - EsGraphBuilder
+ * - EsCGraphBuilder*
+ * - std::nullptr_t
+ *
+ * @tparam T   第一个参数的类型。
+ * @tparam Ts  其余参数的类型。
+ * @param first 第一个参与解析的参数。
+ * @param rest  剩余参与解析的参数。
+ * @return 第一个成功解析出来的 C 层 builder 指针；若全部失败则返回 nullptr。
  */
 template <typename T, typename... Ts>
 inline EsCGraphBuilder *ResolveBuilder(const T& first, const Ts&... rest) {

@@ -23,6 +23,7 @@ constexpr const char *kCtypesPrefix = "C";
 constexpr const char *kPerOpFilePrefix = "es_";
 constexpr const char *kPerOpFileSuffix = ".py";
 constexpr const char *kOwnerGraphBuilder = "owner_graph_builder";
+constexpr const char *kOwnerBuilder = "owner_builder";
 
 // 类型相关常量
 constexpr const char *kTensorHolderType = "TensorHolder";

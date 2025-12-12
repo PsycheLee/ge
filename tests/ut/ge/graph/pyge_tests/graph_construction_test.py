@@ -21,7 +21,7 @@ try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
     from ge.graph import Graph, Tensor, DumpFormat
     from ge.graph.types import DataType, Format
-    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If, While
+    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If, While, phony_3opi_1o, phony_1opi_1o
 except Exception as e:
     import traceback
 
@@ -361,8 +361,7 @@ class TestGraphConstruction:
         # 注意：特殊值的显示格式可能因实现而异，这里只做基本检查
         # 无穷大可能显示为 "inf" 或特殊值，NaN 可能显示为 "nan" 或特殊值
 
-    @staticmethod
-    def test_numeric_const_graph_construction(builder, monkeypatch):
+    def test_numeric_const_graph_construction(self, builder, monkeypatch):
         """测试数值常量构图功能"""
         from ge._capi.pyes_graph_builder_wrapper import get_generated_lib
 
@@ -410,6 +409,101 @@ class TestGraphConstruction:
         assert "phony_If" in node_types
         assert "Add" in node_types
         assert "NetOutput" in node_types
+
+    def test_all_optional_inputs_graph_construction_with_input_and_owner_graph(self, builder):
+        """测试所有输入都是可选的构图功能：所有输入都提供，传递 owner_graph"""
+        input1 = builder.create_input(
+            index=0,
+            name="input1",
+            data_type=DataType.DT_FLOAT,
+            format=Format.FORMAT_NCHW,
+            shape=[1, 3, 224, 224]
+        )
+        input2 = builder.create_input(
+            index=1,
+            name="input2",
+            data_type=DataType.DT_FLOAT,
+            format=Format.FORMAT_NCHW,
+            shape=[1, 3, 224, 224]
+        )
+        input3 = builder.create_input(
+            index=2,
+            name="input3",
+            data_type=DataType.DT_FLOAT,
+            format=Format.FORMAT_NCHW,
+            shape=[1, 3, 224, 224]
+        )
+
+        out = phony_3opi_1o(input1, input2, input3, builder)
+        assert isinstance(out, TensorHolder)
+
+        builder.set_graph_output(out, 0)
+        graph = builder.build_and_reset()
+        assert graph is not None
+
+        nodes = graph.get_all_nodes()
+        node_types = [node.type for node in nodes]
+        assert "Data" in node_types
+        assert "phony_3opi_1o" in node_types
+        assert "NetOutput" in node_types
+
+    def test_all_optional_inputs_graph_construction_with_input(self, builder):
+        """测试所有输入都是可选的构图功能：部分输入为 None，不传 owner_graph"""
+        input1 = builder.create_input(
+            index=0,
+            name="input1",
+            data_type=DataType.DT_FLOAT,
+            format=Format.FORMAT_NCHW,
+            shape=[1, 3, 224, 224]
+        )
+
+        out = phony_3opi_1o(input1)
+        assert isinstance(out, TensorHolder)
+
+        builder.set_graph_output(out, 0)
+        graph = builder.build_and_reset()
+        assert graph is not None
+
+        nodes1 = graph.get_all_nodes()
+        node_types1 = [node.type for node in nodes1]
+        assert "Data" in node_types1
+        assert "phony_3opi_1o" in node_types1
+        assert "NetOutput" in node_types1
+
+    def test_all_optional_inputs_graph_construction_with_owner_graph(self, builder):
+        """测试所有输入都是可选的构图功能：不提供输入，显式传递 owner_graph"""
+        out = phony_3opi_1o(owner_builder=builder)
+        assert isinstance(out, TensorHolder)
+
+        builder.set_graph_output(out, 0)
+        graph = builder.build_and_reset()
+        assert graph is not None
+
+        nodes = graph.get_all_nodes()
+        node_types5 = [node.type for node in nodes]
+        assert "phony_3opi_1o" in node_types5
+        assert "NetOutput" in node_types5
+
+    def test_all_optional_inputs_graph_construction_without_input_and_owner_graph(self, builder):
+        """测试所有输入都是可选的构图功能：不提供输入，不传递 owner_graph"""
+        # 调用C接口返回空，构造返回值时跑异常
+        with pytest.raises(ValueError, match=
+        "Please ensure at least one input tensor or an explicit owner_builder is provided when supported"):
+            out4 = phony_3opi_1o()
+
+    def test_one_optional_input_graph_construction_with_numeric_input_and_owner_graph(self, builder):
+        """测试只有一个输入是可选的构图功能：输入为数值，显式传递 owner_graph"""
+        out = phony_1opi_1o(1, owner_builder=builder, flag=False)
+        assert isinstance(out, TensorHolder)
+
+        builder.set_graph_output(out, 0)
+        graph = builder.build_and_reset()
+        assert graph is not None
+
+        nodes = graph.get_all_nodes()
+        node_types5 = [node.type for node in nodes]
+        assert "phony_1opi_1o" in node_types5
+        assert "NetOutput" in node_types5
 
     def test_nested_subgraph_construction(self, builder):
         input_tensor = builder.create_input(0)

@@ -53,6 +53,9 @@ class DefaultValueHelper {
   bool IsAttrHasDefault(const std::string &name) const {
     return attr_names_to_default_.count(name) > 0;
   }
+  bool IsAnyInputHasDefault() const {
+    return !input_names_to_default_.empty();
+  }
 
  private:
   std::unordered_map<std::string, bool> input_names_to_default_;
@@ -177,12 +180,15 @@ namespace es {
 )" << std::endl;
   }
 
-  // 判断是否支持input类型为TensorLike: 1、IrInputs个数大于1；2、不都是向量
+  // 支持input类型为TensorLike场景: 1、IrInputs都是可选 2、IrInputs个数大于1且不都是向量
   static bool SupportTensorLike(const OpDescPtr &op) {
+    if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      return true;
+    }
+
     if (op->GetIrInputs().size() <= 1) {
       return false;
     }
-
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
         return true;
@@ -226,6 +232,38 @@ namespace es {
   static std::string GetAttrDeclaration(const OpDescPtr &op, const IrAttrInfo &attr) {
     return attr.type_info.cpp_api_type + AttrName(attr.name, op);
   }
+  static std::string GetInputDeclaration(const OpDescPtr &op, const DefaultValueHelper &dv) {
+    std::stringstream ss;
+    const std::string tensor_type_name = SupportTensorLike(op) ? "EsTensorLike" : "EsTensorHolder";
+    bool first = true;
+    for (const auto &in : op->GetIrInputs()) {
+      if (first) {
+        first = false;
+      } else {
+        ss << ", ";
+      }
+      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
+        ss << "const " << tensor_type_name << " &" << InName(in.first);
+        if (dv.IsInputHasDefault(in.first)) {
+          ss << "=nullptr";
+        }
+      } else {
+        ss << "const std::vector<EsTensorHolder> &" << InName(in.first);
+      }
+    }
+
+    if (first) {  // no inputs
+      ss << "const EsGraphBuilder &owner_builder";
+    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      if (dv.IsAnyInputHasDefault()) {
+        ss << ", const EsGraphBuilder *owner_builder = nullptr";
+      } else {
+        ss << ", const EsGraphBuilder *owner_builder";
+      }
+    }
+    return ss.str();
+  }
+
   static std::vector<std::string> GetDynamicOutputSizeParam(const OpDescPtr &op) {
     std::vector<std::string> dynamic_output_sizes;
     for (const auto &ir_out : op->GetIrOutputs()) {
@@ -338,27 +376,7 @@ namespace es {
     }
     hss << op->GetTypePtr() << "(";
     const auto dv = DefaultValueHelper(op);
-
-    const std::string tensor_type_name = SupportTensorLike(op) ? "EsTensorLike" : "EsTensorHolder";
-    bool first = true;
-    for (const auto &in : op->GetIrInputs()) {
-      if (first) {
-        first = false;
-      } else {
-        hss << ", ";
-      }
-      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
-        hss << "const " << tensor_type_name << " &" << InName(in.first);
-        if (dv.IsInputHasDefault(in.first)) {
-          hss << "=nullptr";
-        }
-      } else {
-        hss << "const std::vector<EsTensorHolder> &" << InName(in.first);
-      }
-    }
-    if (first) {  // no inputs
-      hss << "const EsGraphBuilder &owner_graph";
-    }
+    hss << GetInputDeclaration(op, dv);
 
     for (const auto& dynamic_output_size: GetDynamicOutputSizeParam(op)) {
       hss << ", " << dynamic_output_size;
@@ -386,7 +404,7 @@ namespace es {
       }
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
         if (SupportTensorLike(op)) {
-          hss << InName(in.first) << ".ToTensorHolder(owner_builder).GetCTensorHolder()";
+          hss << InName(in.first) << ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()";
         } else {
           hss << InName(in.first) << ".GetCTensorHolder()";
         }
@@ -395,7 +413,9 @@ namespace es {
       }
     }
     if (first) {  // no inputs
-      hss << "owner_graph.GetCGraphBuilder()";
+      hss << "owner_builder.GetCGraphBuilder()";
+    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {  // all optional
+      hss << ", owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder()";
     }
 
     for (const auto& ir_out: op->GetIrOutputs()) {
@@ -484,7 +504,7 @@ namespace es {
       return;
     }
 
-    hss << "  auto *owner_builder = ResolveBuilder(";
+    hss << "  auto *owner_graph_builder = ResolveBuilder(";
     bool first = true;
     for (const auto &in : op->GetIrInputs()) {
       if (first) {
@@ -494,9 +514,13 @@ namespace es {
       }
       hss << InName(in.first);
     }
+    if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      hss << ", owner_builder";
+    }
     hss << ");" << std::endl;
-
-    hss << "  ES_ASSERT_NOTNULL(owner_builder);" << std::endl;
+    hss << "  ES_ASSERT_NOTNULL(owner_graph_builder, "
+           "\"Failed to resolve owner builder: please ensure at least one input tensor "
+           "or an explicit owner_builder is provided when supported.\");" << std::endl;
   }
  private:
   std::stringstream hss_;
