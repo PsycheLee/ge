@@ -45,10 +45,7 @@ class KernelTaskInfo : public TaskInfo {
   ~KernelTaskInfo() override {
     davinci_model_ = nullptr;
     stub_func_ = nullptr;
-    sm_desc_ = nullptr;
     args_ = nullptr;
-    superkernel_device_args_addr_ = nullptr;
-    superkernel_dev_nav_table_ = nullptr;
   }
 
   Status Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
@@ -114,8 +111,6 @@ class KernelTaskInfo : public TaskInfo {
   }
   void PostProcess(const domi::TaskDef &task_def) override;
 
-  uint32_t GetSktTaskID() const override { return skt_id_; }
-
   bool CallSaveDumpInfo() const override  { return call_save_dump_; }
 
   bool IsAtomicCleanTask() const {
@@ -172,13 +167,6 @@ class KernelTaskInfo : public TaskInfo {
                                 const std::vector<ccAICPUTensor> &input_descs,
                                 const std::vector<ccAICPUTensor> &output_descs);
 
-  Status UpdateL2Data(const domi::KernelDef &kernel_def);
-  Status UpdateL2Data(const domi::KernelDefWithHandle &kernel_def);
-  Status UpdateL2DataWithSmDesc(std::vector<uint8_t> &sm_desc);
-
-  uint8_t IsL2CpToDDR(const uint8_t origain_L2_load_to_ddr) const;
-
-  Status SuperKernelDistribute();
   bool IsL1OrUBFusionOp(const OpDescPtr &op_desc) const;
   Status SetIoAddrs();
   void GetAtomicOutAddrs(const std::vector<uint64_t> &output_data_addrs,
@@ -212,18 +200,7 @@ class KernelTaskInfo : public TaskInfo {
                               const size_t host_args_len);
 
   Status InitPreprocessTask(const OpDescPtr &op_desc);
-
-  // For super kernel
-  Status SaveSKTDumpInfo();
   void UpdateTaskId();
-  void UpdateSKTTaskId();
-  Status SKTFinalize();
-  Status SuperKernelLaunch();
-  uint32_t GetDumpFlag() const;
-  Status SaveSuperKernelInfo();
-  bool IsMarkedLastNode() const;
-  bool FirstCallSKTLaunchCheck() const;
-  bool DoubleCallSKTSaveCheck() const;
 
   // for blocking aicpu op
   Status DistributeWaitTaskForAicpuBlockingOp() const;
@@ -262,7 +239,6 @@ class KernelTaskInfo : public TaskInfo {
   rtAicpuArgsEx_t aicpu_args_ex_{};
   const void *stub_func_{nullptr};
   void *args_{nullptr};
-  void *sm_desc_{nullptr};
   uint32_t block_dim_{0U};
   uint32_t args_size_{0U};
   uint32_t task_id_{0U};
@@ -282,7 +258,6 @@ class KernelTaskInfo : public TaskInfo {
   DavinciModel *davinci_model_{nullptr};
   std::vector<uint8_t> args_addr_;
   size_t io_addr_offset_{0U};
-  bool l2_buffer_on_ = false;
   bool call_save_dump_ = false;
   int32_t deploy_type_flag_{0};
   uint32_t qos_level_flag_{0U};
@@ -293,15 +268,6 @@ class KernelTaskInfo : public TaskInfo {
   void *launch_addr_ = nullptr;
   void *kernel_name_arg_ = nullptr;
 
-  // For super kernel
-  void *skt_dump_args_ = nullptr;
-  uint32_t skt_id_{0U};
-  bool is_n_batch_spilt_{false};
-  int64_t group_key_{-1};
-  bool has_group_key_{false};
-  uint32_t skt_dump_flag_ = RT_KERNEL_DEFAULT;
-  void *superkernel_device_args_addr_ = nullptr;
-  void *superkernel_dev_nav_table_ = nullptr;
   bool is_blocking_aicpu_op_ = false;
   bool own_args_memory_ = false;
   bool is_separately_clean_task_ = false;
@@ -319,7 +285,6 @@ class KernelTaskInfo : public TaskInfo {
   bool clear_atomic_ = false;
   bool is_soft_sync_op_ = false;
   uint32_t local_memory_size_ = 0U;  // for simt op
-
   struct AICPUCustomInfo {
    private:
     friend class KernelTaskInfo;

@@ -75,8 +75,6 @@ constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr size_t kMemAlignment = 64U;
 constexpr uint32_t kManualThreadMode = 0U;
 constexpr uint32_t kInValidThreadMode = 3U;
-constexpr int32_t kStrtolFail = 0;
-constexpr int64_t kCloseSkt = 100;
 constexpr int32_t kDynamicOutInfoMinSize = 2; // 0 is output index, 1 is branch index
 constexpr int32_t kBase = 10;
 constexpr int32_t kDefaultTimeout = -1;
@@ -289,7 +287,6 @@ DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelLi
     : listener_(listener), priority_(priority), data_dumper_(&runtime_param_) {
   op_list_.clear();
   operator_list_.clear();
-  skt_info_ = {0U, 0U, 0U, 0U, nullptr, nullptr, {}, {}, {}, {}, {}, RT_KERNEL_DEFAULT, -1, 0U, nullptr};
   support_extend_memory_full_ = VarManager::IsGeUseExtendSizeMemoryFull();
   args_manager_.Init(this);
 }
@@ -445,7 +442,6 @@ void DavinciModel::Assign(const GeModelPtr &ge_model) {
 /// @return: void
 ///
 void DavinciModel::Shrink() {
-  skt_info_ = {0U, 0U, 0U, 0U, nullptr, nullptr, {}, {}, {}, {}, {}, RT_KERNEL_DEFAULT, -1, 0U, nullptr};
   DumperShrink();
   ge_model_.reset();  // delete object.
   op_list_.clear();
@@ -5666,25 +5662,6 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
     return;
   }
   SaveTaskProfInfo(op_desc->GetName(), op_desc, prof_api);
-  SaveSuperKernelProfilingTask(op_desc, task_info, task_def, prof_api, task_type);
-}
-
-void DavinciModel::SaveSuperKernelProfilingTask(const OpDescPtr &op_desc, const TaskInfo &task_info,
-                                                const domi::TaskDef &task_def, const TaskProfInfo &prof_api,
-                                                const MsprofGeTaskType task_type) {
-  if (IsSuperKernelEnable() && (task_info.GetSktTaskID() != 0xFFFFFFFFU)) {
-    TaskDescInfo super_task_desc_info{};
-    super_task_desc_info.prof_time = prof_api.end_time;
-    const std::string op_name = "super_kernel_" + to_string(op_desc->GetId());
-    super_task_desc_info.op_name = op_name;
-    super_task_desc_info.task_id = task_info.GetSktTaskID();
-    task_desc_info_.emplace_back(super_task_desc_info);
-    NodeBasicInfoWrapper super_node_basic_info{};
-    super_node_basic_info.op_name = op_name;
-    super_node_basic_info.op_type = op_desc->GetType();
-    SaveNodeBasicProfInfo(op_desc, super_node_basic_info, prof_api,
-                          task_def.kernel().block_dim(), static_cast<uint32_t>(task_type));
-  }
 }
 
 Status DavinciModel::SaveProfilingInfoByContext(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &sgt_node,
@@ -8252,52 +8229,6 @@ Status DavinciModel::ParseInputsDims(const std::vector<std::vector<int64_t>> &te
   return SUCCESS;
 }
 
-void DavinciModel::SuperKernelSaveTask(const OpDescPtr &op_desc, const SktTaskInfo &skt_task_info) {
-  skt_info_.kernel_list.push_back(skt_task_info.kernel);
-  skt_info_.arg_list.push_back(skt_task_info.args);
-  skt_info_.last_stream = skt_task_info.stream;
-  skt_info_.last_block_dim = skt_task_info.block_dim;
-  skt_info_.last_args_size = skt_task_info.args_size;
-  skt_info_.last_sm_desc = skt_task_info.sm_desc;
-  skt_info_.last_dump_flag = skt_task_info.dump_flag;
-  skt_info_.dump_flag_list.push_back(skt_task_info.dump_flag);
-  skt_info_.op_desc_list.push_back(op_desc);
-  skt_info_.dump_args_list.push_back(skt_task_info.dump_args);
-  skt_info_.last_group_key = skt_task_info.group_key;
-  skt_info_.last_dump_args = skt_task_info.dump_args;
-  skt_info_.last_op = op_desc;
-
-  GELOGI("Save Current task [op_name:%s, block_dim:%u, size:%zu].",
-      op_desc->GetName().c_str(), skt_info_.last_block_dim, skt_info_.kernel_list.size());
-}
-
-void DavinciModel::SuperKernelUpdateTaskId(uint32_t &skt_task_id) {
-  uint32_t task_id = 0U;
-  uint32_t stream_id = 0U;
-  GE_CHK_RT_EXEC(rtsGetThreadLastTaskId(&task_id), return);
-  GE_CHK_RT_EXEC(rtsStreamGetId(skt_info_.last_stream, reinterpret_cast<int32_t*>(&stream_id)), return);
-
-  skt_task_id = task_id;
-  skt_info_.last_task_id = task_id;
-  skt_info_.last_stream_id = stream_id;
-  GELOGI("UpdateTaskId: UpdateSKTTaskId [%u], stream id [%u]", task_id, stream_id);
-}
-
-void DavinciModel::SuperKernelFinalize(void *const sm_desc, const int64_t group_key) {
-  skt_info_.kernel_list.clear();
-  skt_info_.arg_list.clear();
-  skt_info_.dump_flag_list.clear();
-  skt_info_.op_desc_list.clear();
-  skt_info_.dump_args_list.clear();
-  skt_info_.last_stream = nullptr;
-  skt_info_.last_block_dim = 0U;
-  skt_info_.last_sm_desc = sm_desc;
-  skt_info_.last_group_key = group_key;
-  skt_info_.last_dump_flag = RT_KERNEL_DEFAULT;
-  skt_info_.last_dump_args = 0U;
-  skt_info_.last_op = nullptr;
-}
-
 Status DavinciModel::InitQueueDataNodes(const std::vector<NodePtr> &queue_data_nodes,
                                         const uint32_t data_index,
                                         std::set<uint64_t> &input_outside_addrs) {
@@ -8335,30 +8266,6 @@ bool DavinciModel::CheckModelNoInputAndOutput() const {
 bool DavinciModel::IsSendRecvOp(const std::string &op_type) {
   return (op_type == "SendMem") || (op_type == "RecvMem") || (op_type == SEND) || (op_type == RECV) || (op_type == SENDNOTIFY) ||
          (op_type == RECVNOTIFY);
-}
-
-bool DavinciModel::IsSuperKernelEnable() const {
-  // if need dump not enable skt
-  if (ModelNeedDump()) {
-    GELOGD("skt close when dump open.");
-    return false;
-  }
-  // 1. env
-  const char_t *skt_enable_env = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_SKT_ENABLE, skt_enable_env);
-  const int64_t env_flag = (skt_enable_env != nullptr) ?
-    strtol(skt_enable_env, nullptr, kDecimalRadix) : static_cast<int64_t>(kStrtolFail);
-  // if close by env, not enable skt
-  if (env_flag == kCloseSkt) {
-    GELOGD("skt close when env is env close.");
-    return false;
-  }
-  bool is_l1_fusion_enable = false;
-  // 2. attr, l1 fusion open skt default
-  (void)AttrUtils::GetBool(ge_model_, ATTR_NAME_SWITCH_FOR_L1_FUSION, is_l1_fusion_enable);
-  GELOGD("The value of ge.l1Fusion in ge_model is %d.", static_cast<int32_t>(is_l1_fusion_enable));
-
-  return is_l1_fusion_enable || (env_flag != 0);
 }
 
 std::map<uint32_t, ZeroCopyOffset> DavinciModel::FilterZeroCopyAddrs() const {
