@@ -44,7 +44,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(aclrtimpl_INCLUDE_DIR
-    NAMES acl/acl_rt_impl.h
+    NAMES acl/acl_rt.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -77,7 +77,7 @@ if(aclrtimpl_FOUND)
 
     add_library(aclrtimpl_headers INTERFACE IMPORTED)
     set_target_properties(aclrtimpl_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${aclrtimpl_INCLUDE_DIR};${aclrtimpl_INCLUDE_DIR}/acl"
+        INTERFACE_INCLUDE_DIRECTORIES "${aclrtimpl_INCLUDE_DIR};${aclrtimpl_INCLUDE_DIR}/acl;${BASE_DIR}/api/acl/include_other_module;${BASE_DIR}/api/acl/include_other_module/acl"
     )
 
     include(CMakePrintHelpers)
