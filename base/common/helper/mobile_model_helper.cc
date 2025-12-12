@@ -45,6 +45,7 @@
 #include "graph/compute_graph.h"
 #include "graph/node.h"
 #include "base/err_msg.h"
+#include "graph/debug/ge_util.h"
 
 #include "mobile/base_buffer.h"
 #include "mobile/compiled_model.h"
@@ -59,10 +60,10 @@
 
 namespace {
 
-const int RT_MODEL_TASK_KERNEL = 0;
-const int ASCENDC_AI_CORE = 6;
-const int PER_ARG_BYTES = 8;
-const uint32_t MOBILE_RT_DEV_BINARY_MAGIC_ELF = 0x43554245;
+constexpr int32_t RT_MODEL_TASK_KERNEL = 0;
+constexpr int32_t ASCENDC_AI_CORE = 6;
+constexpr int32_t PER_ARG_BYTES = 8;
+constexpr uint32_t MOBILE_RT_DEV_BINARY_MAGIC_ELF = 0x43554245U;
 
 struct ShapeInfo {
     int64_t dim_num;
@@ -80,7 +81,7 @@ struct ShapeInfo {
     }
 };
 
-uint64_t ConstructSecondaryAddrContext(std::vector<uint8_t>& flowtable, std::vector<ShapeInfo>& shape_infos)
+uint64_t ConstructSecondaryAddrContext(std::vector<uint8_t>& flowtable, const std::vector<ShapeInfo>& shape_infos)
 {
     // cal real size
     // ptr_offset
@@ -94,7 +95,7 @@ uint64_t ConstructSecondaryAddrContext(std::vector<uint8_t>& flowtable, std::vec
     GELOGI("[Mobile] real size: %d", real_size);
 
     std::vector<uint64_t> tlv(real_size / 8);
-    int tlv_index = 0;
+    int32_t tlv_index = 0;
     // ptr_offset
     tlv[tlv_index] = 8;
     for (const auto& shape_info: shape_infos) {
@@ -116,11 +117,11 @@ uint64_t ConstructSecondaryAddrContext(std::vector<uint8_t>& flowtable, std::vec
     // ptr
     for (size_t i = 0; i < shape_infos.size(); i++) {
         // add 2G
-        tlv[tlv_index++] = static_cast<uint64_t>(0x80000000) | static_cast<uint64_t>(shape_infos[i].offset);
+        tlv[tlv_index++] = static_cast<uint64_t>(0x80000000U) | static_cast<uint64_t>(shape_infos[i].offset);
         GELOGI("[Mobile] tlv_index after ptr index: %d , tlv_index: %d", i, tlv_index);
     }
     const uint8_t* tlv_data = reinterpret_cast<uint8_t*>(tlv.data());
-    flowtable.insert(flowtable.end(), tlv_data, tlv_data + real_size);
+    (void)flowtable.insert(flowtable.end(), tlv_data, tlv_data + real_size);
     return real_size;
 }
 
@@ -138,7 +139,7 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
         mobile_task->set_id(task.id());
         mobile_task->set_type(RT_MODEL_TASK_KERNEL);
         mobile_task->set_stream_id(task.stream_id());
-        GELOGI("[Mobile] stream_id: %d", static_cast<int>(task.stream_id()));
+        GELOGI("[Mobile] stream_id: %d", static_cast<int32_t>(task.stream_id()));
         mobile_task->set_event_id(task.event_id());
         // KernelDef
         auto* mobile_kernel = mobile_task->mutable_kernel();
@@ -243,10 +244,10 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
             // 'desc*' is x1 shape, x2 shape, x1 ptr, x2, ptr, y1 shape, y2 shape, y1 ptr, y2, ptr, ...
             // 'desc' is [x1 shape, x2 shape, x1 ptr, x2, ptr], [y1 shape, y2 shape, y1 ptr, y2, ptr], ...
             std::string format;
-            int group_index;
-            int arg_index;
+            int32_t group_index;
+            int32_t arg_index;
 
-            KernelArgInfoWithShapeInfo(std::string type_info, std::string format_info, int group_index_info, int arg_index_info)
+            KernelArgInfoWithShapeInfo(std::string type_info, std::string format_info, int32_t group_index_info, int32_t arg_index_info)
                 : type(type_info), format(format_info), group_index(group_index_info), arg_index(arg_index_info) {}
 
             std::string ToString() const
@@ -261,9 +262,9 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
         std::regex pattern("\\{[a-z0-9_\\*]+\\}");
         std::smatch sm;
         auto s_start = args_format.cbegin();
-        int arg_index = 0;
-        int input_group_index = 0;
-        int output_group_index = 0;
+        int32_t arg_index = 0;
+        int32_t input_group_index = 0;
+        int32_t output_group_index = 0;
         while (std::regex_search(s_start, args_format.cend(), sm, pattern)) {
             if (sm.size() != 1) {
                 GELOGW("[Mobile] sm size is not 1, break.");
@@ -279,7 +280,7 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
                 GELOGI("[Mobile] arg with shape info");
                 std::regex pattern_with_shape_info("([a-z])_desc([0-9]+)(\\*?)");
                 std::smatch sm_with_shape_info;
-                std::regex_search(arg_format, sm_with_shape_info, pattern_with_shape_info);
+                (void)std::regex_search(arg_format, sm_with_shape_info, pattern_with_shape_info);
                 GELOGI("[Mobile] sm_with_shape_info size: %d ", sm_with_shape_info.size());
                 if (sm_with_shape_info.size() != 4) {
                     GELOGE(ge::FAILED, "[Mobile] sm_with_shape_info < 4, return.");
@@ -294,12 +295,12 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
                     GELOGE(ge::FAILED, "[Mobile] not support desc *, return.");
                     return ge::FAILED;
                 }
-                int group_index = -1;
+                int32_t group_index = -1;
                 if (sm_with_shape_info[1] == "i") {
                     group_index = input_group_index++;
                 } else if (sm_with_shape_info[1] == "o") {
                     group_index = output_group_index++;
-                }
+                } else {}
                 arg_infos_with_shape_info.push_back(KernelArgInfoWithShapeInfo(
                         sm_with_shape_info[1],
                         "desc",
@@ -329,9 +330,9 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
         uint64_t offset = 0;
         for (uint32_t i = 0; i < kernel.args_size() / PER_ARG_BYTES; i++) {
             GELOGI("[Mobile] args index: %d, value: %d", i, *args_data);
-            int arg_infos_with_shape_info_index = -1;
-            for (int j = 0; j < static_cast<int>(arg_infos_with_shape_info.size()); j++) {
-                if (arg_infos_with_shape_info[j].arg_index == static_cast<int>(i)) {
+            int32_t arg_infos_with_shape_info_index = -1;
+            for (int32_t j = 0; j < static_cast<int32_t>(arg_infos_with_shape_info.size()); j++) {
+                if (arg_infos_with_shape_info[j].arg_index == static_cast<int32_t>(i)) {
                     arg_infos_with_shape_info_index = j;
                     break;
                 }
@@ -343,16 +344,16 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
                 GELOGI("[Mobile] arg_infos_with_shape_info: %s", arg_infos_with_shape_info[arg_infos_with_shape_info_index].ToString().c_str());
                 is_flowtable = true;
                 auto io_type = arg_infos_with_shape_info[arg_infos_with_shape_info_index].type;
-                int group_index = arg_infos_with_shape_info[arg_infos_with_shape_info_index].group_index;
+                const int32_t group_index = arg_infos_with_shape_info[arg_infos_with_shape_info_index].group_index;
                 if ((io_type == "i" && static_cast<size_t>(group_index) >= dynamic_inputs_shape.size()) ||
                     (io_type == "o" && static_cast<size_t>(group_index) >= dynamic_outputs_shape.size())) {
                     GELOGE(ge::FAILED, "[Mobile] group index: %d , is invaild, return.", group_index);
                     return ge::FAILED;
                 }
-                uint64_t real_size = ConstructSecondaryAddrContext(flowtable,
-                    io_type == "i" ? dynamic_inputs_shape[group_index] : dynamic_outputs_shape[group_index]);
+                std::vector<ShapeInfo> shape_infos = io_type == "i" ? dynamic_inputs_shape[group_index] : dynamic_outputs_shape[group_index];
+                const uint64_t real_size = ConstructSecondaryAddrContext(flowtable, shape_infos);
                 GELOGI("[Mobile] real_size: %d", real_size);
-                args[i] = 0x6B6B6B6B00000000 | offset;
+                args[i] = 0x6B6B6B6B00000000U | offset;
                 offset += real_size;
             } else {
                 GELOGI("[Mobile] copy for direct addr args.");
@@ -361,8 +362,8 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
             args_data++;
         }
         GELOGI("[Mobile] kernel info, stub func: %s , block dim: %d, args size: %d,",
-            static_cast<std::string>(kernel.stub_func()).c_str(), static_cast<int>(kernel.block_dim()),
-            static_cast<int>(kernel.args_size()));
+            static_cast<std::string>(kernel.stub_func()).c_str(), static_cast<int32_t>(kernel.block_dim()),
+            static_cast<int32_t>(kernel.args_size()));
 
         mobile_kernel->set_flowtable(static_cast<const void*>(flowtable.data()), flowtable.size());
         mobile_kernel->set_args(static_cast<const void*>(args), kernel.args_size());
@@ -383,7 +384,7 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
         auto* mobile_kernel_context = mobile_kernel->mutable_context();
         mobile_kernel_context->set_kernel_type(ASCENDC_AI_CORE);
         mobile_kernel_context->set_kernel_func_id(kernel_context.kernel_func_id());
-        GELOGI("[Mobile] kernel_func_id: %d", static_cast<int>(kernel_context.kernel_func_id()));
+        GELOGI("[Mobile] kernel_func_id: %d", static_cast<int32_t>(kernel_context.kernel_func_id()));
         mobile_kernel_context->set_is_flowtable(is_flowtable);
         mobile_kernel_context->set_args_offset(kernel_context.args_offset());
         mobile_kernel_context->set_args_count(kernel.args_size() / PER_ARG_BYTES);
@@ -408,14 +409,14 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
     const auto& model_task_def_attr = model_task_def->attr();
     for (const auto& it: model_task_def_attr) {
         GELOGI("[Mobile] attr %s : %s ", it.first.c_str(), it.second.c_str());
-        mobile_model_task_def->mutable_attr()->insert({it.first, it.second});
+        (void)mobile_model_task_def->mutable_attr()->insert({it.first, it.second});
     }
 
     mobile_model_task_def->set_memory_size(model_task_def->memory_size());
     GELOGI("[Mobile] model task def memory size: %d", mobile_model_task_def->memory_size());
-    GELOGI("[Mobile] stream num(ori): %d", static_cast<int>(model_task_def->stream_num()));
+    GELOGI("[Mobile] stream num(ori): %d", static_cast<int32_t>(model_task_def->stream_num()));
     mobile_model_task_def->set_stream_num(1);
-    GELOGI("[Mobile] stream num: %d", static_cast<int>(mobile_model_task_def->stream_num()));
+    GELOGI("[Mobile] stream num: %d", static_cast<int32_t>(mobile_model_task_def->stream_num()));
     mobile_model_task_def->set_event_num(model_task_def->event_num());
     mobile_model_task_def->set_weight_size(model_task_def->weight_size());
 
@@ -424,7 +425,7 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
     GE_ASSERT_TRUE(ret == ge::SUCCESS, "[Mobile] convert task def failed.");
 
     // 2G size
-    const uint64_t data_mem_base = 2147483648;
+    constexpr uint64_t data_mem_base = 2147483648;
     // set fm base addr
     mobile_model_task_def->set_base_addr(data_mem_base);
     // weight_addr should use data_mem_base + memory size(model task def)
@@ -433,8 +434,8 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
 
     // add compatible info section
     ge::CompatibleInfoV2 compatible_info_v2;
-    size_t compatible_info_size = compatible_info_v2.GetSize();
-    std::unique_ptr<uint8_t[]> compatible_info_data(new (std::nothrow) uint8_t[compatible_info_size]);
+    const size_t compatible_info_size = compatible_info_v2.GetSize();
+    std::unique_ptr<uint8_t[]> compatible_info_data = ge::ComGraphMakeUnique<uint8_t[]>(compatible_info_size);
     GE_ASSERT_NOTNULL(compatible_info_data, "[Mobile] compatible_info_data is nullptr.");
     ge::BaseBuffer compatible_info_buffer(compatible_info_data.get(), compatible_info_size);
     ret = compatible_info_v2.GetCompatibleInfo(compatible_info_buffer);
@@ -456,7 +457,10 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
     for (const ge::NodePtr &node : graph->GetNodes(graph->GetGraphUnknownFlag())) {
         const std::string kernel_name_str = "_kernelname";
         std::string kernel_name = "";
-        ge::AttrUtils::GetStr(node->GetOpDesc(), kernel_name_str, kernel_name);
+        const string *kernel_name_ptr = ge::AttrUtils::GetStr(node->GetOpDesc(), kernel_name_str);
+        if (kernel_name_ptr != nullptr) {
+            kernel_name = *kernel_name_ptr;
+        }
         const std::string& node_name = node->GetName();
         GELOGI("[Mobile] node name: %s, kernel name: %s", node_name.c_str(), kernel_name.c_str());
         auto kernel_bin = tbe_kernel_store.FindKernel(kernel_name);
@@ -474,7 +478,7 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
             GELOGI("[Mobile] stub_name: %s", kernel_name.c_str());
             kernelbin_manager.AddKernelBin(mobile_kernel_bin);
             // replace task->kernel->stub_func -> kernel_name
-            for (auto i = 0; i < mobile_model_task_def->task_size(); i++) {
+            for (int32_t i = 0; i < mobile_model_task_def->task_size(); i++) {
                 auto* task = mobile_model_task_def->mutable_task(i);
                 if (task->kernel().stub_func().find(node_name) != std::string::npos) {
                     GELOGI("[Mobile] instead kernel stub func: %s  to: %s", task->kernel().stub_func().c_str(),
@@ -489,8 +493,8 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
     }
     compiled_target->AddModelTaskDef(mobile_model_task_def);
 
-    size_t kernelbin_section_size = kernelbin_manager.GetBinSectionSize();
-    std::unique_ptr<uint8_t[]> kernelbin_section_data(new(std::nothrow) uint8_t[kernelbin_section_size]);
+    const uint32_t kernelbin_section_size = kernelbin_manager.GetBinSectionSize();
+    std::unique_ptr<uint8_t[]> kernelbin_section_data = ge::ComGraphMakeUnique<uint8_t[]>(kernelbin_section_size);
     GE_ASSERT_NOTNULL(kernelbin_section_data, "[Mobile] kernelbin_section_data is nullptr.");
     ge::BaseBuffer kernelbin_section_buffer(kernelbin_section_data.get(), kernelbin_section_size);
     ret = kernelbin_manager.SaveKernelBinToBuffer(kernelbin_section_buffer);
@@ -575,14 +579,14 @@ Status MobileModelHelper::SaveToOmModel(
     GELOGI("[Mobile] external weight str: %s", external_weight_str.c_str());
 
     std::string output_weight_dir = "";
-    auto pos = output_file.rfind("/");
+    const auto pos = output_file.rfind("/");
     if (pos != std::string::npos) {
         output_weight_dir = output_file.substr(0, pos);
     }
     GELOGI("[Mobile] output weight dir: %s", output_weight_dir.c_str());
 
     ge::ModelFileSaver model_file_saver;
-    auto ret = model_file_saver.SaveCompiledModelToFile(
+    const auto ret = model_file_saver.SaveCompiledModelToFile(
         compiled_model_ptr,
         (output_file + "c").c_str(),
         output_weight_dir.c_str(),
