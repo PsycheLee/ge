@@ -13,26 +13,20 @@ endif()
 
 include(ExternalProject)
 
-find_path(PROTOBUF_GRPC_INCLUDE
-    NAMES google/protobuf/api.pb.h
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
-find_library(PROTOBUF_GRPC_LIBRARY
-        NAMES libprotobuf.a
-        PATH_SUFFIXES lib lib64
-        NO_CMAKE_SYSTEM_PATH
-        NO_CMAKE_FIND_ROOT_PATH)
+set(GRPC_CONFIG "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/lib/cmake/grpc/gRPCConfig.cmake") # 编译后的GRPC路径
 
-if(PROTOBUF_GRPC_INCLUDE AND PROTOBUF_GRPC_LIBRARY)
-    set(protobuf_grpc_FOUND TRUE)
+if(EXISTS ${GRPC_CONFIG})
+  message(STATUS "[grpc] ${GRPC_CONFIG} found.")
+  set(protobuf_grpc_FOUND true)
 else()
-    set(protobuf_grpc_FOUND FALSE)
+  message(STATUS "[grpc] ${GRPC_CONFIG} not found.")
+  set(protobuf_grpc_FOUND false)
 endif()
 
 if(protobuf_grpc_FOUND)
-    message(STATUS "[grpc] protobuf_grpc static found, skip compiling..")
+    message(STATUS "[grpc] protobuf_grpc found, skip compiling..")
 else()
-    message(STATUS "[grpc] protobuf_grpc static not found, finding binary file..")
+    message(STATUS "[grpc] protobuf_grpc not found, finding binary file..")
 
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/grpc-1.60.0.tar.gz")
     # 初始化可选参数列表

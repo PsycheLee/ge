@@ -15,8 +15,8 @@ include(ExternalProject)
 
 find_program(GRPC_CPP_PLUGIN_PROGRAM
     NAMES grpc_cpp_plugin
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+    PATHS ${CMAKE_PREFIX_PATH}
+    NO_DEFAULT_PATH)
 
 if(GRPC_CPP_PLUGIN_PROGRAM)
     set(protoc_grpc_FOUND TRUE)
