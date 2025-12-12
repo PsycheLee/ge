@@ -1163,6 +1163,7 @@ const std::string ATTR_NAME_HCCL_FUSED_GROUP = "_hccl_fused_group";
 const std::string ATTR_NAME_HCCL_FUSED_FLAG = "_hccl_fused_node";
 // used for recording the number of tasks to be issued for each operator
 const std::string ATTR_NAME_HCCL_TASK_NUM = "_hccl_task_num";
+const std::string ATTR_NAME_HCCL_ATTACHED_TASK_NUM = "_hccl_attached_task_num";
 // used for recording task num of RTS nodes such as MemcpyAsync
 const std::string ATTR_NAME_NODE_SQE_NUM = "_node_sqe_num";
 // used for parallel group

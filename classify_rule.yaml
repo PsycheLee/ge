@@ -112,6 +112,7 @@ graphengine:
       - examples
       - api/acl
       - inc/external/acl
+      - graph_metadef/graph/attr/ge_attr_define.cc
   llt:
     ut_check:true
     st_check:true
