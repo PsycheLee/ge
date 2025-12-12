@@ -194,6 +194,12 @@ class TilingScheduleConfigTable {
   }
 };
 
+struct TilingCaseIdent {
+  ScheduleGroupIdent schedule_group_ident;
+  uint32_t tiling_case_id;
+  std::string sub_case_tag;
+};
+
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::string graph_name;

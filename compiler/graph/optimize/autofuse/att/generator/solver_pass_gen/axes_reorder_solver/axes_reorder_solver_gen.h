@@ -149,7 +149,9 @@ namespace att {
     void SetEnableParallel(bool enable_parallel) {
       enable_group_parallel_ = enable_parallel;
     }
-
+    void SetTilingCaseIdent(TilingCaseIdent tiling_case_ident) {
+      tiling_case_ident_ = tiling_case_ident;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -224,6 +226,7 @@ namespace att {
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
     const vector<CacheLineConfig> *cache_line_config_ {nullptr};
     bool enable_group_parallel_{false};
+    TilingCaseIdent tiling_case_ident_;
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);
