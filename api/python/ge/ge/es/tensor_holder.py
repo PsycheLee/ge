@@ -271,7 +271,7 @@ class TensorHolder:
         if not result_handle:
             raise RuntimeError("Failed to create add operation")
 
-        return TensorHolder._create_from(result_handle, self._builder)
+        return self._builder._apply_scope_infos_to_node(TensorHolder._create_from(result_handle, self._builder))
 
     def sub(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Subtract two tensors.
@@ -295,7 +295,7 @@ class TensorHolder:
         if not result_handle:
             raise RuntimeError("Failed to create sub operation")
 
-        return TensorHolder._create_from(result_handle, self._builder)
+        return self._builder._apply_scope_infos_to_node(TensorHolder._create_from(result_handle, self._builder))
 
     def mul(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Multiply two tensors.
@@ -319,7 +319,7 @@ class TensorHolder:
         if not result_handle:
             raise RuntimeError("Failed to create mul operation")
 
-        return TensorHolder._create_from(result_handle, self._builder)
+        return self._builder._apply_scope_infos_to_node(TensorHolder._create_from(result_handle, self._builder))
 
     def div(self, other: Union['TensorHolder', 'TensorLike']) -> 'TensorHolder':
         """Divide two tensors.
@@ -343,7 +343,7 @@ class TensorHolder:
         if not result_handle:
             raise RuntimeError("Failed to create div operation")
 
-        return TensorHolder._create_from(result_handle, self._builder)
+        return self._builder._apply_scope_infos_to_node(TensorHolder._create_from(result_handle, self._builder))
 
     def get_owner_builder(self):
         return self._builder
