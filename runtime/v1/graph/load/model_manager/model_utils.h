@@ -251,9 +251,10 @@ class ModelUtils {
   static Status GetOpMasterDevice(const uint32_t &model_id, const ge::GeRootModelPtr &root_model,
                                   std::unordered_map<std::string, OpSoBinPtr> &built_in_so_bins,
                                   std::unordered_map<std::string, OpSoBinPtr> &cust_so_bins);
-  static std::string GetOpMasterDeviceCustKey(const uint32_t &model_id, const std::string &so_path);
+  static string GetOpMasterDeviceKey(const uint32_t &model_id, const std::string &so_path);
 
  private:
+  static std::string GetOpMasterDeviceCustKey(const uint32_t &model_id, const std::string &so_path);
   static Status CreateOmOppDir(std::string &opp_dir);
   static Status RmOmOppDir(const std::string &opp_dir);
   static Status SaveToFile(const std::shared_ptr<ge::OpSoBin> &so_bin, const std::string &opp_path);

@@ -38,6 +38,7 @@
 #include "base/common/model/external_allocator_manager.h"
 #include "runtime/v1/graph/manager/mem_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "common/env_path.h"
 
 using namespace std;
 using namespace testing;
@@ -535,7 +536,13 @@ TEST_F(UtestModelManagerModelManager, test_cust_aicpu_repeated_launch) {
   EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op1"].launch_count, 0UL);
 }
 
-TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
+TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos_from_op_master) {
+  constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
+  char old_path[MMPA_MAX_PATH] = {0};
+  (void)mmGetEnv(kAscendHomePath, old_path, MMPA_MAX_PATH);
+  std::string ascend_home_path("/test/ascend_path");
+  mmSetEnv(kAscendHomePath, ascend_home_path.c_str(), 1);
+
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   auto &mm = ModelManager::GetInstance();
   DavinciModel model(0, nullptr);
@@ -642,6 +649,125 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
   MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
+
+  mmSetEnv(kAscendHomePath, old_path, 1);
+}
+
+TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos_from_platform_so) {
+  constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
+  char old_path[MMPA_MAX_PATH] = {0};
+  (void)mmGetEnv(kAscendHomePath, old_path, MMPA_MAX_PATH);
+  auto work_path = EnvPath().GetAirBasePath();
+  mmSetEnv(kAscendHomePath, (work_path + "/build_ut/tests/depends/op_stub/so_stub").c_str(), 1);
+
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  auto &mm = ModelManager::GetInstance();
+  DavinciModel model(0, nullptr);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+  EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+
+  // ===首次load阶段申请内存，相同核数配置根据cust_platform_infos_addr_to_launch_复用缓存===
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
+
+  ge::OpDescPtr op_desc_ptr_0 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr_0->SetName("Variable0");
+  ge::NodePtr variable_node_0 = graph->AddNode(op_desc_ptr_0);
+  void *cust_platform_infos_addr_global_0 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_global_0, variable_node_0), SUCCESS);
+
+  ge::OpDescPtr op_desc_ptr_1 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr_1->SetName("Variable1");
+  AttrUtils::SetStr(op_desc_ptr_1, "_op_aicore_num", "2");
+  AttrUtils::SetStr(op_desc_ptr_1, "_op_vectorcore_num", "4");
+  ge::NodePtr variable_node_1 = graph->AddNode(op_desc_ptr_1);
+  void *cust_platform_infos_addr_2_4_1 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_2_4_1, variable_node_1), SUCCESS);
+  ge::OpDescPtr op_desc_ptr2 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr2->SetName("Variable2");
+  AttrUtils::SetStr(op_desc_ptr2, "_op_aicore_num", "2");
+  AttrUtils::SetStr(op_desc_ptr2, "_op_vectorcore_num", "4");
+  ge::NodePtr variable_node2 = graph->AddNode(op_desc_ptr2);
+  void *cust_platform_infos_addr_2_4_2 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_2_4_2, variable_node2), SUCCESS);
+  EXPECT_EQ(cust_platform_infos_addr_2_4_1, cust_platform_infos_addr_2_4_2);
+
+  ge::OpDescPtr op_desc_ptr6 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr6->SetName("Variable6");
+  AttrUtils::SetStr(op_desc_ptr6, "_op_aicore_num", "4");
+  AttrUtils::SetStr(op_desc_ptr6, "_op_vectorcore_num", "8");
+  ge::NodePtr variable_node6 = graph->AddNode(op_desc_ptr6);
+  void *cust_platform_infos_addr_4_8_1 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_4_8_1, variable_node6), SUCCESS);
+
+  EXPECT_NE(cust_platform_infos_addr_global_0, cust_platform_infos_addr_2_4_1);
+  EXPECT_NE(cust_platform_infos_addr_2_4_1, cust_platform_infos_addr_4_8_1);
+  EXPECT_NE(cust_platform_infos_addr_4_8_1, cust_platform_infos_addr_global_0);
+
+  uintptr_t resource_id = 1;    // for rtCtxGetCurrent stub.
+  std::string so_name = "b.so";
+  std::vector<char> kernel_bin(256);
+  auto &cust_resource_001 = mm.cust_aicpu_so_[resource_id];
+  auto tbe_kernel1 = std::shared_ptr<OpKernelBin>(new OpKernelBin("a.so", std::move(kernel_bin)));
+  cust_resource_001["a.so"] = {tbe_kernel1, 0UL};
+  auto tbe_kernel2 = std::shared_ptr<OpKernelBin>(new OpKernelBin(so_name, std::move(kernel_bin)));
+  cust_resource_001[so_name] = {tbe_kernel2, 1UL};
+  EXPECT_EQ(mm.GetPlatformInfosSoName(so_name), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id].size(), 2UL);
+  std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new (std::nothrow) char[so_name.length()]);
+  (void) memcpy_s(so_bin.get(), so_name.length(), so_name.data(), so_name.length());
+  OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
+  mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
+  EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
+  EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+
+  // ===launch过再申请内存，相同核数配置根据cust_platform_infos_addr_to_launch_复用缓存===
+  ge::OpDescPtr op_desc_ptr3 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr3->SetName("Variable3");
+  ge::NodePtr variable_node3 = graph->AddNode(op_desc_ptr3);
+  void *cust_platform_infos_addr_global_1 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_global_1, variable_node3), SUCCESS);  // 命中cust_platform_infos_addr_缓存
+
+  ge::OpDescPtr op_desc_ptr4 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr4->SetName("Variable4");
+  AttrUtils::SetStr(op_desc_ptr4, "_op_aicore_num", "2");
+  AttrUtils::SetStr(op_desc_ptr4, "_op_vectorcore_num", "4");
+  ge::NodePtr variable_node4 = graph->AddNode(op_desc_ptr4);
+  void *cust_platform_infos_addr_2_4_3 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_2_4_3, variable_node4), SUCCESS);  // 命中cust_platform_infos_addr_缓存
+
+  ge::OpDescPtr op_desc_ptr5 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr5->SetName("Variable5");
+  AttrUtils::SetStr(op_desc_ptr5, "_op_aicore_num", "4");
+  AttrUtils::SetStr(op_desc_ptr5, "_op_vectorcore_num", "8");
+  ge::NodePtr variable_node5 = graph->AddNode(op_desc_ptr5);
+  void *cust_platform_infos_addr_4_8_2 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_4_8_2, variable_node5), SUCCESS);  // 命中cust_platform_infos_addr_缓存
+
+  ge::OpDescPtr op_desc_ptr7 = std::make_shared<ge::OpDesc>();
+  op_desc_ptr7->SetName("Variable6");
+  AttrUtils::SetStr(op_desc_ptr7, "_op_aicore_num", "2");
+  ge::NodePtr variable_node7 = graph->AddNode(op_desc_ptr7);
+  void *cust_platform_infos_addr_2_null_1 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_2_null_1, variable_node7), SUCCESS);  // 命中cust_platform_infos_addr_缓存
+
+  EXPECT_EQ(cust_platform_infos_addr_global_0, cust_platform_infos_addr_global_1);
+  EXPECT_EQ(cust_platform_infos_addr_2_4_1, cust_platform_infos_addr_2_4_3);
+  EXPECT_EQ(cust_platform_infos_addr_4_8_1, cust_platform_infos_addr_4_8_2);
+
+  EXPECT_NE(cust_platform_infos_addr_global_1, cust_platform_infos_addr_2_4_3);
+  EXPECT_NE(cust_platform_infos_addr_global_1, cust_platform_infos_addr_4_8_2);
+  EXPECT_NE(cust_platform_infos_addr_2_4_3, cust_platform_infos_addr_4_8_2);
+
+  EXPECT_NE(cust_platform_infos_addr_2_null_1, cust_platform_infos_addr_global_1);
+  EXPECT_NE(cust_platform_infos_addr_2_null_1, cust_platform_infos_addr_2_4_3);
+  EXPECT_NE(cust_platform_infos_addr_2_null_1, cust_platform_infos_addr_4_8_2);
+
+  EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+  MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
+
+  mmSetEnv(kAscendHomePath, old_path, 1);
 }
 
 TEST_F(UtestModelManagerModelManager, test_launch_kernel_builtin_aicpu) {

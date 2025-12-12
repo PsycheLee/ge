@@ -50,7 +50,8 @@
 #include "reusable_stream_allocator.h"
 #include "memory_block_manager.h"
 #include "common/memory/tensor_trans_utils.h"
-
+#include "model_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.h"
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -687,7 +688,9 @@ class DavinciModel {
   bool IsDumpLayerOpModelEnable() const {
     return GetDumpProperties().IsDumpLayerOpModelEnable();
   }
-
+  KernelHandlesManagerPtr GetKernelHandlesManager(KernelHandleType kernel_type) {
+    return model_kernel_handles_manager_.GetKernelHandle(kernel_type);
+  }
   bool ModelNeedDump() const;
 
   void SetEndGraphId(const uint32_t task_id, const uint32_t stream_id);
@@ -885,7 +888,9 @@ class DavinciModel {
   Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
                            bool is_custom = false, const NodePtr &node = nullptr);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr, const NodePtr &node);
+  Status LaunchFromPlatformSo(const std::string &platform_so_path);
   Status LaunchCustPlatformInfos();
+  Status LaunchFromOpMasterSo();
   Status LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
@@ -1537,6 +1542,7 @@ class DavinciModel {
   RuntimeParam runtime_param_;
   fe::PlatFormInfos platform_infos_{};
 
+  ModelKernelHandlesManager model_kernel_handles_manager_;
   TBEKernelHandle bin_kernel_handle_;
 
   // for profiling task and graph info

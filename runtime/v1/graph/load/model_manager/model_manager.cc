@@ -2141,7 +2141,7 @@ Status ModelManager::GetPlatformInfosSoName(std::string &so_name) {
 }
 
 std::string ModelManager::GetCustTilingDeviceUniqueSoName(const uint32_t model_id, const std::string &so_name) {
-  const auto &query_so_name = ModelUtils::GetOpMasterDeviceCustKey(model_id, so_name);
+  const auto &query_so_name = ModelUtils::GetOpMasterDeviceKey(model_id, so_name);
   const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
   return cust_op_master_so_names_to_unique_name_[query_so_name];
 }
@@ -2899,10 +2899,10 @@ Status ModelManager::InitOpMasterDeviceSo(const uint32_t &model_id, const GeRoot
       cust_op_master_so_names_to_bin_.emplace(so_name, so_bin);
       cust_op_master_so_names_to_unique_name_.emplace(so_name, so_name);
       cust_op_master_so_datas_to_name_.emplace(str_so_data, so_name);
-      GELOGI("[OpMasterDevice][Custom]Save so [%s].", so_name.c_str());
+      GELOGI("[OpMasterDevice][Custom] Save so [%s].", so_name.c_str());
     } else {
       cust_op_master_so_names_to_unique_name_.emplace(so_name, iter->second);
-      GELOGI("[OpMasterDevice][Custom]The so [%s] will be replaced by [%s] as th same content.", so_name.c_str(),
+      GELOGI("[OpMasterDevice][Custom] The so [%s] will be replaced by [%s] as th same content.", so_name.c_str(),
              iter->second.c_str());
     }
   }
