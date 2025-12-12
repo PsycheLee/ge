@@ -269,7 +269,6 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
       } else {
         GELOGI("Fall back lowering for node scope: %s", kernel_box.DebugString().c_str());
       }
-
     }
   }
   if (realized_kernel_boxes.empty()) {

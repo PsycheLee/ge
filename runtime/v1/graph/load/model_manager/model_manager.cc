@@ -2164,16 +2164,16 @@ std::string ModelManager::GetBuiltinTilingDeviceSoName(const std::string &so_nam
   return so_name.substr(pos + 1UL);
 }
 
-KernelBinPtr ModelManager::GetBuiltinTilingDeviceSoBin(const std::string &unique_so_name) {
+KernelBinPtr ModelManager::GetBuiltinTilingDeviceSoBin(const std::string &so_name) {
   OpSoBinPtr op_so_bin = nullptr;
   {
     const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
-    op_so_bin = built_in_op_master_so_names_to_bin_[unique_so_name];
+    op_so_bin = built_in_op_master_so_names_to_bin_[so_name];
   }
-  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s of built_in op_master_so failed", unique_so_name.c_str());
+  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s of built_in op_master_so failed", so_name.c_str());
   const auto data = reinterpret_cast<char_t *>(op_so_bin->MutableBinData());
   GE_ASSERT_NOTNULL(data);
-  return MakeShared<OpKernelBin>(unique_so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+  return MakeShared<OpKernelBin>(so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
 }
 
 Status ModelManager::LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std::string &so_name) {
