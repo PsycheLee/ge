@@ -51,7 +51,7 @@ class StreamUtils {
   static bool IsDynamicSubGraph(const ComputeGraphPtr &graph);
   static void SetStreamId(const OpDescPtr &op_desc, const int64_t new_stream_id, const bool is_attached_stream,
                           const int64_t origin_stream_id);
-  static int64_t GetAssignedTaskNum(const NodePtr &node);
+  static int64_t GetAssignedTaskNum(const NodePtr &node, bool is_attached_stream);
   static bool IsHcclOp(const ge::OpDesc *const op_desc);
 
   static bool IsEngineSkip(const Subgraph &subgraph);
