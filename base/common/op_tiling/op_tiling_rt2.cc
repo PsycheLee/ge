@@ -52,24 +52,24 @@ using TilingFunc = ge::graphStatus(*)(TilingSymbolEvalContext *);
 using GetTilingDataFunc = size_t(*)();
 using TilingParse = ge::graphStatus(*)(SymbolTilingParseContext *);
 namespace {
-constexpr char_t const *kCompileInfoJson = "compile_info_json";
+const std::string kCompileInfoJson = "compile_info_json";
 constexpr size_t kMaxTilingDataSize = 16UL * 1024UL;
 constexpr size_t kMaxWorkspaceCount = 16;
-constexpr char_t const *kMaxTilingSize = "op_para_size";
-constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
-constexpr char_t const *kMemSetAttrKey = "tbe_op_atomic_dtypes";
-constexpr char_t const *kDefaultCoreType = "Aicore";
-constexpr char_t const *kMemSetOpType = "MemSet";
-constexpr char_t const *kSocInfo = "SoCInfo";
-constexpr char_t const *kAicCntKeyIni = "ai_core_cnt";
-constexpr char_t const *kCubeCntKeyIni = "cube_core_cnt";
-constexpr char_t const *kAivCntKeyIni = "vector_core_cnt";
-constexpr char_t const *kAicCntKeyOp = "_op_aicore_num";
-constexpr char_t const *kAivCntKeyOp = "_op_vectorcore_num";
-constexpr char_t const *kCompileInfoTmpName = "temp";
-constexpr char_t const *kMatMulSubgraphName = "matmul_subgraph";
-constexpr char_t const *kMatMulNodeType = "MatMulV3";
-constexpr char_t const *kMatMulBatchMatmulNodeType = "BatchMatMulV3";
+const std::string kMaxTilingSize = "op_para_size";
+const std::string kMaxAtomicCleanTilingSize = "atomic_op_para_size";
+const std::string kMemSetAttrKey = "tbe_op_atomic_dtypes";
+const std::string kDefaultCoreType = "Aicore";
+const std::string kMemSetOpType = "MemSet";
+const std::string kSocInfo = "SoCInfo";
+const std::string kAicCntKeyIni = "ai_core_cnt";
+const std::string kCubeCntKeyIni = "cube_core_cnt";
+const std::string kAivCntKeyIni = "vector_core_cnt";
+const std::string kAicCntKeyOp = "_op_aicore_num";
+const std::string kAivCntKeyOp = "_op_vectorcore_num";
+const std::string kCompileInfoTmpName = "temp";
+const std::string kMatMulSubgraphName = "matmul_subgraph";
+const std::string kMatMulNodeType = "MatMulV3";
+const std::string kMatMulBatchMatmulNodeType = "BatchMatMulV3";
 
 gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
     const fe::PlatFormInfos &platform_infos, const gert::OpImplKernelRegistry::OpImplFunctions * const funcs) {
@@ -144,7 +144,7 @@ ge::graphStatus RtTilingParse(const ge::OpDescPtr &op_desc, const char_t *const 
   GE_ASSERT_NOTNULL(context_holder->context_);
   GE_ASSERT_GRAPH_SUCCESS((funcs->tiling_parse)(context_holder->context_), "Op %s tiling parse failed",
                           op_desc->GetType().c_str());
-  op_desc->SetExtAttr(OP_TILING_PARSE_RESULT, context_holder);
+  (void)op_desc->SetExtAttr(OP_TILING_PARSE_RESULT, context_holder);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -158,7 +158,7 @@ ge::Status GetCleanIndexes(const ge::NodePtr &node, std::vector<int64_t> &clean_
   if (!atomic_workspace_info.empty()) {
     const std::map<int64_t, int64_t> &workspace_idx = atomic_workspace_info[op_desc->GetName()];
     for (const auto &ws_index : workspace_idx) {
-      clean_workspace_indexes.emplace_back(ws_index.first);
+      (void)clean_workspace_indexes.emplace_back(ws_index.first);
     }
   }
   return ge::SUCCESS;
@@ -320,7 +320,7 @@ ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slic
       return ge::GRAPH_FAILED;
     }
     if (thread_id == 0U) {
-      ori_shape.emplace_back(shape.GetDim(0));
+      (void)ori_shape.emplace_back(shape.GetDim(0));
       auto &tail_dim = slice_info_ptr->input_tensor_slice[slice_info_ptr->slice_instance_num - 1][index];
       if (tail_dim.empty()) {
         return ge::GRAPH_FAILED;
@@ -336,7 +336,7 @@ ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slic
     GE_CHECK_NOTNULL(tensor_ptr);
     ge::GeShape &shape = tensor_ptr->MutableShape();
     if (thread_id == 0U) {
-      ori_shape.emplace_back(shape.GetDim(0));
+      (void)ori_shape.emplace_back(shape.GetDim(0));
     }
     auto &tmp_dim = slice_info_ptr->output_tensor_slice[static_cast<size_t>(thread_id)][index];
     if (tmp_dim.empty()) {
@@ -448,7 +448,7 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
   const std::string origin_op_type = origin_node->GetOpDesc()->GetType();
   std::string json_attr_name = optiling::ATOMIC_COMPILE_INFO_JSON;
   std::string max_size_attr_name = kMaxAtomicCleanTilingSize;
-  if (origin_op_type == kMemSetOpType) {
+  if (origin_op_type == kMemSetOpType.c_str()) {
     json_attr_name = optiling::COMPILE_INFO_JSON;
     max_size_attr_name = kMaxTilingSize;
   }
@@ -503,14 +503,14 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
 ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
                      const std::string& key_op, const ge::OpDesc::OpDescPtr &op_desc) {
   auto it = res.find(key_ini);
-  int32_t core_num = -1;
-  int32_t core_num_ini = std::stoi(it->second);
+  const int32_t core_num_ini = std::stoi(it->second);
   if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
     GELOGI("Attr: %s does not exist in op_desc", key_op.c_str());
     return ge::GRAPH_SUCCESS;
   }
   auto core_num_str = ge::AttrUtils::GetStr(op_desc, key_op);
   if (core_num_str != nullptr && !core_num_str->empty()) {
+    int32_t core_num = -1;
     GE_CHK_STATUS_RET(ge::CheckCoreNumValidAndConvertToInt32(key_ini, *core_num_str, core_num));
     if (core_num > 0 && core_num < core_num_ini) {
       GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
@@ -537,7 +537,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
 
   fe::PlatFormInfos tmp_info = platform_infos;
   std::map<std::string, std::string> res;
-  tmp_info.GetPlatformResWithLock("SoCInfo", res);
+  (void)tmp_info.GetPlatformResWithLock("SoCInfo", res);
 
   GELOGI("Begin to UpdateCoreCount.");
   GE_CHK_STATUS_RET(UpdateCoreCountWithOpDesc(res, kAicCntKeyIni, kAicCntKeyOp, op_desc));
@@ -553,7 +553,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   GE_ASSERT_NOTNULL(workspace_size);
   std::string deterministic_str;
   (void)ge::GetThreadLocalContext().GetOption(ge::DETERMINISTIC, deterministic_str);
-  int32_t deterministic = deterministic_str == "1" ? 1 : 0;
+  const int32_t deterministic = deterministic_str == "1" ? 1 : 0;
   auto context_builder = gert::TilingContextBuilder();
   const gert::KernelContextHolder tiling_context_holder =
       context_builder
@@ -607,7 +607,7 @@ static ge::graphStatus BuildGraphInputShape(const ge::GeTensorDesc &tensor_desc,
   return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus AutofuseNodeCreateInput(std::vector<ge::NodePtr> &data_input_nodes,
+static ge::graphStatus AutofuseNodeCreateInput(const std::vector<ge::NodePtr> &data_input_nodes,
                                                std::vector<void*> &inputs_holder) {
   for (const auto &data_node : data_input_nodes) {
     int64_t index = -1;
@@ -628,7 +628,7 @@ static ge::graphStatus AutofuseNodeCreateInput(std::vector<ge::NodePtr> &data_in
 static gert::KernelContextHolder DoTilingParse(
     const fe::PlatFormInfos &platform_infos, const ge::OpDescPtr &op_desc, void *handle) {
   const std::string tiling_parse_func_name("TilingParse");
-  auto const tiling_parse_func =
+  TilingParse const tiling_parse_func =
       reinterpret_cast<TilingParse>(mmDlsym(handle, tiling_parse_func_name.c_str()));
   GE_ASSERT_NOTNULL(tiling_parse_func);
   auto autofuse_tiling_parse_context_holder = gert::KernelRunContextBuilder()
@@ -642,7 +642,7 @@ static gert::KernelContextHolder DoTilingParse(
 }
 
 static void *DlopenAutofuseSo(const ge::OpDescPtr &op_desc) {
-  auto tiling_so_path = ge::AttrUtils::GetStr(op_desc, "bin_file_path");;
+  auto tiling_so_path = ge::AttrUtils::GetStr(op_desc, "bin_file_path");
   GE_ASSERT_NOTNULL(tiling_so_path);
   char_t real_path[MMPA_MAX_PATH] = {};
   GELOGI("Get autofuse tiling so path: %s", tiling_so_path->c_str());
@@ -671,7 +671,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
   for (const auto &input_node : input_nodes) {
     GE_ASSERT_NOTNULL(input_node);
     if (input_node->GetType() == ge::DATA) {
-      data_input_nodes.emplace_back(input_node);
+      (void)data_input_nodes.emplace_back(input_node);
     }
   }
   // 构造输入, 构造输出
@@ -699,7 +699,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
 
   // 获取tiling函数
   const std::string get_tiling_data_size_func_name("GetTilingDataSize");
-  const auto get_tiling_data_size_func =
+  GetTilingDataFunc const get_tiling_data_size_func =
       reinterpret_cast<GetTilingDataFunc>(mmDlsym(handle, get_tiling_data_size_func_name.c_str()));
   GE_ASSERT_NOTNULL(get_tiling_data_size_func, "Failed to Dlsym function: %s", get_tiling_data_size_func_name.c_str());
   const auto tiling_data_size = get_tiling_data_size_func();
@@ -708,7 +708,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
   outputs_holder[static_cast<size_t>(gert::TilingContext::kOutputTilingData)] =
       static_cast<void *>(tiling_data_holder.get());
 
-  auto input_data_size = data_input_nodes.size();
+  const auto input_data_size = data_input_nodes.size();
   const auto autofuse_tiling_context_holder =
       gert::KernelRunContextBuilder()
           .Inputs({reinterpret_cast<void*>(input_data_size)})
@@ -718,7 +718,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
           .Build(node->GetOpDesc());
   GE_ASSERT_NOTNULL(autofuse_tiling_context_holder.context_);
   const std::string tiling_func_name("TilingFunc");
-  const auto tiling_func = reinterpret_cast<TilingFunc>(mmDlsym(handle, tiling_func_name.c_str()));
+  TilingFunc const tiling_func = reinterpret_cast<TilingFunc>(mmDlsym(handle, tiling_func_name.c_str()));
   GE_ASSERT_NOTNULL(tiling_func, "Failed to Dlsym function: %s", tiling_func_name.c_str());
   GE_ASSERT_GRAPH_SUCCESS(
       tiling_func(reinterpret_cast<TilingSymbolEvalContext *>(autofuse_tiling_context_holder.context_)));
@@ -739,7 +739,7 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
     GE_ASSERT_NOTNULL(tiling_context);
     size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1); // for get workapce
     GE_ASSERT_NOTNULL(workspaces_size);
-    wk_size = workspaces_size[0]; // 有的cube模版会申请workspace，获取cube申请的workspace大小
+    wk_size = *(workspaces_size); // 有的cube模版会申请workspace，获取cube申请的workspace大小
     run_info.SetTilingKey(tiling_context->GetTilingKey());
     run_info.SetBlockDim(tiling_context->GetBlockDim());
     run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
@@ -748,14 +748,14 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
     run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
     return ge::GRAPH_SUCCESS;
   };
-  RtParseAndTiling(matmul_op, kCompileInfoTmpName, ge_platform_infos, callback1, space_registry);
+  RtParseAndTiling(matmul_op, kCompileInfoTmpName.c_str(), ge_platform_infos, callback1, space_registry);
 
   const auto callback2 = [&run_info, &wk_size](gert::KernelContext *kernel_context) -> ge::graphStatus {
     auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
     GE_ASSERT_NOTNULL(tiling_context);
     size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1); // for set workapce
     GE_ASSERT_NOTNULL(workspaces_size);
-    workspaces_size[0] = wk_size; // 有的cube模版会申请workspace，把cube申请的workspace大小刷新到run_info
+    *(workspaces_size) = wk_size; // 有的cube模版会申请workspace，把cube申请的workspace大小刷新到run_info
     auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
     GE_ASSERT_NOTNULL(ws);
     std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
@@ -766,7 +766,7 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
     run_info.SetLocalMemorySize(tiling_context->GetLocalMemorySize());
     return ge::GRAPH_SUCCESS;
   };
-  AutofuseNodeTiling(op, ge_platform_infos, callback2);
+  (void)AutofuseNodeTiling(op, ge_platform_infos, callback2);
   GELOGI("Get autofuse matmul tiling key: %llu", run_info.GetTilingKey());
   return ge::GRAPH_SUCCESS;
 }
@@ -787,7 +787,7 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
     if (matmul_subgraph != nullptr) {
       GELOGI("Get autofuse matmul node: %s", op_desc->GetName().c_str());
       for (auto &node : matmul_subgraph->GetAllNodes()) {
-        if ((node->GetType() == kMatMulNodeType) || (node->GetType() == kMatMulBatchMatmulNodeType)) {
+        if ((node->GetType() == kMatMulNodeType.c_str()) || (node->GetType() == kMatMulBatchMatmulNodeType.c_str())) {
           GE_ASSERT_GRAPH_SUCCESS(AutofuseNodeWithMatmulTiling(op, ge_platform_infos, run_info, node));
           return ge::GRAPH_SUCCESS;
         }
@@ -841,7 +841,7 @@ ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
   ge::AscendString origin_op_type;
   GE_ASSERT_GRAPH_SUCCESS(op.GetOpType(origin_op_type));
   std::string attr_name;
-  if (origin_op_type == kMemSetOpType) {
+  if (origin_op_type == kMemSetOpType.c_str()) {
     // 这里传入的node不是元算子，是memset节点本身
     atomic_clean_node = BuildMemsetNode(node, output_clean_size, tmp_graph);
     attr_name = optiling::COMPILE_INFO_JSON;
