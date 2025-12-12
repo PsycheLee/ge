@@ -635,6 +635,7 @@ build_backend() {
                     pgo_add_abs_test_e2e \
                     pgo_sub_transpose_abs_test_e2e \
                     axpy_abs_test_e2e \
+                    load_logical_not_store_test_e2e \
                     int32_logical_not_test_e2e_v2 \
                     int16_logical_not_test_e2e_v2 \
                     float_logical_not_test_e2e_v2 \
