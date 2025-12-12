@@ -294,6 +294,25 @@ def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None
     # 修改kernel文件
     static_shape_kernel_proc(kernel_src, temp_dir, kernel_type)
 
+
+def static_shape_cv_compile(kernel_name, temp_dir, graph_name):
+    host_build_dir = os.path.join(temp_dir, "host")
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, False, True)
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    pgo_config_path = os.path.abspath(
+        os.path.join(temp_dir, "..", "..", "pgo", f"{graph_name}_config.txt")
+    )
+
+    import ctypes
+    lib = ctypes.CDLL(host_so)
+    CommonUtility.print_compile_log("", f"static shape cv compile", AscendCLogLevel.LOG_INFO)
+    ascendc_clean(temp_dir)
+    result = lib.GenCVFusionTilingKey(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
+                                      ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
+                                      ctypes.c_int(int(get_soc_spec('ub_size'))))
+    return result
+
+
 def is_static_compile(params, tiling_func_srcs):
     import re
     force_unknown = params.get('force_unknown')
@@ -620,48 +639,239 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
             os.remove(config_path)
         return
 
-def _build_args(args_list, input_num, output_num):
+
+def _build_args(args_list, input_num):
     _inputs_ = []
-    _outputs_ = []
     _origin_inputs_ = []
     _origin_outputs_ = []
+    _m = 0
+    _n = 0
+    logger.info("CV fusion op, matmul input(%s)", input_num)
     # 遍历args中的每个元素
-    for i, arg in enumerate(args_list[:(input_num + output_num)]):
-        if i < input_num:
-            msg = "Processing input " + str(i) + ":" + str(arg)
-            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
-            _origin_inputs_.append(arg)
-            if arg is not None:
-                if isinstance(arg, (list, tuple)):
-                    if len(arg) == 0:
-                        continue
-                    _inputs_.append(arg[0])
-                else:
-                    _inputs_.append(arg)
+    for i, arg in enumerate(args_list[:input_num]):
+        if i >= input_num:
+            continue
+        msg = "Processing input " + str(i) + ":" + str(arg)
+        logger.info("CV fusion op, matmul input info: %s", msg)
+        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+        _origin_inputs_.append(arg)
+        if arg is not None:
+            if isinstance(arg, (list, tuple)) and len(arg) != 0:
+                _inputs_.append(arg[0])
             else:
                 _inputs_.append(arg)
-            _inputs_[-1]["param_name"] = "input" + str(i)
-            shape = _inputs_[-1]["shape"]
-            _inputs_[-1]["shape"] = shape
-            _inputs_[-1]["ori_shape"] = shape
         else:
-            msg = "Processing output " + str(i - input_num) + ":" + str(arg)
-            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
-            _origin_outputs_.append(arg)
-            if arg is not None:
-                if isinstance(arg, (list, tuple)):
-                    if len(arg) == 0:
-                        continue
-                    _outputs_.append(arg[0])
-                else:
-                    _outputs_.append(arg)
-            else:
-                _outputs_.append(arg)
-            _outputs_[-1]["param_name"] = "output" + str(i - input_num)
-            shape = _outputs_[-1]["shape"]
-            _outputs_[-1]["shape"] = shape
-            _outputs_[-1]["ori_shape"] = shape
-    return _origin_inputs_, _origin_outputs_, _inputs_, _outputs_
+            _inputs_.append(arg)
+        _inputs_[-1]["param_name"] = "input" + str(i)
+        shape = _inputs_[-1]["shape"]
+        _inputs_[-1]["shape"] = shape
+        _inputs_[-1]["ori_shape"] = shape
+        if i == 0:
+            _m = shape[-2]
+        if i == 1:
+            _n = shape[-1]
+
+    msg = "Processing output " + ":" + str(args_list[-2])
+    logger.info("CV fusion op, matmul output info: %s", msg)
+    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+    _origin_outputs_.append(args_list[-2])
+    _origin_outputs_[-1]["param_name"] = "output0"
+    shape = _origin_outputs_[-1]["shape"]
+    write_shape = list(shape)
+    write_shape[-1] = _n
+    write_shape[-2] = _m
+    _origin_outputs_[-1]["shape"] = tuple(write_shape)
+    _origin_outputs_[-1]["ori_shape"] = tuple(write_shape)
+    logger.info("CV fusion op, m=%s, n=%s new matmul output info: %s", _m, _n, str(_origin_outputs_[-1]))
+    return _origin_inputs_, _origin_outputs_, _inputs_
+
+
+def generate_matmul_tiling(temp_dir):
+    class_body = """#ifndef __OP_KERNEL_MATMUL_TILING_DATA_H__
+#define __OP_KERNEL_MATMUL_TILING_DATA_H__
+
+#include "kernel_tiling/kernel_tiling.h"
+
+#ifndef __CCE_AICORE__
+#include <cstdint>
+#endif
+
+constexpr uint64_t TILINGDATA_OFFSET = 512;
+constexpr uint64_t TILINGDATA_SPLIT_NUM = 2;
+
+enum class L2CacheMode : std::uint32_t
+{
+    L2_CACHE_DEFAULT = 0x00,
+    A_L2_CACHE_DISABLE = 0x01,
+    B_L2_CACHE_DISABLE = 0x02,
+    ALL_L2_CACHE_DISABLE = 0x03,
+};
+
+#pragma pack(push, 8)
+struct MatMulV3TilingData {
+    TCubeTiling tCubeTiling;
+    // aswt滑窗最后一轮m或n方向的切分次数
+    uint32_t mTailCnt = 0;
+    uint32_t nTailCnt = 0;
+    // streamk 根据核数计算的k方向切分次数
+    uint32_t kTailCnt = 0;
+    // 负载均衡时，若一边需要均衡，则对应尾块均衡合并后的块数
+    // -----------------------------------N=4673------------------------------------
+    // -------------------------------------------nTailMain=240--nBaseTailSplitCnt=8
+    // --------------------------------------------|-v------nBaseTail=1857----------
+    // |256|256|256|256|256|256|256|256|256|256|256|240|240|240|240|240|240|240|177|
+    uint32_t mBaseTailSplitCnt = 1;
+    uint32_t nBaseTailSplitCnt = 1;
+    uint32_t mTailMain = 0;
+    uint32_t nTailMain = 0;
+    uint32_t isHf32 = 0;
+    uint32_t aswWindowLen = 0;
+    L2CacheMode l2CacheDisable = L2CacheMode::L2_CACHE_DEFAULT;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct MatMulV3TilingDataCopy {
+    MatMulV3TilingData matMulTilingData;
+    uint8_t reserved[TILINGDATA_OFFSET] = {};  // 申请一个空的512B大小的空间，用于tiling分块
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct BatchMatMulV3TilingData {
+    MatMulV3TilingData matMulTilingData;
+    uint32_t aBatchDimAll = 1;
+    uint32_t bBatchDimAll = 1;
+    uint32_t cBatchDimAll = 1;
+    uint32_t biasBatchDimAll = 1;
+    uint32_t aBatchDim0 = 1;
+    uint32_t bBatchDim0 = 1;
+    uint32_t cBatchDim0 = 1;
+    uint32_t aBatchDim1 = 1;
+    uint32_t bBatchDim1 = 1;
+    uint32_t cBatchDim1 = 1;
+    uint32_t aBatchDim2 = 1;
+    uint32_t bBatchDim2 = 1;
+    uint32_t cBatchDim2 = 1;
+    uint32_t aBatchDim3 = 1;
+    uint32_t bBatchDim3 = 1;
+    uint32_t cBatchDim3 = 1;
+    uint32_t iterBatch = 1;
+    uint32_t batchOutNum = 1;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct MatMulV3BasicTilingData {
+    uint32_t usedCoreNum = 0;
+    uint32_t m = 0;
+    uint32_t n = 0;
+    uint32_t k = 0;
+    uint32_t mL1 = 0;
+    uint32_t nL1 = 0;
+    uint32_t kL1 = 0;
+    uint32_t baseM = 0;
+    uint32_t baseN = 0;
+    uint32_t baseK = 0;
+    uint32_t skSingleCoreK = 0;
+    uint32_t mTailCnt = 0;
+    uint32_t nTailCnt = 0;
+    uint32_t mBaseTailSplitCnt = 1;
+    uint32_t nBaseTailSplitCnt = 1;
+    uint32_t mTailMain = 1;
+    uint32_t nTailMain = 1;
+    uint8_t isHf32 = 0;
+    uint8_t l1BufferNum = 0;
+    uint8_t l0cDB = 1; // 默认不开db为1
+    uint8_t ubDB = 1; //ub默认不开db为1
+    L2CacheMode l2CacheDisable = L2CacheMode::L2_CACHE_DEFAULT;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct BatchMatMulV3BasicTilingData {
+    MatMulV3BasicTilingData matMulTilingData;
+    uint32_t batchDimAll = 1;
+    uint32_t reserved = 0;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct BatchMatMulV3IterBatchBasicTilingData {
+    uint32_t m = 1;
+    uint32_t n = 1;
+    uint32_t k = 1;
+    uint32_t b = 1;
+    uint32_t iterBatchL1 = 1;
+    uint32_t iterBatchL0 = 1;
+    uint32_t isHf32 = 0;
+    uint32_t baseM = 16;
+    uint32_t baseN = 16;
+    uint32_t baseK = 16;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct BatchMatMulToMulBasicTilingData{
+    uint32_t m = 1;
+    uint32_t n = 1;
+    uint32_t b = 1;
+    uint32_t usedCoreNum = 1;
+    uint32_t singleCoreBatch = 1;
+    uint32_t batchNum = 1;
+    uint32_t batchNumLastRound = 1;
+    uint32_t batchNumLastRoundTail = 1;
+    uint32_t lastCoreNum = 1;
+    uint32_t alignNum = 1;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 8)
+struct MatMulV3KEqZeroBasicTilingData {
+    uint64_t totalDataAmount = 1;
+    uint64_t aivNum = 1;
+};
+#pragma pack(pop)
+#endif // __OP_KERNEL_MATMUL_TILING_DATA_H__
+"""
+    tiling_data = os.path.join(temp_dir, "host", "matmul_tiling_data.h")
+    with open(tiling_data, "w") as file:
+        file.write(class_body)
+    tiling_data = os.path.join(temp_dir, "device", "matmul_tiling_data.h")
+    with open(tiling_data, "w") as file:
+        file.write(class_body)
+
+
+def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_output_type_size):
+    generate_matmul_tiling(temp_dir)
+    host_tiling_data = """
+#include "matmul_tiling_data.h"
+GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);
+    """
+    class_body = f"const int32_t ub_align_value = 32 / {cube_output_type_size};\n"
+    class_body += f"const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) " \
+                  f"/ ub_align_value * ub_align_value;\n"
+    class_body += f"const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align) / 2 + basen_align;\n"
+    tiling_data = os.path.join(temp_dir, "host", "autofuse_cube_tiling_data.h")
+    with open(tiling_data, "w") as file:
+        host_tiling = tiling_info.file_content
+        host_tiling += host_tiling_data
+        host_tiling += class_body
+        file.write(host_tiling)
+
+    tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
+    device_tiling_data = """
+#include "matmul_tiling_data.h"
+    """
+    logger.info("CV fusion op, get vector tilingkey(%s)", tiling_key)
+    if (tiling_key == -1):
+        tiling_info.file_content += "\n#define CV_SAFETY_FUSION 1\n"
+    else:
+        tiling_info.file_content += "\n#define CV_UB_FUSION 1\n"
+    tiling_info.file_content += device_tiling_data
+    tiling_data = os.path.join(temp_dir, "device", "autofuse_cube_tiling_data.h")
+    with open(tiling_data, "w") as file:
+        file.write(tiling_info.file_content)
 
 def ascbc_cube_kernel_tiling_pro(
     *args,
@@ -683,9 +893,6 @@ def ascbc_cube_kernel_tiling_pro(
         input_num = 1
         output_num = 1
 
-    _origin_inputs_, _origin_outputs_, _inputs_, _outputs_ = \
-        _build_args(args_list, input_num=input_num, output_num=output_num)
-
     if cube_attrs is None:
         logger.error("kernel_name=[%s] can't find cube attrs", kernel_name)
         return
@@ -693,6 +900,11 @@ def ascbc_cube_kernel_tiling_pro(
     if not cube_attributes:
         logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
         return None
+
+    mm_input_num = cube_attributes.get("input_num", 0)
+    _origin_inputs_, _origin_outputs_, _inputs_ = \
+        _build_args(args_list, input_num=mm_input_num)
+
     mm_attr1 = {"name" : "transpose_x1", "dtype" : "bool", "value" : cube_attributes.get("transpose_x1", False)}
     mm_attr2 = {"name" : "transpose_x2", "dtype" : "bool", "value" : cube_attributes.get("transpose_x2", False)}
     mm_attr3 = {"name" : "offset_x", "dtype" : "int", "value" : cube_attributes.get("offset_x", 0)}
@@ -723,10 +935,37 @@ def ascbc_cube_kernel_tiling_pro(
 
     logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
         tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
-    
-    tiling_data = os.path.join(temp_dir, "device", "autofuse_cube_tiling_data.h")
-    with open(tiling_data, "w") as file:
-        file.write(tiling_info.file_content)
+    cube_output_type_size = cube_attributes.get("type_size", 4)
+    create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_output_type_size)
+
+
+def asc_graph_compile_post(
+    host_build_dir,
+    code_gen,
+    graph_name,
+    kernel_file,
+    json_file,
+    kernel_name,
+    static_compile_flag
+):
+    # 生成get_kernel.cpp代码
+    timestamp_set(True, graph_name, "GenGetKernel")
+    get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
+    generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
+    timestamp_set(False, graph_name, "GenGetKernel")
+
+    #重新编译host so
+    timestamp_set(True, graph_name, "CompileSecondHost")
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, static_compile_flag)
+    timestamp_set(False, graph_name, "CompileSecondHost", True)
+
+    #拷贝so和json
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
+    shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
+    modify_json_file(json_file, host_so)
+    if os.path.exists(kernel_file):
+        os.remove(kernel_file)
 
 
 def get_graph_basic_info(params, args) -> tuple:
@@ -785,6 +1024,8 @@ def asc_graph_compile(*args, temp_dir, params):
                                      input_num=input_num, output_num=output_num,
                                      use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
                                      tiling_key_list=tiling_key_list)
+        static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
+                             tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list)
     elif static_compile_flag:
         #PGO需要使用非const tiling编译的kernel进行调优
         pgo_env = get_pgo_env_flag()
@@ -808,22 +1049,9 @@ def asc_graph_compile(*args, temp_dir, params):
                                                   tiling_key=tiling_key_list[0], kernel_type=kernel_type_list[0],
                                                   is_cube=is_cube)
     timestamp_set(False, graph_name, "CompileDevice")
+    asc_graph_compile_post(host_build_dir, code_gen, graph_name, kernel_file,
+                           json_file, kernel_name, static_compile_flag)
 
-    # 生成get_kernel.cpp代码
-    timestamp_set(True, graph_name, "GenGetKernel")
-    get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
-    generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-    timestamp_set(False, graph_name, "GenGetKernel")
-
-    # 重新编译host so
-    timestamp_set(True, graph_name, "CompileSecondHost")
-    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, static_compile_flag)
-    timestamp_set(False, graph_name, "CompileSecondHost", True)
-
-    # 拷贝so和json
-    copy_so_and_modify_json(host_build_dir, kernel_name, json_file)
-    if os.path.exists(kernel_file):
-        os.remove(kernel_file)
 
 def compute_graph_compile(*args, temp_dir, params, vector_core_num, device_id):
     """入口为compute graph场景"""

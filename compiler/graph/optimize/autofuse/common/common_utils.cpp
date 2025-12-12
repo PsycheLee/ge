@@ -704,6 +704,38 @@ bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph) {
   return false;
 }
 
+bool IsCubeGroupType(const ascir::ScheduleGroup &sched_group) {
+  for (const auto &impl_graph : sched_group.impl_graphs) {
+    if (IsCubeType(impl_graph)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsSatetyResultType(const ascir::ScheduledResult &sched_result) {
+  return sched_result.cube_type == ascir::CubeTemplateType::kCommon;
+}
+
+ge::Status GetMutmulOutputTypeSize(const ascir::NodeView &node, uint32_t &length) {
+  if (node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
+    GE_ASSERT_TRUE(node->outputs().size() > 0U);
+    for (const auto output : node->outputs()) {
+      GE_ASSERT_TRUE(ge::TypeUtils::GetDataTypeLength(output->attr.dtype, length));
+      return ge::SUCCESS;
+    }
+  }
+  return ge::FAILED;
+}
+
+ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num) {
+  if (node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
+    num = node->inputs().size();
+    GE_ASSERT_TRUE(num > 1U);
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data) {
   if (node->GetType() == kMatMul) {
     GET_MATMUL_ATTRS(MatMul, mm_attr_data);
@@ -733,5 +765,53 @@ ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data
     GELOGE(ge::FAILED, "can't parse matmul node attr, type=%s", node->GetType().c_str());
   }
   return ge::SUCCESS;
+}
+
+ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result) {
+  if (!IsCubeFusedScheduled(elemwise_schedule_result)) {
+    return ge::SUCCESS;
+  }
+  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
+    scheduled_results.erase(
+        std::remove_if(scheduled_results.begin(), scheduled_results.end(),
+                       [](const ascir::ScheduledResult &result) { return ascgen_utils::IsSatetyResultType(result); }),
+        scheduled_results.end());
+  }
+  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
+    for (auto &scheduled_result : scheduled_results) {
+      scheduled_result.schedule_groups.erase(
+          std::remove_if(scheduled_result.schedule_groups.begin(), scheduled_result.schedule_groups.end(),
+                         [](const ascir::ScheduleGroup &group) { return ascgen_utils::IsCubeGroupType(group); }),
+          scheduled_result.schedule_groups.end());
+    }
+  }
+
+  auto update_graph_axis = [](ge::AscGraph &graph) {
+    for (auto &ax : graph.GetAllAxis()) {
+      if (ax == nullptr) {
+        continue;
+      }
+      if (ax->type == ascir::Axis::kAxisTypeTileInner) {
+        GELOGI("Add tile inner axis(%s) symbol align for graph(%s)", ax->name.c_str(), graph.GetName().c_str());
+        ax->align = ge::Symbol("basen_basem_align");
+      }
+    }
+  };
+
+  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
+    for (auto &scheduled_result : scheduled_results) {
+      scheduled_result.cube_type = ascir::CubeTemplateType::kDefault;
+      for (auto &group : scheduled_result.schedule_groups) {
+        GE_ASSERT(group.impl_graphs.size() == 1U);
+        auto new_graph_name = group.impl_graphs[0].GetName() + "_for_matmul";
+        ge::AscGraph att_graph(new_graph_name.c_str());
+        att_graph.CopyFrom(group.impl_graphs[0]);
+        update_graph_axis(att_graph);
+        group.impl_graphs.clear();
+        group.impl_graphs.push_back(std::move(att_graph));
+      }
+    }
+  }
+  return ge::GRAPH_SUCCESS;
 }
 }  // namespace ascgen_utils

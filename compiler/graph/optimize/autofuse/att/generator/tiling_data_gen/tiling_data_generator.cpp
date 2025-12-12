@@ -23,6 +23,8 @@
 #include "code_printer.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "generator/preprocess/ast_optimizer.h"
+#include "graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 namespace {
@@ -215,13 +217,16 @@ ge::Status AxesTilingDataGen::AddAxesAlignedSize() {
     // note: all axis aligned is set by user, get_{axis} must be valid
     const auto &axis_size_var = std::dynamic_pointer_cast<SymVarInfo>(axis->size);
     if ((axis->axis_pos == AxisPosition::ORIGIN) && (axis_size_var != nullptr) &&
-        (axis_size_var->align > kNotAlignedSize)) {
+        (!axis_size_var->align.IsConstExpr() ||
+         (axis_size_var->align.IsConstExpr() &&
+          (ge::SymbolicUtils::StaticCheckGt(axis_size_var->align, ge::Symbol(kNotAlignedSize)) ==
+           ge::TriBool::kTrue)))) {
       std::string axis_size_name;
       // axes_aligned_size = (axes_size - 1) / ALIGN_SIZE * ALIGN_SIZE + ALIGN_SIZE, origin axis use SizeVar name
-      const auto align_expr = StrAlign(Str(axis->size->symbol_expr), std::to_string(axis_size_var->align));
+      const auto align_expr = StrAlign(Str(axis->size->symbol_expr), Str(axis_size_var->align));
       GE_ASSERT_SUCCESS(SetAxisArgExpr(axis->name, {TilingDataType::AXIS_ALIGNED_SIZE,
-                                                     GetAxisAlignedSizeName(axis->name), align_expr}),
-                         "Set aligned size of axis[%s] failed.", axis->name.c_str());
+                                                    GetAxisAlignedSizeName(axis->name), align_expr}),
+                        "Set aligned size of axis[%s] failed.", axis->name.c_str());
     }
   }
   return ge::SUCCESS;

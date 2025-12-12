@@ -156,7 +156,7 @@ build_ascgen-dev() {
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  unset LD_LIBRARY_PATH
   export BUILD_METADEF=${BUILD_METADEF}
   env
 
@@ -210,6 +210,7 @@ build_test() {
   fi
   cd -
 
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
   cd ${BUILD_PATH}/tests/autofuse/ut/e2e/load_broadcast_store_expect_code/
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/e2e/load_broadcast_store_expect_code/test_load_broadcast_store_codegen && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
@@ -228,6 +229,8 @@ build_test() {
     return 1
   fi
   cd -
+  unset LD_LIBRARY_PATH
+
   echo "ascgen-dev test success!"
 }
 
@@ -384,6 +387,7 @@ build_st_codegen() {
     return 1
   fi
 
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
   cp ${BUILD_PATH}/tests/autofuse/st/codegen/codegen_st  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/codegen_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
@@ -391,6 +395,7 @@ build_st_codegen() {
     echo "execute command: run codegen_st failed."
     return 1
   fi
+  unset LD_LIBRARY_PATH
   echo "codegen_st test successfully!"
 }
 
@@ -470,7 +475,7 @@ codegen_e2e_st() {
             -D BUILD_METADEF=ON "
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  unset LD_LIBRARY_PATH
   env
 
   cmake $CMAKE_ARGS ../
@@ -551,6 +556,7 @@ codegen_e2e_st() {
     return 1
   fi
 
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   for a_target in $MAKE_TARGET_LIST; do
     run_codegen_one_e2e_st $a_target
     if [ $? -ne 0 ]
@@ -559,7 +565,7 @@ codegen_e2e_st() {
       return 1
     fi
   done
-
+  unset LD_LIBRARY_PATH
   echo "codegen e2e_st execute success!"
 }
 
@@ -580,7 +586,7 @@ build_backend() {
             -D ENABLE_OPEN_SRC=True"
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  unset LD_LIBRARY_PATH
   env
 
   cmake $CMAKE_ARGS ../
@@ -634,6 +640,7 @@ build_backend() {
                     axpy_abs_half_test_e2e \
                     pgo_add_abs_test_e2e \
                     pgo_sub_transpose_abs_test_e2e \
+                    matmul_elemwise_test_e2e \
                     axpy_abs_test_e2e \
                     load_logical_not_store_test_e2e \
                     int32_logical_not_test_e2e_v2 \
@@ -664,6 +671,7 @@ build_backend() {
     return 1
   fi
 
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   for a_target in $MAKE_TARGET_LIST; do
     run_backend_one_e2e_st $a_target
     if [ $? -ne 0 ]
@@ -672,6 +680,7 @@ build_backend() {
       return 1
     fi
   done
+  unset LD_LIBRARY_PATH
 
   echo "backend e2e_st execute success!"
 }
@@ -687,6 +696,7 @@ build_kernel_tool() {
     return 1
   fi
 
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   cp ${BUILD_PATH}/tests/autofuse/st/codegen/kernel_tool/test_kernel  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/test_kernel && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
@@ -694,6 +704,7 @@ build_kernel_tool() {
     echo "execute command: run kernel tool failed."
     return 1
   fi
+  unset LD_LIBRARY_PATH
   echo "kernel tool test successfully!"
 }
 

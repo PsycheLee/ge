@@ -31,7 +31,7 @@ VarInfo StubVarInfo(const uint32_t align,
                     const Expr& parent_size, bool do_search)
 {
   VarInfo info;
-  info.align = align;
+  info.align = ge::Symbol(align);
   info.from_axis_size = {parent_size};
   info.do_search = do_search;
   return info;

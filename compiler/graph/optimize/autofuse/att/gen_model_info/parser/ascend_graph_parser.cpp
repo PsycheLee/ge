@@ -1077,8 +1077,10 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) const {
   oss << "is_split: " << std::boolalpha << sub_axis.is_split << ", ";
   oss << "is_node_innerest_dim: " << std::boolalpha << sub_axis.is_node_innerest_dim << ", ";
   oss << "is_last: " << std::boolalpha << sub_axis.is_last << ", ";
-  oss << "align: " << sub_axis.align << ", ";
-  oss << "repeat: " << ((IsValid(sub_axis.repeat)) ? Str(sub_axis.repeat) : "") << ",";
+  auto align = IsValid(sub_axis.align) ? Str(sub_axis.align) : "";
+  oss << "align: " << align << ", ";
+  auto repeat = IsValid(sub_axis.repeat) ? Str(sub_axis.repeat) : "";
+  oss << "repeat: " << repeat << ",";
   oss << ", orig_axis_name: ";
   for (auto &name : sub_axis.orig_axis_name) {
     oss << name << ",";

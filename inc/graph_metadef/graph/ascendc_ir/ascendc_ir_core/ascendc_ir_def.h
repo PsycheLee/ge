@@ -92,7 +92,7 @@ struct Axis {
   ge::Expression size;
 
   // [I] TODO 轴的对齐要求，详细说明不同的值分别是什么含义
-  int32_t align{-1};
+  ge::Expression align{ge::Symbol(-1)};
 
   // [I] 当轴为被切分轴时，
   std::vector<int64_t> from;

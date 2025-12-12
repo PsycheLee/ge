@@ -870,50 +870,54 @@ PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject) {
 PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject) {
   auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
   PY_ASSERT_NOTNULL(self, "self_pyobject is not ready");
-
   PyObject *result_dict = PyDict_New();
   PY_ASSERT_NOTNULL(result_dict, "result_dict is not ready");
 
-  bool found_cube = false;
+  auto process_implgraphs = [&result_dict](const std::vector<ge::AscGraph> &impl_graphs) -> bool {
+    for (auto &impl_graph : impl_graphs) {
+      for (auto node : impl_graph.GetAllNodes()) {
+        if (node->attr.api.compute_type != ge::ComputeType::kComputeCube) {
+          continue;
+        }
+        ascgen_utils::MatMulAttr mm_attr_data;
+        PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::ParseMatmulAttr(node, mm_attr_data));
+        uint32_t length = 0U;
+        PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulOutputTypeSize(node, length));
+        PyObject *attr_dict = PyDict_New();
+        PY_ASSERT_NOTNULL(attr_dict, "attr_dict is not ready");
+        PyDict_SetItemString(attr_dict, "is_batch", mm_attr_data.is_batch ? Py_True : Py_False);
+        PyDict_SetItemString(attr_dict, "transpose_x1",
+                             ((mm_attr_data.transpose_x1 != 0) || (mm_attr_data.adj_x1 != 0)) ? Py_True : Py_False);
+        PyDict_SetItemString(attr_dict, "transpose_x2",
+                             ((mm_attr_data.transpose_x2 != 0) || (mm_attr_data.adj_x2 != 0)) ? Py_True : Py_False);
+        SET_DICT_LONG(attr_dict, "offset_x", mm_attr_data.offset_x);
+        PyDict_SetItemString(attr_dict, "enable_hf32", mm_attr_data.enable_hf32 != 0 ? Py_True : Py_False);
+        SET_DICT_LONG(attr_dict, "type_size", length);
+        uint32_t mm_input_num = 0U;
+        PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulInputNum(node, mm_input_num));
+        SET_DICT_LONG(attr_dict, "input_num", mm_input_num);
+        // 将属性字典添加到结果中
+        PyDict_SetItemString(result_dict, "cube_attributes", attr_dict);
+        Py_DECREF(attr_dict);
+        // 如果只需要第一个cube节点，可以break，后续要处理多个cube节点时，删除这里
+        return true;
+      }
+    }
+    return false;
+  };
+
   for (auto &scheduled_results : self->fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto &scheduled_result : scheduled_results) {
-      if (scheduled_result.cube_type != ascir::CubeTemplateType::kDefault) {
-        for (auto &schedule_group : scheduled_result.schedule_groups) {
-          for (auto &impl_graph : schedule_group.impl_graphs) {
-            for (auto node : impl_graph.GetAllNodes()) {
-              if (node->attr.api.compute_type != ge::ComputeType::kComputeCube) {
-                continue;
-              }
-              ascgen_utils::MatMulAttr mm_attr_data;
-              PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::ParseMatmulAttr(node, mm_attr_data));
-              found_cube = true;
-              PyObject *attr_dict = PyDict_New();
-              PY_ASSERT_NOTNULL(attr_dict, "attr_dict is not ready");
-              PyDict_SetItemString(attr_dict, "is_batch", mm_attr_data.is_batch ? Py_True : Py_False);
-              PyDict_SetItemString(attr_dict, "transpose_x1",
-                  ((mm_attr_data.transpose_x1 != 0) || (mm_attr_data.adj_x1 != 0)) ? Py_True : Py_False);
-              PyDict_SetItemString(attr_dict, "transpose_x2",
-                  ((mm_attr_data.transpose_x2 != 0) || (mm_attr_data.adj_x2 != 0)) ? Py_True : Py_False);
-              PyObject *offset_x = PyLong_FromLong(mm_attr_data.offset_x);
-              PY_ASSERT_NOTNULL(offset_x, "offset_x is not ready");
-              PyDict_SetItemString(attr_dict, "offset_x", offset_x);
-              Py_DECREF(offset_x);
-              PyDict_SetItemString(attr_dict, "enable_hf32", mm_attr_data.enable_hf32 != 0 ? Py_True : Py_False);
-              // 将属性字典添加到结果中
-              PyDict_SetItemString(result_dict, "cube_attributes", attr_dict);
-              Py_DECREF(attr_dict);
-              // 如果只需要第一个cube节点，可以break，后续要处理多个cube节点时，删除这里
-              break;
-            }
-          }
+      if (scheduled_result.cube_type == ascir::CubeTemplateType::kDefault) {
+        continue;
+      }
+      for (auto &schedule_group : scheduled_result.schedule_groups) {
+        if (process_implgraphs(schedule_group.impl_graphs)) {
+          return result_dict;
         }
       }
     }
-    if (found_cube) {
-      break;
-    }
   }
-
   return result_dict;
 }
 

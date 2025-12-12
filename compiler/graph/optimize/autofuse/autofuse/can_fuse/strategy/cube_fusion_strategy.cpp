@@ -74,15 +74,7 @@ bool CubeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
 
       // 4.cube只能和relu融合
       if (!CubeCanFuseWithOnlyRelu(node1, node2)) {
-        return false;
-      }
-      // 5.cube暂不支持多输出多引用
-      NodeFuseInfo node_fuse_info;
-      GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
-      if(node_fuse_info.HasMulReference()) {
-        GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Cube has mul reference].",
-                node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-        return false;
+       return false;
       }
       GELOGI("only node1 %s(Cube)) --> node2 %s(Pointwise) can fuse.", node1->GetNamePtr(), node2->GetNamePtr());
       return true;
