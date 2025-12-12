@@ -128,17 +128,22 @@ HcclResult HcomExecutor::Initialize() {
   CHK_RET(InitGroup());
 
   // 执行器创建stream
-  rtStream_t rtStream = nullptr;  // StreamType::STREAM_TYPE_ONLINE
-  ret = hrtStreamCreateWithFlags(&rtStream, HCCL_STREAM_PRIORITY_HIGH, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC);
-  if (ret == HCCL_SUCCESS) {
-    HCCL_DEBUG("rtStreamCreate ok, streamType STREAM_TYPE_ONLINE");
-    parralMap_[MsgQueueType::OPBASE_QUEUE].stream = const_cast<void *>(rtStream);
-    HCCL_INFO("Construct stream success, ptr[%p]", rtStream);
+  rtStream_t rtStreamOpbase = nullptr;        // StreamType::STREAM_TYPE_ONLINE
+  rtStream_t rtStreamRemoteAccess = nullptr;  // StreamType::STREAM_TYPE_ONLINE
+  if (hrtStreamCreateWithFlags(&rtStreamOpbase, HCCL_STREAM_PRIORITY_HIGH,
+                               RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC) == HCCL_SUCCESS &&
+      hrtStreamCreateWithFlags(&rtStreamRemoteAccess, HCCL_STREAM_PRIORITY_HIGH,
+                               RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC) == HCCL_SUCCESS) {
+    parralMap_[MsgQueueType::OPBASE_QUEUE].stream = const_cast<void *>(rtStreamOpbase);
+    CHK_PTR_NULL(parralMap_[MsgQueueType::OPBASE_QUEUE].stream);
+    parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].stream = const_cast<void *>(rtStreamRemoteAccess);
+    CHK_PTR_NULL(parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].stream);
+    HCCL_INFO("Construct stream success, streamType STREAM_TYPE_ONLINE");
   } else {
     REPORT_PREDEFINED_ERR_MSG("EI0007", std::vector<const char *>({"resource_type", "resource_info"}),
                               std::vector<const char *>({"stream", "streamType: STREAM_TYPE_ONLINE"}));
-    HCCL_ERROR("[Stream]Construct stream failed, errNo[0x%016llx] rtStreamCreate error, ret[%d]",
-               HCCL_ERROR_CODE(HCCL_E_RUNTIME), ret);
+    HCCL_ERROR("[Stream]Construct stream failed, errNo[0x%016llx] rtStreamCreate error",
+               HCCL_ERROR_CODE(HCCL_E_RUNTIME));
   }
 
   bool errorFlag = false;
@@ -150,11 +155,23 @@ HcclResult HcomExecutor::Initialize() {
     CHK_PRT_BREAK(!parralMap_[MsgQueueType::OPBASE_QUEUE].messageProThread,
                   HCCL_ERROR("[Initialize][HcomExecutor]OPBASED MessageProcess threadPtr is Null"), errorFlag = true);
 
+    parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].messageProThread.reset(new (std::nothrow) std::thread(
+        &HcomExecutor::MessageProcessThreadLoop, this, MsgQueueType::REMOTE_ACCESS_QUEUE));
+    CHK_PRT_BREAK(!parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].messageProThread,
+                  HCCL_ERROR("[Initialize][HcomExecutor]REMOTE_ACCESS MessageProcess threadPtr is Null"),
+                  errorFlag = true);
+
     // 启动回调处理线程
     parralMap_[MsgQueueType::OPBASE_QUEUE].callbackNotifyThread.reset(
         new (std::nothrow) std::thread(&HcomExecutor::CallbackNotifyThreadLoop, this, MsgQueueType::OPBASE_QUEUE));
     CHK_PRT_BREAK(!parralMap_[MsgQueueType::OPBASE_QUEUE].callbackNotifyThread,
                   HCCL_ERROR("[Initialize][HcomExecutor]OPBASED callback Notify threadPtr is Null"), errorFlag = true);
+
+    parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].callbackNotifyThread.reset(new (std::nothrow) std::thread(
+        &HcomExecutor::CallbackNotifyThreadLoop, this, MsgQueueType::REMOTE_ACCESS_QUEUE));
+    CHK_PRT_BREAK(!parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].callbackNotifyThread,
+                  HCCL_ERROR("[Initialize][HcomExecutor]REMOTE_ACCESS callback Notify threadPtr is Null"),
+                  errorFlag = true);
 
     /* 初始化竞争, 只允许被初始化一次 */
     ret = AtomicInitSet();

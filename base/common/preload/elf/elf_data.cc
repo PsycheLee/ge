@@ -23,7 +23,7 @@ constexpr size_t k2ByteSize = 2UL;
 constexpr size_t k4ByteSize = 4UL;
 constexpr size_t k8ByteSize = 8UL;
 constexpr size_t k16ByteSize = 16UL;
-constexpr uint32_t kShfAlloc = 0x2UL; // 表示在进程运行时，占用内存
+constexpr uint32_t kShfAlloc = 0x2U; // 表示在进程运行时，占用内存
 
 using GetByteFunc = std::function<uint64_t(const uint8_t[], const int32_t)>;
 
@@ -31,10 +31,10 @@ enum class ElfDataFormat : int32_t {
   kElfDataNone = 0,
   kElfData2Lsb = 1,
   kElfData2Msb = 2,
-  kEnd
+  kEnd = 3
 };
 
-struct Elf64ExternalShdr {
+struct Elf64ExternalShdr final {
   std::array<uint8_t, k4ByteSize> sh_name;
   std::array<uint8_t, k4ByteSize> sh_type;
   std::array<uint8_t, k8ByteSize> sh_flags;
@@ -113,8 +113,12 @@ struct ElfData {
   
 uint64_t ByteGetBigEndian(const uint8_t field[], const size_t size) {
   uint64_t output_byte = 0UL;
+  constexpr size_t kMaxShift = 63;
   for (size_t i = 0UL; i < static_cast<size_t>(size); i++) {
-    output_byte |= (static_cast<uint64_t>(field[i]) << (k8ByteSize * (size - i - 1UL)));
+    size_t shift = k8ByteSize * (size - i - 1UL);
+    if (shift <= kMaxShift) {
+      output_byte |= (static_cast<uint64_t>(field[i]) << shift);
+    }
   }
   return output_byte;
 }
@@ -135,6 +139,8 @@ GetByteFunc SwitchGetByteFunc(const int32_t elf_format) {
       break;
     case static_cast<int32_t>(ElfDataFormat::kElfDataNone):
     case static_cast<int32_t>(ElfDataFormat::kElfData2Lsb):
+      func = &ByteGetLittleEndian;
+      break;
     default:
       func = &ByteGetLittleEndian;
       break;
@@ -190,7 +196,7 @@ Status Get64BitSectionHeaders(ElfData &elf_data) {
   GE_ASSERT_NOTNULL(shdrs);
   elf_data.section_headers.resize(sh_num);
   auto get_byte_func = SwitchGetByteFunc(static_cast<int32_t>(elf_data.elf_header.e_ident[kElfDataIdx]));
-  for (uint32_t i = 0U; i < sh_num; i++) {
+  for (size_t i = 0U; i < sh_num; i++) {
     const uint64_t obj_offset = sizeof(Elf64ExternalShdr) * static_cast<uint64_t>(i + 1U) + elf_data.elf_header.e_shoff;
     GE_ASSERT_TRUE(obj_offset <= elf_data.obj_size,
         "Section %u is out of obj, num:%u, e_shoff:%lu, obj size: %lu, Elf64ExternalShdr size: %zu.",
@@ -219,6 +225,7 @@ Status ProcessSectionTableGetOffset(ElfData &elf_data, uint32_t &offset) {
       elf_data.text_offset = elf_data.section_headers[i].sh_offset;
     }
   }
+  GE_CHECK_LE(elf_data.text_offset, std::numeric_limits<uint32_t>::max());
   offset = static_cast<uint32_t>(elf_data.text_offset);
   return GRAPH_SUCCESS;
 }

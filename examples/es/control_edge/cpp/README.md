@@ -1,12 +1,11 @@
 # esb_sample_control_edge
 
-## 简介
 es构图示例，旨在帮助构图开发者快速理解控制边的概念和使用控制边进行构图
 ## 1、使用方法
 
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -16,9 +15,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
@@ -79,11 +77,9 @@ cpp/
 
 ## 4、控制依赖关系示例
 
-### 4.1、概述
+本文档展示如何在 C 和 C++ 层面表达控制依赖关系。
 
-控制依赖（Control Dependency）用于在计算图中指定节点的执行顺序，即使这些节点之间没有数据依赖。本文档展示如何在 C 和 C++ 层面表达控制依赖关系。
-
-### 4.2、场景说明
+### 4.1、场景说明
 
 假设我们有以下计算需求：
 
@@ -97,9 +93,7 @@ cpp/
 
 虽然 `Add` 操作已经有数据依赖（依赖 tensor_a 和 tensor_b），但这里我们用它来演示控制依赖的表达方式。
 
-## 5、C 层 API 示例
-
-### 5.1、基本用法
+### 4.2、C 层 API 示例
 
 ```c
 #include "esb_funcs.h"
@@ -132,9 +126,7 @@ EsDestroyGraphBuilder(builder);
 ```
 ---
 
-## 6、C++ 层 API 示例
-
-### 6.1、方式1：基于ES的控制添加能力
+### 4.3、C++ 层 API 示例
 
 ```cpp
 # include "es_graph_builder.h"

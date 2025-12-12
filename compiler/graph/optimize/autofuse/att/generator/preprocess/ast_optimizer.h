@@ -40,8 +40,8 @@ enum class NodeType : uint8_t{
 // AST节点数据结构
 struct ASTNode {
   std::string expr;
-  std::string op;
   NodeType type;
+  std::string op;
   std::vector<std::shared_ptr<ASTNode>> children;
   std::string hash;
   std::string temp_var;
@@ -174,7 +174,7 @@ class ASTVisualizer {
     return node_ids_[node];
   }
 
-  std::string GetNodeLabel(const ASTNode *node) {
+  std::string GetNodeLabel(const ASTNode *node) const {
     std::string label;
     switch (node->type) {
       case NodeType::OPERATOR:
@@ -196,7 +196,7 @@ class ASTVisualizer {
     return label;
   }
 
-  std::string GetNodeColor(const ASTNode *node) {
+  std::string GetNodeColor(const ASTNode *node) const {
     switch (node->type) {
       case NodeType::OPERATOR:
         return "lightblue";

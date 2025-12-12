@@ -95,7 +95,7 @@ class Optimizer {
                             ScheduleTask &schedule_task, ascir::ScheduledResult &schedule_result) const;
   static Status InitializeScheduledResults(std::vector<ascir::ScheduledResult> &scheduled_results_cur,
                                            ScheduleTask &schedule_task);
-  Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
+  Status AutoScheduler(const ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
                        std::vector<ascir::ScheduledResult> &scheduled_results) const;
   static void TryEnableGroupParallel(ascir::FusedScheduledResult &fused_scheduled_result);
   static Status LoadOpSeqAdjust(const ge::AscGraph &impl_graph);

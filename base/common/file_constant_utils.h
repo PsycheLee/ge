@@ -176,7 +176,7 @@ class FileConstantUtils {
   /// @param [in] all_in_one
   /// @return Status
   static Status ConvertToFileConstants(const ConstNodeWeightHashMap &const_to_weight_hash_map,
-                                       const std::string &weight_dir, FileConstantMeta &meta, bool all_in_one=false);
+                                       const std::string &weight_dir, FileConstantMeta &meta, const bool all_in_one=false);
   /// @brief save all const weight to file with multi threads
   /// @param [in] const_to_weight_hash_map
   /// @param [in] external_weight_dir

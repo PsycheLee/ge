@@ -564,12 +564,12 @@ bool ScheduleUtils::IsNormStruct(const ascir::ImplGraph& implGraph) {
         auto [current, distance] = stack.top();
         stack.pop();
 
-        if (ancestors.count(current)) {
+        if (ancestors.count(current) != 0) {
           continue;
         }
         ancestors.insert(current);
 
-        if (!ancestorDistances.count(current) || distance < ancestorDistances[current]) {
+        if ((ancestorDistances.count(current) == 0) || distance < ancestorDistances[current]) {
           ancestorDistances[current] = distance;
         }
 
@@ -586,7 +586,7 @@ bool ScheduleUtils::IsNormStruct(const ascir::ImplGraph& implGraph) {
     for (const auto& potentialAncestor : allAncestors) {
       bool isCommon = true;
       for (const auto& ancestors : parentAncestors) {
-        if (!ancestors.count(potentialAncestor)) {
+        if (ancestors.count(potentialAncestor) == 0) {
           isCommon = false;
           break;
         }
@@ -659,7 +659,7 @@ bool ScheduleUtils::IsReduceArFullLoad(const ascir::ImplGraph& implGraph) {
         auto [current, distance] = stack.top();
         stack.pop();
 
-        if (ancestors.count(current)) {
+        if (ancestors.count(current) != 0) {
           continue;
         }
         ancestors.insert(current);

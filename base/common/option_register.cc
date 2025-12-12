@@ -34,7 +34,7 @@ bool ExportCompileStatChecker(const std::string &opt_value) {
   if (kExportCompileStatValidValues.count(opt_value) == 0UL) {
     auto reason = "valid value is: [" + ValidValuesToString(kExportCompileStatValidValues) + "]";
     const auto opt_name = "--" + ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT);
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                               std::vector<const char *>({opt_name.c_str(), opt_value.c_str(), reason.c_str()}));
     GELOGE(ge::PARAM_INVALID, "[Check][Option] option[%s] value[%s] invalid, %s.", opt_name.c_str(), opt_value.c_str(),
            reason.c_str());
@@ -59,7 +59,7 @@ REG_OPTION(OO_DEAD_CODE_ELIMINATION)
     .SHOW_NAME(OoEntryPoint::kAtc, "oo_dead_code_elimination", OoCategory::kModelTuning)
     .HELP("The switch of dead code elimination, false: disable; true(default): enable.");
 
-bool TopoSortingModeValueChecker(const std::string &opt_value) {
+static bool TopoSortingModeValueChecker(const std::string &opt_value) {
   if (opt_value.empty()) {
     return true;
   }

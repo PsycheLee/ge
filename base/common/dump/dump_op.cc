@@ -36,9 +36,9 @@
 
 namespace {
 constexpr uint32_t kAiCpuLoadFlag = 1U;
-constexpr ge::char_t const *kDumpModeOutput = "output";
-constexpr ge::char_t const *kDumpModeInput = "input";
-constexpr ge::char_t const *kDumpModeAll = "all";
+const std::string kDumpModeOutput = "output";
+const std::string kDumpModeInput = "input";
+const std::string kDumpModeAll = "all";
 const std::string kDumpKernelsDumpOp = "DumpDataInfo";
 constexpr uint32_t k16BitsMask = 0x0000FFFFU;  // 16 bits, 1111,1111,1111,1111
 constexpr int32_t k16BitWidth = 16;

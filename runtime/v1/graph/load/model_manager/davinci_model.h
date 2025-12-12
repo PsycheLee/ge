@@ -885,7 +885,7 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
-  Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
+  Status LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
                            bool is_custom = false, const NodePtr &node = nullptr);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr, const NodePtr &node);
   Status LaunchFromPlatformSo(const std::string &platform_so_path);
@@ -961,7 +961,7 @@ class DavinciModel {
   MsprofApi output_data_pre_{};
   MsprofEvent model_load_event_{};
   int32_t dataInputTid{0};
-  bool enable_input_batch_cpy_;
+  bool enable_input_batch_cpy_{false};
 
   Status InitRuntimeResource();
   Status InitSupplyResource();

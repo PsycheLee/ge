@@ -24,6 +24,7 @@
 #include "common/topo_checker.h"
 #include "register/custom_pass_context_impl.h"
 #include "ge/ge_utils.h"
+#include "graph/utils/connection_matrix_impl.h"
 
 namespace ge {
 namespace fusion {
@@ -331,6 +332,64 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_EnableIrAttrMatch_NotCh
   TransDataToReluPass transdata_2_relu_pass;
   CustomPassContext context;
   EXPECT_EQ(transdata_2_relu_pass.Run(target_graph, context), NOT_CHANGED);
+}
+
+// target graph:                       pattern_graph:
+//      data0                                data0
+//        |                                    |
+//       abs      data1                       abs
+//      /    \c   /                            |
+//    relu     relu1                          relu
+//      \     /c  |                            |
+//        abs1    |                           abs1
+//            \   /                            |
+//            add                           netoutput
+//             |
+//          netoutput
+TEST_F(UtestPatternFusionPass, CycleMakerPass_NotChange) {
+  // define target graph
+  auto target_graph_builder = es::Graph("target");
+  auto esb_target_graph = target_graph_builder.GetEsbGraph();
+  auto data0 = EsCreateGraphInput(esb_target_graph, 0);
+  auto data1 = EsCreateGraphInput(esb_target_graph, 1);
+  auto abs = EsAbs(data0);
+  auto relu = EsRelu(abs);
+  auto abs1 = EsAbs(relu);
+  auto relu1 = EsRelu(data1);
+  auto add = EsAdd(abs1, relu1);
+  GraphUtils::AddEdge(abs->GetProducer()->GetOutControlAnchor(), relu1->GetProducer()->GetInControlAnchor());
+  GraphUtils::AddEdge(relu1->GetProducer()->GetOutControlAnchor(), abs1->GetProducer()->GetInControlAnchor());
+  esb_target_graph->SetGraphOutput(add, 0);
+  auto target_graph = std::make_shared<Graph>(*target_graph_builder.Build());
+
+  class CycleMakerPass : public PatternFusionPass {
+   public:
+    //CycleMakerPass() : PatternFusionPass() {}
+   protected:
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
+      auto pattern_graph = es::Graph("pattern");
+      auto esb_graph = pattern_graph.GetEsbGraph();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto abs1 = EsAbs(EsRelu(EsAbs(data)));
+      esb_graph->SetGraphOutput(abs1, 0);
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      patterns.emplace_back(std::move(pattern));
+      return patterns;
+    }
+    std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
+      auto replace_graph = es::Graph("replacement");
+      auto esb_graph = replace_graph.GetEsbGraph();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto relu = EsRelu(data);
+      esb_graph->SetGraphOutput(relu, 0);
+      return replace_graph.Build();
+    }
+  };
+
+  CycleMakerPass cycle_maker_pass;
+  CustomPassContext context;
+  EXPECT_EQ(cycle_maker_pass.Run(target_graph, context), NOT_CHANGED);
 }
 
 TEST_F(UtestPatternFusionPass, CaptureTensors) {

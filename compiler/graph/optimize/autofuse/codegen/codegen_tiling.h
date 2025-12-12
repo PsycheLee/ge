@@ -105,9 +105,8 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
 										                        bool is_inductor_scene) const;
     std::string GenPGOGetTilingKey(const std::string tiling) const;
     std::string GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result,
-                                               const std::string func, const std::string tiling) const;
-    std::string GenSavePGOConfigTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result,
-                                               const std::string func, const std::string tiling) const;
+                                               const std::string tiling) const;
+    std::string GenSavePGOConfigTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result) const;
     void GenPgoAppendSearchTilingData(const ascir::FusedScheduledResult& fused_schedule_result,
                                       std::stringstream& ss) const;
     void GenPgoKernelLaunchOpArgs(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
@@ -117,8 +116,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     void GenSavePGOSingleAndMultiGroup(const ascir::FusedScheduledResult &fused_schedule_result,
                                        std::stringstream &ss) const;
     void GenDynamicLibraryLoaderCode(std::stringstream &ss) const;
-    void GenPgoHeaders(const ascir::FusedScheduledResult &fused_schedule_result,
-                       std::stringstream &ss) const;
+    void GenPgoHeaders(std::stringstream &ss) const;
     void GenPgoMain(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &vector_core_num,
                     const std::string &ub_size, const std::string& device_id, std::stringstream &ss) const;
     void GenPgoEnvInit(const ascir::FusedScheduledResult &fused_schedule_result,
@@ -164,8 +162,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                       std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
     std::string GenCheckStaticShapeFunc(bool is_static) const;
     std::string GenGetWorkspaceSizeFunc(const std::string &tiling, const ascir::FusedScheduledResult &fused_schedule_result) const;
-    std::string GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, const std::string &tiling_data, uint32_t index,
-                                          const std::unordered_map<std::string, std::string> &sym_map) const;
+    std::string GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, const std::string &tiling_data, uint32_t index) const;
     std::string GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& fused_schedule_result,
                                       const std::map<std::string, std::string> &shape_info) const;
     std::string GenFindBestTilingKeyFunc(const ascir::FusedScheduledResult &fused_schedule_result,

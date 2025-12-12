@@ -64,6 +64,7 @@ void MemReuseManager::MergeTensorByGroupId(std::vector<TensorGroup> &copy_in_gro
            group.merged_life_start, group.merged_life_end, static_cast<int32_t>(group.max_size_level));
   }
   for (auto &[key, group] : temp_groups) {
+    (void)key;
     switch (group.mem_position) {
       case ge::Position::kPositionVecIn:
         copy_in_groups.push_back(std::move(group));

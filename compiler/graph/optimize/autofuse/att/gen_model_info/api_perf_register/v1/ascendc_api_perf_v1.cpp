@@ -115,7 +115,7 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_small_blk;
   Expr res_ub_stride;
   Expr data_size;
-  int32_t use_case;
+  int32_t use_case = 0;
   GELOGD("Dma with Load: %s", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_continuous));

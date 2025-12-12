@@ -1,18 +1,17 @@
 # esb_sample_transformer
 
-## 简介
-es构图示例，旨在帮助构图开发者快速上手关于控制边场景的构图方式
+es构图示例，旨在帮助构图开发者快速上手关于transformer的构图方式
 ## 1、使用方法
 
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
 ### 1.2、编译和执行
-- 注：python构图需要额外添加(相比C\C++) LD_LIBRARY_PATH和PYTHONPATH(参考sample中的配置方式))
-  需运行下述命令即可完成清理、生成接口、构图和DUMP图和执行sample文件：
+- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
+  只需运行下述命令即可完成清理、生成接口、构图和DUMP图和执行sample文件：
 ```bash
 $ bash run_sample.sh -t sample_and_run_python
 ```
@@ -23,14 +22,13 @@ $ bash run_sample.sh -t sample_and_run_python
 
 执行成功后会看到：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
 
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
--
+
 ### 1.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
 ```bash
@@ -52,6 +50,6 @@ python/
 
 ### 3.1、构图步骤如下：
 - 创建图构建器（用于提供构图所需的上下文、工作空间及构建相关方法）
-- 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
+- 添加起始节点（起始节点指无输入依赖的节点，通常包括图的输入（如 Data 节点）和权重常量（如 Const 节点））
 - 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
 - 设置图输出（明确图的输出节点，作为计算结果的终点）

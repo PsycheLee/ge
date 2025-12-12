@@ -17,10 +17,10 @@
 
 namespace ge {
 // todo llm的option不應該傳給GE，後續刪除
-constexpr const char LLM_OPTION_CLUSTER_INFO[] = "llm.ClusterInfo";
-constexpr const char LLM_OPTION_ROLE[] = "llm.Role";
-constexpr const char LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME[] = "llm.SyncKvCacheWaitTime";
-constexpr const char LLM_OPTION_OUTPUT_MAX_SIZE[] = "llm.OutputMaxSize";
+const std::string LLM_OPTION_CLUSTER_INFO = "llm.ClusterInfo";
+const std::string LLM_OPTION_ROLE = "llm.Role";
+const std::string LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME = "llm.SyncKvCacheWaitTime";
+const std::string LLM_OPTION_OUTPUT_MAX_SIZE = "llm.OutputMaxSize";
 
 // 目前有5个白名单，有4个在这个CC文件，还有1个是ir_builder_suppported_options(for aclgrphBuildModel)
 namespace ir_option {
@@ -832,12 +832,12 @@ Status CheckAllowParallelCompile(const std::map<std::string, std::string> &optio
   const auto &value_iter = options.find(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE);
   std::string parallel_option;
   (void)ge::GetContext().GetOption(OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE, parallel_option);
-  const auto parallel_compile = ((value_iter != options.end()) && (value_iter->second == "1")) ||
+  const bool parallel_compile = ((value_iter != options.end()) && (value_iter->second == "1")) ||
                                 (parallel_option == "1");
   const auto &var_iter = options.find(ge::OPTION_EXEC_VARIABLE_ACC);
   std::string var_acc_option;
   (void)ge::GetContext().GetOption(ge::OPTION_EXEC_VARIABLE_ACC, var_acc_option);
-  const auto variable_acc = (((var_iter != options.end()) && (var_iter->second == "True"))) ||
+  const bool variable_acc = (((var_iter != options.end()) && (var_iter->second == "True"))) ||
                             (var_acc_option == "True");
   if (parallel_compile && variable_acc) {
     REPORT_PREDEFINED_ERR_MSG(

@@ -15,8 +15,9 @@ namespace es_showcase {
   void MakeAddGraphByEsAndDump();
   int MakeAddGraphByEsAndRun();
 
-  std::unique_ptr<ge::Graph> MakeSubSoftMaxGraphByEs();
-  void MakeSubSoftMaxGraphByEsAndDump();
+  std::unique_ptr<ge::Graph> MakeAddSubMulDivGraphByEs();
+  void MakeAddSubMulDivGraphByEsAndDump();
+
   int MakeAddSubMulDivGraphByEsAndRun();
 }
 #endif //SAMPLES_ES_SHOWCASE_MAKE_SIMPLE_H_

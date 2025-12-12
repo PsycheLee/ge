@@ -50,6 +50,10 @@ struct Int : public Variable {
   explicit inline Int(const std::string &int_name) : Variable(kIntT, int_name) {}
 };
 
+struct Int64 : public Variable {
+  explicit inline Int64(const std::string &int64_name) : Variable(kInt64T, int64_name) {}
+};
+
 struct GM_ADDR : public Variable {
   explicit inline GM_ADDR(std::string gm_addr_name) : Variable{kGmAddrT, gm_addr_name} {};
 };
@@ -64,15 +68,15 @@ class Axis : public ascir::Axis, public Variable {
   explicit Axis(const ascir::Axis &axis);
 
   Variable loop_size;
-  Int axis_size;
+  Int elem_size;
+  Int64 actual_size;
+  Int64 axis_size;
   Int tail_size;
 
   ascir::SizeExpr elem_size_expr;
   ascir::SizeExpr actual_size_expr;
   ge::Expression size_expr;
 
-  Int elem_size;
-  Int actual_size;
   bool is_split_b { false };
 };
 

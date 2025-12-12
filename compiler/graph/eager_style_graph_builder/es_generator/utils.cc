@@ -75,6 +75,17 @@ bool IsOpSupport(const OpDescPtr &op, const char **reason) {
 
   return true;
 }
+bool IsOpInputsAllOptional(const std::vector<std::pair<std::string, IrInputType>> &input_infos) {
+  if (input_infos.empty()) {
+    return false;
+  }
+  for (const auto &in : input_infos) {
+    if (in.second == kIrInputRequired || in.second == kIrInputDynamic) {
+      return false;
+    }
+  }
+  return true;
+}
 void WriteOut(const char *file_path, const std::stringstream &ss) {
   if (file_path == nullptr) {
     std::cout << "File content: " << std::endl;
@@ -146,9 +157,13 @@ void GenTensorLikeInputComments(const OpDescPtr &op, std::stringstream &comment_
       return;
     }
   }
-
-  comment_stream << " * @note at least one of the following input arguments should be EsTensorHolder object:"
+  if (IsOpInputsAllOptional(op->GetIrInputs())) {
+    comment_stream << " * @note at least one of the following input arguments should be EsTensorHolder object"
+                   << " or owner_builder should be provided:" << std::endl;
+  } else {
+    comment_stream << " * @note at least one of the following input arguments should be EsTensorHolder object:"
                    << std::endl;
+  }
   for (const auto &in : op->GetIrInputs()) {
     comment_stream << " *   " << InName(in.first) << std::endl;
   }

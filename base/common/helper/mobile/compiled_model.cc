@@ -63,6 +63,7 @@ Status CompiledModel::GetCompiledTargetsBuffer(std::vector<ge::BaseBuffer>& all_
     return SUCCESS;
 }
 
+namespace {
 ge::Status SetGraphOpAttrs(
     ge::OpDescPtr& graph_op_desc,
     const std::vector<ge::BaseBuffer>& weights_list,
@@ -272,6 +273,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
     }
     return mobile_main_graph;
 }
+} // namespace
 
 Status CompiledModel::SaveToBuffer(
     ge::BaseBuffer& buffer,

@@ -84,7 +84,7 @@ void ErrorTracking::UpdateTaskId(const uint32_t old_task_id, const uint32_t new_
                (it->second != nullptr) ? it->second->GetName().c_str() : "null");
 
         OpDescPtr op_desc = it->second;
-        task_map.erase(it);
+        (void)task_map.erase(it);
         task_map[new_key] = op_desc;
     } else {
         GELOGW("Failed to update task id, old task id %u not found in model %u", old_task_id, model);

@@ -32,7 +32,7 @@ class FusionPassExecutor {
    */
   Status RunPasses(const ComputeGraphPtr &compute_graph, CustomPassStage stage);
 
- ~FusionPassExecutor();
+  ~FusionPassExecutor();
 private:
  Status InitPassesIfNeed(CustomPassStage stage);
  std::vector<std::pair<std::string, FusionBasePass *>> names_to_fusion_passes_;

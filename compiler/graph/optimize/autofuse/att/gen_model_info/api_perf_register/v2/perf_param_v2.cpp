@@ -859,12 +859,6 @@ const std::string *PerfParamTableV2::GetAscendCApiPerfTable() const {
 PipeHeadPerfFunc PerfParamTableV2::GetPipeHeadPerfFunc(PipeType pipe_type) const {
   auto it = pipes_head_perf_.find(pipe_type);
   if (it == pipes_head_perf_.end()) {
-    static auto default_func = [](const std::vector<NodeInfo> &node_infos,
-                                  std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) -> Expr {
-      (void)node_infos;
-      (void)tenary_ops;
-      return CreateExpr(0);
-    };
     return &PerfParamTableV2::GetMTE2PipeHead;
   }
   return it->second;

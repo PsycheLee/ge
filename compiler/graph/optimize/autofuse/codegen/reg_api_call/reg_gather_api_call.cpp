@@ -34,23 +34,25 @@ Status GatherRegApiCall::GetGatherCase(const Tensor &x1, std::string &result) co
   const string begin_axis = "1";
   const string end_axis = "2";
   const string mid_axis = "3";
-  if (x1.axis.size() == 1 && this->axis == 0) {
+
+  const int64_t x1_axis_size = static_cast<int64_t>(x1.axis.size());
+  if (x1_axis_size == 1 && this->axis == 0) {
     result = single_axis;
     return ge::SUCCESS;
   }
-  else if (x1.axis.size() > 1 && this->axis == 0) {
+  else if (x1_axis_size > 1 && this->axis == 0) {
     result = begin_axis;
     return ge::SUCCESS;
   }
-  else if (x1.axis.size() > 1 && this->axis == x1.axis.size() - 1) {
+  else if (x1_axis_size > 1 && this->axis == x1_axis_size - 1) {
     result = end_axis;
     return ge::SUCCESS;
   }
-  else if (x1.axis.size() > 1 && this->axis != x1.axis.size() - 1 && this->axis > 0) { // 对中间轴gahter
+  else if (x1_axis_size > 1 && this->axis != x1_axis_size - 1 && this->axis > 0) { // 对中间轴gahter
     result = mid_axis;
     return ge::SUCCESS;
   }
-  GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d) or below 0", this->axis, x1.axis_size.size());
+  GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d) or below 0", this->axis, x1_axis_size);
   return ge::FAILED;
 }
 
@@ -116,14 +118,15 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
   size_t pos = dst_offset.rfind('+');
   std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
   x2_offset.erase(0, x2_offset.find_first_not_of(" "));
-  if (this->axis + 1 > x1.axis_size.size()) {
-    GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d)", this->axis, x1.axis_size.size());
+  const int64_t x1_axis_size = static_cast<int64_t>(x1.axis.size());
+  if (this->axis + 1 > x1_axis_size) {
+    GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d)", this->axis, x1_axis_size);
     return ge::FAILED;
   }
-  if (this->axis + 1 != x1.axis_size.size()) {
+  if (this->axis + 1 != x1_axis_size) {
     ss << GenerateNonLastAxisGatherSimt(current_axis, inputs, outputs, this->axis, tpipe);
   } else {
-    if (x1.axis_size.size() == 1) {
+    if (x1_axis_size == 1) {
       ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
          << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");"
          << std::endl;
@@ -138,7 +141,7 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
       if (block_inner_axis.length() > 1) {
         first_merge_axis = block_inner_axis.substr(0, block_inner_axis.length() - 1);  // 获取合轴之后的首轴未切分的轴
       }
-      std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
+      std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1_axis_size - 1], true);
       x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
          << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
@@ -183,7 +186,7 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
   ss << tpipe.tiler.Size(x1.axis_size[this->axis]) << ", " << tpipe.tiler.Size(x1.axis_strides[this->axis]) << ", ";
   ge::Expression param_size = ge::Symbol(1);
   ss << "tmp_buf, " << "t->tmp_tbuf_size, ";
-  for (int i=0; i< x1.axis_size.size();i++) {
+  for (size_t i=0; i< x1.axis_size.size();i++) {
     ss << tpipe.tiler.Size(x1.axis_size[i]) << " * ";
     param_size = ge::sym::Mul(param_size, x1.axis_size[i]);
   }

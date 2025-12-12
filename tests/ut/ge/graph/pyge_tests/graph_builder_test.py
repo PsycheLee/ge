@@ -597,9 +597,14 @@ class TestGraphBuilder:
             with attr_scope({"mixed_list": [1, "hello", True, 3.14]}):
                 builder.create_const_float(1.0)
 
-    def test_control_dependency_scope_non_nested(self, builder):
+    def test_control_dependency_scope_non_nested(self, builder, monkeypatch):
         """测试非嵌套控制依赖作用域"""
         from ge.es.graph_builder import control_dependency_scope
+        from ge._capi.pyes_graph_builder_wrapper import get_generated_lib
+        def mock_get_math_lib(self):
+            return get_generated_lib("libes_ut_test.so")
+
+        monkeypatch.setattr(TensorHolder, '_get_math_operator_lib', mock_get_math_lib)
 
         # 在控制依赖作用域外创建tensor，应该没有控制依赖
         tensor0 = builder.create_const_float(0.0)
@@ -607,14 +612,16 @@ class TestGraphBuilder:
         tensor1 = builder.create_const_float(1.0)
         producer1 = tensor1._get_node_snapshot()
 
+
         # 在控制依赖作用域内创建tensor，应该有控制依赖
         with control_dependency_scope([tensor0, tensor1]):
-            tensor2 = builder.create_const_float(2.0)
+            tensor2 = builder.create_const_float(2.0) + 1.0
             producer2 = tensor2._get_node_snapshot()
 
         # 验证控制依赖
         assert len(producer1.get_in_control_nodes()) == 0
         assert len(producer2.get_in_control_nodes()) == 2
+        assert producer2.type == "Add"
         assert producer2.get_in_control_nodes()[0].name == producer0.name
         assert producer2.get_in_control_nodes()[1].name == producer1.name
 

@@ -16,7 +16,7 @@
 namespace ge {
 class PatternFusion {
  public:
-  graphStatus RunAllPatternFusion(const ComputeGraphPtr &graph);
+  graphStatus RunAllPatternFusion(const ComputeGraphPtr &graph) const;
 };
 }  // namespace ge
 

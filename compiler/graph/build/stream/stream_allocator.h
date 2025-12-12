@@ -200,7 +200,7 @@ class StreamAllocator {
                   std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) const;
 
   Status GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stream_count, uint32_t &max_task_count) const;
-  void AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) const;
+  void AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size, bool is_attached_stream) const;
 
   Status AddEventPair(const NodePtr &send_node, const NodePtr &recv_node, Nodes2SyncInfos &nodes_2_send_sync_infos,
                       Nodes2SyncInfos &nodes_2_recv_sync_infos);

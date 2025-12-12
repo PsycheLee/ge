@@ -1,6 +1,5 @@
 # esb_sample_normal_input
 
-## 简介
 es构图示例，旨在帮助构图开发者快速理解普通输入的定义和使用该类型算子进行构图
 
 ## 1、使用方法
@@ -8,7 +7,7 @@ es构图示例，旨在帮助构图开发者快速理解普通输入的定义和
 ### 1.1、准备cann包
 
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -18,9 +17,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 执行成功后会在当前目录生成以下文件：
@@ -54,11 +52,12 @@ cpp/
 
 ### 3.2、普通输入:
 **概念说明：**
-普通输入是指算子的固定数量、必需的数据输入。
+普通输入是指算子的输入为必传输入且输入数量固定
 
 **构图 API 特点：**
 - 输入类型必须匹配算子注册时声明的类型约束，ES API 会在构图时进行类型检查
-例如 Relu 算子原型如下所示，ES 构图生成的API是 Relu() ,支持在 c 和 c++ 层使用
+
+例如 Relu 算子原型如下所示，ES 构图生成的API是 Relu() ，支持在 c 和 c++ 层使用
 ```
   REG_OP(Relu)
     .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_DOUBLE,
@@ -74,7 +73,7 @@ cpp/
 - 参数：共 1 个，为 x
 - 返回值：输出 y
 
-**c API中：**
+**C API中：**
 ```
 EsCTensorHolder  *EsRelu(EsCTensorHolder *x);
 ```

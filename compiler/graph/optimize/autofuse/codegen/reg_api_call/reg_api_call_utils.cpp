@@ -14,7 +14,7 @@ namespace codegen {
 void SetLoopModeParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, LoopModeParams &loop_mode_param,
                        bool copy_in) {
   int64_t total_len = data_copy_param.repeats.size();
-  if (total_len <= kDmaMaxLen) {
+  if (total_len <= static_cast<int64_t>(kDmaMaxLen)) {
     return;
   }
 
@@ -97,7 +97,7 @@ void CreateBaseEnhanceDmaCall(const Tensor &input, const Tensor &output, const D
 void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
                           const DataCopyParams &data_copy_param, const ascir::SizeExpr &offset, std::stringstream &ss,
                           bool copy_in) {
-  int64_t total_len = data_copy_param.repeats.size();
+  size_t total_len = data_copy_param.repeats.size();
   DmaParams dma_param;
   SetDmaParams(tpipe, data_copy_param, dma_param, copy_in);
   dma_param.gm_offset = gm_offset + " + " + tpipe.tiler.Size(offset);

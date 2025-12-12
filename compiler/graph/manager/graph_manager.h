@@ -20,8 +20,8 @@
 
 #include "common/blocking_queue.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "graph/types.h"
 #include "ge/ge_api_types.h"
+#include "graph/types.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
 #include "graph/build/graph_builder.h"

@@ -37,7 +37,7 @@ class AdumpOpInfoBuilder {
 
   AdumpOpInfoBuilder &TersorInfo(std::vector<Adx::TensorInfoV2> &infos) {
     for (auto &iter : infos) {
-      info_.tensorInfos.emplace_back(iter);
+      (void)info_.tensorInfos.emplace_back(iter);
     }
     return *this;
   }
@@ -53,7 +53,7 @@ class AdumpOpInfoBuilder {
       device_info.name = name;
       device_info.addr = addr;
       device_info.length = length;
-      info_.deviceInfos.emplace_back(device_info);
+      (void)info_.deviceInfos.emplace_back(device_info);
     }
     return *this;
   }

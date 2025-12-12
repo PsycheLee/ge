@@ -748,7 +748,7 @@ Status StreamAllocator::AssignSingleStream(
     for (const auto &pair : stream_id_to_task_size) {
       total_task_size += pair.second;
     }
-    AddTaskNum(node, task_count, total_task_size);
+    AddTaskNum(node, task_count, total_task_size, false);
   }
   task_count += kReservedTaskNum;
 
@@ -1223,7 +1223,8 @@ Status StreamAllocator::SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_
   GE_ASSERT_TRUE(stream_id <= helper.last_stream_id, "op %s type %s stream_id(%ld) should <= last_stream_id(%ld)",
                  op_desc->GetNamePtr(), op_desc->GetTypePtr(), stream_id, helper.last_stream_id);
   stream_split_node_info.is_stream_first_node = (helper.stream_task_num_vec[stream_id] == 0);
-  AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num);
+  AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num,
+             stream_split_node_info.split_for_attached_stream);
   helper.stream_2_nodes_map[stream_id].push_back(cur_node);
   if (stream_split_node_info.split_for_attached_stream) {
     (void)helper.attached_stream_.insert(stream_id);
@@ -1310,10 +1311,14 @@ Status StreamAllocator::CollectTaskSize(
     auto &task_num_info = node_id_to_task_num_infos_[node_id];
     task_num_info[op_desc->GetStreamId()] = 0U;
     CollectStreamIdToTaskSize(task_defs, task_num_info);
-    auto assigned_task_num = StreamUtils::GetAssignedTaskNum(cur_node);
+    auto assigned_task_num = StreamUtils::GetAssignedTaskNum(cur_node, false);
     if (assigned_task_num > 0U) {
-      for (auto &iter : task_num_info) {
-        iter.second = assigned_task_num;
+      task_num_info[op_desc->GetStreamId()] = assigned_task_num;
+    }
+    auto assigned_attached_task_num = StreamUtils::GetAssignedTaskNum(cur_node, true);
+    for (const auto attached_stream_id : op_desc->GetAttachedStreamIds()) {
+      if (assigned_attached_task_num > 0U) {
+        task_num_info[attached_stream_id] = assigned_attached_task_num;
       }
     }
     for (const auto &iter : task_num_info) {
@@ -1399,7 +1404,8 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
         cur_node->GetOwnerComputeGraph()->GetName().c_str());
     NodePtr pre_node = helper.pre_node_vec[stream_id];
     helper.stream_task_num_vec[stream_id] = 0;
-    AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num);
+    AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num,
+               stream_split_node_info.split_for_attached_stream);
     // try spilt a new stream and move same continuous stream label nodes from this stream
     bool not_use_cur = false;
     NodePtr not_cur = nullptr;
@@ -1414,7 +1420,8 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
         GE_CHECK_NOTNULL(stored_op_desc);
         StreamUtils::SetStreamId(stored_op_desc, helper.last_stream_id,
                                  stream_split_node_info.split_for_attached_stream, stream_id);
-        AddTaskNum(node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num);
+        AddTaskNum(node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num,
+                   stream_split_node_info.split_for_attached_stream);
       }
       not_use_cur = true;
       not_cur = nodes.front();
@@ -2421,8 +2428,9 @@ Status StreamAllocator::GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stre
   return SUCCESS;
 }
 
-void StreamAllocator::AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) const {
-  auto assigned_task_num = StreamUtils::GetAssignedTaskNum(node);
+void StreamAllocator::AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size,
+                                 bool is_attached_stream) const {
+  auto assigned_task_num = StreamUtils::GetAssignedTaskNum(node, is_attached_stream);
   if (assigned_task_num > 0L) {
     task_num += assigned_task_num;
   } else {

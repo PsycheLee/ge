@@ -64,8 +64,8 @@ const std::string kRtSoSuffix = "rt.so";
 const std::string kLegacySoSuffix = "_legacy.so";
 const std::string kCompilerVersion = "compiler_version=";
 const std::string kOppVersion = "Version=";
-constexpr const char_t* kVersionInfo = "/version.info";
-constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
+const std::string kVersionInfo = "/version.info";
+const std::string kHardwareInfo = "ge.hardwareInfo";
 constexpr const char_t* kVectorcoreNum = "ge.vectorcoreNum";
 }
 
@@ -284,7 +284,7 @@ Status ModelHelper::SaveModelCustAICPU(std::shared_ptr<OmFileSaveHelper> &om_fil
 
 Status ModelHelper::SaveModelIntroduction(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                           const GeModelPtr &ge_model, const bool is_dynamic) const {
-  std::shared_ptr<ModelIntroduction> modelIntroduction = ge::MakeShared<ModelIntroduction>();
+  std::unique_ptr<ModelIntroduction> modelIntroduction = ge::MakeUnique<ModelIntroduction>();
   GE_IF_BOOL_EXEC(modelIntroduction == nullptr,
                   REPORT_INNER_ERR_MSG("E19999", "ModelIntroduction failed, it is nullptr, model %s",
                   ge_model->GetName().c_str());
@@ -779,7 +779,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   const auto &root_graph = ge_root_model->GetRootGraph();
   GE_ASSERT_NOTNULL(root_graph);
   auto asc_node = root_graph->FindFirstNodeMatchType("AscBackend");
-  bool has_asc_node = (asc_node != nullptr);
+  const bool has_asc_node = (asc_node != nullptr);
   if (has_asc_node) {
     is_need_compress_ = false;
     GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.", ge_root_model->GetModelId());
@@ -848,7 +848,7 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
   }
   GE_DUMP(compute_graph, "OriginalGraph");
   // Model
-  const ModelPtr model_ptr = ge::MakeShared<ge::Model>();
+  const ModelPtr model_ptr = ge::MakeUnique<ge::Model>();
   GE_CHECK_NOTNULL_EXEC(model_ptr, return MEMALLOC_FAILED);
   const std::string original_model_name = compute_graph->GetName() + "_original";
   model_ptr->SetName(original_model_name);
@@ -870,7 +870,7 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
                       model_ptr->GetName().c_str());
     return FAILED;
   }
-  const std::shared_ptr<OmFileSaveHelper> om_file_save_helper = ge::MakeShared<OmFileSaveHelper>();
+  const std::unique_ptr<OmFileSaveHelper> om_file_save_helper = ge::MakeUnique<OmFileSaveHelper>();
   GE_CHECK_NOTNULL_EXEC(om_file_save_helper, return MEMALLOC_FAILED);
   ModelPartition partition_model;
   partition_model.data = model_buffer.GetData();
@@ -914,8 +914,8 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
 Status ModelHelper::SaveBundleModelBufferToMem(const std::vector<ModelBufferData> &model_buffers, uint64_t var_size,
                                                ModelBufferData &output_buffer) {
   const size_t model_num = model_buffers.size();
-  const size_t var_partition_num = 1U;
-  const size_t var_size_len = sizeof(uint64_t);
+  constexpr size_t var_partition_num = 1U;
+  constexpr size_t var_size_len = sizeof(uint64_t);
   const size_t mem_info_partition_num = model_num + var_partition_num; // add var partition
   const size_t header_size =
       sizeof(ModelFileHeader) + sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * mem_info_partition_num;
@@ -1558,7 +1558,7 @@ Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options)
                   << ";l2_size:" << std::to_string(platform_info.soc_info.l2_size)
                   << ";memory_size:" << std::to_string(platform_info.soc_info.memory_size);
   (void)options.emplace(std::make_pair(kHardwareInfo, platform_option.str()));
-  GELOGI("Soc_version: %s, set attr %s, value: %s.", soc_version.c_str(), kHardwareInfo, platform_option.str().c_str());
+  GELOGI("Soc_version: %s, set attr %s, value: %s.", soc_version.c_str(), kHardwareInfo.c_str(), platform_option.str().c_str());
 
   if (virtual_type > 0) {
     (void)options.emplace(std::make_pair(VIRTUAL_TYPE, std::to_string(virtual_type)));

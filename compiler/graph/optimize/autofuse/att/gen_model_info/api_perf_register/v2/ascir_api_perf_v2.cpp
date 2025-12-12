@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "api_perf_register/v1/ascir_api_perf_v1.h"
 #include "perf_param_v2.h"
 #include "ascendc_regbase_perf.h"
 #include "api_perf_register/api_perf_factory.h"

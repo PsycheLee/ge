@@ -1,12 +1,11 @@
 # esb_sample_normal_attributes
 
-## 简介
 es构图示例，旨在帮助构图开发者快速理解普通属性的定义和使用
 ## 1、使用方法
 
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
@@ -18,9 +17,8 @@ source /usr/local/Ascend/latest/bin/setenv.bash
 ```bash
 $ bash run_sample.sh
 ```
-当前 run_sample.sh 的行为是：先自动清理旧的 build,构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
+当前 run_sample.sh 的行为是：先自动清理旧的 build，构建 sample并默认执行sample dump 。当看到如下信息，代表执行成功：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 执行成功后会在当前目录生成以下文件：
@@ -60,7 +58,8 @@ normal_attributes/
 - 属性值必须在构图时确定，不能是运行时变量
 - 如果使用默认值，可以省略对应参数（使用默认值）或显式传入
 - ES API 会根据属性类型进行类型检查，确保传入的值类型正确
-例如算子原型MatMul如下所示,ES构图提供了API方法为 MatMul(), 方法中的ATTR属性为是否对矩阵进行装置,支持在 C++、C  层使用
+
+例如算子原型MatMul如下所示，ES构图提供了API方法为 MatMul()， 方法中的ATTR属性为是否对矩阵进行装置，支持在 C++、C  层使用
 ```bash
   REG_OP(MatMul)
   .INPUT(x1, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16, DT_HIFLOAT8}))
@@ -73,10 +72,10 @@ normal_attributes/
 ```
 其对应的函数原型为：
 - 函数名：MatMul
-- 参数：共 5 个，依次为 x1, x2, bias, transpose_x1, transpose_x2
+- 参数：共 5 个，依次为 x1， x2， bias， transpose_x1， transpose_x2
 - 返回值：输出 y
 
-**c API中：**
+**C API中：**
 ```
 EsCTensorHolder* EsMatMul(EsCTensorHolder *x1, EsCTensorHolder *x2, EsCTensorHolder *bias, bool transpose_x1, bool transpose_x1);
 ```

@@ -74,7 +74,7 @@ class AscBackendTorchFusionDecider : public AscBackendFusionDecider {
   }
 
  private:
-  bool CanFuse(const NodePtr &node1, const NodePtr &node2);
+  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const;
   Status UnifySubgraphAxis(const NodePtr &node1, const NodePtr &node2, const NodeFuseInfo &fuse_info,
                            AxisMapInfo &map_info) const;
   bool CheckFusionStrategy(const NodePtr &node1, const NodePtr &node2) const;

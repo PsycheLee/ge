@@ -244,8 +244,8 @@ except ImportError as e:
       }
     }
 
-    // 如果没有输入则添加owner_graph_builder
-    if (op->GetIrInputs().empty()) {
+    // 添加owner_graph_builder
+    if (op->GetIrInputs().empty() || IsOpInputsAllOptional(op->GetIrInputs())) {
       arg_types.emplace_back(PyGenConstants::kGraphBuilderPtrType);  // EsCGraphBuilder指针
     }
 
@@ -319,6 +319,13 @@ except ImportError as e:
     // 如果没有输入则添加owner_graph
     if (first) {
       ss << PyGenConstants::kOwnerGraphBuilder << ": " << PyGenConstants::kGraphBuilderType;
+    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {  // 如果都是可选输入则添加owner_builder可选参数
+      if (dv.IsAnyInputHasDefault()) {
+        ss << ", " << PyGenConstants::kOwnerBuilder << ": Optional[" << PyGenConstants::kGraphBuilderType << "] = "
+           << PyGenConstants::kNoneValue;
+      } else {
+        ss << ", " << PyGenConstants::kOwnerBuilder << ": " << PyGenConstants::kGraphBuilderType;
+      }
     }
 
     // 添加动态输出个数参数
@@ -378,6 +385,9 @@ except ImportError as e:
     if (op->GetIrInputs().empty()) {
       ss << "        " << PyGenConstants::kOwnerGraphBuilder << ": " << PyGenConstants::kGraphBuilderType << " object"
          << std::endl;
+    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      ss << "        " << PyGenConstants::kOwnerBuilder << ": " << PyGenConstants::kGraphBuilderType << " (optional)"
+         << std::endl;
     }
   }
 
@@ -414,7 +424,12 @@ except ImportError as e:
       return;
     }
 
-    ss << "    Note: at least one of the following input arguments should be TensorHolder object:" << std::endl;
+    if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      ss << "    Note: at least one of the following input arguments should be TensorHolder object or "
+         << PyGenConstants::kOwnerBuilder << " should be provided:" << std::endl;
+    } else {
+      ss << "    Note: at least one of the following input arguments should be TensorHolder object:" << std::endl;
+    }
     for (const auto &input : op->GetIrInputs()) {
       ss << "          " << InName(input.first, GenLanType::GenPy) << std::endl;
     }
@@ -526,6 +541,9 @@ except ImportError as e:
     // 如果没有输入则添加owner_graph_builder
     if (first) {
       ss << PyGenConstants::kOwnerGraphBuilder << "._handle";
+    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {
+      ss << ", " << PyGenConstants::kOwnerBuilder << "._handle if " << PyGenConstants::kOwnerBuilder << " else "
+         << PyGenConstants::kNoneValue;
     }
 
     // 添加动态输出个数参数

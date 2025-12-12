@@ -17,7 +17,7 @@ TracingRecorderManager &TracingRecorderManager::Instance() {
 }
 
 void TracingRecorderManager::RecordDuration(const TracingModule module, const std::string &msg, uint64_t start,
-                                            uint64_t duration) {
+                                            uint64_t duration) const {
   RecordDuration(module, std::vector<std::string>{msg}, start, duration);
 }
 
