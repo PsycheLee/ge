@@ -29,7 +29,7 @@ add_custom_command(
         OUTPUT
         ${CMAKE_CURRENT_BINARY_DIR}/generated_ops/generated_code.flag
         COMMAND ${CMAKE_COMMAND} -E remove -f ${CMAKE_CURRENT_BINARY_DIR}/generated_ops/*.cpp
-        COMMAND ${CMAKE_COMMAND} -E env ASCEND_OPP_PATH=${ASCEND_PATH}/ops env LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:${ASCEND_PATH}/lib64 ${ASCEND_PATH}/bin/gen_esb --output_dir=${CMAKE_CURRENT_BINARY_DIR}/generated_ops
+        COMMAND ${CMAKE_COMMAND} -E env ASCEND_OPP_PATH=${ASCEND_PATH}/opp env LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:${ASCEND_PATH}/lib64 ${ASCEND_PATH}/bin/gen_esb --output_dir=${CMAKE_CURRENT_BINARY_DIR}/generated_ops
         COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/generated_ops/generated_code.flag
         COMMENT "Generating eager style graph builder code..."
         VERBATIM
@@ -64,8 +64,8 @@ target_include_directories(esb_generated_shared PUBLIC
         ${INCLUDE_DIR}/external
 )
 target_link_directories(esb_generated_shared PRIVATE
-        ${ASCEND_PATH}/compiler/lib64/stub
-        ${ASCEND_PATH}/compiler/lib64/
+        ${ASCEND_PATH}/lib64/stub
+        ${ASCEND_PATH}/lib64/
 )
 target_link_libraries(esb_generated_shared
         PUBLIC

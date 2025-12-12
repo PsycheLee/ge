@@ -71,12 +71,10 @@
    将so拷贝到ASCEND_PATH下lib64目录下。
    ```
    cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/x86_64-linux/lib64
-   ln -sf ${ASCEND_PATH}/x86_64-linux/lib64/libesb_generated_shared.so ${ASCEND_PATH}/compiler/lib64/libesb_generated_shared.so
    ```
    若为arm环境，目标路径调整为
    ```
    cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/aarch64-linux/lib64
-   ln -sf ${ASCEND_PATH}/aarch64-linux/lib64/libesb_generated_shared.so ${ASCEND_PATH}/compiler/lib64/libesb_generated_shared.so
    ```
    
 4. 执行如下命令编译自定义pass so，并将编译后的动态库文件libadd_zero_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
