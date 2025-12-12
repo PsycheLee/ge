@@ -33,8 +33,8 @@ TEST_P(E2E_BackendFloatLogicalNot_Code, CalculateCorrect) {
 
   AutofuseTilingData tiling_data;
   float* x = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
-  float* y = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
-  float* expect = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
+  uint8_t* y = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
+  uint8_t* expect = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
 
   // Prepare test and expect data
   srand(1);
