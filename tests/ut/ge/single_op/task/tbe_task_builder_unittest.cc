@@ -23,12 +23,10 @@
 #include "common/dump/dump_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "faker/space_registry_faker.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
@@ -170,22 +168,15 @@ void* CompileInfoCreatorSingleopMix() {
 }
 
 void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func = nullptr, bool dynamic_kernel = false) {
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  space_registry->impl_->op_impl_registries_.clear();
-  space_registry->impl_->merged_types_to_impl_.clear();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTilingSingleopMix;
-  funcs.tiling_parse = StubTilingParseSingleopMix;
-  funcs.compile_info_creator = CompileInfoCreatorSingleopMix;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl[MATMUL] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(MATMUL).tiling = StubTilingSingleopMix;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(MATMUL).tiling_parse = StubTilingParseSingleopMix;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(MATMUL).compile_info_creator = CompileInfoCreatorSingleopMix;
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto funcs = space_registry->CreateOrGetOpImpl(MATMUL);
+  ASSERT_NE(funcs, nullptr);
+  funcs->tiling = StubTilingSingleopMix;
+  funcs->tiling_parse = StubTilingParseSingleopMix;
+  funcs->compile_info_creator = CompileInfoCreatorSingleopMix;
+  funcs->compile_info_deleter = nullptr;
 
   std::string model_name = "test_model";
 

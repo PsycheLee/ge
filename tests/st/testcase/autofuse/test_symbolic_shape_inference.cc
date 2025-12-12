@@ -1024,6 +1024,9 @@ REG_OP(Concat)
 IMPL_OP(Concat).InputsDataDependency({0});
 
 TEST_F(SymbolicShapeInferenceST, test_concat) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("Concat");
+  funcs->IsInputDataDependency({0});
   std::vector<EsbTensor *> data_nodes;
 
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
@@ -1601,6 +1604,7 @@ TEST_F(SymbolicShapeInferenceST, test_broadcastto_no_symbolicvalue) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s0"}).data(), 2), 0);

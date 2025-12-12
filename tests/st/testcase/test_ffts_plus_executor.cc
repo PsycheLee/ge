@@ -26,7 +26,6 @@
 #include "common/profiling/profiling_properties.h"
 #include "register/op_impl_kernel_registry.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "common/sgt_slice_type.h"
 #include "faker/space_registry_faker.h"
 #include "graph/load/model_manager/model_manager.h"
@@ -40,7 +39,6 @@
 #include "init_ge.h"
 #include "common/ge_common/scope_guard.h"
 #include "common/error_tracking/error_tracking.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -1571,18 +1569,11 @@ void* CompileInfoCreatorFFTSST() {
 
 TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_graph_mix_prof_Test) {
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTilingFFTSST;
-  funcs.tiling_parse = StubTilingParseFFTSST;
-  funcs.compile_info_creator = CompileInfoCreatorFFTSST;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl[RELU] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).tiling = StubTilingFFTSST;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).tiling_parse = StubTilingParseFFTSST;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).compile_info_creator = CompileInfoCreatorFFTSST;
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTilingFFTSST;
+  funcs->tiling_parse = StubTilingParseFFTSST;
+  funcs->compile_info_creator = CompileInfoCreatorFFTSST;
+  funcs->compile_info_deleter = nullptr;
 
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_plus_graph;

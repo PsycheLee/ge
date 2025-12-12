@@ -25,7 +25,6 @@
 #include "common/share_graph.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
@@ -288,13 +287,11 @@ TEST_F(UtestAiCoreOpTask, TestUpdateTilingInfo) {
   DeleteCompileInfo delete_compile_info = [](void *obj) -> void {
     delete (int64_t*)obj;
   };
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["MyAdd"].tiling = op_tiling_func;
-  registry_holder->GetTypesToImpl()["MyAdd"].tiling_parse =
-      reinterpret_cast<gert::KernelRegistry::KernelFunc>(tiling_parse_func);
-  registry_holder->GetTypesToImpl()["MyAdd"].compile_info_creator = create_compile_info;
-  registry_holder->GetTypesToImpl()["MyAdd"].compile_info_deleter = delete_compile_info;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto op_impl_func = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MyAdd");
+  op_impl_func->tiling = op_tiling_func;
+  op_impl_func->tiling_parse = reinterpret_cast<gert::KernelRegistry::KernelFunc>(tiling_parse_func);
+  op_impl_func->compile_info_creator = create_compile_info;
+  op_impl_func->compile_info_deleter = delete_compile_info;
 
   ge::AttrUtils::SetStr(add_op_desc, "compile_info_key", "op_compile_info_key");
   ge::AttrUtils::SetStr(add_op_desc, "compile_info_json", "op_compile_info_json");

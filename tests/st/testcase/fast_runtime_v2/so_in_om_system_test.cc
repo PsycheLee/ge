@@ -26,7 +26,6 @@
 #include "common/plugin/plugin_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/env_path.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 using namespace ge;
 
@@ -237,7 +236,6 @@ TEST_F(SoInOmST, RunPackageSoLoad_0001) {
     system(("realpath " + path).c_str());
     UnLoadDefaultSpaceRegistry();
     LoadDefaultSpaceRegistry();
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     auto graph = ShareGraph::BuildSingleNodeGraph();
     ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
@@ -275,8 +273,6 @@ TEST_F(SoInOmST, RunPackageSoLoad_0001) {
     rtStreamDestroy(stream);
     system(("rm -f " + path).c_str());
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 }
 
 /**
@@ -310,7 +306,6 @@ TEST_F(SoInOmST, RunPackageSoLoad_0002) {
     CreateOpmasterSo1EnvInfoFunc(opp_path);
     ge::OppSoManager::GetInstance().LoadOppPackage();
     system(("rm -f " + scene_info_path).c_str());
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
 
     auto graph = ShareGraph::BuildSingleNodeGraph();
     ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
@@ -326,8 +321,6 @@ TEST_F(SoInOmST, RunPackageSoLoad_0002) {
     ASSERT_EQ(stream_executor, nullptr);
     ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
 
   std::string expect_log = "Get path with op_tiling path [./xxxx/op_impl/built-in/ai_core/tbe/op_tiling/lib/linux/x86_64/] failed";
   auto logs = stub.GetSlogStub().GetLogs(DLOG_WARN);
@@ -375,12 +368,11 @@ TEST_F(SoInOmST, OmSoLoad_0001) {
         FreeModelData(model_data);
       }
     });
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
+
     ge::graphStatus error_code = ge::GRAPH_FAILED;
     auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
     ASSERT_NE(stream_executor, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream;
     ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -403,8 +395,7 @@ TEST_F(SoInOmST, OmSoLoad_0001) {
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
+
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   std::cout << "scene_info_path:" << scene_info_path << std::endl;
   system(("rm -f " + scene_info_path).c_str());
@@ -452,7 +443,6 @@ TEST_F(SoInOmST, OmSoLoad_0002) {
       FreeModelData(model_data);
     }
   });
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
 
   char old_path_env[MMPA_MAX_PATH] = {0};
   mmGetEnv(kHomeEnvName, old_path_env, MMPA_MAX_PATH);
@@ -467,7 +457,6 @@ TEST_F(SoInOmST, OmSoLoad_0002) {
   ge::MmpaStub::GetInstance().Reset();
   ASSERT_EQ(stream_executor, nullptr);
   ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   system(("rm -rf " + home_path).c_str());
 
@@ -525,13 +514,11 @@ TEST_F(SoInOmST, OmSoLoad_0003) {
       FreeModelData(model_data);
     }
   });
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
 
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
   ASSERT_EQ(stream_executor, nullptr);
   ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   system(("rm -f " + scene_info_path).c_str());
 
@@ -587,13 +574,11 @@ TEST_F(SoInOmST, OmSoLoad_0004) {
       FreeModelData(model_data);
     }
   });
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
 
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
   ASSERT_EQ(stream_executor, nullptr);
   ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   system(("rm -f " + scene_info_path).c_str());
   std::string expect_log = "The os/cpu type of the model does not match the current system";
@@ -643,13 +628,11 @@ TEST_F(SoInOmST, OmSoLoad_0005) {
       FreeModelData(model_data);
     }
   });
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
 
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
   ASSERT_EQ(stream_executor, nullptr);
   ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
 
   std::string expect_log = "Get registered op num functions failed";
@@ -685,8 +668,6 @@ TEST_F(SoInOmST, MultiSoLoad_0001) {
 
   ge::OppSoManager::GetInstance().LoadOppPackage();
 
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
-
   {
     auto graph = ShareGraph::BuildSingleNodeGraph();
     ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
@@ -703,12 +684,11 @@ TEST_F(SoInOmST, MultiSoLoad_0001) {
         FreeModelData(model_data);
       }
     });
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
+
     ge::graphStatus error_code = ge::GRAPH_FAILED;
     auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
     ASSERT_NE(stream_executor, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
     rtStream_t stream;
     ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -731,8 +711,7 @@ TEST_F(SoInOmST, MultiSoLoad_0001) {
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
+
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   system(("rm -f " + scene_info_path).c_str());
   UnLoadDefaultSpaceRegistry();
@@ -770,7 +749,6 @@ TEST_F(SoInOmST, MultiSoLoad_0002) {
 
   ge::OppSoManager::GetInstance().LoadOppPackage();
 
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
   {
     auto graph = ShareGraph::BuildSingleNodeGraph();
     ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
@@ -787,12 +765,11 @@ TEST_F(SoInOmST, MultiSoLoad_0002) {
         FreeModelData(model_data);
       }
     });
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
+
     ge::graphStatus error_code = ge::GRAPH_FAILED;
     auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
     ASSERT_NE(stream_executor, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream;
     ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -815,8 +792,7 @@ TEST_F(SoInOmST, MultiSoLoad_0002) {
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
+
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
 
   std::string expect_log = "so has been loaded";
@@ -871,11 +847,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0001) {
       }
     });
     ge::graphStatus error_code = ge::GRAPH_FAILED;
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
     auto stream_executor1 = LoadStreamExecutorFromModelData(model_data1, error_code);
     ASSERT_NE(stream_executor1, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream1;
     ASSERT_EQ(rtStreamCreate(&stream1, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -910,11 +884,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0001) {
         }
       });
 
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
       auto stream_executor2 = LoadStreamExecutorFromModelData(model_data2, error_code);
       ASSERT_NE(stream_executor2, nullptr);
       ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
       rtStream_t stream2;
       ASSERT_EQ(rtStreamCreate(&stream2, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -934,15 +906,12 @@ TEST_F(SoInOmST, ParallelOmLoad_0001) {
       ASSERT_EQ(model_executor2->UnLoad(), ge::GRAPH_SUCCESS);
       rtStreamDestroy(stream2);
     }
-    OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
     // 模型1卸载
     ASSERT_EQ(model_executor1->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream1);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
+
   system(("rm -f " + scene_info_path).c_str());
   LoadDefaultSpaceRegistry();
 }
@@ -989,11 +958,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0002) {
       }
     });
     ge::graphStatus error_code = ge::GRAPH_FAILED;
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
     auto stream_executor1 = LoadStreamExecutorFromModelData(model_data1, error_code);
     ASSERT_NE(stream_executor1, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream1;
     ASSERT_EQ(rtStreamCreate(&stream1, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1027,11 +994,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0002) {
       }
     });
 
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
     auto stream_executor2 = LoadStreamExecutorFromModelData(model_data2, error_code);
     ASSERT_NE(stream_executor2, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream2;
     ASSERT_EQ(rtStreamCreate(&stream2, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1053,8 +1018,6 @@ TEST_F(SoInOmST, ParallelOmLoad_0002) {
     ASSERT_EQ(model_executor2->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream2);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
   system(("rm -f " + scene_info_path).c_str());
   LoadDefaultSpaceRegistry();
 }
@@ -1103,11 +1066,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0003) {
       }
     });
     ge::graphStatus error_code = ge::GRAPH_FAILED;
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
     auto stream_executor1 = LoadStreamExecutorFromModelData(model_data1, error_code);
     ASSERT_NE(stream_executor1, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream1;
     ASSERT_EQ(rtStreamCreate(&stream1, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1142,11 +1103,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0003) {
         }
       });
 
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
       auto stream_executor2 = LoadStreamExecutorFromModelData(model_data2, error_code);
       ASSERT_NE(stream_executor2, nullptr);
       ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
       rtStream_t stream2;
       ASSERT_EQ(rtStreamCreate(&stream2, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1166,15 +1125,11 @@ TEST_F(SoInOmST, ParallelOmLoad_0003) {
       ASSERT_EQ(model_executor2->UnLoad(), ge::GRAPH_SUCCESS);
       rtStreamDestroy(stream2);
     }
-    OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     // 模型1卸载
     ASSERT_EQ(model_executor1->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream1);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
   system(("rm -f " + scene_info_path).c_str());
   LoadDefaultSpaceRegistry();
 }
@@ -1208,8 +1163,6 @@ TEST_F(SoInOmST, ParallelOmLoad_0004) {
   CreateOpmasterSo1EnvInfoFunc(opp_path);
   ge::OppSoManager::GetInstance().LoadOppPackage();
 
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
-
   {
     // 模型1加载和执行
     auto graph1 = ShareGraph::BuildSingleNodeGraph();
@@ -1227,11 +1180,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0004) {
       }
     });
     ge::graphStatus error_code = ge::GRAPH_FAILED;
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
     auto stream_executor1 = LoadStreamExecutorFromModelData(model_data1, error_code);
     ASSERT_NE(stream_executor1, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     rtStream_t stream1;
     ASSERT_EQ(rtStreamCreate(&stream1, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1266,11 +1217,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0004) {
         }
       });
 
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
       auto stream_executor2 = LoadStreamExecutorFromModelData(model_data2, error_code);
       ASSERT_NE(stream_executor2, nullptr);
       ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
       rtStream_t stream2;
       ASSERT_EQ(rtStreamCreate(&stream2, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1290,15 +1239,11 @@ TEST_F(SoInOmST, ParallelOmLoad_0004) {
       ASSERT_EQ(model_executor2->UnLoad(), ge::GRAPH_SUCCESS);
       rtStreamDestroy(stream2);
     }
-    OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
 
     // 模型1卸载
     ASSERT_EQ(model_executor1->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream1);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
   system(("rm -f " + scene_info_path).c_str());
   UnLoadDefaultSpaceRegistry();
   LoadDefaultSpaceRegistry();
@@ -1332,7 +1277,6 @@ TEST_F(SoInOmST, ParallelOmLoad_0005) {
   CreateOpmasterSo2EnvInfoFunc(opp_path);
   ge::OppSoManager::GetInstance().LoadOppPackage();
 
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
   mmSetEnv(kEnvName, opp_path.c_str(), 1);
 
   {
@@ -1354,11 +1298,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0005) {
       }
     });
     ge::graphStatus error_code = ge::GRAPH_FAILED;
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
     auto stream_executor1 = LoadStreamExecutorFromModelData(model_data1, error_code);
     ASSERT_NE(stream_executor1, nullptr);
     ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
     rtStream_t stream1;
     ASSERT_EQ(rtStreamCreate(&stream1, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1393,11 +1335,9 @@ TEST_F(SoInOmST, ParallelOmLoad_0005) {
         }
       });
 
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
       auto stream_executor2 = LoadStreamExecutorFromModelData(model_data2, error_code);
       ASSERT_NE(stream_executor2, nullptr);
       ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-      ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
       rtStream_t stream2;
       ASSERT_EQ(rtStreamCreate(&stream2, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1417,15 +1357,11 @@ TEST_F(SoInOmST, ParallelOmLoad_0005) {
       ASSERT_EQ(model_executor2->UnLoad(), ge::GRAPH_SUCCESS);
       rtStreamDestroy(stream2);
     }
-    OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-    ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
     // 模型1卸载
     ASSERT_EQ(model_executor1->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream1);
   }
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
   system(("rm -f " + scene_info_path).c_str());
 }
 
@@ -1474,12 +1410,11 @@ TEST_F(SoInOmST, BuiltInAndCustomizeSoLoad) {
       FreeModelData(model_data);
     }
   });
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
+
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
   ASSERT_NE(stream_executor, nullptr);
   ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1502,8 +1437,6 @@ TEST_F(SoInOmST, BuiltInAndCustomizeSoLoad) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   system(("rm -rf " + scene_info_path).c_str());
   UnLoadDefaultSpaceRegistry();
@@ -1548,12 +1481,10 @@ TEST_F(SoInOmST, MultiCustomizeSoLoad) {
     }
   });
 
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
   ASSERT_NE(stream_executor, nullptr);
   ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
 
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -1575,8 +1506,6 @@ TEST_F(SoInOmST, MultiCustomizeSoLoad) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
-  ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 2);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
   system(("rm -rf " + scene_info_path).c_str());
   UnLoadDefaultSpaceRegistry();

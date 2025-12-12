@@ -131,7 +131,7 @@ Status GetDataDimN(const ge::NodePtr &data_node, ge::Format format, int64_t &bat
       default:
         REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
                            std::vector<const char_t *>({
-                               (data_node->GetName() + " format",
+                               ((data_node->GetName() + " format").c_str(),
                                TypeUtils::FormatToSerialString(format)).c_str(),
                                ("only format " + TypeUtils::FormatToSerialString(FORMAT_NCHW) + " and " +
                                TypeUtils::FormatToSerialString(FORMAT_NHWC) +

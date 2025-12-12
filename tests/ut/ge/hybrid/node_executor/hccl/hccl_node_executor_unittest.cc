@@ -153,7 +153,7 @@ TEST_F(UtestHcclNodeExecutor, gatheralltoallv_execute) {
   ASSERT_NE(task, nullptr);
 
   const auto so_path = hccl_so_path_;
-  auto handle = dlopen(so_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+  auto handle = mmDlopen(so_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
   ASSERT_NE(handle, nullptr);
   node_state->GetTaskContext()->handle_ = handle;
   std::function<void()> done = []() {};
