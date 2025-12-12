@@ -395,7 +395,7 @@ ge::NodePtr FusionTurbo::AddWeight(const ge::NodePtr &node,
     GELOGE(FAILED, "[FusionTurbo][AddWeight]Failed to generate weight for node %s.", node->GetName().c_str());
     return nullptr;
   }
-  weights.emplace_back(w);
+  (void)weights.emplace_back(w);
   if (ge::OpDescUtils::SetWeights(node, weights) != ge::GRAPH_SUCCESS) {
     return nullptr;
   }
@@ -420,7 +420,7 @@ std::vector<ge::NodePtr> FusionTurbo::AddWeights(const ge::NodePtr &node,
       GELOGE(FAILED, "[FusionTurbo][AddWeights]Failed to generate weight for node %s.", node->GetName().c_str());
       return ret;
     }
-    weights.emplace_back(w);
+    (void)weights.emplace_back(w);
   }
   if (ge::OpDescUtils::SetWeights(node, weights) != ge::GRAPH_SUCCESS) {
     return ret;
@@ -431,7 +431,7 @@ std::vector<ge::NodePtr> FusionTurbo::AddWeights(const ge::NodePtr &node,
   GELOGD("in_size %zu, w_info size %zu", in_size, w_infos.size());
   for (size_t i = in_size - w_infos.size(); i < in_size; i++) {
     auto peer_node = GetPeerOutNode(node, static_cast<int32_t>(i));
-    ret.emplace_back(peer_node);
+    (void)ret.emplace_back(peer_node);
   }
   return ret;
 }
@@ -796,7 +796,7 @@ std::vector<ge::NodePtr> FusionTurbo::GetPeerInNodes(const ge::NodePtr &node, co
   FUSION_TURBO_NOTNULL(output_anchor, ret);
   const auto peer_in_anchors = output_anchor->GetPeerInDataAnchors();
   for (const auto& ele : peer_in_anchors) {
-    ret.emplace_back(ele->GetOwnerNode());
+    (void)ret.emplace_back(ele->GetOwnerNode());
   }
 
   return ret;

@@ -677,7 +677,7 @@ ge::graphStatus FusionScopesResult::InnerNodeInfo::GetInputs(
     tmps = impl_->GetInputs();
   }
   for (auto &tmp : tmps) {
-    inputs.emplace_back(std::pair<AscendString, int32_t>(AscendString(tmp.first.c_str()), tmp.second));
+    (void)inputs.emplace_back(std::pair<AscendString, int32_t>(AscendString(tmp.first.c_str()), tmp.second));
   }
   return GRAPH_SUCCESS;
 }
@@ -770,13 +770,13 @@ FusionInnerNodesInfo FusionScopesResult::FusionScopesResultImpl::GetInnerNodesIn
     (void) info.GetInputs(inputs);
     std::vector<std::pair<std::string, int32_t>> input_strings;
     for (const auto &input : inputs) {
-      input_strings.emplace_back(input.first.GetString(), input.second);
+      (void)input_strings.emplace_back(input.first.GetString(), input.second);
     }
     std::vector<std::pair<AscendString, int32_t>> outputs;
     (void) info.GetOutputs(outputs);
     std::vector<std::pair<std::string, int32_t>> output_strings;
     for (const auto &output : outputs) {
-      output_strings.emplace_back(output.first.GetString(), output.second);
+      (void)output_strings.emplace_back(output.first.GetString(), output.second);
     }
     nodes_info.emplace_back(
         std::make_tuple(name.GetString(), type.GetString(), input_strings, output_strings, info.MutableOperator()));
