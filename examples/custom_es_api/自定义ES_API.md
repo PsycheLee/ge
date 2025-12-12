@@ -4,7 +4,7 @@
 
 ## 快速开始
 1. 通过安装指导正确安装CANN RUN包
-2. 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+2. 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```

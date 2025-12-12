@@ -1,18 +1,16 @@
 # esb_sample_private_attributes
 
-## 简介
 es构图示例，旨在帮助构图开发者快速理解私有属性的定义并使用私有属性进行构图
 ## 1、使用方法
 
 ### 1.1、准备cann包
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
-- 设置环境变量 ASCEND_HOME_PATH(假设包安装在/usr/local/Ascend/)
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/latest/bin/setenv.bash
 ```
 ### 1.2、编译和执行
-- 注：python构图需要额外添加(相比C\C++) LD_LIBRARY_PATH和PYTHONPATH(参考sample中的配置方式))
-需运行下述命令即可完成清理、生成接口、构图和DUMP图和执行sample文件：
+- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
 ```bash
 $ bash run_sample.sh -t sample_and_run_python
 ```
@@ -23,14 +21,13 @@ $ bash run_sample.sh -t sample_and_run_python
 
 执行成功后会看到：
 ```bash
-[Success] Successfully built ES package 'es_all'
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
 
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
--
+
 ### 1.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
 ```bash

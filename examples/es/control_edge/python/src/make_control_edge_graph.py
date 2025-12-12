@@ -1,3 +1,7 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright Huawei Technologies Co., Ltd 2025. All rights reserved.
+
 import numpy as np
 
 from ge.es.graph_builder import GraphBuilder, TensorHolder
@@ -14,17 +18,26 @@ def build_control_edge_graph():
     # 1. 创建图构建器
     builder = GraphBuilder("control_dep_scope_example")
     # 2. 创建依赖源节点
-
-    tensor_a = builder.create_scalar_float(1.0)
-    tensor_b = builder.create_scalar_float(2.0)
+    input_tensor_holder0 = builder.create_input(
+        index=0,
+        name="input",
+        data_type=DataType.DT_FLOAT,
+        shape=[2, 2]
+    )
+    input_tensor_holder1 = builder.create_input(
+        index=1,
+        name="input1",
+        data_type=DataType.DT_FLOAT,
+        shape=[2, 2]
+    )
     # 3. 使用 scope：在 scope 内创建的所有节点自动依赖 tensor_a 和 tensor_b
-    with builder.control_dependency_scope([tensor_a, tensor_b]):
-        # 在此 scope 内创建的节点会自动添加控制依赖
-        tensor_c = builder.create_scalar_float(3.0)
-        tensor_d = es_Add(tensor_a, tensor_c)
-        # tensor_c 和 tensor_d 的生产节点都自动依赖 tensor_a 和 tensor_b
+    tensor_c = es_Add.Add(input_tensor_holder0, input_tensor_holder1)
+    builder.add_control_dependency(
+        dst_tensor=tensor_c,
+        src_tensors=[input_tensor_holder0, input_tensor_holder1]
+    )
     # 4. 设置输出并构建
-    builder.set_graph_output(tensor_d, 0)
+    builder.set_graph_output(tensor_c, 0)
     return builder.build_and_reset()
 
 
@@ -54,8 +67,8 @@ def run_graph(graph) -> None:
         print(f"图已添加到Session (Graph ID: {graph_id})")
 
         # 4. 准备输入数据
-        tensor1 = Tensor(2.0, None, DataType.DT_FLOAT, Format.FORMAT_ND, [])
-        tensor2 = Tensor(1.0, None, DataType.DT_FLOAT, Format.FORMAT_ND, [])
+        tensor1 = Tensor([2.0, 2.0, 2.0, 2.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 2])
+        tensor2 = Tensor([1.0, 1.0, 1.0, 1.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 2])
         # 创建Tensor对象
         inputs = [tensor1, tensor2]
         # 5. 运行图

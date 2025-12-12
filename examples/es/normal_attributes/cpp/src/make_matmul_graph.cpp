@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"
-#include "es_all_ops.h"
+#include "es_MatMul.h"
 #include <memory>
 using namespace ge;
 using namespace ge::es;
@@ -33,10 +33,14 @@ es::EsTensorHolder MakeMatMulGraph(es::EsTensorHolder input, EsGraphBuilder &gra
 }
 namespace es_showcase {
 std::unique_ptr<ge::Graph> MakeMatMulGraphByEs() {
+  // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeMatMulGraph");
+  // 2、创建输入节点
   auto input = graph_builder->CreateInput(0, "input", ge::DT_INT64, ge::FORMAT_ND, {2, 3});  
   auto result = MakeMatMulGraph(input,*graph_builder);
+  // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
+  // 4、构建图
   return graph_builder->BuildAndReset();
 }
 void MakeMatMulGraphByEsAndDump() {

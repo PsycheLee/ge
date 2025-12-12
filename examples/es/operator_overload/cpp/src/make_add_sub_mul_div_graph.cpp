@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "es_showcase.h"
-#include "es_all_ops.h"
 #include "utils.h"
 #include <memory>
 #include "ge/ge_api.h"
@@ -111,11 +110,15 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
   return 0;
 }
 std::unique_ptr<ge::Graph> MakeAddSubMulDivGraphByEs() {
+  // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeAddSubMulDivGraph");
+  // 2、创建输入节点
   auto input1 = graph_builder->CreateInput(0, "input1", ge::DT_FLOAT, ge::FORMAT_ND, {2, 2});
   auto input2 = graph_builder->CreateInput(1, "input2", ge::DT_FLOAT, ge::FORMAT_ND, {2, 2});
   auto result = MakeAddSubMulDivGraph(input1, input2);
+  // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
+  // 4、构建图
   return graph_builder->BuildAndReset();
 }
 void MakeAddSubMulDivGraphByEsAndDump() {
