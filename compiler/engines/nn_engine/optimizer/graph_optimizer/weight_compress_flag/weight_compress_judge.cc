@@ -63,7 +63,6 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
       (void)ge::AttrUtils::SetInt(host_node->GetOpDesc(), ATTR_NAME_WEIGHT_COMPRESS_TYPE,
           static_cast<int64_t>(weight_compress_type));
     }
-#ifndef ONLY_COMPILE_BLUE
     // 4. do const folding for host node
     FE_LOGD("Node [%s, %s]: begins to perform constant folding.", host_node->GetName().c_str(), host_node->GetType().c_str());
     if (optimize_utility->ConstantFolding(host_node) != ge::SUCCESS) {
@@ -71,7 +70,6 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
                       host_node->GetName().c_str(), host_node->GetType().c_str());
       return FAILED;
     }
-#endif
   }
   FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_FeCompressTypeJudgeAfter");
   return SUCCESS;
@@ -97,7 +95,6 @@ Status WeightCompressJudge::PreConstFolding(ge::OptimizeUtility *const optimize_
                     " and node[%s, %s].", host_node->GetName().c_str(), host_node->GetType().c_str());
     return FAILED;
   }
-#ifndef ONLY_COMPILE_BLUE
   for (auto iter = const_folding_nodes.rbegin(); iter != const_folding_nodes.rend(); ++iter) {
     ge::NodePtr node = *iter;
     FE_LOGD("Node [%s, %s]: begins to perform constant folding.", node->GetName().c_str(), node->GetType().c_str());
@@ -107,7 +104,6 @@ Status WeightCompressJudge::PreConstFolding(ge::OptimizeUtility *const optimize_
       return FAILED;
     }
   }
-#endif
   return SUCCESS;
 }
 
