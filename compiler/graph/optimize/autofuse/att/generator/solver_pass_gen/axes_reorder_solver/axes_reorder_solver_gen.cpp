@@ -768,6 +768,11 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
   strs += SetTilingVars(VarsType::PUREMC);
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
+  strs += "    input.result_id = " + std::to_string(tiling_case_ident_.schedule_group_ident.impl_graph_id) + ";\n";
+  strs += "    input.group_id = " + std::to_string(tiling_case_ident_.schedule_group_ident.group_id) + ";\n";
+  strs += "    input.case_id = " + std::to_string(tiling_case_ident_.tiling_case_id) + ";\n";
+  std::string sub_case_str = tiling_case_ident_.sub_case_tag.empty() ? "0" : "1";
+  strs += "    input.sub_case_id = " + sub_case_str + ";\n";
   std::string ub_threshold_str;
   std::string core_num_threshold_str;
   // 用户通过环境变量配置使能
