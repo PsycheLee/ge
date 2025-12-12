@@ -97,6 +97,9 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     GroupEnd(all_in_data_anchors.size());
   }
   MergeSmallGroups(groups);
+  groups_ = std::move(groups);
+  ConvertToDefaultIfTooSmall();
+  MergeSmallGroups(groups);
   GE_ASSERT_SUCCESS(RecomputeNodesCrossGroups(groups, has_recompute_));
   return ge::SUCCESS;
 }
@@ -251,7 +254,6 @@ void ConcatGroupPartitioner::MergeGroups(std::vector<ConcatGroup>::value_type &l
 
 void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) {
   // 将过小的group转为default, 供后续合并
-  ConvertToDefaultIfTooSmall();
   for (size_t index = 0UL; index < groups_.size() - 1UL; ++index) {
     auto &lhs_group = groups_[index];
     auto &rhs_group = groups_[index + 1];
