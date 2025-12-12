@@ -56,7 +56,7 @@ class FusionManager {
 
   Status InitBinKernelInfoStore(const std::string &engine_name) const;
 
-  void UpdateOpsKernelInfo(const std::string &engine_name);
+  void UpdateOpsKernelInfo(const std::string &engine_name, const FEOpsKernelInfoStorePtr ops_kernel_info_store);
 
  private:
   FusionManager();
