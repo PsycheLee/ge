@@ -17,7 +17,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/utils/tensor_utils.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_graph_dsl/graph_dsl.h"
@@ -26,6 +26,7 @@
 #include "rt_error_codes.h"
 #include "stub_models.h"
 #include "dflow/executor/inner_process_msg_forwarding.h"
+#include "exec_runtime/execution_runtime_utils.h"
 
 using namespace std;
 using namespace testing;
@@ -665,7 +666,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestMbufEnqueueSuccess) {
   options.emplace(RESOURCE_CONFIG_PATH, "xxx");
   GetThreadLocalContext().SetSessionOption(options);
   GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
-  ASSERT_TRUE(ExecutionRuntime::IsHeterogeneous());
+  ASSERT_TRUE(ExecutionRuntimeUtils::IsHeterogeneous());
   ASSERT_TRUE(ExecutionRuntime::GetInstance() != nullptr);
 
   setenv("ENABLE_MBUF_ALLOCATOR", "1", true);
