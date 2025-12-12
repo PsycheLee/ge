@@ -82,7 +82,13 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt-get install bash
      ```
+  
+   - pybind11
      
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt install pybind11-dev
+     ```
    - graph-easy（可选）
      
      用于绘制简易的ASCII流程图，在日志中输出直观的图结构。
@@ -122,9 +128,9 @@ cd ge-dev
 
 ```bash
 # 默认路径安装，以root用户为例（非root用户，将/usr/local替换为${HOME}）
-source /usr/local/Ascend/cann/bin/set_env.sh
+source /usr/local/Ascend/cann/set_env.sh
 # 指定路径安装
-source ${install_path}/cann/bin/set_env.sh
+source ${install_path}/cann/set_env.sh
 ```
 
 ## 编译
@@ -146,8 +152,6 @@ source ${install_path}/cann/bin/set_env.sh
 \<arch>表示操作系统架构，取值包括x86_64与aarch64。
 
 ## 本地验证（UT/ST）
-
-**说明：`UT/ST`测试用例不支持使用`root`用户执行，请使用非`root`用户执行以下命令。**
 
 编译完成后，用户可进行开发测试（DT：Development Testing ）。
 
