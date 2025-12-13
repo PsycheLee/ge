@@ -89,7 +89,7 @@ Status PlatformUtils::Initialize(const std::map<string, string> &options) {
     }
   } else {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-        {soc_version_, ge::SOC_VERSION, "soc_version is not initialized or empty"});
+        {soc_version_, ge::SOC_VERSION, "soc_version is not configured or is empty"});
     ReportErrorMessage(err_msg);
     FE_LOGE("Parameter ge.soc_version is not present in options or has an empty value.");
     return FAILED;
@@ -127,7 +127,7 @@ Status PlatformUtils::InitPlatformInfo(PlatformInfoManager &platform_inst,
   if (platform_inst.GetPlatformInfo(soc_version_, platform_info, optional_info) != SUCCESS) {
     FE_LOGE("[FusionMngr][InitPlatCfg] Cannot find platform config file by soc version[%s].", soc_version_.c_str());
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-        {soc_version_, ge::SOC_VERSION, "Cannot find platform config file by soc version"});
+        {soc_version_, ge::SOC_VERSION, "The corresponding platform configuration file cannot be found based on the configured soc_version"});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
@@ -137,7 +137,7 @@ Status PlatformUtils::InitPlatformInfo(PlatformInfoManager &platform_inst,
   if (platform_inst.GetPlatformInfos(soc_version_, platform_infos, optional_infos) != SUCCESS) {
     FE_LOGE("[PlatformUtils][Init] Cannot find platform config file by soc version[%s].", soc_version_.c_str());
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-        {soc_version_, ge::SOC_VERSION, "Cannot find platform config file by soc version"});
+        {soc_version_, ge::SOC_VERSION, "The corresponding platform configuration file cannot be found based on the configured soc_version"});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
@@ -165,7 +165,7 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
     FE_LOGD("Param[%s] of options is [%s].", ge::CORE_TYPE.c_str(), iter->second.c_str());
     if (kValidCoreTypes.count(iter->second) == 0) {
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-          {iter->second, ge::CORE_TYPE, "Only support AiCore or VectorCore"});
+          {iter->second, ge::CORE_TYPE, "Only AI Core or Vector Core is supported"});
       ReportErrorMessage(err_msg);
       FE_LOGE("[PlatformUtils][Init] Invalid param value [%s] for [%s].",
               iter->second.c_str(), ge::CORE_TYPE.c_str());
@@ -205,7 +205,7 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
     if (aicore_num <= 0 || (std::to_string(aicore_num) != iter->second)) {
       std::string aicore_num_config = ge::GetContext().GetReadableName(ge::AICORE_NUM);
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-          {iter->second, aicore_num_config, "The ai_core_num should be positive integer"});
+          {iter->second, aicore_num_config, "The AI core num should be a positive integer"});
       ReportErrorMessage(err_msg);
       REPORT_FE_ERROR("[FusionMngr][ChkOptiCmpt] The ai_core_num should be positive integer.");
       return FAILED;

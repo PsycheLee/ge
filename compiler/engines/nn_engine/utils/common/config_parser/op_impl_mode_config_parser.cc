@@ -148,7 +148,8 @@ Status OpImplModeConfigParser::Initialize(const std::string &op_precision_mode,
   op_type_select_impl_mode_map_.clear();
   if (enable_allow_hf32 && !allow_hf32.empty()) {
     if (InitAllowHF32Mode(allow_hf32) != SUCCESS) {
-      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {allow_hf32, ge::ALLOW_HF32, "Invalid parameter"});
+      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {allow_hf32, ge::ALLOW_HF32,
+                                 "The current value is not within the valid range"});
       ReportErrorMessage(err_msg);
       REPORT_FE_ERROR(
           "[GraphOpt][Init][InitAllowHF32] ge.exec.allow_hf32[%s] is invalid, only support [0,00,01,10,11,1].",
@@ -198,7 +199,8 @@ Status OpImplModeConfigParser::InitOpPrecisionMode(const std::string &op_precisi
 
   FE_LOGE("[GraphOpt][Init][InitOpPrecisionMode] Para:op_select_impl_mode[%s] is invalid.",
           op_select_impl_mode.c_str());
-  ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {op_select_impl_mode, ge::OP_SELECT_IMPL_MODE, "Invalid value."});
+  ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {op_select_impl_mode, ge::OP_SELECT_IMPL_MODE,
+                             "The current value is not within the valid range"});
   ReportErrorMessage(err_msg);
   return FAILED;
 }
@@ -211,7 +213,8 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByPrecisionMode(const std::str
   std::string file_path = GetRealPath(op_precision_mode);
   if (file_path.empty()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-                               {op_precision_mode, ge::OP_PRECISION_MODE, "File does not exist"});
+                               {op_precision_mode, ge::OP_PRECISION_MODE,
+                                "The file does not exist or its access permission is denied"});
     ReportErrorMessage(err_msg);
     REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] The op precision mode configuration file [%s] does not exist.",
                     op_precision_mode.c_str());
