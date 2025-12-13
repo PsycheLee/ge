@@ -19,7 +19,7 @@ tests/engines/ffts_engine
 tests/engines/cpueng
 
 [rts]
-compiler/graphcompiler/engines/rts_engine
+compiler/engines/rts_engine
 
 [dvpp_llt]
 tests/engines/dvppeng
