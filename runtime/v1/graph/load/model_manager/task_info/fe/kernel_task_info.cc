@@ -1684,7 +1684,12 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
 
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
-  output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
+  if (!context.args_format().empty()) {
+    // args format场景，GetOutputAddrsValue返回的地址数量和输出anchor数量保持一致，可选输出需要使用空地址占位
+    output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_, true);
+  } else {
+    output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
+  }
   workspace_addrs_ = ModelUtils::GetWorkspaceDataAddrsValue(rts_param, op_desc_, workspace_mem_types_);
   for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
     task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], true, {0}});
@@ -1827,15 +1832,6 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) 
   GELOGD("Do InitTVMTask with handle of %s.", op_desc_->GetName().c_str());
   GE_CHK_STATUS_RET_NOLOG(InitTVMContext(kernel_def.context()));
 
-  args_addr_.resize(static_cast<size_t>(args_size_));
-  const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
-                                   kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
-  if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
-    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
-    return FAILED;
-  }
-
   std::string prefix = is_separately_clean_task_ ? kAtomicPrefix : "";
   std::string kernel_handle_name = davinci_model_->GetBinHandleKey(*op_desc_, prefix, is_separately_clean_task_);
   GE_ASSERT_TRUE(TBEHandleStore::GetInstance().FindTBEHandle(kernel_handle_name, handle_),
@@ -1869,15 +1865,6 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
   }
   stub_func_ = tmp_stub_func;
 
-  args_addr_.resize(static_cast<size_t>(args_size_));
-  errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
-                             kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
-  if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
-    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
-    return FAILED;
-  }
-
   GELOGI("io_addrs_size:%zu, args_size:%zu", io_addrs_.size(), kernel_def.args().size() / kAddressLen);
   if ((io_addrs_.size() * kAddressLen) < kernel_def.args().size()) {
     const size_t offset = io_addrs_.size() * kAddressLen;
@@ -1885,7 +1872,7 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
     io_addrs_.resize(MemSizeAlign(static_cast<size_t>(kernel_def.args().size()), kAddressLen) / kAddressLen);
     uint8_t *dst_addr = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>(io_addrs_.data())) + offset;
     uint8_t *src_addr = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>(kernel_def.args().data())) + offset;
-    sec_ret = memcpy_s(dst_addr, len, src_addr, len);
+    const errno_t sec_ret = memcpy_s(dst_addr, len, src_addr, len);
     GE_ASSERT_TRUE(sec_ret == EOK);
     io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
   }
@@ -1920,24 +1907,6 @@ Status KernelTaskInfo::InitTVMTask() {
     UpdateAtomicCleanArgs(input_data_addrs_, output_data_addrs_, workspace_addrs_);
   }
 
-  std::vector<uint64_t> tensor_device_addrs;
-  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
-  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), output_data_addrs_.cbegin(), output_data_addrs_.cend());
-  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
-  const bool has_overflow_addr = KernelTaskInfo::HasOverflowAddr(op_desc_);
-
-  if (has_tiling_) {
-    tensor_device_addrs.push_back(PtrToValue(tiling_data_addr_));
-    GELOGD("args_: %p, arg_tilng_data_addr: %p.", args_, tiling_data_addr_);
-  }
-  if (has_overflow_addr) {
-    tensor_device_addrs.push_back(PtrToValue(davinci_model_->GetOverflowAddr()));
-  }
-
-  std::vector<uint64_t> io_addr_mem_types;
-  GE_CHK_STATUS_RET(
-      InitArgsAddr(tensor_device_addrs, args_addr_.data(),
-                   io_addr_mem_types, static_cast<size_t>(args_size_)));
   GE_CHK_STATUS_RET(SetTvmTaskZeroCopy(op_desc_, io_addrs_));
   GELOGD("Do InitTVMTask end");
   return SUCCESS;

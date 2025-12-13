@@ -149,21 +149,24 @@ class ModelUtils {
   /// @return std::vector<void*>
   static std::vector<void *> GetOutputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc);
   static std::vector<void *> GetOutputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
-                                            std::vector<uint64_t> &mem_type);
+                                            std::vector<uint64_t> &mem_type,
+                                            const bool has_optional_addr = false);
 
   /// @ingroup ge
   /// @brief Get output address value.
   /// @return std::vector<uint64_t>
   static std::vector<uint64_t> GetOutputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc);
   static std::vector<uint64_t> GetOutputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
-                                                   std::vector<uint64_t> &mem_type);
+                                                   std::vector<uint64_t> &mem_type,
+                                                   const bool has_optional_addr = false);
 
   /// @ingroup ge
   /// @brief Get output data address.
   /// @return std::vector<void*>
   static std::vector<void *> GetOutputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc);
   static std::vector<void *> GetOutputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
-                                                std::vector<uint64_t> &mem_type);
+                                                std::vector<uint64_t> &mem_type,
+                                                const bool has_optional_addr = false);
 
   /// @ingroup ge
   /// @brief Get output data address value.
@@ -177,7 +180,8 @@ class ModelUtils {
   /// @return Status
   static Status GetInputOutputDescAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
                                         const OpDesc::Vistor<GeTensorDescPtr> &tensor_desc_visitor,
-                                        std::vector<void *> &v_addrs);
+                                        std::vector<void *> &v_addrs,
+                                        const bool has_optional_addr = false);
 
   /// @ingroup ge
   /// @brief Get workspace data address.
