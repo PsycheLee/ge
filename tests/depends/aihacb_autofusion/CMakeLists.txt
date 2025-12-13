@@ -120,7 +120,10 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
 target_link_libraries(aihacb_autofusion_stub PRIVATE
         intf_pub
         metadef_headers
+        slog_headers
         mmpa_headers
+        msprof_headers
+        runtime_headers
         json
         ascend_protobuf
         c_sec

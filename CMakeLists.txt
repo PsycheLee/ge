@@ -192,8 +192,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         set(HI_PYTHON python3)
     endif()
     set(TARGET_SYSTEM_NAME "Linux")
-    set(OP_PROTO_DIR ${ASCEND_INSTALL_PATH}/opp/built-in/op_proto/inc)
-
+    set(OP_PROTO_DIR ${AIR_CODE_DIR}/tests/depends/op_stub/op_proto/inc)
     set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
 
     set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)

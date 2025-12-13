@@ -14,7 +14,7 @@
 #include "register/kernel_registry.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include <kernel/memory/mem_block.h>
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "engine/aicpu/kernel/ffts_plus/aicpu_ffts_args.h"
 #include "engine/aicpu/kernel/ffts_plus/aicpu_update_kernel.h"
 #include "engine/aicpu/converter/aicpu_ffts_node_converter.h"

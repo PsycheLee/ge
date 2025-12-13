@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "../graph/ops_stub.h"
-#include "operator_factory.h"
+#include "graph/operator_factory.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "operator_factory_impl.h"

@@ -36,7 +36,7 @@
 #include "utils/taskdef_builder.h"
 #include "hybrid/model/hybrid_model_builder.h"
 #include "ge_running_env/ge_running_env_faker.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/operator_reg.h"

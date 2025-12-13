@@ -10,10 +10,9 @@
 #include "faker/aicpu_taskdef_faker.h"
 #include <cinttypes>
 #include <securec.h>
-#include "cce/aicpu_engine_struct.h"
 #include "faker/task_def_faker.h"
-#include "cce/aicpu_engine_struct.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_engine_struct.h"
+#include "aicpu_task_struct.h"
 #include "faker/aicpu_ext_info_faker.h"
 
 namespace gert {

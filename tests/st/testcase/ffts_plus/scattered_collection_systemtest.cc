@@ -24,7 +24,7 @@
 #include "framework/common/types.h"
 #include "graph/execute/model_executor.h"
 #include "register/hidden_inputs_func_registry.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
 #include "faker/space_registry_faker.h"
