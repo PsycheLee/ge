@@ -72,8 +72,8 @@ HcclResult HcomExecEnqueueAllToAllVC(HcomAllToAllVCParams params, std::function<
 
 HcclResult HcomExecEnqueueGatherAllToAllV(HcomGatherAllToAllVParams params,
                                           std::function<void(HcclResult status)> callback) {
-  HCCL_RUN_INFO("Entry-HcomExecEnqueueGatherAllToAllV:Gather AlltoAllV");
-  return hccl::HcomExecutor::GetInstance().HcomExecEnqueueGatherAllToAllV(params, callback);
+  HCCL_ERROR("HcomExecEnqueueGatherAllToAllV is not supported.");
+  return HCCL_E_NOT_SUPPORT;
 }
 
 namespace hccl {
@@ -128,17 +128,22 @@ HcclResult HcomExecutor::Initialize() {
   CHK_RET(InitGroup());
 
   // 执行器创建stream
-  rtStream_t rtStream = nullptr;  // StreamType::STREAM_TYPE_ONLINE
-  ret = hrtStreamCreateWithFlags(&rtStream, HCCL_STREAM_PRIORITY_HIGH, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC);
-  if (ret == HCCL_SUCCESS) {
-    HCCL_DEBUG("rtStreamCreate ok, streamType STREAM_TYPE_ONLINE");
-    parralMap_[MsgQueueType::OPBASE_QUEUE].stream = const_cast<void *>(rtStream);
-    HCCL_INFO("Construct stream success, ptr[%p]", rtStream);
+  rtStream_t rtStreamOpbase = nullptr;        // StreamType::STREAM_TYPE_ONLINE
+  rtStream_t rtStreamRemoteAccess = nullptr;  // StreamType::STREAM_TYPE_ONLINE
+  if (hrtStreamCreateWithFlags(&rtStreamOpbase, HCCL_STREAM_PRIORITY_HIGH,
+                               RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC) == HCCL_SUCCESS &&
+      hrtStreamCreateWithFlags(&rtStreamRemoteAccess, HCCL_STREAM_PRIORITY_HIGH,
+                               RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC) == HCCL_SUCCESS) {
+    parralMap_[MsgQueueType::OPBASE_QUEUE].stream = const_cast<void *>(rtStreamOpbase);
+    CHK_PTR_NULL(parralMap_[MsgQueueType::OPBASE_QUEUE].stream);
+    parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].stream = const_cast<void *>(rtStreamRemoteAccess);
+    CHK_PTR_NULL(parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].stream);
+    HCCL_INFO("Construct stream success, streamType STREAM_TYPE_ONLINE");
   } else {
     REPORT_PREDEFINED_ERR_MSG("EI0007", std::vector<const char *>({"resource_type", "resource_info"}),
                               std::vector<const char *>({"stream", "streamType: STREAM_TYPE_ONLINE"}));
-    HCCL_ERROR("[Stream]Construct stream failed, errNo[0x%016llx] rtStreamCreate error, ret[%d]",
-               HCCL_ERROR_CODE(HCCL_E_RUNTIME), ret);
+    HCCL_ERROR("[Stream]Construct stream failed, errNo[0x%016llx] rtStreamCreate error",
+               HCCL_ERROR_CODE(HCCL_E_RUNTIME));
   }
 
   bool errorFlag = false;
@@ -150,11 +155,23 @@ HcclResult HcomExecutor::Initialize() {
     CHK_PRT_BREAK(!parralMap_[MsgQueueType::OPBASE_QUEUE].messageProThread,
                   HCCL_ERROR("[Initialize][HcomExecutor]OPBASED MessageProcess threadPtr is Null"), errorFlag = true);
 
+    parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].messageProThread.reset(new (std::nothrow) std::thread(
+        &HcomExecutor::MessageProcessThreadLoop, this, MsgQueueType::REMOTE_ACCESS_QUEUE));
+    CHK_PRT_BREAK(!parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].messageProThread,
+                  HCCL_ERROR("[Initialize][HcomExecutor]REMOTE_ACCESS MessageProcess threadPtr is Null"),
+                  errorFlag = true);
+
     // 启动回调处理线程
     parralMap_[MsgQueueType::OPBASE_QUEUE].callbackNotifyThread.reset(
         new (std::nothrow) std::thread(&HcomExecutor::CallbackNotifyThreadLoop, this, MsgQueueType::OPBASE_QUEUE));
     CHK_PRT_BREAK(!parralMap_[MsgQueueType::OPBASE_QUEUE].callbackNotifyThread,
                   HCCL_ERROR("[Initialize][HcomExecutor]OPBASED callback Notify threadPtr is Null"), errorFlag = true);
+
+    parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].callbackNotifyThread.reset(new (std::nothrow) std::thread(
+        &HcomExecutor::CallbackNotifyThreadLoop, this, MsgQueueType::REMOTE_ACCESS_QUEUE));
+    CHK_PRT_BREAK(!parralMap_[MsgQueueType::REMOTE_ACCESS_QUEUE].callbackNotifyThread,
+                  HCCL_ERROR("[Initialize][HcomExecutor]REMOTE_ACCESS callback Notify threadPtr is Null"),
+                  errorFlag = true);
 
     /* 初始化竞争, 只允许被初始化一次 */
     ret = AtomicInitSet();
@@ -667,69 +684,6 @@ HcclResult HcomExecutor::HcomExecEnqueueAllToAllVC(HcomAllToAllVCParams opInfo, 
   message.SetStatusCallback(callback);
   std::unique_lock<std::mutex> lock(msgMutex_);
   parralMap_[MsgQueueType::OPBASE_QUEUE].messageQueue.push(std::move(message));
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcomExecutor::HcomExecEnqueueGatherAllToAllV(HcomGatherAllToAllVParams params,
-                                                        std::function<void(HcclResult status)> callback) {
-  // 获取通信域
-  HcclComm comm;
-  CHK_RET(GetComm(params.group, &comm));
-  CHK_RET(InitHcclComm(params.group, comm));
-  CHK_SMART_PTR_NULL(parralMap_[MsgQueueType::OPBASE_QUEUE].stream);
-  if (parralMap_[MsgQueueType::OPBASE_QUEUE].shutDown) {
-    HCCL_ERROR("[Exec][EnqueueGatherAlltoAllV]Thread has been shut down, Enqueue AllToAll failed");
-    return HCCL_E_INTERNAL;
-  }
-
-  CHK_PTR_NULL(params.addrInfoCountPerRank);
-  CHK_PTR_NULL(params.recvcounts);
-  CHK_PTR_NULL(params.gatheredbuf);
-  CHK_PTR_NULL(params.rdispls);
-
-  std::unique_lock<std::mutex> lock(msgMutex_);
-  u32 rankSize = 0;
-  CHK_RET(HcomGetRankSize(params.group, &rankSize));
-  std::vector<u64> addrInfoCountPerRank(rankSize, 0);
-  CHK_RET(hrtMemSyncCopy(addrInfoCountPerRank.data(), rankSize * sizeof(u64), params.addrInfoCountPerRank,
-                         rankSize * sizeof(u64), HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
-
-  u64 blockNum = 0;
-  for (u32 index = 0; index < rankSize; index++) {
-    blockNum += addrInfoCountPerRank[index];
-  }
-  if (blockNum != 0) {
-    CHK_PTR_NULL(params.addrInfo);
-  }
-  std::vector<u64> addrInfo(blockNum * NUM_TWO, 0);
-  CHK_RET(hrtMemSyncCopy(addrInfo.data(), addrInfo.size() * sizeof(u64), params.addrInfo, addrInfo.size() * sizeof(u64),
-                         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
-
-  // 执行gather
-  u64 *sendCounts;
-  u64 *sdispls;
-  void *recvCounts;
-  void *rdispls;
-  CHK_RET(AllocGatherAlltoAllMem(sendCounts, sdispls, recvCounts, rdispls, rankSize));
-
-  PushGatherAlltoAllParaToQue(params, sendCounts, sdispls, recvCounts, rdispls, callback);
-
-  CHK_RET(
-      RunGather(addrInfo, addrInfoCountPerRank, rankSize, sendCounts, sdispls, params.gatheredbuf, params.addrLength));
-
-  auto ret = memset_s(recvCounts, rankSize * sizeof(u64), 0, rankSize * sizeof(u64));
-  CHK_PRT_RET(ret != EOK,
-              HCCL_ERROR("[Exec][EnqueueGatherAlltoAllV] mem set failed, count[%lld]", rankSize * sizeof(u64)),
-              HCCL_E_SYSCALL);
-  CHK_RET(hrtMemSyncCopy(recvCounts, rankSize * sizeof(u64), params.recvcounts, rankSize * sizeof(u64),
-                         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
-
-  ret = memset_s(rdispls, rankSize * sizeof(u64), 0, rankSize * sizeof(u64));
-  CHK_PRT_RET(ret != EOK,
-              HCCL_ERROR("[Exec][EnqueueGatherAlltoAllV] mem set failed, count[%lld]", rankSize * sizeof(u64)),
-              HCCL_E_SYSCALL);
-  CHK_RET(hrtMemSyncCopy(rdispls, rankSize * sizeof(u64), params.rdispls, rankSize * sizeof(u64),
-                         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
   return HCCL_SUCCESS;
 }
 

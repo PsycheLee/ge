@@ -366,6 +366,7 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
   const u32 STREAM_CONFIG_NAME = 0;
   const u32 STREAM_CONFIG_REUSE_KEY = 1;
   const u32 STREAM_CONFIG_STREAM_NAMED_ATTRS = 2;
+  const u32 STREAM_ATTACHED_TASK_NUM = 2;
 
   ge::GeAttrValue::NAMED_ATTRS attachedGraphStream;
   ge::GeAttrValue::NAMED_ATTRS attachedGroupStream;
@@ -381,9 +382,12 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
 
   // 添加附属从流暂时规避superKernel场景
   std::string superKernel;
-  CHK_RET(GetSuperKernelFromDesc(node.GetOpDesc(), superKernel));
+  auto const opDesc = node.GetOpDesc();
+  CHK_RET(GetSuperKernelFromDesc(opDesc, superKernel));
   HCCL_INFO("%s SPK, superkernel is %s", __func__, superKernel.c_str());
   if (superKernel == "") {
+    (void)ge::AttrUtils::SetInt(opDesc, ge::ATTR_NAME_HCCL_ATTACHED_TASK_NUM, STREAM_ATTACHED_TASK_NUM);
+    HCCL_INFO("%s HcclOp set STREAM_ATTACHED_TASK_NUM[%u]", __func__, STREAM_ATTACHED_TASK_NUM);  // 从流设置 task_num
     for (auto& config : streamConfigs) {
       std::string name = std::get<STREAM_CONFIG_NAME>(config);
       std::string reuseKey = std::get<STREAM_CONFIG_REUSE_KEY>(config);
@@ -399,7 +403,7 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
 
       attachedStreamInfo.emplace_back(streamAttr);
     }
-    ge::AttrUtils::SetListNamedAttrs(node.GetOpDesc(), ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attachedStreamInfo);
+    ge::AttrUtils::SetListNamedAttrs(opDesc, ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attachedStreamInfo);
   }
   return HCCL_SUCCESS;
 }
@@ -463,8 +467,8 @@ HcclResult HcomOpsKernelBuilder::SetPrivateDefWithTensorInfo(const ge::Node &nod
                                                              HCCL_KERNEL_INFO_PRIVATE_DEF &privateDefBuf,
                                                              domi::TaskDef &taskDef) {
   // 在set_private_def之前，获取tensorInfo
-  int64_t tensorOffset[privateDefBuf.tensorNum] = {0};
-  int64_t tensorSize[privateDefBuf.tensorNum] = {0};
+  int64_t tensorOffset[privateDefBuf.tensorNum];
+  int64_t tensorSize[privateDefBuf.tensorNum];
 
   CHK_RET(GetTensorParamsInfo(node, privateDefBuf.tensorNum, tensorOffset, tensorSize));
   for (u32 i = 0; i < privateDefBuf.tensorNum; i++) {
@@ -473,8 +477,8 @@ HcclResult HcomOpsKernelBuilder::SetPrivateDefWithTensorInfo(const ge::Node &nod
   }
 
   // 获取tensor间缝隙的offset和size
-  int64_t crackOffset[privateDefBuf.tensorNum] = {0};
-  int64_t crackSize[privateDefBuf.tensorNum] = {0};
+  int64_t crackOffset[privateDefBuf.tensorNum];
+  int64_t crackSize[privateDefBuf.tensorNum];
   CHK_RET(GetCrackParamsInfo(node, privateDefBuf.tensorNum, tensorOffset, tensorSize, crackOffset, crackSize));
 
   for (u32 i = 0; i < privateDefBuf.tensorNum; i++) {

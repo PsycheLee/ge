@@ -1991,6 +1991,21 @@ Status ModelManager::LoadCustAicpuSo(const CustAICPUKernelPtr &aicpu_kernel, con
   return SUCCESS;
 }
 
+Status ModelManager::GetCustAicpuSo(const std::string &so_name, CustAICPUKernelPtr &aicpu_kernel) {
+  const std::lock_guard<std::mutex> lk(cust_aicpu_mutex_);
+  for (const auto &iter_so : cust_aicpu_so_) {
+    const auto &iter_so_name = iter_so.second.find(so_name);
+    if (iter_so_name != iter_so.second.end()) {
+      GELOGI("Get cust so for %s success", so_name.c_str());
+      aicpu_kernel = iter_so_name->second.kernel_ptr;
+      return SUCCESS;
+    }
+  }
+
+  aicpu_kernel = nullptr;
+  return FAILED;
+}
+
 Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   GELOGD("Aicpu kernel launch task in, kernel name %s.", kernel_name.c_str());
   const std::lock_guard<std::mutex> lk(cust_aicpu_mutex_);

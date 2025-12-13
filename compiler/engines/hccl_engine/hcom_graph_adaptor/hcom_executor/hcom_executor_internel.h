@@ -136,9 +136,6 @@ class HcomExecutor {
 
   HcclResult HcomExecEnqueueAllToAllVC(HcomAllToAllVCParams opInfo, StatusCallback callback);
 
-  HcclResult HcomExecEnqueueGatherAllToAllV(HcomGatherAllToAllVParams params,
-                                            std::function<void(HcclResult status)> callback);
-
   HcomExecutor(HcomExecutor &) = delete;                   // 禁止拷贝
   HcomExecutor &operator=(const HcomExecutor &) = delete;  // 禁止赋值
   static HcomExecutor &GetInstance();

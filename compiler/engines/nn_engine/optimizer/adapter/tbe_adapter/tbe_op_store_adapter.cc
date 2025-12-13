@@ -808,6 +808,30 @@ void TbeOpStoreAdapter::SetCustomFlag(const ScopeNodeIdMap &fusion_nodes_map) co
   }
 }
 
+bool TbeOpStoreAdapter::CheckOpsPathPrefix(const ScopeNodeIdMap &fusion_nodes_map) const {
+  for (const auto &iter : fusion_nodes_map) {
+    for (const ge::Node *node : iter.second) {
+      if (node == nullptr) {
+        continue;
+      }
+
+      std::string ops_path_name_prefix = "";
+      if (!ge::AttrUtils::GetStr(node->GetOpDesc(), OPS_PATH_NAME_PREFIX, ops_path_name_prefix)) {
+        FE_LOGW("Node[%s]: Failed to get ops_path_name_prefix", node->GetName().c_str());
+        std::string un_supported_reason;
+        if (fe_ops_kernel_info_store_ptr_ == nullptr || !fe_ops_kernel_info_store_ptr_->CheckSupported(
+                                                                node->GetOpDesc(), un_supported_reason)) {
+          FE_LOGE("[ChkSpt][OpChk][Node %s, type %s] This op is not supported inside"
+                  " its implementation. Reason is %s",
+                  node->GetName().c_str(), node->GetType().c_str(), un_supported_reason.c_str());
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 void TbeOpStoreAdapter::GetAutoMode(const ScopeNodeIdMap &fusion_nodes_map, bool &auto_mode) const {
   for (const auto &iter : fusion_nodes_map) {
     for (const ge::Node *node : iter.second) {
@@ -840,6 +864,9 @@ Status TbeOpStoreAdapter::CompileOp(CompileInfoParam &compile_info) {
   }
 
   SetCustomFlag(compile_info.fusion_nodes_map);
+  if (!CheckOpsPathPrefix(compile_info.fusion_nodes_map)) {
+    return FAILED;
+  }
   bool auto_mode = false;
   GetAutoMode(compile_info.fusion_nodes_map, auto_mode);
   FE_LOGD("TbeOpStoreAdapter::Compile Op auto_mode:%d.", auto_mode);
@@ -3093,5 +3120,9 @@ bool TbeOpStoreAdapter::IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKerne
   }
   TileFwkOpInfo::Instance().SetTileFwkOpFlag(op_type, tile_fwk_op_flag);
   return tile_fwk_op_flag;
+}
+
+void TbeOpStoreAdapter::SetOpsKernelInfoStore(const std::shared_ptr<ge::OpsKernelInfoStore> ops_kernel_info_store_ptr) {
+  fe_ops_kernel_info_store_ptr_ = ops_kernel_info_store_ptr;
 }
 }  // namespace fe
