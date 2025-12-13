@@ -17,6 +17,7 @@ include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
 include_directories(${AIR_CODE_DIR}/tests)
+include_directories(${AIR_CODE_DIR}/inc/external)
 
 file(GLOB_RECURSE UT_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/graph/testcase/*.cc")
 file(GLOB_RECURSE FAKE_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/depends/cache_desc_stub/runtime_cache_desc.cc")

@@ -16,7 +16,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "runtime/rt.h"
 #include "single_op/single_op_model.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "single_op/task/tbe_task_builder.h"
 #include "single_op/task/rts_kernel_task_builder.h"
 #include "single_op/task/op_task.h"

@@ -9,7 +9,7 @@
 
 #include "utils/mock_runtime.h"
 #include "securec.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "graph/def_types.h"
 #include "fwk_adpt_struct.h"
 

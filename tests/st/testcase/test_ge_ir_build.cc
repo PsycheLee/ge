@@ -35,7 +35,7 @@
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/tensor_utils.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "ge/ge_ir_build.h"
 #include "graph/utils/graph_utils.h"

@@ -15,7 +15,7 @@
 #include "single_op/task/op_task.h"
 #include "depends/profiler/src/dump_stub.h"
 #include "graph/utils/graph_utils.h"
-#include "aicpu/common/aicpu_task_struct.h"
+#include "aicpu_task_struct.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
