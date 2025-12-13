@@ -27,6 +27,7 @@ message(STATUS "Third party [GTest] not found, start downloading and compiling..
 include(ExternalProject)
 set(gtest_CXXFLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -O2 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 set(gtest_CFLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -O2 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+set(GTEST_SHARED_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared)
 ExternalProject_Add(gtest_shared_build
     URL "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz"
     TLS_VERIFY OFF
