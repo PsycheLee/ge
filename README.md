@@ -9,9 +9,7 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 基于GE图引擎能力，CANN支持如下几种图模式使用场景：PyTorch/TensorFlow框架使能图模式、onnx/pb模型基于图模式执行、基于GE提供的Ascend Graph接口构图、自定义算子入图等，关于这些场景的详细说明可参见[昇腾社区文档-图模式使用介绍](https://hiascend.com/document/redirect/CannCommunityGraphguide)。
 
 ## 版本配套说明
-- 本源码仓会适配CANN软件版本创建相应的标签并发行，关于CANN软件版本与本源码仓中标签的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。**需要注意，为确保您的源码定制开发顺利进行，请选择配套的CANN版本与Gitee标签源码，使用master分支可能存在版本不匹配的风险。**
-
-- 本源码仓支持的固件驱动版本与配套CANN软件支持的固件驱动版本相同，开发者可通过“[昇腾社区-固件与驱动](https://www.hiascend.com/hardware/firmware-drivers/community?product=2&model=28)”页面根据产品型号与CANN软件版本获取配套的固件与驱动。
+- 本源码仓会适配CANN软件版本创建相应的标签并发行，关于CANN软件版本与本源码仓中标签的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。**需要注意，为确保您的源码定制开发顺利进行，请选择配套的CANN版本与GitCode标签源码，使用master分支可能存在版本不匹配的风险。**
 
 ## 目录结构说明
 
@@ -21,11 +19,14 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 ├── base                              # 基础的方法定义
 ├── cmake                             # cmake公共脚本
 ├── compiler                          # 编译时相关目录
+├── dflow                             # DataFlow执行器，提供模型和用户自定义函数串接执行能力
+├── docs                              # 关联文档目录
+├── examples                          # 使用样例目录
+├── graph_metadef                     # 图相关数据结构定义
 ├── inc                               # 头文件
 ├── parser                            # 业界前端框架IR转AIR实现，当前支持tensorflow/onnx/caffe/mindspore
-├── python                            # python实现和API，当前llm-datalist提供python API
-├── runner                            # 编译与执行的在线模式入口
 ├── runtime                           # 运行时相关目录
+├── scripts                           # 打包脚本文件目录
 ├── tests                             # 开发者测试目录
 ```
 
@@ -45,7 +46,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
    以下所列为GE源码编译用到的依赖，其中GCC、Python的安装方法请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)，选择安装场景后，参见“安装CANN > 安装依赖”章节进行相关依赖的安装。
 
-   - GCC >= 7.5.0
+   - GCC >= 7.5.0, 最高不超过gcc10 (建议7.5.0)
 
    - Python3 >= 3.7.5
 
@@ -81,7 +82,13 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt-get install bash
      ```
+  
+   - pybind11
      
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt install pybind11-dev
+     ```
    - graph-easy（可选）
      
      用于绘制简易的ASCII流程图，在日志中输出直观的图结构。
@@ -99,8 +106,8 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      ```shell
      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
      ```
-     若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/ascend-toolkit/latest`路径下。
-   若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/ascend-toolkit/latest`路径下。
+     若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/cann`路径下。
+     若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/cann`路径下。
 
    - 指定路径安装
      ```bash
@@ -111,94 +118,66 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 ## 源码下载
 开发者可通过如下命令下载本仓源码：
 ```bash
-git clone -b ${tag_version} https://gitee.com/ascend/cann-graph-engine-dev.git
-cd cann-graph-engine-dev
-git submodule update --init --recursive
+git clone https://gitcode.com/cann/ge-dev.git
+cd ge-dev
 ```
-- ${tag_version}请替换为具体的标签名称，本源码仓与CANN版本的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。
-- GE源码编译依赖[metadef](https://gitee.com/ascend/metadef)开放仓中源码，`git submodule update --init --recursive`命令会下载metadef仓中的源码到base/metadef目录下。
 
-## 配置环境变量<a name="env_set"></a>
+**配置环境变量**
 
-配置`ASCEND_INSTALL_PATH`环境变量，指定`Ascend-cann-toolkit`安装后相关软件存储路径。
-
-- `Ascend-cann-toolkit`使用root用户、默认路径安装场景，配置示例：
-
-  ```shell
-  export ASCEND_INSTALL_PATH=/usr/local/Ascend/ascend-toolkit/latest
-  ```
-- `Ascend-cann-toolkit`使用非root用户、默认路径安装场景，配置示例：
-
-  ```shell
-  export ASCEND_INSTALL_PATH=$HOME/Ascend/ascend-toolkit/latest
-  ```
-
-- `Ascend-cann-toolkit`指定路径安装场景，若安装路径为${install_path}，配置示例：
-
-  ```shell
-  export ASCEND_INSTALL_PATH=${install_path}/ascend-toolkit/latest
-  ```
-
-**说明：**
-
-若开发者使用IDE CLion进行后续的源码编译与测试用例执行，编译执行前需要进行CLion的CMake配置，详细请参见[CLion配置](#clion_set)。
-
-## 编译第三方库
-
-`cann-graph-engine`仓依赖一些第三方库，依赖的第三方库列表可参见[第三方库依赖](#Third_lib)，在正式编译之前，需要先完成第三方库的编译操作，其命令为：
+根据实际场景，选择合适的命令。
 
 ```bash
-bash build_third_party.sh --output_path=${THIRD_LIB_PATH}
+# 默认路径安装，以root用户为例（非root用户，将/usr/local替换为${HOME}）
+source /usr/local/Ascend/cann/set_env.sh
+# 指定路径安装
+source ${install_path}/cann/set_env.sh
 ```
-
-此命令会在线下载所有依赖的第三方库源码包并执行编译，最终编译结果会复制到`THIRD_LIB_PATH`指定的目录。`THIRD_LIB_PATH`为用户自定义的第三方库编译结果输出目录，建议此目录设置不同于GE源码仓存储目录，便于长期保存、后续编译直接使用。
-
-若不指定`--output_path`，编译结果默认存储到`./output/third_party`目录。
-
-更多`build_third_party.sh`脚本的编译参数可参见[build_third_party.sh编译参数](#Thirdlib_build)。
 
 ## 编译
 
-`GE`提供一键式编译能力，可通过如下命令进行编译：
+- `GE`提供一键式编译能力，可通过如下命令进行编译：
 
-```shell
-bash build.sh --ascend_install_path=${ASCEND_INSTALL_PATH} --ascend_3rd_lib_path=${THIRD_LIB_PATH}
-```
+  ```shell
+  bash build.sh --pkg --<component> --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  ```
+    - --component（必选）：表示子包名称，取值包括`ge-compiler`、`ge-executor`与`dflow-executor`，不同编译参数编译不同子包。
+    - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
 
-- `--ascend_install_path`为开发套件包`Ascend-cann-toolkit`安装后相关软件存储路径，默认值为`/usr/local/Ascend/ascend-toolkit/latest`。
+更多编译参数可以通过`bash build.sh -h`查看。
 
-- `--ascend_3rd_lib_path`为第三方库的编译结果存储目录，默认值为`./output/third_party`。
+编译完成后会在`output/package`目录下生成`cann-<component>_<version>_<arch>.run`软件包。
 
-​       更多编译参数可以通过`bash build.sh -h`查看。
-
-编译完成后会在`output/package`目录下生成`CANN-graph-engine-linux.<arch>.run`软件包。
-
+\<component>表示子包名称，取值包括ge-compiler、ge-executor与dflow-executor。
+\<version>表示版本号。
 \<arch>表示操作系统架构，取值包括x86_64与aarch64。
 
 ## 本地验证（UT/ST）
 
-**说明：`UT/ST`测试用例不支持使用`root`用户执行，请使用非`root`用户执行以下命令。**
-
 编译完成后，用户可进行开发测试（DT：Development Testing ）。
 
-- 编译执行所有的`UT/ST`测试用例：
+- 编译执行`UT`测试用例：
 
   ```shell
-  bash tests/run_test.sh --ascend_install_path=${ASCEND_INSTALL_PATH} --ascend_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行所有的UT测试用例
+  bash tests/run_test.sh --ut --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行特定的UT测试用例
+  bash tests/run_test.sh --ut=${TARGET} --cann_3rd_lib_path=${THIRD_LIB_PATH}
   ````
+    - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
+    - --ut（必选）：可选指定`${TARGET}`编译特定对象的ut测试用例，取值可通过`bash tests/run_test.sh -h`查看。
 
-- 编译执行所有的`UT`测试用例：
+- 编译执行`ST`测试用例：
 
   ```shell
-  bash tests/run_test.sh --ut --ascend_install_path=${ASCEND_INSTALL_PATH} --ascend_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行所有的ST测试用例
+  bash tests/run_test.sh --st --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  #编译执行特定的ST测试用例
+  bash tests/run_test.sh --st=${TARGET} --cann_3rd_lib_path=${THIRD_LIB_PATH}
   ````
+    - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
+    - --st（必选）：可选指定`${TARGET}`编译特定对象的ut测试用例，取值可通过`bash tests/run_test.sh -h`查看。
 
-- 编译执行所有的`ST`测试用例：
-  ```shell
-  bash tests/run_test.sh --st --ascend_install_path=${ASCEND_INSTALL_PATH} --ascend_3rd_lib_path=${THIRD_LIB_PATH}
-  ```
-
-`UT/ST`测试用例编译输出目录分别为`build_ut`、`build_st`，如果想清除历史编译记录，可执行如下操作：
+`UT/ST`测试用例编译输出目录为`build_ut`和`build_st`，如果想清除历史编译记录，可执行如下操作：
 
 ```bash
 rm -rf build_ut/ build_st/ output/ build/
@@ -211,26 +190,26 @@ rm -rf build_ut/ build_st/ output/ build/
 本地验证完成后，可执行如下命令安装编译生成的`GE`软件包。
 
 ```shell
-./CANN-graph-engine-linux.<arch>.run --full --install-path=${install_path}/ascend-toolkit
+./cann-<component>_<version>_<arch>.run --full --install-path=${install_path}
 ```
 请注意：编译时需要将上述命令中的软件包名称替换为实际编译生成的软件包名称。
 安装完成后，用户编译生成的`GE`软件包会替换已安装CANN开发套件包中的`GE`相关软件。
 
 ## 回滚
 
-若您想回退安装的`CANN-graph-engine-linux.<arch>.run`软件包，可执行如下命令。
+若您想回退安装的`cann-<component>_<version>_<arch>.run`软件包，可执行如下命令。
 
   ```shell
-./CANN-graph-engine-linux.<arch>.run --rollback --install-path=${install_path}/ascend-toolkit
+./cann-<component>_<version>_<arch>.run --rollback --install-path=${install_path}
   ```
 
 说明：
 
-1. 执行时需要将上述命令中的软件包名称替换为实际的自定义`CANN-graph-engine`软件包名称。
+1. 执行时需要将上述命令中的软件包名称替换为实际的自定义`cann-<component>_<version>`软件包名称。
 
-2. 若连续多次安装了自定义`CANN-graph-engine`软件包，回退命令仅支持回退到前一次安装`CANN-graph-engine`软件包的状态，例如：
+2. 若连续多次安装了自定义`cann-<component>_<version>`软件包，回退命令仅支持回退到前一次安装`cann-<component>_<version>`软件包的状态，例如：
 
-   安装`CANN开发套件包Ascend-cann-toolkit` -> 安装`CANN-graph-engine自定义软件包1` -> 安装`CANN-graph-engine自定义软件包2`，然后执行回退命令，则仅支持回退到安装`CANN-graph-engine自定义软件包1`的状态。
+   安装`CANN开发套件包Ascend-cann-toolkit` -> 安装`cann-<component>_<version>自定义软件包1` -> 安装`cann-<component>_<version>自定义软件包2`，然后执行回退命令，则仅支持回退到安装`cann-<component>_<version>自定义软件包1`的状态。
 
 ## GE关键技术介绍
 
@@ -244,9 +223,9 @@ rm -rf build_ut/ build_st/ output/ build/
 
 ## 贡献指南
 
-`cann-graph-engine`仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，请参见[cann-community](https://gitee.com/ascend/cann-community/blob/master/README.md)了解行为准则，进行CLA协议签署，了解参与贡献的详细流程。
+`ge-dev`仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，请参见[cann-community](https://gitee.com/ascend/cann-community/blob/master/README.md)了解行为准则，进行CLA协议签署，了解参与贡献的详细流程。
 
-针对`cann-graph-engine`仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
+针对`ge-dev`仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
 
 1. 请输出满足Google编程规范的代码，详细可参见[Google 项目风格指南 ](https://zh-google-styleguide.readthedocs.io/en/latest/)。
 2. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
@@ -271,76 +250,7 @@ rm -rf build_ut/ build_st/ output/ build/
       -DENABLE_GE_ST=ON
       -DENABLE_TEST=True
       -DENABLE_GITEE=True
-      -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
+      -DASCEND_INSTALL_PATH=${ASCEND_HOME_PATH}
       -DASCEND_3RD_LIB_PATH=${THIRD_LIB_PATH}
       ```
-      关于`ASCEND_INSTALL_PATH`的取值说明请参见[配置环境变量](#env_set)。
-
-### build_third_party.sh编译参数<a name="Thirdlib_build"></a>
-build_third_party.sh脚本支持的编译参数如下所示：
-
-- `third_party_pkg_path`：第三方库源码包获取目录。如果指定了此参数，则脚本会从其指定的目录下取第三方库源码包，否则就会在线下载。
-
-- `enable_github`：是否从github下载第三方库源码包。在线下载的第三方库源码包有两个来源，分别是`gitee`和`github`。在线下载第三方库源码包的场景下，如果指定了`enable_github`参数，就会从`github`下载，否则从`gitee`下载。
-
-- `output_path`：编译结果存储目录。第三方库的编译输出结果可以长期保存，不需要每次重新编译，除非所依赖的第三方库有变更。默认值为`./output/third_party`。
-
-您也可以通过`bash build_third_party.sh -h`命令查看脚本选项的详细描述。      
-
-
-### 依赖第三方库<a name="Third_lib"></a>
-
-GE源码编译依赖如下第三方库：
-
-| 依赖库        | 下载地址                                                                                                                                                                                                                      |
-| ------------- |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| abseil-cpp    | [Gitee](https://gitee.com/mirrors/abseil-cpp/repository/archive/20220623.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/abseil/abseil-cpp/archive/refs/tags/20220623.1.tar.gz)                     |
-| benchmark     | [Gitee](https://gitee.com/mirrors/benchmark/repository/archive/v1.5.5.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/benchmark/archive/v1.5.5.tar.gz)                                         |
-| cares         | [Gitee](https://gitee.com/mirrors/c-ares/repository/archive/cares-1_18_1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/c-ares/c-ares/archive/refs/tags/cares-1_18_1.tar.gz)                         |
-| nlohman json  | [Gitee](https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.11.2.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/nlohmann/json/archive/refs/tags/v3.11.2.zip)                            |
-| gtest         | [Gitee](https://gitee.com/mirrors/googletest/repository/archive/release-1.11.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/googletest/archive/release-1.11.0.tar.gz)                       |
-| grpc          | [Gitee](https://gitee.com/mirrors/grpc/repository/archive/v1.41.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/grpc/grpc/archive/refs/tags/v1.41.1.tar.gz)                                         |
-| libjpeg-turbo | [Gitee](https://gitee.com/mirrors/libjpeg-turbo/repository/archive/2.1.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/libjpeg-turbo/libjpeg-turbo/archive/2.1.1.tar.gz)                            |
-| openssl       | [Gitee](https://gitee.com/mirrors/openssl/repository/archive/refs/tags/openssl-3.0.9.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/openssl/openssl/archive/refs/tags/openssl-3.0.9.tar.gz)          |
-| protobuf      | [Gitee](https://gitee.com/mirrors/protobuf_source/repository/archive/v3.14.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/protocolbuffers/protobuf/archive/v3.14.0.tar.gz)                         |
-| pybind11      | [Gitee](https://gitee.com/mirrors/pybind11/repository/archive/v2.10.3.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/pybind/pybind11/archive/refs/tags/v2.10.3.tar.gz)                               |
-| re2           | [Gitee](https://gitee.com/mirrors/re2/repository/archive/2021-11-01.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/re2/archive/refs/tags/2021-11-01.tar.gz)                                   |
-| zlib          | [Gitee](https://gitee.com/mirrors/zlib/repository/archive/v1.2.13.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/madler/zlib/archive/refs/tags/v1.2.13.tar.gz)                                       |
-| symengine     | [Gitee](https://gitcode.com/cann-src-third-party/symengine/releases/download/v0.12.0/symengine-0.12.0.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/symengine/symengine/archive/refs/tags/v0.12.0.zip) |
-| boost         | [Gitee](https://gitcode.com/cann-src-third-party/boost/releases/download/v1.87.0/boost_1_87_0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://codeload.github.com/boostorg/boost/tar.gz/refs/tags/boost-1.87.0)  |
-
-第三方库下载到本地后，请按照如下目录结构存放，压缩包也请按照如下所示命名：
-
-  ```angular2html
- ${User-Defined-Path}
-  └── libs
-      ├── abseil-cpp
-      │   └── abseil-cpp-20220623.1.tar.gz
-      ├── benchmark
-      │   └── v1.5.5.tar.gz
-      ├── cares
-      │   └── c-ares-cares-1_18_1.tar.gz
-      ├── ge_gtest
-      │   └── release-1.11.0.tar.gz
-      ├── ge_nlohmann_json
-      │   └── v3.11.2.zip
-      ├── grpc
-      │   └── grpc-v1.41.1.tar.gz
-      ├── libjpeg-turbo
-      │   └── 2.1.1.tar.gz
-      ├── openssl
-      │   └── openssl-3.0.9.tar.gz
-      ├── protobuf
-      │   └── v3.14.0.tar.gz
-      ├── pybind11
-      │   └── v2.10.3.tar.gz
-      ├── re2
-      │   └── re2-2021-11-01.tar.gz
-      ├── zlib
-      │   └── zlib-v1.2.13.tar.gz
-      ├── symengine
-      │   └── symengine-0.12.0.zip
-      └── boost
-          └── boost_1_87_0.tar.gz
-  ```
-
+      关于`ASCEND_HOME_PATH`的取值说明请参见[配置环境变量](#env_set)。
