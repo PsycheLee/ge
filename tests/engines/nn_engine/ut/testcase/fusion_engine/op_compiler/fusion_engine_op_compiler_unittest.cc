@@ -537,6 +537,10 @@ protected:
       NodePtr relu1_node = graph->AddNode(relu1);
       NodePtr relu2_node = graph->AddNode(relu2);
 
+      ge::AttrUtils::SetStr(conv1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+      ge::AttrUtils::SetStr(conv2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+      ge::AttrUtils::SetStr(relu1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+      ge::AttrUtils::SetStr(relu2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
       GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
       GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
       GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0), relu2_node->GetInDataAnchor(0));
@@ -738,6 +742,8 @@ TEST_F(UTEST_fusion_engine_op_compiler, case_run_compile_process_failed1)
     ge::AttrUtils::SetInt(relu_op, FE_IMPLY_TYPE, static_cast<int>(EN_IMPL_CUSTOM_TBE));
     NodePtr bn_node = graph->AddNode(bn_op);
     NodePtr relu_node = graph->AddNode(relu_op);
+    ge::AttrUtils::SetStr(bn_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
     GraphUtils::AddEdge(bn_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
 
     std::vector<ge::NodePtr> buff_fus_compile_failed_nodes;
@@ -1748,6 +1754,10 @@ TEST_F(UTEST_fusion_engine_op_compiler, run_compile_process_case1) {
   NodePtr conv2_node = graph->AddNode(conv2);
   NodePtr relu1_node = graph->AddNode(relu1);
   NodePtr relu2_node = graph->AddNode(relu2);
+  ge::AttrUtils::SetStr(conv1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(conv2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
@@ -1802,6 +1812,10 @@ TEST_F(UTEST_fusion_engine_op_compiler, run_compile_process_case2) {
   NodePtr relu1_node = graph->AddNode(relu1);
   NodePtr relu2_node = graph->AddNode(relu2);
 
+  ge::AttrUtils::SetStr(conv1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(conv2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
   GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
   GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0), relu2_node->GetInDataAnchor(0));
@@ -1907,6 +1921,10 @@ TEST_F(UTEST_fusion_engine_op_compiler, compile_op_l1_fusion_rollback_case1) {
   NodePtr relu1_node = graph->AddNode(relu1);
   NodePtr relu2_node = graph->AddNode(relu2);
 
+  ge::AttrUtils::SetStr(conv1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(conv2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
   GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
   GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0), relu2_node->GetInDataAnchor(0));

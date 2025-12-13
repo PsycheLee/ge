@@ -721,6 +721,8 @@ TEST_F(STEST_FE_TBE_COMPILER, case_tbe_op_compiler_success) {
 
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -824,6 +826,8 @@ TEST_F(STEST_FE_TBE_COMPILER, case_tbe_op_compiler_get_json_file_path_failed) {
 
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -875,6 +879,8 @@ TEST_F(STEST_FE_TBE_COMPILER, case_tbe_op_compile_fusion_op_failed) {
 
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -927,6 +933,8 @@ TEST_F(STEST_FE_TBE_COMPILER, case_tbe_op_compile_l1_fusion_op_failed) {
   ge::AttrUtils::SetBool(weight_op_desc2, NEED_RE_PRECOMPILE, true);
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -1281,6 +1289,8 @@ TEST_F(STEST_FE_TBE_COMPILER, tbe_op_parallel_compiler_success) {
 
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -1332,6 +1342,8 @@ TEST_F(STEST_FE_TBE_COMPILER, tbe_op_parallel_compiler_unknown_shape_success) {
 
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -1383,6 +1395,8 @@ TEST_F(STEST_FE_TBE_COMPILER, tbe_op_parallel_compiler_unknown_shape_success_not
 
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
 
   std::vector<ge::Node *> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
@@ -2606,6 +2620,8 @@ TEST_F(STEST_FE_TBE_COMPILER, case_fusion_compile_check_success) {
   weight_op_desc2->AddOutputDesc(weight_desc1);
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
   std::vector<ge::Node*> vector_node_ptr;
   vector_node_ptr.emplace_back(Node1.get());
   vector_node_ptr.emplace_back(Node2.get());
@@ -2648,6 +2664,8 @@ TEST_F(STEST_FE_TBE_COMPILER, case_fusion_compile_check_fail) {
   weight_op_desc2->AddOutputDesc(weight_desc1);
   NodePtr Node1 = graph->AddNode(weight_op_desc1);
   NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  ge::AttrUtils::SetStr(Node1->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(Node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
   (void)ge::AttrUtils::SetInt(Node1->GetOpDesc(), SCOPE_ID_ATTR, 1);
   (void)ge::AttrUtils::SetInt(Node2->GetOpDesc(), SCOPE_ID_ATTR, 1);
   std::vector<ge::Node*> vector_node_ptr;
