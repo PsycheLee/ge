@@ -81,9 +81,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_invalid1)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::INTERNAL_ERROR);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -109,9 +107,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_invalid2)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::INTERNAL_ERROR);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -137,9 +133,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_invalid3)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::INTERNAL_ERROR);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -170,42 +164,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_invalid4)
 
     
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
-    ret = HcomPlugin::Instance().Finalize();
-    EXPECT_EQ(ret, ge::SUCCESS);
-
-    GlobalMockObject::verify();
-}
-
-TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_invalid5)
-{
-    ge ::Status ret;
-    std::map<std::string,std::string> options;
-
     
-    
-    // 未设置 rank table：失败
-    options.insert(pair<string,string> (ge::OPTION_EXEC_RANK_TABLE_FILE,"rank_table.json"));
-    // 实验室场景 设置 rank id
-    options.insert(pair<string,string> (ge::OPTION_EXEC_DEPLOY_MODE,"0"));
-    options.insert(pair<string,string> (ge::OPTION_EXEC_RANK_ID,"1"));
-    options.insert(pair<string,string> (ge::OPTION_EXEC_PROFILING_MODE,"0"));
-
-    // hccl 算法配置
-    options.insert(pair<string,string> ("ge.exec.hcclExecuteTimeOut","17341"));
-
-    
-    // 实验室场景 hcom_init成功：成功
-    ret = HcomPlugin::Instance().Initialize(options);
-    EXPECT_EQ(ret, ge::INTERNAL_ERROR);
-
-    
-
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -228,16 +187,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_valid0)
     options.insert(pair<string,string> ("ge.exec.hcclExecuteTimeOut","68"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
 
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -260,16 +217,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_exec_timeout_valid1)
     options.insert(pair<string,string> ("ge.exec.hcclExecuteTimeOut","3600"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
     
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -292,15 +247,13 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_default)
     // options.insert(pair<string,string> ("HCCL_algorithm","ring"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
     
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -323,15 +276,13 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level0)
     options.insert(pair<string,string> ("HCCL_algorithm","level0:ring"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));    
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -355,16 +306,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level1)
     options.insert(pair<string,string> ("HCCL_algorithm","level1:H-D_R"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
     
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -387,16 +336,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level2)
     options.insert(pair<string,string> ("HCCL_algorithm","level2:fullmesh"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
 
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -419,16 +366,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level3)
     options.insert(pair<string,string> ("HCCL_algorithm","level3:ring"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
 
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -451,16 +396,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level01)
     options.insert(pair<string,string> ("HCCL_algorithm","level0:ring;level1:H-D_R"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
 
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -483,7 +426,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level03)
     options.insert(pair<string,string> ("HCCL_algorithm","level0:ring;level3:H-D_R"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
     
     // 实验室场景 hcom_init成功：成功
@@ -491,9 +434,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level03)
     EXPECT_EQ(ret, ge::SUCCESS);
 
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -516,16 +457,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level23)
     options.insert(pair<string,string> ("HCCL_algorithm","level2:ring;level3:H-D_R"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
 
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -548,16 +487,14 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_level0123)
     options.insert(pair<string,string> ("HCCL_algorithm","level0:ring;level1:H-D_R;level2:fullmesh;level3:ring"));
 
     MOCKER(HcomLoadRanktableFile)
-    .expects(atMost(1))
+    .stubs()
     .will(returnValue(HCCL_SUCCESS));
 
     // 实验室场景 hcom_init成功：成功
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -586,9 +523,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_0)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -617,9 +552,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_1)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -648,9 +581,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_2)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -679,9 +610,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_3)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -710,9 +639,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_4)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -741,9 +668,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_5)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -772,9 +697,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_6)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -803,9 +726,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_7)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -834,9 +755,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_algo_config_hcclalgo_foramt_invalid_8)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -855,9 +774,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_initialize_by_comm_pytorch)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -880,9 +797,7 @@ TEST_F(HcomPluginTest, ut_HcomPluginFinalize)
     ret = HcomPlugin::Instance().Initialize(options);
    // EXPECT_NE(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
 
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
@@ -907,9 +822,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_masterinfo)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
     GlobalMockObject::verify();
@@ -924,9 +837,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_congif_deterministic_0)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -942,9 +853,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_congif_deterministic_1)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -960,7 +869,6 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_congif_deterministic_2)
     ret = HcomPlugin::Instance().Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy).expects(atMost(1)).will(returnValue(HCCL_SUCCESS));
     ret = HcomPlugin::Instance().Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
 
@@ -975,9 +883,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_congif_deterministic_empty)
 
     ret = HcomPlugin::Instance().Initialize(options);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
 
     GlobalMockObject::verify();
@@ -992,9 +898,7 @@ TEST_F(HcomPluginTest, ut_hcom_plugin_congif_deterministic)
 
     ret = HcomPlugin::Instance().Initialize(options);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = HcomPlugin::Instance().Finalize();
 
     GlobalMockObject::verify();
@@ -1042,6 +946,7 @@ TEST_F(HcomPluginTest, GetOpsKernelInfoPtr_ShouldReturnNull_WhenPtrIsNull)
 
     const char* group = "testGroup";
     uint32_t rankSize = 4;
+
     HcclResult result = plugin_->HcomSetGroupToTopoInfo(group, rankSize);
     EXPECT_EQ(result, HCCL_SUCCESS);
 

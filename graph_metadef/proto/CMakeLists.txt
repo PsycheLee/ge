@@ -57,7 +57,7 @@ set(METADEF_GRAPH_PROTO_SRCS
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/task_mobile.pb.cc"
         )
 
-if(NOT DEFINED BUILD_COMPONENT)
+if(NOT DEFINED BUILD_COMPONENT AND NOT ENABLE_LLT_PKG)
     list(APPEND METADEF_GRAPH_PROTO_SRCS
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/dump_task.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/op_mapping.pb.cc"
