@@ -77,7 +77,7 @@ class BaseAlignmentStrategy {
                                   std::queue<ge::Node *> &node_queue);
 
   static ge::Status AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph);
-  ge::Status CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr, bool &is_no_need_pad);
+  ge::Status CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr, bool &is_no_need_pad) const;
   ge::Status AddPadForAlignmentConflictNode(ascir::ImplGraph &impl_graph);
   // 多输入elewise,有一个fix,需要向上传递fix状态,防止输入链路上被后续节点刷成align
   ge::Status BackPropagateFixUnAlignType(const ge::AscNodePtr &node);

@@ -120,6 +120,16 @@ bool IsNeedFfts() {
   GE_ASSERT_NOTNULL(backend_spec);
   return backend_spec->pgo_spec.need_ffts;
 }
+
+ge::Status GetApiTilingDataAndFieldName(const ascir::NodeView& node, std::vector<std::string> &api_tiling_field_names, std::string &tiling_field_name) {
+  std::string device_type_name;
+  if (ge::SUCCESS != GetApiTilingTypeName(node, device_type_name) ||
+      (ge::SUCCESS != GetApiTilingFieldName(node, tiling_field_name))) {
+    return ge::FAILED;
+  }
+  GE_ASSERT_SUCCESS(TilingData::GetApiTilingDataName(node, api_tiling_field_names));
+  return ge::SUCCESS;
+}
 }
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
@@ -1874,11 +1884,28 @@ void codegen::TilingLib::GenTqueTbufTmpBufFuncSingleGroup(const std::set<int64_t
   }
 }
 
+void TilingLib::GenApiTilingDataFuncSingleGroup(const ge::AscGraph &graph, size_t tiling_key_id,
+                                                std::stringstream &ss) const {
+  for (const auto &node : graph.GetAllNodes()) {
+    std::vector<std::string> node_with_api_tiling;
+    std::string tiling_field_name;
+    if (ge::SUCCESS != GetApiTilingDataAndFieldName(node, node_with_api_tiling, tiling_field_name)) {
+      continue;
+    }
+    for (const auto &tiling_data_name : node_with_api_tiling) {
+      ss << "    out_file << sizeof(it->" << tiling_field_name << "_" << tiling_key_id << "." << tiling_data_name
+         << ") << \" \" << it->" << tiling_field_name << "_" << tiling_key_id << "." << tiling_data_name
+         << " << \";\";" << std::endl;
+    }
+  }
+}
+
 void TilingLib::GenSavePGOSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) const {
   std::unordered_set<std::string> size_var_names;
   std::set<int64_t> q_ids;
   std::set<int64_t> b_ids;
   std::set<std::string> tmp_tbuf_names;
+  size_t tiling_key_id = 0UL;
   for (auto graph : schedule_group.impl_graphs) {
     for (auto size : graph.GetAllSizeVar()) {
       if (size->expr.IsConstExpr()) {
@@ -1893,6 +1920,8 @@ void TilingLib::GenSavePGOSingleGroup(const ascir::ScheduleGroup &schedule_group
     }
     TilingData::GetTqueAndTbufId(graph, q_ids, b_ids);
     TilingData::GetTmpBufName(graph, tmp_tbuf_names);
+    GenApiTilingDataFuncSingleGroup(graph, tiling_key_id, ss);
+    tiling_key_id++;
   }
   GenTqueTbufTmpBufFuncSingleGroup(q_ids, b_ids, tmp_tbuf_names, ss);
 }
@@ -1923,6 +1952,22 @@ void TilingLib::GenTqueTbufTmpBufFuncMultiGroup(const std::set<int64_t>& q_ids, 
   }
 }
 
+void TilingLib::GenApiTilingDataFuncMultiGroup(const ge::AscGraph &graph, const std::string &filed_name,
+                                               size_t tiling_key_id, std::stringstream &ss) const {
+  for (const auto &node : graph.GetAllNodes()) {
+    std::vector<std::string> node_with_api_tiling;
+    std::string tiling_field_name;
+    if (ge::SUCCESS != GetApiTilingDataAndFieldName(node, node_with_api_tiling, tiling_field_name)) {
+      continue;
+    }
+    for (const auto &tiling_data_name : node_with_api_tiling) {
+      ss << "    out_file << sizeof(it->" << filed_name << "." << tiling_field_name << "_" << tiling_key_id << "."
+         << tiling_data_name << ") << \" \" << it->" << filed_name << "." << tiling_field_name << "_"
+         << tiling_key_id << "." << tiling_data_name << " << \";\";" << std::endl;
+    }
+  }
+}
+
 void TilingLib::GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_id,
                                             const std::vector<ascir::ScheduleGroup> &schedule_groups,
                                             std::stringstream &ss) const {
@@ -1947,7 +1992,8 @@ void TilingLib::GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_i
     ss << "    out_file << sizeof(it->" + filed_name + ".tiling_key) << \" \" << it->" + filed_name +
               ".tiling_key << \";\";"
        << std::endl;
-    for (auto graph : schedule_groups[i].impl_graphs) {
+    size_t tiling_key_id = 0UL;
+    for (const auto &graph : schedule_groups[i].impl_graphs) {
       for (auto size : graph.GetAllSizeVar()) {
         if (size->expr.IsConstExpr()) {
           continue;
@@ -1961,6 +2007,8 @@ void TilingLib::GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_i
       }
       TilingData::GetTqueAndTbufId(graph, q_ids, b_ids);
       TilingData::GetTmpBufName(graph, tmp_tbuf_names);
+      GenApiTilingDataFuncMultiGroup(graph, filed_name, tiling_key_id, ss);
+      tiling_key_id++;
     }
     GenTqueTbufTmpBufFuncMultiGroup(q_ids, b_ids, tmp_tbuf_names, filed_name, ss);
   }
@@ -2390,27 +2438,28 @@ std::string TilingLib::CalculateTensorMemorySizeStr(const ascir::TensorAttr &ten
     return "0";
   }
   ge::Expression type_size = it->second;
-  //  sum_i((repeat[i] - 1) * strides[i]) + 1
-  ge::Expression offset = ge::Expression::Parse("0");
-  ge::Expression one = ge::Expression::Parse("1");
-  for (size_t i = 0; i < tensor.attr.repeats.size() && i < tensor.attr.strides.size(); ++i) {
-    // (repeat[i] - 1) * strides[i]
-    ge::Expression repeat_minus_one = ge::sym::Sub(tensor.attr.repeats[i], one);
-    ge::Expression term = ge::sym::Mul(repeat_minus_one, tensor.attr.strides[i]);
-    offset = ge::sym::Add(offset, term);
+  if (tensor.attr.repeats.empty() || tensor.attr.strides.empty()) {
+    GELOGE(ge::GRAPH_FAILED, "Empty repeats or strides for tensor when calculating memory size");
+    return "0";
   }
-  //  (offset + 1) * element_size
-  ge::Expression total_elements = ge::sym::Add(offset, one);
-  ge::Expression result = ge::sym::Mul(total_elements, type_size);
-  return std::string(result.Simplify().Str().get());
+  // use repeats[0] * strides[0] * element_size
+  ge::Expression element_size = ge::sym::Mul(tensor.attr.repeats[0], tensor.attr.strides[0]).Simplify();
+  ge::Expression need_malloc_size = ge::sym::Mul(element_size, type_size).Simplify();
+  GELOGD("Tensor element size: %s, need malloc size: %s", element_size.Str().get(), need_malloc_size.Str().get());
+  return std::string(need_malloc_size.Str().get());
 }
 
 std::string TilingLib::PGOSearchTensorMallocDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   int index = 0;
   for (auto &input : fused_schedule_result.input_nodes) {
-    ss << "  size_t input" << index << "_size = " << CalculateTensorMemorySizeStr(input->outputs[0]) << ";"
-       << std::endl;
+    if (input->GetOutNodesPtr().empty()) {
+      continue;
+    }
+    ge::Node *out_node = input->GetOutNodesPtr()[0];
+    ge::AscNode *asc_out_node = static_cast<ge::AscNode *>(out_node);
+    ss << "  size_t input" << index << "_size = "
+       << CalculateTensorMemorySizeStr(asc_out_node->outputs[0]) << ";" << std::endl;
     ss << "  ret = aclrtMalloc(&input" << index << ", input" << index << "_size, ACL_MEM_MALLOC_HUGE_FIRST);"
        << std::endl;
     ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
@@ -2422,8 +2471,13 @@ std::string TilingLib::PGOSearchTensorMallocDef(const ascir::FusedScheduledResul
   index = 0;
   for (auto &output : fused_schedule_result.output_nodes) {
     if (IsOps<Output>(output)) {
-      ss << "  size_t output" << index << "_size = " << CalculateTensorMemorySizeStr(output->inputs[0]) << ";"
-         << std::endl;
+      if (output->GetInNodesPtr().empty()) {
+        continue;
+      }
+      ge::Node *in_node = output->GetInNodesPtr()[0];
+      ge::AscNode *asc_in_node = static_cast<ge::AscNode *>(in_node);
+      ss << "  size_t output" << index << "_size = "
+         << CalculateTensorMemorySizeStr(asc_in_node->inputs[0]) << ";" << std::endl;
       ss << "  ret = aclrtMalloc(&output" << index << ", output" << index << "_size, ACL_MEM_MALLOC_HUGE_FIRST);"
          << std::endl;
       ss << "  if (ret != ACL_SUCCESS) {" << std::endl;

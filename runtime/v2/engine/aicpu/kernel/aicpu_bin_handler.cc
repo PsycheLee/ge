@@ -13,6 +13,7 @@
 #include "common/checker.h"
 #include "graph/ge_error_codes.h"
 #include "graph/utils/file_utils.h"
+#include "graph/load/model_manager/model_manager.h"
 #include "framework/common/debug/log.h"
 #include "runtime/dev.h"
 #include "runtime/context.h"
@@ -209,8 +210,9 @@ ge::OpKernelBinPtr CustBinHandlerManager::GetKernelBin(const std::string &so_nam
     ge::OpKernelBinPtr kernel_bin = nullptr;
     (void)GetCustAicpuBinFromFile(so_name, kernel_bin);
     if (kernel_bin == nullptr) {
-      GELOGE(ge::FAILED, "Get cust aicpu bin failed, so=%s", so_name.c_str());
-      return nullptr;
+      GELOGI("Get cust aicpu bin from model, so=%s", so_name.c_str());
+      (void)ModelManager::GetInstance().GetCustAicpuSo(so_name, kernel_bin);
+      return kernel_bin;
     }
 
     kernel_manager_.emplace(so_name, kernel_bin);

@@ -816,7 +816,7 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
         mem_type.push_back(kFixMemType);
       }
       GELOGD("%s is an optional output, has option addr:%d.",
-        tensor_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
+        op_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
       continue;
     }
     // var addr
@@ -912,7 +912,7 @@ Status ModelUtils::GetInputOutputDescAddrs(const RuntimeParam &model_param, cons
         tensor_cnt++;
       }
       GELOGD("%s is an optional output, has option addr:%d.",
-        tensor_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
+        op_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
       continue;
     }
     int64_t mem_offset;

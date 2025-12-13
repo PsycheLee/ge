@@ -726,7 +726,7 @@ Status BufQueAllocator::TopoSortByLoadPriority(ge::AscGraph &graph) {
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
   std::unordered_set<ge::Node *> priority_sequences;
   for (const auto &node : graph.GetAllNodes()) {
-    if (!ScheduleUtils::IsLoad(node) || node->GetOutDataNodes().size() > 1UL) {
+    if (!ScheduleUtils::IsLoad(node) || node->GetOutDataNodesSize() > 1UL) {
       continue;
     }
     auto load_after = node->GetOutDataNodesPtr()[0];

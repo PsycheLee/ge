@@ -64,7 +64,7 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
       ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);";
       return ss.str();
     }
-    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
+    for (size_t i = 0U;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
       ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, " << "graph" << std::to_string(i) << "_tiling_key);";
       if (i < (fused_schedule_result.node_idx_to_scheduled_results.size() - 1U)) {
         ss << std::endl;
@@ -80,7 +80,7 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
         (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {
     common_tiling_fileds.push_back("tiling_key");
   } else {
-    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
+    for (size_t i = 0U;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
       common_tiling_fileds.push_back("graph" + std::to_string(i) + "_tiling_key");
     }
   }
@@ -131,7 +131,6 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
       auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
       uint64_t results_size = scheduled_results.size();
       for (uint64_t j = 0; j < results_size; j++) {
-        uint64_t group_size = scheduled_results[j].schedule_groups.size();
         this->ProcessMultiGroup(j, i, scheduled_results[j].schedule_groups, ss1, ss2);
         GELOGI("TilingCaseId:ProcessMultiGroup\n");
       }
@@ -201,15 +200,13 @@ std::string codegen::TilingData::ClassRegister() {
   return ss.str();
 }
 
-
-std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
-                                                               const ascir::NodeView& node) {
+ge::Status codegen::TilingData::GetApiTilingDataName(const ascir::NodeView& node, std::vector<std::string>& api_tiling_data_names) {
   // transpose api tiling data包含的字段：
   // param0, param1, param2, ... param17
-  std::vector<std::string> transpose_params = {"param0", "param1", "param2", "param3", "param4", "param5", "param6", "param7",
+  const std::vector<std::string> transpose_params = {"param0", "param1", "param2", "param3", "param4", "param5", "param6", "param7",
                                                "param8", "param9", "param10", "param11", "param12", "param13",
                                                "param14", "param15", "param16", "param17"};
-  std::vector<std::string> pad_params = {"srcHeight", "srcWidth", "srcOriWidth", "widthWithoutLastBlock", "blocksPerRow",
+  const std::vector<std::string> pad_params = {"srcHeight", "srcWidth", "srcOriWidth", "widthWithoutLastBlock", "blocksPerRow",
                                          "heightTiling", "heightFractal", "heightFractalTail", "mainLoopOffset",
                                          "tailBlockOffset", "tmpBuffer1BlockNum", "tmpBuffer1RowNum",
                                          "tmpBuffer2Offset", "widthTiling", "widthFractal", "widthFractalTail",
@@ -218,14 +215,26 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
                                          "brcbFractalTailRepeatTimes", "brcbFractalTailRepeatTimesTail", "reserved"};
   std::map<std::string, std::vector<std::string>> node_with_api_tiling = {{"Transpose", transpose_params},
                                                                           {"Pad", pad_params}};
-  if (node_with_api_tiling.find(node->GetType()) == node_with_api_tiling.end()) {
+  auto it = node_with_api_tiling.find(node->GetType());
+  if (it == node_with_api_tiling.end()) {
     GELOGE(ge::FAILED, "not supported const api tilingdata node type:%s.", node->GetType().c_str());
+    return ge::FAILED;
+  }
+
+  api_tiling_data_names.assign(it->second.begin(), it->second.end());
+  return ge::SUCCESS;
+}
+
+std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
+                                                               const ascir::NodeView& node) {
+  std::vector<std::string> node_with_api_tiling;
+  if (GetApiTilingDataName(node, node_with_api_tiling) != ge::SUCCESS) {
     return "";
   }
 
   std::stringstream ss;
   bool is_first = true;
-  for (auto &param : node_with_api_tiling[node->GetType()]) {
+  for (auto &param : node_with_api_tiling) {
     std::string param_func_str = GetNameOfGenTilingDataFieldConstDefFunc(param);
     std::string param_func_str_simple = GetNameOfGenTilingDataFieldConstValueFuncSimple(param);
     std::string param_def = param_func_str + "_field_def";
@@ -346,7 +355,7 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
   std::set<int64_t> q_ids;
   std::set<int64_t> b_ids;
   std::set<std::string> tmp_tbuf_names;
-  for (int i = 0; i < schedule_group.impl_graphs.size(); i++) {
+  for (size_t i = 0U; i < schedule_group.impl_graphs.size(); i++) {
     auto &graph = schedule_group.impl_graphs[i];
     for (auto size : graph.GetAllSizeVar()) {
       if (size->expr.IsConstExpr()) {

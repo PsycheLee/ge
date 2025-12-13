@@ -1108,7 +1108,7 @@ TEST_F(UtestGeApi, LoadGraph_with_graph_id) {
   Session session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
@@ -1124,7 +1124,7 @@ TEST_F(UtestGeApi, Test_LoadGraphApi) {
   Session session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 

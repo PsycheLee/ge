@@ -40,8 +40,8 @@ constexpr int64_t kDefaultOffset = 0;
 constexpr int32_t kFirstElementIndex = 0;
 constexpr int32_t kIndentWidth = 2;
 constexpr const char_t *kBinFileValues = "value_bins";
-constexpr const char_t *kBinIdValue = "value_bin_id";
-constexpr const char_t *kBinFilePathValue = "value_bin_file";
+const std::string kBinIdValue = "value_bin_id";
+const std::string kBinFilePathValue = "value_bin_file";
 constexpr const char_t *kTmpWeightDir = "tmp_weight_";
 constexpr const char_t *kMetaFileName = "meta.json";
 constexpr const char_t *kAttrDtype = "dtype";
@@ -136,7 +136,7 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
   std::ifstream ifs(real_path, std::ifstream::binary);
   if (!ifs.is_open()) {
     GELOGE(FAILED, "[Open][File] %s failed.", file_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+    (void)REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
                        std::vector<const char *>({file_path.c_str(), "Open file failed"}));
     return FAILED;
   }
@@ -364,7 +364,7 @@ Status FileConstantUtils::ConvertFileConstToConst(const ComputeGraphPtr &compute
       GE_CHK_STATUS_RET_NOLOG(ConvertFileConstToConst(node));
       return SUCCESS;
     });
-    fut_rets.emplace_back(std::move(fut));
+    (void)fut_rets.emplace_back(std::move(fut));
   }
   for (auto &fut : fut_rets) {
     GE_CHK_STATUS_RET(fut.get(), "Failed to convert fileconstant to const, graph:%s", compute_graph->GetName().c_str());
@@ -424,7 +424,7 @@ Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap
                         "Failed to save weight to file, node[%s], weight size:%zu", const_name.c_str(), size);
       return SUCCESS;
     });
-    fut_rets.emplace_back(std::move(fut));
+    (void)fut_rets.emplace_back(std::move(fut));
   }
   for (auto &fut : fut_rets) {
     GE_CHK_STATUS_RET(fut.get(), "Failed to save weight to file");
@@ -466,7 +466,7 @@ Status FileConstantUtils::SaveWeightToOneFileWithReuse(const ConstNodeWeightHash
     return FAILED;
   }
 
-  ofs.seekp(0, std::ios::end);
+  (void)ofs.seekp(0, std::ios::end);
   size_t offset = static_cast<size_t>(ofs.tellp());
 
   size_t new_weights_written = 0;
@@ -484,8 +484,8 @@ Status FileConstantUtils::SaveWeightsAndMetadata(const ConstNodeWeightHashMap &c
                                                   FileConstantMeta &meta, std::ofstream &ofs,
                                                   const std::string &weight_path, size_t &offset,
                                                   size_t &new_weights_written, size_t &reused_weights_count) {
-  new_weights_written = 0;
-  reused_weights_count = 0;
+  new_weights_written = 0UL;
+  reused_weights_count = 0UL;
   for (const auto &const_and_weight_hash : const_to_weight_hash_map) {
     const auto &weight = const_and_weight_hash.second.first;
     const auto &weight_hash = const_and_weight_hash.second.second;
@@ -513,27 +513,29 @@ Status FileConstantUtils::SaveWeightsAndMetadata(const ConstNodeWeightHashMap &c
 Status FileConstantUtils::WriteWeightWithPadding(std::ofstream &ofs, const uint8_t *weight_data_ptr,
                                                  const size_t size, size_t &offset) {
   // 写入权重数据
-  ofs.write(reinterpret_cast<const char*>(weight_data_ptr), size);
+  (void)ofs.write(reinterpret_cast<const char*>(weight_data_ptr), static_cast<std::streamsize>(size));
   if (!ofs.good()) {
     GELOGE(FAILED, "Failed to write weight data to file");
     return FAILED;
   }
 
   // 写入填充数据以对齐512字节边界
-  uint aligns = 512;
-  size_t padding = MemSizeAlign(size, aligns) - size;
+  constexpr uint aligns = 512;
+  const size_t padding = MemSizeAlign(size, aligns) - size;
   if (padding > 0) {
-    static const char zeros[512] = {0};  // 预分配512字节的零值缓冲区
+    static constexpr std::array<char, 512> zeros = {'\0'};  // 预分配512字节的零值缓冲区
     const size_t padding_blocks = padding / aligns;
     const size_t padding_remainder = padding % aligns;
 
     // 批量写入512字节块
-    for (size_t i = 0; i < padding_blocks; ++i) {
-      ofs.write(zeros, aligns);
+    size_t i = 0;
+    while (i < padding_blocks) {
+      (void)ofs.write(zeros.data(), static_cast<std::streamsize>(aligns));
+      ++i;
     }
     // 写入剩余字节
     if (padding_remainder > 0) {
-      ofs.write(zeros, padding_remainder);
+      (void)ofs.write(zeros.data(), static_cast<std::streamsize>(padding_remainder));
     }
 
     if (!ofs.good()) {
@@ -543,6 +545,10 @@ Status FileConstantUtils::WriteWeightWithPadding(std::ofstream &ofs, const uint8
   }
 
   // 更新偏移量（当前写入位置）
+  if (offset > (std::numeric_limits<size_t>::max() - size - padding)) {
+    GELOGE(FAILED, "Failed to update offset");
+    return FAILED;
+  }
   offset += size + padding;
   return SUCCESS;
 }
@@ -569,7 +575,7 @@ Status FileConstantUtils::ConvertToFileConstants(const ConstNodeWeightHashMap &c
     (void)const_op->DelAttr(ATTR_NAME_WEIGHTS);
     const auto &output_desc = const_op->GetOutputDesc(0U);
     const auto &weight_path = meta.hash_to_weight_file.at(weight_hash);
-    const int64_t offset = all_in_one ? meta.hash_to_weight_offset.at(weight_hash) : kDefaultOffset;
+    const int64_t offset = all_in_one ? static_cast<int64_t>(meta.hash_to_weight_offset.at(weight_hash)) : kDefaultOffset;
     SetFileConstantPath(const_op, weight_path, offset, static_cast<int64_t>(weight_length));
     (void)AttrUtils::SetDataType(const_op, kAttrDtype, output_desc.GetDataType());
     (void)AttrUtils::SetListInt(const_op, kAttrShape, output_desc.GetShape().GetDims());

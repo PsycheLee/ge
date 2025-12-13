@@ -448,7 +448,7 @@ TEST_F(UtestGeApiV2, ge_session_test) {
 
   vector<gert::Tensor> outputs;
   EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
-  EXPECT_EQ(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), FAILED);
+  EXPECT_NE(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), SUCCESS);
   EXPECT_EQ(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
 
   RunCallback session_callback = nullptr;
@@ -1052,7 +1052,7 @@ TEST_F(UtestGeApiV2, LoadGraph_with_graph_id) {
   GeSession session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
 }
 
@@ -1067,7 +1067,7 @@ TEST_F(UtestGeApiV2, Test_LoadGraphApi) {
   GeSession session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
 }
 

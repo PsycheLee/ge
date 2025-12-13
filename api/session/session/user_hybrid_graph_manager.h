@@ -31,10 +31,13 @@ class UserHybridGraphManager {
  public:
   explicit UserHybridGraphManager(UserGraphsManager &user_graph_manager) : user_graph_manager_(user_graph_manager) {}
   Status AddGraph(uint32_t user_graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
-  Status BuildGraph(uint32_t user_graph_id, const std::vector<ge::Tensor> &inputs);
-  Status RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs, const RunAsyncCallback &callback);
+  Status BuildGraph(uint32_t user_graph_id, const std::vector<GeTensor> &inputs, uint64_t session_id);
+  Status RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs, uint64_t session_id,
+      const RunAsyncCallback &callback);
   Status RemoveGraph(uint32_t user_graph_id);
   bool IsGraphNeedRebuild(uint32_t user_graph_id);
+  bool GetCompiledFlag(uint32_t user_graph_id);
+  void SetCompiledFlag(uint32_t user_graph_id, bool flag);
   Status Finalize();
  private:
   bool IsHybridMode(const std::map<std::string, std::string> &options) const;
@@ -55,6 +58,7 @@ class UserHybridGraphManager {
   std::map<uint32_t, HybridDynamicDimsInfo> dynamic_dims_info_map_;
   uint32_t inner_graph_id_cnt_{0U};
 };
+using UserHybridGraphManagerPtr = std::shared_ptr<UserHybridGraphManager>;
 } // ge
 
 #endif  // USER_HYBRID_GRAPH_MANAGER_H

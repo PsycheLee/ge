@@ -390,7 +390,7 @@ class TestGraphConstruction:
         else_graph = else_graph_builder.build_and_reset()
 
         phony_res = phony_1i1dyi_1o(input_tensor, [1, 2])
-        phony_if_res = phony_If(phony_res, [1, 2], 1, then_graph, else_graph)
+        phony_if_res = phony_If(phony_res, [0, 2], 1, then_graph, else_graph)
         add_res = phony_if_res[0] + [1, 2, 3, 4, 5]
         assert isinstance(add_res, TensorHolder)
 

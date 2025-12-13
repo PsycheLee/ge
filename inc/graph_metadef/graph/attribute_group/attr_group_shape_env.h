@@ -196,7 +196,7 @@ public:
   void SetGuardDfxContextInfo(const std::string &guard_dfx_info) const ;
   void ClearGuardDfxContextInfo() const;
  private:
-  void SimplifySymbolCheckInfo(std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos);
+  void SimplifySymbolCheckInfo(std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos) const;
   void AppendInitReplacement(const ge::Expression &expr);
   ge::Expression FindReplacements(const ge::Expression &expr);
   graphStatus MergeReplacement(const ge::Expression &expr1, const ge::Expression &expr2);

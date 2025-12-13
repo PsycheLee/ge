@@ -26,7 +26,7 @@ class KernelLaunchInfoImpl {
       const char *group_name);
   static KernelLaunchInfoImplPtr CreateHcomWaitTask(const gert::ExeResGenerationContext *context,
       const char *group_name);
-  std::vector<uint8_t> Serialize();
+  std::vector<uint8_t> Serialize() const;
   uint32_t GetStreamId() const;
   void SetStreamId(uint32_t stream_id);
   uint32_t GetBlockDim() const;

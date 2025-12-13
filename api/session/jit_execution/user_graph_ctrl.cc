@@ -113,9 +113,8 @@ Status UserGraphControl::Finalize() {
 }
 
 Status UserGraphControl::AddGraphInstance() {
-  auto jit_executor = JitExecutor::Create(inner_session_, executions_, order_, compile_context_, cmc_, compile_mutex_);
-  JIT_CTRL_ASSERT_NOTNULL(jit_executor, "[Session:%lu][UserGraph:%u]Failed to create jit executor instance.",
-                          inner_session_.GetSessionId(), user_graph_id_);
+  auto jit_executor = JitExecutor::Create(graph_manager_, executions_, order_, compile_context_, cmc_, compile_mutex_);
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor, "[UserGraph:%u]Failed to create jit executor instance.", user_graph_id_);
   JIT_CTRL_ASSERT_SUCCESS(jit_executor_pool_.AddJitExecutor(jit_executor));
   const auto size = jit_executor_pool_.Size();
   GELOGD("[AddGraphInstance]Add new jit executor for graph[%u], total instance is %zu.", user_graph_id_,
@@ -148,13 +147,13 @@ Status UserGraphControl::CompileCompleteGraph() {
     GE_ASSERT_NOTNULL(new_graph);
     GE_ASSERT_SUCCESS(GraphUtils::CopyComputeGraph(order_.GetUserGraph().compute_graph, new_graph));
     Graph graph_to_add = GraphUtilsEx::CreateGraphFromComputeGraph(new_graph);
-    GE_ASSERT_SUCCESS(inner_session_.AddGraph(instance_id, graph_to_add));
+    GE_ASSERT_SUCCESS(graph_manager_.AddGraph(instance_id, graph_to_add, {}, domi::GetContext()));
     user_graph_id_to_ins_id.emplace(user_graph_id_, instance_id);
   } else {
     instance_id = iter->second;
   }
   GELOGD("CompileGraph by inner session user_graph_id:%u instance_id:%u.", user_graph_id_, instance_id);
-  return inner_session_.CompileGraph(instance_id);
+  return graph_manager_.CompileGraph(instance_id, {});
 }
 
 /*
@@ -164,7 +163,7 @@ Status UserGraphControl::CompileCompleteGraph() {
  * 2、对于图的data节点为动态tensor：a.不会切图的情况下，生成对于的ins id直接进行整图编译，不进入jit流程(因为通过动态tensor构造的hint产生的符号以及guard没有意义，后面执行时还是要根据input重编译，因此也不需要进入jit流程)
  *                                b.会切图的情况下，生成对于的ins id直接进行整图编译，不进入jit流程
  */
-Status UserGraphControl::CompileGraph() {
+Status UserGraphControl::CompileGraph(uint64_t session_id) {
   bool is_unknown_input_shape{false};
   auto inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
@@ -178,7 +177,7 @@ Status UserGraphControl::CompileGraph() {
   GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
-  auto ret = jit_executor->CompileGraph(*compile_task);
+  auto ret = jit_executor->CompileGraph(*compile_task, session_id);
   jit_executor_pool_.BackToIdle(jit_executor);
   if (ret == ge::GE_GRAPH_NOT_BUILT) {
     GELOGI("CompileGraph graph %u need compile whole graph not by JIT.", user_graph_id_);
@@ -191,7 +190,7 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
   CompiledGraphSummaryPtr ret{nullptr};
   auto iter = user_graph_id_to_ins_id.find(user_graph_id_);
   if (iter != user_graph_id_to_ins_id.end()) {
-    GE_ASSERT_SUCCESS(inner_session_.GetCompiledGraphSummary(iter->second, ret));
+    GE_ASSERT_SUCCESS(graph_manager_.GetCompiledGraphSummary(iter->second, ret));
     return ret;
   }
 
@@ -303,6 +302,22 @@ void UserGraphControl::ExecuteUserGraph() {
     jit_futures_.emplace(std::move(fut));
   }
 }
+
+bool UserGraphControl::GetCompiledFlag(uint32_t user_graph_id) const {
+  auto iter = user_graph_id_to_ins_id.find(user_graph_id);
+  if (iter != user_graph_id_to_ins_id.end()) {
+    return graph_manager_.GetCompiledFlag(iter->second);
+  }
+  return false;
+}
+
+void UserGraphControl::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
+  auto iter = user_graph_id_to_ins_id.find(user_graph_id);
+  if (iter != user_graph_id_to_ins_id.end()) {
+    return graph_manager_.SetCompiledFlag(iter->second, flag);
+  }
+}
+
 bool UserGraphControl::IsUserGraphNeedRebuild() {
   const auto is_need_rebuild = jit_executor_pool_.IsGraphNeedRebuild();
   GELOGI("Graph instance id %u need rebuild : %d", user_graph_id_, is_need_rebuild);

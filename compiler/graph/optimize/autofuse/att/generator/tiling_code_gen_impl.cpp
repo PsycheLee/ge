@@ -2761,7 +2761,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
 
     tiling_func_.AddLine("      AutofuseTilingData tiling_data_tmp;");
     tiling_func_.AddLine("      tiling_data_tmp = *tiling_data; // 用于初始化部分常量参数");
-    tiling_func_.AddLine("      tiling_data_tmp.set_block_dim(0);");
 
     for (auto &asc_graph_map_iter : namespace_map) {
       auto &asc_graph_map = asc_graph_map_iter.second;
@@ -2776,14 +2775,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
           auto schedule_result_prefix = group_info.second.second;
           tiling_func_.AddLine("      tiling_data_tmp." + schedule_result_prefix + "_tiling_data = ascgraph_tiling_data_"
                                + std::to_string(asc_graph_id) + "." + schedule_result_prefix + "_tiling_data" + ";");
-          if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
-            tiling_func_.AddLine("      tiling_data_tmp.set_block_dim(std::max(tiling_data_tmp.get_block_dim(), tiling_data_tmp." +
-                                schedule_result_prefix + "_tiling_data.get_block_dim() + tiling_data_tmp." +
-                                schedule_result_prefix + "_tiling_data.get_ub_size()));");
-          } else {
-            tiling_func_.AddLine("      tiling_data_tmp.set_block_dim(std::max(tiling_data_tmp.get_block_dim(), tiling_data_tmp." +
-                                schedule_result_prefix + "_tiling_data.get_block_dim()));");
-          }
         }
       }
     }

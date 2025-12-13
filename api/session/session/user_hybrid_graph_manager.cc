@@ -9,6 +9,7 @@
 
 #include "user_hybrid_graph_manager.h"
 #include "common/checker.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/ge_context.h"
 
@@ -140,23 +141,24 @@ void UserHybridGraphManager::SetDynamicGearInfo(const uint32_t graph_id, const H
   }
 }
 
-Status UserHybridGraphManager::BuildGraph(uint32_t user_graph_id, const std::vector<ge::Tensor> &inputs) {
+Status UserHybridGraphManager::BuildGraph(uint32_t user_graph_id, const std::vector<GeTensor> &inputs,
+    uint64_t session_id) {
   uint32_t dynamic_gear_graph_id = 0;
   uint32_t dynamic_shape_graph_id = 0;
   if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
-    return user_graph_manager_.BuildGraph(user_graph_id, inputs);
+    return user_graph_manager_.BuildGraph(user_graph_id, inputs, session_id);
   }
   const uint32_t kHybridThreadNum = 2;
   ThreadPool thread_pool("ge_hybrid_compile_mode", kHybridThreadNum);
-  auto fut1 = thread_pool.commit([dynamic_gear_graph_id, this, &inputs]() -> Status {
-    GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_gear_graph_id, inputs));
+  auto fut1 = thread_pool.commit([dynamic_gear_graph_id, this, &inputs, session_id]() -> Status {
+    GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_gear_graph_id, inputs, session_id));
     GE_ASSERT_SUCCESS(RecordDynamicGearInfo(dynamic_gear_graph_id));
     return SUCCESS;
   });
   GE_ASSERT_TRUE(fut1.valid(), "create multi hybrid compile dynamic gear graph thread fail,graph_id = %u",
                  user_graph_id);
-  auto fut2 = thread_pool.commit([dynamic_shape_graph_id, this, &inputs]() -> Status {
-    GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_shape_graph_id, inputs));
+  auto fut2 = thread_pool.commit([dynamic_shape_graph_id, this, &inputs, session_id]() -> Status {
+    GE_ASSERT_SUCCESS(user_graph_manager_.BuildGraph(dynamic_shape_graph_id, inputs, session_id));
     return SUCCESS;
   });
   GE_ASSERT_TRUE(fut2.valid(), "create multi hybrid compile dynamic shape graph thread fail,graph_id = %u",
@@ -181,12 +183,14 @@ Status UserHybridGraphManager::SelectExecuteGraph(const uint32_t dynamic_gear_gr
     const uint32_t dynamic_shape_graph_id, const std::vector<Tensor> &inputs, uint32_t &select_graph_id) {
   select_graph_id = dynamic_shape_graph_id;
   HybridDynamicDimsInfo dynamic_dims_info;
-  GE_ASSERT_SUCCESS(GetDynamicGearInfo(dynamic_gear_graph_id, dynamic_dims_info), "can not get %u dynamic dims", dynamic_gear_graph_id);
+  GE_ASSERT_SUCCESS(GetDynamicGearInfo(dynamic_gear_graph_id, dynamic_dims_info),
+    "can not get %u dynamic dims", dynamic_gear_graph_id);
   std::vector<std::vector<int64_t>> cur_shapes;
   for (size_t i = 0U; i < inputs.size(); ++i) {
     const auto &tensor_desc = inputs[i].GetTensorDesc();
     auto cur_shape = tensor_desc.GetShape().GetDims();
-    GELOGI("get graph id %u current index %zu, input shape is %s", dynamic_gear_graph_id, i, ToString(cur_shape).c_str());
+    GELOGI("get graph id %u current index %zu, input shape is %s", dynamic_gear_graph_id, i,
+      ToString(cur_shape).c_str());
     cur_shapes.emplace_back(std::move(cur_shape));
   }
 
@@ -220,15 +224,15 @@ Status UserHybridGraphManager::SelectExecuteGraph(const uint32_t dynamic_gear_gr
 }
 
 Status UserHybridGraphManager::RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs,
-                                              const RunAsyncCallback &callback) {
+    uint64_t session_id, const RunAsyncCallback &callback) {
   uint32_t dynamic_gear_graph_id = 0;
   uint32_t dynamic_shape_graph_id = 0;
   if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
-    return user_graph_manager_.RunGraphAsync(user_graph_id, inputs, callback);
+    return user_graph_manager_.RunGraphAsync(user_graph_id, inputs, session_id, callback);
   }
   uint32_t selected_graph_id = 0U;
   GE_ASSERT_SUCCESS(SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id, inputs, selected_graph_id));
-  GE_ASSERT_SUCCESS(user_graph_manager_.RunGraphAsync(selected_graph_id, inputs, callback));
+  GE_ASSERT_SUCCESS(user_graph_manager_.RunGraphAsync(selected_graph_id, inputs, session_id, callback));
   return SUCCESS;
 }
 
@@ -261,6 +265,26 @@ bool UserHybridGraphManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
 
   return user_graph_manager_.IsGraphNeedRebuild(dynamic_gear_graph_id) ||
          user_graph_manager_.IsGraphNeedRebuild(dynamic_shape_graph_id);
+}
+
+bool UserHybridGraphManager::GetCompiledFlag(uint32_t user_graph_id) {
+  uint32_t dynamic_gear_graph_id = 0;
+  uint32_t dynamic_shape_graph_id = 0;
+  if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
+    return user_graph_manager_.GetCompiledFlag(user_graph_id);
+  }
+  return user_graph_manager_.GetCompiledFlag(dynamic_gear_graph_id);
+}
+
+void UserHybridGraphManager::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
+  uint32_t dynamic_gear_graph_id = 0;
+  uint32_t dynamic_shape_graph_id = 0;
+  if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
+    user_graph_manager_.SetCompiledFlag(user_graph_id, flag);
+    return;
+  }
+  user_graph_manager_.SetCompiledFlag(dynamic_gear_graph_id, flag);
+  user_graph_manager_.SetCompiledFlag(dynamic_shape_graph_id, flag);
 }
 
 Status UserHybridGraphManager::Finalize() {

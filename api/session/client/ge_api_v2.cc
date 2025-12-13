@@ -627,6 +627,11 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(GetSessionId());
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", GetSessionId());
 
+  if (!inner_session->GetLoadFlag(graph_id)) {
+    GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
+    GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
+    GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
+  }
   GELOGI("GeSession RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu", GetSessionId(),
          graph_id, inputs.size(), outputs.size());
   outputs.clear();
@@ -658,14 +663,18 @@ Status GeSession::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const
 
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "GeSession construction incomplete (null impl pointer)");
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(GetSessionId());
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph with stream async failed, session_id:%lu.",
                          GetSessionId());
-
-  Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
-                         "Run graph with stream async failed, error code:%u,"
-                         " session_id:%lu, graph_id:%u, stream:%p.",
-                         ret, GetSessionId(), graph_id, stream);
+  if (!inner_session->GetLoadFlag(graph_id)) {
+    GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
+    const Status ret = LoadGraph(graph_id, {}, stream);
+    GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph with stream async failed, error code:%u,"
+        " session_id:%lu, graph_id:%u, stream:%p.", ret, GetSessionId(), graph_id, stream);
+    GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
+  }
+  const Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph with stream async failed, error code:%u,"
+      " session_id:%lu, graph_id:%u, stream:%p.", ret, GetSessionId(), graph_id, stream);
   return SUCCESS;
 }
 
@@ -699,7 +708,12 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "GeSession construction incomplete (null impl pointer)");
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(GetSessionId());
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", GetSessionId());
-
+  if (!inner_session->GetBuildFlag(graph_id)) {
+    GELOGI("Graph is not compiled, start to compile graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
+    GE_ASSERT_SUCCESS(inner_session->CompileGraph(graph_id, {}));
+    GELOGI("Graph compiled successfully, continue to load graph, session_id:%lu, graph_id:%u",
+      GetSessionId(), graph_id);
+  }
   Status ret = inner_session->LoadGraph(graph_id, options, stream);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.",

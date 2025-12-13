@@ -41,7 +41,10 @@ bool IsNeedDeviceQueue(const DeployPlan::SubmodelInfo &submodel_info) {
     return false;
   }
   std::string placement;
-  (void)AttrUtils::GetStr(submodel_info.model->GetRootGraph(), ATTR_NAME_FLOW_ATTR_IO_PLACEMENT, placement);
+  const std::string* placement_ptr = AttrUtils::GetStr(submodel_info.model->GetRootGraph(), ATTR_NAME_FLOW_ATTR_IO_PLACEMENT);
+  if (placement_ptr != nullptr) {
+    placement = *placement_ptr;
+  }
   return placement == kAttrValueDevicePlacement;
 }
 }  // namespace
@@ -962,7 +965,7 @@ Status DeployPlannerBase::AdjustDequeueDevice(DeployPlan::QueueInfo &dst_endpoin
 
 Status DeployPlannerBase::AdjustEnqueueDevice(
     DeployPlan::QueueInfo &src_endpoint,
-    const std::map<ModelQueueIndex, std::vector<DeployPlan::QueueInfo>> &dst_endpoints) {
+    const std::map<ModelQueueIndex, std::vector<DeployPlan::QueueInfo>> &dst_endpoints) const {
   if (!src_endpoint.device_info.WithProxy()) {
     return SUCCESS;
   }
