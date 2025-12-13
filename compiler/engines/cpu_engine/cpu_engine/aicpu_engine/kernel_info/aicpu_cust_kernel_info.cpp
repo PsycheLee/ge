@@ -131,11 +131,17 @@ bool AicpuCustKernelInfo::LoadJsonFile(const std::string &file_path, nlohmann::j
 }
 
 bool AicpuCustKernelInfo::SaveJsonFile(const std::string &file_path, const nlohmann::json &content) const {
+  if (content.empty()) {
+    AICPUE_LOGW("json content is empty skip saving file: %s.", file_path.c_str());
+    return false;
+  }
+
   std::ofstream ofs(file_path, std::ios::trunc);
   if (!ofs.is_open()) {
     AICPUE_LOGW("try to write file to: %s.", file_path.c_str());
     return false;
   }
+
   ofs << content.dump(kJsonIndent);
   AICPUE_LOGI("save json content to %s file successful.", file_path.c_str());
   return true;
