@@ -121,6 +121,14 @@ protected:
     NodePtr sigmoid_node = graph->AddNode(sigmoid_op);
     NodePtr add_node = graph->AddNode(add_op);
     NodePtr softmax_node = graph->AddNode(softmax_op);
+    ge::AttrUtils::SetStr(data1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(const_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(conv_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(data2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(sigmoid_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(add_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(softmax_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
     GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), conv_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), conv_node->GetInDataAnchor(1));
     GraphUtils::AddEdge(conv_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
