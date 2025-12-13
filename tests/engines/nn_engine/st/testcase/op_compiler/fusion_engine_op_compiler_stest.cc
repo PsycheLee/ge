@@ -410,6 +410,10 @@ protected:
     NodePtr relu1_node = graph->AddNode(relu1);
     NodePtr relu2_node = graph->AddNode(relu2);
 
+    ge::AttrUtils::SetStr(conv1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(conv2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
     GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
     GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0), relu2_node->GetInDataAnchor(0));
@@ -492,6 +496,10 @@ protected:
     NodePtr relu1_node = graph->AddNode(relu1);
     NodePtr relu2_node = graph->AddNode(relu2);
 
+    ge::AttrUtils::SetStr(conv1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(conv2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu1_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu2_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
     GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
     GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0), relu2_node->GetInDataAnchor(0));
@@ -649,6 +657,8 @@ TEST_F(STEST_fusion_engine_op_compiler, case_run_compile_process_failed1)
   ge::AttrUtils::SetInt(relu_op, FE_IMPLY_TYPE, static_cast<int>(EN_IMPL_CUSTOM_TBE));
   NodePtr bn_node = graph->AddNode(bn_op);
   NodePtr relu_node = graph->AddNode(relu_op);
+  ge::AttrUtils::SetStr(bn_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+  ge::AttrUtils::SetStr(relu_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
   GraphUtils::AddEdge(bn_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
 
   auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_);
@@ -1393,7 +1403,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_2)
 {
   tbe_adapter_ptr_->support_parallel_compile = true;
   ComputeGraphPtr graph = BuildSomeGraph(false, 0);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
@@ -1402,7 +1412,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_3)
 {
   tbe_adapter_ptr_->support_parallel_compile = true;
   ComputeGraphPtr graph = BuildSomeGraph(true, 0);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
@@ -1411,7 +1421,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_4)
 {
   tbe_adapter_ptr_->support_parallel_compile = true;
   ComputeGraphPtr graph = BuildSomeGraph(false, 1);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
@@ -1420,7 +1430,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_5)
 {
   tbe_adapter_ptr_->support_parallel_compile = true;
   ComputeGraphPtr graph = BuildSomeGraph(false, 2);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
@@ -1429,7 +1439,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_6)
 {
   tbe_adapter_ptr_->support_parallel_compile = true;
   ComputeGraphPtr graph = BuildSomeGraph(false, 3);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
@@ -1438,7 +1448,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_7)
 {
   tbe_adapter_ptr_->support_parallel_compile = true;
   ComputeGraphPtr graph = BuildSomeGraph(true, 4);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
@@ -1467,7 +1477,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_8)
   (void)ge::AttrUtils::SetBool(dy_op, kStaticToDynamicSoftSyncOp, true);
   (void)ge::AttrUtils::SetBool(dy_op, ATTR_NAME_IS_OP_DYNAMIC_IMPL, true);
   (void)ge::AttrUtils::SetInt(dy_op, FE_IMPLY_TYPE, fe::EN_IMPL_CUSTOM_TBE);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
   std::vector<std::pair<int64_t, int64_t>> exp_orishape_range = {{1, 16}, {2, 16}, {3, 16}, {4, 16}};
@@ -1504,7 +1514,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_9)
   (void)ge::AttrUtils::SetBool(dy_op, kStaticToDynamicSoftSyncOp, true);
   (void)ge::AttrUtils::SetBool(dy_op, ATTR_NAME_IS_OP_DYNAMIC_IMPL, true);
   (void)ge::AttrUtils::SetInt(dy_op, FE_IMPLY_TYPE, fe::EN_IMPL_CUSTOM_TBE);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
   std::vector<std::pair<int64_t, int64_t>> exp_orishape_range = {{1, 16}, {2, 16}, {3, 16}, {4, 16}};
@@ -1541,7 +1551,7 @@ TEST_F(STEST_fusion_engine_op_compiler, pre_compile_case_10)
   (void)ge::AttrUtils::SetBool(dy_op, kStaticToDynamicSoftSyncOp, true);
   (void)ge::AttrUtils::SetBool(dy_op, ATTR_NAME_IS_OP_DYNAMIC_IMPL, true);
   (void)ge::AttrUtils::SetInt(dy_op, FE_IMPLY_TYPE, fe::EN_IMPL_CUSTOM_TBE);
-  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, nullptr);
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
   Status ret = op_compiler_ptr->PreCompileOp(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
 }

@@ -1361,8 +1361,13 @@ void TbeInfoAssembler::GenerateTbePrivateAttrValue(const ge::OpDesc &op_desc,
 
 void TbeInfoAssembler::GetPrivateAttrsList(const ge::OpDesc &op_desc,
                                              std::vector<te::TbeAttrValue> &private_attrs_list) const {
-  const auto op_impl_func_v2 =
-      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl(op_desc.GetType().c_str());
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+                              static_cast<gert::OppImplVersionTag>(op_desc.GetOppImplVersion()));
+  if (space_registry == nullptr) {
+    FE_LOGE("space_registry is nullptr");
+    return;
+  }
+  const auto op_impl_func_v2 = space_registry->GetOpImpl(op_desc.GetType().c_str());
   if (op_impl_func_v2 == nullptr) {
     return;
   }
