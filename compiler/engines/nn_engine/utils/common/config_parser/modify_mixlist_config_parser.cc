@@ -126,7 +126,7 @@ Status ModifyMixlistConfigParser::InitializeModifyMixlist() {
   Status status = LoadModifyMixlistJson(modify_mixlist_path);
   if (status != SUCCESS) {
     ErrorMessageDetail err_msg(EM_READ_FILE_FAILED,
-        {modify_mixlist_path, "File is not json_format or has invalid content"});
+        {modify_mixlist_path, "The configuration file is not in JSON format or its content is invalid"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[GraphOpt][InitMixList] Failed to load JSON from file: %s.", modify_mixlist_path.c_str());
     return status;
@@ -237,9 +237,9 @@ Status ModifyMixlistConfigParser::VerifyMixlist() const {
   for (const std::pair<const string, uint8_t> &item : mixlist_map_) {
     if (kPrecisionReduceUpdateTemplate.find(item.second) == kPrecisionReduceUpdateTemplate.end()) {
       std::string mix_list_desc = GetMixlistDesc(item.second);
-      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-                                 {modify_mixlist_path_, ge::MODIFY_MIXLIST,
-                                  "Operation[" + mix_list_desc + "] for op[" + item.first + "] is invalid."});
+      ErrorMessageDetail err_msg(EM_INVALID_CONTENT,
+                                 {ge::MODIFY_MIXLIST, modify_mixlist_path_,
+                                  "Operation " + mix_list_desc + " for op " + item.first + " is invalid"});
       ReportErrorMessage(err_msg);
       FE_LOGE("The mix list value[%s] of op type[%s] is invalid.", mix_list_desc.c_str(), item.first.c_str());
       return FAILED;

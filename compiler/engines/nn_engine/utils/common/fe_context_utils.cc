@@ -101,7 +101,8 @@ Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
   const auto &iter = kPrecisionModeMap.find(precision_mode);
   if (iter == kPrecisionModeMap.end()) {
     FE_LOGE("Precision mode value %s is incorrect, please check it.", precision_mode.c_str());
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {precision_mode, ge::PRECISION_MODE, "Invalid value."});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {precision_mode, ge::PRECISION_MODE,
+                               "The current value is not within the valid range"});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
@@ -130,7 +131,7 @@ Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
     if (!enable_flag) {
       FE_LOGE("The AI core doesn't support allow_mix_precision_bf16 or allow_fp32_to_bf16.");
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-                                 {precision_mode, ge::PRECISION_MODE, "current soc not support dtype of BFloat16"});
+                                 {precision_mode, ge::PRECISION_MODE, "Current soc not support dtype of BFloat16"});
       ReportErrorMessage(err_msg);
       return FAILED;
     }
@@ -148,7 +149,8 @@ Status FEContextUtils::GetPrecisionMode(fe::PrecisionMode &precision_mode) {
   const auto &iter = kPrecisionModeMap.find(precision_mode_str);
   if (iter == kPrecisionModeMap.end()) {
     FE_LOGE("Precision mode value %s is incorrect, please check it.", precision_mode_str.c_str());
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {precision_mode_str, ge::PRECISION_MODE, "Invalid value."});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {precision_mode_str, ge::PRECISION_MODE,
+                               "The current value is not within the valid range"});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
@@ -177,7 +179,7 @@ Status FEContextUtils::GetPrecisionMode(fe::PrecisionMode &precision_mode) {
     if (!enable_flag) {
       FE_LOGE("The AI core doesn't support mixed_bfloat16, allow_mix_precision_bf16 or allow_fp32_to_bf16.");
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-          {precision_mode_str, ge::PRECISION_MODE, "current soc not support dtype of BFloat16"});
+          {precision_mode_str, ge::PRECISION_MODE, "Current soc not support dtype of BFloat16"});
       ReportErrorMessage(err_msg);
       return FAILED;
     }

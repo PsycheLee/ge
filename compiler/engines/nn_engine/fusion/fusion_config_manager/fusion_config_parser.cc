@@ -264,8 +264,9 @@ Status FusionConfigParser::GetKeyAndValueFromJson(const std::string &line, const
   if (pos_of_equal == std::string::npos) {
     REPORT_FE_ERROR("[GraphOpt][FusionConfig][GetKeyValFmJs] The content of [%s] delimiter must be colon.",
                     line.c_str());
-    ErrorMessageDetail err_msg(EM_READ_FILE_FAILED,
-                        {custom_fusion_config_json_file, "This line[" + line + "] does not content separator[:]"});
+    ErrorMessageDetail err_msg(EM_INVALID_CONTENT,
+                        {line, custom_fusion_config_json_file,
+                        "This line " + line + " does not have the delimiter :"});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
@@ -277,9 +278,9 @@ Status FusionConfigParser::GetKeyAndValueFromJson(const std::string &line, const
     REPORT_FE_ERROR("[GraphOpt][FusionConfig][GetKeyValFmJs] The pass switch value: [%s] is not on or off.",
                     value.c_str());
     std::ostringstream oss;
-    oss << "The switch value of pass [" << key;
-    oss << "] must be on or off, instead of [" << value << "]";
-    ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {custom_fusion_config_json_file, oss.str()});
+    oss << "The switch value of pass " << key;
+    oss << " must be on or off, instead of " << value << "";
+    ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {value, custom_fusion_config_json_file, oss.str()});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
@@ -316,8 +317,8 @@ Status FusionConfigParser::LoadOldFormatFusionSwitchFile(const string &custom_fu
         REPORT_FE_ERROR("[GraphOpt][FusionConfig][LdOldFmtFusSwtFile] Pass switch[%s, %s] is not correct.",
                         key.c_str(), value.c_str());
         ifs.close();
-        ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {custom_fusion_config_json_file,
-                                   "pass[" + key + "] is repetitive"});
+        ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {key, custom_fusion_config_json_file,
+                                   "pass name " + key + " is duplicate"});
         ReportErrorMessage(err_msg);
         return FAILED;
       }
@@ -326,8 +327,8 @@ Status FusionConfigParser::LoadOldFormatFusionSwitchFile(const string &custom_fu
         REPORT_FE_ERROR("[GraphOpt][FusionConfig][LdOldFmtFusSwtFile] Pass[%s] is repetitive, please check it.",
                         key.c_str());
         ifs.close();
-        ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {custom_fusion_config_json_file,
-                                   "pass[" + key + "] is repetitive"});
+        ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {key, custom_fusion_config_json_file,
+                                   "pass name " + key + " is duplicate"});
         ReportErrorMessage(err_msg);
         return FAILED;
       }
