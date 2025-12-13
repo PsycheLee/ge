@@ -212,9 +212,7 @@ TEST_F(HcomGraphOptimizerTest, ut_Initialize_to_Finalize)
     ge_ret = graphOptimizers.at(HCCL_GRAPH_OPTIMIZER_NAME)->Finalize();
     EXPECT_EQ(ge_ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
     GlobalMockObject::verify();
@@ -319,9 +317,7 @@ TEST_F(HcomGraphOptimizerTest, ut_Initialize_to_Finalize_51)
     ge_ret = graphOptimizers.at(HCCL_GRAPH_OPTIMIZER_NAME)->Finalize();
     EXPECT_EQ(ge_ret, ge::SUCCESS);
 
-    MOCKER(HcomDestroy)
-    .expects(atMost(1))
-    .will(returnValue(HCCL_SUCCESS));
+    
     ret = Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
     GlobalMockObject::verify();

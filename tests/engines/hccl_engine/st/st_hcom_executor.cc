@@ -20,6 +20,8 @@
 #include "common/ge_common/ge_types.h"
 #include "v80_rank_table.h"
 #include "llt_hccl_stub_hccl.h"
+#include "dlhcclops_function.h"
+#include "adapter_hcclops.h"
 
 using namespace std;
 using namespace hccl;
@@ -1690,15 +1692,27 @@ TEST_F(HcomExecutorTest, st_HcomExec) {
     opInfo1.count = 10;
     opInfo1.dataType = HCCL_DATA_TYPE_INT32;
     opInfo1.root = 0;
+    MOCKER_CPP(HcomHcclBroadcast)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
     result = hccl::HcomExecutor::GetInstance().ExecuteBroadcast(opInfo1);
     EXPECT_EQ(result, HCCL_SUCCESS);
     
+    MOCKER_CPP(HcomHcclAllReduce)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
     result = hccl::HcomExecutor::GetInstance().ExecuteAllreduce(opInfo1);
     EXPECT_EQ(result, HCCL_SUCCESS); 
     
+    MOCKER_CPP(HcomHcclAllGather)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
     result = hccl::HcomExecutor::GetInstance().ExecuteAllGather(opInfo1);
     EXPECT_EQ(result, HCCL_SUCCESS);
     
+    MOCKER_CPP(HcomHcclReduceScatter)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
     result = hccl::HcomExecutor::GetInstance().ExecuteReduceScatter(opInfo1);
     EXPECT_EQ(result, HCCL_SUCCESS);
 }
@@ -1725,6 +1739,14 @@ TEST_F(HcomExecutorTest, st_ExecuteAlltoAll) {
     opInfo.rdispls = (u64*)0x6000;
     opInfo.recvtype = HCCL_DATA_TYPE_INT8;
 
+    MOCKER_CPP(HcomHcclAlltoAll)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
+
+    MOCKER_CPP(HcomHcclAlltoAllV)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
+
     HcclResult result = hccl::HcomExecutor::GetInstance().ExecuteAlltoAll(opInfo, false);
     EXPECT_EQ(result, HCCL_SUCCESS);
     result = hccl::HcomExecutor::GetInstance().ExecuteAlltoAll(opInfo, true);
@@ -1738,6 +1760,10 @@ TEST_F(HcomExecutorTest, st_ExecuteAlltoAll) {
     opInfo1.recvtype = HCCL_DATA_TYPE_INT8;
     opInfo1.sendcountmatrix = (void*)0x3000;
 
+    MOCKER_CPP(HcomHcclAlltoAllVC)
+    .stubs()
+    .will(returnValue(HCCL_SUCCESS));
+    
     result = hccl::HcomExecutor::GetInstance().ExecuteAlltoAllVC(opInfo1);
     EXPECT_EQ(result, HCCL_SUCCESS);
 }

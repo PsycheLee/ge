@@ -159,18 +159,6 @@ bool HcomGetSecAddrCopyFlag(const char *socVersion)
     return true;
 }
 
-HcclResult HcomSelectAlg(s64 comm, const char *group, u64 count, HcclDataType dataType, HcclReduceOp op,
-    HcclCMDType opType, bool *ifAiv, char *algName, bool isSuperKernel)
-{
-    return HCCL_SUCCESS;
-}
-
-HcclResult HcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, HcclDataType dataType,
-        char *algName, u32 *blockDim)
-{
-    return HCCL_SUCCESS;
-}
-
 HcclResult GenerateCclOpTag(const std::string &opType, const int64_t &hcomComm,
     std::string& group, std::string &sTag)
 {
@@ -184,8 +172,8 @@ HcclResult HcomGetInitStatus(bool *initiated)
 
 HcclResult HcomGetCommHandleByGroup(const char *group, HcclComm *commHandle)
 {   
-    static int a = 0;
-    *commHandle = &a;
+    static char dummy;
+    *commHandle = &dummy;
     return HCCL_SUCCESS;
 }
 
@@ -299,10 +287,7 @@ HcclResult HcomSupportDeterministicOptim(const char *group, bool *isDeterministi
     return HCCL_SUCCESS;
 }
 
-HcclResult HcomSetAttachedStream(const char *group, const rtStream_t *stream, s32 len)
-{
-    return HCCL_SUCCESS;
-}
+
 
 void HcomSetDumpDebugMode(const bool dumpDebug){}
 
@@ -421,11 +406,21 @@ aclError aclrtMallocForTaskScheduler(void **devPtr, size_t size, aclrtMemMallocP
     return aclrtMallocWithCfg(devPtr, size, policy, cfg);
 }
 
+aclError aclrtMemcpyAsyncWithOffset(void **dst, size_t destMax, size_t dstDataOffset, const void **src,
+    size_t count, size_t srcDataOffset, aclrtMemcpyKind kind, aclrtStream stream)
+{
+    return ACL_SUCCESS;
+}
 
 rtError_t rtMemcpyAsyncWithOffset(void **dst, uint64_t dstMax, uint64_t dstDataOffset, const void **src,
     uint64_t cnt, uint64_t srcDataOffset, rtMemcpyKind kind, rtStream_t stm)
 {
     return RT_ERROR_NONE;
+}
+
+rtError_t rtFftsPlusTaskLaunchWithFlag(const rtFftsPlusType_t *const fftsPlusTaskInfo, const void *const stm,
+                                       const uint32_t flag) {
+  return ACL_SUCCESS;
 }
 
 aclError aclrtSynchronizeStream(aclrtStream stream)
@@ -500,6 +495,46 @@ HcclResult HcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
 HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                            HcclComm comm, aclrtStream stream)
+{
+    return HCCL_SUCCESS;
+}
+
+INT32 mmDladdr(VOID *addr, mmDlInfo *info) {
+  int ret = dladdr(addr, (Dl_info *)info);
+  if (ret != -1){
+    return 0;
+  }
+  return -1;
+}
+
+HcclResult HcomSetAttachedStream(const char *group, u32 graphId, const rtStream_t *stream, s32 len)
+{
+    return HCCL_SUCCESS;
+}
+HcclResult HcomSelectAlg(s64 comm, const char *group, u64 count,
+    HcclDataType dataType, HcclReduceOp op, HcclCMDType opType, int32_t aivCoreLimit,
+    bool &ifAiv, char *algName)
+{
+    return HCCL_SUCCESS;
+}
+HcclResult HcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, HcclDataType dataType, int32_t aivCoreLimit,
+        char *algName, u32 *blockDim)
+{
+    return HCCL_SUCCESS;
+}
+HcclResult HcomGetCommCCLBufferSize(const char *group, uint64_t &size)
+{
+    return HCCL_SUCCESS;
+}
+HcclResult HcclGetInstTopoTypeByNetLayer(HcclComm comm, uint32_t netLayer, CommTopo *topoType)
+{
+    return HCCL_SUCCESS;
+}
+HcclResult HcclGetInstSizeByNetLayer(HcclComm comm, uint32_t netLayer, uint32_t *rankNum)
+{
+    return HCCL_SUCCESS;
+}
+HcclResult HcclGetNetLayers(HcclComm comm, uint32_t **netLayers, uint32_t *netLayerNum)
 {
     return HCCL_SUCCESS;
 }
