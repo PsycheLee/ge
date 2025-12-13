@@ -19,6 +19,8 @@ class Om2Utils {
   static Status CreateOm2WorkspaceDir(std::string &opp_dir, const std::string &sub_dir);
   static Status RmOm2WorkspaceDir(const std::string &ws_dir);
   static std::string GetKernelNameWithExtension(const std::string &kernel_name);
+  static Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
+                          bool is_release = true);
 };
 } // namespace ge
 

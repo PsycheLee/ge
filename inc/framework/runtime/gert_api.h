@@ -18,6 +18,7 @@
 #include "stream_allocator.h"
 #include "event_allocator.h"
 #include "rt_session.h"
+#include "om2_model_executor.h"
 
 namespace gert {
 /**
@@ -73,6 +74,9 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
                                                            EventAllocator *const event_allocator,
                                                            NotifyAllocator *const notify_allocator,
                                                            ge::graphStatus &error_code);
+
+VISIBILITY_EXPORT
+std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path, ge::graphStatus &error_code);
 
 VISIBILITY_EXPORT
 std::unique_ptr<StreamExecutor> LoadStreamExecutorFromModelData(const ge::ModelData &model_data, const void *weight_ptr,

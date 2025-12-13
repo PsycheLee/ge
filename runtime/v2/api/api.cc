@@ -147,6 +147,20 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
   return builder.Build(executor_option);
 }
 
+std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path, ge::graphStatus &error_code) {
+  auto executor = std::unique_ptr<Om2ModelExecutor>(new (std::nothrow) Om2ModelExecutor(archive_path));
+  if (executor == nullptr) {
+    error_code = ge::FAILED;
+    GELOGE(ge::FAILED, "Constructing Om2ModelExecutor failed.");
+    return executor;
+  }
+  error_code = executor->Initialize();
+  GE_ASSERT_SUCCESS(error_code);
+  error_code = executor->Load();
+  GE_ASSERT_SUCCESS(error_code);
+  return executor;
+}
+
 std::unique_ptr<StreamExecutor> LoadStreamExecutorFromModelData(const ge::ModelData &model_data,
                                                                 const LoweringOption &optimize_option,
                                                                 ge::graphStatus &error_code) {

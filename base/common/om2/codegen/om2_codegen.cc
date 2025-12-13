@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include <fstream>
-#include <regex>
 #include "om2_codegen.h"
 #include "common/helper/om2/om2_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
@@ -21,7 +20,6 @@
 
 namespace ge {
 namespace {
-const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");  // 允许字母、数字、_ / . -, 但禁止..
 // 支持所有类型的TaskInfo后移除
 bool IsSupportedTask(ModelTaskType model_task_type) {
   return model_task_type == ModelTaskType::MODEL_TASK_KERNEL ||
@@ -293,7 +291,7 @@ class ModelArgsTable {
 };
 
 utor::Status AicoreRegisterKernel(rtFuncHandle &func_handle, uint32_t magic, const std::string &kernel_name, const std::string &kernel_file_name) {
-  const std::string kernel_file = ")" + ws_dir + R"(" + kernel_file_name + ".o";
+  const std::string kernel_file = ")" + ws_dir + R"(" + kernel_file_name;
   const auto &kernel_buf = om2utils::ReadBinaryFileToBuffer(kernel_file);
   APP_CHK_TRUE((kernel_buf.size > 0) && (kernel_buf.data != nullptr));
 
@@ -525,13 +523,10 @@ int om2_load(void* h) {
   code_printer.AddLine(func_signature.str());
   code_printer.AddLine(func_impl.str());
   code_printer.AddLine(R"(}
-
-int om2_release(void* h) {
-  return static_cast<Om2ModelContainer*>(h)->ReleaseResources();
-}
-
-void om2_destroy(void* h) {
+int om2_destroy(void* h) {
+  int ret = static_cast<Om2ModelContainer*>(h)->ReleaseResources();
   delete static_cast<Om2ModelContainer*>(h);
+  return ret;
 }
 })");
   return SUCCESS;
@@ -544,51 +539,12 @@ Status GenOm2Cpp(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer, s
   GE_ASSERT_SUCCESS(GenCTypeApi(ge_model, code_printer));
   return SUCCESS;
 }
-
-bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_path,
-                           const std::string &ascend_include_path) {
-  return std::regex_match(so_path, kSafePathRegex) && std::regex_match(file_path, kSafePathRegex) &&
-         std::regex_match(ascend_include_path, kSafePathRegex);
-}
-
-Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
-                               bool is_release = true) {
-  GE_ASSERT_TRUE(mmAccess2(cpp_file_path.c_str(), M_F_OK) == EN_OK);
-  std::string ascend_install_path;
-  GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
-  std::string inc_path = ascend_install_path + "include";
-  std::string lib_path =
-      is_release ? (ascend_install_path + "runtime/lib64") : (ascend_install_path + "runtime/lib64/stub");
-  std::string command =
-      "g++ -std=c++17 -O2 -fPIC -shared "
-      "-I " +
-      inc_path + " -I " + inc_path +
-      "/experiment"
-      " -I " +
-      inc_path +
-      "/experiment/runtime"
-      " -I " +
-      inc_path +
-      "/experiment/runtime/runtime"
-      " -I " +
-      inc_path +
-      "/experiment/msprof"
-      " -L " +
-      lib_path +
-      " -lascendcl -lruntime"
-      " -x c++ " +
-      cpp_file_path + " -o " + so_output_path;
-  GELOGI("Compile generated cpp to so, command: %s", command.c_str());
-  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_path, inc_path), "CheckPathInCmdIsValid failed");
-  GE_TIMESTAMP_START(CompileGeneratedCpp);
-  GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s", so_output_path.c_str());
-  GE_TIMESTAMP_END(CompileGeneratedCpp, "CompileGeneratedCpp");
-  return GRAPH_SUCCESS;
-}
 }  // namespace
 
 Om2Codegen::~Om2Codegen() {
-  Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
+  if (mmAccess2(runtime_ws_dir_.c_str(), M_F_OK) == EN_OK) {
+    Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
+  }
 }
 
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) {
@@ -607,8 +563,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
     auto file_content = code_printer.GetOutputStr();
     om2_cpp_file << file_content << std::endl;
   }
-  GE_ASSERT_SUCCESS(
-      CompileGeneratedCppToSo(cpp_file_path, so_file_path));
+  GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_path, so_file_path));
   GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK);
   output_file_paths.insert(output_file_paths.end(), {cpp_file_path, so_file_path});
   return SUCCESS;

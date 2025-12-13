@@ -70,6 +70,7 @@ target_link_libraries(gert_static PRIVATE
         datagw_headers
         ascend_dump
         json
+        minizip_static
         ascend_protobuf_static
         c_sec
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -110,6 +111,7 @@ target_link_libraries(gert PRIVATE
         hybrid_executor
         -Wl,--as-needed
         json
+        minizip_static
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
 )
