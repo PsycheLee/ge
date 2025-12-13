@@ -44,6 +44,7 @@
 #include "proto/ge_api.pb.h"
 #include "register/op_registry.h"
 #include "runtime/v2/core/debug/kernel_tracing.h"
+#include "runtime/rt.h"
 #include "session/session_manager.h"
 #include "session/session_utils.h"
 #include "common/checker.h"
@@ -244,6 +245,13 @@ std::string GEGetWarningMsg() {
 
 ge::AscendString GEGetWarningMsgV2() {
   return ge::AscendString(error_message::GetErrMgrWarningMessage().get());
+}
+
+Status GeOm2Utils::MemcpyTensorData(void *tensor_ptr, void *dev_io_ptr) {
+  auto tensor = reinterpret_cast<gert::Tensor *>(tensor_ptr);
+  GE_ASSERT_NOTNULL(tensor->GetAddr());
+  GE_CHK_RT_RET(rtMemcpy(dev_io_ptr, tensor->GetSize(), tensor->GetAddr(), tensor->GetSize(), RT_MEMCPY_DEVICE_TO_DEVICE));
+  return SUCCESS;
 }
 
 // Initialize session，which calls innerSession

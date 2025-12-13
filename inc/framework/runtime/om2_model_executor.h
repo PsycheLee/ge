@@ -10,6 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_EXECUTOR_H_
 #define AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_EXECUTOR_H_
 #include "common/ge_visibility.h"
+#include "runtime/rts/rts_stream.h"
 
 namespace gert {
 class VISIBILITY_EXPORT Om2ModelExecutor {
@@ -22,6 +23,7 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   Om2ModelExecutor &operator=(Om2ModelExecutor &&) = delete;
   ge::graphStatus Initialize();
   ge::graphStatus Load();
+  ge::graphStatus Execute(void *const stream, Tensor **inputs, size_t input_num, Tensor **outputs, size_t output_num);
   ~Om2ModelExecutor();
 
  private:
@@ -30,8 +32,7 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   void UnloadLib();
   std::string archive_path_;
   std::string lib_name_;
-  std::string runtime_ws_dir_;
-  std::string kernels_ws_dir_;
+  std::string ws_dir_;
   void *dll_handle_;
   void *om2_container_handle_;
 };

@@ -56,7 +56,7 @@ Status Om2Utils::GetAscendHomePath(std::string &home_path) {
 
 Status Om2Utils::GetOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_dir) {
   GE_ASSERT_SUCCESS(GetWorkspaceBaseDir(ws_dir));
-  ws_dir += ".ascend_temp/.tmp_om2_workspace/" + sub_dir + "/";
+  ws_dir += sub_dir.empty() ? ".ascend_temp/.tmp_om2_workspace/" : (".ascend_temp/.tmp_om2_workspace/" + sub_dir + "/");
   GELOGD("workspace dir is %s", ws_dir.c_str());
   return ge::GRAPH_SUCCESS;
 }

@@ -20,7 +20,7 @@ namespace {
 using CreateFunc = void *(*)();
 using InitResourcesFunc = int (*)(void *);
 using LoadFunc = int (*)(void *);
-// using exec_fn_t = int (*)(void*, aclrtStream, OmxTensor, OmxTensor, OmxTensor, OmxTensor);
+using ExecFunc = int (*)(void*, void *, int, void **);
 //  TODO: 代码中Release需要放到析构里做里
 using DestroyFunc = int (*)(void *);
 std::string GetFileNameWithoutExt(const std::string &file_name, const std::string &ext) {
@@ -32,12 +32,9 @@ bool isTargetFileExtension(const std::string &file_name, const std::string &ext)
 }
 
 ge::graphStatus Om2ModelExecutor::PrepareLib() {
-  std::string runtime_ws_dir;
-  GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(runtime_ws_dir, "runtime"));
-  runtime_ws_dir_ = runtime_ws_dir;
-  std::string kernels_ws_dir;
-  GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(kernels_ws_dir, "kernels"));
-  kernels_ws_dir_ = kernels_ws_dir;
+  std::string ws_dir;
+  GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir, ""));
+  ws_dir_ = ws_dir;
   ge::RAIIZipArchive archive(archive_path_);
   GE_ASSERT_TRUE(archive.IsGood());
   const auto file_names = archive.ListFiles();
@@ -46,16 +43,14 @@ ge::graphStatus Om2ModelExecutor::PrepareLib() {
   // TODO: 当前假定一个om2仅包含一个cpp和/或一个so
   for (const auto &file_name : file_names) {
     if (isTargetFileExtension(file_name, ".cpp")) {
-      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, runtime_ws_dir_));
-      cpp_file_path = runtime_ws_dir_ + file_name;
-    }
-    if (isTargetFileExtension(file_name, ".so")) {
-      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, runtime_ws_dir_));
+      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
+      cpp_file_path = ws_dir_ + file_name;
+    } else if (isTargetFileExtension(file_name, ".so")) {
+      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
       is_contain_so = true;
-      lib_name_ = runtime_ws_dir_ + file_name;
-    }
-    if (isTargetFileExtension(file_name, ".o")) {
-      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, kernels_ws_dir_));
+      lib_name_ = ws_dir_ + file_name;
+    } else if (isTargetFileExtension(file_name, ".o")) {
+      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
     }
   }
   // 如果仅包含cpp文件，则重新编译so
@@ -122,6 +117,17 @@ ge::graphStatus Om2ModelExecutor::Load() {
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus Om2ModelExecutor::Execute(void *const stream, Tensor **inputs, size_t input_num, Tensor **outputs, size_t output_num) {
+  (void)outputs;
+  (void)output_num;
+  GE_ASSERT_TRUE(dll_handle_ && om2_container_handle_);
+  const auto exec_func = reinterpret_cast<ExecFunc>(mmDlsym(dll_handle_, "om2_exec"));
+  GE_ASSERT_NOTNULL(exec_func);
+  GE_ASSERT_SUCCESS(exec_func(om2_container_handle_, stream, input_num, reinterpret_cast<void **>(inputs)));
+  // 调用exec_func
+  return ge::GRAPH_SUCCESS;
+}
+
 Om2ModelExecutor::~Om2ModelExecutor() {
   if (dll_handle_ && om2_container_handle_) {
     const auto destroy_func = reinterpret_cast<DestroyFunc>(mmDlsym(dll_handle_, "om2_destroy"));
@@ -135,11 +141,8 @@ Om2ModelExecutor::~Om2ModelExecutor() {
     }
   }
   UnloadLib();
-  if (mmAccess2(runtime_ws_dir_.c_str(), M_F_OK) == EN_OK) {
-    ge::Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
-  }
-  if (mmAccess2(kernels_ws_dir_.c_str(), M_F_OK) == EN_OK) {
-    ge::Om2Utils::RmOm2WorkspaceDir(kernels_ws_dir_);
+  if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
+    ge::Om2Utils::RmOm2WorkspaceDir(ws_dir_);
   }
 }
 }  // namespace gert
