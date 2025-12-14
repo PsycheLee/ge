@@ -57,8 +57,8 @@ Status PreModelPartitionUtils::PreparePartitionData(const EngineType type) {
 
 Status PreModelPartitionUtils::InitTaskBuildMem(const uint32_t huge_stream_size, const uint32_t stream_size) {
   GELOGI("begin init task build mem.");
-  const uint32_t huge_buf_len = 0U;
-  const uint32_t default_buf_len = 1U;
+  constexpr uint32_t huge_buf_len = 0U;
+  constexpr uint32_t default_buf_len = 1U;
   GELOGI("Init mem info huge_stream_size:%u, huge_buf_len:%u, stream_size:%u, default_buf_len:%u.", huge_stream_size,
          huge_buf_len, stream_size, default_buf_len);
   uint32_t orgi_size = (huge_stream_size * huge_buf_len) + ((stream_size - huge_stream_size) * default_buf_len);

@@ -109,11 +109,7 @@ void GenerateNanoAiCoreStaticTaskDesc(rtHwtsStaticTaskDesc_t &hwts_static_task_d
   }
 
   if ((task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) || (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO)) {
-    if (DEFAULT_INFO_VALUE_ONE > UINT16_MAX) {
-      GELOGW("DEFAULT_INFO_VALUE_ONE exceeds uint16_t range [%zu]", DEFAULT_INFO_VALUE_ONE);
-    } else {
-      hwts_static_task_desc.conds = static_cast<uint16_t>(DEFAULT_INFO_VALUE_ONE);
-    }
+    hwts_static_task_desc.conds = static_cast<uint16_t>(DEFAULT_INFO_VALUE_ONE);
   }
 
   std::vector<std::string> weight_prefetch_type;

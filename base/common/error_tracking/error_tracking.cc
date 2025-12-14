@@ -79,9 +79,9 @@ void ErrorTracking::UpdateTaskId(const uint32_t old_task_id, const uint32_t new_
     auto &task_map = model_it->second;
     auto it = task_map.find(old_key);
     if (it != task_map.end()) {
+        const std::string opname = (it->second != nullptr) ? it->second->GetName().c_str() : "null";
         GELOGD("Update task id, old: %u -> new: %u, stream_id: %u, model: %u, opname: %s",
-               old_task_id, new_task_id, stream_id, model,
-               (it->second != nullptr) ? it->second->GetName().c_str() : "null");
+               old_task_id, new_task_id, stream_id, model, opname.c_str());
 
         OpDescPtr op_desc = it->second;
         (void)task_map.erase(it);
