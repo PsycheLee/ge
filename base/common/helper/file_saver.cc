@@ -152,7 +152,7 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
 
 Status FileSaver::SaveWithAlignFill(uint32_t size, uint32_t align_bytes, int32_t &fd) {
   Status ret = SUCCESS;
-  auto padding_size = MemSizeAlign(size, align_bytes) - size;
+  const auto padding_size = MemSizeAlign(size, align_bytes) - size;
   if (padding_size > 0U) {
     GELOGI("%u bytes need to be padded for alignment, raw size:%u, align bytes:%u", padding_size, size, align_bytes);
     auto buff = ge::MakeUnique<uint8_t[]>(padding_size);
