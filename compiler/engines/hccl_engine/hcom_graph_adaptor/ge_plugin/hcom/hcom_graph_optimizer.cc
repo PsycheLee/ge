@@ -281,15 +281,20 @@ ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
 }
 
 ge::Status HcomGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph &graph) {
+  (void)graph;
+  return ge::SUCCESS;
+}
+
+ge::Status HcomGraphOptimizer::OptimizeSubgraphPreProc(ge::ComputeGraph &graph) {
   bool uknownShapeGraph = false;
 
   HcclResult ret = OriginalGraphShapeTypeCfg(graph, uknownShapeGraph);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
-              HCCL_ERROR("[Optimize][OptimizeFusedGraph]graph[%s]: OriginalGraphShapeTypeCfg failed. ret[%d]",
+              HCCL_ERROR("[Optimize][OptimizeSubgraphPreProc]graph[%s]: OriginalGraphShapeTypeCfg failed. ret[%d]",
                          graph.GetName().c_str(), ret),
               ge::INTERNAL_ERROR);
 
-  ge::TraceManager::GetInstance().SetTraceOwner("HCCL", "OptimizeFusedGraph", graph.GetName());
+  ge::TraceManager::GetInstance().SetTraceOwner("HCCL", "OptimizeSubgraphPreProc", graph.GetName());
   for (auto nodePtr : graph.GetDirectNode()) {
     if (!nodePtr) {
       HCCL_WARNING("null node exists.");
