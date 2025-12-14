@@ -24,11 +24,14 @@ class GatherFusionStrategy : public FusionStrategy {
 
   // 检查两个节点是否可以融合
   bool CanFuse(const NodePtr &node1, const NodePtr &node2) override;
-  static bool CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_reduce);
+  static bool CheckGatherReduceFuse(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_reduce,
+                                    bool enable_gather_broadcast);
+  static bool CheckGatherElemwiseFuse(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_broadcast);
 
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
   static bool CheckGatherFuseAxis(const NodePtr &node1, const NodePtr &node2);
+  static bool CheckGatherWithView(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_broadcast);
 
  private:
   static bool IsForwardFuseGather(const NodePtr &node1, const NodePtr &node2);
