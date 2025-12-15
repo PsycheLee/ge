@@ -110,7 +110,6 @@ class GuardCacheUT : public testing::Test {
 
 protected:
  void SetUp() override {
-     gert::LoadDefaultSpaceRegistry();
      auto ascend_install_path = EnvPath().GetAscendInstallPath();
      setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
      setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -118,7 +117,6 @@ protected:
      guardCheckCache_ = new GuardCheckCache(2, nullptr);
  }
  void TearDown() override {
-     gert::UnLoadDefaultSpaceRegistry();
      EsDestroyGraph(graph_);
      graph_ = nullptr;
      unsetenv("ASCEND_OPP_PATH");

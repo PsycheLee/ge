@@ -21,7 +21,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "runtime/rt.h"
 #include "graph/utils/op_type_utils.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "api/aclgrph/option_utils.h"
 
 namespace ge {
@@ -454,7 +454,7 @@ bool MemcpyAddrAsyncPass::NeedInsertMemAddrAsyncNodeAfterData(const ComputeGraph
   (void)AttrUtils::GetBool(graph, ATTR_SINGLE_OP_SCENE, is_single_op);
 
   // helper或者离线编译或者单算子模式都需要插入memcpy
-  return (ExecutionRuntime::IsHeterogeneous() || is_build_graph_offline || is_single_op);
+  return (ExecutionRuntimeUtils::IsHeterogeneous() || is_build_graph_offline || is_single_op);
 }
 
 Status MemcpyAddrAsyncPass::InsertMemAddrAsyncNodeBeforeNetoutput(const ComputeGraphPtr &graph,

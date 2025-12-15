@@ -21,7 +21,6 @@
 #include "framework/common/types.h"
 #include "dflow/compiler/pne/udf/udf_model.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
-#include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "dflow/base/model/flow_model_om_loader.h"
@@ -293,125 +292,6 @@ class MockMmpaForFlockFailed : public MmpaStubApiGe {
 };
 
 }  // namespace
-class MockExchangeService : public ExchangeService {
- public:
-  Status CreateQueue(const int32_t device_id,
-                     const string &name,
-                     const MemQueueAttr &mem_queue_attr,
-                     uint32_t &queue_id) override {
-    return 0;
-  }
-  Status DestroyQueue(const int32_t device_id, const uint32_t queue_id) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id,
-                 const uint32_t queue_id,
-                 const void *const data,
-                 const size_t size,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id,
-                 const uint32_t queue_id,
-                 const size_t size,
-                 const FillFunc &fill_func,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
-    return 0;
-  }
-  Status Dequeue(const int32_t device_id,
-                 const uint32_t queue_id,
-                 void *const data,
-                 const size_t size,
-                 ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
-                           const size_t size, ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueTensor(const int32_t device_id,
-                       const uint32_t queue_id,
-                       GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
-  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-    return;
-  }
-};
-
-class MockModelDeployer : public ModelDeployer {
- public:
-  Status DeployModel(const FlowModelPtr &flow_model,
-                     DeployResult &deploy_result) override {
-    return SUCCESS;
-  }
-  Status Undeploy(uint32_t model_id) override {
-    return SUCCESS;
-  }
-
-  std::vector<int32_t> GetLocalNodeIndex() {
-    return std::vector<int32_t>{0, 0};
-  }
-};
-class MockExecutionRuntime : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return SUCCESS;
-  }
-  Status Finalize() override {
-    return SUCCESS;
-  }
-  const std::string &GetCompileHostResourceType() const override{
-    if (with_host_resource_) {
-      return host_stub_;
-    }
-    return host_stub2_;
-  }
-  const std::map<std::string, std::string> &GetCompileDeviceInfo() const override{
-    if (with_dev_resource_) {
-      return logic_dev_id_to_res_type_;
-    }
-    return logic_dev_id_to_res_type2_;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
-
-  void SetHostResFlag() { with_host_resource_ = true; }
-  void SetDevResFlag() { with_dev_resource_ = true; }
-  void ResetCompileResFlag() {
-    with_host_resource_ = false;
-    with_dev_resource_ = false;
-  }
- private:
-  MockModelDeployer model_deployer_;
-  MockExchangeService exchange_service_;
-  bool with_host_resource_ = false;
-  bool with_dev_resource_ = false;
-  std::string host_stub_ = "stub_host_type";
-  std::map<std::string, std::string> logic_dev_id_to_res_type_ = {{"0:0:0", "stub_dev_type"},
-                                                                  {"0:0:1", "stub_dev_type"}};
-  std::string host_stub2_ = "";
-  std::map<std::string, std::string> logic_dev_id_to_res_type2_ = {};
-};
 
 class ModelCacheTest : public testing::Test {
  public:
@@ -434,7 +314,6 @@ class ModelCacheTest : public testing::Test {
   static void SetUpTestSuite() {
     origin_session_options_ = GetThreadLocalContext().GetAllSessionOptions();
     origin_graph_options_ = GetThreadLocalContext().GetAllGraphOptions();
-    ExecutionRuntime::SetExecutionRuntime(std::make_shared<MockExecutionRuntime>());
     std::string cmd = R"(
 mkdir -p ./workspace/release/
 cd ./workspace/release/
@@ -543,8 +422,6 @@ TEST_F(ModelCacheTest, save_and_load_ge_root_model) {
   SetGraphKeyOption("graph_key_1");
   auto graph = FakeComputeGraph("test_graph_cache");
   GeRootModelPtr ge_root_model = BuildGeRootModel("test_graph_cache", graph);
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
-  flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
@@ -770,38 +647,6 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_with_var) {
     EXPECT_EQ(ret, SUCCESS);
     ASSERT_NE(load_model, nullptr);
   }
-}
-
-TEST_F(ModelCacheTest, save_and_load_with_compile_resource) {
-  auto *execute_runtime = ExecutionRuntime::GetInstance();
-  EXPECT_NE(execute_runtime, nullptr);
-  static_cast<MockExecutionRuntime*>(execute_runtime)->SetHostResFlag();
-  SetCacheDirOption("./ut_cache_dir");
-  SetGraphKeyOption("graph_key_flow_model1");
-  auto graph = FakeComputeGraph("root_graph");
-  auto ge_root_model = BuildGeModel("flow_model1", graph);
-  GraphRebuildStateCtrl ctrl;
-  {
-    ModelCache model_cache;
-    auto ret = model_cache.Init(graph, &ctrl);
-    static_cast<MockExecutionRuntime*>(execute_runtime)->SetDevResFlag();
-    ret = model_cache.TryCacheModel(ge_root_model);
-    EXPECT_EQ(ret, SUCCESS);
-    auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
-    EXPECT_EQ(check_ret, true);
-  }
-  {
-    auto fake_graph = FakeComputeGraph("test_load_graph");
-    AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
-    ModelCache model_cache_for_load;
-    auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
-    EXPECT_EQ(ret, SUCCESS);
-    GeRootModelPtr load_model;
-    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
-    EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_model, nullptr);
-  }
-  static_cast<MockExecutionRuntime*>(execute_runtime)->ResetCompileResFlag();
 }
 
 TEST_F(ModelCacheTest, save_and_load_flow_model_with_invalid_graph_key) {

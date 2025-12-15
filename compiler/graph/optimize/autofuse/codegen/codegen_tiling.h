@@ -35,14 +35,14 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
 
     std::string GenerateForPgo(const ascir::FusedScheduledResult &fused_schedule_result, const std::string& pgo_dir,
                                const std::string &vector_core_num, const std::string &ub_size, const std::string &device_id) const;
-    std::string GetTilingIncludeHead(void) const;
+    std::string GetTilingIncludeHead(bool is_cv = false) const;
    protected:
     std::string TilingFuncDef(const ascir::FusedScheduledResult& fused_schedule_result, 
                               const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
                               const std::string &core_num) const;
     std::string TilingFuncDefForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::map<std::string, std::string> GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result, 
-                                 bool is_inductor_scene) const;
+                                 bool is_inductor_scene, bool is_cv = false) const;
     std::string InferShapeDef(const ascir::HintGraph &graph) const;
     std::string OpDef(const ascir::HintGraph &graph) const;
 
@@ -155,14 +155,14 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                     const std::string tiling,
                                     const std::string &pgo_dir,
                                     const std::string &core_num) const;
-    void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
-                           const ascir::FusedScheduledResult& fused_schedule_result) const;
-    std::string GenTilingCacheFunc(const ascir::FusedScheduledResult& fused_schedule_result,
+    void TilingSetShapeDim(std::stringstream &tiling_set_shape_dim, const std::string &var_define,
+                           const ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::string GenTilingCacheFunc(const ascir::FusedScheduledResult &fused_schedule_result,
                                    const std::map<std::string, std::string> &shape_info) const;
-    void TilingMappingSymbolToTiling(const ascir::FusedScheduledResult& fused_schedule_result,
+    void TilingMappingSymbolToTiling(const ascir::FusedScheduledResult &fused_schedule_result,
                                      std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
     void TilingProcessSymbolToTiling(const ascir::ImplGraph &graph, size_t graph_num, size_t res_num, size_t group_num,
-                                      std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
+                                     std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
     std::string GenCheckStaticShapeFunc(bool is_static) const;
     std::string GenGetWorkspaceSizeFunc(const std::string &tiling, const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, const std::string &tiling_data, uint32_t index) const;
@@ -172,9 +172,15 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                          const std::string &tiling_data_name) const;
     std::string GenGetTilingKeyForStatic() const;
     std::string GenGetTilingKeyKernelTypeForStatic(const ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::map<std::string, std::string> GenerateCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                        const std::map<std::string, std::string> &shape_info,
+                                                        const std::string &pgo_dir, const std::string &core_num) const;
+    std::string GenExternTilingFuncBody(const ascir::FusedScheduledResult &fused_schedule_result,
+                                        const std::map<std::string, std::string> &shape_info, const std::string &tiling,
+                                        const std::string &pgo_dir) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
     bool enable_autofuse_pgo{false};
   };
-}
+  }  // namespace codegen
 
 #endif

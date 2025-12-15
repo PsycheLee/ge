@@ -481,12 +481,8 @@ class IsFiniteAscIrCodegenImplV2 : public AscIrCodegen {
 
 class LogicalNotAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcLogicalNotTmpSize(node);
-  }
-
   [[nodiscard]] std::string GetApiCallName() const override {
-    return "UnaryApiTmpV2Call";
+    return "UnaryApiCall";
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "LogicalNotExtend";

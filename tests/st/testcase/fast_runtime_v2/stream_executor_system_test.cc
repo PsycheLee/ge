@@ -27,6 +27,7 @@ namespace gert {
 class StreamExecutorST : public testing::Test {
   void SetUp() override {
     CreateVersionInfo();
+    SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   }
 
   void TearDown() override {

@@ -9,6 +9,7 @@
 # ======================================================================================================================
 
 set -e
+date +"build begin: %Y-%m-%d %H:%M:%S"
 
 BASEPATH=$(cd "$(dirname $0)"; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
@@ -353,6 +354,7 @@ main() {
     build_pkg || { echo "AIR build failed."; exit 1; }
   fi
   echo "---------------- AIR build finished ----------------"
+  date +"build end: %Y-%m-%d %H:%M:%S"
 }
 
 main "$@"

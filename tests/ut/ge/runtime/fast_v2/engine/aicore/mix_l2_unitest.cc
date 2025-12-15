@@ -50,7 +50,6 @@
 #include "engine/aicore/kernel/rt_ffts_plus_launch_args.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -304,13 +303,12 @@ TEST_F(MixL2LoweringST, lowering_output_shapes_empty_mix_l2_2_kernel_success) {
   space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].compile_info_creator = StubCreateCompileInfo;
-  registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->infer_shape = InferShapeTest1;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling = TilingTestSuccess;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling_parse = TilingParseTEST;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->compile_info_creator = StubCreateCompileInfo;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("SQRT_T")->infer_shape = InferShapeTest2;
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";

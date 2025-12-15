@@ -15,10 +15,12 @@ add_executable(ut_exe_graph ${TEST_SRCS} ${FAKER_SRCS} ${GE_RUNTIME_STUB_SRCS})
 target_include_directories(ut_exe_graph PRIVATE
         ${GE_METADEF_DIR}
         ${GE_METADEF_TEST_DIR}/depends
+		${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${GE_METADEF_DIR}/exe_graph
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${METADEF_DIR}/inc/external/base
+		${AIR_CODE_DIR}/inc/framework
         )
 
 target_compile_options(ut_exe_graph PRIVATE
@@ -33,6 +35,11 @@ target_compile_definitions(ut_exe_graph PRIVATE
         google=ascend_private
         )
 
+target_link_options(ut_exe_graph PRIVATE
+		-rdynamic
+		-Wl,-Bsymbolic
+		)
+
 target_link_libraries(ut_exe_graph PRIVATE
         intf_pub
         -Wl,--no-as-needed
@@ -40,7 +47,10 @@ target_link_libraries(ut_exe_graph PRIVATE
         platform
         msprof_headers
         runtime_headers
-        exe_graph lowering register opp_registry rt2_registry_static error_manager
+        -Wl,--whole-archive
+        rt2_registry_static
+        -Wl,--no-whole-archive
+        ge_runtime_stub exe_graph lowering register opp_registry error_manager
         mmpa
         GTest::gtest GTest::gtest_main unified_dlog ascend_protobuf c_sec mmpa_stub -lrt -ldl -lgcov
         metadef_headers

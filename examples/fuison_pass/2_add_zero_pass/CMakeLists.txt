@@ -50,8 +50,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 )
 
 target_link_directories(${PROJECT_NAME} PRIVATE
-        ${ASCEND_PATH}/compiler/lib64/stub
-        ${ASCEND_PATH}/compiler/lib64/ #todo delete  eager_style_graph_builder_base change to stub
+        ${ASCEND_PATH}/lib64/stub
+        ${ASCEND_PATH}/lib64/ #todo delete  eager_style_graph_builder_base change to stub
 )
 target_link_options(${PROJECT_NAME} PRIVATE
 )

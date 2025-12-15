@@ -11,7 +11,6 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "faker/kernel_run_context_facker.h"
 #include "stub/gert_runtime_stub.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 namespace gert {
 using namespace ge;
@@ -36,11 +35,10 @@ ge::graphStatus OpExecuteLaunchDoNothing(OpExecuteLaunchContext *) {
 TEST_F(AclNNOpExecuteKernelUT, AclNNOpExecuteKernelUT_GetSpaceRegistryV2_success) {
   const std::string node_type = "FOO_OP_EXEC";
 
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["FOO_OP_EXEC"].op_execute_func = OpExecuteDoNothing;
   auto space_registry_bak = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto space_registry = ge::MakeShared<OpImplSpaceRegistryV2>();
-  space_registry->AddRegistry(registry_holder);
+  auto funcs = space_registry->CreateOrGetOpImpl("FOO_OP_EXEC");
+  funcs->op_execute_func = OpExecuteDoNothing;
   DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   auto run_context = BuildKernelRunContext(3, 1);
@@ -57,13 +55,11 @@ TEST_F(AclNNOpExecuteKernelUT, AclNNOpExecuteKernelUT_GetSpaceRegistryV2_success
 
 TEST_F(AclNNOpExecuteKernelUT, AclNNOpExecuteKernelUT_TwoStages_GetSpaceRegistryV2_success) {
   const std::string node_type = "FOO_OP_EXEC";
-
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["FOO_OP_EXEC"].op_execute_prepare_func = OpExecutePrepareDoNothing;
-  registry_holder->GetTypesToImpl()["FOO_OP_EXEC"].op_execute_launch_func = OpExecuteLaunchDoNothing;
   auto space_registry_bak = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto space_registry = ge::MakeShared<OpImplSpaceRegistryV2>();
-  space_registry->AddRegistry(registry_holder);
+  auto funcs = space_registry->CreateOrGetOpImpl("FOO_OP_EXEC");
+  funcs->op_execute_prepare_func = OpExecutePrepareDoNothing;
+  funcs->op_execute_launch_func = OpExecuteLaunchDoNothing;
   DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   auto run_context = BuildKernelRunContext(3, 2);

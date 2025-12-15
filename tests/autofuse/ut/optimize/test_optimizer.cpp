@@ -95,7 +95,7 @@ class TestOptimizer : public ::testing::Test {
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v1 = std::make_shared<RuntimeStub>();
     RuntimeStub::SetInstance(stub_v1);
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() override {
     ge::PlatformContext::GetInstance().Reset();

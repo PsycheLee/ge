@@ -90,10 +90,10 @@
 #define GE_RUN(prefix, func, ...) \
   RETURN_IF_ERROR_WITH_TIMESTAMP_NAME(COUNTER_NAME(ge_timestamp_##prefix), prefix, func, __VA_ARGS__)
 #define GE_RUN_PERF(prefix, func, ...) \
-  RETURN_IF_ERROR_WITH_PERF_TIMESTAMP_NAME(COUNTER_NAME(ge_timestamp_##prefix), prefix, func, __VA_ARGS__)
+  RETURN_IF_ERROR_WITH_PERF_TIMESTAMP_NAME(COUNTER_NAME(ge_timestamp_##prefix), (prefix), (func), __VA_ARGS__)
 #define SET_THREAD_NAME(thread_id, thread_name)       \
   do {                                                \
-    (void)pthread_setname_np(thread_id, thread_name); \
+    (void)pthread_setname_np((thread_id), (thread_name)); \
   } while (false)
 
 

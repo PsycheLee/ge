@@ -36,7 +36,7 @@
 #include "common/dump/dump_utils.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "faker/space_registry_faker.h"
 #include "register/op_impl_registry.h"
 #include "graph/load/model_manager/task_info/rts/memcpy_async_task_info.h"
@@ -59,7 +59,6 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
 #include <hccl/hccl_types.h>
-#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -245,9 +244,13 @@ UINT32 StubTilingParse(gert::KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+struct AddCompileInfo {
+  int64_t a;
+  int64_t b;
+};
+
 void* CompileInfoCreator() {
-  auto tmp =  ge::MakeUnique<char>();
-  return tmp.get();
+  return new AddCompileInfo;
 }
 
 void ConstructOpMasterDeviceSo(const std::string &opp_path, const size_t built_in_num, const size_t cust_num,
@@ -330,16 +333,12 @@ void ConstructTilingSinkGeModel(const std::vector<std::pair<ccKernelType, const 
 
   if (has_args_format) {
     auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    auto &types_to_impl = registry_holder->GetTypesToImpl();
-    gert::OpImplKernelRegistry::OpImplFunctions funcs;
-    funcs.tiling = StubTiling;
-    funcs.tiling_parse = StubTilingParse;
-    funcs.compile_info_creator = CompileInfoCreator;
-    funcs.compile_info_deleter = nullptr;
-    EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-    types_to_impl["Ifa_Test"] = funcs;
-    space_registry->AddRegistry(registry_holder);
+    auto funcs = space_registry->CreateOrGetOpImpl("Ifa_Test");;
+    funcs->tiling = StubTiling;
+    funcs->tiling_parse = StubTilingParse;
+    funcs->compile_info_creator = CompileInfoCreator;
+    funcs->compile_info_deleter = nullptr;
+    EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
   }
 
   for (auto i = 0; i <= 2; ++i) {
@@ -1197,12 +1196,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ 1002U };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQueueParam
@@ -1217,26 +1216,26 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     model_queue_param.output_queues = output_queue_ids;
     model_queue_param.input_queues_attrs = {in_queue_0};
     model_queue_param.output_queues_attrs = {out_queue_0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     GeExecutor ge_executor;
     ge_executor.is_inited_ = false;
     EXPECT_EQ(ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param), ACL_ERROR_GE_EXEC_NOT_INIT);
     ge_executor.is_inited_ = true;
     EXPECT_EQ(ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQ dummy
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ UINT32_MAX };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQ batch dequeue
@@ -1256,12 +1255,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
 
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ 1002U };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data2, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQueueParam
@@ -1272,7 +1271,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -1293,7 +1292,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -1401,7 +1400,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
     QueueAttrs in_queue_1 = {.queue_id = 1003U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -1424,7 +1423,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
 
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), PARAM_INVALID);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -1836,12 +1835,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_control_output) {
   {
     const std::vector<uint32_t> input_queue_ids{1001U};
     const std::vector<uint32_t> output_queue_ids{1002U};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -1860,8 +1859,7 @@ UINT32 StubTilingParse1(gert::KernelContext *context) {
 }
 
 void* CompileInfoCreator1() {
-  auto tmp =  ge::MakeUnique<char>();
-  return tmp.get();
+  return new AddCompileInfo;
 }
 
 void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = false) {
@@ -1915,15 +1913,11 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   TensorUtils::SetSize(*op_desc->MutableInputDesc(0), 32);
   TensorUtils::SetSize(*op_desc->MutableInputDesc(1), 32);
   TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 32);
-
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[ADD].tiling = StubTiling1;
-  registry_holder->GetTypesToImpl()[ADD].tiling_parse = StubTilingParse1;
-  registry_holder->GetTypesToImpl()[ADD].compile_info_creator = CompileInfoCreator1;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  ASSERT_FALSE(space_registry == nullptr);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(ADD);
+  funcs->tiling = StubTiling1;
+  funcs->tiling_parse = StubTilingParse1;
+  funcs->compile_info_creator = CompileInfoCreator1;
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   TBEKernelStore tbe_kernel_store;
@@ -1952,7 +1946,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   {
     const std::vector<uint32_t> input_queue_ids{1001U};
     const std::vector<uint32_t> output_queue_ids{1002U};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
@@ -1962,7 +1956,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
       EXPECT_EQ(exception_dumper->op_desc_info_[0].tiling_data, "");
     }
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -2511,12 +2505,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_atomic_clean_task) {
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ 1002U };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -3238,7 +3232,7 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
     QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -3251,7 +3245,7 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -3369,7 +3363,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -3388,7 +3382,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     rt_exception_info.retcode = ACL_ERROR_RT_AICORE_OVER_FLOW;
     ErrorTrackingCallback(&rt_exception_info);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -4163,7 +4157,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     input_queue_attrs.emplace_back(inputQueue1);
     std::vector<QueueAttrs> output_queue_attrs;
     output_queue_attrs.emplace_back(outputQueue1);
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -4174,7 +4168,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits().size(), 12);
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][0], 12);
@@ -4278,7 +4272,6 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
 }
 
 TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
-  dlog_setlevel(GE_MODULE_NAME,0,0);
   auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
     addrs.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
@@ -4423,19 +4416,14 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     AttrUtils::SetStr(op_desc_2, "_op_aicore_num", "2");
     AttrUtils::SetStr(op_desc_2, "_op_vectorcore_num", "5");
 
-
     gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
     auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    auto &types_to_impl = registry_holder->GetTypesToImpl();
-    gert::OpImplKernelRegistry::OpImplFunctions funcs;
-    funcs.tiling = StubTiling;
-    funcs.tiling_parse = StubTilingParse;
-    funcs.compile_info_creator = CompileInfoCreator;
-    funcs.compile_info_deleter = nullptr;
-    EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-    types_to_impl["node_2"] = funcs;
-    space_registry->AddRegistry(registry_holder);
+    auto funcs = space_registry->CreateOrGetOpImpl("HcomAllReduce");
+    funcs->tiling = StubTiling;
+    funcs->tiling_parse = StubTilingParse;
+    funcs->compile_info_creator = CompileInfoCreator;
+    funcs->compile_info_deleter = nullptr;
+    EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
   }
 
   // 构造super kernel所在的图
@@ -4689,16 +4677,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -4875,16 +4859,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
 
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -5066,16 +5046,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
 
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -5246,16 +5222,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
 
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -5889,16 +5861,12 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["mc2_fusion"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("mc2_fusion");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));

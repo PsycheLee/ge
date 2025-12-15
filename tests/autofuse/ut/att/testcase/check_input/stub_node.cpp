@@ -3,7 +3,6 @@
 #undef private
 #include "graph/compute_graph.h"
 #include "check_input/stub_node.h"
-#include "register/op_impl_registry_holder_manager.h"
 ComputeNodeFaker &ComputeNodeFaker::IoNum(size_t input_num, size_t output_num, ge::DataType data_type) {
   inputs_desc_.resize(input_num, ge::GeTensorDesc(ge::GeShape({10, 10, 10, 10}), ge::FORMAT_ND, data_type));
   outputs_desc_.resize(output_num, ge::GeTensorDesc(ge::GeShape({10, 10, 10, 10}), ge::FORMAT_ND, data_type));
@@ -54,18 +53,15 @@ ComputeNodeFaker &ComputeNodeFaker::OutputNames(vector<std::string> names) {
 
 void SetSpaceRegistry(int64_t head_num_val) {
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 funcs;
-  funcs.max_tiling_data_size = 100;
-  funcs.host_inputs = 1;
-  funcs.tiling_dependency = 1;
-  funcs.tiling_dependency_placements = 1;
-  funcs.unique_private_attrs.insert("test");
+  auto funcs = space_registry->CreateOrGetOpImpl("Bar");
+  funcs->max_tiling_data_size = 100;
+  funcs->host_inputs = 1;
+  funcs->tiling_dependency = 1;
+  funcs->tiling_dependency_placements = 1;
+  funcs->unique_private_attrs.insert("test");
   ge::AscendString head_num("head_num");
-  funcs.private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
-  funcs.private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
-  registry_holder->AddTypesToImpl("Bar", funcs);
-  space_registry->AddRegistry(registry_holder);
+  funcs->private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
+  funcs->private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 

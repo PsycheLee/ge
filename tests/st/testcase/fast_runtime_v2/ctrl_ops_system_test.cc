@@ -268,7 +268,7 @@ TEST_F(CtrlOpST, IfOp_ExecuteCorrectBranch_WhenFalse) {
 
 TEST_F(CtrlOpST, IfOp_CopyH2D_DifferentPlacemenetBranchs) {
   // 只能加载libgert_op_impl.so而且在CreateDefaultSpaceRegistry里要先加载
-  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+  SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl();
   auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({1}).Build();
   RunIfGraph3(pred_holder, true);
 }

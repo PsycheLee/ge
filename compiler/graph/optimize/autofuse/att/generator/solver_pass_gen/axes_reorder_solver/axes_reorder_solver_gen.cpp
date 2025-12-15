@@ -32,7 +32,7 @@ bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg) {
   return false;
 }
 
-void AxesReorderSolverGen::SetInputAlign(const ExprUintMap &input_align) {
+void AxesReorderSolverGen::SetInputAlign(const ExprExprMap &input_align) {
   for (const auto &pair : input_align) {
     input_align_[pair.first] = pair.second;
   }
@@ -555,9 +555,13 @@ std::string AxesReorderSolverGen::InitiateArgs() {
   for (const auto &arg : input_args_) {
     std::string arg_string = arg.Str().get();
     strs += "    Variable " + arg_string + ";\n";
-    if (IsValid(arg) && input_align_[arg] != 1) {
-      std::string input_align = std::to_string(std::max(1u, input_align_[arg]));
-      strs += "    " + arg_string + ".value = (tiling_data.get_" + arg_string + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
+    auto input_align_expr = input_align_[arg];
+    if (IsValid(arg) && (!input_align_expr.IsConstExpr() ||
+                         (input_align_expr.IsConstExpr() &&
+                          ge::SymbolicUtils::StaticCheckNe(input_align_expr, ge::Symbol(1)) == ge::TriBool::kTrue))) {
+      std::string input_align = "std::max(1, " + Str(input_align_expr) + ")";
+      strs += "    " + arg_string + ".value = (tiling_data.get_" + arg_string + "() + " + input_align + " - 1) / " +
+              input_align + " * " + input_align + ";\n";
     } else {
       strs += "    " + arg_string + ".value = tiling_data.get_" + arg_string + "();\n";
     }
@@ -764,6 +768,11 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
   strs += SetTilingVars(VarsType::PUREMC);
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
+  strs += "    input.result_id = " + std::to_string(tiling_case_ident_.schedule_group_ident.impl_graph_id) + ";\n";
+  strs += "    input.group_id = " + std::to_string(tiling_case_ident_.schedule_group_ident.group_id) + ";\n";
+  strs += "    input.case_id = " + std::to_string(tiling_case_ident_.tiling_case_id) + ";\n";
+  std::string sub_case_str = tiling_case_ident_.sub_case_tag.empty() ? "0" : "1";
+  strs += "    input.sub_case_id = " + sub_case_str + ";\n";
   std::string ub_threshold_str;
   std::string core_num_threshold_str;
   // 用户通过环境变量配置使能
@@ -842,7 +851,7 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
     const auto align = arg_align_map_[local_var];
     const auto prompt_align = arg_prompt_align_map_[local_var];
     const auto data_type_size = data_type_size_map_[local_var];
-    strs += "    " + Str(local_var) + ".align = " + std::to_string(std::max(1u, align)) + ";\n";
+    strs += "    " + Str(local_var) + ".align = std::max(1, " + Str(align) + ");\n";
     if (data_type_size > 0U) {
       strs += "    " + Str(local_var) + ".data_type_size = " + std::to_string(data_type_size) + ";\n";
     }

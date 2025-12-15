@@ -60,7 +60,6 @@
 #include "session/inner_session.h"
 #include "common/dump/dump_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 USING_FAKE_NS
 namespace ge {
@@ -749,11 +748,11 @@ TEST_F(SingleOpTest, TestStaticAiCore) {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
 
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
 }
@@ -770,12 +769,11 @@ TEST_F(SingleOpTest, TestStaticAiCoreErrorTracking) {
   AttrUtils::SetBool(op_desc1, "support_dynamicshape", true);
   AttrUtils::SetListStr(op_desc1, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, {"op1", "op2", "op3"});
 
-
-  auto reg_holder = make_shared<gert::OpImplRegistryHolder>();
-  reg_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  reg_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  reg_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(reg_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
 
   EXPECT_EQ(RunStaticTestCast(op_desc1), SUCCESS);
   rtExceptionInfo rt_exception_info;
@@ -810,11 +808,11 @@ TEST_F(SingleOpTest, ProfilingStaticSingleOp_RecortHostSchData) {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
 
   std::hash<std::string> hs;
   auto func = [&](uint32_t moduleId, uint32_t type, void *data, uint32_t len) {
@@ -885,11 +883,11 @@ void* CompileInfoCreatorMixST() {
 }
 
 TEST_F(SingleOpTest, TestMixl2StaticOp) {
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[PRELU].tiling = StubTilingMixST;
-  registry_holder->GetTypesToImpl()[PRELU].tiling_parse = StubTilingParseMixST;
-  registry_holder->GetTypesToImpl()[PRELU].compile_info_creator = CompileInfoCreatorMixST;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(PRELU);
+  funcs->tiling = StubTilingMixST;
+  funcs->tiling_parse = StubTilingParseMixST;
+  funcs->compile_info_creator = CompileInfoCreatorMixST;
 
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
@@ -917,11 +915,11 @@ TEST_F(SingleOpTest, TestMixl2StaticOp_WithL0ExceptionDump) {
       gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
 
   gert::GertRuntimeStub runtime_stub;
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[PRELU].tiling = StubTilingMixST;
-  registry_holder->GetTypesToImpl()[PRELU].tiling_parse = StubTilingParseMixST;
-  registry_holder->GetTypesToImpl()[PRELU].compile_info_creator = CompileInfoCreatorMixST;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(PRELU);
+  funcs->tiling = StubTilingMixST;
+  funcs->tiling_parse = StubTilingParseMixST;
+  funcs->compile_info_creator = CompileInfoCreatorMixST;
 
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
@@ -969,11 +967,11 @@ TEST_F(SingleOpTest, TestMixl2StaticOp_WithL0ExceptionDump) {
  * 1、成功保存到该软同步算子的tiling 信息
  */
 TEST_F(SingleOpTest, TestMixl2StaticOp_SaveExceptionDumpInfo_WithExceptionDumpOn) {
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[PRELU].tiling = StubTilingMixST;
-  registry_holder->GetTypesToImpl()[PRELU].tiling_parse = StubTilingParseMixST;
-  registry_holder->GetTypesToImpl()[PRELU].compile_info_creator = CompileInfoCreatorMixST;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(PRELU);
+  funcs->tiling = StubTilingMixST;
+  funcs->tiling_parse = StubTilingParseMixST;
+  funcs->compile_info_creator = CompileInfoCreatorMixST;
 
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
@@ -1497,11 +1495,11 @@ TEST_F(SingleOpTest, StaticAicore_SaveExceptionDumpInfo_EnableExceptionDump) {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
@@ -1535,11 +1533,11 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithoutExternalAllocator)
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
   op_desc->SetWorkspace({1});
   op_desc->SetWorkspaceBytes({1256});
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
@@ -1571,11 +1569,11 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteMultipleTimesOk_WithoutExter
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
   op_desc->SetWorkspace({1});
   op_desc->SetWorkspaceBytes({1256});
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(RunStaticTestCast2(op_desc), SUCCESS);
@@ -1607,11 +1605,12 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteFailed_WithoutExternalAlloca
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
   op_desc->SetWorkspace({1});
   op_desc->SetWorkspaceBytes({1256});
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+
   mmSetEnv("CONSTANT_FOLDING_PASS_2", "mock_fail", 1);
   EXPECT_NE(RunStaticTestCast(op_desc), SUCCESS);
   unsetenv("CONSTANT_FOLDING_PASS_2");
@@ -1641,11 +1640,12 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithExternalAllocator) {
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
   op_desc->SetWorkspace({1});
   op_desc->SetWorkspaceBytes({1256});
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+
   auto allocator = MakeUnique<FakeAllocator>();
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
@@ -1666,11 +1666,12 @@ TEST_F(SingleOpTest, TestStaticAiCore_L0Exception_Ok) {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
@@ -1695,11 +1696,12 @@ TEST_F(SingleOpTest, TestStaticMixAiCore_L0Exception_Ok) {
   AttrUtils::SetInt(op_desc, "op_para_size", 512);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
@@ -1725,11 +1727,12 @@ TEST_F(SingleOpTest, TestStaticAiCore_Exception_Ok) {
   AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
   op_desc->SetWorkspaceBytes({0});
 
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
-  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
-  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
   gert::GlobalDumper::GetInstance()->SetEnableFlags(

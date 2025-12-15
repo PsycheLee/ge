@@ -114,7 +114,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     const_value = const_arg->const_value;
   }
 
-  uint32_t align = kDefaultAlignValue;
+  Expr align = ge::Symbol(kDefaultAlignValue);
   std::vector<HardwareDef> related_scope;
   Expr max_value = ge::sym::kSymbolZero;
   auto var_arg = std::dynamic_pointer_cast<SymVarInfo>(arg);

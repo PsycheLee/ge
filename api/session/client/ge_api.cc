@@ -48,7 +48,6 @@
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "common/option_supportion_checker.h"
-#include "exec_runtime/execution_runtime.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
 

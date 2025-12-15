@@ -27,7 +27,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 namespace ascgen_utils
 {
-class CommonUtilsTest: public testing::Test {
+class CommonUtilsTest: public testing::Test{
  public:
   void SetUp() override {
   }

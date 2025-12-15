@@ -1895,7 +1895,7 @@ graphStatus ComputeGraphImpl::IsolateNode(const NodePtr &node) const {
   GE_CHECK_NOTNULL(node);
   const auto next_nodes = node->GetOutAllNodes();
   // If there is input data side
-  for (size_t i = 0UL; i < node->GetAllInDataAnchorsPtr().size(); i++) {
+  for (size_t i = 0UL; i < node->GetAllInDataAnchorsSize(); i++) {
     const auto in_data_anchor = node->GetInDataAnchor(static_cast<int32_t>(i));
     GE_CHECK_NOTNULL(in_data_anchor);
     const auto pre_out_data_anchor = in_data_anchor->GetPeerOutAnchor();

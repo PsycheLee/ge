@@ -115,7 +115,7 @@ uint64_t ByteGetBigEndian(const uint8_t field[], const size_t size) {
   uint64_t output_byte = 0UL;
   constexpr size_t kMaxShift = 63;
   for (size_t i = 0UL; i < static_cast<size_t>(size); i++) {
-    size_t shift = k8ByteSize * (size - i - 1UL);
+    const size_t shift = k8ByteSize * (size - i - 1UL);
     if (shift <= kMaxShift) {
       output_byte |= (static_cast<uint64_t>(field[i]) << shift);
     }
@@ -194,7 +194,7 @@ Status Get64BitSectionHeaders(ElfData &elf_data) {
   
   Elf64ExternalShdr *shdrs = PtrToPtr<uint8_t, Elf64ExternalShdr>(&elf_data.obj_ptr_origin[elf_data.elf_header.e_shoff]);
   GE_ASSERT_NOTNULL(shdrs);
-  elf_data.section_headers.resize(sh_num);
+  elf_data.section_headers.resize(static_cast<uint64_t>(sh_num));
   auto get_byte_func = SwitchGetByteFunc(static_cast<int32_t>(elf_data.elf_header.e_ident[kElfDataIdx]));
   for (size_t i = 0U; i < sh_num; i++) {
     const uint64_t obj_offset = sizeof(Elf64ExternalShdr) * static_cast<uint64_t>(i + 1U) + elf_data.elf_header.e_shoff;
@@ -220,9 +220,10 @@ Status Get64BitSectionHeaders(ElfData &elf_data) {
 Status ProcessSectionTableGetOffset(ElfData &elf_data, uint32_t &offset) {
   GE_ASSERT_SUCCESS(Get64BitSectionHeaders(elf_data));
   for (uint32_t i = 0U; i < elf_data.elf_header.e_shnum; i++) {
-    if (((elf_data.section_headers[i].sh_flags & kShfAlloc) != 0U) &&
-        (elf_data.section_headers[i].sh_size > 0U) && (elf_data.text_offset == 0UL)) {
-      elf_data.text_offset = elf_data.section_headers[i].sh_offset;
+    uint64_t index = static_cast<uint64_t>(i);
+    if (((elf_data.section_headers[index].sh_flags & kShfAlloc) != 0U) &&
+        (elf_data.section_headers[index].sh_size > 0U) && (elf_data.text_offset == 0UL)) {
+      elf_data.text_offset = elf_data.section_headers[index].sh_offset;
     }
   }
   GE_CHECK_LE(elf_data.text_offset, std::numeric_limits<uint32_t>::max());

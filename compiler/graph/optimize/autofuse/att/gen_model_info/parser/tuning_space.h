@@ -103,7 +103,7 @@ struct SubAxis {
   bool is_node_innerest_dim = false; // 是否是某个node的最内轴，用于决定轴的搜索优先级
   bool is_concat_vec_axis = false; // 是否是concat node的vectorized轴
   uint32_t data_type_size = 4; // 轴的数据类型大小，默认为4(fp32)
-  uint32_t align = 1U; // 轴对齐要求
+  Expr align = ge::Symbol(1); // 轴对齐要求
   Expr repeat; // 轴大小
   std::pair<int64_t, int64_t> value_range = {-1, -1};
 

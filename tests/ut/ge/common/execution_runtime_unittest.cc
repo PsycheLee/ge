@@ -13,7 +13,8 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph/ge_local_context.h"
@@ -73,7 +74,7 @@ TEST_F(ExecutionRuntimeTest, TestSetupHeterogeneousRuntime) {
 }
 
 TEST_F(ExecutionRuntimeTest, TestInitAndFinalize) {
-  ASSERT_FALSE(ExecutionRuntime::IsHeterogeneous());
+  ASSERT_FALSE(ExecutionRuntimeUtils::IsHeterogeneous());
   ExecutionRuntime::FinalizeExecutionRuntime();  // instance not set
   ASSERT_TRUE(ExecutionRuntime::GetInstance() == nullptr);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());

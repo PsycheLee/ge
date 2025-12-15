@@ -122,6 +122,7 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
  *    netoutput
  */
 TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   // 1 准备构造jit executor的入参
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);

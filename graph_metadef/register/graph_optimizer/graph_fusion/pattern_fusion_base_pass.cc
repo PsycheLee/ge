@@ -41,11 +41,11 @@ void StoreOriginNodes(const Mapping &mapping,
       continue;
     }
     for (const auto &node : item.second) {
-      original_nodes.emplace_back(node);
+      (void)original_nodes.emplace_back(node);
       std::vector<std::string> origin_op_attrs_vec;
       origin_op_attrs_vec.push_back(node->GetName());
       origin_op_attrs_vec.push_back(node->GetType());
-      origin_op_attrs.emplace_back(origin_op_attrs_vec);
+      (void)origin_op_attrs.emplace_back(origin_op_attrs_vec);
     }
   }
 }

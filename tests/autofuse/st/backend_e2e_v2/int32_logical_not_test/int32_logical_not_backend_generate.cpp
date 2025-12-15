@@ -40,7 +40,7 @@ TEST_F(TestBackendInt32LogicalNotE2e, LoadLogicalNotStoreE2eCodegen) {
   std::map<std::string, std::string> shape_info(
       { {"s0", "stub_s0"}, {"s1", "stub_s1"} }
   );
-  auto graph = ascir::ShareGraph::LoadLogicalNotStoreFusedGraph(2, ge::DT_INT32);
+  auto graph = ascir::ShareGraph::LoadLogicalNotStoreFusedGraph(2, ge::DT_INT32, ge::DT_UINT8);
   std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   const std::string& kernel_src_file_name = parts[0];

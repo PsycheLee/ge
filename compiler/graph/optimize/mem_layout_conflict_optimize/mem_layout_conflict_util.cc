@@ -17,7 +17,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "checker/checker_log.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "common/memory/mem_type_utils.h"
 #include "graph/manager/graph_var_manager.h"
 
@@ -383,7 +383,7 @@ bool MemLayoutConflictUtil::IsSupportUserInputNopaddingContinuousOutput(const Co
     (void)AttrUtils::GetBool(graph, ATTR_SINGLE_OP_SCENE, is_single_op);
   }
 
-  const bool is_hete = ExecutionRuntime::IsHeterogeneous();
+  const bool is_hete = ExecutionRuntimeUtils::IsHeterogeneous();
   GELOGI("[MemConflict] %s is_build_graph_offline %d, is_single_op %d, is_hete %d", graph->GetName().c_str(),
          is_build_graph_offline, is_single_op, is_hete);
   return !(is_build_graph_offline || is_single_op || is_hete);

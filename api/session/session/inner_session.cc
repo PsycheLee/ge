@@ -35,7 +35,8 @@
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
@@ -244,10 +245,10 @@ Status InnerSession::Initialize() {
   }
 
   GE_ASSERT_SUCCESS(InitializeVarManager());
-  if (ExecutionRuntime::IsHeterogeneous()) {
+  if (ExecutionRuntimeUtils::IsHeterogeneous()) {
     dflow_session_impl_ = MakeShared<DFlowSessionImpl>(session_id_, options_);
     GE_CHECK_NOTNULL(dflow_session_impl_, ", make DFlowSessionImpl failed");
-    GE_ASSERT_SUCCESS(dflow_session_impl_->Initialize(&graph_manager_));
+    GE_ASSERT_SUCCESS(dflow_session_impl_->Initialize(options_));
     GELOGI("Session[%lu] will be implemented using dflow session", session_id_);
   }
   is_initialized_ = true;
@@ -295,7 +296,7 @@ Status InnerSession::Finalize() {
 Status InnerSession::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
   static std::mutex mu;
   std::lock_guard<std::mutex> lk(mu);
-  const auto is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
+  const auto is_heterogeneous = ExecutionRuntimeUtils::IsHeterogeneous();
   if (is_heterogeneous && (ExecutionRuntime::GetInstance() == nullptr)) {
     GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
   }

@@ -29,13 +29,12 @@
 namespace {
 
 template<typename T>
-T MemSizeCeil(T size)
+auto MemSizeCeil(T size) -> T
 {
     return ((size + 511UL) / 512UL) * 512UL;
 }
 
 const std::string GRAPH_OP_TYPE = "GraphOp";
-
 } // namespace
 
 namespace ge {
@@ -46,7 +45,7 @@ Status CompiledModel::GetCompiledTargetsBuffer(std::vector<ge::BaseBuffer>& all_
     for (size_t i = 0; i < compiled_targets_.size(); i++) {
         GE_ASSERT_NOTNULL(compiled_targets_[i], "[Mobile] compiled_targets_[%d] is nullptr.", i);
         compiled_targets_[i]->UpdateModelModelTaskDef(ge_model_, mobile_model_def_);
-        size_t task_size = compiled_targets_[i]->GetSize();
+        const size_t task_size = compiled_targets_[i]->GetSize();
         GELOGI("[Mobile] task size: %u", task_size);
         auto* base_ptr = new (std::nothrow) uint8_t[task_size];
         GE_ASSERT_NOTNULL(base_ptr, "[Mobile] base ptr is nullptr.");
@@ -54,11 +53,11 @@ Status CompiledModel::GetCompiledTargetsBuffer(std::vector<ge::BaseBuffer>& all_
             delete[] base_ptr;
         });
         ge::BaseBuffer buffer(base_ptr, task_size);
-        auto ret = saver.SaveToBuffer(compiled_targets_[i], buffer);
+        const auto ret = saver.SaveToBuffer(compiled_targets_[i], buffer);
         GE_ASSERT_TRUE((ret == SUCCESS) && (buffer.GetData() != nullptr) && (buffer.GetSize() == task_size),
             "[Mobile] compiled target[%d] save to buffer failed.", i);
         guard.Dismiss();
-        all_targets_buffer.emplace_back(std::move(buffer));
+        (void)all_targets_buffer.emplace_back(std::move(buffer));
     }
     return SUCCESS;
 }
@@ -67,70 +66,70 @@ namespace {
 ge::Status SetGraphOpAttrs(
     ge::OpDescPtr& graph_op_desc,
     const std::vector<ge::BaseBuffer>& weights_list,
-    std::vector<ge::CompiledTargetPtr>& compiled_targets,
-    int input_output_size,
-    int memory_size)
+    const std::vector<ge::CompiledTargetPtr>& compiled_targets,
+    int64_t input_output_size,
+    int64_t memory_size)
 {
     // only support one graph op node dispatch to npucl
     // align attr to mobile
     const std::string attr_flush_output_cache_str = "attr_flush_output_cache";
-    bool attr_flush_output_cache_value = false;
-    ge::AttrUtils::SetBool(graph_op_desc, attr_flush_output_cache_str, attr_flush_output_cache_value);
+    const bool attr_flush_output_cache_value = false;
+    (void)ge::AttrUtils::SetBool(graph_op_desc, attr_flush_output_cache_str, attr_flush_output_cache_value);
 
     const std::string attr_invalid_feature_map_cache_str = "attr_invalid_feature_map_cache";
-    bool attr_invalid_feature_map_cache_value = false;
-    ge::AttrUtils::SetBool(graph_op_desc, attr_invalid_feature_map_cache_str, attr_invalid_feature_map_cache_value);
+    const bool attr_invalid_feature_map_cache_value = false;
+    (void)ge::AttrUtils::SetBool(graph_op_desc, attr_invalid_feature_map_cache_str, attr_invalid_feature_map_cache_value);
 
     const std::string attr_invalid_input_cache_str = "attr_invalid_input_cache";
-    bool attr_invalid_input_cache_value = false;
-    ge::AttrUtils::SetBool(graph_op_desc, attr_invalid_input_cache_str, attr_invalid_input_cache_value);
+    const bool attr_invalid_input_cache_value = false;
+    (void)ge::AttrUtils::SetBool(graph_op_desc, attr_invalid_input_cache_str, attr_invalid_input_cache_value);
 
     const std::string cl_name_str = "cl_name";
     const std::string cl_name_value = "NPUCL";
-    ge::AttrUtils::SetStr(graph_op_desc, cl_name_str, cl_name_value);
+    (void)ge::AttrUtils::SetStr(graph_op_desc, cl_name_str, cl_name_value);
 
     // task info
     const std::string graphop_task_offset_str = "graphop_task_offset";
-    const int graphop_task_offset_value = 0;
-    ge::AttrUtils::SetInt(graph_op_desc, graphop_task_offset_str, graphop_task_offset_value);
+    constexpr int64_t graphop_task_offset_value = 0;
+    (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_task_offset_str, graphop_task_offset_value);
 
     const std::string graphop_task_size_str = "graphop_task_size";
     GE_ASSERT_NOTNULL(compiled_targets[0], "[Mobile] compiled_targets[0] is nullptr.");
-    int graphop_task_size_value = compiled_targets[0]->GetSize();
-    ge::AttrUtils::SetInt(graph_op_desc, graphop_task_size_str, graphop_task_size_value);
+    const int64_t graphop_task_size_value = compiled_targets[0]->GetSize();
+    (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_task_size_str, graphop_task_size_value);
 
     // weight info
     const std::string graphop_weight_offset_str = "graphop_weight_offset";
-    const int graphop_weight_offset_value = 0;
-    ge::AttrUtils::SetInt(graph_op_desc, graphop_weight_offset_str, graphop_weight_offset_value);
+    constexpr int64_t graphop_weight_offset_value = 0;
+    (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_weight_offset_str, graphop_weight_offset_value);
 
     const std::string graphop_weight_size_str = "graphop_weight_size";
-    int graphop_weight_size_value = weights_list[0].GetSize();
-    ge::AttrUtils::SetInt(graph_op_desc, graphop_weight_size_str, graphop_weight_size_value);
+    const int64_t graphop_weight_size_value = weights_list[0].GetSize();
+    (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_weight_size_str, graphop_weight_size_value);
 
     // in and out and fm info
     const std::string input_output_size_str = "input_output_size";
-    int input_output_size_value = input_output_size;
-    ge::AttrUtils::SetInt(graph_op_desc, input_output_size_str, input_output_size_value);
+    const int64_t input_output_size_value = input_output_size;
+    (void)ge::AttrUtils::SetInt(graph_op_desc, input_output_size_str, input_output_size_value);
 
     const std::string memory_size_str = "memory_size";
-    int memory_size_value = memory_size;
-    ge::AttrUtils::SetInt(graph_op_desc, memory_size_str, memory_size_value);
+    const int64_t memory_size_value = memory_size;
+    (void)ge::AttrUtils::SetInt(graph_op_desc, memory_size_str, memory_size_value);
 
     // sc info
     const std::string model_cache_offset_str = "model_cache_offset";
-    const int model_cache_offset_value = 0;
-    ge::AttrUtils::SetInt(graph_op_desc, model_cache_offset_str, model_cache_offset_value);
+    constexpr int64_t model_cache_offset_value = 0;
+    (void)ge::AttrUtils::SetInt(graph_op_desc, model_cache_offset_str, model_cache_offset_value);
 
     const std::string subgraph_name_str = "subgraph_name";
     const std::string subgraph_name_value = "SubGraph_0";
-    ge::AttrUtils::SetStr(graph_op_desc, subgraph_name_str, subgraph_name_value);
+    (void)ge::AttrUtils::SetStr(graph_op_desc, subgraph_name_str, subgraph_name_value);
     return ge::SUCCESS;
 }
 
 ge::ComputeGraphPtr ConvertComputeGraphToMobile(
     const ge::ComputeGraphPtr& ori_compute_graph,
-    std::vector<ge::BaseBuffer>& weights_list,
+    const std::vector<ge::BaseBuffer>& weights_list,
     std::vector<ge::CompiledTargetPtr>& compiled_targets)
 {
     // copy subgraph from ori graph and set name
@@ -167,16 +166,16 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         std::vector<int64_t> input_data_size;
         for (size_t i = 0; i < input_offset.size(); i++) {
             int64_t size_of_byte = 0;
-            ge::TensorUtils::GetSize(node->GetOpDesc()->GetInputDesc(i), size_of_byte);
-            input_data_size.emplace_back(size_of_byte);
+            (void)ge::TensorUtils::GetSize(node->GetOpDesc()->GetInputDesc(i), size_of_byte);
+            (void)input_data_size.emplace_back(size_of_byte);
         }
         // acquire op output meminfo
         std::vector<int64_t> output_offset = node->GetOpDesc()->GetOutputOffset();
         std::vector<int64_t> output_data_size;
         for (size_t i = 0; i < output_offset.size(); i++) {
             int64_t size_of_byte = 0;
-            ge::TensorUtils::GetSize(node->GetOpDesc()->GetOutputDesc(i), size_of_byte);
-            output_data_size.emplace_back(size_of_byte);
+            (void)ge::TensorUtils::GetSize(node->GetOpDesc()->GetOutputDesc(i), size_of_byte);
+            (void)output_data_size.emplace_back(size_of_byte);
         }
         // debug info
         GELOGI("[Mobile] op name: %s, mem info: ", node->GetName().c_str());
@@ -205,12 +204,12 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         // acquire fm size
         if (ge::OpTypeUtils::IsGraphOutputNode(node->GetType())) {
             for (size_t i = 0; i < input_offset.size(); i++) {
-                int64_t size_of_byte = input_offset[i] + MemSizeCeil(input_data_size[i]);
+                const int64_t size_of_byte = input_offset[i] + MemSizeCeil(input_data_size[i]);
                 memory_size = std::max(memory_size, size_of_byte);
             }
         } else {
             for (size_t i = 0; i < output_offset.size(); i++) {
-                int64_t size_of_byte = output_offset[i] + MemSizeCeil(output_data_size[i]);
+                const int64_t size_of_byte = output_offset[i] + MemSizeCeil(output_data_size[i]);
                 memory_size = std::max(memory_size, size_of_byte);
             }
         }
@@ -232,32 +231,32 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         return nullptr;
     }
     for (const auto& data_op_desc: data_op_descs) {
-        graph_op_desc->AddInputDesc(data_op_desc->GetOutputDesc(0));
+        (void)graph_op_desc->AddInputDesc(data_op_desc->GetOutputDesc(0));
     }
     for (size_t i = 0; i < netoutput_op_desc->GetInputsSize(); i++) {
-        graph_op_desc->AddOutputDesc(netoutput_op_desc->GetInputDesc(i));
+        (void)graph_op_desc->AddOutputDesc(netoutput_op_desc->GetInputDesc(i));
         if (netoutput_op_desc->GetOutputsSize() < netoutput_op_desc->GetInputsSize()) {
             GELOGI("[Mobile] netoutput op output size is smaller than input size, use input desc as output desc");
-            netoutput_op_desc->AddOutputDesc(netoutput_op_desc->GetInputDesc(i));
+            (void)netoutput_op_desc->AddOutputDesc(netoutput_op_desc->GetInputDesc(i));
         }
     }
     GELOGI("[Mobile] netoutput_op_desc input size: %d", netoutput_op_desc->GetInputsSize());
     GELOGI("[Mobile] netoutput_op_desc output size: %d", netoutput_op_desc->GetOutputsSize());
-    auto ret = SetGraphOpAttrs(graph_op_desc, weights_list, compiled_targets,
+    const auto ret = SetGraphOpAttrs(graph_op_desc, weights_list, compiled_targets,
         input_output_size, memory_size);
     GE_ASSERT_TRUE(ret == ge::SUCCESS, "[Mobile] set graph op attr failed.");
     auto graph_op_node = mobile_main_graph->AddNode(graph_op_desc);
     (void)NodeUtils::AddSubgraph(*graph_op_node, subgraph_name, mobile_subgraph);
 
     // add data and netoutput to main graph and link
-    int graph_op_input_idx = 0;
+    int32_t graph_op_input_idx = 0;
     for (const auto& data_op_desc: data_op_descs) {
         auto data_node = mobile_main_graph->AddNode(data_op_desc);
         if (data_node == nullptr) {
             GELOGE(ge::FAILED, "[Mobile] data node is nullptr.");
             return nullptr;
         }
-        ge::GraphUtils::AddEdge(
+        (void)ge::GraphUtils::AddEdge(
             data_node->GetOutDataAnchor(0),
             graph_op_node->GetInDataAnchor(graph_op_input_idx++));
     }
@@ -267,7 +266,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         return nullptr;
     }
     for (size_t i = 0; i < netoutput_op_desc->GetInputsSize(); i++) {
-        ge::GraphUtils::AddEdge(
+        (void)ge::GraphUtils::AddEdge(
             graph_op_node->GetOutDataAnchor(i),
             netoutput_node->GetInDataAnchor(i));
     }
@@ -285,7 +284,7 @@ Status CompiledModel::SaveToBuffer(
         ge_model_->GetGraph(), weights_list_, compiled_targets_));
 
     // convert to mobile model def
-    const ge::ModelPtr model = ge::make_shared_nothrow<ge::Model>(
+    const ge::ModelPtr model = ge::make_unique_nothrow<ge::Model>(
         ge_model_->GetName(),
         ge_model_->GetPlatformVersion());
     GE_ASSERT_NOTNULL(model, "[Mobile] model is nullptr");
@@ -311,7 +310,7 @@ Status CompiledModel::SaveToBuffer(
             "[Mobile] weight list num %d is not support(only support 1).", weights_list_.size());
         // SubGraph_0.weight
         std::string weight_file_name = std::string("SubGraph_0") + std::string(".weight");
-        weights_list_external->insert(std::make_pair(weight_file_name, weights_list_[0]));
+        (void)weights_list_external->insert(std::make_pair(weight_file_name, weights_list_[0]));
         weights_list_.clear();
     }
 

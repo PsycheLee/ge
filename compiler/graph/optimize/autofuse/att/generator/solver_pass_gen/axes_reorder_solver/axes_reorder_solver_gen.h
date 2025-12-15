@@ -71,7 +71,7 @@ namespace att {
     void SetBufferUseAlg(const std::map<HardwareDef, Expr> &hardware_use_map) {
       hardware_use_map_ = hardware_use_map;
     }
-    void SetArgAlignMap(const ExprUintMap &arg_align_map) {
+    void SetArgAlignMap(const ExprExprMap &arg_align_map) {
       arg_align_map_ = arg_align_map;
     }
     void SetArgPromptAlignMap(const ExprUintMap &arg_prompt_align_map) {
@@ -80,7 +80,7 @@ namespace att {
     void SetArgDataTypeSizeMap(const ExprUintMap &data_type_size_map) {
       data_type_size_map_ = data_type_size_map;
     }
-    void SetInputAlign(const ExprUintMap &input_align);
+    void SetInputAlign(const ExprExprMap &input_align);
     void SetTotalCutCons(const std::vector<Expr> &total_cut_cons) { total_cut_cons_ = total_cut_cons; }
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
     void SetVarPriority(const ExprUintMap &priority) { priority_map_ = priority; }
@@ -149,7 +149,9 @@ namespace att {
     void SetEnableParallel(bool enable_parallel) {
       enable_group_parallel_ = enable_parallel;
     }
-
+    void SetTilingCaseIdent(TilingCaseIdent tiling_case_ident) {
+      tiling_case_ident_ = tiling_case_ident;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -192,9 +194,9 @@ namespace att {
     std::vector<Expr> const_args_;
     std::vector<Expr> total_cut_cons_;
     std::vector<Expr> local_buffer_tiling_vars_;
-    ExprUintMap input_align_;
+    ExprExprMap input_align_;
     ExprUintMap const_vars_map_;
-    ExprUintMap arg_align_map_;
+    ExprExprMap arg_align_map_;
     ExprUintMap arg_prompt_align_map_;
     ExprUintMap data_type_size_map_;
     ExprExprMap container_expr_;
@@ -224,6 +226,7 @@ namespace att {
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
     const vector<CacheLineConfig> *cache_line_config_ {nullptr};
     bool enable_group_parallel_{false};
+    TilingCaseIdent tiling_case_ident_;
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

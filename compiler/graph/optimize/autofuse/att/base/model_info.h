@@ -47,7 +47,7 @@ using SymInfoPtr = std::shared_ptr<SymInfo>;
 struct SymVarInfo : public SymInfo {
   explicit SymVarInfo(const Expr &e) : SymInfo(e) {}
   ~SymVarInfo() override = default;
-  uint32_t align{1u};
+  Expr align = ge::Symbol(1);
   std::vector<HardwareDef> related_scope;
   Expr max_value;
 };
@@ -192,6 +192,12 @@ class TilingScheduleConfigTable {
     constexpr double kDefaultPerfEffectVal = 5000.0;
     return kDefaultPerfEffectVal;
   }
+};
+
+struct TilingCaseIdent {
+  ScheduleGroupIdent schedule_group_ident;
+  uint32_t tiling_case_id;
+  std::string sub_case_tag;
 };
 
 struct ModelInfo {
