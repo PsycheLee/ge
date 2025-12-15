@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 #ifndef __AUTOFUSE_MATMUL_API_CALL_H__
 #define __AUTOFUSE_MATMUL_API_CALL_H__
-#include "../codegen_kernel.h"
+#include "codegen_kernel.h"
 #include "common_utils.h"
 
 namespace codegen {

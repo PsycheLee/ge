@@ -1581,6 +1581,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
 
 TEST_F(CodegenKernel_CallSync, Load_Store_ShouldSyncMte2ToMte3) {
   auto load = Load("Load", x);
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
   auto store = Store("Store", load);
 
   EXPECT_EQ(Generate(), std::string{

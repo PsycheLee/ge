@@ -399,6 +399,7 @@ class ApiCall {
   std::string type; // ascir tpye
   int64_t depth;
   ascir::ComputeUnit unit;
+  ascir::ComputeType compute_type;
   std::vector<ApiTensor> outputs;
   std::vector<const ApiTensor *> inputs;
   bool enable_cache{false};

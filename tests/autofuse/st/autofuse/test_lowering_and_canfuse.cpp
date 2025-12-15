@@ -26,7 +26,7 @@
 #include "utils/auto_fuse_config.h"
 #include "backend/backend_spec.h"
 #include "ascgen_log.h"
-#include "platform/v2/platformv2.h"
+#include "platform_context.h"
 #include "utils/auto_fuse_config.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
 #include "common/util/mem_utils.h"

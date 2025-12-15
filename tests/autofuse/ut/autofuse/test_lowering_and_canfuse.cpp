@@ -27,7 +27,7 @@
 #include "utils/auto_fuse_config.h"
 #include "backend/backend_spec.h"
 #include "ascgen_log.h"
-#include "platform/v2/platformv2.h"
+#include "platform_context.h"
 
 #include "common/util/mem_utils.h"
 #include "expression/testcase/source_stub.h"

@@ -18,7 +18,7 @@
 #include "api_perf_register/ascendc_api_perf.h"
 #include "api_perf_register/v1/perf_param_v1.h"
 #include "api_perf_register/v1/ascir_api_perf_v1.h"
-#include "../ascir/generator/v1/v1_ascir_att_impl.h"
+#include "ascir/generator/v1_ascir_att_impl.h"
 
 using namespace att;
 using namespace ge::sym;

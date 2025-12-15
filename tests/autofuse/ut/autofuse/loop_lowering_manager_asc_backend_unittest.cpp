@@ -30,7 +30,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 
 #include "backend/backend_spec.h"
-#include "platform/v2/platformv2.h"
+#include "platform_context.h"
 
 #include <regex>
 #include <gtest/gtest.h>
