@@ -232,7 +232,8 @@ Status FusionRuleManager::LoadFusionRule(const string &file_path, vector<FusionR
   vector<nlohmann::json> fusion_rule_json_objects;
   Status ret = OpenJsonFileToItems(file_path, fusion_rule_json_objects);
   if (ret != SUCCESS) {
-    ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {file_path, "fusion_rule", "File is not format of json"});
+    ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {file_path,
+                               "The configuration file is not in JSON format or its content is invalid"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[GraphOpt][FusionRuleInit][LdFusRule] Open json file [%s] to json fusion rule objects failed.",
             file_path.c_str());
@@ -253,7 +254,8 @@ Status FusionRuleManager::LoadFusionRule(const string &file_path, vector<FusionR
           fusion_rule_json_pattern->GetName().c_str());
       continue;
     } else if (ret != SUCCESS) {
-      ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {file_path, "fusion_rule", "File is not format of json"});
+      ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {file_path,
+                                 "The configuration file is not in JSON format or its content is invalid"});
       ReportErrorMessage(err_msg);
       FE_LOGE("[GraphOpt][FusionRuleInit][LdFusRule] Parse json type fusion rule to c++ struct failed.");
       return ret;
@@ -263,8 +265,8 @@ Status FusionRuleManager::LoadFusionRule(const string &file_path, vector<FusionR
     FE_MAKE_SHARED(fusion_rule_pattern = make_shared<FusionRulePattern>(), return INTERNAL_ERROR);
     ret = FusionRulePatternConstructor::Construct(fusion_rule_pattern, fusion_rule_json_pattern);
     if (ret != SUCCESS) {
-      ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {file_path, "fusion_rule",
-                                 "Invalid pattern of fusion rule:[" + fusion_rule_json_pattern->GetName() + "]"});
+      ErrorMessageDetail err_msg(EM_INVALID_CONTENT, {"fusion_rule", file_path,
+                                 "Invalid pattern of fusion rule: " + fusion_rule_json_pattern->GetName() + ""});
       ReportErrorMessage(err_msg);
       FE_LOGE("[GraphOpt][FusionRuleInit][LdFusRule] Check and load fusion rule:[%s] to FusionRulePattern failed.",
               fusion_rule_json_pattern->GetName().c_str());
@@ -284,7 +286,8 @@ Status FusionRuleManager::OpenJsonFileToItems(const string &file_path,
   // Try open json file
   nlohmann::json input_json;
   if (ReadJsonFile(file_path, input_json) != SUCCESS) {
-    ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {file_path, "File path in not existed"});
+    ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {file_path,
+                               "The configuration file is not in JSON format or its content is invalid"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[GraphOpt][FusionRuleInit][OpenJsFileToItem] ReadJsonFile in %s failed.", file_path.c_str());
     return FAILED;

@@ -93,7 +93,7 @@ bool TeCacheManager::SetCacheDirPath()
         std::map<std::string, std::string> cacheDirMapArgs = {{"path", cache_dir_path_},
                                                               {"arg", configName},
                                                               {"result", "unable to cache the compile results"},
-                                                              {"reason", "path is invalid"}};
+                                                              {"reason", "the path contains invalid characters"}};
         TeErrMessageReport(EM_PATH_INVALID_ERROR, cacheDirMapArgs);
         TE_ERRLOG("Cache directory path [%s] is invalid.", cache_dir_path_.c_str());
         return false;

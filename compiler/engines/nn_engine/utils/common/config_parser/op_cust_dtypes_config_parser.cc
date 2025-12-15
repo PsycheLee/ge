@@ -64,7 +64,8 @@ Status OpCustDtypesConfigParser::ParseCustomDtypeContent() {
   string real_file_path = GetRealPath(cust_dtypes_path_);
   if (real_file_path.empty()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-        {cust_dtypes_path_, ge::CUSTOMIZE_DTYPES, "The customize file path is non-existent"});
+        {cust_dtypes_path_, ge::CUSTOMIZE_DTYPES,
+        "The customize file does not exist or its access permission is denied"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[OpCustDtypesConfigParser][Parse] The customize file path[%s] is invalid.", cust_dtypes_path_.c_str());
     return FAILED;
@@ -113,7 +114,8 @@ bool OpCustDtypesConfigParser::ParseFileContent(const string &custom_file_path) 
     (void)StringUtils::Trim(line_str);
     if (!ParseDTypeFromLine(line_str, is_type)) {
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-                                 {custom_file_path, ge::CUSTOMIZE_DTYPES, "content format is wrong"});
+                                 {custom_file_path, ge::CUSTOMIZE_DTYPES,
+                                  "The content format of the customization file is incorrect"});
       ReportErrorMessage(err_msg);
       FE_LOGE("[OpCustDtypesConfigParser][Parse] Parse line content[%s] failed, break.", line_str.c_str());
       in_file_stream.close();
@@ -223,8 +225,8 @@ bool OpCustDtypesConfigParser::CheckValidAndTrans(string &dtype_str, ge::DataTyp
   dtype_str = "DT_" + dtype_str;
   ge_dtype = ge::TypeUtils::SerialStringToDataType(dtype_str);
   if (ge_dtype == ge::DataType::DT_UNDEFINED) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-                               {str_tmp, ge::CUSTOMIZE_DTYPES, "[" + str_tmp + "] is not valid dtype"});
+    ErrorMessageDetail err_msg(EM_INVALID_CONTENT,
+                               {str_tmp, ge::CUSTOMIZE_DTYPES, "" + str_tmp + " is an invalid dtype"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[Configuration][Parse] Invalid custom dtype[%s].", str_tmp.c_str());
     return false;
