@@ -66,7 +66,7 @@ ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &nod
   if (!HasMoreThanOneDiscontinuousAxis(output_attr)) {
     // 走compat模式搬运
     tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
-  } else if (IsNeedDiscontinuousAligned(output_attr)) {
+  } else if (ScheduleUtils::IsNeedDiscontinuousAligned(output_attr)) {
     // vectorized_axis在尾轴非连续,且不能走compat模式,需要转nddma
     node->GetOpDesc()->SetType("Nddma");
     node->attr.type = "Nddma";

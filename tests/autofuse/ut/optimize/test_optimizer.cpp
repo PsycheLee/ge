@@ -9702,3 +9702,47 @@ TEST_F(TestOptimizer, MatmulStoreAddExpAddAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
             "matmul_1_ub_general_nil_nil_0_nil");
 }
+
+TEST_F(TestOptimizer, LastAxisStoreWithStride) {
+  ge::AscGraph graph("matmul");
+  auto s0 = graph.CreateSizeVar(256);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {ge::ops::One};
+
+
+  Store store0("store0");
+  store0.attr.sched.axis = {z0.id};
+  store0.x = load0.y;
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {ge::Symbol(134)};
+
+  Output out0("output0");
+  out0.x = store0.y;
+  out0.ir_attr.SetIndex(0);
+  ::optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  std::vector<ge::Expression> golden_stride = {ge::Symbol(8)};
+  auto load_node = impl_graph.FindNode("load0");
+  EXPECT_NE(load_node, nullptr);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
+
+  auto store_node = impl_graph.FindNode("store0");
+  EXPECT_NE(store_node, nullptr);
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
+}
