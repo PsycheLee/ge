@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_Add
+from ge.es.all import Add
 
 
 def build_input_graph():
@@ -29,7 +29,7 @@ def build_input_graph():
         data_type=DataType.DT_INT64,
         shape=[2, 3]
     )
-    add_tensor_holder = es_Add.Add(input_tensor_holder1, input_tensor_holder2)
+    add_tensor_holder = Add(input_tensor_holder1, input_tensor_holder2)
     # 3、设置图输出节点
     builder.set_graph_output(add_tensor_holder, 0)
     # 4、构建图

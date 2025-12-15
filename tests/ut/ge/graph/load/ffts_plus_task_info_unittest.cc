@@ -28,14 +28,12 @@
 #include "graph/operator_factory_impl.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "faker/space_registry_faker.h"
 #include "graph/utils/op_desc_utils.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/args_format_desc.h"
 
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace ge;
@@ -2764,22 +2762,16 @@ void *CompileInfoCreatorFFTS() {
 
 // test ffts_manual ffts subgraph with slice2
 TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  space_registry->impl_->op_impl_registries_.clear();
-  space_registry->impl_->merged_types_to_impl_.clear();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTilingFFTS;
-  funcs.tiling_parse = StubTilingParseFFTS;
-  funcs.compile_info_creator = CompileInfoCreatorFFTS;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl[CAST] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(CAST).tiling = StubTilingFFTS;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(CAST).tiling_parse = StubTilingParseFFTS;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(CAST).compile_info_creator = CompileInfoCreatorFFTS;
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto funcs = space_registry->CreateOrGetOpImpl(CAST);
+  ASSERT_NE(funcs, nullptr);
+
+  funcs->tiling = StubTilingFFTS;
+  funcs->tiling_parse = StubTilingParseFFTS;
+  funcs->compile_info_creator = CompileInfoCreatorFFTS;
+  funcs->compile_info_deleter = nullptr;
 
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_subgraph;

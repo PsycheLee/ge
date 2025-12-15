@@ -2024,4 +2024,292 @@ TEST_F(LoweringAndCanfuseUT, SplitAndConcatAndAbsSplitPartialFuse) {
   SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
+
+// Gather + Elewis, Elewis包含Broadcast信息，Gather未与Broadcast直连，可以融合
+TEST_F(LoweringAndCanfuseUT, GatherAddBroadcastFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"130", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "200", "200"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "200", "1", "1"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"128", "200", "200", "1"});
+    auto add = es::Add(gather, data2);
+    add.SetSymbolShape({"128", "200", "200", "1"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      ASSERT_EQ(AscSubgraphNodeCount(node, att::kGather), 1);
+      ASSERT_EQ(AscSubgraphNodeCount(node, att::kBroadcast), 1);
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 1);
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Gather + Elewis, Elewis包含Broadcast信息，Gather与Broadcast直连，不可融合
+TEST_F(LoweringAndCanfuseUT, GatherAddBroadcastFuseInvalid) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"130", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "200", "200"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "200", "200", "200"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"128", "200", "200", "1"});
+    auto add = es::Add(gather, data2);
+    add.SetSymbolShape({"128", "200", "200", "200"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 2);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 0);
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Gather + Reduce, Reduce包含Broadcast信息，Gather未与Broadcast直连，可以融合
+TEST_F(LoweringAndCanfuseUT, GatherReduceBroadcastFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"130", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "200", "200"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "200", "1", "1"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"128", "200", "200", "1"});
+    auto add = es::Add(gather, data2);
+    add.SetSymbolShape({"128", "200", "200", "1"});
+    auto sum = es::ReduceSumD(add, {1}, true);
+    sum.SetSymbolShape({"128", "1", "200", "1"});
+
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      ASSERT_EQ(AscSubgraphNodeCount(node, att::kSum), 1);
+      ASSERT_EQ(AscSubgraphNodeCount(node, att::kBroadcast), 1);
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 1);
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Gather + Reduce, Reduce包含Broadcast信息，Gather与Broadcast直连，不可以融合
+TEST_F(LoweringAndCanfuseUT, GatherReduceBroadcastFuseInvalid) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"130", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "200", "200"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "200", "200", "100"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"128", "200", "200", "1"});
+    auto add = es::Add(gather, data2);
+    add.SetSymbolShape({"128", "200", "200", "100"});
+    auto sum = es::ReduceSumD(add, {1}, true);
+    sum.SetSymbolShape({"128", "1", "200", "100"});
+
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      ASSERT_EQ(AscSubgraphNodeCount(node, att::kSum), 1);
+      ASSERT_EQ(AscSubgraphNodeCount(node, att::kBroadcast), 1);
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 1);
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Gather + Elewis + Squeeze, 不可以融合
+TEST_F(LoweringAndCanfuseUT, GatherAddSqueezeFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"130", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "200", "200"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "200", "200"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"128", "200", "200", "1"});
+    auto squeeze = es::Squeeze(gather, {3});
+    squeeze.SetSymbolShape({"128", "200", "200"});
+    auto add = es::Add(squeeze, data2);
+    add.SetSymbolShape({"128", "200", "200"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 0);
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
 }  // namespace ge

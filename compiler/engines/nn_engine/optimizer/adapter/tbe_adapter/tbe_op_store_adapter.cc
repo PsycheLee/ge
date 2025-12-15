@@ -35,7 +35,6 @@
 #include "trace_handle_manager/trace_msg/compile_process_trace_msg.h"
 #include "trace_handle_manager/trace_msg/long_time_trace_msg.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
-#include "register/op_impl_space_registry.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #include "graph/ascend_string.h"

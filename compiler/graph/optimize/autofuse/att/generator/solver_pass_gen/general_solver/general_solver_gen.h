@@ -47,7 +47,7 @@ namespace att
     void SetSearchArgs(const std::vector<Expr> &search_args);
     void SetSolvedArgs(const std::vector<Expr> &solved_args);
     void SetConstArgs(const ExprUintMap &const_args);
-    void SetInputAlign(const ExprUintMap &input_align);
+    void SetInputAlign(const ExprExprMap &input_align);
 
     void SetObj(const std::map<PipeType, Expr> &obj);
     void SetHeadCost(const Expr &head_cost);
@@ -121,7 +121,7 @@ namespace att
     std::vector<bool> innest_dim_;
     std::map<uint64_t, uint32_t> fixed_args_;
     ExprUintMap const_args_;
-    ExprUintMap input_align_;
+    ExprExprMap input_align_;
     ExprExprMap expr_relation_;
     ExprExprMap max_value_;
     ExprExprMap min_value_;

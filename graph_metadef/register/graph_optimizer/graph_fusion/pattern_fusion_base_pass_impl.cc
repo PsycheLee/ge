@@ -275,9 +275,9 @@ void PatternFusionBasePassImpl::AddCandidateQueue(const FusionPattern::OpDescPtr
   if (IsMatched(op_desc, node, cand.mapping)) {
     return;
   }
-  cand.candidate_nodes.emplace_back(node);
-  cand.candidate_op_descs.emplace_back(op_desc);
-  cand.mapping[op_desc].emplace_back(node);
+  (void)cand.candidate_nodes.emplace_back(node);
+  (void)cand.candidate_op_descs.emplace_back(op_desc);
+  (void)cand.mapping[op_desc].emplace_back(node);
 }
 
 void PatternFusionBasePassImpl::MatchOneOutputNode(const ge::NodePtr &output_node,
@@ -400,7 +400,7 @@ void PatternFusionBasePassImpl::GetOutDataAnchors(const ge::NodePtr &node,
     if (out_anchor == nullptr || out_anchor->GetPeerInDataNodesSize() == 0) {
       continue;
     }
-    out_anchor_vec.emplace_back(out_anchor);
+    (void)out_anchor_vec.emplace_back(out_anchor);
   }
 }
 

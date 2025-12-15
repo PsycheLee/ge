@@ -23,8 +23,12 @@
 #include "graph/operator_reg.h"
 #include "graph/debug/ge_log.h"
 #include "register/shape_inference.h"
-#include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_base.h"
+#include "registry/op_impl_space_registry_v2.h"
+#include "exe_graph/runtime/storage_shape.h"
+#include "exe_graph/runtime/storage_format.h"
+#include "exe_graph/runtime/tensor_data.h"
+#include "exe_graph/runtime/tensor.h"
+#include "faker/space_registry_faker.h"
 
 using Json = nlohmann::json;
 using namespace gert;
@@ -162,7 +166,7 @@ class CtxMaker {
   StorageShape *NewTensor(const std::initializer_list<int64_t> &runtime_input, ge::DataType dtype) {
     values.emplace_back(std::shared_ptr<void>(malloc(sizeof(int64_t) * runtime_input.size()), std::free));
     auto shape = StorageShape({static_cast<long>(runtime_input.size())}, {static_cast<long>(runtime_input.size())});
-    tensor_holders.emplace_back(std::make_shared<Tensor>(shape, StorageFormat(), kOnHost, dtype, values.back().get()));
+    tensor_holders.emplace_back(std::make_shared<gert::Tensor>(shape, StorageFormat(), kOnHost, dtype, values.back().get()));
     if (dtype == ge::DT_INT32) {
       const auto data = tensor_holders.back()->GetData<int32_t>();
       size_t i = 0;
@@ -199,7 +203,7 @@ class CtxMaker {
   std::vector<std::shared_ptr<StorageShape>> holders;
 
   std::vector<std::shared_ptr<void>> values;
-  std::vector<std::shared_ptr<Tensor>> tensor_holders;
+  std::vector<std::shared_ptr<gert::Tensor>> tensor_holders;
 
   std::vector<void *> ctx_dtypes;
   std::vector<ge::DataType> output_dtypes;
@@ -213,12 +217,8 @@ class InferenceRuleUtest : public testing::Test {
  protected:
   void SetUp() override {
     // construct op impl registry
-    const auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-    const auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    const auto funcs = gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("RuleInferOp");
-    registry_holder->AddTypesToImpl("RuleInferOp", funcs);
-    space_registry->AddRegistry(registry_holder);
-    DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("RuleInferOp");
   }
 
   void TearDown() override {}

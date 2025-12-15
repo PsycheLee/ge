@@ -792,6 +792,37 @@ Status BuildConcatGroupAscendGraphND2(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
+Status BuildConcatGroupAscendGraphND2TB(ge::AscGraph &graph) {
+  // create default axis
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+  auto ND = ge::Symbol("ND2");
+  auto nd = graph.CreateAxis("nd2", ND);
+//  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+//  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto [ndT, ndt] = graph.TileSplit(nd.id);
+  auto [ndTB, ndTb] = graph.BlockSplit(ndT->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndTB) {
+    LOOP(*ndTb) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto store1 = Store("store1", load1);
+      auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndTB, *ndTb, *ndt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 Status BuildVectorFunctionSubgraph(ge::AscGraph &subgraph) {
   auto ND = ge::Symbol("ND");
   auto nd = subgraph.CreateAxis("nd", ND);
@@ -2373,7 +2404,7 @@ TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
     ascir::ScheduledResult schedule_result2;
     std::vector<ascir::ScheduledResult> schedule_results;
     ascir::AscGraph graph_s0(kFirstGraphName.c_str());
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(graph_s0), ge::SUCCESS);
+    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2TB(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
     GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
@@ -2422,7 +2453,7 @@ using namespace optiling;
 
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  std::cout << "get_nd2bt_size = " << tilingData.get_nd2bt_size() << std::endl;
+  std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
   std::cout << "====================================================" << std::endl;
 }
 
@@ -2447,7 +2478,7 @@ int main() {
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_nd2bt_size = 1024"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_nd2t_size = 17"), true);
 }
 
 ge::Status GenTilingImplForGraphS0WithVectorFunc() {

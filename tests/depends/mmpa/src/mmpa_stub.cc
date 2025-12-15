@@ -12,9 +12,8 @@
 #include "mmpa/mmpa_api.h"
 #include "framework/common/taskdown_common.h"
 #include "graph/ge_error_codes.h"
-#include "register/op_impl_registry_api.h"
-#include "register/op_impl_registry_base.h"
 #include "graph/any_value.h"
+#include "register/op_impl_kernel_registry.h"
 #include <string>
 
 #ifdef __cplusplus
@@ -418,8 +417,15 @@ ge::ccStatus_t ccUpdateKernelArgs(ge::ccOpContext &, uint64_t, uint64_t, uint64_
 
 const static std::string libopmaster_rt2_name("libopmaster_success_rt2.0.so");
 const static std::string libopmaster_error_rt2_name("libopmaster_error_rt2.0.so");
-size_t GetRegisteredOpNum() {
-  return gert::OpImplRegistry::GetInstance().GetAllTypesToImpl().size();
+
+using GetImplNum = size_t (*)();
+struct TypesToImpl {
+  const char *op_type;
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+};
+
+size_t GetRegisteredOpNum1() {
+  return reinterpret_cast<GetImplNum>(dlsym(nullptr, "GetRegisteredOpNum"))();
 }
 ge::graphStatus GetOpImplFunctions1(TypesToImpl *imp, size_t impl_num) {
   return ge::GRAPH_SUCCESS;
@@ -481,10 +487,10 @@ VOID *mmDlsym(VOID *handle, const CHAR *funcName) {
   }
 
   if ((handle == libopmaster_rt2_name.data()) && (funcName == std::string("GetRegisteredOpNum"))) {
-    return (void *)GetRegisteredOpNum;
+    return (void *)GetRegisteredOpNum1;
   }
   if ((handle == libopmaster_rt2_name.data()) && (funcName == std::string("GetRegisteredOpCtNum"))) {
-    return (void *)GetRegisteredOpNum;
+    return (void *)GetRegisteredOpNum1;
   }
   if ((handle == libopmaster_rt2_name.data()) && (funcName == std::string("GetOpImplFunctions"))) {
     return (void *)GetOpImplFunctions1;

@@ -662,6 +662,7 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
   const uint64_t proto_size = dump_data.ByteSizeLong();
   const std::unique_ptr<char[]> proto_msg = MakeUnique<char[]>(proto_size);
   GE_CHECK_NOTNULL(proto_msg);
+  GE_CHECK_LE(proto_size, static_cast<uint64_t>(std::numeric_limits<int32_t>::max()));
   const bool ret = dump_data.SerializeToArray(proto_msg.get(), static_cast<int32_t>(proto_size));
   if ((!ret) || (proto_size == 0U)) {
     REPORT_INNER_ERR_MSG("E19999", "Serialize proto to std::string fail");

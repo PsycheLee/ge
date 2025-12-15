@@ -205,6 +205,12 @@ esb_lib.EsCreateScalarInt32.argtypes = [EsCGraphBuilderPtr, c_int32]
 esb_lib.EsCreateScalarFloat.restype = EsCTensorHolderPtr
 esb_lib.EsCreateScalarFloat.argtypes = [EsCGraphBuilderPtr, c_float]
 
+esb_lib.EsCreateScalarUInt64.restype = EsCTensorHolderPtr
+esb_lib.EsCreateScalarUInt64.argtypes = [EsCGraphBuilderPtr, c_uint64]
+
+esb_lib.EsCreateScalarUInt32.restype = EsCTensorHolderPtr
+esb_lib.EsCreateScalarUInt32.argtypes = [EsCGraphBuilderPtr, c_uint32]
+
 # 变量创建
 esb_lib.EsCreateVariable.restype = EsCTensorHolderPtr
 esb_lib.EsCreateVariable.argtypes = [EsCGraphBuilderPtr, c_int32, c_char_p]

@@ -66,7 +66,7 @@ const std::string kCompilerVersion = "compiler_version=";
 const std::string kOppVersion = "Version=";
 const std::string kVersionInfo = "/version.info";
 const std::string kHardwareInfo = "ge.hardwareInfo";
-constexpr const char_t* kVectorcoreNum = "ge.vectorcoreNum";
+const std::string kVectorcoreNum = "ge.vectorcoreNum";
 }
 
 namespace ge {
@@ -2119,13 +2119,17 @@ Status ModelHelper::UpdateSessionGraphId(const ComputeGraphPtr &graph,
                                          const std::string &session_graph_id,
                                          bool &refreshed) {
   GE_CHECK_NOTNULL(graph);
+  std::string value;
   const std::string* value_ptr = AttrUtils::GetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID);
-  if (value_ptr != nullptr && (*value_ptr == session_graph_id)) {
-    GELOGD("graph[%s] session graph id is same, no need update.", graph->GetName().c_str());
-    return SUCCESS;
+  if (value_ptr != nullptr) {
+    value = *value_ptr;
+    if (value == session_graph_id) {
+      GELOGD("graph[%s] session graph id is same, no need update.", graph->GetName().c_str());
+      return SUCCESS;
+    }
   }
   refreshed = true;
-  GELOGI("need update graph[%s] session graph id from %s to %s.", graph->GetName().c_str(), value_ptr->c_str(),
+  GELOGI("need update graph[%s] session graph id from %s to %s.", graph->GetName().c_str(), value.c_str(),
          session_graph_id.c_str());
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
                          "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for graph:%s", session_graph_id.c_str(),

@@ -7,22 +7,26 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_TESTS_UT_GE_RUNTIME_V2_SPACE_REGISTRY_FAKER_H_
-#define AIR_CXX_TESTS_UT_GE_RUNTIME_V2_SPACE_REGISTRY_FAKER_H_
-#include "register/op_impl_registry_api.h"
-#include "register/op_impl_registry_holder_manager.h"
-#include "base/registry/op_impl_space_registry_v2.h"
-#include "register/op_impl_space_registry.h"
-#include "graph/any_value.h"
-#include "common/ge_common/debug/ge_log.h"
+#ifndef BASE_RUNTIME_EXECUTION_RUNTIME_H_
+#define BASE_RUNTIME_EXECUTION_RUNTIME_H_
 
-namespace gert {
-class SpaceRegistryFaker {
+#include <string>
+
+namespace ge {
+class ExecutionRuntimeUtils {
  public:
-  OpImplSpaceRegistryPtr Build();
-  OpImplSpaceRegistryV2Ptr BuildV2();
-  static void UpdateOpImplToDefaultSpaceRegistry();
-  static void SetefaultSpaceRegistryNull();
-};
-}  // namespace gert
-#endif  //AIR_CXX_TESTS_UT_GE_RUNTIME_V2_SPACE_REGISTRY_FAKER_H_
+  static bool IsHeterogeneous();
+
+  static void EnableInHeterogeneousExecutor();
+
+  static void EnableGlobalInHeterogeneousExecutor();
+
+  static bool IsInHeterogeneousExecutor();
+ private:
+  static void UpdateGraphOptions(const std::string &key, const std::string &value);
+  thread_local static bool in_heterogeneous_executor_;
+  static bool global_in_heterogeneous_executor_;
+  };
+}  // namespace ge
+
+#endif  // BASE_RUNTIME_EXECUTION_RUNTIME_H_

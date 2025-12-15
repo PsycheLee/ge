@@ -33,7 +33,6 @@
 #include "register/op_ext_calc_param_registry.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "register/op_impl_space_registry.h"
 #include "framework/common/types.h"
 #include "exe_graph/runtime/exe_res_generation_context.h"
 

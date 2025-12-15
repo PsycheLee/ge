@@ -95,6 +95,7 @@ inline std::string GenReorderSolverInputDebugString() {
   return R"(
 std::string DebugString() const {
   std::stringstream ss;
+  ss << "result_id: " << result_id << ", group_id: " << group_id << ", case_id: " << case_id << ", sub_case_id: " << sub_case_id;
   ss << "core_num: " << core_num;
   ss << ", ub_size: " << ub_size;
   if (input_vars != nullptr) {
@@ -137,6 +138,10 @@ std::string DebugString() const {
 inline std::string GenAxesReorderSolverInput() {
   std::string codes;
   codes += "struct AxesReorderSolverInput {\n";
+  codes += "  uint32_t result_id = 0u;\n";
+  codes += "  uint32_t group_id = 0u;\n";
+  codes += "  uint32_t case_id = 0u;\n";
+  codes += "  uint32_t sub_case_id = 0u;\n";
   codes += "  uint32_t core_num = 0u;\n";
   codes += "  uint32_t ub_size = 0u;\n";
   codes += "  uint32_t input_vars_size = 0u;\n";
@@ -1123,15 +1128,46 @@ inline bool AxesReorderSolver::WorkloadBalance() {
   OP_LOGD(OP_NAME, "Begin to calculate core num for workload balance, input:%s.", input_.DebugString().c_str());
   int64_t used_corenum = 0;
   CalRealUsedCoreNum(used_corenum);
-  if (used_corenum == 1) {
-    OP_LOGI(OP_NAME, "used_corenum is 1, start to tune corenum_threshold");
-    input_.ub_threshold = 0.0;
-    input_.corenum_threshold = 0.05;
-    if (!GetTiling(false, true, true)) {
-      OP_LOGW(OP_NAME, "Get tiling failed.");
-      return false;
+  double tmp_corenum = 0.0;
+  CalUsedCoreNum(tmp_corenum);
+  double diff = double(used_corenum) - tmp_corenum;
+  double initial_diff = double(used_corenum) - tmp_corenum;
+  double fine_diff = used_corenum;
+  double fine_tile = 0.0;
+  double EPS = 1e-9;
+  bool related = false;
+  uint32_t num_vars = input_.local_buffer_vars_size;
+  auto *vars = input_.local_buffer_vars;
+  uint32_t index = num_vars - 1;
+  for (uint32_t i = 0; i < num_vars; i++) {
+    if (vars[i]->mc_related) {
+      related = true;
+      index = i;
+      break;
     }
   }
+  if (!related) {
+    return true;
+  }
+  auto &var = vars[index];
+  double tmp_vars = var->value;
+  OP_LOGD(OP_NAME, "Tmp_vars %f Diff is: %lf, input: %s.", tmp_vars, diff, input_.DebugString().c_str());
+  while ((diff > 0) && (tmp_vars > 0)) {
+    if (fine_diff >= diff) {
+      fine_diff = diff;
+      fine_tile = tmp_vars;
+    }
+    double step = Mod(static_cast<int64_t>(tmp_vars), var->prompt_align) == 0 ? var->prompt_align : Mod(static_cast<int64_t>(tmp_vars), var->prompt_align);
+    tmp_vars -= step;
+    var->SetValue(tmp_vars);
+    CalUsedCoreNum(tmp_corenum);
+    diff = double(used_corenum) - tmp_corenum;
+    OP_LOGD(OP_NAME, "Tmp_vars %f Diff is: %lf.", tmp_vars, diff);
+  }
+  var->SetValue(fine_tile);
+  OP_LOGD(OP_NAME, "Fine Tile is: %lf, Fine Diff is: %lf.", fine_tile, fine_diff);
+  OP_LOGD(OP_NAME, "Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.", initial_diff, fine_diff, initial_diff < EPS ? (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
+  OP_LOGD(OP_NAME, "Balance work flag = %d.", fabs(initial_diff - fine_diff) < EPS);
   return true;
 }
 )";

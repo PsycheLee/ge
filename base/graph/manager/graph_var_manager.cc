@@ -29,7 +29,7 @@ namespace ge {
 namespace {
 ge::Status InitVarIfHasInitValue(const VarDevAddrMgr *const var_mgr, void *var_dev_addr) {
   ge::ConstGeTensorPtr init_value = nullptr;
-  AttrUtils::GetTensor(&var_mgr->tensor_desc, ATTR_NAME_INIT_VALUE, init_value);
+  (void)AttrUtils::GetTensor(&var_mgr->tensor_desc, ATTR_NAME_INIT_VALUE, init_value);
   if (init_value != nullptr) {
     int64_t var_size = 0;
     const auto &init_desc = init_value->GetTensorDesc();
@@ -666,7 +666,7 @@ Status VarResource::VarResourceToDeserial(const deployer::VarResourceInfo *const
       const proto::TensorDescriptor &output_tensor_desc = x.second.node_info(i).output();
       GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&input_tensor_desc, trans_node_info.input);
       GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&output_tensor_desc, trans_node_info.output);
-      trans_node_info_vec.emplace_back(trans_node_info);
+      (void)trans_node_info_vec.emplace_back(trans_node_info);
     }
     (void)var_to_trans_road_.insert(std::pair<std::string, std::vector<TransNodeInfo>>(x.first, trans_node_info_vec));
   }

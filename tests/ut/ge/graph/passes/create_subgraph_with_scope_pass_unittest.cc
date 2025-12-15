@@ -16,7 +16,6 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/passes/multi_batch/create_subgraph_with_scope_pass.h"
-#include "exec_runtime/execution_runtime.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "framework/common/types.h"

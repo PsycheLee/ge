@@ -40,11 +40,11 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
 1. 获取CANN开发套件包。
    
-   请参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`，CANN开发套件包支持的安装方式及操作系统请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)。
+   获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`。
    
 2. 安装依赖。
 
-   以下所列为GE源码编译用到的依赖，其中GCC、Python的安装方法请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)，选择安装场景后，参见“安装CANN > 安装依赖”章节进行相关依赖的安装。
+   以下所列为GE源码编译用到的依赖：
 
    - GCC >= 7.5.0, 最高不超过gcc10 (建议7.5.0)
 
@@ -62,7 +62,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install cmake
+     sudo apt install cmake
      ```
      
    - ccache
@@ -71,7 +71,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install ccache
+     sudo apt install ccache
      ```
      
    - bash >= 5.1.16
@@ -80,7 +80,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install bash
+     sudo apt install bash
      ```
   
    - pybind11
@@ -95,8 +95,17 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install libgraph-easy-perl
+     sudo apt install libgraph-easy-perl
      ```
+   - autoconf/automake/libtool/gperf
+   
+     安装编译三方库时依赖的构建工具链。
+     
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt install autoconf automake libtool gperf
+     ```
+
 
 3. 安装CANN开发套件包。
 
@@ -138,9 +147,10 @@ source ${install_path}/cann/set_env.sh
 - `GE`提供一键式编译能力，可通过如下命令进行编译：
 
   ```shell
-  bash build.sh --pkg --<component> --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  bash build.sh --pkg --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
   ```
-    - --component（必选）：表示子包名称，取值包括`ge-compiler`、`ge-executor`与`dflow-executor`，不同编译参数编译不同子包。
+    - --pkg：表示编译子包。
+    - --pkg_type（可选）：表示子包类型，取值包括`ge_compiler`、`ge_executor`与`dflow`，不同编译参数编译不同子包，不设置则同时编译三种子包。
     - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
 
 更多编译参数可以通过`bash build.sh -h`查看。
@@ -187,29 +197,73 @@ rm -rf build_ut/ build_st/ output/ build/
 
 ## 安装
 
-本地验证完成后，可执行如下命令安装编译生成的`GE`软件包。
+本地验证完成后，可执行如下命令安装编译生成的`GE`软件包，执行安装命令时，请确保安装用户对软件包具有可执行权限。
+
+- 使用默认路径安装
+
+```shell
+./cann-<component>_<version>_<arch>.run --full
+```
+
+若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/cann`路径下。
+
+若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/cann`路径下。
+
+- 指定路径安装
 
 ```shell
 ./cann-<component>_<version>_<arch>.run --full --install-path=${install_path}
 ```
+
+安装完成后，相关软件存储在`${install-path}`路径下。
+
 请注意：编译时需要将上述命令中的软件包名称替换为实际编译生成的软件包名称。
 安装完成后，用户编译生成的`GE`软件包会替换已安装CANN开发套件包中的`GE`相关软件。
 
-## 回滚
+## 卸载
 
-若您想回退安装的`cann-<component>_<version>_<arch>.run`软件包，可执行如下命令。
+若您想卸载安装的`cann-<component>_<version>_<arch>.run`软件包，可执行如下命令。
 
   ```shell
-./cann-<component>_<version>_<arch>.run --rollback --install-path=${install_path}
+  ./cann-<component>_<version>_<arch>.run --uninstall --install-path=${install_path}
   ```
 
 说明：
 
 1. 执行时需要将上述命令中的软件包名称替换为实际的自定义`cann-<component>_<version>`软件包名称。
 
-2. 若连续多次安装了自定义`cann-<component>_<version>`软件包，回退命令仅支持回退到前一次安装`cann-<component>_<version>`软件包的状态，例如：
+## 样例运行
 
-   安装`CANN开发套件包Ascend-cann-toolkit` -> 安装`cann-<component>_<version>自定义软件包1` -> 安装`cann-<component>_<version>自定义软件包2`，然后执行回退命令，则仅支持回退到安装`cann-<component>_<version>自定义软件包1`的状态。
+**安装完成后可以尝试运行样例**：
+| 样例        | 样例链接                                                                                                                                                                                                                      |
+| ------------- |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 自定义ES API                | [README](examples/custom_es_api/自定义ES_API.md)                                      |
+| Dflow 样例                  | [README](examples/dflow/README.md)                                                   |
+| es构图控制边C++样例         | [README](examples/es/control_edge/cpp/README.md)                                      |
+| es构图控制边Python样例      | [README](examples/es/control_edge/python/README.md)                                   |
+| es构图控制算子C++样例       | [README](examples/es/control_op/cpp/README.md)                                        |
+| es构图控制算子Python样例    | [README](examples/es/control_op/python/README.md)                                     |
+| es构图动态输入C++样例       | [README](examples/es/dynamic_input/cpp/README.md)                                     |
+| es构图动态输入Python样例    | [README](examples/es/dynamic_input/python/README.md)                                  |
+| es构图动态输出C++样例       | [README](examples/es/dynamic_output/cpp/README.md)                                    |
+| es构图动态输出Python样例    | [README](examples/es/dynamic_output/python/README.md)                                 |
+| es构图普通属性C++样例       | [README](examples/es/normal_attributes/cpp/README.md)                                 |
+| es构图普通属性Python样例    | [README](examples/es/normal_attributes/python/README.md)                              |
+| es构图普通输入C++样例       | [README](examples/es/normal_input/cpp/README.md)                                      |
+| es构图普通输入Python样例    | [README](examples/es/normal_input/python/README.md)                                   |
+| es构图操作符重载C++样例     | [README](examples/es/operator_overload/cpp/README.md)                                 |
+| es构图操作符重载Python样例  | [README](examples/es/operator_overload/python/README.md)                              |
+| es构图可选输入C++样例       | [README](examples/es/optional_input/cpp/README.md)                                    |
+| es构图可选输入Python样例    | [README](examples/es/optional_input/python/README.md)                                 |
+| es构图私有属性C++样例       | [README](examples/es/private_attributes/cpp/README.md)                                |
+| es构图私有属性Python样例    | [README](examples/es/private_attributes/python/README.md)                             |
+| es构图transformer C++样例   | [README](examples/es/transformer/cpp/README.md)                                       |
+| es构图transformer Python样例| [README](examples/es/transformer/python/README.md)                                    |
+| MatMul+Add融合为GEMM自定义pass样例  | [README](examples/fuison_pass/1_fuse_matmul_add_pass/readme.md)                |
+| 删除加零操作的自定义pass样例         | [README](examples/fuison_pass/2_add_zero_pass/readme.md)                      |
+| 拆分分组卷积的自定义pass样例         | [README](examples/fuison_pass/3_decompose_grouped_conv_to_splited_pass/readme.md)              |
+| 推荐网络高性能推理样例        | [README](examples/recommendation/readme.md)                                           |
+| 基于Onnx ResNet-50网络（单输入、单Batch）实现图片分类样例| [README](examples/acl/1_sample_resnet50_imagenet_classification/readme.md)  |
 
 ## GE关键技术介绍
 
@@ -223,13 +277,69 @@ rm -rf build_ut/ build_st/ output/ build/
 
 ## 贡献指南
 
-`ge-dev`仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，请参见[cann-community](https://gitee.com/ascend/cann-community/blob/master/README.md)了解行为准则，进行CLA协议签署，了解参与贡献的详细流程。
+本项目欢迎广大开发者体验并参与贡献，在参与社区贡献之前。请参见[cann-community](https://gitcode.com/cann/community)了解行为准则，进行CLA协议签署，了解源码仓的贡献流程，该仓详细介绍了如何参与CANN开源项目的贡献的前置条件，包括但不限于：
+1. 如何提交PR
+2. gitcode工作流
+3. 流水线触发命令
+4. 代码检视
+5. 其他注意事项
+详情可以参考[cann-community](https://gitcode.com/cann/community)。
 
-针对`ge-dev`仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
+除此之外，开发者准备本地代码与提交PR时需要重点关注如下几点：
 
-1. 请输出满足Google编程规范的代码，详细可参见[Google 项目风格指南 ](https://zh-google-styleguide.readthedocs.io/en/latest/)。
-2. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
-3. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。
+1. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
+2. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。
+3. 提交pr时，请确保您的代码符合项目的代码规范，具体参考google的[开源代码规范](https://google.github.io/styleguide/)，包括但不限于：
+   - 代码格式化
+   - 注释规范
+   - 变量命名规范
+   - 函数命名规范
+   - 类命名规范
+   - 接口命名规范
+   - 配置参数命名规范
+   - 代码流程规范
+4. 提交pr时，如果存在多个无效commit，建议您在提交pr前先进行rebase操作，合并多个commit为一个，以保持代码的简洁性和可读性，具体参考[git rebase](https://git-scm.com/docs/git-rebase)，同时，commit message也需要符合项目的代码规范，能够清晰地描述本次变更的意图和内容，格式为：<类型>: <简短描述>。 例如:
+
+|类型|说明|示例|
+|--|--|--|
+|feat|新功能|feat: 添加用户注册功能|
+|fix|修复 bug|fix: 修复登录态过期问题|
+|docs|文档更新|docs: 更新 API 使用说明|
+|style|代码格式调整（不影响逻辑）|style: 调整代码缩进|
+|refactor|重构（非功能新增/修复）|refactor: 优化用户服务类结构|
+|perf|性能优化|perf: 减少数据库查询次数|
+|test|测试相关|test: 添加登录功能单元测试|
+|chore|构建/工具链变更|chore: 更新 webpack 配置|
+|ci|CI 配置相关|ci: 添加自动化测试流程|
+
+开发者贡献场景主要包括：
+
+- Bug修复
+
+  如果您在本项目中发现了某些Bug，希望对其进行修复，欢迎您新建Issue进行反馈和跟踪处理。
+
+  您可以按照[提交Issue/处理Issue任务](https://gitcode.com/cann/community#提交Issue处理Issue任务)指引新建 `Bug-Report|缺陷反馈` 类Issue对Bug进行描述，然后在评论框中输入“/assign”或“/assign @yourself”，将该Issue分配给您进行处理。
+
+
+- 贡献新功能
+
+  如果您在本项目中发现了某些功能缺失，希望对其进行新增，欢迎您新建Issue进行反馈和跟踪处理。
+
+  您可以按照[提交Issue/处理Issue任务](https://gitcode.com/cann/community#提交Issue处理Issue任务)指引新建 `Requirement|需求建议` 类Issue对新增功能进行说明，并提供您的设计方案，
+  然后在评论框中输入“/assign”或“/assign @yourself”，将该Issue分配给您进行跟踪实现。
+
+
+- 文档纠错
+
+  如果您在本项目中发现某些文档描述错误，欢迎您新建Issue进行反馈和修复。
+
+  您可以按照[提交Issue/处理Issue任务](https://gitcode.com/cann/community#提交Issue处理Issue任务)指引新建 `Documentation|文档反馈` 类Issue指出对应文档的问题，然后在评论框中输入“/assign”或“/assign @yourself”，将该Issue分配给您纠正对应文档描述。
+  
+- 帮助解决他人Issue
+
+  如果社区中他人遇到的问题您有合适的解决方法，欢迎您在Issue中发表评论交流，帮助他人解决问题和痛点，共同优化易用性。
+
+  如果对应Issue需要进行代码修改，您可以在Issue评论框中输入“/assign”或“/assign @yourself”，将该Issue分配给您，跟踪协助解决问题。
 
 ## 许可证
 

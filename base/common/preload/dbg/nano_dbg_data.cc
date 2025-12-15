@@ -131,7 +131,7 @@ Status NanoDbgData::AddDbgOp(const domi::TaskDef &task_def) {
   GE_CHK_STATUS_RET(AddDbgBuffer(dbg_op), "[Add][DbgBuffer] for output failed");
   GE_CHK_STATUS_RET(AddDbgWorkspace(op_desc, dbg_op), "[Add][DbgWorkspace] failed");
   GE_CHK_STATUS_RET(AddDbgMemInfo(op_desc, dbg_op), "[Add][DbgMemInfo] failed");
-  op_list_.emplace_back(dbg_op);
+  (void)op_list_.emplace_back(dbg_op);
   return SUCCESS;
 }
 
@@ -208,7 +208,7 @@ Status NanoDbgData::AddDbgInput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op,
     }
     GELOGI("set op[%s] input info, addr type[%u], offset[%lu]", op_desc->GetName().c_str(), dbg_input.addr_type,
            dbg_input.addr);
-    dbg_op.input_list.emplace_back(dbg_input);
+    (void)dbg_op.input_list.emplace_back(dbg_input);
   }
   return SUCCESS;
 }
@@ -299,7 +299,7 @@ Status NanoDbgData::AddDbgOutput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op
     }
     GELOGI("set op[%s] output info, addr type[%u], offset[%lu]", op_desc->GetName().c_str(), dbg_output.addr_type,
            dbg_output.addr);
-    dbg_op.output_list.emplace_back(dbg_output);
+    (void)dbg_op.output_list.emplace_back(dbg_output);
   }
   return SUCCESS;
 }
@@ -320,7 +320,7 @@ Status NanoDbgData::AddDbgWorkspace(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg
     NanoDbgWorkspaceDesc dbg_workspace = {};
     dbg_workspace.size = static_cast<uint64_t>(v_workspace_size[i]);
     dbg_workspace.type = toolkit::aicpu::dump::Workspace::LOG;
-    dbg_op.workspace_list.emplace_back(dbg_workspace);
+    (void)dbg_op.workspace_list.emplace_back(dbg_workspace);
   }
   return SUCCESS;
 }
@@ -330,7 +330,7 @@ Status NanoDbgData::AddDbgBuffer(NanoDbgOpDesc &dbg_op) {
     NanoDbgBufferDesc dbg_buffer = {};
     dbg_buffer.type = toolkit::aicpu::dump::BufferType::L1;
     dbg_buffer.size = kDumpL1FusionOpMByteSize;
-    dbg_op.buffer_list.emplace_back(dbg_buffer);
+    (void)dbg_op.buffer_list.emplace_back(dbg_buffer);
     GELOGI("Generate op buffer success");
     need_generate_op_buffer_ = false;
   }
@@ -351,7 +351,7 @@ Status NanoDbgData::AddDbgMemInfo(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_o
   dbg_mem.weight_mem_size = static_cast<uint64_t>(std::accumulate(weight_size.begin(), weight_size.end(), 0LL));
   dbg_mem.total_mem_size =
       dbg_mem.input_mem_size + dbg_mem.output_mem_size + dbg_mem.workspace_mem_size + dbg_mem.weight_mem_size;
-  dbg_op.mem_info_list.emplace_back(dbg_mem);
+  (void)dbg_op.mem_info_list.emplace_back(dbg_mem);
   return SUCCESS;
 }
 
@@ -386,8 +386,8 @@ void NanoDbgData::GenMemType(const int64_t id, const ge::NodePtr &node) {
   }
   size = node->GetAllOutDataAnchorsSize();
   for (size_t i = 0UL; i < size; i++) {
-    const auto out_anchor = node->GetOutDataAnchor(i);
-    const auto output_desc_ptr = op_desc->GetOutputDescPtr(i);
+    const auto out_anchor = node->GetOutDataAnchor(static_cast<int32_t>(i));
+    const auto output_desc_ptr = op_desc->GetOutputDescPtr(static_cast<uint32_t>(i));
     if ((out_anchor != nullptr) && (output_desc_ptr != nullptr)) {
       if (out_anchor->GetPeerInDataAnchorsPtr().empty()) {
         GELOGD("GenMemType for node[%s], id[%d], size[%zu] output index[%zu] suspended", node->GetName().c_str(), id, size, i);

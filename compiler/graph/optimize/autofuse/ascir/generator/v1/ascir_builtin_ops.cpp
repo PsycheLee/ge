@@ -300,13 +300,13 @@ REG_ASC_IR(Neg)
 
 // todo: LogicalNot DT_INT64 后面根据需要放开
 REG_ASC_IR(LogicalNot)
-    .Input("x", "T")
-    .Output("y", "T")
+    .Input("x", "T1")
+    .Output("y", "T2")
     .CalcTmpBufSize("CalcLogicalNotTmpSize")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32})
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LogicalNotAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::LogicalNotAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32}}}});
+                            {{"T1", OrderedTensorTypeList{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32}},
+                             {"T2", OrderedTensorTypeList{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32}}}});
 
 REG_ASC_IR(Max)
     .Input("x", "T")

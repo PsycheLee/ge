@@ -46,7 +46,7 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   std::vector<Expr> l0_args;
   std::vector<Expr> l2_args;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -55,8 +55,8 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   ori_arg_map[basen] = n;
   ori_arg_map[tilem] = m;
   ori_arg_map[tilen] = n;
-  arg_align_map[tilem] = 16;
-  arg_align_map[tilen] = 16;
+  arg_align_map[tilem] = ge::Symbol(16);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   l0_args.emplace_back(basem);
   l0_args.emplace_back(basen);
@@ -96,7 +96,7 @@ TEST_F(TestL2SolverGen, TEST_KSOLVER_GEN_ERR)
   std::vector<Expr> l0_args;
   std::vector<Expr> l2_args;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -105,8 +105,8 @@ TEST_F(TestL2SolverGen, TEST_KSOLVER_GEN_ERR)
   ori_arg_map[basen] = n;
   ori_arg_map[tilem] = m;
   ori_arg_map[tilen] = n;
-  arg_align_map[tilem] = 16;
-  arg_align_map[tilen] = 16;
+  arg_align_map[tilem] = ge::Symbol(16);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   l0_args.emplace_back(basem);
   l0_args.emplace_back(basen);
@@ -145,7 +145,7 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
   std::vector<Expr> l0_args;
   std::vector<Expr> l2_args;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -154,8 +154,8 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
   ori_arg_map[basen] = n;
   ori_arg_map[tilem] = m;
   ori_arg_map[tilen] = n;
-  arg_align_map[tilem] = 16;
-  arg_align_map[tilen] = 16;
+  arg_align_map[tilem] = ge::Symbol(16);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   l0_args.emplace_back(basem);
   l0_args.emplace_back(basen);
@@ -194,7 +194,7 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   std::vector<Expr> l0_args;
   std::vector<Expr> l2_args;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -203,8 +203,8 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   ori_arg_map[basen] = n;
   ori_arg_map[tilem] = m;
   ori_arg_map[tilen] = n;
-  arg_align_map[tilem] = 16;
-  arg_align_map[tilen] = 16;
+  arg_align_map[tilem] = ge::Symbol(16);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   l0_args.emplace_back(basem);
   l0_args.emplace_back(basen);

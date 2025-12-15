@@ -401,7 +401,7 @@ static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph
       ss << "}";
     }
 
-    ss << ", align: " << axis->align;
+    ss << ", align: " << ge::SymbolicUtils::ToString(axis->align);
     ss << ", allow_oversize_axis: " << axis->allow_oversize_axis;
     ss << ", allow_unaligned_tail: " << axis->allow_unaligned_tail;
 

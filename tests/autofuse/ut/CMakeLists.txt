@@ -52,6 +52,7 @@ target_link_libraries(test_main_regbase PRIVATE
     atrace
     error_manager
     aihac_symbolizer
+    test_codegen
     test_regbase_ascendc
     runtime
     metadef

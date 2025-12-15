@@ -225,13 +225,13 @@ class GraphNode {
   NodePtr GetNetOutputNode() const { return net_output_node_; }
 
   void SetTensorSize(size_t tensor_size) {
-    tensor_sizes_.emplace_back(tensor_size);
+    (void)tensor_sizes_.emplace_back(tensor_size);
   }
   const std::vector<size_t> &GetTensorSize() const {
     return tensor_sizes_;
   }
   void SetGeTensorDescPtr(GeTensorDescPtr &ge_tensor_desc) {
-    ge_tensor_descs_.emplace_back(ge_tensor_desc);
+    (void)ge_tensor_descs_.emplace_back(ge_tensor_desc);
   }
   const std::vector<GeTensorDescPtr> &GetGeTensorDescPtr() const {
     return ge_tensor_descs_;

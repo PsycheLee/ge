@@ -9,6 +9,7 @@
 # ======================================================================================================================
 
 set -e
+date +"test begin: %Y-%m-%d %H:%M:%S"
 
 BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
@@ -541,10 +542,10 @@ main() {
       if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_PYTHON" = "Xon" ] && [ "X$ENABLE_PARSER" = "Xon" ] && [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -t -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
-        bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
-        bash scripts/build_fwk.sh -d -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -d -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
-        bash scripts/build_fwk.sh -L -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -L -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
         bash scripts/build_fwk.sh -l -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
@@ -561,15 +562,15 @@ main() {
       if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_HETERO" = "Xon" ] && [ "X$ENABLE_PYTHON" == "Xon" ] && [ "X$ENABLE_PARSER" == "Xon" ] && [ "X$ENABLE_DFLOW" == "Xon" ]; then
         bash scripts/build_fwk.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
-        bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
-        bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_HETERO" = "Xon" ]; then
-        bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
         bash scripts/build_fwk.sh -P -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
-        bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -D -j $THREAD_NUM $VERBOSE $COVERAGE
       else
@@ -650,6 +651,8 @@ main() {
       bash scripts/test/run_autofuse_test.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
+
+  date +"test end: %Y-%m-%d %H:%M:%S"
 }
 
 main "$@"

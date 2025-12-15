@@ -25,7 +25,6 @@
 #include "hybrid/common/npu_memory_allocator.h"
 #include "graph/bin_cache/node_compile_cache_module.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
-#include "exec_runtime/execution_runtime.h"
 #include "register/op_tiling_registry.h"
 #include "lowering/graph_converter.h"
 #include "runtime/model_v2_executor.h"
@@ -66,7 +65,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/share_graph.h"
 #include "register/node_converter_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "depends/op_stub/op_impl/less_important_op_impl.h"
 #include "framework/ge_runtime_stub/include/faker/ge_model_builder.h"
 #include "register/op_impl_registry.h"
@@ -77,7 +75,6 @@
 #include "depends/profiler/src/profiling_test_util.h"
 #include "graph/manager/host_mem_manager.h"
 #include "register/register_custom_pass.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 namespace ge {
 namespace {
@@ -670,13 +667,11 @@ class DynamicGraphTest : public testing::Test {
     // optiling::OpTilingRegistryInterf_V2("FakeType2Op", tilingfun);
     // REGISTER_OP_TILING_UNIQ_V2(FakeType2Op, tilingfun, 1);
     // 修改为rt2的tiling 桩
-    auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-    registry_holder->GetTypesToImpl()["FakeType2Op"].tiling = tilingfun_rt2;
-    registry_holder->GetTypesToImpl()["FakeType2Op"].tiling_parse =
-        reinterpret_cast<gert::KernelRegistry::KernelFunc>(tiling_parse_func_rt2);
-    registry_holder->GetTypesToImpl()["FakeType2Op"].compile_info_creator = CreateCompileInfo<DummyCompileInfo>;
-    registry_holder->GetTypesToImpl()["FakeType2Op"].compile_info_deleter = DeleteCompileInfo<DummyCompileInfo>;
-    gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+    auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("FakeType2Op");
+    funcs->tiling = tilingfun_rt2;
+    funcs->tiling_parse = reinterpret_cast<gert::KernelRegistry::KernelFunc>(tiling_parse_func_rt2);
+    funcs->compile_info_creator = CreateCompileInfo<DummyCompileInfo>;
+    funcs->compile_info_deleter = DeleteCompileInfo<DummyCompileInfo>;
 
     optiling::OpTilingRegistryInterf_V2("MyAdd", mock_tiling_func);
     REGISTER_OP_TILING_UNIQ_V2(MyAdd, mock_tiling_func, 1);
@@ -1432,11 +1427,11 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
   optiling::OpTilingFuncRegistry::RegisteredOpFuncInfo().erase("MyAdd");
   // remove rt1 atomic clean tiling
   // add rt2 tiling
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["MyAdd"].tiling = tilingfun_need_atomic_rt2;
-  registry_holder->GetTypesToImpl()["MyAdd"].tiling_parse = tiling_parse_func_rt2;
-  registry_holder->GetTypesToImpl()["MyAdd"].compile_info_creator = create_compile_info;
-  registry_holder->GetTypesToImpl()["MyAdd"].compile_info_deleter = delete_compile_info;
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MyAdd");
+  funcs->tiling = tilingfun_need_atomic_rt2;
+  funcs->tiling_parse = tiling_parse_func_rt2;
+  funcs->compile_info_creator = create_compile_info;
+  funcs->compile_info_deleter = delete_compile_info;
   auto atomic_op_impl = const_cast<gert::OpImplKernelRegistry::OpImplFunctionsV2 *>(
       gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MemSet"));
   ASSERT_NE(atomic_op_impl, nullptr);
@@ -1449,7 +1444,6 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
   atomic_op_impl->tiling_parse = tiling_parse_func_rt2;
   atomic_op_impl->compile_info_creator = create_compile_info;
   atomic_op_impl->compile_info_deleter = delete_compile_info;
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   BuildAndExecDynamicOfflineModel();
   // recover rt1 tiling
@@ -3503,18 +3497,11 @@ TEST_F(DynamicGraphTest, load_KnownSubgraph_WithSoftsyncop_ExecuteSuccess) {
   auto global_data = faker.FakeWithHandleAiCore("Relu", false).Build();
 
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTiling4ST;
-  funcs.tiling_parse = StubTilingParse4ST;
-  funcs.compile_info_creator = CompileInfoCreator4ST;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["Relu"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").tiling = StubTiling4ST;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").tiling_parse = StubTilingParse4ST;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").compile_info_creator = CompileInfoCreator4ST;
+  auto funcs = space_registry->CreateOrGetOpImpl("Relu");
+  funcs->tiling = StubTiling4ST;
+  funcs->tiling_parse = StubTilingParse4ST;
+  funcs->compile_info_creator = CompileInfoCreator4ST;
+  funcs->compile_info_deleter = nullptr;
 
   gert::ModelDescHolder model_desc_holder;
   model_desc_holder.SetSpaceRegistry(space_registry);

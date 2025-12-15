@@ -69,14 +69,13 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FooTest).InferSymbolShape(InferShape4FooTest);
 class SymbolicInfoPostProcessorUT : public testing::Test {
  public:
   void SetUp() override {
-    gert::LoadDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
     setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
   }
 
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
   }

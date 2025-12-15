@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "solver_pass_manager.h"
+#include "graph/symbolizer/symbolic.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 bool SolverPassManager::CheckArgExist(const Expr &new_arg, const std::vector<Expr> &args) {
@@ -65,7 +67,7 @@ L0TileSolverGen SolverPassManager::GenL0TileSolverGen() {
   std::map<HardwareDef, Expr> buffer_use_map;
   std::vector<Expr> mc_args;
   ExprExprMap father_args_map, arg_max_value_map;
-  ExprUintMap arg_align_map;
+  ExprExprMap arg_align_map;
   buffer_use_map = args_manager_.GetTotalHardwareCons();
   mc_args = args_manager_.GetSearchableVars(HardwareDef::CORENUM);
   auto search_args = args_manager_.GetSearchableVars();
@@ -74,14 +76,14 @@ L0TileSolverGen SolverPassManager::GenL0TileSolverGen() {
     if (!father_arg.empty()) {
       father_args_map[arg] = father_arg[0];
     }
-    uint32_t align = args_manager_.GetVarAlignValue(arg);
+    Expr align = args_manager_.GetVarAlignValue(arg);
     arg_align_map[arg] = align;
     arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
   }
   for (auto it : father_args_map) {
     auto father_arg = it.second;
     if (arg_align_map.find(father_arg) == arg_align_map.end()) {
-      uint32_t align = args_manager_.GetVarAlignValue(father_arg);
+      Expr align = args_manager_.GetVarAlignValue(father_arg);
       arg_align_map[father_arg] = align;
     }
   }
@@ -105,15 +107,15 @@ L2TileSolverGen SolverPassManager::GenL2TileSolverGen() {
   std::vector<Expr> input_args = args_manager_.GetInputVars();
   Expr l2_use = buffer_use_map[HardwareDef::L2];
   auto search_args = args_manager_.GetSearchableVars();
-  ExprUintMap arg_align_map;
+  ExprExprMap arg_align_map;
   ExprExprMap arg_max_value_map;
   for (auto arg : search_args) {
-    uint32_t align = args_manager_.GetVarAlignValue(arg);
+    Expr align = args_manager_.GetVarAlignValue(arg);
     arg_align_map[arg] = align;
     arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
   }
   for (auto arg : l0_args) {
-    uint32_t align = args_manager_.GetVarAlignValue(arg);
+    Expr align = args_manager_.GetVarAlignValue(arg);
     arg_align_map[arg] = align;
     arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
   }
@@ -398,10 +400,10 @@ bool SolverPassManager::IsNeedSolver(std::vector<ArgsManager> args_managers, Sol
   return false;
 }
 
-ExprUintMap SolverPassManager::GetInputsAlign(bool do_replace) {
-  uint32_t align_value;
+ExprExprMap SolverPassManager::GetInputsAlign(bool do_replace) {
+  Expr align_value;
   std::vector<Expr> ancestors;
-  ExprUintMap input_align;
+  ExprExprMap input_align;
   std::vector<Expr> input_args = args_manager_.GetInputVars();
   std::vector<Expr> search_args;
   if (do_replace) {
@@ -412,14 +414,16 @@ ExprUintMap SolverPassManager::GetInputsAlign(bool do_replace) {
     search_args = args_manager_.GetSearchableVars();
   }
   for (const auto &arg : input_args) {
-    input_align[arg] = 1;
+    input_align[arg] = ge::Symbol(1);
   }
   for (const auto &arg : search_args) {
     ancestors = args_manager_.GetAncestor(arg);
     align_value = args_manager_.GetVarAlignValue(arg);
     for (const auto &ancestor : ancestors) {
       if (input_align.find(ancestor) != input_align.end()) {
-        if (align_value > input_align[ancestor]) {
+        if (!align_value.IsConstExpr() ||
+            (align_value.IsConstExpr() &&
+             ge::SymbolicUtils::StaticCheckGt(align_value, input_align[ancestor]) == ge::TriBool::kTrue)) {
           input_align[ancestor] = align_value;
         }
       }
@@ -491,10 +495,12 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetTilingScheduleConfigTable(args_manager_.GetModelInfo().tiling_schedule_config_table);
   solver_gen.SetCacheLineConfig(&args_manager_.GetModelInfo().cache_line_config);
   solver_gen.SetEnableParallel(args_manager_.GetModelInfo().enable_group_parallel);
+  solver_gen.SetTilingCaseIdent({args_manager_.GetModelInfo().schedule_group_ident, args_manager_.GetModelInfo().tiling_case_id,
+                                 args_manager_.GetModelInfo().sub_case_tag});
 }
 
 AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
-  ExprUintMap arg_align_map;
+  ExprExprMap arg_align_map;
   ExprUintMap arg_prompt_align_map;
   ExprUintMap const_vars_map;
   ExprUintMap is_concat_outer_map;

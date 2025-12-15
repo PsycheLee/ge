@@ -75,16 +75,16 @@ TEST_F(TestL0SolverGen, TEST_GET_LARGEST_ALIGN)
   Expr tilen = CreateExpr("tilen");
   Expr basem = CreateExpr("basem");
   std::map<Expr, Expr, ExprCmp> father_args_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
   father_args_map[basem] = tilem;
-  arg_align_map[basem] = 16;
-  arg_align_map[tilem] = 256;
-  arg_align_map[tilen] = 16;
+  arg_align_map[basem] = ge::Symbol(16);
+  arg_align_map[tilem] = ge::Symbol(256);
+  arg_align_map[tilen] = ge::Symbol(16);
   solver_gen.mc_args_.emplace_back(tilem);
   solver_gen.mc_args_.emplace_back(tilen);
   solver_gen.SetFatherArgsMap(father_args_map);
   solver_gen.SetArgAlignMap(arg_align_map);
-  uint32_t max_align = 16;
+  Expr max_align = ge::Symbol(16);
   solver_gen.GetLargestAlign(basem, max_align);
   EXPECT_EQ(max_align, 256);
 }
@@ -97,7 +97,7 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   std::vector<Expr> mc_args;
   ExprUintMap const_args;
   ExprExprMap father_args_map;
-  ExprUintMap arg_align_map;
+  ExprExprMap arg_align_map;
   ExprExprMap ori_arg_map;
 
   Expr m = CreateExpr("m");
@@ -133,11 +133,11 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   father_args_map[basem] = tilem;
   father_args_map[basen] = tilen;
   
-  arg_align_map[basem] = 16;
-  arg_align_map[basen] = 16;
-  arg_align_map[basek] = 16;
-  arg_align_map[tilem] = 256;
-  arg_align_map[tilen] = 16;
+  arg_align_map[basem] = ge::Symbol(16);
+  arg_align_map[basen] = ge::Symbol(16);
+  arg_align_map[basek] = ge::Symbol(16);
+  arg_align_map[tilem] = ge::Symbol(256);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   const_args[constbl] = 8;
 
@@ -163,7 +163,7 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER_ERR)
   std::vector<Expr> mc_args;
   ExprUintMap const_args;
   ExprExprMap father_args_map;
-  ExprUintMap arg_align_map;
+  ExprExprMap arg_align_map;
   ExprExprMap ori_arg_map;
 
   Expr m = CreateExpr("m");
@@ -199,11 +199,11 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER_ERR)
   father_args_map[basem] = tilem;
   father_args_map[basen] = tilen;
   
-  arg_align_map[basem] = 16;
-  arg_align_map[basen] = 16;
+  arg_align_map[basem] = ge::Symbol(16);
+  arg_align_map[basen] = ge::Symbol(16);
 
-  arg_align_map[tilem] = 256;
-  arg_align_map[tilen] = 16;
+  arg_align_map[tilem] = ge::Symbol(256);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   const_args[constbl] = 8;
 
@@ -226,7 +226,7 @@ TEST_F(TestL0SolverGen, TEST_MAX_ALIGN_ZERO)
   std::vector<Expr> mc_args;
   ExprUintMap const_args;
   ExprExprMap father_args_map;
-  ExprUintMap arg_align_map;
+  ExprExprMap arg_align_map;
   ExprExprMap ori_arg_map;
 
   Expr m = CreateExpr("m");
@@ -262,11 +262,11 @@ TEST_F(TestL0SolverGen, TEST_MAX_ALIGN_ZERO)
   father_args_map[basem] = tilem;
   father_args_map[basen] = tilen;
   
-  arg_align_map[basem] = 0;
-  arg_align_map[basen] = 16;
-  arg_align_map[basek] = 16;
-  arg_align_map[tilem] = 256;
-  arg_align_map[tilen] = 16;
+  arg_align_map[basem] = ge::Symbol(0);
+  arg_align_map[basen] = ge::Symbol(16);
+  arg_align_map[basek] = ge::Symbol(16);
+  arg_align_map[tilem] = ge::Symbol(256);
+  arg_align_map[tilen] = ge::Symbol(16);
 
   const_args[constbl] = 8;
 

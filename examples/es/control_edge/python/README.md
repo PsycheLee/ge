@@ -7,7 +7,7 @@ es构图示例，旨在帮助构图开发者快速理解控制边的概念和使
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
 - 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
-source /usr/local/Ascend/latest/bin/setenv.bash
+source /usr/local/Ascend/cann/set_env.sh
 ```
 ### 1.2、编译和执行
 - 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
@@ -84,9 +84,9 @@ tensor_a = builder.create_scalar_float(1.0)
 tensor_b = builder.create_scalar_float(2.0)
 
 # 3. 创建依赖目标节点（假设有生成的 Add 操作）
-from ge.es.all import es_Add
+from ge.es.all import Add
 
-tensor_c = es_Add.Add(tensor_a, tensor_b)
+tensor_c = Add(tensor_a, tensor_b)
 
 # 4. 添加控制依赖：tensor_c 依赖于 tensor_a 和 tensor_b
 builder.add_control_dependency(
@@ -106,7 +106,7 @@ graph = builder.build_and_reset()
 ```python
 from ge.es import GraphBuilder
 from ge.es.graph_builder import control_dependency_scope
-from ge.es.all import es_Add
+from ge.es.all import Add
 
 # 1. 创建图构建器
 builder = GraphBuilder("control_dep_scope_example")
@@ -116,10 +116,10 @@ tensor_a = builder.create_scalar_float(1.0)
 tensor_b = builder.create_scalar_float(2.0)
 
 # 3. 使用 scope：在 scope 内创建的所有节点自动依赖 tensor_a 和 tensor_b
-with builder.control_dependency_scope([tensor_a, tensor_b]):
+with control_dependency_scope([tensor_a, tensor_b]):
     # 在此 scope 内创建的节点会自动添加控制依赖
     tensor_c = builder.create_scalar_float(3.0)
-    tensor_d = es_Add(tensor_a, tensor_c)
+    tensor_d = Add(tensor_a, tensor_c)
 
     # tensor_c 和 tensor_d 的生产节点都自动依赖 tensor_a 和 tensor_b
 
@@ -133,7 +133,7 @@ graph = builder.build_and_reset()
 ```python
 from ge.es import GraphBuilder
 from ge.es.graph_builder import control_dependency_scope
-from ge.es.all import es_Add
+from ge.es.all import Add
 
 
 def build_graph_with_nested_scopes():
@@ -151,7 +151,7 @@ def build_graph_with_nested_scopes():
         # 第二层嵌套 scope
         with control_dependency_scope([module_a_init]):
             # 模块 A 的计算（依赖 global_init 和 module_a_init）
-            module_a_output = es_Add.Add(module_a_init, global_init)
+            module_a_output = Add(module_a_init, global_init)
 
         # 返回第一层 scope
         # 模块 B 的初始化（只依赖 global_init）

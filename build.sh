@@ -9,6 +9,7 @@
 # ======================================================================================================================
 
 set -e
+date +"build begin: %Y-%m-%d %H:%M:%S"
 
 BASEPATH=$(cd "$(dirname $0)"; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
@@ -146,7 +147,6 @@ checkopts() {
         shift
         ;;
       --dflow)
-        ENABLE_DFLOW_COMPILE="on"
         ENABLE_DFLOW_EXECUTOR_PKG="on"
         shift
         ;;
@@ -212,6 +212,7 @@ checkopts() {
   if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ] && [ "X$ENABLE_DFLOW_EXECUTOR_PKG" != "Xon" ]; then
     ENABLE_GE_COMPILER_PKG="on"
     ENABLE_GE_EXECUTOR_PKG="on"
+    ENABLE_DFLOW_EXECUTOR_PKG="on"
   fi
 
   set +e
@@ -321,6 +322,7 @@ main() {
   if [ "X$ENABLE_GE_COMPILE" != "Xon" ] && [ "X$ENABLE_ENGINES_COMPILE" != "Xon" ] && [ "X$ENABLE_EXECUTOR_C_COMPILE" != "Xon" ] && [ "X$ENABLE_DFLOW_COMPILE" != "Xon" ]; then
     ENABLE_GE_COMPILE="on"
     ENABLE_ENGINES_COMPILE="on"
+    ENABLE_DFLOW_COMPILE="on"
   fi
 
   if [ "X$ENABLE_DFLOW_COMPILE" == "Xon" ] && [[ -n "${ASCEND_INSTALL_PATH}" ]]; then
@@ -332,12 +334,14 @@ main() {
 
   # 编译三方库
   if [ "X$ENABLE_PKG" == "Xon" ]; then
+      if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
+      fi
+      if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
+      fi
       if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
         bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
-      elif [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
-        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
-      elif [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
-        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
       fi
   fi
 
@@ -353,6 +357,7 @@ main() {
     build_pkg || { echo "AIR build failed."; exit 1; }
   fi
   echo "---------------- AIR build finished ----------------"
+  date +"build end: %Y-%m-%d %H:%M:%S"
 }
 
 main "$@"

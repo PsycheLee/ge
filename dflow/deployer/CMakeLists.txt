@@ -218,6 +218,7 @@ target_link_options(model_deployer PRIVATE
 
 target_link_libraries(model_deployer PRIVATE
         intf_pub
+        ascendcl
         msprof_headers
         cce_headers
         datagw_headers
@@ -413,6 +414,7 @@ target_link_libraries(npu_executor_main PRIVATE
         unified_dlog
         alog
         error_manager
+        ge_executor_shared
         c_sec
         runtime
         profapi_share
@@ -424,6 +426,7 @@ target_link_libraries(npu_executor_main PRIVATE
         static_mmpa
         json
         dl
+        ge_common_base
         rt
         -Wl,--as-needed
         )
@@ -440,10 +443,13 @@ if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
                 -ldavinci_executor
                 -lhybrid_executor
                 -lgert
-                -lnpu_sched_model_loader)
+                -lnpu_sched_model_loader
+                -lacl_mdl
+                -lacl_rt)
 else ()
         target_link_libraries(npu_executor_main PRIVATE
                 -Wl,--no-as-needed
+                ascendcl
                 ge_common
                 ge_common_base
                 graph
@@ -526,6 +532,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         -Wl,--no-as-needed
         ascend_protobuf
         unified_dlog
+        ge_executor_shared
         alog
         error_manager
         c_sec
@@ -540,6 +547,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         json
         dl
         rt
+        ge_common_base
         -Wl,--as-needed
         )
 
@@ -555,7 +563,10 @@ if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
                 -ldavinci_executor
                 -lhybrid_executor
                 -lgert
-                -lnpu_sched_model_loader)
+                -lnpu_sched_model_loader
+                -lacl_rt
+                -lacl_mdl
+                )
 else ()
         target_link_libraries(host_cpu_executor_main PRIVATE
                 -Wl,--no-as-needed
@@ -567,6 +578,7 @@ else ()
                 davinci_executor
                 hybrid_executor
                 gert
+                ascendcl
                 npu_sched_model_loader)
 endif ()
 

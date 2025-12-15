@@ -9,10 +9,12 @@
 
 #include "heterogeneous_model_io_helper.h"
 #include "framework/common/ge_types.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "dflow/base/deploy/exchange_service.h"
 #include "graph/utils/tensor_adapter.h"
 #include "data_flow_executor_utils.h"
+#include "runtime/rt.h"
+#include "rt_error_codes.h"
 
 namespace ge {
 namespace {

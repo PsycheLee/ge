@@ -39,8 +39,8 @@ namespace att
   public:
     SolverPassManager(ArgsManager args_manager, CaseIdInfo case_id_info, const std::string &type_name,
                     bool open_dt = false, bool training = false)
-        : args_manager_(args_manager), case_id_(case_id_info.case_id), tiling_data_type_(type_name),
-          open_dt_(open_dt), training_(training), sub_case_tag_(case_id_info.sub_case_tag) {}
+        : args_manager_(args_manager), case_id_(case_id_info.case_id), sub_case_tag_(case_id_info.sub_case_tag),
+          tiling_data_type_(type_name), open_dt_(open_dt), training_(training) {}
     static std::string GenCommonBaseClassesHead(std::vector<ArgsManager> args_managers, bool open_dt=false);
     static std::string GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers, bool open_dt=false);
     std::string GenClassPass();
@@ -95,7 +95,7 @@ namespace att
                              SolverType type);
     static std::string GenBaseClass(SolverType type);
 
-    ExprUintMap GetInputsAlign(bool do_replace);
+    ExprExprMap GetInputsAlign(bool do_replace);
 
     L0TileSolverGen GenL0TileSolverGen();
     L2TileSolverGen GenL2TileSolverGen();

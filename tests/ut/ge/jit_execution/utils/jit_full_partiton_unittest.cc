@@ -35,11 +35,9 @@ std::vector<NodePtr> getPreviousNodes(ComputeGraphPtr graph, size_t nodeNum);
 class JitFullPartitionUT : public testing::Test {
  protected:
   void SetUp() override {
-    gert::LoadDefaultSpaceRegistry();
-    gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   }
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
   }
 };
 

@@ -49,7 +49,6 @@
 #include "lowering/exe_graph_serializer.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 namespace gert {
 class CannProfilerST : public bg::BgTest {
@@ -395,21 +394,19 @@ class CannProfilerST : public bg::BgTest {
     OpImplSpaceRegistryV2Array space_registry_v2_array;
     space_registry_v2_array[0] = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     global_data.SetSpaceRegistriesV2(space_registry_v2_array);
-    OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-    registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-    registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-    registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-    registry_holder->GetTypesToImpl()["ADD_T"].infer_shape = InferShapeTest1;
-    registry_holder->GetTypesToImpl()["ADD_T"].tiling = TilingTestSuccess;
-    registry_holder->GetTypesToImpl()["ADD_T"].tiling_parse = TilingParseTEST;
-    registry_holder->GetTypesToImpl()["REDUCE_T"].infer_shape = InferShapeTest2;
-    registry_holder->GetTypesToImpl()["REDUCE_T"].tiling = TilingTestSuccess;
-    registry_holder->GetTypesToImpl()["REDUCE_T"].tiling_parse = TilingParseTEST;
-    registry_holder->GetTypesToImpl()["RELU_T"].infer_shape = InferShapeTest2;
-    registry_holder->GetTypesToImpl()["RELU_T"].tiling = TilingTestSuccess;
-    registry_holder->GetTypesToImpl()["RELU_T"].tiling_parse = TilingParseTEST;
-    registry_holder->GetTypesToImpl()["Reshape"].infer_shape = InferShapeTest1;
-    space_registry_v2_array[0]->AddRegistry(registry_holder);
+    space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->infer_shape = InferShapeTest1;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling = TilingTestSuccess;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling_parse = TilingParseTEST;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("ADD_T")->infer_shape = InferShapeTest1;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("ADD_T")->tiling = TilingTestSuccess;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("ADD_T")->tiling_parse = TilingParseTEST;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("REDUCE_T")->infer_shape = InferShapeTest2;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("REDUCE_T")->tiling = TilingTestSuccess;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("REDUCE_T")->tiling_parse = TilingParseTEST;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("RELU_T")->infer_shape = InferShapeTest2;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("RELU_T")->tiling = TilingTestSuccess;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("RELU_T")->tiling_parse = TilingParseTEST;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("Reshape")->infer_shape = InferShapeTest1;
   }
 
   static void TestFFTSLowering(ge::GeRootModelPtr &root_model, LoweringGlobalData &global_data) {
@@ -931,12 +928,10 @@ class CannProfilerST : public bg::BgTest {
     space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     global_data.SetSpaceRegistriesV2(space_registry_v2_array);
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-    OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-    registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-    registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-    registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-    registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-    space_registry_v2_array[0]->AddRegistry(registry_holder);
+    space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->infer_shape = InferShapeTest1;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling = TilingTestSuccess;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling_parse = TilingParseTEST;
+    space_registry_v2_array[0]->CreateOrGetOpImpl("SQRT_T")->infer_shape = InferShapeTest2;
 
     auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
       const char_t *name = "__output0";

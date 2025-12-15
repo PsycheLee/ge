@@ -108,6 +108,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/base/graph/*.cc"
     "${AIR_CODE_DIR}/dflow/base/model/*.cc"
     "${AIR_CODE_DIR}/dflow/base/deploy/*.cc"
+    "${AIR_CODE_DIR}/dflow/base/exec_runtime/*.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/*.cc"
     "${AIR_CODE_DIR}/base/host_cpu_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/analyzer/*.cc"
@@ -319,6 +320,11 @@ target_link_libraries(nnengine PUBLIC
     graphengine_inc
     ${AIR_COMMON_LINK_OPTION}
 )
+
+target_link_options(nnengine PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
 
 #   Targe: engine_conf
 add_custom_target(

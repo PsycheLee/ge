@@ -20,7 +20,6 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "hybrid/common/npu_memory_allocator.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/utils/tensor_adapter.h"
 namespace ge {
 namespace {

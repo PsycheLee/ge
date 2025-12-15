@@ -1002,7 +1002,7 @@ void Add_Layer_Norm_Slice_AfterScheduler(ascir::HintGraph &graph) {
   auto [aBO, aBI] = graph.BlockSplit(a, "sbi", "sbo");
   auto [rO, rI] = graph.TileSplit(r, "sii", "sio");
 //  graph.UpdateAxisAlign(rI->id, 16); // 这个接口现在没了直接赋值就好了
-  rI->align = 16;
+  rI->align = ge::Symbol(16);
   auto x1 = graph.FindNode("x1");
   graph.ApplySplit(x1,aBO->id, aBI->id);
   graph.ApplySplit(x1, rO->id, rI->id);

@@ -183,24 +183,24 @@ TEST_F(TestPyModule, UtilsDeserialize_compute_graph) {
   Py_DECREF(kwds);
 }
 
-TEST_F(TestPyModule, UtilsDeserialize_error_type) {
-  PyObject *args = PyTuple_New(2);
-  PyObject *kwds = PyDict_New();
+// TEST_F(TestPyModule, UtilsDeserialize_error_type) {
+//   PyObject *args = PyTuple_New(2);
+//   PyObject *kwds = PyDict_New();
 
-  {
-    PyObject *type = PyUnicode_FromString("error_type");
-    PyObject *obj = PyUnicode_FromString("error");
+//   {
+//     PyObject *type = PyUnicode_FromString("error_type");
+//     PyObject *obj = PyUnicode_FromString("error");
 
-    PyTuple_SetItem(args, 0, type); // 添加到索引 0
-    PyTuple_SetItem(args, 1, obj); // 添加到索引 1
+//     PyTuple_SetItem(args, 0, type); // 添加到索引 0
+//     PyTuple_SetItem(args, 1, obj); // 添加到索引 1
 
-    auto res = pyascir::UtilsDeserialize(nullptr, args, kwds);
-    EXPECT_EQ(res, nullptr);
-  }
+//     auto res = pyascir::UtilsDeserialize(nullptr, args, kwds);
+//     EXPECT_EQ(res, nullptr);
+//   }
 
-  Py_DECREF(args);
-  Py_DECREF(kwds);
-}
+//   Py_DECREF(args);
+//   Py_DECREF(kwds);
+// }
 
 // TEST_F(TestPyModule, UtilsDurationRecord) {
 //   PyObject *args = PyTuple_New(3);

@@ -310,7 +310,7 @@ TEST_F(UtestTensorTransUtils, ShareFromGertTensors) {
     TensorCheckUtils::ConstructGertTensor(gert_tensor, shape);
     tensors.emplace_back(std::move(gert_tensor));
   }
-  std::vector<gert::Tensor> share_tensors = std::move(TensorTransUtils::ShareFromGertTenosrs(tensors));
+  std::vector<gert::Tensor> share_tensors = TensorTransUtils::ShareFromGertTenosrs(tensors);
   tensors.clear();
 
   for (const auto &gert_tensor : tensors) {

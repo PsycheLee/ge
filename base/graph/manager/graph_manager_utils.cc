@@ -28,7 +28,7 @@ Status IsDigitStrings(const std::vector<std::string> &input_vec) {
   for (const auto &input : input_vec) {
     for (const char ch : input) {
       if (ch != ' ' && (static_cast<bool>(isdigit(static_cast<int32_t>(ch))) == false)) {
-        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
+        (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
                            std::vector<const char_t *>({kFrozenInputIndexes, input.c_str(),
                            " param index is not digit."}));
         return GE_GRAPH_OPTIONS_INVALID;
