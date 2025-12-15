@@ -281,6 +281,8 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
 
 ge::Status RegisterScoreFuncInScheduleGroup(const autoschedule::AutoScheduleOutput &schedule_output, [[maybe_unused]]ScheduleGroup &schedule_group){
   if (!schedule_output.score_func.empty()) {
+    schedule_group.graph_name_to_score_funcs[schedule_output.scheduled_graph.GetName()] =
+        schedule_output.score_func;
     GELOGD("The score func of template [%s] is [%s].", schedule_output.scheduled_graph.GetName().c_str(),
            schedule_output.score_func.c_str());
   }
