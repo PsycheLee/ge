@@ -360,6 +360,7 @@ rm -rf build_ut/ build_st/ output/ build/
       -DENABLE_GE_ST=ON
       -DENABLE_TEST=True
       -DENABLE_GITEE=True
+      -DENABLE_PKG=ON
       -DASCEND_INSTALL_PATH=${ASCEND_HOME_PATH}
       -DASCEND_3RD_LIB_PATH=${THIRD_LIB_PATH}
       ```
