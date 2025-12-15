@@ -28,7 +28,7 @@
 #include "autofuse_config/auto_fuse_config.h"
 using namespace ge::ascir_op;
 namespace ascir {
-constexpr int64_t ID_NONE = -1; //取多少？
+constexpr int64_t ID_NONE = -1;
 using namespace ge;
 using HintGraph=AscGraph;
 }
@@ -792,18 +792,35 @@ Status BuildConcatGroupAscendGraphND2(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildConcatGroupAscendGraphND2TB(ge::AscGraph &graph) {
+Status BuildConcatGroupAscendGraphND2WithAbs(ge::AscGraph &graph) {
   // create default axis
-  auto A = ge::Symbol("A");
-  auto R = ge::Symbol("R");
-  auto BL = ge::Symbol(8, "BL");
-  auto a = graph.CreateAxis("A", A);
-  auto r = graph.CreateAxis("R", R);
-  auto bl = graph.CreateAxis("BL", BL);
   auto ND = ge::Symbol("ND2");
   auto nd = graph.CreateAxis("nd2", ND);
-//  auto [ndB, ndb] = graph.BlockSplit(nd.id);
-//  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto abs = Abs("load1", load1).TQue(Position::kPositionVecIn, 1, 2);
+      auto store1 = Store("store1", abs);
+      auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, abs, store1, store2},
+                                                                    2));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status BuildConcatGroupAscendGraphND2TB(ge::AscGraph &graph) {
+  // create default axis
+  auto ND = ge::Symbol("ND2");
+  auto nd = graph.CreateAxis("nd2", ND);
   auto [ndT, ndt] = graph.TileSplit(nd.id);
   auto [ndTB, ndTb] = graph.BlockSplit(ndT->id);
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
@@ -2393,6 +2410,117 @@ int main() {
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph1_tiling_key = 1"), true);
+}
+
+// 场景：
+// graph0: 先切Tile再切Block（有打分函数）
+// graph1: 先切Block再切Tile（有打分函数）
+// graph2: 先切Block再切Tile（与graph1相同Schedule，有打分函数）
+// 预期：
+// 选择graph1，graph0虽然打分高，但不可与graph1,2进行打分比较
+TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score_same_schedule) {
+  ascir::FusedScheduledResult fused_scheduled_result;
+  const std::string kGraphName = "graph_nd";
+  {
+    ascir::ScheduleGroup schedule_group1;
+    ascir::ScheduleGroup schedule_group2;
+    ascir::ScheduledResult schedule_result1;
+    ascir::ScheduledResult schedule_result2;
+    std::vector<ascir::ScheduledResult> schedule_results;
+    ascir::AscGraph sr0_g0_0(kGraphName.c_str());
+    ascir::AscGraph sr0_g0_1("graph_nd_1");
+    ascir::AscGraph sr0_g0_2("graph_nd_2");
+    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2TB(sr0_g0_0), ge::SUCCESS);
+    sr0_g0_0.SetTilingKey(0U);
+    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2WithAbs(sr0_g0_1), ge::SUCCESS);
+    sr0_g0_1.SetTilingKey(1U);
+    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g0_2), ge::SUCCESS);
+    sr0_g0_2.SetTilingKey(2U);
+    schedule_group2.impl_graphs.emplace_back(sr0_g0_0);
+    schedule_group2.impl_graphs.emplace_back(sr0_g0_1);
+    schedule_group2.impl_graphs.emplace_back(sr0_g0_2);
+    schedule_group2.graph_name_to_score_funcs["graph_nd_0"] =
+        "int32_t CalcScore(graph_ndTilingData &tiling_data) {return 101;}";
+    schedule_group2.graph_name_to_score_funcs["graph_nd_1"] =
+        "int32_t CalcScore(graph_ndTilingData &tiling_data) {return 100;}";
+    schedule_group2.graph_name_to_score_funcs["graph_nd_2"] =
+        "int32_t CalcScore(graph_ndTilingData &tiling_data) {return -1;}";
+    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+
+    schedule_result2.schedule_groups.emplace_back(schedule_group2);
+    schedule_result2.score_func =
+        ("int32_t CalcScore(" + kGraphName + "TilingData &tiling_data) { return 2;}").c_str();
+    schedule_results.emplace_back(schedule_result2);
+    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  }
+
+  std::map<std::string, std::string> options;
+  std::map<std::string, std::string> tiling_funcs;
+  std::string op_name = "Concat";
+  options.emplace(kGenConfigType, "AxesReorder");
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res["graph_ndTilingData"];
+  oss.close();
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  std::cout << "get_tiling_key = " << tilingData.get_tiling_key() << std::endl;
+  std::cout << "get_nd2bt_size = " << tilingData.get_nd2bt_size() << std::endl;
+  std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.set_ND2(1024);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  oss << kRunTilingFuncMainLocal;
+  oss.close();
+  ret =
+      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat > ./info.log");
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = "), true);
 }
 
 TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)

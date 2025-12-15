@@ -173,7 +173,7 @@ ge::Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
       GE_ASSERT_SUCCESS(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
       if (axes_info_[axis_id]->type == ge::Axis::kAxisTypeBlockOuter) {
         block_dim.emplace_back(axis_id);
-        loop_inside_flag = (axis_id == node->attr.sched.loop_axis) ? true : loop_inside_flag;
+        loop_inside_flag = (axis_id == node->attr.sched.loop_axis) || loop_inside_flag;
         continue;
       }
       if (!loop_inside_flag) {
