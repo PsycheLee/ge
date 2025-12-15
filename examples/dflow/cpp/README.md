@@ -33,7 +33,7 @@
 python3 config/model_generator.py
 # 执行结束后，在config目录下生成add.pb模型
 
-source {HOME}/Ascend/ascend-toolkit/set_env.sh  # "{HOME}/Ascend"为CANN软件包安装目录，请根据实际安装路径进行替换。
+source {HOME}/Ascend/cann/set_env.sh  # "{HOME}/Ascend"为CANN软件包安装目录，请根据实际安装路径进行替换。
 mkdir build
 cd build
 cmake .. && make -j 64
@@ -47,7 +47,7 @@ cd ../output
 export ASCEND_GLOBAL_LOG_LEVEL=3       #0 debug 1 info 2 warn 3 error 不设置默认error级别
 export ASCEND_SLOG_PRINT_TO_STDOUT=1   # 日志打屏，不设置日志落盘默认路径
 # 必选
-source {HOME}/Ascend/ascend-toolkit/set_env.sh # "{HOME}/Ascend"为CANN软件包安装目录，请根据实际安装路径进行替换。
+source {HOME}/Ascend/cann/set_env.sh # "{HOME}/Ascend"为CANN软件包安装目录，请根据实际安装路径进行替换。
 export RESOURCE_CONFIG_PATH=xxx/xxx/xxx/numa_config.json
 
 # 

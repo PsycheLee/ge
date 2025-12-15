@@ -8,7 +8,7 @@ es构图示例，旨在帮助构图开发者快速理解操作符重载的定义
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
 - 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
-source /usr/local/Ascend/latest/bin/setenv.bash
+source /usr/local/Ascend/cann/set_env.sh
 ```
 ### 1.2、编译和执行
 

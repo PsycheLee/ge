@@ -6,7 +6,7 @@
 1. 通过安装指导正确安装CANN RUN包
 2. 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
-source /usr/local/Ascend/latest/bin/setenv.bash
+source /usr/local/Ascend/cann/set_env.sh
 ```
 3. 通过命令`bash run_sample.sh` 运行脚本 [run_sample.sh](run_sample.sh)
 
