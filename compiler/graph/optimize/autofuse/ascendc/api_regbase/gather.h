@@ -442,6 +442,9 @@ inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const Asc
   if ((dst_p * sizeof(T1)) % 32 != 0) {
     current_addr = dst_p * sizeof(T1);
     padding = (32 - (current_addr % 32)) % 32;
+    int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
+    AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
+    AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
     AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, src_p);
     dst_p += padding / sizeof(T1);
     src_p += padding / sizeof(T1);
@@ -471,12 +474,6 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
         uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
         uint64_t dst_p = 0;
-        int32_t event_id_v_to_mte2 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE2));
-        int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
-        AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
-        AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
-        AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
-        AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
         T2 index_value = src2.GetValue(index_idx_from);
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride + back_gather_idx_first;
         DataCopySimdSimt<T1>(dst, src1, 0, param_offset, x1_gather_dim_stride - back_gather_idx_first);
@@ -492,11 +489,10 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, back_gather_idx_last + 1);
       }
       else if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from == index_idx_to) {
-        AscendC::PipeBarrier<PIPE_MTE2>();
         T2 index_value = src2.GetValue(index_idx_from);
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
-        uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride +back_gather_idx_first;
-        GatherDataCopyPadExtend(dst, src1[param_offset], 1, x1_gather_dim_stride - back_gather_idx_first , 0, 0);
+        uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride + back_gather_idx_first;
+        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, ub_actual_size);
       }
       else {
         GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
