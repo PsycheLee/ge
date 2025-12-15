@@ -40,11 +40,11 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
 1. 获取CANN开发套件包。
    
-   请参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`，CANN开发套件包支持的安装方式及操作系统请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)。
+   获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`。
    
 2. 安装依赖。
 
-   以下所列为GE源码编译用到的依赖，其中GCC、Python的安装方法请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)，选择安装场景后，参见“安装CANN > 安装依赖”章节进行相关依赖的安装。
+   以下所列为GE源码编译用到的依赖：
 
    - GCC >= 7.5.0, 最高不超过gcc10 (建议7.5.0)
 
@@ -62,7 +62,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install cmake
+     sudo apt install cmake
      ```
      
    - ccache
@@ -71,7 +71,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install ccache
+     sudo apt install ccache
      ```
      
    - bash >= 5.1.16
@@ -80,7 +80,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install bash
+     sudo apt install bash
      ```
   
    - pybind11
@@ -95,8 +95,17 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      
      ```shell
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install libgraph-easy-perl
+     sudo apt install libgraph-easy-perl
      ```
+   - autoconf/automake/libtool/gperf
+   
+     安装编译三方库时依赖的构建工具链。
+     
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt install autoconf automake libtool gperf
+     ```
+
 
 3. 安装CANN开发套件包。
 
@@ -138,9 +147,10 @@ source ${install_path}/cann/set_env.sh
 - `GE`提供一键式编译能力，可通过如下命令进行编译：
 
   ```shell
-  bash build.sh --pkg --<component> --cann_3rd_lib_path=${THIRD_LIB_PATH}
+  bash build.sh --pkg --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
   ```
-    - --component（必选）：表示子包名称，取值包括`ge-compiler`、`ge-executor`与`dflow-executor`，不同编译参数编译不同子包。
+    - --pkg：表示编译子包。
+    - --pkg_type（可选）：表示子包类型，取值包括`ge_compiler`、`ge_executor`与`dflow`，不同编译参数编译不同子包，不设置则同时编译三种子包。
     - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置。
 
 更多编译参数可以通过`bash build.sh -h`查看。
@@ -187,11 +197,26 @@ rm -rf build_ut/ build_st/ output/ build/
 
 ## 安装
 
-本地验证完成后，可执行如下命令安装编译生成的`GE`软件包。
+本地验证完成后，可执行如下命令安装编译生成的`GE`软件包，执行安装命令时，请确保安装用户对软件包具有可执行权限。
+
+- 使用默认路径安装
+
+```shell
+./cann-<component>_<version>_<arch>.run --full
+```
+
+若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/cann`路径下。
+
+若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/cann`路径下。
+
+- 指定路径安装
 
 ```shell
 ./cann-<component>_<version>_<arch>.run --full --install-path=${install_path}
 ```
+
+安装完成后，相关软件存储在`${install-path}`路径下。
+
 请注意：编译时需要将上述命令中的软件包名称替换为实际编译生成的软件包名称。
 安装完成后，用户编译生成的`GE`软件包会替换已安装CANN开发套件包中的`GE`相关软件。
 
