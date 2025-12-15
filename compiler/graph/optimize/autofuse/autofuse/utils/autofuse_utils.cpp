@@ -294,12 +294,12 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
     compute_graph->Dump();
   }
   // 序列化并打包compute graph, output symbol shape and symbol source info
-  GE_ASSERT_SUCCESS(SerializeAndPackComputeGraph(compute_graph, node, output));
+  GE_ASSERT_SUCCESS(SerializeAndPackComputeGraph(compute_graph, node, output, isHash));
   return SUCCESS;
 }
 
 Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph,
-                                                   const NodePtr &node, std::string &output) {
+                                                   const NodePtr &node, std::string &output, bool isHash) {
   nlohmann::json symbol_info;
   auto root_graph = GraphUtils::FindRootGraph(node->GetOwnerComputeGraph());
   GE_ASSERT_NOTNULL(root_graph);
@@ -308,6 +308,10 @@ Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &comput
   auto sub_graph_env_attr = compute_graph->GetOrCreateAttrsGroup<ge::ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(sub_graph_env_attr);
   *sub_graph_env_attr = *shape_env_attr;
+  if (isHash) {
+    // hash场景删除symbolic_to_value及value_to_symbol字符
+    sub_graph_env_attr->ClearSymbolValueInfo();
+  }
   // 序列化compute graph
   proto::GraphDef graph_proto;
   const ModelSerializeImp serialize_imp;
