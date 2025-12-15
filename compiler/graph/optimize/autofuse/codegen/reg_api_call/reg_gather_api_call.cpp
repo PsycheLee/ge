@@ -183,7 +183,11 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
      ss << tpipe.tiler.Size(x2.axis_size[i]) << " * ";
   }
   ss << "1, ";
-  ss << tpipe.tiler.Size(x1.axis_size[this->axis]) << ", " << tpipe.tiler.Size(x1.axis_strides[this->axis]) << ", ";
+  ss << tpipe.tiler.Size(x1.axis_size[this->axis]) << ", ";
+  for (int i = x1.axis_size.size() - 1; i > this->axis; i--) {
+    ss << tpipe.tiler.Size(x1.axis_size[i]) << " * ";
+  }
+  ss << "1, ";
   ge::Expression param_size = ge::Symbol(1);
   ss << "tmp_buf, " << "t->tmp_tbuf_size, ";
   for (size_t i=0; i< x1.axis_size.size();i++) {
