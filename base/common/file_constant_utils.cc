@@ -128,18 +128,10 @@ Status FileConstantUtils::GetFileIdToPathMapFromOption(std::map<std::string, std
   return SUCCESS;
 }
 
-Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, const std::string &file_path,
-                                                const size_t offset, const size_t file_constant_size,
-                                                size_t &left_size) {
+Status FileConstantUtils::CopyOneWeightFromFileWithFilehandler(const void *const curr_dev_ptr, const std::string &file_path,
+                                                              const size_t offset, const size_t file_constant_size,
+                                                              size_t &left_size, std::ifstream &ifs) {
   GE_CHECK_GE(left_size, file_constant_size);
-  const std::string real_path = RealPath(file_path.c_str());
-  std::ifstream ifs(real_path, std::ifstream::binary);
-  if (!ifs.is_open()) {
-    GELOGE(FAILED, "[Open][File] %s failed.", file_path.c_str());
-    (void)REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
-                       std::vector<const char *>({file_path.c_str(), "Open file failed"}));
-    return FAILED;
-  }
   ifs.clear();
   (void)ifs.seekg(static_cast<int64_t>(offset), ifs.beg);
   size_t used_memory = 0U;
@@ -160,7 +152,8 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
       ret = FAILED;
       break;
     }
-    GELOGI("copy %zu bytes to memory, path = %s.", copy_len_once, real_path.c_str());
+
+    GELOGI("copy %zu bytes to memory, path = %s.", copy_len_once, file_path.c_str());
     void *const cur_dev_ptr = reinterpret_cast<void *>(PtrToValue(curr_dev_ptr) + used_memory);
     const rtError_t rts_error =
       rtMemcpy(cur_dev_ptr, left_size - used_memory, &compress_nodes[0U], copy_len_once, RT_MEMCPY_HOST_TO_DEVICE);
@@ -172,9 +165,25 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
     }
     used_memory += copy_len_once;
   }
-  ifs.close();
   left_size -= used_memory;
   GELOGI("used memory is %zu.", used_memory);
+  return ret;
+}
+
+Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, const std::string &file_path,
+                                                const size_t offset, const size_t file_constant_size,
+                                                size_t &left_size) {
+  GE_CHECK_GE(left_size, file_constant_size);
+  const std::string real_path = RealPath(file_path.c_str());
+  std::ifstream ifs(real_path, std::ifstream::binary);
+  if (!ifs.is_open()) {
+    GELOGE(FAILED, "[Open][File] %s failed.", file_path.c_str());
+    (void)REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                       std::vector<const char *>({file_path.c_str(), "Open file failed"}));
+    return FAILED;
+  }
+  const Status ret = CopyOneWeightFromFileWithFilehandler(curr_dev_ptr, real_path, offset, file_constant_size, left_size, ifs);
+  ifs.close();
   return ret;
 }
 
