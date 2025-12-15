@@ -348,7 +348,8 @@ void BufQueAllocator::SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tens
 }
 
 void BufQueAllocator::InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node, const ge::AscTensor *output,
-                                                     TensorInfo &tensor_info, bool is_reduce_mem_reuse) const {
+                                                     TensorInfo &tensor_info, bool is_reduce_mem_reuse,
+                                                     bool is_cube_none_db) const {
   bool is_node_cached = ascgen_utils::IsNodeCacheable(node);
   if (output->attr.mem.position == ge::Position::kPositionVecCalc &&
       ascgen_utils::IsScalarInput(output->attr.repeats)) {
@@ -389,6 +390,10 @@ void BufQueAllocator::InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node
     tensor_info.life_end = std::numeric_limits<int64_t>::max();
   }
   // 刷新db信息
+  if (is_cube_none_db) {
+    tensor_info.buf_num = 1;
+    return;
+  }
   if (output->attr.mem.position == ge::Position::kPositionVecIn) {
     tensor_info.buf_num = is_node_cached ? 1 : kDbBufNum;
   } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
@@ -432,6 +437,10 @@ Status BufQueAllocator::InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTens
 Status BufQueAllocator::InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info,
                                        bool is_reduce_mem_reuse) const {
   bool is_reduce_after = false;
+  bool is_cube_none_db = false;
+  if (graph.GetName().find("non_db") != std::string::npos) {
+    is_cube_none_db = true;
+  }
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {
       continue;
@@ -451,7 +460,7 @@ Status BufQueAllocator::InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tenso
         GE_ASSERT_NOTNULL(out_asc_node);
         tensor_info.loop_axes.emplace(out_asc_node->attr.sched.loop_axis);
       }
-      InitTensorReuseInfoAndLifeTime(node, output, tensor_info, !is_reduce_after || is_reduce_mem_reuse);
+      InitTensorReuseInfoAndLifeTime(node, output, tensor_info, !is_reduce_after || is_reduce_mem_reuse, is_cube_none_db);
       GE_ASSERT_SUCCESS(InitTensorMemInfo(graph, output, tensor_info), "Failed to init tensor info for graph [%s].",
                         graph.GetName().c_str());
       GELOGD("[MemReuse] Init node [%s]'s output tensor[%d] [%s].", node->GetNamePtr(), output->anchor.GetIdx(),
