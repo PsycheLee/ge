@@ -22,7 +22,7 @@ class AddFlowFunc : public MetaFlowFunc {
     const auto get_ret = context_->GetAttr("out_type", out_data_type_);
     if (get_ret != FLOW_FUNC_SUCCESS) {
       FLOW_FUNC_LOG_ERROR("Attr out_type is not exist.");
-      out_data_type_ = TensorDataType::DT_UINT32;
+      out_data_type_ = TensorDataType::DT_INT32;
     }
     (void)context_->GetAttr("enableExceptionCatch", enable_catch_exception_);
     FLOW_FUNC_LOG_INFO("Get enable catch exception[%d].", enable_catch_exception_);
