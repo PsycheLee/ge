@@ -63,7 +63,7 @@ HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
   return HCCL_SUCCESS;
 }
 
-// д��/tmp/hccn.conf�ļ�
+// 写入/tmp/hccn.conf文件
 void WriteHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   std::ofstream file(file_path);
@@ -72,7 +72,7 @@ void WriteHccnConfFile() {
     return;
   }
 
-  // д��Ԥ�������������
+  // 写入预定义的网络配置
   file << "netmask_0=1.2.3.4\n"
         << "address_0=1.1.1.0\n"
         << "netmask_1=1.2.3.4\n"
@@ -93,7 +93,7 @@ void WriteHccnConfFile() {
   file.close();
 }
 
-// ɾ��/tmp/hccn.conf�ļ�
+// 删除/tmp/hccn.conf文件
 void RemoveHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   if (std::remove(file_path.c_str()) != 0) {

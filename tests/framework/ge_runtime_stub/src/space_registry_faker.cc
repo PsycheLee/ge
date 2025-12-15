@@ -12,7 +12,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "faker/space_registry_faker.h"
 #include "mmpa/mmpa_api.h"
-#include "register/opp_so_manager.h"
+#include "base/registry/opp_package_utils.h"
 #include "common/plugin/plugin_manager.h"
 
 namespace gert {
@@ -316,7 +316,7 @@ void LoadDefaultSpaceRegistry() {
   auto scene_info_path = paths[0];
   auto opp_path = paths[1];
   CreateOpmasterSoEnvInfoFunc(opp_path);
-  ge::OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
   system(("rm -f " + scene_info_path).c_str());
 }
 

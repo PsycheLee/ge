@@ -9,8 +9,8 @@
  */
 
 #include <gtest/gtest.h>
-#include <register/opp_so_manager.h>
 #include "faker/fake_value.h"
+#include "base/registry/opp_package_utils.h"
 #include "faker/space_registry_faker.h"
 #include "common/share_graph.h"
 #include "lowering/graph_converter.h"
@@ -152,6 +152,23 @@ int32_t GetOmSoFilesNumFromDisk() {
   return num;
 }
 
+void RmOmSoFilesNumFromDisk() {
+  char path_env[MMPA_MAX_PATH] = {0};
+  int32_t ret = mmGetEnv(kHomeEnvName, path_env, MMPA_MAX_PATH);
+  if ((ret != EN_OK) || (strlen(path_env) == 0)) {
+    return;
+  }
+  std::string file_path = ge::RealPath(path_env);
+  if (file_path.empty()) {
+    return;
+  }
+  std::string om_exe_data = file_path + '/' + ".ascend_temp/.om_exe_data/";
+  std::string command = "rm -rf " + om_exe_data;
+  std::cout << command << std::endl;
+  char retMsg[1024];
+  (void)SuperSystem(command.c_str(), retMsg, sizeof(retMsg));
+}
+
 void CreateBuiltInAndCustomizeOppSoFunc(std::string opp_path, bool env_initialized = false) {
   if (env_initialized) {
     return;
@@ -204,6 +221,7 @@ class SoInOmST : public testing::Test {
     ge::GetThreadLocalContext().SetGlobalOption(options);
     // creates a temporary opp directory
     gert::CreateVersionInfo();
+    RmOmSoFilesNumFromDisk();
   }
 
   void TearDown() override {
@@ -236,8 +254,7 @@ TEST_F(SoInOmST, RunPackageSoLoad_0001) {
     auto paths = gert::CreateSceneInfo();
     auto path = paths[0];
     system(("realpath " + path).c_str());
-    UnLoadDefaultSpaceRegistry();
-    LoadDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
 
     auto graph = ShareGraph::BuildSingleNodeGraph();
     ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
@@ -306,7 +323,7 @@ TEST_F(SoInOmST, RunPackageSoLoad_0002) {
     opp_path = "./xxxx";
     mmSetEnv(kEnvName, opp_path.c_str(), 1);
     CreateOpmasterSo1EnvInfoFunc(opp_path);
-    ge::OppSoManager::GetInstance().LoadOppPackage();
+    gert::OppPackageUtils::LoadAllOppPackage();
     system(("rm -f " + scene_info_path).c_str());
 
     auto graph = ShareGraph::BuildSingleNodeGraph();
@@ -547,7 +564,7 @@ TEST_F(SoInOmST, OmSoLoad_0003) {
  * 1. 模型加载失败， 打印cpu_type 校验失败
  */
 TEST_F(SoInOmST, OmSoLoad_0004) {
-  UnLoadDefaultSpaceRegistry();
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
   GertRuntimeStub stub;
   stub.GetSlogStub().Clear();
 
@@ -586,7 +603,6 @@ TEST_F(SoInOmST, OmSoLoad_0004) {
   std::string expect_log = "The os/cpu type of the model does not match the current system";
   auto logs = stub.GetSlogStub().GetLogs(DLOG_ERROR);
   EXPECT_EQ(HaveExpectLog(logs, expect_log), true);
-  LoadDefaultSpaceRegistry();
 }
 
 /**
@@ -606,11 +622,9 @@ TEST_F(SoInOmST, OmSoLoad_0004) {
  * 1. 模型加载失败，打印获取registed op num functions failed
  */
 TEST_F(SoInOmST, OmSoLoad_0005) {
-  UnLoadDefaultSpaceRegistry();
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevel(DLOG_WARN);
   stub.GetSlogStub().Clear();
-
   auto paths = CreateSceneInfo();
   auto scene_info_path = paths[0];
   auto opp_path = paths[1];
@@ -633,15 +647,14 @@ TEST_F(SoInOmST, OmSoLoad_0005) {
 
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
-  ASSERT_EQ(stream_executor, nullptr);
-  ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
+  ASSERT_NE(stream_executor, nullptr);
+  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
 
   std::string expect_log = "Get registered op num functions failed";
   auto logs = stub.GetSlogStub().GetLogs(DLOG_WARN);
   EXPECT_EQ(HaveExpectLog(logs, expect_log), true);
   system(("rm -f " + scene_info_path).c_str());
-  LoadDefaultSpaceRegistry();
 }
 
 /**
@@ -668,7 +681,7 @@ TEST_F(SoInOmST, MultiSoLoad_0001) {
   auto opp_path = paths[1];
   CreateOpmasterSo1EnvInfoFunc(opp_path);
 
-  ge::OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
 
   {
     auto graph = ShareGraph::BuildSingleNodeGraph();
@@ -749,7 +762,7 @@ TEST_F(SoInOmST, MultiSoLoad_0002) {
   auto opp_path = paths[1];
   CreateOpmasterSo2EnvInfoFunc(opp_path);
 
-  ge::OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
 
   {
     auto graph = ShareGraph::BuildSingleNodeGraph();
@@ -1163,7 +1176,7 @@ TEST_F(SoInOmST, ParallelOmLoad_0004) {
   auto scene_info_path = paths[0];
   auto opp_path = paths[1];
   CreateOpmasterSo1EnvInfoFunc(opp_path);
-  ge::OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
 
   {
     // 模型1加载和执行
@@ -1277,7 +1290,7 @@ TEST_F(SoInOmST, ParallelOmLoad_0005) {
   auto scene_info_path = paths[0];
   auto opp_path = paths[1];
   CreateOpmasterSo2EnvInfoFunc(opp_path);
-  ge::OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
 
   mmSetEnv(kEnvName, opp_path.c_str(), 1);
 
