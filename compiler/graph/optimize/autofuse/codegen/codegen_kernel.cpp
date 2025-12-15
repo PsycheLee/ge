@@ -80,7 +80,7 @@ std::string Variable::Assign(std::string &value) const {
 Axis::Axis(const ascir::Axis &axis)
     : ascir::Axis(axis),
       Variable(kIntT, axis.name),
-      loop_size(Variable(kIntT, axis.name + "_loop_size")),
+      loop_size(Variable(kInt64T, axis.name + "_loop_size")),
       elem_size(axis.name + "_elem_size"),
       actual_size(axis.name + "_actual_size"),
       axis_size(axis.name + "_axis_size"),
