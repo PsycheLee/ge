@@ -10,7 +10,7 @@
 #define __AUTOFUSE_REDUCE_API_CALL_BASE_H__
 
 #include <sstream>
-#include "../codegen_kernel.h"
+#include "codegen_kernel.h"
 
 namespace reduce_base {
 using namespace codegen;

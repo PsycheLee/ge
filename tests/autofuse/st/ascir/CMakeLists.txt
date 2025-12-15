@@ -4,7 +4,6 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_clipbyvalue.cpp
     reg_func/test_reg_func_compare.cpp
     reg_func/test_reg_func_concat.cpp
-    reg_func_v2/test_reg_func_split.cpp
     reg_func/test_reg_func_div.cpp
     reg_func/test_reg_func_is_nan.cpp
     reg_func/test_reg_func_logic_and.cpp
@@ -26,12 +25,6 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_erf.cpp
     reg_func/test_reg_func_axpy.cpp
     code_dumper/code_dumper_unittest.cc
-    reg_func_v2/test_reg_func_reduce_v2.cpp
-    reg_func_v2/test_reg_func_erf_v2.cpp
-    reg_func_v2/test_reg_func_gelu_v2.cpp
-    reg_func_v2/test_reg_func_tanh_v2.cpp
-    reg_func_v2/test_reg_func_pow_v2.cpp
-    reg_func_v2/test_reg_func_gather_v2.cpp
 )
 
 target_include_directories(test_ascir_st PRIVATE

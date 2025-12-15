@@ -13,6 +13,7 @@
 #include "ascir_utils.h"
 #include "backend/backend_spec.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "ascendc_api_registry.h"
 
 using namespace std;
 using namespace ge::ops;
@@ -952,9 +953,9 @@ Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_s
 }
 
 static bool IsOutputOnlyLink2VFNode(const ascir::TensorView &tensor) {
-  for (auto peer_input : tensor.anchor.GetPeerInDataAnchors()) {
+  for (const auto &peer_input : tensor.anchor.GetPeerInDataAnchors()) {
     auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-    if (output_node == nullptr || output_node->GetType() != VectorFunc::Type) {
+    if ((output_node == nullptr) || (!ge::AttrUtils::HasAttr(output_node->GetOpDesc(), "sub_graph_name"))) {
       return false;
     }
   }
@@ -1010,7 +1011,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
   }
   // todo: 解决load多引用场景，被store, vec 同时引用的缺少mte3到mte2的同步的问题,
   // 临时方案，从这里解析下是否该场景
-  if (IsOps<Load>(node) || IsOps<Nddma>(node)) {
+  if (node->attr.api.compute_type == ascir::ComputeType::kComputeLoad) {
     bool link_to_store = false;
     bool link_to_vec = false;
     for (auto &out : node->outputs()) {
@@ -1679,6 +1680,7 @@ ApiTensor::ApiTensor()
 Status ApiCall::Init(const ascir::NodeView &node) {
   this->unit = node->attr.api.unit;
   this->type = node->GetType();
+  this->compute_type = node->attr.api.compute_type;
   if (!IsOps<Output>(node)) {
     for (auto o : node->outputs()) {
       auto &t = this->outputs.emplace_back();
@@ -1947,7 +1949,8 @@ bool ApiCall::WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Ten
 
 bool ApiCall::WaitInputMte(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const {
   // 1. load->store 2. load->store store 3. load->vec store store
-  if (this->type == Store::Type && (in->write->type == Load::Type || in->write->type == Nddma::Type) && IsUnitFirstRead(*this, *in)) {
+  if (this->type == Store::Type && (in->write->compute_type == ascir::ComputeType::kComputeLoad) &&
+      IsUnitFirstRead(*this, *in)) {
     ss << tpipe.SyncMte2ToMte3(t) << std::endl;
   }
   if ((t.position == ge::Position::kPositionVecOut) && IsUnitFirstRead(*this, *in)) {
@@ -4050,364 +4053,15 @@ Status Kernel::GenerateMacro(stringstream &ss) {
 Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream &ss,
                                     std::unordered_set<const std::string *> &kernel_file_ptr) {
   GE_CHK_STATUS_RET(GenerateMacro(ss));
-  const string kAscendcBitwise_andStr = {
-    #include "bitwise_and_str.h"
-  };
-  const string kAscendcDuplicateStr = {
-    #include "duplicate_str.h"
-  };
-  const string kAscendcBroadcastStr = {
-    #include "broadcast_str.h"
-  };
-  const string kAscendcCastStr = {
-    #include "cast_str.h"
-  };
-  const string kAscendcCastRegStr = {
-    #include "cast_reg_base.h"
-  };
-  const string kAscendcClipbyvalueStr = {
-    #include "clipbyvalue_str.h"
-  };
-  const string kAscendcCompareStr = {
-    #include "compare_str.h"
-  };
-  const string kAscendcCompareV2Str = {
-    #include "compare_v2_str.h"
-  };
-  const string kAscendcCompareRegStr = {
-    #include "compare_reg_base.h"
-  };
-  const string kAscendcConcatStr = {
-    #include "concat_str.h"
-  };
-  const string kAscendcConcatRegBaseStr = {
-    #include "concat_reg_base.h"
-  };
-  const string kAscendcDatacopyStr = {
-    #include "datacopy_str.h"
-  };
-  const string kAscendcDatacopyRegBaseStr = {
-    #include "datacopy_reg_base.h"
-  };
-  const string kAscendcDatacopyNddmaRegBaseStr = {
-    #include "datacopy_nddma_reg_base.h"
-  };
-  const string kAscendcIsfiniteStr = {
-    #include "isfinite_str.h"
-  };
-  const string kAscendcIsnanStr = {
-    #include "isnan_str.h"
-  };
-  const string kAscendcLogical_notStr = {
-    #include "logical_not_str.h"
-  };
-  const string kAscendcLogicalStr = {
-    #include "logical_str.h"
-  };
-  const string kAscendcPowStr = {
-    #include "pow_str.h"
-  };
-  const string kAscendcAxpyStr = {
-    #include "axpy_str.h"
-  };
-  const string kAscendcReciprocalStr = {
-    #include "reciprocal_str.h"
-  };
-  const string kAscendcReduce_initStr = {
-    #include "reduce_init_str.h"
-  };
-  const string kAscendcReduce_initRegBase = {
-    #include "reduce_init_reg_base.h"
-  };
-  const string kAscendcRemovePadStr = {
-    #include "removepad_str.h"
-  };
-  const string kAscendcReduce_prodStr = {
-    #include "reduce_prod_str.h"
-  };
-  const string kAscendcReduceStr = {
-    #include "reduce_str.h"
-  };
-  const string kAscendcRsqrtStr = {
-    #include "rsqrt_str.h"
-  };
-  const string kAscendcScalar_divStr = {
-    #include "scalar_div_str.h"
-  };
-  const string kAscendcFloorDivStr = {
-    #include "floor_div_str.h"
-  };
-  const string kAscendcFloorDivRegBaseStr = {
-    #include "floor_div_reg_base.h"
-  };
-  const string kAscendcSigmoidStr = {
-    #include "sigmoid_str.h"
-  };
-  const string kAscendcSignStr = {
-    #include "sign_str.h"
-  };
-  const string kAscendcSignRegBaseStr = {
-    #include "sign_reg_base.h"
-  };
-  const string kAscendcWhereStr = {
-    #include "where_str.h"
-  };
-  const string kAscendcWhereRegBaseStr = {
-    #include "where_reg_base.h"
-  };
-  const string kAscendcWhereV2RegBaseStr = {
-    #include "where_v2_reg_base.h"
-  };
-  const string kAscendcGatherStr = {
-    #include "gather_str.h"
-  };
-  const string kAscendcGatherRegBaseStr = {
-    #include "gather_reg_base.h"
-  };
-  const string kAscendcSubsStr = {
-    #include "subs_str.h"
-  };
-  const string kAscendcTranposeBaseTypeStr = {
-    #include "transpose_base_type_str.h"
-  };
-  const string kAscendcTranposeStr = {
-    #include "transpose_str.h"
-  };
-  const string kAscendcUtilsRegBaseStr = {
-    #include "utils_reg_base.h"
-  };
-  const string kAscendcBroadcastRegStr = {
-    #include "broadcast_reg_base.h"
-  };
-  const string kAscendcLogicalNotStr = {
-    #include "logical_not_reg_base.h"
-  };
-  const string kAscendcClipByValueRegStr = {
-    #include "clipbyvalue_reg_base.h"
-  };
-  const string kAscendcLogicalRegBaseStr = {
-    #include "logical_reg_base.h"
-  };
-  const string kAscendcPowRegBaseStr = {
-    #include "pow_reg_base.h"
-  };
-  const string kAscendcErfRegBaseStr = {
-    #include "erf_reg_base.h"
-  };
-  const string kAscendcTanhRegBaseStr = {
-    #include "tanh_reg_base.h"
-  };
-  const string kAscendcSubRegBaseStr = {
-    #include "sub_reg_base.h"
-  };
-  const string kAscendcDivRegBaseStr = {
-    #include "div_reg_base.h"
-  };
-  const string kAscendcSplitRegBaseStr = {
-    #include "split_reg_base.h"
-  };
-  const string kAscendcMatmulStr = {
-    #include "matmul_str.h"
-  };
-  const string kAscendcmat_mul_v3_tiling_key_public = {
-    #include "mat_mul_v3_tiling_key_public_str.h"
-  };
-  const string kAscendcmat_mul_tiling_key = {
-    #include "mat_mul_tiling_key_str.h"
-  };
-  const string kAscendcmat_mul_v3_common = {
-    #include "mat_mul_v3_common_str.h"
-  };
-  const string kAscendcmat_mul_tiling_data = {
-    #include "mat_mul_tiling_data_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_tiling_key = {
-    #include "batch_mat_mul_v3_tiling_key_str.h"
-  };
-  const string kAscendcmat_mul_asw_block = {
-    #include "mat_mul_asw_block_str.h"
-  };
-  const string kAscendcmat_mul_dasw_block = {
-    #include "mat_mul_dasw_block_str.h"
-  };
-  const string kAscendcmat_mul_asw_kernel = {
-    #include "mat_mul_asw_kernel_str.h"
-  };
-  const string kAscendcmat_mul_stream_k_block = {
-    #include "mat_mul_stream_k_block_str.h"
-  };
-  const string kAscendcmat_mul_stream_k_kernel = {
-    #include "mat_mul_stream_k_kernel_str.h"
-  };
-  const string kAscendcmat_mul_v3_full_load_kernel_helper = {
-    #include "mat_mul_v3_full_load_kernel_helper_str.h"
-  };
-  const string kAscendcmat_mul_full_load = {
-    #include "mat_mul_full_load_str.h"
-  };
-  const string kAscendcmm_copy_cube_out = {
-    #include "mm_copy_cube_out_str.h"
-  };
-  const string kAscendcmm_custom_mm_policy = {
-    #include "mm_custom_mm_policy_str.h"
-  };
-  const string kAscendcmat_mul_fixpipe_opti = {
-    #include "mat_mul_fixpipe_opti_str.h"
-  };
-  const string kAscendcblock_scheduler_aswt = {
-    #include "block_scheduler_aswt_str.h"
-  };
-  const string kAscendcblock_scheduler_streamk = {
-    #include "block_scheduler_streamk_str.h"
-  };
-  const string kAscendcmat_mul_fixpipe_opti_basic_act = {
-    #include "mat_mul_fixpipe_opti_basic_act_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler = {
-    #include "batch_mat_mul_v3_matmul2mul_block_scheduler_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_matmul2mul_act = {
-    #include "batch_mat_mul_v3_matmul2mul_act_str.h"
-  };
-  const string kAscendcmat_mul_pingpong_basic_act = {
-    #include "mat_mul_pingpong_basic_act_str.h"
-  };
-  const string kAscendcmat_mul_input_k_eq_zero_clear_output = {
-    #include "mat_mul_input_k_eq_zero_clear_output_str.h"
-  };
-  const string kAscendcmat_mul_streamk_basic_act = {
-    #include "mat_mul_streamk_basic_act_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_asw_kernel_advanced = {
-    #include "batch_mat_mul_v3_asw_kernel_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_asw_block_advanced = {
-    #include "batch_mat_mul_v3_asw_block_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_dasw_block_advanced = {
-    #include "batch_mat_mul_v3_dasw_block_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_asw_al1_full_load_kernel_advanced = {
-    #include "batch_mat_mul_v3_asw_al1_full_load_kernel_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_asw_bl1_full_load_kernel_advanced = {
-    #include "batch_mat_mul_v3_asw_bl1_full_load_kernel_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_iterbatch_block_advanced = {
-    #include "batch_mat_mul_v3_iterbatch_block_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_iterbatch_kernel_advanced = {
-    #include "batch_mat_mul_v3_iterbatch_kernel_advanced_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_iterbatch_basicapi_block_scheduler = {
-    #include "batch_mat_mul_v3_iterbatch_basicapi_block_scheduler_str.h"
-  };
-  const string kAscendcbatch_mat_mul_v3_iterbatch_basicapi_act = {
-    #include "batch_mat_mul_v3_iterbatch_basicapi_act_str.h"
-  };
-  const string kAscendcbatch_matmul = {
-    #include "batch_matmul_str.h"
-  };
-  std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
-      {"bitwise_and.h", kAscendcBitwise_andStr},
-      {"duplicate.h", kAscendcDuplicateStr},
-      {"broadcast.h", kAscendcBroadcastStr},
-      {"cast.h", kAscendcCastStr},
-      {"cast_reg_base.h", kAscendcCastRegStr},
-      {"clipbyvalue.h", kAscendcClipbyvalueStr},
-      {"compare.h", kAscendcCompareStr},
-      {"compare_v2.h", kAscendcCompareV2Str},
-      {"compare_reg_base.h", kAscendcCompareRegStr},
-      {"concat.h", kAscendcConcatStr},
-      {"concat_reg_base.h", kAscendcConcatRegBaseStr},
-      {"datacopy.h", kAscendcDatacopyStr},
-      {"datacopy_reg_base.h", kAscendcDatacopyRegBaseStr},
-      {"datacopy_nddma_reg_base.h", kAscendcDatacopyNddmaRegBaseStr},
-      {"isfinite.h", kAscendcIsfiniteStr},
-      {"isnan.h", kAscendcIsnanStr},
-      {"logical_not.h", kAscendcLogical_notStr},
-      {"logical.h", kAscendcLogicalStr},
-      {"pow.h", kAscendcPowStr},
-      {"pow_reg_base.h", kAscendcPowRegBaseStr},
-      {"erf_reg_base.h", kAscendcErfRegBaseStr},
-      {"tanh_reg_base.h", kAscendcTanhRegBaseStr},
-      {"axpy.h", kAscendcAxpyStr},
-      {"reciprocal.h", kAscendcReciprocalStr},
-      {"reduce_init.h", kAscendcReduce_initStr},
-      {"reduce_init_reg_base.h", kAscendcReduce_initRegBase},
-      {"removepad.h", kAscendcRemovePadStr},
-      {"reduce_prod.h", kAscendcReduce_prodStr},
-      {"reduce.h", kAscendcReduceStr},
-      {"rsqrt.h", kAscendcRsqrtStr},
-      {"scalar_div.h", kAscendcScalar_divStr},
-      {"floor_div.h", kAscendcFloorDivStr},
-      {"floor_div_reg_base.h", kAscendcFloorDivRegBaseStr},
-      {"sigmoid.h", kAscendcSigmoidStr},
-      {"sign.h", kAscendcSignStr},
-      {"sign_reg_base.h", kAscendcSignRegBaseStr},
-      {"where.h", kAscendcWhereStr},
-      {"where_reg_base.h", kAscendcWhereRegBaseStr},
-      {"where_v2_reg_base.h", kAscendcWhereV2RegBaseStr},
-      {"gather.h", kAscendcGatherStr},
-      {"gather_reg_base.h", kAscendcGatherRegBaseStr},
-      {"subs.h", kAscendcSubsStr},
-      {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
-      {"transpose.h", kAscendcTranposeStr},
-      {"broadcast_reg_base.h", kAscendcBroadcastRegStr},
-      {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
-      {"logical_not_reg_base.h", kAscendcLogicalNotStr},
-      {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
-      {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
-      {"split_reg_base.h", kAscendcSplitRegBaseStr},
-      {"sub_reg_base.h", kAscendcSubRegBaseStr},
-      {"div_reg_base.h", kAscendcDivRegBaseStr},
-      {"matmul.h", kAscendcMatmulStr},
-      {"mat_mul_v3_tiling_key_public.h", kAscendcmat_mul_v3_tiling_key_public},
-      {"mat_mul_tiling_key.h", kAscendcmat_mul_tiling_key},
-      {"mat_mul_v3_common.h", kAscendcmat_mul_v3_common},
-      {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},
-      {"batch_mat_mul_v3_tiling_key.h", kAscendcbatch_mat_mul_v3_tiling_key},
-      {"mat_mul_asw_block.h", kAscendcmat_mul_asw_block},
-      {"mat_mul_dasw_block.h", kAscendcmat_mul_dasw_block},
-      {"mat_mul_asw_kernel.h", kAscendcmat_mul_asw_kernel},
-      {"mat_mul_stream_k_block.h", kAscendcmat_mul_stream_k_block},
-      {"mat_mul_stream_k_kernel.h", kAscendcmat_mul_stream_k_kernel},
-      {"mat_mul_v3_full_load_kernel_helper.h", kAscendcmat_mul_v3_full_load_kernel_helper},
-      {"mat_mul_full_load.h", kAscendcmat_mul_full_load},
-      {"mm_copy_cube_out.h", kAscendcmm_copy_cube_out},
-      {"mm_custom_mm_policy.h", kAscendcmm_custom_mm_policy},
-      {"mat_mul_fixpipe_opti.h", kAscendcmat_mul_fixpipe_opti},
-      {"block_scheduler_aswt.h", kAscendcblock_scheduler_aswt},
-      {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
-      {"mat_mul_fixpipe_opti_basic_act.h", kAscendcmat_mul_fixpipe_opti_basic_act},
-      {"batch_mat_mul_v3_matmul2mul_block_scheduler.h", kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler},
-      {"batch_mat_mul_v3_matmul2mul_act.h", kAscendcbatch_mat_mul_v3_matmul2mul_act},
-      {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
-      {"mat_mul_input_k_eq_zero_clear_output.h", kAscendcmat_mul_input_k_eq_zero_clear_output},
-      {"mat_mul_streamk_basic_act.h", kAscendcmat_mul_streamk_basic_act},
-      {"batch_mat_mul_v3_asw_kernel_advanced.h", kAscendcbatch_mat_mul_v3_asw_kernel_advanced},
-      {"batch_mat_mul_v3_asw_block_advanced.h", kAscendcbatch_mat_mul_v3_asw_block_advanced},
-      {"batch_mat_mul_v3_dasw_block_advanced.h", kAscendcbatch_mat_mul_v3_dasw_block_advanced},
-      {"batch_mat_mul_v3_asw_al1_full_load_kernel_advanced.h",
-       kAscendcbatch_mat_mul_v3_asw_al1_full_load_kernel_advanced},
-      {"batch_mat_mul_v3_asw_bl1_full_load_kernel_advanced.h",
-       kAscendcbatch_mat_mul_v3_asw_bl1_full_load_kernel_advanced},
-      {"batch_mat_mul_v3_iterbatch_block_advanced.h", kAscendcbatch_mat_mul_v3_iterbatch_block_advanced},
-      {"batch_mat_mul_v3_iterbatch_kernel_advanced.h", kAscendcbatch_mat_mul_v3_iterbatch_kernel_advanced},
-      {"batch_mat_mul_v3_iterbatch_basicapi_block_scheduler.h",
-       kAscendcbatch_mat_mul_v3_iterbatch_basicapi_block_scheduler},
-      {"batch_mat_mul_v3_iterbatch_basicapi_act.h", kAscendcbatch_mat_mul_v3_iterbatch_basicapi_act},
-      {"batch_matmul.h", kAscendcbatch_matmul}};
-
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
-    for (auto header_str : impl->LoadApiHeaderFiles()) {
-      if (call2file.find(header_str) != call2file.end()) {
-        auto &file = call2file.at(header_str);
-        if (kernel_file_ptr.find(&(file.get())) == kernel_file_ptr.end()) {
-          kernel_file_ptr.insert(&(file.get()));
-          ss << file.get();
+    for (const auto &header_str : impl->LoadApiHeaderFiles()) {
+      const auto &file = AscendCApiRegistry::GetInstance().GetFileContent(header_str);
+      if (!file.empty()) {
+        if (kernel_file_ptr.find(&(file)) == kernel_file_ptr.end()) {
+          kernel_file_ptr.insert(&(file));
+          ss << file;
         }
       }
     }

@@ -310,65 +310,10 @@ endif ()
 
 ########################################codegen########################################
 set(CODEGEN_DIR ${CODE_ROOT_DIR}/codegen)
+file(GLOB_RECURSE CODEGEN_SOURCES "${CODEGEN_DIR}/*.cpp")
 add_library(codegen SHARED
-    ${CODEGEN_DIR}/codegen_kernel.cpp
-    ${CODEGEN_DIR}/codegen_tiling.cpp
-    ${CODEGEN_DIR}/codegen_tiling_data.cpp
-    ${CODEGEN_DIR}/codegen_infershape.cpp
-    ${CODEGEN_DIR}/codegen.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_api_call_utils.cpp
-    ${CODEGEN_DIR}/reg_api_call/concat_reg_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/split_reg_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_store_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_broadcast_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_gather_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_nddma_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/leaky_relu_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/axpy_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/clip_by_value_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/clip_by_value_api_call_v2.cpp
-    ${CODEGEN_DIR}/api_call/broadcast/broadcast_api_call.cpp
-    ${CODEGEN_DIR}/api_call/gather/gather_api_call_base.cpp
-    ${CODEGEN_DIR}/api_call/gather/gather_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/pow_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/pad_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/binary_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/binary_api_call_v2.cpp
-    ${CODEGEN_DIR}/api_call/transpose/transpose_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/binary_tmp_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/unary_api_tmp_v2_call.cpp
-    ${CODEGEN_DIR}/api_call/datacopy/load_api_call.cpp
-    ${CODEGEN_DIR}/api_call/datacopy/store_api_call.cpp
-    ${CODEGEN_DIR}/api_call/utils/api_call_utils.cpp
-    ${CODEGEN_DIR}/api_call/concat/concat_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/where_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/rsqrt_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/logical_not_api_call.cpp
-    ${CODEGEN_DIR}/api_call/reduce/reduce_api_call_base.cpp
-    ${CODEGEN_DIR}/api_call/reduce/reduce_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_reduce_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/cast_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/unary_bitwidth_change_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/unary_bitwidth_change_api_call_v2.cpp
-    ${CODEGEN_DIR}/api_call/elewise/compare_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/neg_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/remove_pad_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/unary_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/unary_tmp_api_call.cpp
-    ${CODEGEN_DIR}/cube_api_call/matmul/matmul_api_call.cpp
-    ${CODEGEN_DIR}/vec_func_call/vec_func_call.cpp
-    ${CODEGEN_DIR}/vec_func_call/vf_loop.cpp
-    ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp
-    ${CODEGEN_DIR}/micro_api_call/micro_load_api_call.cpp
-    ${CODEGEN_DIR}/micro_api_call/micro_store_api_call.cpp
-    ${CODEGEN_DIR}/micro_api_call/micro_cast_api_call.cpp
-    ${CODEGEN_DIR}/micro_api_call/micro_leaky_relu_api_call.cpp
-    ${CODEGEN_DIR}/micro_api_call/micro_scalar_broadcast_api_call.cpp
-    ${CODEGEN_DIR}/reg_api_call/reg_where_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/compare_v2_api_call.cpp
-    ${CODEGEN_DIR}/api_call/elewise/cast_v2_api_call.cpp
-    )
+        ${CODEGEN_SOURCES}
+)
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
 
@@ -400,7 +345,6 @@ if (ENABLE_OPEN_SRC)
         att
         json
         ascendc_api_extend
-        ascendc_api_regbase_extend
         ascendc_api_cube_extend
     )
 else ()
@@ -586,3 +530,8 @@ if (ENABLE_OPEN_SRC)
     target_compile_options(codegen PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
     target_compile_options(pyautofuse PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
 endif ()
+
+if (IS_DIRECTORY "${CODE_ROOT_DIR}/v35")
+    add_subdirectory(v35)
+endif()
+

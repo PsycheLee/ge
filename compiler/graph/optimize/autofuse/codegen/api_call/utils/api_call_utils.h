@@ -1,7 +1,7 @@
 #ifndef __AUTOFUSE_API_CALL_UTILS_H__
 #define __AUTOFUSE_API_CALL_UTILS_H__
 
-#include "../codegen_kernel.h"
+#include "codegen_kernel.h"
 
 namespace codegen {
 

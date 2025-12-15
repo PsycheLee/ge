@@ -6,7 +6,7 @@ target_compile_definitions(codegen_st PRIVATE
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
         ASCEND_INSTALL_PATH=\"${ASCEND_INSTALL_PATH}\"
 )
-target_link_libraries(codegen_st
+target_link_libraries(codegen_st PRIVATE
     -Wl,--no-as-needed
     atrace
     optimize
@@ -21,6 +21,5 @@ target_link_libraries(codegen_st
     aihac_symbolizer
     json
     ascendc_api_extend
-    ascendc_api_regbase_extend
     ascendc_api_cube_extend
     GTest::gtest)
