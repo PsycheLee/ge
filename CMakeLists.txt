@@ -311,7 +311,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
                                             graphtuner_executor
                                             st_fast_runtime2_test
                                             graphtuner_executor
-                                            st_parser)
+                                            st_parser
+                                            st_dvpp_runtime2_test)
         else()
             add_dependencies(select_targets graph_engine_test
                                             graphtuner_executor)
@@ -319,7 +320,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
     elseif(ENABLE_RT2_ST)
         add_dependencies(select_targets hybrid_model_async_exec_test
                                         graphtuner_executor
-                                        st_fast_runtime2_test)
+                                        st_fast_runtime2_test
+                                        st_dvpp_runtime2_test)
     elseif(ENABLE_RT3_ST)
         add_dependencies(select_targets ge_graph_dsl_test
                                         ge_running_env_test
@@ -365,7 +367,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
                     ut_libge_helper_utest
                     ut_flow_graph
                     ut_llm_engine_utest
-                    ut_fast_runtime2_test)
+                    ut_fast_runtime2_test
+                    ut_dvpp_runtime2_test)
         endif ()
 
         if (ENABLE_PYTHON_UT)

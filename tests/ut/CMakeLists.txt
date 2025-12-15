@@ -15,6 +15,7 @@ endif()
 add_subdirectory(common/graph)
 add_subdirectory(ge)
 add_subdirectory(ge/runtime/fast_v2)
+add_subdirectory(ge/runtime/fast_v2/engine/dvpp/dvpp_rtkernel)
 add_subdirectory(dflow)
 add_subdirectory(sc_check)
 
