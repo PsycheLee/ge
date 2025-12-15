@@ -1128,7 +1128,7 @@ Status FEGraphOptimizer::CompileMemSetOp(ge::ComputeGraph& graph) const {
   }
   if (memset_policy_str != "0" && memset_policy_str != "1") {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {memset_policy_str, ge::ATOMIC_CLEAN_POLICY,
-                               "Invalid value, must be 0 or 1"});
+                               "The atomic clean policy value must be 0 or 1"});
     ReportErrorMessage(err_msg);
     return FAILED;
   }
