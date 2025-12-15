@@ -37,7 +37,7 @@ struct UserGraphExecution {
   std::vector<MemBlock *> inputs_memblocks;
   RunAsyncCallback callback{nullptr};
   void *stream{nullptr};
-  uint64_t session_id;
+  uint64_t session_id{};
   const std::vector<gert::Tensor> *external_rt_inputs{nullptr};
   std::vector<gert::Tensor> *rt_outputs{nullptr};
   std::map<AscendString, AscendString> load_options;

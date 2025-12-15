@@ -196,7 +196,9 @@ class InputHandler {
     bool first = true;
 
     for (const auto &input : input_infos) {
-      if (!first) ss << ", ";
+      if (!first) {
+        ss << ", ";
+      }
       first = false;
 
       const std::string &input_name = InName(input.first);
