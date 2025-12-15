@@ -60,8 +60,8 @@ void SetSpaceRegistry(int64_t head_num_val) {
   funcs->tiling_dependency_placements = 1;
   funcs->unique_private_attrs.insert("test");
   ge::AscendString head_num("head_num");
-  funcs.private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
-  funcs.private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
+  funcs->private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
+  funcs->private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 

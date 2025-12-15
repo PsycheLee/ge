@@ -30,7 +30,7 @@ void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue
   funcs->tiling_dependency_placements = 1;
   funcs->unique_private_attrs.insert("test");
   ge::AscendString additional_output("additional_output");
-  funcs.private_attrs = private_attrs_;
+  funcs->private_attrs = private_attrs_;
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 }
