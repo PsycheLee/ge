@@ -21,7 +21,8 @@ class Om2Codegen {
   ~Om2Codegen();
   Status Om2CodegenAndCompile(const GeModelPtr &ge_model, std::vector<std::string> &output_file_paths);
  private:
-  std::string runtime_ws_dir_;
+  std::string ws_dir_;
+  bool is_code_compiled_;
 };
 }  // namespace ge
 

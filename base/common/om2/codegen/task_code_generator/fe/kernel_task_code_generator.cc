@@ -66,14 +66,14 @@ Status KernelTaskCodeGenerator::GenArgsPreparationCode(
     std::unordered_map<std::string, std::string> &func_handle_var_names) {
   const auto &kernel_name = task_def.kernel().kernel_name();
   GE_ASSERT_TRUE(func_handle_var_names.find(kernel_name) != func_handle_var_names.end());
-  std::string task_info_var_name = op_desc->GetName() + "_task_info";
+  std::string task_info_var_name = Om2Utils::GetOpName(op_desc) + "_task_info";
   // TODO：其他的一些attrs要组装到config里面
   code_printer.AddTaskCodeLine(TaskCodeSectionIndex::kArgsPreparation,
                                "    TaskInfo " + task_info_var_name + " = {" + func_handle_var_names[kernel_name] +
                                    ", " + std::to_string(task_def.kernel().block_dim()) + "};");
   code_printer.AddTaskCodeLine(
       TaskCodeSectionIndex::kArgsPreparation,
-      "    args_table_.InsertTaskInfo(\"" + op_desc->GetName() + "\", " + task_info_var_name + ");");
+      "    args_table_.InsertTaskInfo(\"" + Om2Utils::GetOpName(op_desc) + "\", " + task_info_var_name + ");");
   return SUCCESS;
 }
 
@@ -88,7 +88,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(Om2CodePrinter &code_pri
       continue;
     }
     // TODO: 看一下是否可以改成dev_model_input_n_ptr
-    std::string input_ptr_name = "dev_" + op_desc->GetName() + "_input" + std::to_string(i) + "_ptr";
+    std::string input_ptr_name = "dev_" + Om2Utils::GetOpName(op_desc) + "_input" + std::to_string(i) + "_ptr";
     code_printer.AddTaskCodeLine(TaskCodeSectionIndex::kTaskDistribution,
                                  "    auto " + input_ptr_name + " = reinterpret_cast<void *>(dev_mem_base" +
                                      (input_offsets[i] == 0L ? "" : (" + " + std::to_string(input_offsets[i]))) + ");");
@@ -96,7 +96,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(Om2CodePrinter &code_pri
   }
   std::vector<std::string> output_var_names;
   for (size_t i = 0U; i < output_offsets.size(); ++i) {
-    std::string output_ptr_name = "dev_" + op_desc->GetName() + "_output" + std::to_string(i) + "_ptr";
+    std::string output_ptr_name = "dev_" + Om2Utils::GetOpName(op_desc) + "_output" + std::to_string(i) + "_ptr";
     code_printer.AddTaskCodeLine(TaskCodeSectionIndex::kTaskDistribution,
                                  "    auto " + output_ptr_name + " = reinterpret_cast<void *>(dev_mem_base" +
                                      (output_offsets[i] == 0L ? "" : (" + " + std::to_string(output_offsets[i]))) +
@@ -106,7 +106,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(Om2CodePrinter &code_pri
   }
   std::stringstream call_launch_func_str;
   call_launch_func_str << "    APP_CHK_STATUS((kernel_task_info_distribute<" + std::to_string(input_offsets.size()) +
-                              ", " + std::to_string(output_offsets.size()) + ">(\"" + op_desc->GetName() + "\", {";
+                              ", " + std::to_string(output_offsets.size()) + ">(\"" + Om2Utils::GetOpName(op_desc) + "\", {";
   for (size_t i = 0U; i < input_var_names.size(); i++) {
     if (i != 0U) {
       call_launch_func_str << ", ";

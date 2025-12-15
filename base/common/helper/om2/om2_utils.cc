@@ -16,6 +16,7 @@
 namespace ge {
 namespace {
 const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");  // 允许字母、数字、_ / . -, 但禁止..
+const std::regex kOpNameInvalidRegex("[./]");
 Status GetWorkspaceBaseDir(std::string &base_dir) {
   base_dir.clear();
   GE_ASSERT_SUCCESS(ge::GetAscendWorkPath(base_dir));
@@ -35,9 +36,9 @@ Status GetWorkspaceBaseDir(std::string &base_dir) {
 }
 
 bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_path,
-                           const std::string &ascend_include_path) {
+                           const std::string &ascend_include_path, const std::string &pkg_inc_path) {
   return std::regex_match(so_path, kSafePathRegex) && std::regex_match(file_path, kSafePathRegex) &&
-         std::regex_match(ascend_include_path, kSafePathRegex);
+         std::regex_match(ascend_include_path, kSafePathRegex) && std::regex_match(pkg_inc_path, kSafePathRegex);
 }
 }
 Status Om2Utils::GetAscendHomePath(std::string &home_path) {
@@ -85,35 +86,32 @@ std::string Om2Utils::GetKernelNameWithExtension(const std::string &kernel_name)
   return kernel_name + ".o";
 }
 
+std::string Om2Utils::GetOpName(const OpDescPtr &op_desc) {
+  std::string origin_op_name = op_desc->GetName();
+  return std::regex_replace(origin_op_name, kOpNameInvalidRegex, "_");
+}
+
 Status Om2Utils::CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
                                          bool is_release) {
   GE_ASSERT_TRUE(mmAccess2(cpp_file_path.c_str(), M_F_OK) == EN_OK);
   std::string ascend_install_path;
   GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
   std::string inc_path = ascend_install_path + "include";
-  std::string lib_path =
-      is_release ? (ascend_install_path + "runtime/lib64") : (ascend_install_path + "runtime/lib64/stub");
+  std::string pkg_inc_path = ascend_install_path + "pkg_inc";
+  std::string lib_path = is_release ? (ascend_install_path + "lib64") : (ascend_install_path + "lib64/stub");
   std::string command =
       "g++ -std=c++17 -O2 -fPIC -shared "
-      "-I " +
-      inc_path + " -I " + inc_path +
-      "/experiment"
-      " -I " +
-      inc_path +
-      "/experiment/runtime"
-      " -I " +
-      inc_path +
-      "/experiment/runtime/runtime"
-      " -I " +
-      inc_path +
-      "/experiment/msprof"
-      " -L " +
-      lib_path +
+      "-I " + inc_path +
+      " -I " + pkg_inc_path +
+      " -I " + pkg_inc_path + "/runtime" +
+      " -I " + pkg_inc_path + "/runtime/runtime" +
+      " -I " + pkg_inc_path + "/profiling" +
+      " -L " + lib_path +
       " -Wl,--no-as-needed -lascendcl -lruntime -Wl,--as-needed"
       " -x c++ " +
       cpp_file_path + " -o " + so_output_path;
   GELOGE(0, "Compile generated cpp to so, command: %s", command.c_str());
-  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_path, inc_path), "CheckPathInCmdIsValid failed");
+  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_path, inc_path, pkg_inc_path), "CheckPathInCmdIsValid failed");
   GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s", so_output_path.c_str());
   return GRAPH_SUCCESS;
 }

@@ -542,19 +542,22 @@ Status GenOm2Cpp(const ge::GeModelPtr &ge_model, Om2CodePrinter &code_printer, s
 }  // namespace
 
 Om2Codegen::~Om2Codegen() {
-  if (mmAccess2(runtime_ws_dir_.c_str(), M_F_OK) == EN_OK) {
-    Om2Utils::RmOm2WorkspaceDir(runtime_ws_dir_);
+  if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK && is_code_compiled_) {
+    Om2Utils::RmOm2WorkspaceDir(ws_dir_);
   }
 }
 
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) {
+  is_code_compiled_ = false;
   std::string kernels_ws_dir;
   GE_ASSERT_SUCCESS(Om2Utils::GetOm2WorkspaceDir(kernels_ws_dir, "kernels"));
   Om2CodePrinter code_printer;
   GE_ASSERT_SUCCESS(GenOm2Cpp(ge_model, code_printer, kernels_ws_dir));
   std::string runtime_ws_dir;
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(runtime_ws_dir, "runtime"));
-  runtime_ws_dir_ = runtime_ws_dir;
+  std::string ws_dir;
+  GE_ASSERT_SUCCESS(Om2Utils::GetOm2WorkspaceDir(ws_dir, ""));
+  ws_dir_ = ws_dir;
   std::string cpp_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.cpp";
   std::string so_file_path = runtime_ws_dir + ge_model->GetName() + "_om2.so";
   {
@@ -564,6 +567,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
     om2_cpp_file << file_content << std::endl;
   }
   GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_path, so_file_path));
+  is_code_compiled_ = true;
   GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK);
   output_file_paths.insert(output_file_paths.end(), {cpp_file_path, so_file_path});
   return SUCCESS;

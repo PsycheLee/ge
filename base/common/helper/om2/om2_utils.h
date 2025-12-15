@@ -10,6 +10,7 @@
 #ifndef BASE_COMMON_HELPER_OM2_OM2_UTILS
 #define BASE_COMMON_HELPER_OM2_OM2_UTILS
 #include "ge_common/ge_api_types.h"
+#include "graph/op_desc.h"
 
 namespace ge {
 class Om2Utils {
@@ -19,6 +20,7 @@ class Om2Utils {
   static Status CreateOm2WorkspaceDir(std::string &opp_dir, const std::string &sub_dir);
   static Status RmOm2WorkspaceDir(const std::string &ws_dir);
   static std::string GetKernelNameWithExtension(const std::string &kernel_name);
+  static std::string GetOpName(const OpDescPtr &op_desc);
   static Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
                           bool is_release = true);
 };
