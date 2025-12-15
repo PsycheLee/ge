@@ -14,6 +14,7 @@
 #include <functional>
 #include <thread>
 #include <vector>
+#include <string>
 #include "ascend_hal.h"
 #include "common/count_down_latch.h"
 

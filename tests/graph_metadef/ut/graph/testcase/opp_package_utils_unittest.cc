@@ -38,7 +38,6 @@ TEST_F(UtestOppPackageUtils, OppSoDescPathsTestSuccess) {
 
   // 代码覆盖
   so_desc = so_desc;
-  so_desc = std::move(so_desc);
 
   OppSoDesc so_desc4(so_desc3);
   EXPECT_EQ(so_desc4.GetSoPaths()[0], "/path/opp.so");
