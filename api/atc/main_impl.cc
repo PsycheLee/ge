@@ -452,7 +452,6 @@ class GFlagUtils {
         "                       E.g.: \"dims1_n1,dims1_n2;dims2_n1,dims2_n2\"\n"
         "  --singleop          Single op definition file. atc will generate offline."
         "model(s) for single op if --singleop is set.\n"
-        "  --cluster_config               logic cluster configuration of target environment\n"
         + oo_help_info[static_cast<size_t>(OoCategory::kInput)] +
         "\n[Output]\n"
         "  --output            Output file path&name(needn't suffix, will add .om/.exeom automatically).\n"

@@ -27,6 +27,7 @@
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "common/mem_conflict_share_graph.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "framework/common/helper/model_save_helper.h"
 
 namespace ge {
 namespace {
@@ -668,6 +669,50 @@ TEST_F(ModelCacheTest, fake_load_flow_model_failed) {
     Status load_ret = loader.LoadToFlowModel(model, flow_model_load);
     EXPECT_NE(load_ret, SUCCESS);
   }
+}
+
+TEST_F(ModelCacheTest, TransModelDataToComputeGraph) {
+  auto data1 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16})
+        .Attr(ATTR_NAME_INDEX, 0);
+  auto neg = OP_CFG(NEG).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
+  auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_INT32, {-1});
+  DEF_GRAPH(graph) {
+      CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("neg", neg)->NODE("Node_Output", netoutput));
+  };
+  auto root_graph = ToComputeGraph(graph);
+  root_graph->SetName("graph");
+  root_graph->SetSessionID(0);
+  AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0_1");
+  auto output_node = root_graph->FindNode("Node_Output");
+  output_node->GetOpDesc()->SetSrcIndex({0});
+  output_node->GetOpDesc()->SetSrcName({"neg"});
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(root_graph), ge::SUCCESS);
+  auto ge_model = MakeShared<ge::GeModel>();
+  auto model_task_def = MakeShared<domi::ModelTaskDef>();
+  model_task_def->set_version("test_v100_r001");
+  ge_model->SetModelTaskDef(model_task_def);
+  ge_model->SetName("graph");
+  ge_model->SetGraph(root_graph);
+  ge_root_model->SetModelName("graph");	
+  ge_root_model->SetSubgraphInstanceNameToModel("graph", ge_model);	
+  bool is_unknown_shape = false;
+  EXPECT_EQ(ge_root_model->CheckIsUnknownShape(is_unknown_shape), ge::SUCCESS);
+  ModelBufferData model_buffer_data{};
+  const auto model_save_helper =
+    ModelSaveHelperFactory::Instance().Create(OfflineModelFormat::OM_FORMAT_DEFAULT);
+  model_save_helper->SetSaveMode(false);
+  EXPECT_EQ(model_save_helper->SaveToOmRootModel(ge_root_model, "graph", model_buffer_data, is_unknown_shape), ge::SUCCESS);
+  ModelData model_data{};
+  model_data.model_data = model_buffer_data.data.get();
+  model_data.model_len = model_buffer_data.length;
+  ComputeGraphPtr test_compute_graph;
+  EXPECT_EQ(FlowModelOmLoader::TransModelDataToComputeGraph(model_data, test_compute_graph), ge::SUCCESS);
+  EXPECT_NE(test_compute_graph, nullptr);
+  EXPECT_EQ(test_compute_graph->GetName(), "graph");
 }
 
 TEST_F(ModelCacheTest, save_and_load_flow_model_with_constant) {
