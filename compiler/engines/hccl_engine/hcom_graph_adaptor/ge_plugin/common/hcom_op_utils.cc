@@ -366,7 +366,7 @@ HcclResult HcomOpUtils::GetAlltoAllCountsDispl(ge::Node &node, std::vector<int64
   ge::AttrUtils::GetListTensor(op_desc, "alltoallvInputVec", alltoallvInputVec);
 
   u32 vecSize = ALLTOALLV_INPUT_VEC_SIZE;
-  CHK_PRT_RET(alltoallvInputVec.size() != vecSize, HCCL_ERROR("alltoallvInputVec size must be equal to 4"),
+  CHK_PRT_RET(alltoallvInputVec.size() != vecSize, HCCL_ERROR("Get AlltoallV input info from Operator invalid."),
               HCCL_E_PARA);
 
   auto sendCountsTensor = alltoallvInputVec[0U].get();
