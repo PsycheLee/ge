@@ -117,7 +117,7 @@ if (ENABLE_SIGN)
             COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:udf_dump> ${RUNTIME_PACKAGE_TAR_PACK_DIR}/runtime/${PACKAGE_LIB_DIR}/
             COMMAND ${CMAKE_COMMAND} -E copy ${ALOG_REAL_PATH} ${RUNTIME_PACKAGE_TAR_PACK_DIR}/runtime/${PACKAGE_LIB_DIR}/
 
-            COMMAND ${HI_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/sign/ci_img_headler.py -img ${ASCEND_INSTALL_PATH}/compat/cann-hccd-compat.tar.gz -raw ${RUNTIME_PACKAGE_TAR_PACK_DIR}/cann-hccd-compat.tar.gz --rcvr
+            COMMAND ${HI_PYTHON} ${TOP_DIR}/scripts/signtool/image_extract/ci_img_headler.py -img ${ASCEND_INSTALL_PATH}/compat/cann-hccd-compat.tar.gz -raw ${RUNTIME_PACKAGE_TAR_PACK_DIR}/cann-hccd-compat.tar.gz --rcvr
             COMMAND tar -zxf ${RUNTIME_PACKAGE_TAR_PACK_DIR}/cann-hccd-compat.tar.gz -C ${RUNTIME_PACKAGE_TAR_PACK_DIR}/runtime/
 
             # 执行 tar 命令进行打包

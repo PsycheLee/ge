@@ -1,21 +1,14 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-# -------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This file is a part of the CANN Open Software.
-# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-# Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-# See LICENSE in the root of the software repository for the full text of the License.
-# ======================================================================================================================
-
+#!/usr/bin/env python
+#-*- coding: utf-8 -*-
+#----------------------------------------------------------------------------
+# Purpose:
+# Copyright Huawei Technologies Co., Ltd. 2010-2025. All rights reserved.
+#----------------------------------------------------------------------------
 import argparse
 import textwrap
 import shutil
 import os
 import struct
-
 
 def get_args():
     parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -29,7 +22,6 @@ def get_args():
 
     return parser.parse_args()
 
-
 def __write_raw_img(raw, img, code_len):
     raw.seek(0)
     img.seek(0x2100)
@@ -40,7 +32,6 @@ def __write_raw_img(raw, img, code_len):
         else:
             raw.write(img.read(rsv_len))
         rsv_len -= 4096
-
 
 def main():
     args = get_args()
@@ -57,3 +48,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+

@@ -202,7 +202,7 @@ function(sign_file)
     cmake_parse_arguments(
             ARG
             ""
-            "INPUT;CONFIG;RESULT_VAR"
+            "OUTPUT_TARGET;INPUT;CONFIG;RESULT_VAR"
             "DEPENDS"
             ${ARGN}
     )
@@ -241,18 +241,29 @@ function(sign_file)
     set(output_sig "${signatures_dir}/${input_name}")
 
     if(EXISTS "${SIGN_SCRIPT}")
-        set(sign_cmd bash ${SIGN_SCRIPT} ${output_sig} ${ARG_CONFIG} ${sign_flag})
+        get_filename_component(EXT ${SIGN_SCRIPT} EXT) # 获取文件扩展名
+        if (${EXT} STREQUAL ".sh")
+            set(sign_cmd bash ${SIGN_SCRIPT} ${output_sig} ${ARG_CONFIG} ${sign_flag})
+        elseif (${EXT} STREQUAL ".py")
+            message(STATUS "Detected VERSION_INFO:${VERSION_INFO}, TOP_DIR:${TOP_DIR}")
+            set(sign_cmd python3 ${TOP_DIR}/scripts/sign/add_header_sign.py ${signatures_dir} ${sign_flag} --bios_check_cfg=${ARG_CONFIG} --sign_script=${SIGN_SCRIPT} --version=${VERSION_INFO})
+        else ()
+            message(FATAL_ERROR "unsupported sign script file type, only support '.sh' or '.py', but got ${EXT} in ${SIGN_SCRIPT}.")
+        endif()
     else ()
         set(sign_cmd)
     endif()
 
     # Ensure dir exists
     file(MAKE_DIRECTORY "${signatures_dir}")
-
-    # Target name
-    get_filename_component(sign_basename "${ARG_INPUT}" NAME_WE)
-    string(MAKE_C_IDENTIFIER "${sign_basename}" safe_name)
-    set(sign_target "sign_${safe_name}")
+    if (ARG_OUTPUT_TARGET)
+        set(sign_target "${ARG_OUTPUT_TARGET}")
+    else ()
+        # Target name
+        get_filename_component(sign_basename "${ARG_INPUT}" NAME_WE)
+        string(MAKE_C_IDENTIFIER "${sign_basename}" safe_name)
+        set(sign_target "sign_${safe_name}")
+    endif ()
 
     add_custom_command(
             OUTPUT "${output_sig}"

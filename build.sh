@@ -50,6 +50,8 @@ usage() {
   echo "                      Enable sign device package"
   echo "    --sign-script=<PATH>"
   echo "                      Set custom sign script path, default \"\""
+  echo "    --version=<VERSION>"
+  echo "                   Set sign version to <VERSION>"
   echo ""
 }
 
@@ -75,6 +77,7 @@ checkopts() {
   ENABLE_EXECUTOR_C_COMPILE="off"
   ENABLE_SIGN="off"
   CUSTOM_SIGN_SCRIPT=""
+  VERSION_INFO="8.5.0"
 
   OUTPUT_PATH="${BASEPATH}/output"
   CANN_3RD_LIB_PATH="${BASEPATH}/output/third_party"
@@ -93,7 +96,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script:,version: -- "$@") || {
     usage
     exit 1 
   }
@@ -196,6 +199,10 @@ checkopts() {
         CUSTOM_SIGN_SCRIPT="$(realpath $2)"
         shift 2
         ;;
+      --version)
+        VERSION_INFO=$2
+        shift 2
+        ;;
       --)
         shift
         break
@@ -255,6 +262,7 @@ make_package() {
         -D CMAKE_FIND_DEBUG_MODE=OFF \
         -D ENABLE_SIGN=${ENABLE_SIGN} \
         -D CUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT} \
+        -D VERSION_INFO=${VERSION_INFO} \
         ..
   make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
   mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
