@@ -12,7 +12,7 @@ using std::string;
 using std::list;
 
 #include "acl/acl_rt.h"
-#include "hccl/hccl.h"
+// #include "hccl/hccl.h"
 #include "hcom.h"
 #include "runtime/base.h"
 #include "rts/rts_mem.h"
@@ -33,6 +33,14 @@ using std::list;
 #include "graph/utils/attr_utils.h"
 
 #include "llt_hccl_stub.h"
+
+typedef enum {
+    COMM_TOPO_RESERVED = -1,  ///< 保留拓扑
+    COMM_TOPO_1DMESH = 0,     ///< 1DMesh互联拓扑
+    COMM_TOPO_2DMESH = 1,     ///< 2DMesh互联拓扑
+    COMM_TOPO_CLOS = 2,       ///< CLOS互联拓扑
+    COMM_TOPO_910A3 = 3,      ///< 910A3互联拓扑
+} CommTopo;
 
 typedef enum tagDrvError {
     DRV_ERROR_NONE = 0,                /**< success */
@@ -225,12 +233,6 @@ HcclResult HcomCalcOpOnline(HcomOpParam *hcomOpParam, HcomResResponse *hcomResRe
 
 bool HcomGetSecAddrCopyFlag(const char *socVersion);
 
-HcclResult HcomSelectAlg(s64 comm, const char *group, u64 count, HcclDataType dataType, HcclReduceOp op,
-    HcclCMDType opType, bool *ifAiv, char *algName, bool isSuperKernel);
-
-HcclResult HcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, HcclDataType dataType,
-        char *algName, u32 *blockDim);
-
 HcclResult GenerateCclOpTag(const std::string &opType, const int64_t &hcomComm,
     std::string& group, std::string &sTag);
 
@@ -294,7 +296,7 @@ HcclResult HcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix, Hccl
 
 HcclResult HcomSupportDeterministicOptim(const char *group, bool *isDeterministicOptim);
 
-HcclResult HcomSetAttachedStream(const char *group, const rtStream_t *stream, s32 len);
+
 
 void HcomSetDumpDebugMode(const bool dumpDebug);
 
@@ -372,7 +374,17 @@ HcclResult HcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                            HcclComm comm, aclrtStream stream);
 
+HcclResult HcomSetAttachedStream(const char *group, u32 graphId, const rtStream_t *stream, s32 len);
+HcclResult HcomSelectAlg(s64 comm, const char *group, u64 count,
+    HcclDataType dataType, HcclReduceOp op, HcclCMDType opType, int32_t aivCoreLimit,
+    bool &ifAiv, char *algName);
+HcclResult HcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, HcclDataType dataType, int32_t aivCoreLimit,
+        char *algName, u32 *blockDim);
+HcclResult HcomGetCommCCLBufferSize(const char *group, uint64_t &size);
 
+HcclResult HcclGetInstTopoTypeByNetLayer(HcclComm comm, uint32_t netLayer, CommTopo *topoType);
+HcclResult HcclGetInstSizeByNetLayer(HcclComm comm, uint32_t netLayer, uint32_t *rankNum);
+HcclResult HcclGetNetLayers(HcclComm comm, uint32_t **netLayers, uint32_t *netLayerNum);
 #ifdef __cplusplus
 }
 #endif // __cplusplus

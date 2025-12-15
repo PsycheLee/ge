@@ -5,39 +5,39 @@ protobuf_generate(rts_engine_proto rts_engine_proto_c rts_engine_proto_h
                 TARGET)
 
 set(rts_engine_source
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/common/util.cpp
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/common/rt_log.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/common/error_code/error_code.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/engine/rts_engine.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/rts_ops_kernel_info.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/rts_ffts_plus_ops_kernel_info.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/op_factory.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/send_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/recv_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/stream_switch_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/stream_active_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/memcpy_async_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/model_exit_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/stream_merge_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/end_graph_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/stream_switchN_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/memcpy_addr_async_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/cmo_addr_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/label_set_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/label_switch_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/recv_notify_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/send_notify_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/op_ffts_plus_factory.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/label_goto_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/label_switch_by_index_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/label_goto_ex_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/npu_get_float_status_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/npu_clear_float_status_op.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/npu_get_float_debug_status_op.cpp
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/npu_clear_float_debug_status_op.cpp
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/graph_optimizer/rts_graph_optimizer.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/graph_optimizer/rts_ffts_plus_graph_optimizer.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/common/util.cpp
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/common/rt_log.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/common/error_code/error_code.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/engine/rts_engine.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/rts_ops_kernel_info.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/rts_ffts_plus_ops_kernel_info.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/op_factory.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/send_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/recv_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/stream_switch_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/stream_active_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/memcpy_async_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/model_exit_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/stream_merge_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/end_graph_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/stream_switchN_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/memcpy_addr_async_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/cmo_addr_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/label_set_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/label_switch_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/recv_notify_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/send_notify_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/op_ffts_plus_factory.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/label_goto_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/label_switch_by_index_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/label_goto_ex_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/npu_get_float_status_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/npu_clear_float_status_op.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/npu_get_float_debug_status_op.cpp
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/npu_clear_float_debug_status_op.cpp
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/graph_optimizer/rts_graph_optimizer.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/graph_optimizer/rts_ffts_plus_graph_optimizer.cc
     ${rts_engine_proto_h}
 )
 
@@ -54,15 +54,15 @@ set(rts_engine_include
 )
 
 set(rts_kernel_builder_src
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/rts_ops_kernel_builder.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/rts_ffts_plus_ops_kernel_builder.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/rts_ops_kernel_builder.cc
+    ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/rts_ffts_plus_ops_kernel_builder.cc
 )
 
 #------------------------- rts_engine -------------------------
 add_library(rts_engine SHARED
         ${rts_engine_source}
         ${rts_kernel_builder_src}
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/rts_engine/ops_kernel_store/op/op.cc
+        ${AIR_CODE_DIR}/compiler/engines/rts_engine/ops_kernel_store/op/op.cc
         )
 
 add_dependencies(rts_engine rts_engine_proto)

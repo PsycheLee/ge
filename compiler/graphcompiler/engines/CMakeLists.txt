@@ -9,9 +9,3 @@
 
 set(ENG_DIR ${CMAKE_CURRENT_LIST_DIR})
 
-if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
-    # 蓝区编译
-    add_subdirectory(rts_engine)
-else()
-    # 黄区编译
-endif()
