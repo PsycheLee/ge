@@ -283,6 +283,7 @@ struct TmpBufDesc {
 struct TmpBuffer {
   TmpBufDesc buf_desc;
   MemAttr mem{};
+  int64_t id = kIdNone;
 };
 
 

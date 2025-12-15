@@ -270,6 +270,7 @@ message TmpBufDescDef {
 message TmpBufferGroupDef {
   TmpBufDescDef buf_desc = 1;
   MemAttrDef mem = 2;
+  int64 id = 3;
 }
 
 message AscNodeAttrGroupsDef {
