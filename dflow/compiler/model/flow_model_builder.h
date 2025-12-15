@@ -99,7 +99,7 @@ class FlowModelBuilder {
 
   Status BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
                     const map<std::string, std::string> &options, bool is_sub_graph,
-                    const FlowModelPtr &flow_model);
+                    const FlowModelPtr &flow_model) const;
 
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;

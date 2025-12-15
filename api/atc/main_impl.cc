@@ -1336,13 +1336,13 @@ namespace {
 static Status GenerateOfflineModel(GeGenerator &ge_generator, Graph graph,
                                    std::string output, std::vector<GeTensor> inputs) {
   std::map<int32_t, OfflineModelFormat> flags_mode_map = {
-    {GEN_EXE_OM_FOR_NANO, OM_FORMAT_NANO}
+    {GEN_EXE_OM_FOR_NANO, OfflineModelFormat::OM_FORMAT_NANO}
   };
 
   if (flags_mode_map.find(FLAGS_mode) != flags_mode_map.end()) {
     return ge_generator.GenerateOfflineModel(graph, output, inputs, flags_mode_map[FLAGS_mode]);
   }
-  return ge_generator.GenerateOfflineModel(graph, output, inputs, OM_FORMAT_DEFAULT);
+  return ge_generator.GenerateOfflineModel(graph, output, inputs, OfflineModelFormat::OM_FORMAT_DEFAULT);
 }
 
 void SetAtcParams(std::map<std::string, std::string> &atc_params, const std::string &output) {

@@ -32,7 +32,7 @@
 #include "common/ge_common/util.h"
 
 namespace ge {
-__attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {
+__attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc desc) {
   j = nlohmann::json{
       {"comm_sets", desc.comm_sets},
       {"rank_size", desc.rank_size}
@@ -154,7 +154,7 @@ bool ParseValueNullDesc(const nlohmann::json &value_null_desc, std::vector<T> &d
     if (null_desc == "inf") {
       (void)data.emplace_back(std::numeric_limits<T>::infinity());
     } else if (null_desc == "-inf") {
-      (void)data.emplace_back(-std::numeric_limits<T>::infinity());
+      (void)data.emplace_back(static_cast<T>(0) - std::numeric_limits<T>::infinity());
     } else if (null_desc == "nan") {
       (void)data.emplace_back(std::numeric_limits<T>::quiet_NaN());
     } else {
@@ -339,10 +339,10 @@ const FuncTable kFuncTable = FuncTable()
                              .Insert(ge::DT_INT64, GetConstData<int64_t>)
                              .Insert(ge::DT_UINT64, GetConstData<uint64_t>)
                              .Insert(ge::DT_FLOAT, GetConstData<float>)
-                             .Insert(ge::DT_DOUBLE, GetConstData<double>)
-                             .Insert(ge::DT_FLOAT16, GetConstDataWithFloat16)
-                             .Insert(ge::DT_BF16, GetConstDataWithBF16)
-                             .Insert(ge::DT_BOOL, GetConstData<int8_t>);
+                             .Insert(ge::DT_DOUBLE, &GetConstData<double>)
+                             .Insert(ge::DT_FLOAT16, &GetConstDataWithFloat16)
+                             .Insert(ge::DT_BF16, &GetConstDataWithBF16)
+                             .Insert(ge::DT_BOOL, &GetConstData<int8_t>);
 
 void ParseDtype(const nlohmann::json &json, ge::GeTensorDesc &tensor_desc) {
   if (json.contains("dtype")) {
@@ -961,7 +961,7 @@ void CopyConstDataWithFloat16(const nlohmann::json &json_array, std::vector<uint
   std::vector<uint16_t> const_data_vec;
   const size_t size = sizeof(const_value)/sizeof(float);
   for (size_t i = 0; i < size; ++i) {
-    const float const_data = *(const_data_ptr + i);
+    const float const_data = const_data_ptr[i];
     uint16_t const_data_uint16 = optiling::Float32ToFloat16(const_data);
     (void)const_data_vec.emplace_back(const_data_uint16);
   }
@@ -1148,7 +1148,7 @@ std::string DumpByteBuffer(const ByteBuffer &buf) {
   return output;
 }
 
-bool DumpRunInfo(const OpRunInfo &run_info, char *run_info_json, size_t &run_info_len) {
+bool DumpOpRunInfo(const OpRunInfo &run_info, char *run_info_json, size_t &run_info_len) {
   if (run_info_json == nullptr) {
     GE_LOGE("run_info buffer is null");
     return false;
@@ -1166,10 +1166,10 @@ bool DumpRunInfo(const OpRunInfo &run_info, char *run_info_json, size_t &run_inf
     GE_LOGE("runinfo too large. %zu/%zu", str.size(), run_info_len);
     return false;
   }
-  return memcpy_s(run_info_json, str.size() + 1, str.c_str(), str.size() + 1) == EOK;
+  return memcpy_s(run_info_json, str.size() + 1UL, str.c_str(), str.size() + 1UL) == EOK;
 }
 
-bool DumpRunInfoV2(const OpRunInfoV2 &run_info, char *run_info_json, const size_t &run_info_len) {
+bool DumpRunInfoV2(const OpRunInfoV2 &run_info, char *run_info_json, size_t run_info_len) {
   if (run_info_json == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "run_info buffer is null");
     return false;
@@ -1251,7 +1251,7 @@ int TbeOpTilingPyInterfaceEx2BackUpInner(const char *const optype, const char *c
   }
 
   GELOGI("Optiling succeeded. op_type: %s", optype);
-  (void)DumpRunInfo(run_info, run_info_json, run_info_len);
+  (void)DumpOpRunInfo(run_info, run_info_json, run_info_len);
   return 1;
 }
 
