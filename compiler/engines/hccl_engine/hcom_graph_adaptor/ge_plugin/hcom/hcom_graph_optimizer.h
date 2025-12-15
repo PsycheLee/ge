@@ -39,6 +39,7 @@ class HcomGraphOptimizer : public ge::GraphOptimizer {
   // optimize original graph, using in graph preparation stage
   ge::Status OptimizeOriginalGraph(ge::ComputeGraph &graph) override;
   // optimize fused graph
+  ge::Status OptimizeSubgraphPreProc(ge::ComputeGraph &graph) override;
   ge::Status OptimizeFusedGraph(ge::ComputeGraph &graph) override;
   // optimize whole graph, using after graph merged stage
   ge::Status OptimizeWholeGraph(ge::ComputeGraph &graph) override;

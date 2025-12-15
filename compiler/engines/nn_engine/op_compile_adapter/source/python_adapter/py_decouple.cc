@@ -176,7 +176,8 @@ bool HandleManager::LaunchDynamicLib()
         res = CheckPythonVersion(fp, line, true);
         if (!res) {
             std::map<std::string, std::string> pythonPathMap = {{"value", TeConfigInfo::Instance().GetEnvPath()},
-                {"env", "PATH"}, {"situation", "executing the cmd python3 -V and python -V"}};
+                {"env", "PATH"}, {"situation", "executing the cmd python3 -V and python -V"},
+                {"reason", "invalid Python version"}};
             TeErrMessageReport(EM_ENVIRONMENT_INVALID_ERROR, pythonPathMap);
             TE_ERRLOG("Failed to run cmd[%s]", cmd_backup.c_str());
             return false;
@@ -208,7 +209,9 @@ bool HandleManager::LaunchDynamicLib()
         void *libHandle = dlopen(pythonLib.c_str(), RTLD_NOW | RTLD_GLOBAL);
         if (libHandle == nullptr) {
             std::map<std::string, std::string> pythonPathMap = {{"value", TeConfigInfo::Instance().GetEnvPath()},
-                {"env", "PATH"}, {"situation", "executing the cmd python3-config --prefix, Unable to load a valid Python SO "}};
+                {"env", "PATH"},
+                {"situation", "executing the cmd python3-config --prefix, Unable to load a valid Python SO "},
+                {"reason", "invalid Python version"}};
             TeErrMessageReport(EM_ENVIRONMENT_INVALID_ERROR, pythonPathMap);
             return false;
         }

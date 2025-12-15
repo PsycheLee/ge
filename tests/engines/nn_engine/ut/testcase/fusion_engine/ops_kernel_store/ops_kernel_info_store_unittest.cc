@@ -3880,6 +3880,9 @@ TEST_F(FEOpsKernelInfoStoreTest, fuzzy_compile_op_success) {
     NodePtr relu_node = graph->AddNode(relu_op);
     NodePtr data_node = graph->AddNode(data);
     NodePtr data_node2 = graph->AddNode(data2);
+    ge::AttrUtils::SetStr(relu_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(data_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(data_node2->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
     GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(data_node2->GetOutDataAnchor(0), relu_node->GetInDataAnchor(1));
     FEOpsStoreInfo tbe_builtin {

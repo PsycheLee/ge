@@ -50,6 +50,8 @@ usage() {
   echo "                      Enable sign device package"
   echo "    --sign-script=<PATH>"
   echo "                      Set custom sign script path, default \"\""
+  echo "    --version=<VERSION>"
+  echo "                   Set sign version to <VERSION>"
   echo ""
 }
 
@@ -75,6 +77,7 @@ checkopts() {
   ENABLE_EXECUTOR_C_COMPILE="off"
   ENABLE_SIGN="off"
   CUSTOM_SIGN_SCRIPT=""
+  VERSION_INFO="8.5.0"
 
   OUTPUT_PATH="${BASEPATH}/output"
   CANN_3RD_LIB_PATH="${BASEPATH}/output/third_party"
@@ -93,7 +96,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script:,version: -- "$@") || {
     usage
     exit 1 
   }
@@ -147,7 +150,6 @@ checkopts() {
         shift
         ;;
       --dflow)
-        ENABLE_DFLOW_COMPILE="on"
         ENABLE_DFLOW_EXECUTOR_PKG="on"
         shift
         ;;
@@ -197,6 +199,10 @@ checkopts() {
         CUSTOM_SIGN_SCRIPT="$(realpath $2)"
         shift 2
         ;;
+      --version)
+        VERSION_INFO=$2
+        shift 2
+        ;;
       --)
         shift
         break
@@ -213,6 +219,7 @@ checkopts() {
   if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ] && [ "X$ENABLE_DFLOW_EXECUTOR_PKG" != "Xon" ]; then
     ENABLE_GE_COMPILER_PKG="on"
     ENABLE_GE_EXECUTOR_PKG="on"
+    ENABLE_DFLOW_EXECUTOR_PKG="on"
   fi
 
   set +e
@@ -255,6 +262,7 @@ make_package() {
         -D CMAKE_FIND_DEBUG_MODE=OFF \
         -D ENABLE_SIGN=${ENABLE_SIGN} \
         -D CUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT} \
+        -D VERSION_INFO=${VERSION_INFO} \
         ..
   make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
   mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
@@ -322,6 +330,7 @@ main() {
   if [ "X$ENABLE_GE_COMPILE" != "Xon" ] && [ "X$ENABLE_ENGINES_COMPILE" != "Xon" ] && [ "X$ENABLE_EXECUTOR_C_COMPILE" != "Xon" ] && [ "X$ENABLE_DFLOW_COMPILE" != "Xon" ]; then
     ENABLE_GE_COMPILE="on"
     ENABLE_ENGINES_COMPILE="on"
+    ENABLE_DFLOW_COMPILE="on"
   fi
 
   if [ "X$ENABLE_DFLOW_COMPILE" == "Xon" ] && [[ -n "${ASCEND_INSTALL_PATH}" ]]; then
@@ -333,12 +342,14 @@ main() {
 
   # 编译三方库
   if [ "X$ENABLE_PKG" == "Xon" ]; then
+      if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
+      fi
+      if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
+      fi
       if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
         bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
-      elif [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
-        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
-      elif [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
-        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
       fi
   fi
 

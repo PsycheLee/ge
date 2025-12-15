@@ -151,6 +151,16 @@ bool TbeJsonFileParse::SetRelatedNodesStr(const string &attr_name, const string 
   return ret;
 }
 
+bool TbeJsonFileParse::ClearRelatedNodesStr(const string &attr_name) {
+  bool ret = op_desc_->DelAttr(GetAttrPrefix() + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  if (ffts_related_thread_nodes_ != nullptr) {
+    for (auto &ele : *ffts_related_thread_nodes_) {
+      ret &= ele->GetOpDesc()->DelAttr(GetAttrPrefix() + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+    }
+  }
+  return ret;
+}
+
 bool TbeJsonFileParse::SetRelatedNodesStrPrefixWithOpName(const string &prefix,
                                                           const string &attr_name, const string &value) {
   bool ret = ge::AttrUtils::SetStr(op_desc_, prefix + op_desc_->GetName() + attr_name, value);
@@ -471,7 +481,11 @@ Status TbeJsonFileParse::ParseTvmKernelList() {
     return FAILED;
   }
   if (!kernel_list_first.empty()) {
+    FE_LOGD("Op[%s] Set the attribute kernel_list_first", op_desc_->GetName().c_str());
     (void)SetRelatedNodesStr(GetAttrPrefix() + ATTR_NAME_KERNEL_LIST_FIRST_NAME, kernel_list_first);
+  } else {
+    FE_LOGD("Op[%s] Delete the attribute kernel_list_first", op_desc_->GetName().c_str());
+    (void)ClearRelatedNodesStr(GetAttrPrefix() + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
   }
   return SUCCESS;
 }

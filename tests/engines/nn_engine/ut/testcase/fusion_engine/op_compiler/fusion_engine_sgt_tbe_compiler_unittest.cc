@@ -692,6 +692,8 @@ class UTEST_FE_SGT_TBE_COMPILER : public testing::Test {
     ge::AttrUtils::SetInt(relu_op, kThreadMode, 1);
     NodePtr bn_node = graph->AddNode(bn_op);
     NodePtr relu_node = graph->AddNode(relu_op);
+    ge::AttrUtils::SetStr(bn_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
+    ge::AttrUtils::SetStr(relu_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
     GraphUtils::AddEdge(bn_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
   }
 
@@ -716,6 +718,7 @@ class UTEST_FE_SGT_TBE_COMPILER : public testing::Test {
     ge::AttrUtils::SetInt(conv_op, FE_IMPLY_TYPE, static_cast<int>(EN_IMPL_HW_TBE));
 
     NodePtr bn_node = graph->AddNode(conv_op);
+    ge::AttrUtils::SetStr(bn_node->GetOpDesc(), OPS_PATH_NAME_PREFIX, "");
   }
 };
 

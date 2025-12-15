@@ -814,6 +814,9 @@ bool TbeOpStoreAdapter::CheckOpsPathPrefix(const ScopeNodeIdMap &fusion_nodes_ma
       if (node == nullptr) {
         continue;
       }
+      if (ge::OpTypeUtils::IsAutofuseNode(node->GetOpDesc())) {
+        continue;
+      }
 
       std::string ops_path_name_prefix = "";
       if (!ge::AttrUtils::GetStr(node->GetOpDesc(), OPS_PATH_NAME_PREFIX, ops_path_name_prefix)) {

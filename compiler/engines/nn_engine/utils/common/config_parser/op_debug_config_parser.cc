@@ -43,7 +43,8 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   string file_path = iter->second;
   std::string real_path = GetRealPath(file_path);
   if (real_path.empty()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, kOpDebugConfig, "real_path does not exist"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, kOpDebugConfig,
+                               "The file does not exist or its access permission is denied"});
     ReportErrorMessage(err_msg);
     FE_LOGE("op_debug_configs real_path is null.");
     return FAILED;
@@ -51,7 +52,8 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   FE_LOGI("The real path of config is %s.", real_path.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, kOpDebugConfig, "File or path does not exist"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, kOpDebugConfig,
+                               "The file does not exist or its access permission is denied"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[Configuration][GetConfigValueByKey] Config file %s does not exist.", iter->second.c_str());
     return FAILED;
@@ -99,7 +101,7 @@ bool OpDebugConfigParser::GetOpdebugValue(const std::string &line, std::vector<s
   size_t pos_of_equal = line.find('=');
   if (pos_of_equal == string::npos) {
     ErrorMessageDetail err_msg(EM_INVALID_CONTENT,
-        {file_path, kOpDebugConfig, "Line:\"" + line + "\" not contain \"=\"."});
+        {kOpDebugConfig, file_path, "Line:\"" + line + "\" not contain \"=\"."});
     ReportErrorMessage(err_msg);
     REPORT_FE_ERROR("[Configuration][ParseOpDebugConfig]Config [%s] format is error.", line.c_str());
     return false;
@@ -107,7 +109,7 @@ bool OpDebugConfigParser::GetOpdebugValue(const std::string &line, std::vector<s
   std::string value = line.substr(pos_of_equal + 1);
   if (value.empty()) {
     ErrorMessageDetail err_msg(EM_INVALID_CONTENT,
-        {file_path, kOpDebugConfig, "Line:\"" + line + "\", value is empty."});
+        {kOpDebugConfig, file_path, "Line:\"" + line + "\", value is empty."});
     ReportErrorMessage(err_msg);
     REPORT_FE_ERROR("[Configuration][ParseOpDebugConfig]Config value [%s] is empty.", line.c_str());
     return false;

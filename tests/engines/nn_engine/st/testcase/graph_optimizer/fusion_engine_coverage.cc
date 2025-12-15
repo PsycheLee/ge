@@ -53,8 +53,8 @@ TEST_F(STestFusionEngineCoverage, coverage6) {
   vector<std::pair<int64_t, int64_t>> range_value;
   vector<std::pair<int64_t, int64_t>> nd_range_value;
 
-  vector<std::pair<int64_t, int64_t>> range_value_not_empty = {{1,1}};
-  vector<std::pair<int64_t, int64_t>> nd_range_value_not_empty = {{1, 2}, {1, 2}};
+  vector<std::pair<int64_t, int64_t>> range_value_not_empty = {8, {1,1}};
+  vector<std::pair<int64_t, int64_t>> nd_range_value_not_empty = {8, {1, 2}};
 
   EXPECT_EQ(RangeTransferAccordingToFormat::GetNCHWRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
             fe::SUCCESS);

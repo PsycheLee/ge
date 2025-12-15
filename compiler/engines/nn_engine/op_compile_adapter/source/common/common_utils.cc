@@ -390,13 +390,13 @@ bool CheckPathValid(const std::string &path, const std::string &pathOwner)
     if (path.empty()) {
         TE_ERRLOG("Path is none, and it's error.");
         mapArgs.emplace(std::pair<std::string, std::string>("result", "check path failed"));
-        mapArgs.emplace(std::pair<std::string, std::string>("reason", "path is empty"));
+        mapArgs.emplace(std::pair<std::string, std::string>("reason", "the path is empty"));
         TeErrMessageReport(EM_PATH_INVALID_ERROR, mapArgs);
         return false;
     }
 
     if (strlen(path.c_str()) >= PATH_MAX) {
-        std::string failedReason = "path length exceeded the maximum value[" + std::to_string(PATH_MAX) + "]";
+        std::string failedReason = "path length exceeded the maximum value " + std::to_string(PATH_MAX) + "";
         mapArgs.emplace(std::pair<std::string, std::string>("result", "check path length failed"));
         mapArgs.emplace(std::pair<std::string, std::string>("reason", failedReason));
         TeErrMessageReport(EM_PATH_INVALID_ERROR, mapArgs);
@@ -413,7 +413,7 @@ bool CheckPathValid(const std::string &path, const std::string &pathOwner)
     if (res.empty()) {
         mapArgs.emplace(std::pair<std::string, std::string>("result", "real path get failed"));
         mapArgs.emplace(std::pair<std::string, std::string>("reason",
-                                                            "path does not exist or has no permission to access"));
+                                                            "the path does not exist or its access permission is denied"));
         TeErrMessageReport(EM_PATH_INVALID_ERROR, mapArgs);
         TE_ERRLOG("Path[%s] does not exist or has no permission to access.", path.c_str());
         return false;
