@@ -157,7 +157,8 @@ std::map<string, bool> FusionUtils::ParseFusionSwitch() {
   }
   GELOGD("Fusion switch config real path is %s", fusion_switch_real_path.c_str());
   std::map<string, bool> pass_name_2_switches;
-  GE_ASSERT_SUCCESS(ParseFusionSwitchFile(fusion_switch_real_path, pass_name_2_switches));
+  // 可能存在一种较老的配置格式导致解析失败，因此处不再考虑兼容老的配置格式，因此返回warning
+  GE_WARN_ASSERT(ParseFusionSwitchFile(fusion_switch_real_path, pass_name_2_switches) == SUCCESS);
   GELOGD("[FusionSwitch] is %s", SwitchToString(pass_name_2_switches).c_str());
   return pass_name_2_switches;
 }

@@ -374,6 +374,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/ut/dflow/ut_flow_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/engine/dvpp/dvpp_rtkernel/ut_dvpp_runtime2_test ${OUTPUT_PATH}
       echo "Begin to run tests with leaks check"
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_ascendc_ir --gtest_output=xml:${report_dir}/ut/ut_ascendc_ir.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_exe_graph --gtest_output=xml:${report_dir}/ut/ut_exe_graph.xml" && ${RUN_TEST_CASE} &&
@@ -382,7 +383,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_engine_utest --gtest_output=xml:${report_dir}/ut/ut_llm_engine_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_graph --gtest_output=xml:${report_dir}/ut/ut_flow_graph.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_fast_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_fast_runtime2_test.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_fast_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_fast_runtime2_test.xml" &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_dvpp_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_dvpp_runtime2_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -539,7 +541,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/hybrid_model_exec/hybrid_model_async_exec_test --gtest_output=xml:${report_dir}/st/hybrid_model_async_exec_test.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/st_fast_runtime2_test --gtest_output=xml:${report_dir}/st/st_fast_runtime2_test.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/st_fast_runtime2_test --gtest_output=xml:${report_dir}/st/st_fast_runtime2_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/dvpp/dvpp_rtkernel/st_dvpp_runtime2_test --gtest_output=xml:${report_dir}/st/st_dvpp_runtime2_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
           echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"

@@ -114,6 +114,20 @@ class TestGraphBuilder:
         with pytest.raises(TypeError, match="Value must be an integer or list of integers"):
             builder.create_const_int64("invalid")
 
+    def test_create_const_int64_shape_mismatch(self, builder):
+        """测试 value 数量与 shape 不匹配的情况"""
+        # value 有 3 个元素，但 shape [2,2] 需要 4 个元素
+        with pytest.raises(ValueError, match="Value count \\(3\\) doesn't match shape"):
+            builder.create_const_int64([1, 2, 3], shape=[2, 2])
+        
+        # value 有 5 个元素，但 shape [2,2] 需要 4 个元素
+        with pytest.raises(ValueError, match="Value count \\(5\\) doesn't match shape"):
+            builder.create_const_int64([1, 2, 3, 4, 5], shape=[2, 2])
+        
+        # value 有 4 个元素，但 shape [3,3] 需要 9 个元素
+        with pytest.raises(ValueError, match="Value count \\(4\\) doesn't match shape"):
+            builder.create_const_int64([1, 2, 3, 4], shape=[3, 3])
+
     def test_create_const_float_scalar(self, builder):
         """测试创建 float 标量常量"""
         const_tensor = builder.create_const_float(3.14)
