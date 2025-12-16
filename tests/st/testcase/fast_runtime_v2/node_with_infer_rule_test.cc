@@ -105,14 +105,14 @@ ComputeGraphPtr ShapeRuleOpGraph(const std::string &rule, const bool &with_binar
   return graph;
 }
 
-std::string ValueEqual(const gert::Tensor *shape_tensor, std::initializer_list<int64_t> dims) {
+std::string ValueEqual(const gert::Tensor *shape_tensor, std::vector<int64_t> dims) {
   const size_t shape_size = shape_tensor->GetShapeSize();
   if (shape_size != dims.size()) {
     return "shape size not equal, expect " + std::to_string(dims.size()) + ", got " + std::to_string(shape_size);
   }
   auto *value = shape_tensor->GetData<int32_t>();
   for (size_t i = 0; i < dims.size(); ++i) {
-    if (value[i] != *(dims.begin() + i)) {
+    if (value[i] != dims[i]) {
       return "value[" + std::to_string(i) + "] not equal, expect " + std::to_string(*(dims.begin() + i)) + ", got " +
              std::to_string(value[i]);
     }
@@ -136,7 +136,7 @@ class RuleMaker {
     return *this;
   }
 
-  RuleMaker &Output(const Json::array_t &output, std::initializer_list<int64_t> expected) {
+  RuleMaker &Output(const Json::array_t &output, std::vector<int64_t> expected) {
     json["shape"]["outputs"].push_back(output);
     const auto holder = std::make_shared<std::vector<int32_t>>();
     holder->resize(expected.size());
@@ -171,7 +171,7 @@ class RuleMaker {
   std::vector<Tensor *> input_ptrs;
   std::vector<Tensor *> output_ptrs;
 
-  std::vector<std::initializer_list<int64_t>> expected_outputs;
+  std::vector<std::vector<int64_t>> expected_outputs;
 };
 }  // namespace
 

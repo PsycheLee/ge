@@ -536,6 +536,11 @@ main() {
   export ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
   export ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}
 
+  if [ ! -f ${ASCEND_INSTALL_PATH}/fwkacllib/lib64/switch_by_index.o ]; then
+    mkdir -p ${ASCEND_INSTALL_PATH}/fwkacllib/lib64/
+    touch ${ASCEND_INSTALL_PATH}/fwkacllib/lib64/switch_by_index.o
+  fi
+
   # module ge
   if [ "X$ENABLE_GE" = "Xon" ]; then
     # ge ut
