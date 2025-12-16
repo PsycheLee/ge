@@ -1,21 +1,24 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "compiled_target.h"
-#include "common/checker.h"
-#include "graph/utils/graph_utils.h"
-#include "graph/utils/graph_utils_ex.h"
-#include "graph/buffer.h"
+
 #include <iostream>
 #include <google/protobuf/text_format.h>
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl.h>
+
+#include "common/checker.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/buffer.h"
 
 namespace {
 
@@ -71,8 +74,9 @@ namespace ge {
 
 std::size_t CompiledTarget::GetSize() const
 {
+    const size_t max_section_size = 3;
     std::size_t size = sizeof(Head);
-    GE_ASSERT_TRUE(sections_.size() <= 3, "[Mobile] section num = %u should be <= 3", sections_.size());
+    GE_ASSERT_TRUE(sections_.size() <= max_section_size, "[Mobile] section num = %u should be <= 3", sections_.size());
     for (const SectionHolder& item : sections_) {
         size += sizeof(Tlv);
         size += item.size;
@@ -92,7 +96,7 @@ uint32_t CompiledTarget::SerializeModelTask(uint8_t* addr, uint32_t space_size, 
 #else
     size = static_cast<uint32_t>(model_task->ByteSizeLong());
 #endif
-    uint32_t len = size + sizeof(Tlv);
+    uint32_t len = size + static_cast<uint32_t>(sizeof(Tlv));
     if (len > space_size) {
         GELOGE(ge::FAILED, "[Mobile] spaceSize[need :%d, real = %d] is not enough", len, space_size);
         return 0;
@@ -153,6 +157,33 @@ void CompiledTarget::AddModelTaskDef(std::shared_ptr<mobile::proto::ModelTaskDef
     model_task_ = task_def;
 }
 
+void CompiledTarget::UpdateGraphOpTaskSize(
+    ge::mobile::proto::ModelDef& mobile_model_def)
+{
+    const std::string GRAPH_OP_TYPE = "GraphOp";
+    for (auto i = 0; i < mobile_model_def.graph_size(); i++) {
+        auto* g = mobile_model_def.mutable_graph(i);
+        GELOGI("[Mobile] subgraph name: %s", g->name().c_str());
+        if (g->name() != "ge_default") {
+            continue;
+        }
+        for (auto j = 0; j < g->op_size(); j++) {
+            auto* op = g->mutable_op(j);
+            if (op->type() != GRAPH_OP_TYPE) {
+                continue;
+            }
+
+            auto* attr = op->mutable_attr();
+            const std::string graphop_task_size_str = "graphop_task_size";
+            (*attr)[graphop_task_size_str].set_i(GetSize());
+
+            GELOGI("[Mobile] base_addr:  0x%llx", model_task_->base_addr());
+            GELOGI("[Mobile] weight_addr: 0x%llx", model_task_->weight_addr());
+        }
+        break;
+    }
+}
+
 void CompiledTarget::UpdateModelModelTaskDef(
     ge::GeModelPtr& ge_model, ge::mobile::proto::ModelDef& mobile_model_def)
 {
@@ -187,33 +218,11 @@ void CompiledTarget::UpdateModelModelTaskDef(
             model_task_->add_op(reinterpret_cast<const void*>(buffer.GetData()), buffer.GetSize());
             GELOGI("[Mobile] op buffer size: %d", buffer.GetSize());
         }
-        break;
         GELOGI("[Mobile] model task op size: %d", model_task_->op_size());
-    }
-
-    // update graph op task size
-    const std::string GRAPH_OP_TYPE = "GraphOp";
-    for (auto i = 0; i < mobile_model_def.graph_size(); i++) {
-        auto* g = mobile_model_def.mutable_graph(i);
-        GELOGI("[Mobile] subgraph name: %s", g->name().c_str());
-        if (g->name() != "ge_default") {
-            continue;
-        }
-        for (auto j = 0; j < g->op_size(); j++) {
-            auto* op = g->mutable_op(j);
-            if (op->type() != GRAPH_OP_TYPE) {
-                continue;
-            }
-
-            auto* attr = op->mutable_attr();
-            const std::string graphop_task_size_str = "graphop_task_size";
-            (*attr)[graphop_task_size_str].set_i(GetSize());
-
-            GELOGI("[Mobile] base_addr:  0x%x", model_task_->base_addr());
-            GELOGI("[Mobile] weight_addr: 0x%x", model_task_->weight_addr());
-        }
         break;
     }
+    // update graph op task size
+    UpdateGraphOpTaskSize(mobile_model_def);
 }
 
 } // namespace ge

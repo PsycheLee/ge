@@ -1,16 +1,19 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "model.h"
 #include <iostream>
 #include <functional>
+
 #include "proto/ge_ir_mobile.pb.h"
+#include "common/checker.h"
 
 namespace {
 
@@ -76,14 +79,20 @@ ge::mobile::proto::AttrDef_ListValue::ListValueType ConvertToMobileListValueType
     return it->second;
 }
 
-void ConvertToMobileAttrDef(
+ge::Status ConvertToMobileAttrDef(
     const ge::proto::AttrDef& attr_def, ge::mobile::proto::AttrDef& mobile_attr_def);
 
-void ConvertToMobileTensorDescriptor(
+ge::Status ConvertToMobileTensorDescriptor(
     const ge::proto::TensorDescriptor& td, ge::mobile::proto::TensorDescriptor* mobile_td)
 {
     mobile_td->set_name(td.name());
     mobile_td->set_dtype(ConvertToMobileDataType(td.dtype()));
+    if (td.shape().dim().size() > 0) {
+        GE_ASSERT_TRUE(mobile_td->dtype() != ge::mobile::proto::DataType::DT_UNDEFINED,
+            "[Mobile] dtype is not support.");
+    } else {
+        GELOGD("[Mobile] desc shape is null, should not check dtype.");
+    }
     ConvertToMobileShapeDef(td.shape(), mobile_td->mutable_shape());
     mobile_td->set_layout(td.layout());
 
@@ -103,19 +112,75 @@ void ConvertToMobileTensorDescriptor(
 
     for (const auto& attr: td.attr()) {
         ge::mobile::proto::AttrDef mobile_attr_def;
-        ConvertToMobileAttrDef(attr.second, mobile_attr_def);
+        GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
+            "[Mobile] convert to mobile attr def failed.");
         mobile_td->mutable_attr()->insert({attr.first, mobile_attr_def});
+    }
+    return ge::SUCCESS;
+}
+
+ge::Status ConvertToMobileTensorDef(
+    const ge::proto::TensorDef& t, ge::mobile::proto::TensorDef* mobile_t)
+{
+    GE_ASSERT_TRUE(
+        ConvertToMobileTensorDescriptor(t.desc(), mobile_t->mutable_desc()) == ge::SUCCESS,
+        "[Mobile] convert to mobile tensor desc failed.");
+    mobile_t->set_data(t.data());
+    return ge::SUCCESS;
+}
+
+void ConvertToMobileOpDefHelper(
+    const ge::proto::OpDef& op, ge::mobile::proto::OpDef* mobile_op)
+{
+    // repeated string input_name
+    for (const auto& i_name: op.input_name()) {
+        mobile_op->add_input_name(i_name);
+    }
+    // repeated string src_name
+    for (const auto& s_name: op.src_name()) {
+        mobile_op->add_src_name(s_name);
+    }
+    // repeated string dst_name
+    for (const auto& d_name: op.dst_name()) {
+        mobile_op->add_dst_name(d_name);
+    }
+        // repeated int64 src_index
+    for (const auto& s_idx: op.src_index()) {
+        mobile_op->add_src_index(s_idx);
+    }
+    // repeated int64 dst_index
+    for (const auto& d_idx: op.dst_index()) {
+        mobile_op->add_dst_index(d_idx);
+    }
+    // repeated int64 input_i
+    for (const auto& i_i: op.input_i()) {
+        mobile_op->add_input_i(i_i);
+    }
+    // repeated int64 output_i
+    if (op.type() == "NetOutput") {
+        for (const auto& i_i: op.input_i()) {
+            mobile_op->add_output_i(i_i);
+        }
+    } else {
+        for (const auto& o_i: op.output_i()) {
+            mobile_op->add_output_i(o_i);
+        }
+    }
+    // repeated int64 workspace
+    for (const auto& w_space: op.workspace()) {
+        mobile_op->add_workspace(w_space);
+    }
+    // repeated int64 workspace_bytes
+    for (const auto& w_space_b: op.workspace_bytes()) {
+        mobile_op->add_workspace_bytes(w_space_b);
+    }
+    // repeated bool is_input_const
+    for (const auto& i_input_const: op.is_input_const()) {
+        mobile_op->add_is_input_const(i_input_const);
     }
 }
 
-void ConvertToMobileTensorDef(
-    const ge::proto::TensorDef& t, ge::mobile::proto::TensorDef* mobile_t)
-{
-    ConvertToMobileTensorDescriptor(t.desc(), mobile_t->mutable_desc());
-    mobile_t->set_data(t.data());
-}
-
-void ConvertToMobileOpDef(
+ge::Status ConvertToMobileOpDef(
     const ge::proto::OpDef& op, ge::mobile::proto::OpDef* mobile_op)
 {
     mobile_op->set_name(op.name());
@@ -128,7 +193,8 @@ void ConvertToMobileOpDef(
 
     for (const auto& attr: op.attr()) {
         ge::mobile::proto::AttrDef mobile_attr_def;
-        ConvertToMobileAttrDef(attr.second, mobile_attr_def);
+        GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
+            "[Mobile] convert to mobile attr def failed.");
         mobile_op->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
 
@@ -136,74 +202,25 @@ void ConvertToMobileOpDef(
     mobile_op->set_id(op.id());
     mobile_op->set_stream_id(op.stream_id());
 
-    // repeated string input_name
-    for (const auto& i_name: op.input_name()) {
-        mobile_op->add_input_name(i_name);
-    }
-
-    // repeated string src_name
-    for (const auto& s_name: op.src_name()) {
-        mobile_op->add_src_name(s_name);
-    }
-
-    // repeated int64 src_index
-    for (const auto& s_idx: op.src_index()) {
-        mobile_op->add_src_index(s_idx);
-    }
-
-    // repeated string dst_name
-    for (const auto& d_name: op.dst_name()) {
-        mobile_op->add_dst_name(d_name);
-    }
-
-    // repeated int64 dst_index
-    for (const auto& d_idx: op.dst_index()) {
-        mobile_op->add_dst_index(d_idx);
-    }
-
-    // repeated int64 input_i
-    for (const auto& i_i: op.input_i()) {
-        mobile_op->add_input_i(i_i);
-    }
-
-    // repeated int64 output_i
-    if (op.type() == "NetOutput") {
-        for (const auto& i_i: op.input_i()) {
-            mobile_op->add_output_i(i_i);
-        }
-    } else {
-        for (const auto& o_i: op.output_i()) {
-            mobile_op->add_output_i(o_i);
-        }
-    }
-
-    // repeated int64 workspace
-    for (const auto& w_space: op.workspace()) {
-        mobile_op->add_workspace(w_space);
-    }
-
-    // repeated int64 workspace_bytes
-    for (const auto& w_space_b: op.workspace_bytes()) {
-        mobile_op->add_workspace_bytes(w_space_b);
-    }
-
-    // repeated bool is_input_const
-    for (const auto& i_input_const: op.is_input_const()) {
-        mobile_op->add_is_input_const(i_input_const);
-    }
+    ConvertToMobileOpDefHelper(op, mobile_op);
 
     // repeated TensorDescriptor input_desc
     for (const auto& i_desc: op.input_desc()) {
-        ConvertToMobileTensorDescriptor(i_desc, mobile_op->add_input_desc());
+        GE_ASSERT_TRUE(
+            ConvertToMobileTensorDescriptor(i_desc, mobile_op->add_input_desc()) == ge::SUCCESS,
+            "[Mobile] convert to mobile tensor desc failed.");
     }
 
     // output desc to output desc
     for (const auto& o_desc: op.output_desc()) {
-        ConvertToMobileTensorDescriptor(o_desc, mobile_op->add_output_desc());
+        GE_ASSERT_TRUE(
+            ConvertToMobileTensorDescriptor(o_desc, mobile_op->add_output_desc()) == ge::SUCCESS,
+            "[Mobile] convert to mobile tensor desc failed.");
     }
+    return ge::SUCCESS;
 }
 
-void ConvertToMobileGraphDef(
+ge::Status ConvertToMobileGraphDef(
     const ge::proto::GraphDef& g, ge::mobile::proto::GraphDef* mobile_g)
 {
     mobile_g->set_name(g.name());
@@ -218,28 +235,33 @@ void ConvertToMobileGraphDef(
 
     // repeated OpDef op
     for (const auto& op: g.op()) {
-        ConvertToMobileOpDef(op, mobile_g->add_op());
+        GE_ASSERT_TRUE(ConvertToMobileOpDef(op, mobile_g->add_op()) == ge::SUCCESS,
+            "[Mobile] convert to mobile op def failed.");
     }
 
     for (const auto& attr: g.attr()) {
         ge::mobile::proto::AttrDef mobile_attr_def;
-        ConvertToMobileAttrDef(attr.second, mobile_attr_def);
+        GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
+            "[Mobile] convert to mobile attr def failed.");
         mobile_g->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
+    return ge::SUCCESS;
 }
 
-void ConvertToMobileNamedAttrs(
+ge::Status ConvertToMobileNamedAttrs(
     const ge::proto::NamedAttrs& na, ge::mobile::proto::NamedAttrs* mobile_na)
 {
     mobile_na->set_name(na.name());
     for (const auto& attr: na.attr()) {
         ge::mobile::proto::AttrDef mobile_attr_def;
-        ConvertToMobileAttrDef(attr.second, mobile_attr_def);
+        GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
+            "[Mobile] convert to mobile attr def failed.");
         mobile_na->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
+    return ge::SUCCESS;
 }
 
-void ConvertToMobileAttrDefList(
+ge::Status ConvertToMobileAttrDefList(
     const ge::proto::AttrDef& attr_def, ge::mobile::proto::AttrDef& mobile_attr_def)
 {
     const auto& attr_def_list = attr_def.list();
@@ -266,92 +288,68 @@ void ConvertToMobileAttrDefList(
     }
     // repeated TensorDescriptor td
     for (const auto& attr_def_list_td: attr_def_list.td()) {
-        ConvertToMobileTensorDescriptor(
-            attr_def_list_td, mobile_attr_def_list->add_tf());
+        GE_ASSERT_TRUE(ConvertToMobileTensorDescriptor(
+            attr_def_list_td, mobile_attr_def_list->add_tf()) == ge::SUCCESS,
+            "[Mobile] convert to mobile tensor desc failed.");
     }
     // repeated TensorDef t
     for (const auto& attr_def_list_t: attr_def_list.t()) {
-        ConvertToMobileTensorDef(
-            attr_def_list_t, mobile_attr_def_list->add_t());
+        GE_ASSERT_TRUE(ConvertToMobileTensorDef(
+            attr_def_list_t, mobile_attr_def_list->add_t()) == ge::SUCCESS,
+            "[Mobile] convert to mobile tensor def failed.");
     }
     // repeated GraphDef g
     for (const auto& attr_def_list_g: attr_def_list.g()) {
-        ConvertToMobileGraphDef(
-            attr_def_list_g, mobile_attr_def_list->add_g());
+        GE_ASSERT_TRUE(ConvertToMobileGraphDef(
+            attr_def_list_g, mobile_attr_def_list->add_g()) == ge::SUCCESS,
+            "[Mobile] convert to mobile graph def failed.");
     }
     // repeated NamedAttrs na
     for (const auto& attr_def_list_na: attr_def_list.na()) {
-        ConvertToMobileNamedAttrs(
-            attr_def_list_na, mobile_attr_def_list->add_na());
+        GE_ASSERT_TRUE(ConvertToMobileNamedAttrs(
+            attr_def_list_na, mobile_attr_def_list->add_na()) == ge::SUCCESS,
+            "[Mobile] convert to mobile named attrs failed.");
     }
     // AttrDefListValue val_type
     mobile_attr_def_list->set_val_type(
         ConvertToMobileListValueType(attr_def_list.val_type()));
+    return ge::SUCCESS;
 }
 
-void ConvertToMobileAttrDef(
+bool ConvertToMobileAttrDefBasic(
     const ge::proto::AttrDef& attr_def, ge::mobile::proto::AttrDef& mobile_attr_def)
 {
     // bytes s
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kS) {
         mobile_attr_def.set_s(attr_def.s());
-        return;
+        return true;
     }
-
     // int64 i
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kI) {
         mobile_attr_def.set_i(attr_def.i());
-        return;
+        return true;
     }
-
     // float f
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kF) {
         mobile_attr_def.set_f(attr_def.f());
-        return;
+        return true;
     }
-
     // bool b
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kB) {
         mobile_attr_def.set_b(attr_def.b());
-        return;
+        return true;
     }
-
     // bytes bt
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kBt) {
         mobile_attr_def.set_bt(attr_def.bt());
-        return;
+        return true;
     }
+    return false;
+}
 
-    // ListValue list
-    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kList) {
-        ConvertToMobileAttrDefList(attr_def, mobile_attr_def);
-        return;
-    }
-
-    // NamedAttrs func
-    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kFunc) {
-        ConvertToMobileNamedAttrs(attr_def.func(), mobile_attr_def.mutable_func());
-        return;
-    }
-
-    // TensorDescriptor td
-    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kTd) {
-        ConvertToMobileTensorDescriptor(attr_def.td(), mobile_attr_def.mutable_td());
-        return;
-    }
-
-    // TensorDef t
-    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kT) {
-        ConvertToMobileTensorDef(attr_def.t(), mobile_attr_def.mutable_t());
-        return;
-    }
-
-    // GraphDef g
-    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kG) {
-        ConvertToMobileGraphDef(attr_def.g(), mobile_attr_def.mutable_g());
-        return;
-    }
-
+bool ConvertToMobileAttrDefListList(
+    const ge::proto::AttrDef& attr_def, ge::mobile::proto::AttrDef& mobile_attr_def)
+{
     // ListListInt list_list_int
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kListListInt) {
         for (const auto& list_list_i: attr_def.list_list_int().list_list_i()) {
@@ -360,9 +358,8 @@ void ConvertToMobileAttrDef(
                 mobile_list_list_i->add_list_i(list_i);
             }
         }
-        return;
+        return true;
     }
-
     // ListListFloat list_list_float
     if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kListListFloat) {
         for (const auto& list_list_f: attr_def.list_list_float().list_list_f()) {
@@ -371,8 +368,61 @@ void ConvertToMobileAttrDef(
                 mobile_list_list_f->add_list_f(list_f);
             }
         }
-        return;
+        return true;
     }
+    return false;
+}
+
+ge::Status ConvertToMobileAttrDef(
+    const ge::proto::AttrDef& attr_def, ge::mobile::proto::AttrDef& mobile_attr_def)
+{
+    // basic value
+    if (ConvertToMobileAttrDefBasic(attr_def, mobile_attr_def)) {
+        return ge::SUCCESS;
+    }
+
+    // ListValue list
+    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kList) {
+        GE_ASSERT_TRUE(ConvertToMobileAttrDefList(attr_def, mobile_attr_def) == ge::SUCCESS,
+            "[Mobile] convert to mobile attr def list failed.");
+        return ge::SUCCESS;
+    }
+
+    // NamedAttrs func
+    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kFunc) {
+        GE_ASSERT_TRUE(ConvertToMobileNamedAttrs(attr_def.func(), mobile_attr_def.mutable_func()) == ge::SUCCESS,
+            "[Mobile] convert to mobile named attrs failed.");
+        return ge::SUCCESS;
+    }
+
+    // TensorDescriptor td
+    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kTd) {
+        GE_ASSERT_TRUE(
+            ConvertToMobileTensorDescriptor(attr_def.td(), mobile_attr_def.mutable_td()) == ge::SUCCESS,
+            "[Mobile] convert to mobile tensor desc failed.");
+        return ge::SUCCESS;
+    }
+
+    // TensorDef t
+    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kT) {
+        GE_ASSERT_TRUE(
+            ConvertToMobileTensorDef(attr_def.t(), mobile_attr_def.mutable_t()) == ge::SUCCESS,
+            "[Mobile] convert to mobile tensor def failed.");
+        return ge::SUCCESS;
+    }
+
+    // GraphDef g
+    if (attr_def.value_case() == ge::proto::AttrDef::ValueCase::kG) {
+        GE_ASSERT_TRUE(ConvertToMobileGraphDef(attr_def.g(), mobile_attr_def.mutable_g()) == ge::SUCCESS,
+            "[Mobile] convert to mobile graph def failed.");
+        return ge::SUCCESS;
+    }
+
+    // list list value
+    if (ConvertToMobileAttrDefListList(attr_def, mobile_attr_def)) {
+        return ge::SUCCESS;
+    }
+    return ge::SUCCESS;
 }
 
 } // namespace
@@ -393,7 +443,9 @@ ge::Status MobileModel::ConvertToMobileModelDef(
 
     // repeated GraphDef graph
     for (const auto& graph: model_def.graph()) {
-        ConvertToMobileGraphDef(graph, mobile_model_def.add_graph());
+        GE_ASSERT_TRUE(
+            ConvertToMobileGraphDef(graph, mobile_model_def.add_graph()) == ge::SUCCESS,
+            "[Mobile] convert to mobile graph def failed.");
     }
 
     // map<string, AttrDef> attr
@@ -401,7 +453,8 @@ ge::Status MobileModel::ConvertToMobileModelDef(
     for (const auto& attr: model_def.attr()) {
         GELOGI("[Mobile]    attr name: %s", attr.first.c_str());
         ge::mobile::proto::AttrDef mobile_attr_def;
-        ConvertToMobileAttrDef(attr.second, mobile_attr_def);
+        GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
+            "[Mobile] convert to mobile attr def failed.");
         mobile_model_def.mutable_attr()->insert({attr.first, mobile_attr_def});
     }
     return ge::SUCCESS;

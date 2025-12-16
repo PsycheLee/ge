@@ -105,7 +105,7 @@ bool IsOptional(const ge::GeTensorDesc &tensor_desc) {
 bool IsMobile()
 {
   const std::set<std::string> mobile_soc_version_list = {
-    "KirinX90",
+    "KirinX90", "Kirin9030",
   };
   std::string soc_version;
   (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);

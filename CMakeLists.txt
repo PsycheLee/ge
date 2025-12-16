@@ -689,7 +689,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-compiler cpu_compiler udf_compiler)
             add_dependencies(ge-compiler atc_atc.bin)
             add_dependencies(ge-compiler fwk_atc.bin)
-            add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine)
+            add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine switch_by_index)
             add_dependencies(ge-compiler acl_op_compiler)
 
             add_custom_target(ge-executor)
