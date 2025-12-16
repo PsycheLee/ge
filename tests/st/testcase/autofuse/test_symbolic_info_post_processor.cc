@@ -38,7 +38,7 @@
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "base/registry/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/op_impl_infer_symbol_shape.h"
 #include "graph/operator_reg.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 
@@ -63,7 +63,7 @@ graphStatus InferShape4FooTestGuard(gert::InferSymbolShapeContext *context) {
   }
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(FooTestGuard).InferSymbolShape(InferShape4FooTestGuard);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FooTestGuard).InferSymbolShape(InferShape4FooTestGuard);
 
 int memfd_create(const char *name, unsigned int flags) {
   return syscall(__NR_memfd_create, name, flags);

@@ -210,27 +210,27 @@ graphStatus InferShapeForBNTrainingUpdateGrad(gert::InferSymbolShapeContext *con
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingUpdateGrad).InferSymbolShape(InferShapeForBNTrainingUpdateGrad);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingUpdateGrad).InferSymbolShape(InferShapeForBNTrainingUpdateGrad);
 
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceSum).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMax).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMin).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceProd).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMean).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceAll).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceAny).InferSymbolShape(InferShape4ReduceCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceSumD).InferSymbolShape(InferShape4ReduceDCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMaxD).InferSymbolShape(InferShape4ReduceDCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMinD).InferSymbolShape(InferShape4ReduceDCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceProdD).InferSymbolShape(InferShape4ReduceDCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMeanD).InferSymbolShape(InferShape4ReduceDCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceAllD).InferSymbolShape(InferShape4ReduceDCommon);
-IMPL_OP_INFER_SYMBOL_SHAPE(ReduceAnyD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceSum).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceMax).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceMin).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceProd).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceMean).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceAll).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceAny).InferSymbolShape(InferShape4ReduceCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceSumD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceMaxD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceMinD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceProdD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceMeanD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceAllD).InferSymbolShape(InferShape4ReduceDCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ReduceAnyD).InferSymbolShape(InferShape4ReduceDCommon);
 
-IMPL_OP_INFER_SYMBOL_SHAPE(BiasAddGrad).InferSymbolShape(InferShape4BiasAddGrad);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BiasAddGrad).InferSymbolShape(InferShape4BiasAddGrad);
 
-IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormBetaGammaBackpropV2).InferSymbolShape(InferShape4LayerNormBetaGammaBackpropV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormBetaGammaBackpropV2).InferSymbolShape(InferShape4LayerNormBetaGammaBackpropV2);
 
-IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormV3).InferSymbolShape(InferShape4LayerNormV3);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormV3).InferSymbolShape(InferShape4LayerNormV3);
 }  // namespace
 }  // namespace ge

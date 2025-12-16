@@ -69,6 +69,6 @@ graphStatus InferShape4MultisliceConcat(gert::InferSymbolShapeContext *context) 
   }
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(MultisliceConcat).InferSymbolShape(InferShape4MultisliceConcat);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(MultisliceConcat).InferSymbolShape(InferShape4MultisliceConcat);
 }  // namespace
 }  // namespace ge
