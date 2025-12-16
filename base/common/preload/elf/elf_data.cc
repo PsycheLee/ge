@@ -220,7 +220,7 @@ Status Get64BitSectionHeaders(ElfData &elf_data) {
 Status ProcessSectionTableGetOffset(ElfData &elf_data, uint32_t &offset) {
   GE_ASSERT_SUCCESS(Get64BitSectionHeaders(elf_data));
   for (uint32_t i = 0U; i < elf_data.elf_header.e_shnum; i++) {
-    uint64_t index = static_cast<uint64_t>(i);
+    const uint64_t index = static_cast<uint64_t>(i);
     if (((elf_data.section_headers[index].sh_flags & kShfAlloc) != 0U) &&
         (elf_data.section_headers[index].sh_size > 0U) && (elf_data.text_offset == 0UL)) {
       elf_data.text_offset = elf_data.section_headers[index].sh_offset;

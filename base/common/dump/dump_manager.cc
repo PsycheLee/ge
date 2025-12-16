@@ -250,7 +250,7 @@ uint32_t DumpManager::ExtractNumber(const std::string& s) const {
     uint32_t num = 0;
     std::smatch match;
     if (std::regex_search(s, match, num_pattern)) {
-      size_t value = std::stoul(match.str());
+      const size_t value = std::stoul(match.str());
       if (value <= (std::numeric_limits<uint32_t>::max())) {
         num = static_cast<uint32_t>(value);
       }

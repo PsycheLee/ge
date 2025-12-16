@@ -30,7 +30,7 @@ class OpSoStoreUtils {
   // 0010 0000 中的1表示Autofuse
   static uint16_t EnableSoBinTypeBit(SoBinType so_bin_type) {
     const uint16_t shift = 15U - static_cast<uint16_t>(so_bin_type);
-    const uint16_t base = 1U;
+    constexpr uint16_t base = 1U;
     return base << shift;
   }
 };

@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_COMMON_GE_GE_UTIL_H_
-#define GE_COMMON_GE_GE_UTIL_H_
+#ifndef GE_COMMON_GE_GE_MAKE_UNIQUE_UTIL_H_
+#define GE_COMMON_GE_GE_MAKE_UNIQUE_UTIL_H_
 
 #include <iostream>
 #include <memory>
@@ -49,4 +49,4 @@ static inline typename MakeUniq<T>::unique_array MakeUnique(const size_t num) {
 template <typename T, typename... Args>
 static inline typename MakeUniq<T>::invalid_type MakeUnique(Args &&...) = delete;
 }  // namespace ge
-#endif  // GE_COMMON_GE_GE_UTIL_H_
+#endif  // GE_COMMON_GE_GE_MAKE_UNIQUE_UTIL_H_
