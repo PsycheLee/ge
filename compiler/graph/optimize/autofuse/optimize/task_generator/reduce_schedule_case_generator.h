@@ -60,6 +60,7 @@ private:
   static bool CanReduceFuse(const ascir::ImplGraph &impl_graph);
   Status ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph);
   bool FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node);
+  Status PartitionReduce(ge::AscNodePtr &src_node, ascir::ImplGraph &impl_graph);
 
   bool partition_{false};
   std::vector<ge::AscNodePtr> node_order_{};
