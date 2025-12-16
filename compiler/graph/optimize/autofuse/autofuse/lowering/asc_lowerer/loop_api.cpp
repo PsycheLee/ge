@@ -545,15 +545,10 @@ bool IsInvalidTranspose(const std::vector<ge::Expression> &dims,
                         const std::vector<int64_t> &perm,
                         std::vector<int64_t> &squeeze_axis) {
   GE_ASSERT_TRUE(dims.size() == perm.size(), "dims and perm dimensions are not equal.");
-  // 1.过滤掉参与转置且dim为的轴
+  // 1.过滤掉dim为1的轴
   std::vector<size_t> filtered_input_axis;
   std::vector<size_t> filtered_output_axis;
   for (size_t i = 0U; i < perm.size(); ++i) {
-    if (perm[i] == static_cast<int>(i)) {
-      filtered_input_axis.push_back(i);
-      filtered_output_axis.push_back(perm[i]);
-      continue;
-    }
     auto in_dim_hint = -1;
     GE_ASSERT_TRUE(dims[i].GetHint(in_dim_hint), "Failed to get int value, expr = %s",
                    ge::SymbolicUtils::ToString(dims[i]).c_str());
