@@ -348,7 +348,7 @@ Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::ve
 
 Status FlowModelBuilder::BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
                                     const map<std::string, std::string> &options, bool is_sub_graph,
-                                    const FlowModelPtr &flow_model) const {
+                                    const FlowModelPtr &flow_model) {
   GE_CHK_STATUS_RET(ProcessNetOutput(graph), "Failed to process net out put");
   GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_sub_graph, flow_model),
                     "Failed to build graph, graph[%s].", graph->GetName().c_str());
