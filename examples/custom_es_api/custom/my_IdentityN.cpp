@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "es_IdentityN_c.h"
+#include "my_IdentityN_c.h"
 #include "es_c_graph_builder.h"
 #include "compliant_node_builder.h"
 #include "utils/extern_math_util.h"
@@ -50,7 +50,7 @@ EsIdentityNOutput MyEsIdentityN(EsCTensorHolder **x, int64_t x_num) {
       })
       .InstanceDynamicInputNum("x", static_cast<int32_t>(x_num))
       .InstanceDynamicOutputNum("y", static_cast<int32_t>(y_num))
-      .BuildAndReset();
+      .Build();
 
   // 3. 完成图上入参和Node实例的连边
   if ((x != nullptr) && (x_num > 0)) {

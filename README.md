@@ -226,7 +226,7 @@ rm -rf build_ut/ build_st/ output/ build/
 **安装完成后可以尝试运行样例**：
 | 样例        | 样例链接                                                                                                                                                                                                                      |
 | ------------- |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 自定义ES API                | [README](examples/custom_es_api/自定义ES_API.md)                                      |
+| 自定义ES API                | [README](examples/custom_es_api/README.md)                                      |
 | Dflow 样例                  | [README](examples/dflow/README.md)                                                   |
 | es构图控制边C++样例         | [README](examples/es/control_edge/cpp/README.md)                                      |
 | es构图控制边Python样例      | [README](examples/es/control_edge/python/README.md)                                   |
