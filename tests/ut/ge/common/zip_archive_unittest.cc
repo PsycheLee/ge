@@ -114,6 +114,28 @@ TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_DecompressArchive) {
   }
 }
 
+TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMem) {
+  const std::string archive_path = PathUtils::Join({test_work_dir, "__test.zip"});
+  std::string data_str1 = "1234test_zip_archive";
+  const std::vector<std::pair<std::string, std::string>> entries = {
+      {"example/demo1.txt", data_str1},
+  };
+  CreateTestZipArchive(archive_path, entries);
+  // 测试读取与解压功能
+  RAIIZipArchive archive(archive_path);
+  EXPECT_EQ(archive.IsGood(), true);
+  const auto file_names = archive.ListFiles();
+  const std::string extract_path = PathUtils::Join({test_work_dir, "temp_extract"});
+  ASSERT_EQ(file_names.size(), 1);
+  for (const auto &file_name : file_names) {
+    size_t buff_size = 0UL;
+    const auto buff_data = archive.ExtractToMem(file_name, buff_size);
+    ASSERT_NE(buff_data, nullptr);
+    EXPECT_EQ(buff_size, data_str1.size());
+    ASSERT_TRUE(std::memcmp(buff_data.get(), data_str1.data(), buff_size) == 0);
+  }
+}
+
 TEST_F(ZipArchiveUt, TestZipArchiveWriter_Fail_InvalidArchiveName) {
   ZipArchiveWriter zip_writer("");
   EXPECT_FALSE(zip_writer.IsGood());

@@ -122,16 +122,46 @@ bool RAIIZipArchive::ExtractToFile(const std::string &entry_name, const std::str
   }
   // verify here whether the file has been read correctly to EOF
   GE_ASSERT_TRUE(bytes_read == 0, "Failed to read file [%s], ret = %d", entry_name.c_str(), bytes_read);
-  GELOGI("Successfully extract file [%s]， total_read = %d bytes", entry_name.c_str(), total_read);
+  GELOGI("Successfully extract file [%s], total_read = %d bytes", entry_name.c_str(), total_read);
 
   return true;
 }
 
 std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t &buff_size) {
-  // todo 这里按照block读取然后写入文件，对已kernel/权重是否可以不写入文件，提供ExtractToMem
-  (void)entry_name;
-  (void)buff_size;
-  return nullptr;
+  GE_ASSERT_NOTNULL(zip_handle_, "Invalid status of archive [%s]", zip_path_.c_str());
+
+  auto uz_ret = unzLocateFile(zip_handle_, entry_name.c_str(), 0);
+  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to locate file [%s], ret = %d", entry_name.c_str(), uz_ret);
+
+  uz_ret = unzOpenCurrentFile(zip_handle_);
+  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to open file [%s], ret = %d", entry_name.c_str(), uz_ret);
+  // Close the file in zip opened with unzOpenCurrentFile
+  GE_MAKE_GUARD(zipfile_guard, [this]() { (void)unzCloseCurrentFile(zip_handle_); });
+
+  unz_file_info64 file_info = {0};
+  uz_ret = unzGetCurrentFileInfo64(zip_handle_, &file_info, nullptr, 0, nullptr, 0, nullptr, 0);
+  GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the current file information, ret = %d", uz_ret);
+  GE_ASSERT_TRUE(file_info.uncompressed_size > 0);
+
+  buff_size = file_info.uncompressed_size;
+  auto buffer = std::make_unique<uint8_t[]>(buff_size);
+  GE_ASSERT_NOTNULL(buffer, "Failed to allocate buffer, size = %zu", buff_size);
+  size_t total_read = 0;
+  int32_t bytes_read = 0;
+  do {
+    const uint32_t remaining = static_cast<uint32_t>(
+        std::min<size_t>(buff_size - total_read, static_cast<size_t>(std::numeric_limits<int32_t>::max())));
+    bytes_read = unzReadCurrentFile(zip_handle_, buffer.get() + total_read, remaining);
+
+    GE_ASSERT_TRUE(bytes_read >= 0, "Failed to read file [%s], ret = %d", entry_name.c_str(), bytes_read);
+    total_read += static_cast<size_t>(bytes_read);
+  } while (bytes_read > 0);  // EOF when bytes_read == 0
+
+  GE_ASSERT_TRUE(total_read == buff_size, "Failed to extract file [%s], expected = %zu bytes, actual = %zu bytes",
+                 entry_name.c_str(), buff_size, total_read);
+  GELOGI("Successfully extract file [%s], total_read = %d bytes", entry_name.c_str(), total_read);
+
+  return buffer;
 }
 
 ZipArchiveWriter::ZipArchiveWriter(const std::string &archive_path)
