@@ -720,7 +720,6 @@ TEST_F(BuiltinSubscribersST, DataDumpWithOpRange_Ok)  {
 
   GertRuntimeStub stub;
   stub.GetRtsRuntimeStub().Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
@@ -760,7 +759,6 @@ TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
   auto op_desc = iter->second.node->GetOpDescBarePtr();
 
   ge::DumpProperties dump_properties;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"add_ori1", "add_ori2"});
   dump_properties.SetDumpMode("all");
   ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
