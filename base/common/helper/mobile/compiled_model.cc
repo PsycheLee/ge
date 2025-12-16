@@ -1,13 +1,17 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "compiled_model.h"
+
+#include <memory>
+
 #include "common/checker.h"
 #include "compiled_target_saver.h"
 #include "common/scope_guard.h"
@@ -22,7 +26,6 @@
 #include "graph/buffer.h"
 #include "graph/op_desc.h"
 #include "graph/node.h"
-#include "securestl.h"
 #include "proto/ge_ir.pb.h"
 #include "model.h"
 
@@ -35,34 +38,7 @@ auto MemSizeCeil(T size) -> T
 }
 
 const std::string GRAPH_OP_TYPE = "GraphOp";
-} // namespace
 
-namespace ge {
-
-Status CompiledModel::GetCompiledTargetsBuffer(std::vector<ge::BaseBuffer>& all_targets_buffer)
-{
-    CompiledTargetSaver saver;
-    for (size_t i = 0; i < compiled_targets_.size(); i++) {
-        GE_ASSERT_NOTNULL(compiled_targets_[i], "[Mobile] compiled_targets_[%d] is nullptr.", i);
-        compiled_targets_[i]->UpdateModelModelTaskDef(ge_model_, mobile_model_def_);
-        const size_t task_size = compiled_targets_[i]->GetSize();
-        GELOGI("[Mobile] task size: %u", task_size);
-        auto* base_ptr = new (std::nothrow) uint8_t[task_size];
-        GE_ASSERT_NOTNULL(base_ptr, "[Mobile] base ptr is nullptr.");
-        ge::ScopeGuard guard([&base_ptr]() {
-            delete[] base_ptr;
-        });
-        ge::BaseBuffer buffer(base_ptr, task_size);
-        const auto ret = saver.SaveToBuffer(compiled_targets_[i], buffer);
-        GE_ASSERT_TRUE((ret == SUCCESS) && (buffer.GetData() != nullptr) && (buffer.GetSize() == task_size),
-            "[Mobile] compiled target[%d] save to buffer failed.", i);
-        guard.Dismiss();
-        (void)all_targets_buffer.emplace_back(std::move(buffer));
-    }
-    return SUCCESS;
-}
-
-namespace {
 ge::Status SetGraphOpAttrs(
     ge::OpDescPtr& graph_op_desc,
     const std::vector<ge::BaseBuffer>& weights_list,
@@ -133,7 +109,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
     std::vector<ge::CompiledTargetPtr>& compiled_targets)
 {
     // copy subgraph from ori graph and set name
-    ge::ComputeGraphPtr mobile_subgraph = ge::make_shared_nothrow<ge::ComputeGraph>(ori_compute_graph->GetName());
+    ge::ComputeGraphPtr mobile_subgraph = std::make_shared<ge::ComputeGraph>(ori_compute_graph->GetName());
     if (mobile_subgraph == nullptr) {
         GELOGE(ge::FAILED, "[Mobile] mobile compute graph is nullptr.");
         return nullptr;
@@ -157,7 +133,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         GE_ASSERT_NOTNULL(node, "[Mobile] node is nullptr.");
         // const is weight not process
         if (ge::OpTypeUtils::IsConstNode(node->GetType())) {
-            GELOGI("[Mobile] skip const node name: ", node->GetName().c_str());
+            GELOGI("[Mobile] skip const node name: %s", node->GetName().c_str());
             continue;
         }
         GE_ASSERT_NOTNULL(node->GetOpDesc(), "[Mobile] node->GetOpDesc() is nullptr.");
@@ -218,14 +194,14 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
     GELOGI("[Mobile] memory_size: %d", memory_size);
 
     // add main graph
-    ge::ComputeGraphPtr mobile_main_graph = ge::make_shared_nothrow<ge::ComputeGraph>(main_graph_name);
+    ge::ComputeGraphPtr mobile_main_graph = std::make_shared<ge::ComputeGraph>(main_graph_name);
     if (mobile_main_graph == nullptr) {
         GELOGE(ge::FAILED, "[Mobile] mobile main subgraph is nullptr.");
         return nullptr;
     }
 
     // add graph op to main graph
-    ge::OpDescPtr graph_op_desc = ge::make_shared_nothrow<ge::OpDesc>(subgraph_name, GRAPH_OP_TYPE);
+    ge::OpDescPtr graph_op_desc = std::make_shared<ge::OpDesc>(subgraph_name, GRAPH_OP_TYPE);
     if (graph_op_desc == nullptr) {
         GELOGE(ge::FAILED, "[Mobile] graph op des is nullptr.");
         return nullptr;
@@ -233,6 +209,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
     for (const auto& data_op_desc: data_op_descs) {
         (void)graph_op_desc->AddInputDesc(data_op_desc->GetOutputDesc(0));
     }
+    GE_ASSERT_NOTNULL(netoutput_op_desc, "netoutput op des is nullptr");
     for (size_t i = 0; i < netoutput_op_desc->GetInputsSize(); i++) {
         (void)graph_op_desc->AddOutputDesc(netoutput_op_desc->GetInputDesc(i));
         if (netoutput_op_desc->GetOutputsSize() < netoutput_op_desc->GetInputsSize()) {
@@ -246,7 +223,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         input_output_size, memory_size);
     GE_ASSERT_TRUE(ret == ge::SUCCESS, "[Mobile] set graph op attr failed.");
     auto graph_op_node = mobile_main_graph->AddNode(graph_op_desc);
-    (void)NodeUtils::AddSubgraph(*graph_op_node, subgraph_name, mobile_subgraph);
+    (void)ge::NodeUtils::AddSubgraph(*graph_op_node, subgraph_name, mobile_subgraph);
 
     // add data and netoutput to main graph and link
     int32_t graph_op_input_idx = 0;
@@ -274,6 +251,31 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
 }
 } // namespace
 
+namespace ge {
+
+Status CompiledModel::GetCompiledTargetsBuffer(std::vector<ge::BaseBuffer>& all_targets_buffer)
+{
+    CompiledTargetSaver saver;
+    for (size_t i = 0; i < compiled_targets_.size(); i++) {
+        GE_ASSERT_NOTNULL(compiled_targets_[i], "[Mobile] compiled_targets_[%d] is nullptr.", i);
+        compiled_targets_[i]->UpdateModelModelTaskDef(ge_model_, mobile_model_def_);
+        const size_t task_size = compiled_targets_[i]->GetSize();
+        GELOGI("[Mobile] task size: %u", task_size);
+        auto* base_ptr = new (std::nothrow) uint8_t[task_size];
+        GE_ASSERT_NOTNULL(base_ptr, "[Mobile] base ptr is nullptr.");
+        ge::ScopeGuard guard([&base_ptr]() {
+            delete[] base_ptr;
+        });
+        ge::BaseBuffer buffer(base_ptr, task_size);
+        const auto ret = saver.SaveToBuffer(compiled_targets_[i], buffer);
+        GE_ASSERT_TRUE((ret == SUCCESS) && (buffer.GetData() != nullptr) && (buffer.GetSize() == task_size),
+            "[Mobile] compiled target[%d] save to buffer failed.", i);
+        guard.Dismiss();
+        (void)all_targets_buffer.emplace_back(std::move(buffer));
+    }
+    return SUCCESS;
+}
+
 Status CompiledModel::SaveToBuffer(
     ge::BaseBuffer& buffer,
     bool save_weights_as_external_data,
@@ -284,7 +286,7 @@ Status CompiledModel::SaveToBuffer(
         ge_model_->GetGraph(), weights_list_, compiled_targets_));
 
     // convert to mobile model def
-    const ge::ModelPtr model = ge::make_unique_nothrow<ge::Model>(
+    const ge::ModelPtr model = std::make_shared<ge::Model>(
         ge_model_->GetName(),
         ge_model_->GetPlatformVersion());
     GE_ASSERT_NOTNULL(model, "[Mobile] model is nullptr");
@@ -328,6 +330,13 @@ Status CompiledModel::SaveToBuffer(
         weights_info_buffer,
         buffer);
     GE_ASSERT_TRUE(ret == SUCCESS, "[Mobile] save compiled model to buffer failed.");
+
+    // release targets buffer
+    for (auto& buf: all_targets_buffer) {
+        if ((buf.GetData() != nullptr) && (buf.GetSize() > 0)) {
+            delete[] buf.GetData();
+        }
+    }
     return SUCCESS;
 }
 

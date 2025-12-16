@@ -1218,6 +1218,7 @@ set(BASE_COMMON_TEST_FILES
     "common/preload/pre_model_partition_utils_unittest.cc"
     "common/tiling_resource_manager_unittest.cc"
     "common/weight_manager_unittest.cc"
+    "common/mobile_model_helper_unittest.cc"
     "common/dump_callback_unittest.cc"
 )
 

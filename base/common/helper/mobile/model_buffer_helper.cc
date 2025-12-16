@@ -1,11 +1,12 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "model_buffer_helper.h"
 #include <iostream>
@@ -14,7 +15,6 @@
 #include <google/protobuf/io/zero_copy_stream_impl.h>
 #include "graph/utils/graph_utils.h"
 #include "common/checker.h"
-#include "securestl.h"
 #include "graph/model.h"
 #include "graph/buffer.h"
 #include "graph/op_desc.h"
@@ -23,7 +23,6 @@
 #include "common/scope_guard.h"
 #include "large_memory_ops.h"
 #include "model.h"
-#include "graph/ge_error_codes.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"
 
@@ -112,7 +111,7 @@ struct ModelPartitionTable {
     ModelPartitionMemInfo partition[0];
 };
 
-uint64_t SizeOfModelPartitionTable(ModelPartitionTable& table)
+uint64_t SizeOfModelPartitionTable(const ModelPartitionTable& table)
 {
     return sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * (table.num);
 }
@@ -193,11 +192,11 @@ struct ModelBasicInfo {
 };
 
 void GetModelBasicInfo(
-    ge::GeModelPtr& ge_model,
+    const ge::GeModelPtr& ge_model,
     ModelType model_type,
     ModelBasicInfo& model_info)
 {
-    model_info.model_type = model_type;
+    model_info.model_type = static_cast<int>(model_type);
 
     constexpr int OM_PROTO_VERSION = 2;
     model_info.version = static_cast<uint32_t>(OM_PROTO_VERSION);
@@ -205,7 +204,7 @@ void GetModelBasicInfo(
     model_info.name = ge_model->GetName();
     model_info.framework_version = ge_model->GetPlatformVersion();
 
-    model_info.graph_hash = 0;
+    model_info.graph_hash = static_cast<uint64_t>(0);
     model_info.timestamp = 0;
 }
 
@@ -225,7 +224,7 @@ void SavePartition(
 ge::Status SaveModelPartition(
     OmFileSaveHelper& om_file_save_helper,
     ge::Buffer& model_buffer,
-    ge::GeModelPtr& ge_model,
+    const ge::GeModelPtr& ge_model,
     ge::mobile::proto::ModelDef& mobile_model_def,
     const ModelBasicInfo& model_info,
     uint32_t& align_offset)
@@ -249,7 +248,7 @@ ge::Status SaveModelPartition(
     
     GELOGI("[Mobile] save MODEL_DEF, model buffer size: %d", model_buffer.GetSize());
     SavePartition(om_file_save_helper, model_buffer, model_buffer.GetSize(), ModelPartitionType::MODEL_DEF);
-    align_offset = 0;
+    align_offset = static_cast<uint32_t>(0);
     return ge::SUCCESS;
 }
 
@@ -268,17 +267,18 @@ ge::Status SaveCompiledPartion(
         "[Mobile] buffer size large than UINT32_MAX failed.");
     ModelPartition partition;
     partition.data = nullptr;
-    partition.size = buffer_size + align_offset;
+    partition.size = static_cast<uint32_t>(buffer_size) + align_offset;
     partition.type = type;
     om_file_save_helper.AddPartition(partition);
-    align_offset = 0;
+    align_offset = static_cast<uint32_t>(0);
     return ge::SUCCESS;
 }
 
 ge::Status SetPlatformVersion(ModelFileHeader& model_header, const std::string& platform_version)
 {
     uint32_t version_size = platform_version.size();
-    version_size = version_size > (PLATFORM_VERSION_LEN - 1) ? (PLATFORM_VERSION_LEN - 1) : version_size;
+    version_size = version_size > static_cast<uint32_t>(PLATFORM_VERSION_LEN - 1) ?
+        static_cast<uint32_t>(PLATFORM_VERSION_LEN - 1) : version_size;
     errno_t ret = memcpy_s(model_header.platform_version, PLATFORM_VERSION_LEN, platform_version.c_str(), version_size);
     if (ret != EOK) {
         GELOGE(ge::FAILED, "[Mobile] memcpy_s failed!, platform_version save:%s", model_header.platform_version);
@@ -290,7 +290,8 @@ ge::Status SetPlatformVersion(ModelFileHeader& model_header, const std::string& 
 ge::Status SetModelName(ModelFileHeader& model_header, const std::string& model_name)
 {
     uint32_t name_size = model_name.size();
-    name_size = name_size > (MODEL_NAME_LENGTH - 1) ? (MODEL_NAME_LENGTH - 1) : name_size;
+    name_size = name_size > static_cast<uint32_t>(MODEL_NAME_LENGTH - 1) ?
+        static_cast<uint32_t>(MODEL_NAME_LENGTH - 1) : name_size;
     errno_t ret = memcpy_s(model_header.name, MODEL_NAME_LENGTH, model_name.c_str(), name_size);
     if (ret != EOK) {
         GELOGE(ge::FAILED, "[Mobile] copy model name %s failed!", model_header.name);
@@ -301,7 +302,7 @@ ge::Status SetModelName(ModelFileHeader& model_header, const std::string& model_
 
 ge::Status SetModelLen(ModelFileHeader& model_header, ModelPartitionTable* partition_table, uint64_t data_len)
 {
-    GE_ASSERT_TRUE(data_len > 0,
+    GE_ASSERT_TRUE(data_len > static_cast<uint64_t>(0),
         "[Mobile] get model_data_len is <= 0.");
     GE_ASSERT_NOTNULL(partition_table, "[Mobile] partition_table is nullptr.");
     uint64_t table_size = SizeOfModelPartitionTable(*partition_table);
@@ -378,10 +379,8 @@ ge::Status SetModelPartitionTable(
 
 ge::Status SetModelPartionData(
     OmFileSaveHelper& om_file_save_helper,
-    uint8_t* base_ptr, size_t total_size, size_t& offset,
-    size_t& align_offset)
+    uint8_t* base_ptr, size_t total_size, size_t& offset)
 {
-    (void)align_offset;
     std::vector<ModelPartition>& partition_datas = om_file_save_helper.GetModelPartitions();
     for (uint32_t i = 0; i < partition_datas.size(); i++) {
         if (partition_datas[i].type != ModelPartitionType::MODEL_DEF) {
@@ -461,7 +460,7 @@ ge::Status CreateCompiledModelBuffer(
         "[Mobile] set model partition table failed.");
 
     size_t align_offset = 0;
-    ret = SetModelPartionData(om_file_save_helper, base_ptr, total_size, offset, align_offset);
+    ret = SetModelPartionData(om_file_save_helper, base_ptr, total_size, offset);
     GE_ASSERT_TRUE(ret == ge::SUCCESS,
         "[Mobile] set model partition data failed.");
 
@@ -473,7 +472,7 @@ ge::Status CreateCompiledModelBuffer(
     GE_ASSERT_TRUE(ret == ge::SUCCESS,
         "[Mobile] set compiled partition data (all compiled targets) failed.");
 
-    if (weights_info_buffer.GetSize() != 0) {
+    if (weights_info_buffer.GetSize() != static_cast<size_t>(0)) {
         ret = SetCompiledPartionData(base_ptr, total_size, {weights_info_buffer}, offset, align_offset);
         GE_ASSERT_TRUE(ret == ge::SUCCESS,
             "[Mobile] set compiled partition data (weights info buffer) failed.");
@@ -491,7 +490,7 @@ ge::Status CreateCompiledModelBuffer(
 namespace ge {
 
 Status ModelBufferSaver::SaveCompiledModelToBuffer(
-    ge::GeModelPtr& ge_model,
+    const ge::GeModelPtr& ge_model,
     ge::mobile::proto::ModelDef& mobile_model_def,
     std::vector<ge::BaseBuffer>& weights_buffer,
     std::vector<ge::BaseBuffer>& all_compiled_targets,
@@ -519,7 +518,7 @@ Status ModelBufferSaver::SaveCompiledModelToBuffer(
     GE_ASSERT_TRUE(ret == SUCCESS,
         "[Mobile] save compiled partition TASK_INFO failed.");
 
-    if (weights_info_buffer.GetSize() != 0) {
+    if (weights_info_buffer.GetSize() != static_cast<size_t>(0)) {
         ret = SaveCompiledPartion(
             om_file_save_helper, ModelPartitionType::WEIGHT_INFO, {weights_info_buffer}, align_offset);
         GE_ASSERT_TRUE(ret == SUCCESS,
