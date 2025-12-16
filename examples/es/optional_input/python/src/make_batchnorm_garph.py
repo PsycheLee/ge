@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_BatchNorm
+from ge.es.all import BatchNorm
 
 
 def build_batch_norm_graph():
@@ -25,7 +25,7 @@ def build_batch_norm_graph():
     )
     scale = builder.create_vector_int64([3, 1])
     offset = builder.create_vector_int64([3, 0])
-    batchNorm_tensor_holder = es_BatchNorm.BatchNorm(input_tensor_holder1, scale, offset)
+    batchNorm_tensor_holder = BatchNorm(input_tensor_holder1, scale, offset)
     # 3、设置图输出节点
     builder.set_graph_output(batchNorm_tensor_holder.y, 0)
     # 4、构建图

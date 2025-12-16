@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_Split
+from ge.es.all import Split
 
 
 def build_split_graph():
@@ -23,8 +23,7 @@ def build_split_graph():
         data_type=DataType.DT_FLOAT,
         shape=[8, 16, 64]
     )
-    const_tensor2 = builder.create_const_int64(1)
-    split_list = es_Split.Split(const_tensor2, input_tensor_holder, 4, num_split=4)
+    split_list = Split(1, input_tensor_holder, 4, num_split=4)
     # 3、设置图输出节点
     for i, tensor in enumerate(split_list):
         builder.set_graph_output(tensor, i)
@@ -61,8 +60,17 @@ def run_graph(graph) -> int:
 
         # 4. 准备输入数据
         tensor_data = np.full(8 * 16 * 64, 1.0, dtype=np.float32)
+        # 创建Tensor对象
+        tensor1 = Tensor(
+            tensor_data.flatten().tolist(),
+            None,
+            DataType.DT_FLOAT,
+            Format.FORMAT_ND,
+            shape=[8, 16, 64]
+        )
+        input_tensor = [tensor1]
         # 5. 运行图
-        ret = session.run_graph(graph_id, tensor_data)
+        ret = session.run_graph(graph_id, input_tensor)
         if not ret:
             print(f"运行图失败，返回码: {ret}")
             return ret
