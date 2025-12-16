@@ -92,6 +92,7 @@ target_include_directories(fe PRIVATE
         ${ENG_DIR}/ffts_engine/inc
         ${ENG_DIR}/ffts_engine
         ${TOP_DIR}/inc
+        ${AIR_CODE_DIR}/compiler/opcompiler/inc
         ${TOP_DIR}/metadef/inc/common/util
         ${CMAKE_BINARY_DIR}/proto/fe_proto)
 
@@ -111,7 +112,7 @@ target_link_libraries(fe PRIVATE
         intf_pub
         msprof_headers
         cce_headers
-        # $<$<BOOL:${BUILD_OPEN_PROJECT}>:opcompiler_headers>
+        $<$<BOOL:${BUILD_OPEN_PROJECT}>:op_compile_adapter_headers>
         $<$<NOT:$<BOOL:${BUILD_OPEN_PROJECT}>>:$<BUILD_INTERFACE:tensor_engine_headers>>
         $<BUILD_INTERFACE:atrace_headers>
         atrace_share
