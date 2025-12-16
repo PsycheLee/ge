@@ -48,7 +48,7 @@ ge::graphStatus ParseBinary(const std::tuple<const uint8_t*, const uint8_t*> &in
     GELOGE(ge::GRAPH_PARAM_INVALID, "Parse json failed, end is %p, start is %p!", end, start);
     return ge::GRAPH_PARAM_INVALID;
   }
-  binaryInfo.len = static_cast<uint32_t>(end - start);
+  binaryInfo.len = static_cast<size_t>(end - start);
   binaryInfo.content = start;
   GELOGD("Parse binary info, addr is %p, len is %us.", binaryInfo.content, binaryInfo.len);
   return ge::GRAPH_SUCCESS;
