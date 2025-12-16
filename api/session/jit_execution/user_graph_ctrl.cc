@@ -171,7 +171,7 @@ Status UserGraphControl::CompileGraph(uint64_t session_id) {
     GE_ASSERT_SUCCESS(CompileCompleteGraph());
     return SUCCESS;
   }
-  auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+  auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr, session_id);
   GE_ASSERT_NOTNULL(compile_task);
 
   GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
@@ -237,7 +237,7 @@ Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &o
     SetLoadOptions(options);
     return SUCCESS;
   }
-  auto load_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+  auto load_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr, INVALID_SESSION_ID);
   GE_ASSERT_NOTNULL(load_task);
   load_task->stream = stream;
   load_task->load_options = options;
