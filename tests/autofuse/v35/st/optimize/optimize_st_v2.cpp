@@ -844,14 +844,7 @@ TEST_F(OptimizerStV2, NddmaCaseAlignTailBrc) {
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
 
-  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 2);
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const auto res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  return -1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
 TEST_F(OptimizerStV2, NddmaCaseAlignTailBrc_Dynamic) {
@@ -926,16 +919,7 @@ TEST_F(OptimizerStV2, NddmaCaseAlignTailBrc_Dynamic) {
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
 
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const auto res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  const auto tail_size = static_cast<int64_t>((2 * tiling_data.s1));\n"
-      "  if (tail_size % 32 == 0) { return -1; }\n"
-      "  if (tail_size > 4096) { return -1; }\n"
-      "  return 1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
 TEST_F(OptimizerStV2, NddmaCaseLargeTailBrc) {
@@ -1008,17 +992,82 @@ TEST_F(OptimizerStV2, NddmaCaseLargeTailBrc) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
-  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 2);
-
-  const auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(schedule_group.impl_graphs[2].GetName());
-  ASSERT_NE(score_func_iter, schedule_group.graph_name_to_score_funcs.end());
-  const auto res =
-      "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
-      "  return -1;\n"
-      "}\n";
-  EXPECT_EQ(score_func_iter->second, res);
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
 }
 
+
+TEST_F(OptimizerStV2, NddmaCaseLargeTailBrc_Dynamic) {
+  ge::AscGraph graph("gen_nddma");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s0, Symbol(1)};
+  *load0.y.strides = {Symbol(1), Symbol(0)};
+
+  Broadcast broadcast0("broadcast");
+  broadcast0.x = load0.y;
+  broadcast0.attr.sched.axis = {z0.id, z1.id};
+  *broadcast0.y.axis = {z0.id, z1.id};
+  broadcast0.y.dtype = ge::DT_FLOAT;
+  *broadcast0.y.repeats = {s0, s1};
+  *broadcast0.y.strides = {s1, ge::ops::One};
+
+  Exp exp0("exp0");
+  exp0.attr.sched.axis = {z0.id, z1.id};
+  exp0.x = broadcast0.y;
+  *exp0.y.axis = {z0.id, z1.id};
+  exp0.y.dtype = ge::DT_FLOAT;
+  *exp0.y.repeats = {s0, s1};
+  *exp0.y.strides = {s1, ge::ops::One};
+
+  Abs abs0("abs0");
+  abs0.x = broadcast0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id};
+  abs0.y.dtype = ge::DT_FLOAT;
+  *abs0.y.axis = {z0.id, z1.id};
+  *abs0.y.repeats = {s0, s1};
+  *abs0.y.strides = {s1, One};
+  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  Mul mul0("mul0");
+  mul0.attr.sched.axis = {z0.id, z1.id};
+  mul0.x1 = exp0.y;
+  mul0.x2 = abs0.y;
+  mul0.y.dtype = ge::DT_FLOAT;
+  *mul0.y.axis = {z0.id, z1.id};
+  *mul0.y.repeats = {s0, s1};
+  *mul0.y.strides = {s1, One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = mul0.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1, ge::ops::One};
+  *store_op.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  const auto schedule_group = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
+  ASSERT_EQ(schedule_group.graph_name_to_score_funcs.size(), 0);
+}
 
 /**
  *           data0         data1
