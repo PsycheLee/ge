@@ -7,7 +7,7 @@ es构图示例，旨在帮助构图开发者快速理解动态输出的定义和
 - 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
 - 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
-source /usr/local/Ascend/latest/bin/setenv.bash
+source /usr/local/Ascend/cann/set_env.sh
 ```
 ### 1.2、编译和执行
 
@@ -95,7 +95,7 @@ cpp/
 - 返回值：输出 y
 
 注：因为当前 IR 定义中未显式描述“输入/属性 → 动态输出数量”的映射关系，导致构图 API 难以自动推导输出个数，因此需要手动指定输出数量;
-若需自定义API，请参考 [自定义ES_API.md](../../../custom_es_api/自定义ES_API.md)
+若需自定义API，请参考 [自定义ES_API.md](../../../custom_es_api/README.md)
 
 **C API中：**
 ```
