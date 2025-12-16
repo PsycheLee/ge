@@ -246,6 +246,9 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/dflow/pydflow/dataflow-0.0.1-py3-none-any.whl
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/compiler/engines/rts_engine/switch_by_index.o
+            DESTINATION ${BUILD_COMPONENT}/fwkacllib/lib64/
+    )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op_compiler.h
             DESTINATION ${BUILD_COMPONENT}/include/acl
     )
