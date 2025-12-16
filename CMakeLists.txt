@@ -20,7 +20,6 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
     set(ENABLE_GE_UT ON)
     set(ENABLE_GE_ST ON)
     set(ENABLE_TEST True)
-    set(ENABLE_GITEE True)
     # Read the file into a list of lines
     file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
 
