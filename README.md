@@ -77,11 +77,11 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      sudo apt install bash
      ```
   
-   - pybind11
+   - pybind11 >= 2.13.6
      
      ```shell
-     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt install pybind11-dev
+     # 如果本地存在多个python版本，请保证安装到编译使用的python中
+     pip3 install "pybind11==2.13.6"
      ```
    - graph-easy（可选）
      
