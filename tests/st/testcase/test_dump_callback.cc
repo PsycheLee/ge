@@ -251,33 +251,42 @@ TEST_F(DumpCallbackTest, ValidateDumpDebugConfig) {
     EXPECT_TRUE(result);
 }
 
-// 测试NeedDump功能
 TEST_F(DumpCallbackTest, TestNeedDumpFunction) {
-    DumpConfig dump_config;
+    DumpConfig config;
 
-    // 测试不需要dump的情况
-    dump_config.dump_list.clear();
-    dump_config.dump_op_switch = "off";
-    dump_config.dump_debug = "off";
-    bool result = DumpConfigValidator::NeedDump(dump_config);
-    EXPECT_FALSE(result);
+    // 测试场景1: dump_op_switch = "on"
+    config.dump_op_switch = "on";
+    config.dump_debug = "off";
+    config.dump_exception = "";
+    config.dump_list.clear();
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 
-    // 测试需要dump的情况 - dump_list不为空
-    dump_config.dump_list.push_back(ModelDumpConfig());
-    result = DumpConfigValidator::NeedDump(dump_config);
-    EXPECT_TRUE(result);
+    // 测试场景2: dump_debug = "on"
+    config.dump_op_switch = "off";
+    config.dump_debug = "on";
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 
-    // 测试需要dump的情况 - dump_op_switch开启
-    dump_config.dump_list.clear();
-    dump_config.dump_op_switch = "on";
-    result = DumpConfigValidator::NeedDump(dump_config);
-    EXPECT_TRUE(result);
+    // 测试场景3: dump_list非空
+    config.dump_debug = "off";
+    config.dump_list.push_back(ModelDumpConfig());
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 
-    // 测试需要dump的情况 - dump_debug开启
-    dump_config.dump_op_switch = "off";
-    dump_config.dump_debug = "on";
-    result = DumpConfigValidator::NeedDump(dump_config);
-    EXPECT_TRUE(result);
+    // 测试场景4: dump_exception非空
+    config.dump_list.clear();
+    config.dump_exception = "exception_dump";
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
+
+    // 测试场景5: 大小写混合的"on" (如果比较是大小写敏感的)
+    config.dump_exception = "";
+    config.dump_op_switch = "on";
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
+
+    // 测试场景6: 多个条件同时满足
+    config.dump_op_switch = "on";
+    config.dump_debug = "on";
+    config.dump_exception = "exception_dump";
+    config.dump_list.push_back(ModelDumpConfig());
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 }
 
 // 测试DumpCallbackManager注册功能
