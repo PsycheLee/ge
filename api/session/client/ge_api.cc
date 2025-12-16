@@ -35,7 +35,6 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "graph/model_serialize.h"
 #include "graph/opsproto_manager.h"
-#include "register/opp_so_manager.h"
 #include "register/op_lib_register_impl.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
