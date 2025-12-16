@@ -20,7 +20,6 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
     set(ENABLE_GE_UT ON)
     set(ENABLE_GE_ST ON)
     set(ENABLE_TEST True)
-    set(ENABLE_GITEE True)
     # Read the file into a list of lines
     file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
 
@@ -689,7 +688,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-compiler cpu_compiler udf_compiler)
             add_dependencies(ge-compiler atc_atc.bin)
             add_dependencies(ge-compiler fwk_atc.bin)
-            add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine)
+            add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine switch_by_index)
             add_dependencies(ge-compiler acl_op_compiler)
 
             add_custom_target(ge-executor)

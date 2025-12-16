@@ -1,11 +1,12 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "model_file_saver.h"
 #include "common/checker.h"
@@ -15,7 +16,7 @@ namespace ge {
 
 Status ModelFileSaver::SaveWeightBufferToFile(
     const char* output_weight_dir,
-    std::map<std::string, ge::BaseBuffer>& weights_list_external)
+    std::map<std::string, ge::BaseBuffer>& weights_list_external) const
 {
     GE_ASSERT_NOTNULL(output_weight_dir, "[Mobile] output_weight_dir is nullptr");
 
@@ -35,7 +36,7 @@ Status ModelFileSaver::SaveCompiledModelToFile(
     std::shared_ptr<CompiledModel> model,
     const char* output_model_file,
     const char* output_weight_dir,
-    bool save_weights_as_external_data)
+    bool save_weights_as_external_data) const
 {
     GELOGI("[Mobile] SaveCompiledModelToFile, output_model_file: %s output_weight_dir: %s",
         std::string(output_model_file).c_str(), std::string(output_weight_dir).c_str());

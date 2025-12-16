@@ -38,19 +38,29 @@
 
 ## 程序编译<a name="section6645633456813"></a>
 
-假设ATC或FwkACLlib的安装目录为INSTALL_PATH, 例如/home/HwHiAiUser/Ascend/ascend-toolkit/
+假设CANN软件包的安装目录为INSTALL_PATH, 例如`/home/HwHiAiUser/Ascend/ascend-toolkit/`。
 
-1. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
+1. 配置环境变量。
 
-    - ASCEND_PATH：指定到ATC或FwkACLlib的安装目录，到latest一级，例如${INSTALL_PATH}/latest
+   - 运行软件包中设置环境变量脚本，命令如下：
 
-    - target_include_directories：需要包含的头文件，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加头文件时，在示例下方直接增加行即可，注意不要删除原有项目。如果网络中有自定义算子，请增加自定义算子的原型定义头文件。
+     ```
+     source ${ASCEND_PATH}/bin/setenv.bash
+     ```
 
-    - target_link_libraries：需要链接的库，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加链接库时，在示例下方直接增加行即可，注意不要删除原有项目。
+     `${ASCEND_PATH}`为CANN软件包安装目录下的cann路径。请替换相关软件包的实际安装路径，例如`${INSTALL_PATH}/cann`。
+
+2. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
+
+   - ASCEND_PATH：请替换相关软件包的实际安装路径。
+
+   - target_include_directories：需要包含的头文件，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加头文件时，在示例下方直接增加行即可，注意不要删除原有项目。如果网络中有自定义算子，请增加自定义算子的原型定义头文件。
+
+   - target_link_libraries：需要链接的库，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加链接库时，在示例下方直接增加行即可，注意不要删除原有项目。
 
       > 禁止链接软件包中的其他so，否则后续升级可能会导致兼容性问题。
 
-2. 执行如下命令 生成eager style api
+3. 执行如下命令 生成eager style api
 
    依次执行:
 
@@ -61,7 +71,7 @@
    ```
    执行后，在**build**目录下产生generated_ops目录，内含es构图api的头文件及源码
 
-3. 临时步骤，执行如下命令生成es api对应的so，并拷贝到run包安装路径下
+4. 临时步骤，执行如下命令生成es api对应的so，并拷贝到run包安装路径下
    ```
    make esb_generated_shared
    ```
@@ -75,7 +85,7 @@
    cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/aarch64-linux/lib64
    ```
 
-4. 执行如下命令编译自定义pass so，并将编译后的动态库文件libfuse_matmul_add_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
+5. 执行如下命令编译自定义pass so，并将编译后的动态库文件libfuse_matmul_add_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
    ```
    make
    cp ./libfuse_matmul_add_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libfuse_matmul_add_pass.so
@@ -83,15 +93,15 @@
 
 ## 程序运行<a name="section4524573456563512"></a>
 
-1. 配置环境变量。
+1. 配置环境变量(如已执行，跳过)。
 
-    - 以运行环境上安装分包为例，如“CANN-compiler*.run”,“CANN-runtime*.run”包，环境变量设置如下：
+    - 运行软件包中设置环境变量脚本，命令如下：
 
       ```
       source ${ASCEND_PATH}/bin/setenv.bash
       ```
 
-      “${INSTALL_PATH}”请替换相关软件包的实际安装路径。
+      `${ASCEND_PATH}`请替换相关软件包的实际安装路径。
 
 2. 使用ATC离线推理。
 

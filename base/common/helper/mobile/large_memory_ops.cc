@@ -1,11 +1,12 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "large_memory_ops.h"
 
@@ -14,22 +15,22 @@
 
 #include "securec.h"
 #include "securectype.h"
-#include "securestl.h"
 
 namespace {
+
 using BlockOpsFuncType = std::function<bool(const size_t, const size_t)>;
 
 bool LoopBlockOps(const size_t total_size, BlockOpsFuncType block_ops_func)
 {
     size_t block_count_max = total_size / SECUREC_MEM_MAX_LEN;
     size_t rest_size = total_size % SECUREC_MEM_MAX_LEN;
-    if (rest_size > 0) {
+    if (rest_size > static_cast<size_t>(0)) {
         block_count_max++;
     }
     size_t src_offset = 0;
     for (size_t block_count = 0; block_count < block_count_max; block_count++) {
         size_t block_size = SECUREC_MEM_MAX_LEN;
-        if ((block_count == block_count_max - 1) && rest_size > 0) {
+        if ((block_count == block_count_max - static_cast<size_t>(1)) && (rest_size > static_cast<size_t>(0))) {
             block_size = rest_size;
         }
         GELOGI("[Mobile] src offset: %d block_size: %d", src_offset, block_size);
@@ -72,32 +73,6 @@ bool LargeMemoryOps::Copy(std::uint8_t* dst_buffer, const size_t dst_size,
             return true;
         };
     return LoopBlockOps(src_size, memcpy_func);
-}
-
-bool LargeMemoryOps::Set(std::uint8_t* dst_buffer, const size_t dst_size,
-    int ch, const size_t ch_size)
-{
-    if (dst_size < ch_size) {
-        GELOGE(ge::FAILED, "[Mobile] dst_size < ch_size failed, dst size: %d, ch size: %d.", dst_size, ch_size);
-        return false;
-    }
-    auto memset_func =
-        [&dst_buffer, &dst_size, &ch](const size_t src_offset, const size_t block_size) {
-            std::uint8_t* dst_buffer_start_addr = dst_buffer + src_offset;
-            const size_t dst_rest_size = dst_size - src_offset;
-            if (dst_rest_size < block_size) {
-                GELOGE(ge::FAILED, "[Mobile] dst_rest_size < block_size failed, dst rest size: %d, block size: %d.",
-                    dst_rest_size, block_size);
-                return false;
-            }
-            auto ret = memset_s(dst_buffer_start_addr, block_size, ch, block_size);
-            if (ret != EOK) {
-                GELOGE(ge::FAILED, "[Mobile] memset_s failed!");
-                return false;
-            }
-            return true;
-        };
-    return LoopBlockOps(ch_size, memset_func);
 }
 
 } // namespace ge

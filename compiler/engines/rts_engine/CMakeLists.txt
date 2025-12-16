@@ -4,6 +4,21 @@ protobuf_generate(rts_engine_proto rts_engine_proto_c rts_engine_proto_h
                 ${METADEF_PROTO_DIR}/om.proto
                 TARGET)
 
+set(CCEC_PATH ${ASCEND_INSTALL_PATH}/tools/ccec_compiler/bin)
+set(TILING_DEPENDS "")
+set(INCLUDE_PATHS
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/impl
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/impl/basic_api
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/impl/simt_api
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/impl/micro_api
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/basic_api
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/simit_api
+    -I${ASCEND_INSTALL_PATH}/x86_64-linux/asc/include/micro_api
+    -I${ASCEND_INSTALL_PATH}/include/
+)
+
 set(rts_engine_source
     ${AIR_CODE_DIR}/compiler/engines/rts_engine/common/util.cpp
     ${AIR_CODE_DIR}/compiler/engines/rts_engine/common/rt_log.cc
@@ -205,4 +220,24 @@ target_link_libraries(rts_kernel_builder_host_static PRIVATE
 target_compile_definitions(rts_kernel_builder_host_static PRIVATE
     LOG_CPP
     google=ascend_private
+    )
+
+set(SWITCH_BY_INDEX_SOURCE ${CMAKE_CURRENT_LIST_DIR}/op/switch_by_index.cce)
+set(SWITCH_BY_INDEX_OBJ    ${CMAKE_CURRENT_BINARY_DIR}/switch_by_index.o)
+
+add_custom_target(switch_by_index
+    DEPENDS ${SWITCH_BY_INDEX_OBJ}
+    )
+
+add_custom_command(OUTPUT ${SWITCH_BY_INDEX_OBJ}
+    COMMAND ${CCEC_PATH}/ccec ${SWITCH_BY_INDEX_SOURCE} 
+    --cce-aicore-only --cce-aicore-arch=dav-n350 -mllvm -cce-aicore-vec-misched=0 
+    -mllvm -cce-aicore-addr-transform -mllvm -cce-aicore-dcci-insert-for-scalar=true -c -o 
+    ${SWITCH_BY_INDEX_OBJ} 
+    ${INCLUDE_PATHS}
+    )
+
+install(FILES ${SWITCH_BY_INDEX_OBJ}
+    DESTINATION lib64
+    OPTIONAL
     )
